@@ -25,11 +25,26 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         name: "description",
         content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
       },
+      { property: "og:site_name", content: "incommon" },
+      { property: "og:type", content: "website" },
+      { property: "og:title", content: "incommon" },
+      {
+        property: "og:description",
+        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
+      },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "incommon" },
+      {
+        name: "twitter:description",
+        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
+      },
+      { name: "theme-color", content: "#175E4C" },
     ],
     links: [
       {
         rel: "icon",
-        href: "/favicon.ico",
+        href: "/favicon.svg",
+        type: "image/svg+xml",
       },
     ],
   }),

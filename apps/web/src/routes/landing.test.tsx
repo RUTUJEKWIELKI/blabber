@@ -245,15 +245,22 @@ describe("public landing page", () => {
 
   it("landingHead declares exact title, description, and Open Graph meta", () => {
     const description = "Incommon to spokojny mikroblog: załóż konto, pisz krótkie wpisy, odpowiadaj, lajkuj i obserwuj ludzi, których chcesz czytać.";
-    expect(landingHead()).toEqual({
-      meta: [
+    const head = landingHead();
+    expect(head.meta).toEqual(
+      expect.arrayContaining([
         { title: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
         { name: "description", content: description },
         { property: "og:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
-      ],
-    });
+        { property: "og:site_name", content: "incommon" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
+        { name: "twitter:description", content: description },
+      ]),
+    );
+    const ogImage = head.meta.find((m) => "property" in m && m.property === "og:image");
+    expect(ogImage && "content" in ogImage ? ogImage.content : "").toMatch(/\/og\/default\.svg$/);
   });
 
   it("landing reveals a section once it enters the viewport", async () => {

@@ -1,0 +1,685 @@
+/**
+ * Public share / embed surfaces for incommon.
+ *
+ * These routes are intentionally unauthenticated so link crawlers
+ * (Discord, Facebook, X, Telegram, ...) and third-party pages can render
+ * previews. They expose ONLY data already visible to signed-in users:
+ * post content, author name/username/avatar, like/reply counts, and
+ * profile bio/website/location/counts. Never email, date of birth,
+ * gender or phone number. See docs/embeds.md.
+ */
+
+export type EmbedTheme = "light" | "dark" | "auto";
+
+export type PublicPost = {
+  id: string;
+  content: string;
+  parentId: string | null;
+  createdAt: Date;
+  editedAt: Date | null;
+  author: { id: string; name: string; username: string | null; image: string | null };
+  likeCount: number;
+  replyCount: number;
+};
+
+export type PublicProfile = {
+  id: string;
+  name: string;
+  username: string | null;
+  image: string | null;
+  bio: string | null;
+  website: string | null;
+  city: string | null;
+  country: string | null;
+  joinedAt: Date;
+  postCount: number;
+  followerCount: number;
+  followingCount: number;
+};
+
+type Db = {
+  post: { findUnique: (args: unknown) => Promise<unknown> };
+  user: { findFirst: (args: unknown) => Promise<unknown> };
+};
+
+export type EmbedOptions = {
+  db: Db;
+  /** Public origin of the web app, e.g. https://incommon.example */
+  webOrigin: string;
+  /** Public origin of this server, e.g. https://api.incommon.example */
+  serverOrigin: string;
+};
+
+const SITE_NAME = "incommon";
+const TAGLINE = "Krótkie wpisy. Prawdziwe rozmowy.";
+const DESCRIPTION_EN =
+  "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.";
+
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export function truncate(value: string, max: number): string {
+  const clean = value.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+}
+
+export function normalizeTheme(value: unknown): EmbedTheme {
+  return value === "dark" || value === "light" ? value : "auto";
+}
+
+function trimOrigin(origin: string): string {
+  return origin.replace(/\/+$/, "");
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  const letters = parts.map((p) => p.match(/[\p{L}\p{N}]/u)?.[0] ?? "").join("").toUpperCase();
+  return letters || "i";
+}
+
+function handle(username: string | null): string {
+  return username ? `@${username}` : "";
+}
+
+function isHttpUrl(value: string | null | undefined): value is string {
+  return typeof value === "string" && /^https?:\/\//i.test(value);
+}
+
+/** Linkify URLs, #hashtags and @mentions in already-escaped text. */
+export function richTextHtml(content: string, webOrigin: string): string {
+  const web = trimOrigin(webOrigin);
+  return escapeHtml(content)
+    .replace(/https?:\/\/[^\s<]+/g, (url) => {
+      const clean = url.replace(/[.,;:!?)]+$/, "");
+      const tail = url.slice(clean.length);
+      return `<a href="${clean}" target="_blank" rel="noreferrer noopener">${clean}</a>${tail}`;
+    })
+    .replace(/(^|\s)#([\p{L}\p{N}_]+)/gu, (_m, pre, tag) =>
+      `${pre}<a href="${web}/search?q=${encodeURIComponent(`#${tag}`)}" target="_blank" rel="noopener">#${tag}</a>`)
+    .replace(/(^|\s)@([a-zA-Z0-9_]{3,20})/g, (_m, pre, user) =>
+      `${pre}<a href="${web}/users/by-username/${user}" target="_blank" rel="noopener">@${user}</a>`);
+}
+
+type Meta = { title: string; description: string; url: string; image: string; imageType?: string; type: string; author?: string; publishedTime?: string; oembedUrl?: string; noindex?: boolean };
+
+function metaTags(meta: Meta): string {
+  const e = escapeHtml;
+  const lines = [
+    `<title>${e(meta.title)}</title>`,
+    `<meta name="description" content="${e(meta.description)}" />`,
+    meta.noindex ? `<meta name="robots" content="noindex" />` : "",
+    `<meta name="theme-color" content="#175E4C" />`,
+    `<link rel="canonical" href="${e(meta.url)}" />`,
+    `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    `<meta property="og:type" content="${e(meta.type)}" />`,
+    `<meta property="og:title" content="${e(meta.title)}" />`,
+    `<meta property="og:description" content="${e(meta.description)}" />`,
+    `<meta property="og:url" content="${e(meta.url)}" />`,
+    `<meta property="og:image" content="${e(meta.image)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    meta.imageType ? `<meta property="og:image:type" content="${e(meta.imageType)}" />` : "",
+    `<meta property="og:image:alt" content="${e(truncate(meta.description, 120))}" />`,
+    meta.author ? `<meta property="article:author" content="${e(meta.author)}" />` : "",
+    meta.publishedTime ? `<meta property="article:published_time" content="${e(meta.publishedTime)}" />` : "",
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${e(meta.title)}" />`,
+    `<meta name="twitter:description" content="${e(meta.description)}" />`,
+    `<meta name="twitter:image" content="${e(meta.image)}" />`,
+    meta.oembedUrl
+      ? `<link rel="alternate" type="application/json+oembed" href="${e(meta.oembedUrl)}" title="${e(meta.title)}" />`
+      : "",
+  ];
+  return lines.filter(Boolean).join("\n    ");
+}
+
+const PAGE_CSS = `
+  :root{color-scheme:light dark}
+  body{margin:0;min-height:100svh;display:grid;place-items:center;background:#F7F3EC;color:#1C2420;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;box-sizing:border-box}
+  @media (prefers-color-scheme:dark){body{background:#121613;color:#EDF2EE}}
+  main{max-width:34rem}
+  .wordmark{font-family:Palatino,Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+  .wordmark i{color:#175E4C;font-style:normal}
+  @media (prefers-color-scheme:dark){.wordmark i{color:#7FC8A9}}
+  p{line-height:1.6;color:inherit;opacity:.82}
+  a.btn{display:inline-block;margin-top:8px;padding:12px 18px;border-radius:6px;background:#175E4C;color:#fff;text-decoration:none;font-weight:600}
+`;
+
+export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string): string {
+  const e = escapeHtml;
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    ${metaTags(meta)}
+    <style>${PAGE_CSS}</style>
+  </head>
+  <body>
+    <main>
+      <p class="wordmark">incommon<i>.</i></p>
+      <p>${e(bodyText)}</p>
+      <p><a class="btn" href="${e(redirectTo)}">Open in incommon</a></p>
+    </main>
+    <script>location.replace(${JSON.stringify(redirectTo)});</script>
+  </body>
+</html>
+`;
+}
+
+export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: string): string {
+  const server = trimOrigin(serverOrigin);
+  return renderSharePage(
+    {
+      title: `Not found · ${SITE_NAME}`,
+      description: kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist.",
+      url: `${server}/s/`,
+      image: `${server}/og/default.svg`,
+      imageType: "image/svg+xml",
+      type: "website",
+      noindex: true,
+    },
+    `${server}/s/`,
+    kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist.",
+  );
+}
+
+/* ---------- OG SVG cards (1200x630) ---------- */
+
+function wrapText(value: string, maxChars: number, maxLines: number): string[] {
+  const words = value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    if ((line + " " + word).trim().length > maxChars && line) {
+      lines.push(line);
+      line = word;
+      if (lines.length === maxLines) break;
+    } else {
+      line = (line + " " + word).trim();
+    }
+  }
+  if (lines.length < maxLines && line) lines.push(line);
+  if (lines.length === maxLines) {
+    const joined = lines.join(" ");
+    if (joined.length < value.replace(/\s+/g, " ").trim().length) {
+      lines[maxLines - 1] = `${(lines[maxLines - 1] ?? "").replace(/…$/, "")}…`;
+    }
+  }
+  return lines.length ? lines : [""];
+}
+
+export function renderOgSvg(input: { heading: string; subheading?: string; body?: string }): string {
+  const e = escapeHtml;
+  const bodyLines = input.body ? wrapText(input.body, 42, 4) : [];
+  const bodySvg = bodyLines
+    .map((line, i) => `<text x="84" y="${300 + i * 58}" font-family="Palatino, Georgia, serif" font-size="44" fill="#1C2420">${e(line)}</text>`)
+    .join("\n  ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${e(input.heading)}">
+  <rect width="1200" height="630" fill="#F7F3EC"/>
+  <rect x="0" y="0" width="14" height="630" fill="#175E4C"/>
+  <text x="84" y="118" font-family="Palatino, Georgia, serif" font-size="46" font-weight="700" fill="#1C2420">incommon<tspan fill="#175E4C">.</tspan></text>
+  <text x="84" y="196" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#1C2420">${e(truncate(input.heading, 48))}</text>
+  ${input.subheading ? `<text x="84" y="242" font-family="system-ui, sans-serif" font-size="27" fill="#52615A">${e(truncate(input.subheading, 60))}</text>` : ""}
+  ${bodySvg}
+  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#52615A">${e(TAGLINE)}</text>
+</svg>
+`;
+}
+
+/* ---------- iframe embed widgets ---------- */
+
+function embedCss(theme: EmbedTheme): string {
+  const dark = `
+    --bg:#171C19;--card:#1D2420;--ink:#EDF2EE;--muted:#A9B8AE;--line:#33413A;--accent:#7FC8A9;--accent-ink:#10231B;`;
+  const light = `
+    --bg:#F7F3EC;--card:#FFFFFF;--ink:#1C2420;--muted:#52615A;--line:#DDD5C6;--accent:#175E4C;--accent-ink:#FFFFFF;`;
+  const vars = theme === "dark" ? dark : theme === "light" ? light : `${light}
+    @media (prefers-color-scheme:dark){:root{${dark}}}`;
+  return `
+  :root{${vars}color-scheme:${theme === "dark" ? "dark" : theme === "light" ? "light" : "light dark"}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:0}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .head{display:flex;gap:12px;align-items:center}
+  .avatar{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .name{font-weight:650;color:var(--ink)}
+  .handle,.meta{color:var(--muted);font-size:.875rem}
+  .content{margin:14px 0 0;font-size:1.0625rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bio{margin:12px 0 0;line-height:1.6;overflow-wrap:anywhere}
+  .foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:16px;align-items:center;color:var(--muted);font-size:.875rem}
+  .wordmark{margin-left:auto;font-family:Palatino,Georgia,serif;font-weight:700;color:var(--ink)}
+  .wordmark i{color:var(--accent);font-style:normal}
+  .stats{display:flex;gap:18px;flex-wrap:wrap}
+  .stats b{color:var(--ink)}
+  `;
+}
+
+const RESIZE_SCRIPT = `<script>
+(function(){function send(){try{parent.postMessage({type:"incommon:embed-resize",height:document.documentElement.scrollHeight,href:location.href},"*")}catch(e){}}
+addEventListener("load",send);addEventListener("resize",send);setTimeout(send,50);setTimeout(send,400);})();
+</script>`;
+
+function avatarHtml(name: string, image: string | null): string {
+  if (isHttpUrl(image)) return `<span class="avatar"><img src="${escapeHtml(image)}" alt="" /></span>`;
+  return `<span class="avatar" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
+}
+
+function embedShell(title: string, theme: EmbedTheme, inner: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>${escapeHtml(title)}</title>
+    <style>${embedCss(theme)}</style>
+  </head>
+  <body>
+    ${inner}
+    ${RESIZE_SCRIPT}
+  </body>
+</html>
+`;
+}
+
+export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme }): string {
+  const web = trimOrigin(opts.webOrigin);
+  const postUrl = `${web}/posts/${encodeURIComponent(post.id)}`;
+  const profileUrl = `${web}/users/${encodeURIComponent(post.author.id)}`;
+  const date = post.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const inner = `<article class="card">
+      <div class="head">
+        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="View ${escapeHtml(post.author.name)}'s profile">${avatarHtml(post.author.name, post.author.image)}</a>
+        <div>
+          <a class="name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">${escapeHtml(post.author.name)}</a>
+          <div class="handle">${escapeHtml(handle(post.author.username))}${post.author.username ? " · " : ""}<time datetime="${post.createdAt.toISOString()}">${escapeHtml(date)}</time>${post.editedAt ? " · Edited" : ""}</div>
+        </div>
+      </div>
+      <p class="content">${richTextHtml(post.content, web)}</p>
+      <div class="foot">
+        <span><b>${post.likeCount}</b> likes</span>
+        <span><b>${post.replyCount}</b> replies</span>
+        <a href="${escapeHtml(postUrl)}" target="_blank" rel="noopener">Open post</a>
+        <a class="wordmark" href="${escapeHtml(postUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
+      </div>
+    </article>`;
+  return embedShell(`${post.author.name} on incommon`, opts.theme, inner);
+}
+
+export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme }): string {
+  const web = trimOrigin(opts.webOrigin);
+  const profileUrl = `${web}/users/${encodeURIComponent(profile.id)}`;
+  const location = [profile.city, profile.country].filter(Boolean).join(", ");
+  const inner = `<section class="card" aria-label="${escapeHtml(profile.name)}'s profile">
+      <div class="head">
+        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="View ${escapeHtml(profile.name)}'s profile">${avatarHtml(profile.name, profile.image)}</a>
+        <div>
+          <a class="name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">${escapeHtml(profile.name)}</a>
+          <div class="handle">${escapeHtml(handle(profile.username))}</div>
+        </div>
+      </div>
+      ${profile.bio ? `<p class="bio">${richTextHtml(profile.bio, web)}</p>` : ""}
+      ${location ? `<p class="meta">${escapeHtml(location)}</p>` : ""}
+      ${isHttpUrl(profile.website) ? `<p class="meta"><a href="${escapeHtml(profile.website)}" target="_blank" rel="noreferrer noopener">${escapeHtml(profile.website)}</a></p>` : ""}
+      <div class="foot">
+        <span class="stats"><span><b>${profile.postCount}</b> posts</span><span><b>${profile.followerCount}</b> followers</span><span><b>${profile.followingCount}</b> following</span></span>
+        <a class="wordmark" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
+      </div>
+    </section>`;
+  return embedShell(`${profile.name} on incommon`, opts.theme, inner);
+}
+
+export function renderEmbedNotFound(kind: "post" | "profile", theme: EmbedTheme): string {
+  const inner = `<section class="card"><p class="content">${kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist."}</p>
+      <div class="foot"><span class="wordmark">incommon<i>.</i></span></div></section>`;
+  return embedShell("Not found · incommon", theme, inner);
+}
+
+/* ---------- oEmbed ---------- */
+
+export type OembedTarget = { kind: "post"; id: string } | { kind: "user"; username: string };
+
+export function parseOembedTarget(rawUrl: string): OembedTarget | null {
+  let pathname: string;
+  try {
+    pathname = new URL(rawUrl).pathname;
+  } catch {
+    pathname = rawUrl.split("?")[0] ?? "";
+  }
+  const post = pathname.match(/^\/s\/posts\/([^/]+)\/?$/);
+  if (post?.[1]) return { kind: "post", id: decodeURIComponent(post[1]) };
+  const user = pathname.match(/^\/s\/users\/([^/]+)\/?$/);
+  if (user?.[1]) return { kind: "user", username: decodeURIComponent(user[1]).replace(/^@/, "") };
+  return null;
+}
+
+export function oembedHtml(embedUrl: string, title: string, width: number, height: number): string {
+  return `<iframe src="${escapeHtml(embedUrl)}" title="${escapeHtml(title)}" width="${width}" height="${height}" style="border:0;max-width:100%" loading="lazy" allowfullscreen></iframe>`;
+}
+
+/* ---------- embed.js ---------- */
+
+export function embedJsSource(): string {
+  return `/* incommon embed loader — https://incommon.example/docs/embeds (see docs/embeds.md) */
+(function () {
+  "use strict";
+  var script = document.currentScript;
+  var origin = script && script.src ? new URL(script.src).origin : location.origin;
+  var frames = [];
+
+  function makeFrame(src, title, height) {
+    var iframe = document.createElement("iframe");
+    iframe.src = src;
+    iframe.title = title;
+    iframe.loading = "lazy";
+    iframe.setAttribute("allowfullscreen", "");
+    iframe.style.cssText = "border:0;width:100%;max-width:560px;display:block";
+    iframe.height = String(height);
+    frames.push(iframe);
+    return iframe;
+  }
+
+  function upgrade(el) {
+    if (el.getAttribute("data-incommon-done")) return;
+    var postId = el.getAttribute("data-post-id") || el.getAttribute("data-incommon-post");
+    var username = el.getAttribute("data-username") || el.getAttribute("data-incommon-user");
+    var theme = el.getAttribute("data-theme") || "auto";
+    var src = null, title = "incommon embed", height = 240;
+    if (postId) {
+      src = origin + "/embed/posts/" + encodeURIComponent(postId) + "?theme=" + encodeURIComponent(theme);
+      title = "Post on incommon";
+    } else if (username) {
+      src = origin + "/embed/users/" + encodeURIComponent(username.replace(/^@/, "")) + "?theme=" + encodeURIComponent(theme);
+      title = "Profile on incommon";
+      height = 220;
+    }
+    if (!src) return;
+    el.setAttribute("data-incommon-done", "1");
+    el.replaceWith(makeFrame(src, title, height));
+  }
+
+  function scan() {
+    document
+      .querySelectorAll("blockquote.incommon-embed, [data-incommon-post], [data-incommon-user]")
+      .forEach(upgrade);
+  }
+
+  addEventListener("message", function (event) {
+    if (event.origin !== origin) return;
+    var data = event.data;
+    if (!data || data.type !== "incommon:embed-resize" || typeof data.height !== "number") return;
+    frames.forEach(function (iframe) {
+      if (iframe.contentWindow === event.source) {
+        iframe.height = String(Math.max(80, Math.min(1200, Math.ceil(data.height))));
+      }
+    });
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", scan);
+  } else {
+    scan();
+  }
+  window.incommonEmbed = { scan: scan };
+})();
+`;
+}
+
+/* ---------- data access (public fields only) ---------- */
+
+async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
+  const post = (await db.post.findUnique({
+    where: { id },
+    select: {
+      id: true, content: true, parentId: true, createdAt: true, editedAt: true,
+      author: { select: { id: true, name: true, username: true, image: true } },
+      _count: { select: { likes: true, replies: true } },
+    },
+  })) as (Omit<PublicPost, "likeCount" | "replyCount"> & { _count: { likes: number; replies: number } }) | null;
+  if (!post) return null;
+  return { ...post, likeCount: post._count.likes, replyCount: post._count.replies };
+}
+
+async function fetchProfile(db: Db, username: string): Promise<PublicProfile | null> {
+  const user = (await db.user.findFirst({
+    where: { username: username.replace(/^@/, "").toLowerCase() },
+    select: {
+      id: true, name: true, username: true, image: true, bio: true, website: true,
+      city: true, country: true, createdAt: true,
+      _count: { select: { posts: { where: { parentId: null } }, followers: true, following: true } },
+    },
+  })) as (Omit<PublicProfile, "joinedAt" | "postCount" | "followerCount" | "followingCount"> & {
+    createdAt: Date; _count: { posts: number; followers: number; following: number };
+  }) | null;
+  if (!user) return null;
+  return {
+    ...user,
+    joinedAt: user.createdAt,
+    postCount: user._count.posts,
+    followerCount: user._count.followers,
+    followingCount: user._count.following,
+  };
+}
+
+/* ---------- Fastify registration ---------- */
+
+type Reply = {
+  status: (code: number) => Reply;
+  header: (name: string, value: string) => Reply;
+  send: (body: string) => unknown;
+};
+type Request = { params: Record<string, string>; query: Record<string, string | undefined> };
+type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
+
+function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
+  return reply
+    .status(status)
+    .header("content-type", "text/html; charset=utf-8")
+    .header("cache-control", cache)
+    .send(body);
+}
+
+function embedHeaders(reply: Reply) {
+  return reply
+    .header("content-security-policy", "frame-ancestors *")
+    .header("x-content-type-options", "nosniff");
+}
+
+export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions) {
+  const web = trimOrigin(options.webOrigin);
+  const server = trimOrigin(options.serverOrigin);
+  const { db } = options;
+
+  const homeShare = async (_req: Request, reply: Reply) =>
+    html(reply, renderSharePage(
+      {
+        title: `${SITE_NAME} — ${TAGLINE}`,
+        description: DESCRIPTION_EN,
+        url: `${server}/s/`,
+        image: `${server}/og/default.svg`,
+        imageType: "image/svg+xml",
+        type: "website",
+      },
+      `${web}/`,
+      `${TAGLINE} Open incommon to read and write short posts.`,
+    ));
+  fastify.get("/s/", homeShare);
+  fastify.get("/s", homeShare);
+  fastify.get("/s/home", homeShare);
+
+  fastify.get("/s/posts/:id", async (req, reply) => {
+    const post = await fetchPost(db, req.params.id ?? "");
+    if (!post) return html(reply, renderNotFoundPage("post", server), 404, "no-store");
+    const shareUrl = `${server}/s/posts/${encodeURIComponent(post.id)}`;
+    const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
+    const title = `${post.author.name}${post.author.username ? ` (@${post.author.username})` : ""} on incommon`;
+    return html(reply, renderSharePage(
+      {
+        title,
+        description: truncate(post.content, 200),
+        url: shareUrl,
+        image,
+        imageType: image.endsWith(".svg") ? "image/svg+xml" : undefined,
+        type: "article",
+        author: post.author.name,
+        publishedTime: post.createdAt.toISOString(),
+        oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
+      },
+      `${web}/posts/${encodeURIComponent(post.id)}`,
+      truncate(post.content, 280),
+    ));
+  });
+
+  fastify.get("/s/users/:username", async (req, reply) => {
+    const profile = await fetchProfile(db, req.params.username ?? "");
+    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server), 404, "no-store");
+    const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
+    const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
+    const description = profile.bio
+      ? truncate(profile.bio, 200)
+      : `${profile.name} (@${profile.username}) on incommon — ${profile.postCount} posts, ${profile.followerCount} followers.`;
+    return html(reply, renderSharePage(
+      {
+        title: `${profile.name} (@${profile.username}) on incommon`,
+        description,
+        url: shareUrl,
+        image,
+        imageType: image.endsWith(".svg") ? "image/svg+xml" : undefined,
+        type: "profile",
+        oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
+      },
+      `${web}/users/${encodeURIComponent(profile.id)}`,
+      description,
+    ));
+  });
+
+  fastify.get("/embed/posts/:id", async (req, reply) => {
+    const theme = normalizeTheme(req.query.theme);
+    const post = await fetchPost(db, req.params.id ?? "");
+    embedHeaders(reply);
+    if (!post) return html(reply, renderEmbedNotFound("post", theme), 404, "no-store");
+    return html(reply, renderPostEmbed(post, { webOrigin: web, theme }));
+  });
+
+  fastify.get("/embed/users/:username", async (req, reply) => {
+    const theme = normalizeTheme(req.query.theme);
+    const profile = await fetchProfile(db, req.params.username ?? "");
+    embedHeaders(reply);
+    if (!profile) return html(reply, renderEmbedNotFound("profile", theme), 404, "no-store");
+    return html(reply, renderUserEmbed(profile, { webOrigin: web, theme }));
+  });
+
+  fastify.get("/og/default.svg", async (_req, reply) =>
+    reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
+      .header("cache-control", "public, max-age=86400")
+      .send(renderOgSvg({ heading: TAGLINE, body: "incommon" })));
+
+  fastify.get("/og/posts/:file", async (req, reply) => {
+    const id = (req.params.file ?? "").replace(/\.svg$/, "");
+    const post = await fetchPost(db, id);
+    if (!post) return reply.status(404).header("content-type", "text/plain").send("Not found");
+    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
+      .header("cache-control", "public, max-age=300, s-maxage=3600")
+      .send(renderOgSvg({
+        heading: post.author.name,
+        subheading: handle(post.author.username),
+        body: post.content,
+      }));
+  });
+
+  fastify.get("/og/users/:file", async (req, reply) => {
+    const username = (req.params.file ?? "").replace(/\.svg$/, "");
+    const profile = await fetchProfile(db, username);
+    if (!profile) return reply.status(404).header("content-type", "text/plain").send("Not found");
+    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
+      .header("cache-control", "public, max-age=300, s-maxage=3600")
+      .send(renderOgSvg({
+        heading: profile.name,
+        subheading: handle(profile.username),
+        body: profile.bio ?? `${profile.postCount} posts · ${profile.followerCount} followers`,
+      }));
+  });
+
+  fastify.get("/oembed", async (req, reply) => {
+    reply.header("access-control-allow-origin", "*");
+    const format = req.query.format ?? "json";
+    if (format !== "json") {
+      return reply.status(501).header("content-type", "application/json")
+        .send(JSON.stringify({ error: "Only format=json is supported" }));
+    }
+    const target = req.query.url ? parseOembedTarget(req.query.url) : null;
+    if (!target) {
+      return reply.status(404).header("content-type", "application/json")
+        .send(JSON.stringify({ error: "Unknown or unsupported URL" }));
+    }
+    const maxwidth = Number(req.query.maxwidth);
+    const width = Number.isFinite(maxwidth) && maxwidth > 0 ? Math.min(560, Math.floor(maxwidth)) : 560;
+
+    if (target.kind === "post") {
+      const post = await fetchPost(db, target.id);
+      if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: "Post not found" }));
+      const title = `${post.author.name} on incommon`;
+      return reply.status(200).header("content-type", "application/json; charset=utf-8")
+        .header("cache-control", "public, max-age=300")
+        .send(JSON.stringify({
+          version: "1.0",
+          type: "rich",
+          provider_name: SITE_NAME,
+          provider_url: web,
+          title,
+          author_name: post.author.name,
+          author_url: post.author.username ? `${server}/s/users/${encodeURIComponent(post.author.username)}` : `${web}/users/${encodeURIComponent(post.author.id)}`,
+          html: oembedHtml(`${server}/embed/posts/${encodeURIComponent(post.id)}`, title, width, 240),
+          width,
+          height: 240,
+        }));
+    }
+
+    const profile = await fetchProfile(db, target.username);
+    if (!profile || !profile.username) {
+      return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: "Profile not found" }));
+    }
+    const title = `${profile.name} (@${profile.username}) on incommon`;
+    return reply.status(200).header("content-type", "application/json; charset=utf-8")
+      .header("cache-control", "public, max-age=300")
+      .send(JSON.stringify({
+        version: "1.0",
+        type: "rich",
+        provider_name: SITE_NAME,
+        provider_url: web,
+        title,
+        author_name: profile.name,
+        author_url: `${server}/s/users/${encodeURIComponent(profile.username)}`,
+        html: oembedHtml(`${server}/embed/users/${encodeURIComponent(profile.username)}`, title, width, 220),
+        width,
+        height: 220,
+      }));
+  });
+
+  fastify.get("/embed.js", async (_req, reply) =>
+    reply.status(200)
+      .header("content-type", "application/javascript; charset=utf-8")
+      .header("access-control-allow-origin", "*")
+      .header("cache-control", "public, max-age=3600")
+      .send(embedJsSource()));
+
+  fastify.get("/favicon.svg", async (_req, reply) =>
+    reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
+      .header("cache-control", "public, max-age=86400")
+      .send(FAVICON_SVG));
+}
+
+export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#F7F3EC"/><text x="14" y="44" font-family="Palatino, Georgia, serif" font-size="40" font-weight="700" fill="#1C2420">i<tspan fill="#175E4C">.</tspan></text></svg>
+`;

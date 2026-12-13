@@ -4,8 +4,9 @@ import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/a
 import Fastify from "fastify";
 
 import { createContext } from "./context";
+import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
-import { auth } from "./services";
+import { auth, db } from "./services";
 
 const baseCorsConfig = {
   origin: ENV.CORS_ORIGIN,
@@ -59,6 +60,14 @@ fastify.register(fastifyTRPCPlugin, {
       console.error(`Error in tRPC handler on path '${path}':`, error);
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>["trpcOptions"],
+});
+
+// Public share/embed surfaces (Discord/Facebook/X crawlers, oEmbed, iframes).
+// CORS_ORIGIN is the web origin, BETTER_AUTH_URL is this server's public origin.
+registerEmbedRoutes(fastify as never, {
+  db: db as never,
+  webOrigin: ENV.CORS_ORIGIN,
+  serverOrigin: ENV.BETTER_AUTH_URL,
 });
 
 fastify.get("/", async () => {

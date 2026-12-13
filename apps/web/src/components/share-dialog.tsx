@@ -1,0 +1,234 @@
+import { Button } from "@blabber/ui/components/button";
+import { cn } from "@blabber/ui/lib/utils";
+import { Check, Copy, Mail, Share2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import {
+  iframeEmbedCode,
+  scriptEmbedCode,
+  shareTargets,
+  type EmbedThemeChoice,
+} from "@/lib/share";
+
+export type ShareDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  /** Dialog heading, e.g. "Share post" */
+  heading: string;
+  /** Text used in share intents and the preview card */
+  text: string;
+  /** Public share URL (/s/...) that crawlers render as an embed */
+  shareUrl: string;
+  postId?: string;
+  username?: string;
+  embedUrl: (theme: EmbedThemeChoice) => string;
+};
+
+const THEMES: { id: EmbedThemeChoice; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
+
+async function copyText(value: string, success: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(success);
+    return true;
+  } catch {
+    toast.error("Could not copy — copy it manually");
+    return false;
+  }
+}
+
+export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, username, embedUrl }: ShareDialogProps) {
+  const [theme, setTheme] = useState<EmbedThemeChoice>("auto");
+  const [copied, setCopied] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    returnFocusRef.current = document.activeElement;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (returnFocusRef.current instanceof HTMLElement) returnFocusRef.current.focus();
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const targets = shareTargets(shareUrl, text);
+  const iframeCode = iframeEmbedCode(embedUrl(theme), heading, postId ? 240 : 220);
+  const scriptCode = scriptEmbedCode({
+    postId,
+    username,
+    theme,
+    shareUrl,
+    label: text,
+  });
+  const canNativeShare = typeof navigator !== "undefined" && "share" in navigator;
+
+  async function copy(kind: string, value: string, success: string) {
+    if (await copyText(value, success)) {
+      setCopied(kind);
+      setTimeout(() => setCopied(null), 2000);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-0 sm:items-center sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={heading}
+        className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-panel border border-border bg-card p-5 shadow-xl sm:rounded-panel sm:p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="font-display text-xl font-semibold tracking-tight">{heading}</h2>
+          <Button
+            ref={closeRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            aria-label="Close share dialog"
+            onClick={onClose}
+          >
+            <X className="size-5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="mt-4 border-l-[3px] border-primary bg-muted px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">incommon</p>
+          <p className="mt-1 line-clamp-3 text-sm leading-6 break-words">{text}</p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">{shareUrl}</p>
+        </div>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          This is how the link preview looks on Discord, Facebook and similar services.
+        </p>
+
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <Button type="button" className="min-h-11 justify-start" onClick={() => void copy("link", shareUrl, "Link copied")}>
+            {copied === "link" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+            Copy link
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 justify-start"
+            onClick={() => void copy("discord", shareUrl, "Link copied — paste it in Discord")}
+          >
+            <Copy className="size-4" aria-hidden="true" />
+            Discord
+          </Button>
+          {targets.map((target) => (
+            <Button
+              key={target.id}
+              variant="outline"
+              className="min-h-11 justify-start"
+              render={
+                <a
+                  href={target.href}
+                  {...(target.id === "email" ? {} : { target: "_blank", rel: "noreferrer noopener" })}
+                  aria-label={`Share on ${target.label}`}
+                />
+              }
+            >
+              {target.id === "email" ? (
+                <Mail className="size-4" aria-hidden="true" />
+              ) : (
+                <Share2 className="size-4" aria-hidden="true" />
+              )}
+              {target.label}
+            </Button>
+          ))}
+          {canNativeShare && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 justify-start"
+              onClick={() => void navigator.share({ title: heading, text, url: shareUrl }).catch(() => undefined)}
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+              More…
+            </Button>
+          )}
+        </div>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          Discord has no share button — copy the link and paste it into a channel; Discord renders the embed itself.
+        </p>
+
+        <div className="mt-6 border-t border-border pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Embed on your website</h3>
+            <div className="flex gap-1" role="group" aria-label="Embed theme">
+              {THEMES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={theme === option.id}
+                  onClick={() => setTheme(option.id)}
+                  className={cn(
+                    "min-h-11 rounded-control border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    theme === option.id
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-iframe">
+            Iframe
+          </label>
+          <div className="mt-1 flex gap-2">
+            <textarea
+              id="share-embed-iframe"
+              readOnly
+              rows={3}
+              value={iframeCode}
+              className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
+              onFocus={(event) => event.target.select()}
+            />
+            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("iframe", iframeCode, "Embed code copied")}>
+              {copied === "iframe" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+              Copy
+            </Button>
+          </div>
+
+          <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-script">
+            Script (auto-resizing)
+          </label>
+          <div className="mt-1 flex gap-2">
+            <textarea
+              id="share-embed-script"
+              readOnly
+              rows={3}
+              value={scriptCode}
+              className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
+              onFocus={(event) => event.target.select()}
+            />
+            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("script", scriptCode, "Embed code copied")}>
+              {copied === "script" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+              Copy
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

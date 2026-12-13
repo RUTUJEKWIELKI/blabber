@@ -14,6 +14,14 @@ app in English.
 - Feed sorting (Latest/Top), infinite scroll, draft autosave, keyboard shortcuts
   (`n`, `/`, `?`), light/dark/system theme, and feed density setting
 
+## Embeds & sharing
+
+Share posts and profiles to Discord, Facebook, X, Telegram, WhatsApp,
+LinkedIn, and email from the Share dialog, or embed them on any website
+(iframe, script with auto-resize, and oEmbed discovery). Public share
+pages live on the server at `/s/posts/:id` and `/s/users/:username`.
+Details, examples, and the privacy model: `docs/embeds.md`.
+
 Design system: `docs/design-system.md`. Latest big change:
 `docs/mega-update-2026-12-13.md` (includes the database migration notes —
 apply it before deploying that code).

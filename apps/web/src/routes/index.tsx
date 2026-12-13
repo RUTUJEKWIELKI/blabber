@@ -7,6 +7,7 @@ import { LandingCta } from "@/components/landing/landing-cta";
 import { LandingHero } from "@/components/landing/landing-hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { authClient } from "@/lib/auth-client";
+import { serverOrigin } from "@/lib/share";
 
 export function landingHead() {
   const description =
@@ -18,6 +19,12 @@ export function landingHead() {
       { property: "og:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "incommon" },
+      { property: "og:image", content: `${serverOrigin()}/og/default.svg` },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: `${serverOrigin()}/og/default.svg` },
     ],
   };
 }

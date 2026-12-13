@@ -1,11 +1,15 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Link2, MapPin } from "lucide-react";
+import { CalendarDays, Link2, MapPin, Share2 } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { formatJoinedDate } from "@/lib/format";
+import { profileEmbedUrl, profileShareUrl } from "@/lib/share";
+
+import { ShareDialog } from "./share-dialog";
 
 export type Profile = {
   id: string;
@@ -48,6 +52,7 @@ export function ProfileHeader({
   showProfileLink?: boolean;
 }) {
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
+  const [shareOpen, setShareOpen] = useState(false);
 
   return (
     <section
@@ -72,7 +77,18 @@ export function ProfileHeader({
             </p>
           )}
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {profile.username && (
+            <button
+              type="button"
+              aria-label={`Share ${profile.name}'s profile`}
+              onClick={() => setShareOpen(true)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+              Share
+            </button>
+          )}
           {action ??
             (!profile.isSelf && (
               <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} />
@@ -155,6 +171,17 @@ export function ProfileHeader({
             View full profile
           </Link>
         </p>
+      )}
+      {profile.username && (
+        <ShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          heading="Share profile"
+          text={profile.bio ?? `${profile.name} (@${profile.username}) on incommon`}
+          shareUrl={profileShareUrl(profile.username)}
+          username={profile.username}
+          embedUrl={(theme) => profileEmbedUrl(profile.username!, theme)}
+        />
       )}
     </section>
   );

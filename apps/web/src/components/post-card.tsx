@@ -2,14 +2,17 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bookmark, Heart, Link2, MessageCircle, Pencil, Pin, Trash2 } from "lucide-react";
+import { Bookmark, Heart, MessageCircle, Pencil, Pin, Share2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { formatRelativeTime } from "@/lib/format";
 import { trpc } from "@/utils/trpc";
 
+import { postEmbedUrl, postShareUrl } from "@/lib/share";
+
 import { RichText } from "./rich-text";
+import { ShareDialog } from "./share-dialog";
 import { UserAvatar } from "./user-avatar";
 
 export type FeedPost = {
@@ -50,6 +53,7 @@ export function PostCard({
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [bookmarked, setBookmarked] = useState(Boolean(post.bookmarkedByMe));
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     setLiked(post.likedByMe);
@@ -125,15 +129,6 @@ export function PostCard({
   const isOwnPost = post.author.id === currentUserId;
   const remaining = 280 - draft.length;
 
-  async function copyLink() {
-    const url = `${window.location.origin}/posts/${post.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Could not copy the link");
-    }
-  }
 
   const actionClass = "min-h-11 gap-1.5 px-2 text-sm font-medium";
 
@@ -291,11 +286,11 @@ export function PostCard({
             variant="ghost"
             size="sm"
             className={cn(actionClass, "text-muted-foreground")}
-            aria-label="Copy link to post"
-            onClick={() => void copyLink()}
+            aria-label="Share post"
+            onClick={() => setShareOpen(true)}
           >
-            <Link2 className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Copy link</span>
+            <Share2 className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Share</span>
           </Button>
 
           {linkToPost && (
@@ -376,6 +371,15 @@ export function PostCard({
           )}
         </div>
       </div>
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        heading="Share post"
+        text={post.content}
+        shareUrl={postShareUrl(post.id)}
+        postId={post.id}
+        embedUrl={(theme) => postEmbedUrl(post.id, theme)}
+      />
     </article>
   );
 }
