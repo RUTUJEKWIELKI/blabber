@@ -1,120 +1,267 @@
+import { Button } from "@blabber/ui/components/button";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { Hash, History, Search, X } from "lucide-react";
+import { useDeferredValue, useEffect, useState } from "react";
+import { z } from "zod";
 
+import { FollowButton } from "@/components/follow-button";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
+import type { PersonSummary } from "@/lib/person";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/search")({
   component: SearchPage,
+  validateSearch: z.object({ q: z.string().max(100).optional() }),
   head: () => ({ meta: [{ title: "Search | Incommon" }] }),
 });
+
+const RECENT_KEY = "incommon:recent-searches";
+
+function readRecentSearches(): string[] {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 function SearchPage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
-  const [term, setTerm] = useState("");
+  const { q } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [term, setTerm] = useState(q ?? "");
+  const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
   const deferredTerm = useDeferredValue(term.trim());
   const hasQuery = deferredTerm.length > 0;
+  const hashtag = deferredTerm.startsWith("#") ? deferredTerm.slice(1) : undefined;
+  const peopleTerm = hashtag ? "" : deferredTerm.replace(/^@/, "");
+
+  useEffect(() => {
+    setTerm(q ?? "");
+  }, [q]);
+
+  useEffect(() => {
+    if (!hasQuery) return;
+    const timeout = window.setTimeout(() => {
+      setRecent((previous) => {
+        const next = [deferredTerm, ...previous.filter((item) => item !== deferredTerm)].slice(0, 8);
+        try {
+          window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+        } catch {
+          // Recent searches are optional.
+        }
+        return next;
+      });
+    }, 800);
+    return () => window.clearTimeout(timeout);
+  }, [deferredTerm, hasQuery]);
 
   const peopleQuery = useQuery({
-    ...trpc.user.search.queryOptions({ query: deferredTerm }),
-    enabled: hasQuery,
+    ...trpc.user.search.queryOptions({ query: peopleTerm }),
+    enabled: hasQuery && !hashtag,
   });
+  const trendingQuery = useQuery({
+    ...trpc.post.trendingHashtags.queryOptions({ limit: 8 }),
+    enabled: !hasQuery,
+  });
+
+  function runSearch(value: string) {
+    setTerm(value);
+    void navigate({ search: value ? { q: value } : {}, replace: true });
+  }
 
   return (
     <SocialAppShell activePage="search">
       <section className="py-6 sm:py-8">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Search</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Search</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Find people and posts across incommon.
+          Find people, posts, and hashtags across incommon.
         </p>
 
-        <div className="relative mt-6">
+        <form
+          className="relative mt-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            runSearch(term.trim());
+          }}
+        >
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
             type="search"
             value={term}
+            autoFocus
             onChange={(event) => setTerm(event.target.value)}
-            placeholder="Search people or posts"
+            placeholder="Search people, posts, or #hashtags"
             aria-label="Search people or posts"
-            className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pl-11 pr-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pr-12 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
-        </div>
+          {term && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => runSearch("")}
+              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </form>
 
         {!hasQuery ? (
-          <p className="mt-8 rounded-panel border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-            Type a name, username, or a word from a post to start searching.
-          </p>
+          <div className="mt-8 space-y-8">
+            {recent.length > 0 && (
+              <section aria-labelledby="recent-searches">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id="recent-searches" className="flex items-center gap-2 font-display text-lg font-semibold">
+                    <History className="size-4 text-primary" aria-hidden="true" />
+                    Recent searches
+                  </h2>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11 text-muted-foreground"
+                    onClick={() => {
+                      setRecent([]);
+                      try {
+                        window.localStorage.removeItem(RECENT_KEY);
+                      } catch {
+                        // Nothing else to clear.
+                      }
+                    }}
+                  >
+                    Clear
+                  </Button>
+                </div>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {recent.map((item) => (
+                    <li key={item}>
+                      <button
+                        type="button"
+                        onClick={() => runSearch(item)}
+                        className="min-h-11 cursor-pointer rounded-control border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {item}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section aria-labelledby="search-trending">
+              <h2 id="search-trending" className="font-display text-lg font-semibold">
+                Trending hashtags
+              </h2>
+              {trendingQuery.isPending ? (
+                <p className="mt-3 text-sm text-muted-foreground" role="status">
+                  Loading hashtags...
+                </p>
+              ) : trendingQuery.isError || !trendingQuery.data?.length ? (
+                <p className="mt-3 rounded-panel border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                  No hashtags in the last 7 days. Type a name, username, or a word from a post to
+                  start searching.
+                </p>
+              ) : (
+                <ul className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+                  {trendingQuery.data.map(({ tag, count }) => (
+                    <li key={tag} className="border-b border-border last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={() => runSearch(`#${tag}`)}
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <Hash className="size-4 text-primary" aria-hidden="true" />
+                        <span className="flex-1 font-medium text-foreground">{tag}</span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {count} {count === 1 ? "post" : "posts"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         ) : (
           <>
-            <div className="mt-8">
-              <h2 className="text-lg font-semibold">People</h2>
-              <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
-                {peopleQuery.isPending ? (
-                  <div className="space-y-3 p-4" role="status" aria-label="Searching people">
-                    <Skeleton className="h-11 w-56" />
-                    <Skeleton className="h-11 w-44" />
-                  </div>
-                ) : peopleQuery.isError ? (
-                  <p className="px-4 py-6 text-sm text-destructive" role="alert">
-                    Could not search people right now.
-                  </p>
-                ) : peopleQuery.data.length === 0 ? (
-                  <p className="px-4 py-6 text-sm text-muted-foreground">
-                    No people match “{deferredTerm}”.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {peopleQuery.data.map((person) => (
-                      <li key={person.id}>
-                        <Link
-                          to="/users/$userId"
-                          params={{ userId: person.id }}
-                          className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                        >
-                          <UserAvatar name={person.name} image={person.image} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-foreground">
-                              {person.name}
+            {!hashtag && (
+              <div className="mt-8">
+                <h2 className="font-display text-lg font-semibold">People</h2>
+                <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+                  {peopleQuery.isPending ? (
+                    <div className="space-y-3 p-4" role="status" aria-label="Searching people">
+                      <Skeleton className="h-11 w-56" />
+                      <Skeleton className="h-11 w-44" />
+                    </div>
+                  ) : peopleQuery.isError ? (
+                    <p className="px-4 py-6 text-sm text-destructive" role="alert">
+                      Could not search people right now.
+                    </p>
+                  ) : peopleQuery.data.length === 0 ? (
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
+                      No people match “{deferredTerm}”.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {(peopleQuery.data as unknown as PersonSummary[]).map((person) => (
+                        <li key={person.id} className="flex min-w-0 items-center gap-3 px-4 py-3">
+                          <Link
+                            to="/users/$userId"
+                            params={{ userId: person.id }}
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <UserAvatar name={person.name} image={person.image} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-foreground">
+                                {person.name}
+                              </span>
+                              {person.username && (
+                                <span className="block truncate text-sm text-muted-foreground">
+                                  @{person.username}
+                                </span>
+                              )}
+                              {person.bio && (
+                                <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+                                  {person.bio}
+                                </span>
+                              )}
                             </span>
-                            {person.username && (
-                              <span className="block truncate text-sm text-muted-foreground">
-                                @{person.username}
-                              </span>
-                            )}
-                            {person.bio && (
-                              <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-                                {person.bio}
-                              </span>
-                            )}
-                          </span>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            {person.followerCount}{" "}
-                            {person.followerCount === 1 ? "follower" : "followers"}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                            <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                              {person.followerCount}{" "}
+                              {person.followerCount === 1 ? "follower" : "followers"}
+                            </span>
+                          </Link>
+                          {!person.isSelf && (
+                            <FollowButton userId={person.id} name={person.name} isFollowing={person.isFollowing} />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="mt-8">
-              <h2 className="text-lg font-semibold">Posts</h2>
+              <h2 className="font-display text-lg font-semibold">
+                {hashtag ? `Posts with #${hashtag}` : "Posts"}
+              </h2>
               <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
                 <PostFeed
                   key={deferredTerm}
                   currentUserId={user.id}
-                  query={deferredTerm}
+                  query={hashtag ? undefined : deferredTerm}
+                  hashtag={hashtag}
                   emptyTitle="No posts match your search"
                   emptyDescription="Try a different word or check the spelling."
                 />

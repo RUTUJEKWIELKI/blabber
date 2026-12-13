@@ -1,5 +1,23 @@
 # incommon
 
+A calm microblog for short posts and real conversations. Landing page in Polish,
+app in English.
+
+## Product features
+
+- Posts up to 280 characters, one-level replies, likes, and follows
+- Bookmarks, notifications (likes, replies, follows, mentions), and an unread badge
+- Hashtags with trending tags, @mentions linking to profiles, rich text links
+- Edit and pin your own posts; profile tabs for posts, replies, likes, and bookmarks
+- Followers/following lists and people suggestions
+- Search people, posts, and hashtags (`/search?q=...`), with recent searches
+- Feed sorting (Latest/Top), infinite scroll, draft autosave, keyboard shortcuts
+  (`n`, `/`, `?`), light/dark/system theme, and feed density setting
+
+Design system: `docs/design-system.md`. Latest big change:
+`docs/mega-update-2026-12-13.md` (includes the database migration notes —
+apply it before deploying that code).
+
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Fastify, TRPC, and more.
 
 ## Features

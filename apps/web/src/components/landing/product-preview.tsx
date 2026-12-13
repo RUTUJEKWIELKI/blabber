@@ -1,12 +1,13 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Heart } from "lucide-react";
+import { Bookmark, Heart } from "lucide-react";
 import { useState } from "react";
 
 function Post({ author, text }: { author: string; text: string }) {
   const [liked, setLiked] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
     <article className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 pb-2">
-      <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-muted font-bold text-foreground ring-4 ring-card">
+      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-full font-bold text-[var(--avatar-foreground)] ring-4 ring-card ${author === "Ola" ? "bg-[var(--avatar-1)]" : author === "Jan" ? "bg-[var(--avatar-2)]" : "bg-[var(--avatar-4)]"}`}>
         {author[0]}
       </span>
       <div>
@@ -18,6 +19,12 @@ function Post({ author, text }: { author: string; text: string }) {
           <Heart aria-hidden="true" size={17} fill={liked ? "currentColor" : "none"} />
           {liked ? "Polubiono" : "Polub"}
         </button>
+        <button type="button" aria-label={author === "Ola" ? "Zapisz wpis" : `Zapisz odpowiedź: ${author}`}
+          aria-pressed={saved} onClick={() => setSaved(!saved)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground hover:text-primary active:bg-muted aria-pressed:text-primary">
+          <Bookmark aria-hidden="true" size={17} fill={saved ? "currentColor" : "none"} />
+          {saved ? "Zapisano" : "Zapisz"}
+        </button>
       </div>
     </article>
   );
@@ -27,11 +34,11 @@ export function ProductPreview() {
   const [draft, setDraft] = useState("");
   const [replies, setReplies] = useState<string[]>([]);
   return (
-    <figure id="podglad" aria-label="Podgląd aplikacji Incommon" className="min-w-0 scroll-mt-20 rounded-3xl bg-muted p-2 sm:p-5">
-      <div className="rounded-2xl border border-border bg-card px-4 shadow-lg shadow-black/5 sm:px-6">
+    <figure id="podglad" aria-label="Podgląd aplikacji Incommon" className="min-w-0 scroll-mt-20 rounded-panel bg-muted p-2 sm:p-5">
+      <div className="rounded-panel border border-border bg-card px-4 shadow-lg shadow-black/5 sm:px-6">
         <figcaption className="border-b border-border py-4 font-semibold">Przykładowa rozmowa</figcaption>
         <div className="relative pt-5 before:absolute before:top-8 before:bottom-20 before:left-5 before:w-px before:bg-border">
-          <Post author="Ola" text="Mam wolne popołudnie w Krakowie. Gdzie idziecie, kiedy chcecie pobyć chwilę w ciszy?" />
+          <Post author="Ola" text="Mam wolne popołudnie w Krakowie. Gdzie idziecie, kiedy chcecie pobyć chwilę w ciszy? #krakow" />
           <Post author="Jan" text="Na Kopiec Krakusa. Weź coś ciepłego i zostań do zachodu słońca." />
           <div aria-live="polite">
             {replies.map((text, index) => <Post key={index} author="Ty" text={text} />)}

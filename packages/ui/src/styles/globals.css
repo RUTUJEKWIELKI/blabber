@@ -7,81 +7,96 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #F5F7FA;
-  --foreground: #172637;
-  --card: #FFFFFF;
-  --card-foreground: #172637;
-  --popover: #FFFFFF;
-  --popover-foreground: #172637;
-  --primary: #2459C6;
+  --background: #F7F3EC;
+  --foreground: #1C2420;
+  --card: #FFFDF8;
+  --card-foreground: #1C2420;
+  --popover: #FFFDF8;
+  --popover-foreground: #1C2420;
+  --primary: #175E4C;
   --primary-foreground: #FFFFFF;
-  --secondary: #FFFFFF;
-  --secondary-foreground: #172637;
-  --muted: #F5F7FA;
-  --muted-foreground: #526478;
-  --accent: #F5F7FA;
-  --accent-foreground: #172637;
+  --secondary: #EFE9DC;
+  --secondary-foreground: #1C2420;
+  --muted: #EFE9DC;
+  --muted-foreground: #59645D;
+  --accent: #E4EFE8;
+  --accent-foreground: #1C2420;
   --destructive: #B42318;
-  --border: #D9E1E9;
-  --input: #74869A;
-  --control-border: #74869A;
-  --ring: #2459C6;
+  --border: #DDD5C6;
+  --input: #7A7F76;
+  --control-border: #7A7F76;
+  --ring: #175E4C;
+  --avatar-1: #175E4C;
+  --avatar-2: #8A4B12;
+  --avatar-3: #6B3FA0;
+  --avatar-4: #1D5C99;
+  --avatar-5: #9C2B4A;
+  --avatar-6: #4A5D23;
+  --avatar-foreground: #FFFFFF;
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --radius: 0.75rem;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #172637;
-  --sidebar-primary: #2459C6;
+  --radius: 0.625rem;
+  --sidebar: #FFFDF8;
+  --sidebar-foreground: #1C2420;
+  --sidebar-primary: #175E4C;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F5F7FA;
-  --sidebar-accent-foreground: #172637;
-  --sidebar-border: #D9E1E9;
-  --sidebar-ring: #2459C6;
+  --sidebar-accent: #E4EFE8;
+  --sidebar-accent-foreground: #1C2420;
+  --sidebar-border: #DDD5C6;
+  --sidebar-ring: #175E4C;
 }
 
 .dark {
-  --background: #111A24;
-  --foreground: #EDF3F9;
-  --card: #1A2735;
-  --card-foreground: #EDF3F9;
-  --popover: #1A2735;
-  --popover-foreground: #EDF3F9;
-  --primary: #91B5FF;
-  --primary-foreground: #14223A;
-  --secondary: #1A2735;
-  --secondary-foreground: #EDF3F9;
-  --muted: #1A2735;
-  --muted-foreground: #AFC0D0;
-  --accent: #1A2735;
-  --accent-foreground: #EDF3F9;
-  --destructive: #F07565;
-  --border: #74869A;
-  --input: #74869A;
-  --control-border: #74869A;
-  --ring: #91B5FF;
+  --background: #121613;
+  --foreground: #EDF2EE;
+  --card: #1B211D;
+  --card-foreground: #EDF2EE;
+  --popover: #1B211D;
+  --popover-foreground: #EDF2EE;
+  --primary: #7FC8A9;
+  --primary-foreground: #0E241D;
+  --secondary: #232B26;
+  --secondary-foreground: #EDF2EE;
+  --muted: #232B26;
+  --muted-foreground: #B7C2B9;
+  --accent: #22352C;
+  --accent-foreground: #EDF2EE;
+  --destructive: #F08A7A;
+  --border: #39423C;
+  --input: #8A948C;
+  --control-border: #8A948C;
+  --ring: #7FC8A9;
+  --avatar-1: #175E4C;
+  --avatar-2: #8A4B12;
+  --avatar-3: #6B3FA0;
+  --avatar-4: #1D5C99;
+  --avatar-5: #9C2B4A;
+  --avatar-6: #4A5D23;
+  --avatar-foreground: #FFFFFF;
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: #1A2735;
-  --sidebar-foreground: #EDF3F9;
-  --sidebar-primary: #91B5FF;
-  --sidebar-primary-foreground: #14223A;
-  --sidebar-accent: #1A2735;
-  --sidebar-accent-foreground: #EDF3F9;
-  --sidebar-border: #74869A;
-  --sidebar-ring: #91B5FF;
+  --sidebar: #1B211D;
+  --sidebar-foreground: #EDF2EE;
+  --sidebar-primary: #7FC8A9;
+  --sidebar-primary-foreground: #0E241D;
+  --sidebar-accent: #22352C;
+  --sidebar-accent-foreground: #EDF2EE;
+  --sidebar-border: #39423C;
+  --sidebar-ring: #7FC8A9;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --spacing: 0.25rem;
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
+  --radius-control: 0.375rem;
+  --radius-panel: 0.625rem;
   --radius-avatar: 50%;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -125,6 +140,20 @@
 }
 
 @layer components {
+  .brand-wordmark {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .post-card {
+    padding-block: 1rem;
+  }
+
+  [data-density="compact"] .post-card {
+    padding-block: 0.625rem;
+  }
+
   .reveal.is-visible {
     opacity: 1;
     transform: none;

@@ -17,7 +17,7 @@ const STEPS = [
   {
     number: "03",
     title: "Napisz pierwszy wpis",
-    description: "Opublikuj krótki wpis na Home. Inni mogą odpowiedzieć i polajkować go.",
+    description: "Opublikuj krótki wpis na Home. Inni mogą odpowiedzieć, polajkować go i zapisać w zakładkach.",
     className: "md:max-w-xs",
   },
 ] as const;
@@ -26,7 +26,7 @@ export function HowItWorks() {
   return (
     <section id="jak-to-dziala" aria-labelledby="jak-dziala-title" className="py-14 sm:py-20">
       <Reveal>
-        <h2 id="jak-dziala-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h2 id="jak-dziala-title" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           Jak to działa
         </h2>
         <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">

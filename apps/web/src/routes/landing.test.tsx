@@ -195,6 +195,7 @@ describe("public landing page", () => {
     expect(within(section!).getByRole("heading", { name: "Profil, który jest Twój" })).toBeInTheDocument();
     expect(within(section!).getByRole("heading", { name: "Krótkie wpisy, prawdziwa rozmowa" })).toBeInTheDocument();
     expect(within(section!).getByRole("heading", { name: "Kanał i obserwowani" })).toBeInTheDocument();
+    expect(within(section!).getByRole("heading", { name: "Zakładki, powiadomienia i hashtagi" })).toBeInTheDocument();
     expect(within(section!).getByRole("heading", { name: "Jasny, ciemny i systemowy motyw" })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/10\s?000|lorem|testimon/i);
     for (const link of within(section!).queryAllByRole("link")) {

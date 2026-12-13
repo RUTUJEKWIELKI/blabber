@@ -1,10 +1,11 @@
 import { Theme } from "@astryxdesign/core/theme";
 import { Toaster } from "@blabber/ui/components/sonner";
 import type { QueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { HeadContent, Outlet, createRootRouteWithContext } from "@tanstack/react-router";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { defaultThemeSlug, themes } from "../astryx-themes";
+import { applyStoredDensity } from "@/lib/preferences";
 import type { trpc } from "@/utils/trpc";
 
 
@@ -22,7 +23,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       },
       {
         name: "description",
-        content: "A simple microblog with sign-in, profiles, short posts, replies, likes, and follows.",
+        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
       },
     ],
     links: [
@@ -35,6 +36,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootComponent() {
+  useEffect(() => {
+    applyStoredDensity();
+  }, []);
+
   return (
     <>
       <HeadContent />

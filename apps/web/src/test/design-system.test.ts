@@ -41,20 +41,29 @@ describe("design system tokens", () => {
   it("light and dark themes expose the approved semantic tokens", () => {
     const root = getComputedStyle(document.documentElement);
 
-    expect(root.getPropertyValue("--background").trim()).toBe("#F5F7FA");
-    expect(root.getPropertyValue("--primary").trim()).toBe("#2459C6");
-    expect(root.getPropertyValue("--control-border").trim()).toBe("#74869A");
-    expect(root.getPropertyValue("--font-sans").trim()).toBe('"Inter Variable", sans-serif');
+    expect(root.getPropertyValue("--background").trim()).toBe("#F7F3EC");
+    expect(root.getPropertyValue("--primary").trim()).toBe("#175E4C");
+    expect(root.getPropertyValue("--control-border").trim()).toBe("#7A7F76");
+    expect(root.getPropertyValue("--font-sans").trim()).toBe('"Inter Variable", system-ui, sans-serif');
     expect(root.getPropertyValue("--spacing").trim()).toBe("0.25rem");
-    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.5rem");
-    expect(root.getPropertyValue("--radius-panel").trim()).toBe("0.75rem");
+    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.375rem");
+    expect(root.getPropertyValue("--radius-panel").trim()).toBe("0.625rem");
     expect(root.getPropertyValue("--radius-avatar").trim()).toBe("50%");
+
+    expect(contrastRatio("#1C2420", "#F7F3EC")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#59645D", "#FFFDF8")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#FFFFFF", "#175E4C")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#175E4C", "#F7F3EC")).toBeGreaterThanOrEqual(4.5);
+    expect(root.getPropertyValue("--font-display").trim()).toContain("Georgia");
 
     document.documentElement.classList.add("dark");
     const dark = getComputedStyle(document.documentElement);
 
-    expect(dark.getPropertyValue("--background").trim()).toBe("#111A24");
-    expect(dark.getPropertyValue("--primary").trim()).toBe("#91B5FF");
+    expect(contrastRatio("#EDF2EE", "#121613")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#B7C2B9", "#1B211D")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#0E241D", "#7FC8A9")).toBeGreaterThanOrEqual(4.5);
+    expect(dark.getPropertyValue("--background").trim()).toBe("#121613");
+    expect(dark.getPropertyValue("--primary").trim()).toBe("#7FC8A9");
   });
 
   it("keeps destructive text and button states readable in both themes", () => {
@@ -92,7 +101,7 @@ describe("design system tokens", () => {
       dark.getPropertyValue("--card").trim(),
     ];
 
-    expect(darkError).toBe("#F07565");
+    expect(darkError).toBe("#F08A7A");
     for (const surface of darkSurfaces) {
       expect(contrastRatio(darkError, surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(darkError, tint(darkError, surface, 0.05))).toBeGreaterThanOrEqual(4.5);

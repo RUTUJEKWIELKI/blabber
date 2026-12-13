@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
-import { PostFeed } from "@/components/post-feed";
+import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader } from "@/components/profile-header";
 import SocialAppShell from "@/components/social-app-shell";
 import { trpc } from "@/utils/trpc";
@@ -58,14 +58,12 @@ function UserProfilePage() {
         </div>
 
         {profileQuery.isSuccess && (
-          <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
-            <PostFeed
-              currentUserId={viewer.id}
-              authorId={profileQuery.data.id}
-              emptyTitle="No posts yet"
-              emptyDescription={`${profileQuery.data.name} has not posted anything yet.`}
-            />
-          </div>
+          <ProfileTabs
+            profileId={profileQuery.data.id}
+            profileName={profileQuery.data.name}
+            currentUserId={viewer.id}
+            isSelf={profileQuery.data.isSelf}
+          />
         )}
       </section>
     </SocialAppShell>

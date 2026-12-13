@@ -6,11 +6,13 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
 import SocialAppShell from "@/components/social-app-shell";
 import { authClient } from "@/lib/auth-client";
+import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/settings")({
@@ -84,6 +86,7 @@ function SettingsPage() {
   const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
+  const [density, setDensity] = useState<FeedDensity>(() => getFeedDensity());
 
   const updateProfile = useMutation(
     trpc.user.updateProfile.mutationOptions({
@@ -177,7 +180,7 @@ function SettingsPage() {
       <section className="py-6 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Edit profile</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Edit profile</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Update how you appear to other people.
             </p>
@@ -326,6 +329,44 @@ function SettingsPage() {
             </Button>
           </div>
         </form>
+
+        <section
+          aria-labelledby="appearance-title"
+          className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6"
+        >
+          <h2 id="appearance-title" className="font-display text-xl font-semibold">
+            Appearance
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Feed density changes how much space each post takes. It is saved on this device.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Feed density">
+            {(
+              [
+                { value: "comfortable", label: "Comfortable" },
+                { value: "compact", label: "Compact" },
+              ] as const
+            ).map((option) => (
+              <Button
+                key={option.value}
+                type="button"
+                variant={density === option.value ? "default" : "outline"}
+                className="min-h-11"
+                aria-pressed={density === option.value}
+                onClick={() => {
+                  setDensity(option.value);
+                  setFeedDensity(option.value);
+                  toast.success(`Feed density: ${option.label.toLowerCase()}`);
+                }}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Theme (light, dark, or system) is in the top bar.
+          </p>
+        </section>
       </section>
     </SocialAppShell>
   );

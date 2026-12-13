@@ -184,7 +184,7 @@ describe("protected social pages", () => {
     expect(await screen.findByRole("img", { name: "Initials for !!!" })).toHaveTextContent("B");
   });
 
-  it("social navigation links to Home, Search, and Profile", async () => {
+  it("social navigation links to Home, Search, Notifications, Bookmarks, and Profile", async () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
     renderAt("/home");
 
@@ -193,7 +193,7 @@ describe("protected social pages", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
 
-    expect(destinations).toEqual(["/home", "/search", "/profile"]);
+    expect(destinations).toEqual(["/home", "/search", "/notifications", "/bookmarks", "/profile"]);
   });
 
   it("reports a failed sign-out and allows another attempt", async () => {

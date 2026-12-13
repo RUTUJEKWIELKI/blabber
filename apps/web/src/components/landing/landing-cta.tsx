@@ -9,7 +9,7 @@ export function LandingCta({ isSignedIn }: { isSignedIn: boolean }) {
         <Reveal className="flex flex-wrap items-center justify-between gap-6">
           <h2
             id="cta-title"
-            className="max-w-[16ch] text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl"
+            className="max-w-[16ch] font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl"
           >
             Zacznij od własnego profilu<span className="text-primary-foreground">.</span>
           </h2>

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { PostFeed } from "@/components/post-feed";
+import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader, type Profile } from "@/components/profile-header";
 import SocialAppShell from "@/components/social-app-shell";
 import { authClient } from "@/lib/auth-client";
@@ -75,7 +75,7 @@ function ProfilePage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Profile</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Profile</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           This is how other people see you on incommon.
         </p>
@@ -108,25 +108,7 @@ function ProfilePage() {
           )}
         </div>
 
-        <div className="mt-8">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold">Your posts</h2>
-            <span className="text-sm text-muted-foreground">Newest first</span>
-          </div>
-          <div className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
-            <PostFeed
-              currentUserId={user.id}
-              authorId={user.id}
-              emptyTitle="You have not posted yet"
-              emptyDescription="Share your first short post from the Home page."
-              emptyAction={
-                <Button render={<Link to="/home" />} className="min-h-11">
-                  Write a post
-                </Button>
-              }
-            />
-          </div>
-        </div>
+        <ProfileTabs profileId={user.id} profileName={profile.name} currentUserId={user.id} isSelf />
 
         <div className="mt-10 border-t border-border pt-6">
           {signOutError && (

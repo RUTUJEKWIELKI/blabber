@@ -11,11 +11,11 @@ export function LandingHero({ isSignedIn, isPending }: LandingHeroProps) {
   return (
     <div className="mx-auto grid max-w-xl grid-cols-1 gap-10 py-12 sm:py-16 lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-16 lg:py-24">
       <section>
-        <h1 className="text-[clamp(2.65rem,11vw,4.75rem)] font-bold leading-[0.99] tracking-[-0.055em] lg:text-[clamp(4rem,6.3vw,4.8rem)]">
+        <h1 className="font-display text-[clamp(2.65rem,11vw,4.75rem)] font-semibold leading-[0.99] tracking-[-0.055em] lg:text-[clamp(4rem,6.3vw,4.8rem)]">
           Krótkie wpisy. <br />Prawdziwe <br />rozmowy<span className="text-primary">.</span>
         </h1>
         <p className="mt-6 max-w-sm text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-          Incommon to spokojny mikroblog. Podziel się tym, co chodzi Ci po głowie, i czytaj wpisy osób, które obserwujesz.
+          Incommon to spokojny mikroblog. Pisz krótkie wpisy, oznaczaj #hashtagi, zapisuj posty na później i czytaj osoby, które obserwujesz.
         </p>
         {isPending ? (
           <p className="mt-4 text-sm text-muted-foreground" role="status">

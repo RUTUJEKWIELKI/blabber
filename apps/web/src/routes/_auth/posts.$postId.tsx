@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
-import { PostCard } from "@/components/post-card";
+import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
 import SocialAppShell from "@/components/social-app-shell";
 import { trpc } from "@/utils/trpc";
@@ -63,7 +63,7 @@ function PostPage() {
             </article>
 
             <div className="mt-6">
-              <h2 className="text-lg font-semibold">
+              <h2 className="font-display text-lg font-semibold">
                 {postQuery.data.post.replyCount === 1
                   ? "1 reply"
                   : `${postQuery.data.post.replyCount} replies`}
@@ -84,7 +84,7 @@ function PostPage() {
                 </p>
               ) : (
                 <div className="divide-y divide-border">
-                  {postQuery.data.replies.map((reply) => (
+                  {(postQuery.data.replies as FeedPost[]).map((reply) => (
                     <PostCard
                       key={reply.id}
                       post={reply}

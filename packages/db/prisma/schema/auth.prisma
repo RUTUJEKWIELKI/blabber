@@ -20,6 +20,9 @@ model User {
   likes         Like[]
   followers     Follow[] @relation("FollowFollowing")
   following     Follow[] @relation("FollowFollower")
+  bookmarks     Bookmark[]
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
 
   @@unique([email])
   @@map("user")

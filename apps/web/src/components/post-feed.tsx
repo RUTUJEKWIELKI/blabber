@@ -2,7 +2,7 @@ import { Skeleton } from "@blabber/ui/components/skeleton";
 import { Button } from "@blabber/ui/components/button";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { trpc } from "@/utils/trpc";
 
@@ -31,6 +31,12 @@ export function PostFeed({
   following = false,
   authorId,
   query,
+  hashtag,
+  likedById,
+  bookmarkedOnly = false,
+  repliesByAuthorId,
+  sort = "latest",
+  pinnedOnly = false,
   emptyTitle = "No posts yet",
   emptyDescription = "When someone posts, their words will show up here.",
   emptyAction,
@@ -40,6 +46,12 @@ export function PostFeed({
   following?: boolean;
   authorId?: string;
   query?: string;
+  hashtag?: string;
+  likedById?: string;
+  bookmarkedOnly?: boolean;
+  repliesByAuthorId?: string;
+  sort?: "latest" | "top";
+  pinnedOnly?: boolean;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
   emptyAction?: ReactNode;
@@ -52,12 +64,35 @@ export function PostFeed({
         following,
         authorId: authorId ?? null,
         query: query || undefined,
+        hashtag: hashtag || undefined,
+        likedById: likedById ?? null,
+        bookmarkedOnly,
+        repliesByAuthorId: repliesByAuthorId ?? null,
+        sort,
+        pinnedOnly,
       },
       {
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
       },
     ),
   );
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feedQuery;
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (feedQuery.isPending) {
     return (
@@ -114,6 +149,7 @@ export function PostFeed({
           <PostCard key={post.id} post={post} currentUserId={currentUserId} />
         ))}
       </div>
+      <div ref={sentinelRef} aria-hidden="true" />
       {feedQuery.hasNextPage && (
         <div className="border-t border-border px-4 py-4 text-center sm:px-5">
           <Button

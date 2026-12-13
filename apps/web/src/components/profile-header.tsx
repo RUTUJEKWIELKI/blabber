@@ -1,13 +1,11 @@
 import { UserAvatar } from "@/components/user-avatar";
-import { Button } from "@blabber/ui/components/button";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Link2, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 
+import { FollowButton } from "@/components/follow-button";
+import { RichText } from "@/components/rich-text";
 import { formatJoinedDate } from "@/lib/format";
-import { trpc } from "@/utils/trpc";
 
 export type Profile = {
   id: string;
@@ -49,23 +47,12 @@ export function ProfileHeader({
   showPrivateDetails?: boolean;
   showProfileLink?: boolean;
 }) {
-  const queryClient = useQueryClient();
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
-
-  const followMutation = useMutation(
-    trpc.user.toggleFollow.mutationOptions({
-      onSuccess: async (result) => {
-        toast.success(result.following ? `You follow ${profile.name}` : `You unfollowed ${profile.name}`);
-        await queryClient.invalidateQueries();
-      },
-      onError: (error) => toast.error(error.message),
-    }),
-  );
 
   return (
     <section
       aria-label={`${profile.name}'s profile`}
-      className="rounded-panel border border-border bg-card p-5 sm:p-6"
+      className="overflow-hidden rounded-panel border border-border bg-card shadow-[inset_0_3px_0_var(--primary)] p-5 sm:p-6"
     >
       <div className="flex min-w-0 flex-wrap items-start gap-4">
         <UserAvatar
@@ -75,33 +62,20 @@ export function ProfileHeader({
           label={`Initials for ${profile.name}`}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="wrap-break-word text-xl font-semibold tracking-tight">{profile.name}</h2>
+          <h2 className="font-display text-2xl font-semibold tracking-tight wrap-break-word">{profile.name}</h2>
           {profile.username && (
             <p className="break-all text-sm text-muted-foreground">@{profile.username}</p>
           )}
           {profile.bio && (
-            <p className="mt-2 max-w-prose whitespace-pre-wrap break-words text-sm leading-6 text-foreground">
-              {profile.bio}
+            <p className="mt-2 max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
+              <RichText content={profile.bio} />
             </p>
           )}
         </div>
         <div className="shrink-0">
           {action ??
             (!profile.isSelf && (
-              <Button
-                type="button"
-                variant={profile.isFollowing ? "outline" : "default"}
-                className="min-h-11"
-                aria-pressed={profile.isFollowing}
-                disabled={followMutation.isPending}
-                onClick={() => followMutation.mutate({ userId: profile.id })}
-              >
-                {followMutation.isPending
-                  ? "Updating..."
-                  : profile.isFollowing
-                    ? "Following"
-                    : "Follow"}
-              </Button>
+              <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} />
             ))}
         </div>
       </div>
