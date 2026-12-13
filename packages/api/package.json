@@ -1,0 +1,22 @@
+{
+  "name": "@blabber/api",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@blabber/auth": "workspace:*",
+    "@blabber/db": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@blabber/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

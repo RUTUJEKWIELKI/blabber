@@ -1,0 +1,28 @@
+// Better-T-Stack project metadata
+//
+// Keep this file to use the `add` command.
+// Add addons: pnpm dlx create-better-t-stack@latest add
+//
+// Docs: https://better-t-stack.dev/docs
+// Stack Builder: https://better-t-stack.dev/new
+
+{
+  "$schema": "https://r2.better-t-stack.dev/schema.json",
+  "version": "3.49.4",
+  "createdAt": "2026-12-12T13:14:07.716Z",
+  "reproducibleCommand": "pnpm create better-t-stack@latest blabber --frontend tanstack-router --backend fastify --runtime node --database postgres --orm prisma --api trpc --auth better-auth --payments polar --addons fumadocs turborepo --examples none --db-setup neon --web-deploy docker --server-deploy docker --git --package-manager pnpm --install",
+  "database": "postgres",
+  "orm": "prisma",
+  "backend": "fastify",
+  "runtime": "node",
+  "frontend": ["tanstack-router"],
+  "addons": ["fumadocs", "turborepo"],
+  "examples": [],
+  "auth": "better-auth",
+  "payments": "polar",
+  "packageManager": "pnpm",
+  "dbSetup": "neon",
+  "api": "trpc",
+  "webDeploy": "docker",
+  "serverDeploy": "docker",
+}

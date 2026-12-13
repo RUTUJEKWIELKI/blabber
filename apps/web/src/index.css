@@ -1,0 +1,5 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "@blabber/ui/globals.css";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";

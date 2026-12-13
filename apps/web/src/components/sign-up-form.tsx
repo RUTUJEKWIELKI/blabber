@@ -1,0 +1,615 @@
+import { Button } from "@blabber/ui/components/button";
+import { Input } from "@blabber/ui/components/input";
+import { Label } from "@blabber/ui/components/label";
+import { Textarea } from "@blabber/ui/components/textarea";
+import { cn } from "@blabber/ui/lib/utils";
+import { useForm } from "@tanstack/react-form";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  AtSign,
+  CalendarDays,
+  ChevronDown,
+  CircleAlert,
+  Eye,
+  EyeOff,
+  Globe,
+  Link2,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  SlidersHorizontal,
+  User,
+} from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import z from "zod";
+
+import { authClient } from "@/lib/auth-client";
+import { getAuthDestination } from "@/lib/auth-destination";
+
+import Loader from "./loader";
+
+const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
+
+function dateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+const TODAY = dateInputValue(new Date());
+const OLDEST_DATE = dateInputValue(new Date(new Date().getFullYear() - 120, 0, 1));
+
+function isAtLeast13YearsOld(value: string) {
+  const birthDate = new Date(`${value}T12:00:00.000Z`);
+  const now = new Date();
+  const thirteenthBirthday = new Date(
+    Date.UTC(birthDate.getUTCFullYear() + 13, birthDate.getUTCMonth(), birthDate.getUTCDate()),
+  );
+  return thirteenthBirthday <= now;
+}
+
+// Optional fields may be left empty; when filled in they must be valid.
+const optionalTrimmed = (max: number, tooLongMessage: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, tooLongMessage)
+    .transform((value) => value || undefined);
+
+const birthDateSchema = z
+  .string()
+  .refine((value) => value === "" || !Number.isNaN(Date.parse(value)), "Enter a valid date of birth")
+  .refine((value) => value === "" || value <= TODAY, "Date of birth cannot be in the future")
+  .refine((value) => value === "" || isAtLeast13YearsOld(value), "You must be at least 13 years old");
+
+const signUpSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(50, "Name is too long"),
+    email: z.email("Invalid email address"),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string().min(1, "Confirm your password"),
+    // Optional profile details — empty is fine, filled values are validated.
+    username: z
+      .string()
+      .trim()
+      .refine((value) => value === "" || value.length >= 3, "Username must be at least 3 characters")
+      .refine((value) => value === "" || value.length <= 20, "Username must be at most 20 characters")
+      .refine(
+        (value) => value === "" || /^[a-zA-Z0-9_]+$/.test(value),
+        "Use letters, numbers, or underscores only",
+      )
+      .transform((value) => (value ? value.toLowerCase() : undefined)),
+    dateOfBirth: birthDateSchema,
+    gender: z
+      .string()
+      .refine(
+        (value) => value === "" || (GENDERS as readonly string[]).includes(value),
+        "Select your gender",
+      ),
+    phoneNumber: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || /^\+?[0-9\s\-()]{7,20}$/.test(value),
+        "Enter a valid phone number",
+      )
+      .transform((value) => value || undefined),
+    country: optionalTrimmed(60, "Country is too long"),
+    city: optionalTrimmed(60, "City is too long"),
+    website: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || (z.url().safeParse(value).success && value.length <= 200),
+        "Enter a valid website URL, starting with https://",
+      )
+      .transform((value) => value || undefined),
+    bio: optionalTrimmed(160, "Bio must be at most 160 characters"),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+type FormValues = z.infer<typeof signUpSchema>;
+type FieldName = keyof FormValues;
+
+const optionalLabel = (label: string) => (
+  <>
+    {label}{" "}
+    <span className="font-normal text-muted-foreground">(optional)</span>
+  </>
+);
+
+const inputIconClass =
+  "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground";
+
+const STRENGTH_LABELS = ["Too short", "Weak", "Fair", "Good", "Strong"] as const;
+
+function passwordStrength(password: string): number {
+  if (password.length < 8) return 0;
+  let score = 1;
+  if (password.length >= 12) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) score += 1;
+  return Math.min(score, 4);
+}
+
+export default function SignUpForm({ returnTo }: { returnTo?: string }) {
+  const navigate = useNavigate();
+  const { isPending } = authClient.useSession();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showOptional, setShowOptional] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const defaultValues = {
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    username: "",
+    dateOfBirth: "",
+    gender: "",
+    phoneNumber: "",
+    country: "",
+    city: "",
+    website: "",
+    bio: "",
+  } as FormValues;
+
+  const form = useForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      setErrorMessage(null);
+      const username = value.username?.trim().toLowerCase();
+      const phoneNumber = value.phoneNumber?.trim();
+      const country = value.country?.trim();
+      const city = value.city?.trim();
+      const website = value.website?.trim();
+      const bio = value.bio?.trim();
+      try {
+        await authClient.signUp.email(
+          {
+            email: value.email.trim(),
+            password: value.password,
+            name: value.name.trim(),
+            ...(username ? { username } : {}),
+            ...(value.dateOfBirth
+              ? { dateOfBirth: new Date(`${value.dateOfBirth}T12:00:00.000Z`) }
+              : {}),
+            ...(value.gender ? { gender: value.gender } : {}),
+            ...(phoneNumber ? { phoneNumber } : {}),
+            ...(country ? { country } : {}),
+            ...(city ? { city } : {}),
+            ...(website ? { website } : {}),
+            ...(bio ? { bio } : {}),
+          },
+          {
+            onSuccess: () => {
+              navigate({ to: getAuthDestination(returnTo) });
+              toast.success("Account created successfully");
+            },
+            onError: (error) => {
+              setErrorMessage(error.error.message || error.error.statusText || "Sign up failed. Try again.");
+            },
+          },
+        );
+      } catch {
+        setErrorMessage("Could not create your account. Check your connection and try again.");
+      }
+    },
+    validators: {
+      onSubmit: signUpSchema,
+    },
+  });
+
+  if (isPending) {
+    return <Loader />;
+  }
+
+  const renderTextField = (
+    name: FieldName,
+    label: React.ReactNode,
+    options: {
+      type?: string;
+      autoComplete?: string;
+      placeholder?: string;
+      hint?: string;
+      min?: string;
+      max?: string;
+      maxLength?: number;
+      inputMode?: "tel" | "url" | "email";
+      icon?: React.ReactNode;
+    } = {},
+  ) => (
+    <form.Field name={name}>
+      {(field) => {
+        const hasErrors = field.state.meta.errors.length > 0;
+        const hintId = options.hint ? `${field.name}-hint` : undefined;
+        const errorId = hasErrors ? `${field.name}-error` : undefined;
+        const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+        const isPasswordField = options.type === "password";
+        const isVisible =
+          name === "password" ? showPassword : name === "confirmPassword" ? showConfirmPassword : false;
+        const toggleVisibility = () => {
+          if (name === "password") setShowPassword((visible) => !visible);
+          else setShowConfirmPassword((visible) => !visible);
+        };
+        const strength =
+          name === "password" ? passwordStrength(String(field.state.value ?? "")) : 0;
+        return (
+          <div className="space-y-2">
+            <Label htmlFor={field.name}>{label}</Label>
+            <div className="relative">
+              {options.icon}
+              <Input
+                id={field.name}
+                name={field.name}
+                type={isPasswordField ? (isVisible ? "text" : "password") : options.type}
+                autoComplete={options.autoComplete}
+                placeholder={options.placeholder}
+                min={options.min}
+                max={options.max}
+                maxLength={options.maxLength}
+                inputMode={options.inputMode}
+                className={cn(
+                  "min-h-11 text-base",
+                  options.icon && "pl-11",
+                  isPasswordField && "pr-12",
+                )}
+                aria-invalid={hasErrors}
+                aria-describedby={describedBy}
+                value={field.state.value ?? ""}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+              {isPasswordField && (
+                <button
+                  type="button"
+                  aria-label={isVisible ? "Hide password" : "Show password"}
+                  aria-pressed={isVisible}
+                  onClick={toggleVisibility}
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {isVisible ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
+            {options.hint && (
+              <p id={hintId} className="text-sm text-muted-foreground">
+                {options.hint}
+              </p>
+            )}
+            {name === "password" && String(field.state.value ?? "").length > 0 && (
+              <div className="space-y-1.5 pt-0.5">
+                <div
+                  className="flex gap-1.5"
+                  role="img"
+                  aria-label={`Password strength: ${STRENGTH_LABELS[strength]}`}
+                >
+                  {[0, 1, 2, 3].map((index) => (
+                    <span
+                      key={index}
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 flex-1 rounded-full transition-colors",
+                        index < strength
+                          ? strength <= 1
+                            ? "bg-destructive"
+                            : "bg-primary"
+                          : "bg-border",
+                      )}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Password strength:{" "}
+                  <span className="font-medium text-foreground">{STRENGTH_LABELS[strength]}</span>
+                </p>
+              </div>
+            )}
+            {hasErrors && (
+              <p id={errorId} className="text-sm text-destructive" role="alert">
+                {field.state.meta.errors.map((error) => error?.message).join(" ")}
+              </p>
+            )}
+          </div>
+        );
+      }}
+    </form.Field>
+  );
+
+  return (
+    <div className="w-full">
+      <div className="mb-7">
+        <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
+          Create an account<span aria-hidden="true" className="text-primary">.</span>
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Create your Incommon account. You can add profile details now or later.
+        </p>
+      </div>
+
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          form.handleSubmit();
+        }}
+        className="space-y-5"
+      >
+        {renderTextField("name", "Name", {
+          autoComplete: "name",
+          placeholder: "Alex Example",
+          icon: (
+            <span className={inputIconClass}>
+              <User className="size-4" aria-hidden="true" />
+            </span>
+          ),
+        })}
+
+        {renderTextField("email", "Email", {
+          type: "email",
+          autoComplete: "email",
+          inputMode: "email",
+          placeholder: "you@example.com",
+          icon: (
+            <span className={inputIconClass}>
+              <Mail className="size-4" aria-hidden="true" />
+            </span>
+          ),
+        })}
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          {renderTextField("password", "Password", {
+            type: "password",
+            autoComplete: "new-password",
+            hint: "At least 8 characters.",
+            icon: (
+              <span className={inputIconClass}>
+                <Lock className="size-4" aria-hidden="true" />
+              </span>
+            ),
+          })}
+          {renderTextField("confirmPassword", "Confirm password", {
+            type: "password",
+            autoComplete: "new-password",
+            icon: (
+              <span className={inputIconClass}>
+                <ShieldCheck className="size-4" aria-hidden="true" />
+              </span>
+            ),
+          })}
+        </div>
+
+        <button
+          type="button"
+          aria-expanded={showOptional}
+          onClick={() => setShowOptional((open) => !open)}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-control border border-dashed border-control-border bg-muted/50 px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span className="flex min-h-11 items-center gap-2">
+            <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {showOptional ? "Hide profile details" : "Add profile details (optional)"}
+          </span>
+          <ChevronDown
+            className={cn("size-4 shrink-0 transition-transform", showOptional && "rotate-180")}
+            aria-hidden="true"
+          />
+        </button>
+
+        {showOptional && (
+          <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-300">
+            <div className="grid gap-5 sm:grid-cols-2">
+              {renderTextField("username", optionalLabel("Username"), {
+                autoComplete: "username",
+                placeholder: "alex_example",
+                hint: "3–20 characters: letters, numbers, underscores.",
+                maxLength: 20,
+                icon: (
+                  <span className={inputIconClass}>
+                    <AtSign className="size-4" aria-hidden="true" />
+                  </span>
+                ),
+              })}
+              {renderTextField("dateOfBirth", optionalLabel("Date of birth"), {
+                type: "date",
+                autoComplete: "bday",
+                min: OLDEST_DATE,
+                max: TODAY,
+                icon: (
+                  <span className={inputIconClass}>
+                    <CalendarDays className="size-4" aria-hidden="true" />
+                  </span>
+                ),
+              })}
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <form.Field name="gender">
+                {(field) => {
+                  const hasErrors = field.state.meta.errors.length > 0;
+                  return (
+                    <div className="space-y-2">
+                      <Label htmlFor={field.name}>{optionalLabel("Gender")}</Label>
+                      <div className="relative">
+                        <select
+                          id={field.name}
+                          name={field.name}
+                          className="min-h-11 w-full appearance-none rounded-[var(--radius-control)] border border-control-border bg-background px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
+                          aria-invalid={hasErrors}
+                          aria-describedby={hasErrors ? `${field.name}-error` : undefined}
+                          value={field.state.value ?? ""}
+                          onBlur={field.handleBlur}
+                          onChange={(e) =>
+                            field.handleChange(e.target.value as FormValues["gender"])
+                          }
+                        >
+                          <option value="">Select gender (optional)</option>
+                          {GENDERS.map((gender) => (
+                            <option key={gender} value={gender}>
+                              {gender}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      {hasErrors && (
+                        <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
+                          {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                        </p>
+                      )}
+                    </div>
+                  );
+                }}
+              </form.Field>
+              {renderTextField("phoneNumber", optionalLabel("Phone number"), {
+                type: "tel",
+                autoComplete: "tel",
+                inputMode: "tel",
+                placeholder: "+48 123 456 789",
+                icon: (
+                  <span className={inputIconClass}>
+                    <Phone className="size-4" aria-hidden="true" />
+                  </span>
+                ),
+              })}
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              {renderTextField("country", optionalLabel("Country"), {
+                autoComplete: "country-name",
+                placeholder: "Poland",
+                maxLength: 60,
+                icon: (
+                  <span className={inputIconClass}>
+                    <Globe className="size-4" aria-hidden="true" />
+                  </span>
+                ),
+              })}
+              {renderTextField("city", optionalLabel("City"), {
+                autoComplete: "address-level2",
+                placeholder: "Warsaw",
+                maxLength: 60,
+                icon: (
+                  <span className={inputIconClass}>
+                    <MapPin className="size-4" aria-hidden="true" />
+                  </span>
+                ),
+              })}
+            </div>
+
+            {renderTextField("website", optionalLabel("Website"), {
+              type: "url",
+              autoComplete: "url",
+              inputMode: "url",
+              placeholder: "https://example.com",
+              icon: (
+                <span className={inputIconClass}>
+                  <Link2 className="size-4" aria-hidden="true" />
+                </span>
+              ),
+            })}
+
+            <form.Field name="bio">
+              {(field) => {
+                const hasErrors = field.state.meta.errors.length > 0;
+                return (
+                  <div className="space-y-2">
+                    <Label htmlFor={field.name}>{optionalLabel("Bio")}</Label>
+                    <Textarea
+                      id={field.name}
+                      name={field.name}
+                      className="min-h-24 px-3 py-2 text-base"
+                      placeholder="Tell people a little about yourself"
+                      maxLength={160}
+                      aria-invalid={hasErrors}
+                      aria-describedby={
+                        hasErrors ? `${field.name}-error` : `${field.name}-hint`
+                      }
+                      value={field.state.value ?? ""}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <p id={`${field.name}-hint`} className="text-sm text-muted-foreground">
+                        Up to 160 characters.
+                      </p>
+                      <p className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-hidden="true">
+                        {String(field.state.value ?? "").length}/160
+                      </p>
+                    </div>
+                    {hasErrors && (
+                      <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
+                        {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                      </p>
+                    )}
+                  </div>
+                );
+              }}
+            </form.Field>
+          </div>
+        )}
+
+        <form.Subscribe
+          selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}
+        >
+          {({ canSubmit, isSubmitting }) => (
+            <Button
+              type="submit"
+              size="lg"
+              className="min-h-12 w-full text-base font-semibold shadow-sm"
+              disabled={!canSubmit || isSubmitting}
+            >
+              {isSubmitting ? (
+                "Creating account..."
+              ) : (
+                <>
+                  Sign Up
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </>
+              )}
+            </Button>
+          )}
+        </form.Subscribe>
+      </form>
+
+      {errorMessage && (
+        <div
+          className="mt-5 flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>{errorMessage}</p>
+        </div>
+      )}
+
+      <div className="mt-7 border-t border-border pt-5 text-center">
+        <p className="text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link
+            to="/login"
+            search={{ returnTo }}
+            className="inline-flex min-h-11 items-center rounded-control px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

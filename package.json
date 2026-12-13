@@ -1,0 +1,41 @@
+{
+  "name": "blabber",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev --ui=stream",
+    "build": "turbo run build",
+    "check-types": "turbo run check-types",
+    "dev:web": "turbo run dev -F web --ui=stream --",
+    "dev:server": "turbo run dev -F server --ui=stream --",
+    "dev:fumadocs": "turbo run dev -F fumadocs --ui=stream --",
+    "db:push": "turbo run db:push -F @blabber/db --",
+    "db:studio": "turbo run db:studio -F @blabber/db --",
+    "db:generate": "turbo run db:generate -F @blabber/db --",
+    "db:migrate": "turbo run db:migrate -F @blabber/db --",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "auth:generate": "cd apps/server && pnpm run auth:generate"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@blabber/config": "workspace:*",
+    "@types/node": "catalog:",
+    "turbo": "^2.11.14",
+    "typescript": "catalog:",
+    "varlock": "catalog:"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

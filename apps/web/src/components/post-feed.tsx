@@ -1,0 +1,132 @@
+import { Skeleton } from "@blabber/ui/components/skeleton";
+import { Button } from "@blabber/ui/components/button";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { MessageSquare } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { trpc } from "@/utils/trpc";
+
+import { PostCard } from "./post-card";
+
+function FeedSkeleton() {
+  return (
+    <div className="divide-y divide-border" role="status" aria-label="Loading posts">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex gap-3 px-4 py-4 sm:px-5">
+          <Skeleton className="size-11 shrink-0 rounded-avatar" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">Loading posts...</span>
+    </div>
+  );
+}
+
+export function PostFeed({
+  currentUserId,
+  following = false,
+  authorId,
+  query,
+  emptyTitle = "No posts yet",
+  emptyDescription = "When someone posts, their words will show up here.",
+  emptyAction,
+  className,
+}: {
+  currentUserId: string;
+  following?: boolean;
+  authorId?: string;
+  query?: string;
+  emptyTitle?: string;
+  emptyDescription?: ReactNode;
+  emptyAction?: ReactNode;
+  className?: string;
+}) {
+  const feedQuery = useInfiniteQuery(
+    trpc.post.list.infiniteQueryOptions(
+      {
+        limit: 20,
+        following,
+        authorId: authorId ?? null,
+        query: query || undefined,
+      },
+      {
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+      },
+    ),
+  );
+
+  if (feedQuery.isPending) {
+    return (
+      <div className={className}>
+        <FeedSkeleton />
+      </div>
+    );
+  }
+
+  if (feedQuery.isError) {
+    return (
+      <div className={className}>
+        <div className="px-4 py-8 text-center sm:px-5">
+          <p className="rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+            We could not load posts. Check your connection and try again.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4 min-h-11"
+            onClick={() => void feedQuery.refetch()}
+            disabled={feedQuery.isRefetching}
+          >
+            {feedQuery.isRefetching ? "Trying again..." : "Try again"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const posts = feedQuery.data.pages.flatMap((page) => page.items);
+
+  if (posts.length === 0) {
+    return (
+      <div className={className}>
+        <div className="flex flex-col items-center px-4 py-12 text-center sm:px-5">
+          <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
+            <MessageSquare className="size-6" aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-foreground">{emptyTitle}</h2>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            {emptyDescription}
+          </p>
+          {emptyAction && <div className="mt-4">{emptyAction}</div>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={className}>
+      <div className="divide-y divide-border">
+        {posts.map((post) => (
+          <PostCard key={post.id} post={post} currentUserId={currentUserId} />
+        ))}
+      </div>
+      {feedQuery.hasNextPage && (
+        <div className="border-t border-border px-4 py-4 text-center sm:px-5">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={feedQuery.isFetchingNextPage}
+            onClick={() => void feedQuery.fetchNextPage()}
+          >
+            {feedQuery.isFetchingNextPage ? "Loading more..." : "Load more posts"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

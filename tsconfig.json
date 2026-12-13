@@ -1,0 +1,3 @@
+{
+  "extends": "@blabber/config/tsconfig.base.json"
+}
