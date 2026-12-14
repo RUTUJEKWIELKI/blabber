@@ -185,6 +185,7 @@ const listeners = new Set<Listener>();
 let source: EventSource | null = null;
 let reconnectAttempt = 0;
 let reconnectTimer: number | null = null;
+let closeTimer: number | null = null;
 const seenEventIds = new Set<string>();
 
 const EVENT_TYPES = [
@@ -217,6 +218,10 @@ function dispatchEvent(event: ChatEvent) {
 }
 
 function ensureSource() {
+  if (closeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
+  }
   if (source || typeof window === "undefined" || typeof EventSource === "undefined") return;
   const base = (ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "");
   try {
@@ -254,7 +259,7 @@ function ensureSource() {
 }
 
 function scheduleReconnect() {
-  if (reconnectTimer !== null || typeof window === "undefined") return;
+  if (reconnectTimer !== null || listeners.size === 0 || typeof window === "undefined") return;
   const delay = reconnectDelayMs(reconnectAttempt);
   reconnectAttempt += 1;
   reconnectTimer = window.setTimeout(() => {
@@ -273,6 +278,21 @@ export function useChatEvents(handler: (event: ChatEvent) => void) {
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
+      // Last listener gone (e.g. logout): stop reconnecting forever.
+      // Grace period covers remounts during navigation.
+      if (listeners.size === 0 && typeof window !== "undefined" && closeTimer === null) {
+        closeTimer = window.setTimeout(() => {
+          closeTimer = null;
+          if (listeners.size > 0) return;
+          source?.close();
+          source = null;
+          if (reconnectTimer !== null) {
+            window.clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          reconnectAttempt = 0;
+        }, 5000);
+      }
     };
   }, []);
 }
@@ -282,6 +302,9 @@ export function useChatEvents(handler: (event: ChatEvent) => void) {
 /* ------------------------------------------------------------------ */
 
 export const MINI_CHAT_EVENT = "incommon:open-mini-chat";
+/** Broadcast when the mini window opens/closes so floating UI (the
+ * Feedback button) can move out of its way instead of overlapping (A19). */
+export const MINI_CHAT_STATE_EVENT = "incommon:mini-chat-state";
 export const START_CALL_EVENT = "incommon:start-call";
 
 export function openMiniChat(conversationId: string) {

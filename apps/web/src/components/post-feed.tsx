@@ -178,6 +178,11 @@ export function PostFeed({
         ))}
       </div>
       <div ref={sentinelRef} aria-hidden="true" />
+      {!feedQuery.hasNextPage && !feedQuery.isFetchingNextPage && (
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground" role="status">
+          {t("feed.endOfFeed")}
+        </p>
+      )}
       {feedQuery.hasNextPage && (
         <div className="px-4 py-4 text-center sm:px-5">
           <Button

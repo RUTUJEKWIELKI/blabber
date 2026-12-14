@@ -6,7 +6,7 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty"
       className={cn(
-        "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-dashed p-6 text-center text-balance md:p-10",
+        "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-3 rounded-(--radius-panel) border-dashed p-6 text-center text-balance md:p-10",
         className,
       )}
       {...props}
@@ -58,7 +58,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-title"
-      className={cn("text-[17px] leading-6 font-semibold tracking-[-0.01em]", className)}
+      className={cn("text-section font-semibold tracking-[-0.01em]", className)}
       {...props}
     />
   );
@@ -66,7 +66,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
 
 function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
-    <div
+    <p
       data-slot="empty-description"
       className={cn(
         "text-sm leading-6 text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary-text",

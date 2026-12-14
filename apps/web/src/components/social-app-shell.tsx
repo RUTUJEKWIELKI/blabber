@@ -27,6 +27,13 @@ import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3"
 import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScope } from "@/lib/preferences";
 import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
 import { navPageForPath, type NavPage } from "@/lib/navigation";
+import { isTaskViewPath, trendingTags } from "@/lib/feed-ui";
+import {
+  effectiveShortcutKey,
+  resolveGoShortcut,
+  shouldIgnoreShortcutEvent,
+  SHORTCUT_DESTINATIONS,
+} from "@/lib/shortcuts";
 import { quietPrefsFromServer, setQuietPrefs } from "@/components/unique/quiet";
 import { useTheme } from "@/components/theme-provider";
 import { trpc } from "@/utils/trpc";
@@ -86,31 +93,93 @@ type MoreDestination = (typeof moreDestinations)[number] | {
   page: "admin"; to: "/admin"; label: "nav.admin"; icon: typeof Shield;
 };
 
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  );
-}
-
 function RightRail() {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const trendingQuery = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 8 }));
   const suggestionsQuery = useQuery(trpc.user.suggestions.queryOptions({ limit: 5 }));
+  // Real search input (A17): typing stays in the rail, suggestions
+  // appear below, Enter/submit goes to /search with the query.
+  const [railQuery, setRailQuery] = useState("");
+  const [railSuggestionsOpen, setRailSuggestionsOpen] = useState(false);
+  const railTerm = railQuery.trim().replace(/^[@#]/, "");
+  const autocomplete = useQuery({
+    ...trpc.post.autocomplete.queryOptions({ query: railTerm }),
+    enabled: railSuggestionsOpen && railTerm.length >= 2,
+  });
+  const railSuggestions = [
+    ...((autocomplete.data?.users ?? []) as Array<{ username: string | null; name: string }>)
+      .filter((u) => u.username)
+      .slice(0, 4)
+      .map((u) => ({ label: `@${u.username} · ${u.name}`, value: `@${u.username}` })),
+    ...((autocomplete.data?.hashtags ?? []) as string[])
+      .slice(0, 4)
+      .map((tag) => ({ label: `#${tag}`, value: `#${tag}` })),
+  ];
+  const goSearch = (value: string) => {
+    setRailSuggestionsOpen(false);
+    void navigate({ to: "/search", search: value.trim() ? { q: value.trim() } : {} });
+  };
+  const trending = trendingTags(trendingQuery.data);
 
   return (
     <aside className="hidden min-w-0 py-3 pr-4 xl:col-start-3 xl:row-start-1 xl:block 2xl:pr-6">
       <div className="sticky top-3 max-h-[calc(100dvh-1.5rem)] space-y-4 overflow-y-auto overscroll-contain pb-4">
-        <Link
-          to="/search"
-          className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        <form
+          role="search"
+          className="relative"
+          onSubmit={(event) => {
+            event.preventDefault();
+            goSearch(railQuery);
+          }}
         >
-          <Search className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">{t("nav.search")}</span>
-        </Link>
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
+          <input
+            type="search"
+            value={railQuery}
+            onChange={(event) => {
+              setRailQuery(event.target.value);
+              setRailSuggestionsOpen(true);
+            }}
+            onFocus={() => setRailSuggestionsOpen(true)}
+            onBlur={() => window.setTimeout(() => setRailSuggestionsOpen(false), 150)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setRailSuggestionsOpen(false);
+            }}
+            placeholder={t("search.placeholderShort")}
+            aria-label={t("search.placeholderShort")}
+            aria-expanded={railSuggestionsOpen && railSuggestions.length > 0}
+            aria-controls="rail-search-suggestions"
+            role="combobox"
+            aria-autocomplete="list"
+            className="min-h-11 w-full rounded-[10px] border border-transparent bg-muted pr-3.5 pl-10 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+          />
+          {railSuggestionsOpen && railSuggestions.length > 0 && (
+            <ul
+              id="rail-search-suggestions"
+              role="listbox"
+              aria-label={t("composer.suggestions")}
+              className="absolute inset-x-0 top-full z-(--layer-popover) mt-1.5 overflow-hidden rounded-[12px] border border-border bg-popover p-1.5 text-popover-foreground shadow-(--shadow-popover)"
+            >
+              {railSuggestions.map((item) => (
+                <li key={item.value}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      goSearch(item.value);
+                    }}
+                    className="flex min-h-11 w-full cursor-pointer items-center truncate rounded-[8px] px-2.5 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
         <section aria-labelledby="rail-trending" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
           <h2 id="rail-trending" className="text-[17px] font-semibold">
             {t("nav.trending")}
@@ -119,13 +188,13 @@ function RightRail() {
             <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
               <PeopleSkeleton />
             </div>
-          ) : trendingQuery.isError || !trendingQuery.data?.length ? (
+          ) : trendingQuery.isError || trending.length === 0 ? (
             <p className="mt-2 text-sm leading-5 text-muted-foreground">
               {t("shell.noHashtags")}
             </p>
           ) : (
             <ul className="mt-1">
-              {trendingQuery.data.map(({ tag, count }) => (
+              {trending.map(({ tag, count }) => (
                 <li key={tag}>
                   <Link
                     to="/tags/$tag"
@@ -396,6 +465,7 @@ export default function SocialAppShell({
 
   useEffect(() => {
     function onPaletteKey(event: KeyboardEvent) {
+      if (event.isComposing) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen((open) => !open);
@@ -407,16 +477,26 @@ export default function SocialAppShell({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      // Never fire while typing (input/textarea/select/contenteditable)
+      // or during IME composition; modifier chords belong to the browser.
+      if (shouldIgnoreShortcutEvent(event)) return;
       const modalOpen = document.querySelector('[aria-modal="true"], [role="dialog"]');
       if (modalOpen && event.key !== "Escape" && event.key !== "?") return;
-      if (pendingG.current && event.key.toLowerCase() !== "g") {
+      if (pendingG.current) {
         pendingG.current = false;
-        const key = event.key.toLowerCase();
-        const custom = Object.entries(personalization?.shortcuts ?? {})
-          .find(([, shortcut]) => shortcut && shortcut.toLowerCase() === key)?.[0];
-        const target = custom ? `/${custom}` : key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : key === "c" ? "/common" : null;
-        if (target) { event.preventDefault(); void navigate({ to: target }); return; }
+        // One registry, one destination per key (A25): g+m is Messages
+        // only, Media is g+i; custom bindings resolve through the same
+        // table the help dialog and Personalize validate against.
+        const destination = resolveGoShortcut(
+          event.key,
+          personalization?.shortcuts ?? {},
+        );
+        if (destination) {
+          event.preventDefault();
+          void navigate({ to: destination.path as never });
+          return;
+        }
+        // Unknown second key: fall through so e.g. "?" still opens help.
       }
       if (event.key === "?") {
         event.preventDefault();
@@ -466,11 +546,14 @@ export default function SocialAppShell({
     ...destinations.filter((d) => d.mobileHidden),
     ...visibleMoreDestinations,
   ];
+  // Task views (messages/settings) drop the right rail (A17).
+  const hideRail = isTaskViewPath(location.pathname);
+  const wideMain = location.pathname === "/messages" || location.pathname.startsWith("/messages/");
 
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className="min-h-dvh w-full bg-background md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)_clamp(300px,23vw,420px)] xl:gap-7">
+    <div className={cn("min-h-dvh w-full bg-background md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)] lg:gap-6 xl:gap-7", hideRail ? "xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)]" : "xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)_clamp(300px,23vw,420px)]")}>
       <div className="fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-4 lg:py-4">
         <Link
           to="/"
@@ -654,12 +737,12 @@ export default function SocialAppShell({
             <ModeToggle />
           </div>
         </header>
-        <main id="main-content" lang={lang} className="w-full min-w-0 max-w-[51.25rem]" tabIndex={-1}>
+        <main id="main-content" lang={lang} className={cn("w-full min-w-0", wideMain ? "max-w-none" : "max-w-[51.25rem]")} tabIndex={-1}>
           {children}
         </main>
       </div>
 
-      <RightRail />
+      {!hideRail && <RightRail />}
 
       {mobileMoreOpen && (
         <OverlayPortal>
@@ -743,8 +826,17 @@ export default function SocialAppShell({
                 ["Ctrl + Enter", t("shortcut.publish")],
                 ["Ctrl + K", t("design.shortcutsCommand")],
                 ["Esc", t("shortcut.closeHelp")],
-                [t("shortcut.then"), t("shortcut.goPages", { pages: [t("nav.homeShort"), t("nav.search"), t("nav.notifications"), t("nav.profile"), t("nav.explore")].join("/") })],
                 ["j / k", t("shortcut.nextPrev")],
+                // Every g-sequence from the registry, with the user's
+                // effective (possibly rebound) key — readable one
+                // destination per row instead of "g then h/s/n/p/e".
+                ...SHORTCUT_DESTINATIONS.map(
+                  (destination) =>
+                    [
+                      `g + ${effectiveShortcutKey(destination, personalization?.shortcuts ?? {})}`,
+                      t(destination.labelKey),
+                    ] as const,
+                ),
               ].map(([key, description]) => (
                 <div key={key} className="flex items-center justify-between gap-4 py-3">
                   <dt>

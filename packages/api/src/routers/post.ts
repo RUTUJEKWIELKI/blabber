@@ -2,7 +2,8 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
-import { notify, notifyMentions } from "../lib/notifications";
+import { notify, notifyPostPublished } from "../lib/notifications";
+import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags } from "../lib/text";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
@@ -10,6 +11,7 @@ import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
 import {
   VISIBLE_POST_WHERE,
   isPostVisible,
+  nextFeedCursor,
   trashExpiresAt,
 } from "../lib/post-visibility";
 
@@ -289,7 +291,14 @@ export const postRouter = router({
 
       return {
         items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
-        nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+        // Filtering can empty/shorten the page; the cursor must still
+        // advance past the scanned window or older posts strand.
+        nextCursor: nextFeedCursor({
+          scannedIds: posts.map((post: PostRecord) => post.id),
+          visibleIds: visible.map((post: PostRecord) => post.id),
+          limit: input.limit,
+          hasMore,
+        }),
       };
     }),
 
@@ -347,7 +356,11 @@ export const postRouter = router({
       const replyRows = await ctx.db.post.findMany({
         where: { parentId: post.id, ...VISIBLE_POST_WHERE },
         include: postInclude(currentUserId),
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        // Bounded: a viral thread must not turn one byId into an
+        // unbounded include-heavy scan. Oldest-first keeps the thread
+        // readable; replyCount still reports the true total.
+        take: 500,
       });
       const visibleReplies = await filterPostsByVisibility(ctx.db, replyRows, currentUserId);
       // Pinned best reply first, the rest chronological.
@@ -446,24 +459,19 @@ export const postRouter = router({
         },
         include: postInclude(ctx.session.user.id),
       });
-      if (quotedAuthorId) {
-        await notify(ctx.db, { recipientIds: [quotedAuthorId], actorId: ctx.session.user.id, type: "QUOTE", postId: post.id });
-      }
-
-      if (parentAuthorId) {
-        await notify(ctx.db, {
-          recipientIds: [parentAuthorId],
-          actorId: ctx.session.user.id,
-          type: "REPLY",
-          postId: post.id,
+      // A future-scheduled post must not notify yet: the notification
+      // payload carries the content, so REPLY/QUOTE/MENTION would leak
+      // an unpublished post. The worker (publishDuePosts) or publishNow
+      // sends them when the post actually goes live.
+      if (!scheduledAt || scheduledAt.getTime() <= Date.now()) {
+        await notifyPostPublished(ctx.db, {
+          id: post.id,
+          authorId: ctx.session.user.id,
+          content: input.content,
+          parentAuthorId,
+          quotedAuthorId,
         });
       }
-      await notifyMentions(ctx.db, {
-        content: input.content,
-        actorId: ctx.session.user.id,
-        postId: post.id,
-        excludeIds: parentAuthorId ? [parentAuthorId] : [],
-      });
 
       return serializePost(post, ctx.session.user.id);
     }),
@@ -473,14 +481,23 @@ export const postRouter = router({
     .mutation(async ({ ctx, input }) => {
       await requireOwnPost(ctx, input.id, "edit");
       const before = await ctx.db.post.findUnique({ where: { id: input.id }, select: { content: true } });
-      if (before && before.content !== input.content) {
-        await ctx.db.postEditHistory.create({ data: { postId: input.id, content: before.content } });
-      }
-      const post = await ctx.db.post.update({
+      const update = ctx.db.post.update({
         where: { id: input.id },
         data: { content: input.content, editedAt: new Date() },
         include: postInclude(ctx.session.user.id),
       });
+      // History row + edit land together: a crash between them used to
+      // leave an edit with no history (or history for an edit that
+      // never happened).
+      const post =
+        before && before.content !== input.content
+          ? (
+              await ctx.db.$transaction([
+                ctx.db.postEditHistory.create({ data: { postId: input.id, content: before.content } }),
+                update,
+              ])
+            )[1]
+          : await update;
       return serializePost(post, ctx.session.user.id);
     }),
 
@@ -565,25 +582,37 @@ export const postRouter = router({
         where: { userId_postId: { userId: currentUserId, postId: post.id } },
       });
 
+      // Race-safe toggle: a concurrent request may flip the row between
+      // the read above and the write. deleteMany reports whether *we*
+      // removed it; a P2002 on create means the other request already
+      // liked — the end state holds, so answer liked instead of 500,
+      // and only the request that actually created the row notifies.
+      let liked: boolean;
       if (existing) {
-        await ctx.db.like.delete({
-          where: { userId_postId: { userId: currentUserId, postId: post.id } },
+        await ctx.db.like.deleteMany({
+          where: { userId: currentUserId, postId: post.id },
         });
+        liked = false;
       } else {
-        await ctx.db.like.create({
-          data: { userId: currentUserId, postId: post.id },
-        });
-        await notify(ctx.db, {
-          recipientIds: [post.authorId],
-          actorId: currentUserId,
-          type: "LIKE",
-          postId: post.id,
-        });
+        try {
+          await ctx.db.like.create({
+            data: { userId: currentUserId, postId: post.id },
+          });
+          await notify(ctx.db, {
+            recipientIds: [post.authorId],
+            actorId: currentUserId,
+            type: "LIKE",
+            postId: post.id,
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+        }
+        liked = true;
       }
 
       const likeCount = await ctx.db.like.count({ where: { postId: post.id } });
 
-      return { liked: !existing, likeCount };
+      return { liked, likeCount };
     }),
 
   toggleBookmark: protectedProcedure
@@ -595,13 +624,17 @@ export const postRouter = router({
         where: { userId_postId: { userId: currentUserId, postId: post.id } },
       });
       if (existing) {
-        await ctx.db.bookmark.delete({
-          where: { userId_postId: { userId: currentUserId, postId: post.id } },
+        await ctx.db.bookmark.deleteMany({
+          where: { userId: currentUserId, postId: post.id },
         });
-      } else {
-        await ctx.db.bookmark.create({ data: { userId: currentUserId, postId: post.id } });
+        return { bookmarked: false };
       }
-      return { bookmarked: !existing };
+      try {
+        await ctx.db.bookmark.create({ data: { userId: currentUserId, postId: post.id } });
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+      }
+      return { bookmarked: true };
     }),
 
   togglePin: protectedProcedure
@@ -615,25 +648,37 @@ export const postRouter = router({
         await ctx.db.post.update({ where: { id: post.id }, data: { pinnedAt: null } });
         return { pinned: false };
       }
-      // One pinned post per profile: clear the previous pin first.
-      await ctx.db.post.updateMany({
-        where: { authorId: ctx.session.user.id, pinnedAt: { not: null } },
-        data: { pinnedAt: null },
-      });
-      await ctx.db.post.update({ where: { id: post.id }, data: { pinnedAt: new Date() } });
+      // One pinned post per profile: clear the previous pin and set the
+      // new one atomically, so a failure cannot leave the profile with
+      // no pin (or the old pin cleared for nothing).
+      await ctx.db.$transaction([
+        ctx.db.post.updateMany({
+          where: { authorId: ctx.session.user.id, pinnedAt: { not: null } },
+          data: { pinnedAt: null },
+        }),
+        ctx.db.post.update({ where: { id: post.id }, data: { pinnedAt: new Date() } }),
+      ]);
       return { pinned: true };
     }),
 
   toggleRepost: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
     const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
     const existing = await ctx.db.repost.findUnique({ where: { userId_postId: { userId: ctx.session.user.id, postId: post.id } } });
-    if (existing) await ctx.db.repost.delete({ where: { userId_postId: { userId: ctx.session.user.id, postId: post.id } } });
-    else {
-      await ctx.db.repost.create({ data: { userId: ctx.session.user.id, postId: post.id } });
-      await notify(ctx.db, { recipientIds: [post.authorId], actorId: ctx.session.user.id, type: "REPOST", postId: post.id });
+    let reposted: boolean;
+    if (existing) {
+      await ctx.db.repost.deleteMany({ where: { userId: ctx.session.user.id, postId: post.id } });
+      reposted = false;
+    } else {
+      try {
+        await ctx.db.repost.create({ data: { userId: ctx.session.user.id, postId: post.id } });
+        await notify(ctx.db, { recipientIds: [post.authorId], actorId: ctx.session.user.id, type: "REPOST", postId: post.id });
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+      }
+      reposted = true;
     }
     const repostCount = await ctx.db.repost.count({ where: { postId: post.id } });
-    return { reposted: !existing, repostCount };
+    return { reposted, repostCount };
   }),
 
   votePoll: protectedProcedure.input(z.object({ postId: z.string().min(1), optionId: z.string().min(1) })).mutation(async ({ ctx, input }) => {
@@ -651,7 +696,7 @@ export const postRouter = router({
 
   editHistory: protectedProcedure.input(z.object({ id: z.string().min(1) })).query(async ({ ctx, input }) => {
     await requireVisiblePost(ctx, input.id, { id: true });
-    const rows = await ctx.db.postEditHistory.findMany({ where: { postId: input.id }, orderBy: { createdAt: "desc" }, take: 20 });
+    const rows = await ctx.db.postEditHistory.findMany({ where: { postId: input.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20 });
     return rows.map((row: any) => ({ id: row.id, content: row.content, createdAt: row.createdAt.toISOString() }));
   }),
 
@@ -660,9 +705,17 @@ export const postRouter = router({
     const rows = await ctx.db.like.findMany({
       where: { postId: input.id },
       include: { user: { select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, ...VISIBLE_POST_WHERE } } } } } } },
-      orderBy: { createdAt: "desc" }, take: input.limit,
+      // Like has a composite PK (no id column): userId is the tiebreak.
+      orderBy: [{ createdAt: "desc" }, { userId: "desc" }], take: input.limit,
     });
-    return rows.map((row: any) => ({ id: row.user.id, name: row.user.name, username: row.user.username, image: row.user.image, bio: row.user.bio, followerCount: row.user._count.followers, postCount: row.user._count.posts, isSelf: row.user.id === ctx.session.user.id, isFollowing: false }));
+    // Real follow state (was hardcoded false, so every liker rendered
+    // a "Follow" button even for people the viewer already follows).
+    const mine = await ctx.db.follow.findMany({
+      where: { followerId: ctx.session.user.id, followingId: { in: rows.map((row: any) => row.user.id) } },
+      select: { followingId: true },
+    });
+    const followingIds = new Set(mine.map((follow: any) => follow.followingId));
+    return rows.map((row: any) => ({ id: row.user.id, name: row.user.name, username: row.user.username, image: row.user.image, bio: row.user.bio, followerCount: row.user._count.followers, postCount: row.user._count.posts, isSelf: row.user.id === ctx.session.user.id, isFollowing: followingIds.has(row.user.id) }));
   }),
 
   hide: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
@@ -692,7 +745,13 @@ export const postRouter = router({
         ...VISIBLE_POST_WHERE,
         parentId: null, createdAt: { gt: new Date(input.since) },
         authorId: input.following ? { in: exclusions.followingIds } : { notIn: [ctx.session.user.id, ...exclusions.authorIds] },
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
+        // Same privacy rule as the feed itself: private authors the
+        // viewer does not follow must not inflate the "new posts"
+        // badge with posts the feed will never show.
+        AND: [
+          { OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
+          { OR: [{ author: { isPrivate: false } }, { authorId: { in: exclusions.followingIds } }] },
+        ],
       },
     });
     return { count };
@@ -705,7 +764,20 @@ export const postRouter = router({
   }),
   publishNow: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
     await requireOwnPost(ctx, input.id, "publish");
-    await ctx.db.post.update({ where: { id: input.id }, data: { scheduledAt: null, createdAt: new Date() } });
+    // Claim exactly once (worker publishDuePosts may race this): only
+    // the winner bumps createdAt and sends the deferred REPLY/QUOTE/
+    // MENTION notifications; a repeat call is a no-op success.
+    const claimed = await ctx.db.post.updateMany({
+      where: { id: input.id, scheduledAt: { not: null } },
+      data: { scheduledAt: null, createdAt: new Date() },
+    });
+    if (claimed.count === 1) {
+      const post = await ctx.db.post.findUnique({
+        where: { id: input.id },
+        select: { id: true, authorId: true, content: true, parentId: true, quotedPostId: true },
+      });
+      if (post) await notifyPostPublished(ctx.db, post);
+    }
     return { published: true };
   }),
 

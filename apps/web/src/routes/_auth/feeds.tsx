@@ -21,6 +21,7 @@ import {
   type PersonUser,
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -197,8 +198,9 @@ function FeedsPage() {
           <SharedFeed token={token} currentUserId={user.id} />
         ) : (
           <>
+            <CreateDisclosure label={t("extras.feedCreate")} className="mt-6" panelClassName="mt-4">
             <form
-              className={`${panelCls} mt-6 space-y-4`}
+              className={`${panelCls} space-y-4`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!canCreate) return;
@@ -210,7 +212,6 @@ function FeedsPage() {
                 });
               }}
             >
-              <h2 className="text-[17px] leading-6 font-semibold">{t("extras.feedCreate")}</h2>
               <label className={labelCls}>
                 {t("extras.feedName")}
                 <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={inputCls} />
@@ -261,6 +262,7 @@ function FeedsPage() {
                 <Rss className="size-4" aria-hidden="true" /> {t("extras.feedCreate")}
               </Button>
             </form>
+            </CreateDisclosure>
 
             <div className="mt-8">
               {feeds.isPending ? (

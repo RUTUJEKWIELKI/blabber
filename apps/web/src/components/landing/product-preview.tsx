@@ -2,6 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Bookmark, Heart } from "lucide-react";
 import { useState } from "react";
 
+import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
 
 function Post({ author, text, isReply = false }: { author: string; text: string; isReply?: boolean }) {
@@ -10,9 +11,7 @@ function Post({ author, text, isReply = false }: { author: string; text: string;
   const [saved, setSaved] = useState(false);
   return (
     <article className="relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 pb-2">
-      <span aria-hidden="true" className={`grid size-10 place-items-center rounded-full font-semibold text-[var(--avatar-foreground)] ring-4 ring-card ${author === "Ola" ? "bg-[var(--avatar-1)]" : author === "Jan" ? "bg-[var(--avatar-2)]" : "bg-[var(--avatar-4)]"}`}>
-        {author[0]}
-      </span>
+<UserAvatar name={author} className="size-10 text-sm ring-4 ring-card" />
       <div>
         <strong className="font-semibold">{author}</strong>
         <p className="mt-1 leading-6 wrap-anywhere">{text}</p>

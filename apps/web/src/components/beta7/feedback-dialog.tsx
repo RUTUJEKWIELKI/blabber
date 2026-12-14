@@ -4,6 +4,7 @@ import { MessageSquareText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { MINI_CHAT_STATE_EVENT } from "@/components/chat/chat-api";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
@@ -22,6 +23,13 @@ const inputCls =
 export function FeedbackDialog() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [miniChatOpen, setMiniChatOpen] = useState(false);
+  useEffect(() => {
+    const onMiniChat = (event: Event) =>
+      setMiniChatOpen(Boolean((event as CustomEvent).detail?.open));
+    window.addEventListener(MINI_CHAT_STATE_EVENT, onMiniChat);
+    return () => window.removeEventListener(MINI_CHAT_STATE_EVENT, onMiniChat);
+  }, []);
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]["value"]>("bug");
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -48,7 +56,7 @@ export function FeedbackDialog() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-(--layer-floating) inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold shadow-(--shadow-dialog) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
+        className={`fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-(--layer-floating) inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold shadow-(--shadow-dialog) transition-[right] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6 ${miniChatOpen ? "md:right-[26rem]" : ""}`}
       >
         <MessageSquareText aria-hidden="true" size={17} />
         {t("beta7.feedbackOpen")}

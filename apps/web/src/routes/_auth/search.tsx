@@ -11,7 +11,8 @@ import { parseSearchInput, searchRequestKey } from "@/lib/search-query";
 import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
-import { Search2 } from "@/components/beta5/search2";
+import { Search2, type SearchKind } from "@/components/beta5/search2";
+import { trendingTags } from "@/lib/feed-ui";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
@@ -44,8 +45,13 @@ function SearchPage() {
   const navigate = Route.useNavigate();
   const [term, setTerm] = useState(q ?? "");
   const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
-  const [resultTab, setResultTab] = useState<"all" | "people" | "posts" | "hashtags">("all");
+  // One tab + filter system for the whole page (A21): the extra
+  // results panel below is controlled by these, not its own tabs.
+  const [resultTab, setResultTab] = useState<SearchKind>("all");
   const [sort, setSort] = useState<"latest" | "top">("latest");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [mediaOnly, setMediaOnly] = useState(false);
   // Debounced term drives every query. Each term is its own react-query
   // key, so a slow response for an older term can never overwrite the
   // results of a newer one; clearing settles immediately.
@@ -136,14 +142,28 @@ function SearchPage() {
         </form>
 
         {hasQuery && (
-          <div className="sticky top-0 z-20 mt-4 flex flex-wrap items-center gap-1 border-b border-border bg-background/90 backdrop-blur-sm" role="tablist" aria-label={t("search.resultsLabel")}>
-            {([["all",t("common.all")],["people",t("common.people")],["posts",t("profile.tabsPosts")],["hashtags",t("common.hashtags")]] as const).map(([id,label]) => (
-              <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 min-w-[5rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
-            ))}
-            <label className="ml-auto flex items-center gap-2 py-1 text-sm text-muted-foreground">{t("common.sort")}
-              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
-                <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
-              </select></label>
+          <div className="sticky top-12 z-20 mt-4 border-b border-border bg-background/90 backdrop-blur-sm lg:top-0">
+            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("search.resultsLabel")}>
+              {([["all",t("common.all")],["people",t("common.people")],["posts",t("profile.tabsPosts")],["hashtags",t("common.hashtags")],["communities",t("beta5.searchCommunities")],["channels",t("beta5.searchChannels")],["events",t("beta5.searchEvents")],["media",t("beta5.searchMedia")]] as const).map(([id,label]) => (
+                <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 min-w-[5rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-1 py-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("common.sort")}
+                <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
+                  <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
+                </select></label>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("beta5.searchFrom")}
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+              </label>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("beta5.searchTo")}
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+                <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4 accent-primary" />
+                {t("beta5.searchMediaOnly")}
+              </label>
+            </div>
           </div>
         )}
         <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
@@ -152,7 +172,7 @@ function SearchPage() {
             {recent.length > 0 && (
               <section aria-labelledby="recent-searches">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 id="recent-searches" className="flex items-center gap-2 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
+                  <h2 id="recent-searches" className="flex scroll-mt-24 items-center gap-2 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
                     <History className="size-4 text-primary-text" aria-hidden="true" />
                     {t("search.recent")}
                   </h2>
@@ -190,20 +210,20 @@ function SearchPage() {
             )}
 
             <section aria-labelledby="search-trending">
-              <h2 id="search-trending" className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">
+              <h2 id="search-trending" className="scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
                 {t("search.trendingHashtags")}
               </h2>
               {trendingQuery.isPending ? (
                 <p className="mt-3 text-sm text-muted-foreground" role="status">
                   {t("shell.loadingHashtags")}
                 </p>
-              ) : trendingQuery.isError || !trendingQuery.data?.length ? (
+              ) : trendingQuery.isError || trendingTags(trendingQuery.data).length === 0 ? (
                 <p className="mt-3 rounded-[16px] border border-dashed border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("search.noHashtags")}
                 </p>
               ) : (
                 <ul className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
-                  {trendingQuery.data.map(({ tag, count }) => (
+                  {trendingTags(trendingQuery.data).map(({ tag, count }) => (
                     <li key={tag} className="border-b border-border last:border-b-0">
                       <button
                         type="button"
@@ -226,7 +246,7 @@ function SearchPage() {
           <>
             {(resultTab === "all" || resultTab === "people") && !hashtag && (
               <div className="mt-6">
-                <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("search.peopleTitle")}</h2>
+                <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("search.peopleTitle")}</h2>
                 <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
                   {peopleQuery.isPending ? (
                     <div className="space-y-3 p-4" role="status" aria-label={t("search.searchingPeople")}>
@@ -282,7 +302,7 @@ function SearchPage() {
             )}
 
             {(resultTab === "all" || resultTab === "posts" || resultTab === "hashtags") && <div className="mt-6">
-              <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">
+              <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
                 {hashtag ? t("search.postsWithTag", { tag: hashtag }) : t("profile.tabsPosts")}
               </h2>
               <div className="mt-3">
@@ -299,7 +319,7 @@ function SearchPage() {
             </div>}
           </>
         )}
-        <Search2 query={deferredTerm} onRunSearch={runSearch} />
+        <Search2 query={deferredTerm} onRunSearch={runSearch} kind={resultTab} from={from} to={to} mediaOnly={mediaOnly} />
       </section>
     </SocialAppShell>
   );

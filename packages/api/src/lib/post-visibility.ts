@@ -90,6 +90,31 @@ export async function invisiblePostIds(db: Db, ids: string[]): Promise<Set<strin
   return invisible;
 }
 
+/**
+ * Cursor for the next feed page after post-fetch filtering (muted words,
+ * friends/list visibility) shrank the scanned window.
+ *
+ * `scannedIds` are the rows fetched with take=limit+1, `visibleIds` the
+ * survivors in order. When more survivors exist than the page holds, the
+ * cursor is the last returned row so the rest is re-scanned. Otherwise
+ * every scanned row was either returned or definitively filtered, so the
+ * cursor advances past the whole window — using the last *visible* row
+ * there re-scanned filtered rows, and an all-filtered page produced a
+ * null cursor that made older posts unreachable.
+ */
+export function nextFeedCursor(input: {
+  scannedIds: readonly string[];
+  visibleIds: readonly string[];
+  limit: number;
+  hasMore: boolean;
+}): string | null {
+  if (!input.hasMore) return null;
+  if (input.visibleIds.length > input.limit) {
+    return input.visibleIds[input.limit - 1] ?? null;
+  }
+  return input.scannedIds.at(-1) ?? null;
+}
+
 /** Drop admin-hidden / soft-deleted posts from an already-fetched list. */
 export async function filterVisiblePosts<T extends { id: string }>(
   db: Db,

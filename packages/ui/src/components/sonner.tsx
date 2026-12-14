@@ -19,15 +19,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       gap={8}
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
+        success: <CircleCheckIcon className="size-4 text-success" />,
+        info: <InfoIcon className="size-4 text-info" />,
+        warning: <TriangleAlertIcon className="size-4 text-warning" />,
+        error: <OctagonXIcon className="size-4 text-destructive" />,
         loading: <Loader2Icon className="size-4 animate-spin motion-reduce:animate-none" />,
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
+          "--normal-bg": "var(--surface-elevated)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius-panel)",
@@ -37,11 +37,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            "cn-toast rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover)",
+            "cn-toast max-w-[calc(100dvw-2rem)] rounded-(--radius-panel) border border-border bg-surface-elevated text-popover-foreground shadow-(--shadow-popover)",
           title: "text-sm font-semibold",
-          description: "text-[13px] leading-5 text-muted-foreground",
-          actionButton: "rounded-full bg-primary font-semibold text-primary-foreground",
-          cancelButton: "rounded-full bg-secondary font-medium text-secondary-foreground",
+          description: "text-meta text-muted-foreground",
+          actionButton: "min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover",
+          cancelButton: "min-h-11 rounded-full bg-secondary px-4 font-medium text-secondary-foreground",
           closeButton:
             "rounded-full border-border bg-popover text-muted-foreground hover:text-foreground",
         },

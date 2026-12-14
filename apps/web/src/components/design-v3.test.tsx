@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,6 +62,22 @@ describe("command palette", () => {
     );
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("indexes every section once, incl. Stories and Groups (A24)", async () => {
+    const { user } = renderPalette();
+    const input = await screen.findByRole("combobox", { name: "Command palette" });
+    for (const name of [/Stories/, /Groups & channels/, /Creator studio/, /Media/, /Personalize/, /Settings/]) {
+      expect(screen.getAllByRole("option", { name })).toHaveLength(1);
+    }
+    // One header per group (Settings used to duplicate "Actions").
+    expect(screen.getAllByRole("group", { name: "Actions" })).toHaveLength(1);
+    expect(screen.getAllByRole("group", { name: "Pages" })).toHaveLength(1);
+    await user.type(input, "zzzznope");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(/zzzznope/),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/Messages/);
   });
 
   it("shows the admin destination only for staff", async () => {

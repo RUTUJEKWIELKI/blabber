@@ -6,6 +6,7 @@ import {
   filterVisiblePosts,
   invisiblePostIds,
   isPostVisible,
+  nextFeedCursor,
   trashExpiresAt,
   trashPurgeCutoff,
   withVisiblePost,
@@ -89,5 +90,28 @@ test("filterVisiblePosts drops hidden/deleted, keeps marker-carrying rows", asyn
   assert.deepEqual(
     (await filterVisiblePosts(db, posts)).map((post) => post.id),
     ["a", "b"],
+  );
+});
+
+test("nextFeedCursor: all-filtered page still advances past the scanned window", () => {
+  // Regression: muted/visibility filtering emptied the page while older
+  // posts existed; a null cursor stranded them.
+  assert.equal(
+    nextFeedCursor({ scannedIds: ["a", "b", "c"], visibleIds: [], limit: 2, hasMore: true }),
+    "c",
+  );
+  // Short page: every scanned row was returned or filtered.
+  assert.equal(
+    nextFeedCursor({ scannedIds: ["a", "b", "c"], visibleIds: ["a"], limit: 2, hasMore: true }),
+    "c",
+  );
+  // More survivors than the page: cursor at the last returned row.
+  assert.equal(
+    nextFeedCursor({ scannedIds: ["a", "b", "c"], visibleIds: ["a", "b", "c"], limit: 2, hasMore: true }),
+    "b",
+  );
+  assert.equal(
+    nextFeedCursor({ scannedIds: ["a"], visibleIds: ["a"], limit: 2, hasMore: false }),
+    null,
   );
 });

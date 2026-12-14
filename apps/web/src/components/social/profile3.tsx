@@ -101,8 +101,7 @@ export function Profile3Sections({
     // Meta failing to load must not take the friend action (and the
     // whole section) down with it.
     return (
-      <div className="rounded-[16px] border border-border bg-card p-4 shadow-(--shadow-card) sm:p-5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden rounded-[16px] border border-border bg-card p-4 shadow-(--shadow-card) sm:p-5">
           {!isOwner && <FriendButton userId={profile.id} name={profile.name} />}
           {isOwner && (
             <Button
@@ -119,7 +118,6 @@ export function Profile3Sections({
           {meta.isError && (
             <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           )}
-        </div>
       </div>
     );
   }
@@ -131,7 +129,9 @@ export function Profile3Sections({
         <div aria-hidden="true" className={`h-1.5 rounded-full ${THEME_CLASSES[data.colorTheme]}`} />
       )}
 
-      <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) flex flex-wrap items-center gap-2 p-4 sm:p-5">
+      {/* empty:hidden — no white strip while FriendButton loads or
+          when nothing in this card applies (A29). */}
+      <div className="empty:hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) flex flex-wrap items-center gap-2 p-4 sm:p-5">
         {!isOwner && <FriendButton userId={profile.id} name={profile.name} />}
         {isOwner && (
           <>

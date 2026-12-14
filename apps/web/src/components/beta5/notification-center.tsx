@@ -21,9 +21,10 @@ type Item = {
 };
 
 /**
- * Notification Center 2.0 panel: type/day groups, snooze, muted threads,
+ * Notification center panel: type/day groups, snooze, muted threads,
  * read history, quiet hours, weekly digest, search alerts and quick
- * replies. Rendered above the classic list on /notifications.
+ * replies. Rendered below the list on /notifications, behind a
+ * disclosure toggle (A22).
  */
 export function NotificationCenter() {
   const { t, tError, language } = useI18n();
@@ -196,7 +197,7 @@ export function NotificationCenter() {
 
       <div className="mt-3">
         {tab === "groups" && (
-          data.groups.length === 0 ? <EmptyBox>{t("notifications.emptyTitle")}</EmptyBox> : (
+          data.groups.length === 0 ? <EmptyBox>{t("beta5.notifGrouped")}</EmptyBox> : (
             <div className="space-y-4">
               {data.groups.map((group) => (
                 <section key={group.key} aria-label={`${group.type} ${group.day}`}>

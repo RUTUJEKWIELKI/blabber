@@ -19,7 +19,7 @@ function ConversationPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-4 sm:py-6">
-        <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
           <div className="hidden max-h-[calc(100dvh-8rem)] min-w-0 overflow-y-auto overscroll-contain lg:block">
             <ConversationList activeId={conversationId} myId={myId} />
           </div>

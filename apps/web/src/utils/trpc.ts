@@ -5,8 +5,9 @@ import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
 import { ENV } from "../env";
-import { translate } from "../lib/i18n";
+import { localizeError, translate } from "../lib/i18n";
 import { getLanguage } from "../lib/preferences";
+import { shouldRetryQuery } from "../lib/query-retry";
 
 function getServerUrl(url: string) {
   const processEnv = typeof process === "undefined" ? undefined : process.env;
@@ -28,11 +29,18 @@ export const queryClient = new QueryClient({
       // Polling queries set their own refetchInterval on top of this.
       staleTime: 30_000,
       gcTime: 5 * 60_000,
+      // Deterministic 4xx answers fail at once instead of being
+      // retried 3x; only network/5xx failures retry (twice).
+      retry: shouldRetryQuery,
     },
   },
   queryCache: new QueryCache({
     onError: (error, query) => {
-      toast.error(error.message, {
+      // Localized like every other error surface (raw server messages
+      // are English), and keyed by query so a failing polling query
+      // replaces its toast instead of stacking one every interval.
+      toast.error(localizeError(getLanguage(), error), {
+        id: `query-error:${query.queryHash}`,
         action: {
           label: translate(getLanguage(), "common.tryAgain"),
           onClick: () => {

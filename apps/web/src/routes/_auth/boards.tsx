@@ -17,6 +17,8 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
+import { BookmarkPostPicker, type PickablePost } from "@/components/bookmark-post-picker";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -54,7 +56,8 @@ function BoardDetail({
   const invalidate = useInvalidate();
   const [imageUrl, setImageUrl] = useState("");
   const [note, setNote] = useState("");
-  const [postId, setPostId] = useState("");
+  const [selectedPost, setSelectedPost] = useState<PickablePost | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const query = useQuery(trpc.extras.getBoard.queryOptions({ id: boardId }));
   const add = useMutation(
     trpc.extras.addBoardItem.mutationOptions({
@@ -62,7 +65,7 @@ function BoardDetail({
         toast.success(t("extras.boardItemAdded"));
         setImageUrl("");
         setNote("");
-        setPostId("");
+        setSelectedPost(null);
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -82,7 +85,7 @@ function BoardDetail({
   if (query.isError || !query.data) return <ErrorLine />;
   const { board } = query.data;
   const items = query.data.items as unknown as BoardItem[];
-  const canAdd = Boolean(imageUrl.trim() || note.trim() || postId.trim());
+  const canAdd = Boolean(imageUrl.trim() || note.trim() || selectedPost);
 
   return (
     <div className="mt-6">
@@ -100,8 +103,9 @@ function BoardDetail({
         {t("extras.boardItems", { count: board.itemCount })}
       </p>
 
+      <CreateDisclosure label={t("extras.boardAddItem")} open={addOpen} onOpenChange={setAddOpen} className="mt-5" panelClassName="mt-4">
       <form
-        className={`${panelCls} mt-5 space-y-4`}
+        className={`${panelCls} space-y-4`}
         onSubmit={(event) => {
           event.preventDefault();
           if (!canAdd) return;
@@ -109,21 +113,15 @@ function BoardDetail({
             boardId,
             imageUrl: imageUrl.trim() || undefined,
             note: note.trim() || undefined,
-            postId: postId.trim() || undefined,
+            postId: selectedPost?.id,
           });
         }}
       >
-        <h3 className="text-[17px] leading-6 font-semibold">{t("extras.boardAddItem")}</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelCls}>
-            {t("extras.boardItemImageUrl")}
-            <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com" className={inputCls} />
-          </label>
-          <label className={labelCls}>
-            {t("extras.boardItemPostId")}
-            <input value={postId} onChange={(e) => setPostId(e.target.value)} className={inputCls} />
-          </label>
-        </div>
+        <label className={labelCls}>
+          {t("extras.boardItemImageUrl")}
+          <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com" className={inputCls} />
+        </label>
+        <BookmarkPostPicker selected={selectedPost} onSelect={setSelectedPost} bookmarkedOnly={false} enabled={addOpen} />
         <label className={labelCls}>
           {t("extras.boardItemNote")}
           <textarea
@@ -138,6 +136,7 @@ function BoardDetail({
           <Plus className="size-4" aria-hidden="true" /> {t("extras.boardAddItem")}
         </Button>
       </form>
+      </CreateDisclosure>
 
       <div className="mt-6">
         {!items.length ? (
@@ -234,8 +233,9 @@ function BoardsPage() {
           <BoardDetail boardId={openBoardId} currentUserId={user.id} onBack={() => setOpenBoardId(null)} />
         ) : (
           <>
+            <CreateDisclosure label={t("extras.boardCreate")} className="mt-6" panelClassName="mt-4">
             <form
-              className={`${panelCls} mt-6 space-y-4`}
+              className={`${panelCls} space-y-4`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!name.trim()) return;
@@ -246,7 +246,6 @@ function BoardsPage() {
                 });
               }}
             >
-              <h2 className="text-[17px] leading-6 font-semibold">{t("extras.boardCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.boardName")}
@@ -277,6 +276,7 @@ function BoardsPage() {
                 <LayoutGrid className="size-4" aria-hidden="true" /> {t("extras.boardCreate")}
               </Button>
             </form>
+            </CreateDisclosure>
 
             <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={t("extras.boardsTitle")}>
               {FILTERS.map((filter) => (

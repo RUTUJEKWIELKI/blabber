@@ -535,7 +535,7 @@ export function ModalOverlay({
       <div
         data-overlay-backdrop=""
         className={cn(
-          "fixed inset-0 flex justify-center bg-black/40",
+          "fixed inset-0 flex justify-center bg-scrim",
           sheet
             ? "items-end p-0 sm:items-center sm:p-6"
             : "items-end p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center",
@@ -558,7 +558,7 @@ export function ModalOverlay({
           className={cn(
             "max-h-[92dvh] w-full overflow-y-auto overscroll-contain outline-none",
             sheet &&
-              "rounded-t-[16px] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-[16px] sm:pb-0",
+              "rounded-t-(--radius-dialog) pb-[calc(1rem+var(--safe-bottom))] sm:rounded-(--radius-dialog) sm:pb-0",
             className,
           )}
         >

@@ -43,6 +43,24 @@ describe("reconcileMessages", () => {
     ];
     expect(reconcileMessages(server, []).map((m) => m.id)).toEqual(["m1", "m2"]);
   });
+
+  it("orders same-timestamp rows deterministically by id", () => {
+    const server = [
+      { id: "m9", createdAt: at(1) },
+      { id: "m3", createdAt: at(1) },
+    ];
+    const optimistic = [{ id: "local-a", clientMessageId: "ca", createdAt: at(1) }];
+    expect(reconcileMessages(server, optimistic).map((m) => m.id)).toEqual([
+      "local-a",
+      "m3",
+      "m9",
+    ]);
+    expect(reconcileMessages([...server].reverse(), optimistic).map((m) => m.id)).toEqual([
+      "local-a",
+      "m3",
+      "m9",
+    ]);
+  });
 });
 
 describe("messageStatus", () => {

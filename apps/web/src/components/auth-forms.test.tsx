@@ -234,11 +234,11 @@ describe("auth routes", () => {
     expect(authMocks.signUpEmail).toHaveBeenCalledTimes(2);
   });
 
-  it("announces the session check while an auth page is loading", async () => {
+  it("announces loading while an auth page is loading", async () => {
     authMocks.useSession.mockReturnValue({ data: null, isPending: true });
     renderAt("/login");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(/checking your session/i);
+    expect(await screen.findByRole("status")).toHaveTextContent(/loading/i);
   });
 
   it("keyboard submission signs in and navigates to /home", async () => {

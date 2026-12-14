@@ -17,6 +17,7 @@ import {
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -68,8 +69,9 @@ function EventsPage() {
       <section className="py-6 sm:py-8">
         <PageHeader title={t("extras.eventsTitle")} subtitle={t("extras.eventsSubtitle")} />
 
+        <CreateDisclosure label={t("extras.eventCreate")} className="mt-6" panelClassName="mt-4">
         <form
-          className={`${panelCls} mt-6 space-y-4`}
+          className={`${panelCls} space-y-4`}
           onSubmit={(event) => {
             event.preventDefault();
             if (!title.trim() || !startsAt) return;
@@ -83,7 +85,6 @@ function EventsPage() {
             });
           }}
         >
-          <h2 className="text-[17px] leading-6 font-semibold">{t("extras.eventCreate")}</h2>
           <label className={labelCls}>
             {t("extras.eventTitleLabel")}
             <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -120,6 +121,7 @@ function EventsPage() {
             <CalendarPlus className="size-4" aria-hidden="true" /> {t("extras.eventCreate")}
           </Button>
         </form>
+        </CreateDisclosure>
 
         <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={t("extras.eventsTitle")}>
           {SCOPES.map((item) => (

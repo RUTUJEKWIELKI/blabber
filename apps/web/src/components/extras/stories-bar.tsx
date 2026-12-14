@@ -10,7 +10,7 @@ import { StoryEditorDialog } from "@/components/social/story-editor";
 import { StoryElements } from "@/components/social/story-elements";
 import { STORY_BACKGROUND_CLASSES, type SocialStory } from "@/components/social/types";
 import { UserAvatar } from "@/components/user-avatar";
-import { formatRelativeTime } from "@/lib/format";
+import { formatDate, formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { isTypingTarget, useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
@@ -424,7 +424,7 @@ function CoAuthorInvites() {
 }
 
 function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const invalidate = useInvalidate();
   const archive = useQuery({ ...trpc.social.myStoryArchive.queryOptions(), enabled: open });
   const unarchive = useMutation(
@@ -453,7 +453,7 @@ function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 </span>
               )}
               <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-                {new Date(story.createdAt).toLocaleDateString()}
+                {formatDate(story.createdAt, language)}
                 {story.archived ? ` · ${t("social.storyArchivedBadge")}` : ""}
               </span>
               {story.archived && new Date(story.expiresAt) > new Date() && (

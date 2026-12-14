@@ -124,6 +124,11 @@ export function PostComposer({
   const friendLists = friendsOverview.data?.lists ?? [];
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const optionsButtonRef = useRef<HTMLButtonElement>(null);
+  const optionsPanelId = useId();
+  // Synchronous guard: isPending flips after a render, so a fast
+  // double Enter/click could otherwise submit twice (A23).
+  const submittingRef = useRef(false);
   const richEditor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
   const firstUrl = useMemo(() => content.match(/https?:\/\/[^\s<>"]+/)?.[0]?.replace(/[),.!?;:]+$/, "") ?? "", [content]);
   useEffect(() => {
@@ -191,6 +196,7 @@ export function PostComposer({
       onError: (mutationError) => {
         setError(mutationError.message);
       },
+      onSettled: () => { submittingRef.current = false; },
     }),
   );
 
@@ -227,6 +233,7 @@ export function PostComposer({
         onPosted?.(result);
       },
       onError: (mutationError) => setError(mutationError.message),
+      onSettled: () => { submittingRef.current = false; },
     }),
   );
   const createArticle = useMutation(
@@ -237,6 +244,7 @@ export function PostComposer({
         onPosted?.(result);
       },
       onError: (mutationError) => setError(mutationError.message),
+      onSettled: () => { submittingRef.current = false; },
     }),
   );
   const socialMeta = () => ({
@@ -265,6 +273,15 @@ export function PostComposer({
     (visibility !== "list" || Boolean(friendsListId)) &&
     (mode !== "thread" || threadParts.length <= 20);
   const progress = Math.min(content.length / maxLength, 1);
+  // Auto-height (A14): one line when empty, grows with the text up to a
+  // cap (taller in fullscreen / article mode), then scrolls internally.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const cap = fullscreen.isFullscreen ? 520 : mode === "article" ? 360 : mode === "thread" ? 280 : 200;
+    el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
+  }, [content, mode, fullscreen.isFullscreen, expanded]);
   const circumference = 2 * Math.PI * 9;
 
   async function handleImageFile(file: File) {
@@ -287,7 +304,9 @@ export function PostComposer({
   }
 
   function submit() {
+    if (submittingRef.current) return;
     if (!canSubmit || createPost.isPending || createThread.isPending || createArticle.isPending || uploadingImage) return;
+    submittingRef.current = true;
     setError(null);
     if (!parentId && !quotedPost && mode === "thread") {
       createThread.mutate({ text: content.trim(), ...socialMeta() });
@@ -303,7 +322,7 @@ export function PostComposer({
       return;
     }
     const options = showPoll ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
-    if (showPoll && options.length < 2) { setError("composer.pollMinOptions"); return; }
+    if (showPoll && options.length < 2) { submittingRef.current = false; setError("composer.pollMinOptions"); return; }
     createPost.mutate({
       content: content.trim(), parentId: parentId ?? null,
       quotedPostId: quotedPost?.id ?? null,
@@ -366,6 +385,18 @@ export function PostComposer({
         event.preventDefault();
         submit();
       }}
+      onKeyDown={(event) => {
+        // Escape closes the Options panel before anything else and
+        // returns focus to its button (A14). Suggestions handle their
+        // own Escape in the textarea and stop here via defaultPrevented
+        // only when they consumed it; check them explicitly.
+        if (event.key === "Escape" && optionsOpen && suggestions.length === 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          setOptionsOpen(false);
+          optionsButtonRef.current?.focus();
+        }
+      }}
       onDragEnter={(event) => {
         if (parentId || !event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
@@ -389,9 +420,22 @@ export function PostComposer({
         if (file) void handleImageFile(file);
       }}
     >
-      <div className="flex min-w-0 gap-3">
+      <div className={cn("flex min-w-0 gap-3", fullscreen.isFullscreen && "mx-auto w-full max-w-[720px]")}>
         <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 text-xs" />
         <div className="min-w-0 flex-1">
+          {fullscreen.isFullscreen && (
+            <div className="mb-1 flex justify-end">
+              <button
+                type="button"
+                aria-label={t("format.exitFullscreen")}
+                title={t("format.exitFullscreen")}
+                onClick={() => void fullscreen.exit()}
+                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <label htmlFor={fieldId} className="sr-only">
             {parentId ? t("composer.writeReply") : t("composer.writePost")}
           </label>
@@ -401,7 +445,7 @@ export function PostComposer({
             value={content}
             autoFocus={autoFocus}
             maxLength={maxLength}
-            rows={!expanded ? 1 : mode === "article" ? 8 : mode === "thread" ? 5 : 3}
+            rows={1}
             placeholder={placeholder ?? t("composer.placeholder")}
             ref={textareaRef}
             aria-autocomplete="list"
@@ -429,7 +473,7 @@ export function PostComposer({
                 submit();
               }
             }}
-            className={cn("w-full resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none transition-[min-height] duration-150 placeholder:text-muted-foreground", expanded ? "min-h-16" : "min-h-10")}
+            className={cn("w-full resize-none overflow-y-auto bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none placeholder:text-muted-foreground", fullscreen.isFullscreen ? "min-h-40" : expanded ? "min-h-12" : "min-h-10")}
             aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
             aria-invalid={Boolean(error)}
           />
@@ -562,7 +606,7 @@ export function PostComposer({
             </div>
           )}
           {!parentId && optionsOpen && (
-            <div className="mt-2.5 space-y-3 rounded-[12px] bg-muted/50 p-3.5">
+            <div id={optionsPanelId} role="group" aria-label={t("composer.options")} className="mt-2.5 space-y-3 rounded-[12px] bg-muted/50 p-3.5">
               {!quotedPost && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -703,17 +747,19 @@ export function PostComposer({
           )}
           <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
             {!parentId && mode === "post" && (
-              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
+              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <BarChart3 className="size-[19px]" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("composer.poll")}</span>
               </button>
             )}
             {!parentId && (
-              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
+              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <ImagePlus className="size-[19px]" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("composer.image")}</span>
               </button>
             )}
             {!parentId && (
-              <button type="button" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+              <button ref={optionsButtonRef} type="button" aria-expanded={optionsOpen} aria-controls={optionsPanelId} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 <SlidersHorizontal className="size-[18px]" aria-hidden="true" />
                 {t("composer.options")}
                 {optionsActive && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />}
@@ -735,7 +781,10 @@ export function PostComposer({
                   strokeDashoffset={circumference * (1 - progress)}
                 />
               </svg>
-              <span aria-live="polite" aria-atomic="true">
+              <span aria-hidden="true" className={remaining <= 20 ? "font-semibold text-destructive" : undefined}>
+                {content.length}/{maxLength}
+              </span>
+              <span className="sr-only" aria-live="polite" aria-atomic="true">
                 {t("count.charactersLeft", { count: remaining })}
               </span>
               {(content.length > 0 || savedAt) && (

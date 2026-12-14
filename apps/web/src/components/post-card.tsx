@@ -2,12 +2,13 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
-import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, Languages, Lock, MessageCircle, MessageSquareOff, MoreHorizontal, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users } from "lucide-react";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
+import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, Languages, Lock, MessageCircle, MessageSquareOff, MoreHorizontal, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users, X } from "lucide-react";
 import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 
-import { formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
+import { formatCompactNumber, formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
+import { clampCount, displayViewCount } from "@/lib/feed-ui";
 import { useI18n } from "@/lib/i18n";
 import { getTimeFormat, isPostRead, markPostRead } from "@/lib/preferences";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -84,8 +85,7 @@ export const PostCard = memo(function PostCard({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { t, tError, language } = useI18n();
-  const compactCount = (value: number) =>
-    new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const compactCount = (value: number) => formatCompactNumber(value, language);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(post.content);
@@ -95,6 +95,17 @@ export const PostCard = memo(function PostCard({
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [bookmarked, setBookmarked] = useState(Boolean(post.bookmarkedByMe));
+  const [reposted, setReposted] = useState(Boolean(post.repostedByMe));
+  const [repostCount, setRepostCount] = useState(post.repostCount ?? 0);
+  const [pinned, setPinned] = useState(Boolean(post.pinnedAt));
+  // Synchronous in-flight guard per action (A23): isPending only flips
+  // after a render, so fast double clicks could fire a toggle twice.
+  const inFlightRef = useRef(new Set<string>());
+  function guardAction(key: string, run: (done: () => void) => void) {
+    if (inFlightRef.current.has(key)) return;
+    inFlightRef.current.add(key);
+    run(() => inFlightRef.current.delete(key));
+  }
   const [shareOpen, setShareOpen] = useState(false);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
   const [likersOpen, setLikersOpen] = useState(false);
@@ -120,8 +131,11 @@ export const PostCard = memo(function PostCard({
     setLiked(post.likedByMe);
     setLikeCount(post.likeCount);
     setBookmarked(Boolean(post.bookmarkedByMe));
+    setReposted(Boolean(post.repostedByMe));
+    setRepostCount(post.repostCount ?? 0);
+    setPinned(Boolean(post.pinnedAt));
     if (!editing) setDraft(post.content);
-  }, [post.likedByMe, post.likeCount, post.bookmarkedByMe, post.content, editing]);
+  }, [post.likedByMe, post.likeCount, post.bookmarkedByMe, post.repostedByMe, post.repostCount, post.pinnedAt, post.content, editing]);
 
   const invalidate = async () => {
     await queryClient.invalidateQueries();
@@ -130,11 +144,7 @@ export const PostCard = memo(function PostCard({
   const likeMutation = useMutation(
     trpc.post.toggleLike.mutationOptions({
       onSuccess: invalidate,
-      onError: (error) => {
-        setLiked(post.likedByMe);
-        setLikeCount(post.likeCount);
-        toast.error(tError(error));
-      },
+      onError: (error) => toast.error(tError(error)),
     }),
   );
 
@@ -144,16 +154,14 @@ export const PostCard = memo(function PostCard({
         toast.success(result.bookmarked ? t("post.savedBookmarks") : t("post.removedBookmarks"));
         await invalidate();
       },
-      onError: (error) => {
-        setBookmarked(Boolean(post.bookmarkedByMe));
-        toast.error(tError(error));
-      },
+      onError: (error) => toast.error(tError(error)),
     }),
   );
 
   const pinMutation = useMutation(
     trpc.post.togglePin.mutationOptions({
       onSuccess: async (result) => {
+        setPinned(result.pinned);
         toast.success(result.pinned ? t("post.pinnedToast") : t("post.unpinnedToast"));
         await invalidate();
       },
@@ -223,8 +231,8 @@ export const PostCard = memo(function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id]);
 
-  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
-  const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { setHidden(true); undoToast({ message: t("post.hiddenToast"), undoLabel: t("design.undo"), onUndo: () => unhideMutation.mutate({ id: post.id }) }); }, onError: (e) => toast.error(tError(e)) }));
+  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { setReposted(r.reposted); toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { undoToast({ message: t("post.hiddenToast"), undoLabel: t("design.undo"), onUndo: () => unhideMutation.mutate({ id: post.id }) }); }, onError: (e) => toast.error(tError(e)) }));
   const publishNowMutation = useMutation(trpc.post.publishNow.mutationOptions({ onSuccess: async () => { toast.success(t("post.publishedNow")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const unhideMutation = useMutation(trpc.post.unhide.mutationOptions({ onSuccess: async () => { setHidden(false); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
@@ -322,7 +330,7 @@ export const PostCard = memo(function PostCard({
       </Link>
 
       <div className="min-w-0 flex-1">
-        {post.pinnedAt && (
+        {pinned && (
           <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
             <Pin className="size-3.5" aria-hidden="true" />
             {t("common.pinned")}
@@ -345,13 +353,29 @@ export const PostCard = memo(function PostCard({
           <span aria-hidden="true" className="text-[13px] leading-5 text-muted-foreground">
             &middot;
           </span>
-          <time
-            dateTime={post.createdAt}
-            className="text-[13px] leading-5 whitespace-nowrap text-muted-foreground"
-            title={formatDateTime(post.createdAt, language)}
-          >
-            {absoluteTime ? formatShortDateTime(post.createdAt, language) : formatRelativeTime(post.createdAt, language)}
-          </time>
+          {/* Explicit link to the post: the card-wide click is a mouse
+              convenience only, keyboard/screen-reader users need a
+              real interactive element (A27 nested-interactive). */}
+          {linkToPost ? (
+            <Link
+              to="/posts/$postId"
+              params={{ postId: post.id }}
+              aria-label={t("post.viewPostBy", { name: post.author.name })}
+              className="-my-3 inline-flex min-h-11 items-center rounded-sm text-[13px] leading-5 whitespace-nowrap text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <time dateTime={post.createdAt} title={formatDateTime(post.createdAt, language)}>
+                {absoluteTime ? formatShortDateTime(post.createdAt, language) : formatRelativeTime(post.createdAt, language)}
+              </time>
+            </Link>
+          ) : (
+            <time
+              dateTime={post.createdAt}
+              className="text-[13px] leading-5 whitespace-nowrap text-muted-foreground"
+              title={formatDateTime(post.createdAt, language)}
+            >
+              {absoluteTime ? formatShortDateTime(post.createdAt, language) : formatRelativeTime(post.createdAt, language)}
+            </time>
+          )}
           {post.editedAt && (
             <span
               className="text-[13px] text-muted-foreground"
@@ -365,14 +389,29 @@ export const PostCard = memo(function PostCard({
         {editing ? (
           <form
             ref={editFullscreen.ref}
-            className={`mt-2 ${editFullscreen.className} ${editFullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : ""}`}
+            className={`mt-2 ${editFullscreen.className} ${editFullscreen.isFullscreen ? "overflow-y-auto bg-card p-4 sm:p-6 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[720px]" : ""}`}
             onSubmit={(event) => {
               event.preventDefault();
               if (draft.trim() && draft.length <= 280) {
-                updateMutation.mutate({ id: post.id, content: draft.trim() });
+                guardAction("update", (done) =>
+                  updateMutation.mutate({ id: post.id, content: draft.trim() }, { onSettled: done }),
+                );
               }
             }}
           >
+            {editFullscreen.isFullscreen && (
+              <div className="mb-1 flex justify-end">
+                <button
+                  type="button"
+                  aria-label={t("format.exitFullscreen")}
+                  title={t("format.exitFullscreen")}
+                  onClick={() => void editFullscreen.exit()}
+                  className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <label htmlFor={`edit-post-${post.id}`} className="sr-only">
               {t("post.editPost")}
             </label>
@@ -393,8 +432,9 @@ export const PostCard = memo(function PostCard({
               fullscreen={{ isFullscreen: editFullscreen.isFullscreen, onToggle: () => void editFullscreen.toggle() }}
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="mr-auto text-[13px] tabular-nums text-muted-foreground" aria-live="polite">
-                {t("count.charactersLeft", { count: remaining })}
+              <span className="mr-auto text-[13px] tabular-nums text-muted-foreground">
+                <span aria-hidden="true" className={remaining <= 20 ? "font-semibold text-destructive" : undefined}>{draft.length}/280</span>
+                <span className="sr-only" aria-live="polite">{t("count.charactersLeft", { count: remaining })}</span>
               </span>
               <Button type="submit" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!draft.trim() || updateMutation.isPending}>
                 {updateMutation.isPending ? t("common.saving") : t("common.save")}
@@ -490,7 +530,7 @@ export const PostCard = memo(function PostCard({
               <PollView post={post} />
             </>
           )}
-          {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => publishNowMutation.mutate({ id: post.id })}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => cancelScheduledMutation.mutate({ id: post.id })}>{t("post.cancelScheduled")}</Button></>}</div>}
+          {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => guardAction("publishNow", (done) => publishNowMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => guardAction("cancelScheduled", (done) => cancelScheduledMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.cancelScheduled")}</Button></>}</div>}
           {post.bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} <RichText content={post.bookmarkNote} mode="snippet" /></p>}
           </>
         )}
@@ -527,8 +567,8 @@ export const PostCard = memo(function PostCard({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={cn(actionClass, post.repostedByMe ? "text-primary-text hover:bg-primary/10 hover:text-primary-text" : accentAction)}
-                  aria-pressed={Boolean(post.repostedByMe)}
+                  className={cn(actionClass, reposted ? "text-primary-text hover:bg-primary/10 hover:text-primary-text" : accentAction)}
+                  aria-pressed={reposted}
                   aria-label={t("post.repost")}
                   title={t("post.repost")}
                   disabled={repostMutation.isPending}
@@ -536,14 +576,28 @@ export const PostCard = memo(function PostCard({
               }
             >
               <Repeat2 className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-              {!hideStats && <span className="tabular-nums">{compactCount(post.repostCount ?? 0)}</span>}
+              {!hideStats && <span className="tabular-nums">{compactCount(clampCount(repostCount))}</span>}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
               <DropdownMenuCheckboxItem
                 className={menuItemClass}
-                checked={Boolean(post.repostedByMe)}
+                checked={reposted}
                 disabled={repostMutation.isPending}
-                onCheckedChange={() => repostMutation.mutate({ id: post.id })}
+                onCheckedChange={() =>
+                  guardAction("repost", (done) => {
+                    const prevReposted = reposted;
+                    const prevCount = repostCount;
+                    setReposted(!prevReposted);
+                    setRepostCount(clampCount(prevCount + (prevReposted ? -1 : 1)));
+                    repostMutation.mutate(
+                      { id: post.id },
+                      {
+                        onError: () => { setReposted(prevReposted); setRepostCount(prevCount); },
+                        onSettled: done,
+                      },
+                    );
+                  })
+                }
               >
                 <Repeat2 className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                 {t("post.repost")}
@@ -569,23 +623,33 @@ export const PostCard = memo(function PostCard({
             aria-label={liked ? t("post.unlikeBy", { name: post.author.name }) : t("post.likeBy", { name: post.author.name })}
             title={liked ? t("post.unlikeBy", { name: post.author.name }) : t("post.likeBy", { name: post.author.name })}
             disabled={likeMutation.isPending}
-            onClick={() => {
-              setLiked(!liked);
-              setLikeCount((count) => count + (liked ? -1 : 1));
-              likeMutation.mutate({ id: post.id });
-            }}
+            onClick={() =>
+              guardAction("like", (done) => {
+                const prevLiked = liked;
+                const prevCount = likeCount;
+                setLiked(!prevLiked);
+                setLikeCount(clampCount(prevCount + (prevLiked ? -1 : 1)));
+                likeMutation.mutate(
+                  { id: post.id },
+                  {
+                    onError: () => { setLiked(prevLiked); setLikeCount(prevCount); },
+                    onSettled: done,
+                  },
+                );
+              })
+            }
           >
             <Heart className={cn("size-[18px] shrink-0", liked && "fill-current")} strokeWidth={1.8} aria-hidden="true" />
-            {!hideStats && <span className="tabular-nums">{compactCount(likeCount)}</span>}
+            {!hideStats && <span className="tabular-nums">{compactCount(clampCount(likeCount))}</span>}
           </Button>
 
           <span
             className="inline-flex min-h-11 min-w-0 items-center gap-1 px-1.5 text-[13px] tabular-nums text-muted-foreground"
-            aria-label={t("count.views", { count: post.viewCount ?? 0 })}
-            title={t("count.views", { count: post.viewCount ?? 0 })}
+            aria-label={t("count.views", { count: displayViewCount(post.viewCount) })}
+            title={t("count.views", { count: displayViewCount(post.viewCount) })}
           >
             <Eye className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            {!hideStats && <span className="tabular-nums">{compactCount(post.viewCount ?? 0)}</span>}
+            {!hideStats && <span className="tabular-nums">{compactCount(displayViewCount(post.viewCount))}</span>}
           </span>
 
           <Button
@@ -597,10 +661,16 @@ export const PostCard = memo(function PostCard({
             aria-label={bookmarked ? t("post.removeBookmark") : t("post.bookmarkPost")}
             title={bookmarked ? t("post.removeBookmark") : t("post.bookmarkPost")}
             disabled={bookmarkMutation.isPending}
-            onClick={() => {
-              setBookmarked(!bookmarked);
-              bookmarkMutation.mutate({ id: post.id });
-            }}
+            onClick={() =>
+              guardAction("bookmark", (done) => {
+                const prev = bookmarked;
+                setBookmarked(!prev);
+                bookmarkMutation.mutate(
+                  { id: post.id },
+                  { onError: () => setBookmarked(prev), onSettled: done },
+                );
+              })
+            }
           >
             <Bookmark className={cn("size-[18px] shrink-0", bookmarked && "fill-current")} strokeWidth={1.8} aria-hidden="true" />
           </Button>
@@ -635,108 +705,165 @@ export const PostCard = memo(function PostCard({
             >
               <MoreHorizontal className="size-[19px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              {linkToPost && (
-                <DropdownMenuItem
-                  className={menuItemClass}
-                  onClick={() => { setRead(true); markPostRead(post.id); void navigate({ to: "/posts/$postId", params: { postId: post.id } }); }}
-                >
-                  <Eye className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("common.openPost")}
+            <DropdownMenuContent align="end" sideOffset={8} className="max-h-[min(70dvh,var(--available-height))] w-60 overflow-y-auto">
+              {/* Grouped (A16): content actions / manage / hide-report-
+                  delete, separated so destructive items never sit next
+                  to everyday ones. Positioning (flip/shift + viewport
+                  padding) comes from the shared overlay system. */}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t("post.menuContent")}</DropdownMenuLabel>
+                {linkToPost && (
+                  <DropdownMenuItem
+                    className={menuItemClass}
+                    onClick={() => { setRead(true); markPostRead(post.id); void navigate({ to: "/posts/$postId", params: { postId: post.id } }); }}
+                  >
+                    <Eye className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("common.openPost")}
+                  </DropdownMenuItem>
+                )}
+                {translationStatus.data?.configured && (
+                  <DropdownMenuItem
+                    className={menuItemClass}
+                    disabled={translateMutation.isPending}
+                    onClick={() =>
+                      guardAction("translate", (done) =>
+                        translateMutation.mutate({ postId: post.id, target: language }, { onSettled: done }),
+                      )
+                    }
+                  >
+                    <Languages className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("social.translatePost")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem className={menuItemClass} onClick={() => setLikersOpen(true)}>
+                  <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                  {t("post.whoLiked")}
                 </DropdownMenuItem>
-              )}
-              {isOwnPost && !editing && (
-                <DropdownMenuItem className={menuItemClass} onClick={() => setEditing(true)}>
-                  <Pencil className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("post.editPost")}
+                {post.editedAt && (
+                  <DropdownMenuItem className={menuItemClass} onClick={() => setHistoryOpen(true)}>
+                    <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("post.editHistory")}
+                  </DropdownMenuItem>
+                )}
+                {post.editedAt && (
+                  <DropdownMenuItem className={menuItemClass} onClick={() => setDiffOpen(true)}>
+                    <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("social.editDiff")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem className={menuItemClass} onClick={() => setCoAuthorsOpen(true)}>
+                  <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                  {t("extras.coAuthorsTitle")}
                 </DropdownMenuItem>
-              )}
-              {isOwnPost && !post.parentId && (
-                <DropdownMenuCheckboxItem
-                  className={menuItemClass}
-                  checked={Boolean(post.pinnedAt)}
-                  disabled={pinMutation.isPending}
-                  onCheckedChange={() => pinMutation.mutate({ id: post.id })}
-                >
-                  <Pin className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {post.pinnedAt ? t("post.unpinPost") : t("post.pinToProfile")}
-                </DropdownMenuCheckboxItem>
-              )}
-              {isOwnPost && !post.parentId && (
-                <DropdownMenuCheckboxItem
-                  className={menuItemClass}
-                  checked={Boolean(social?.discussionClosed)}
-                  disabled={closeDiscussionMutation.isPending}
-                  onCheckedChange={() => closeDiscussionMutation.mutate({ postId: post.id, closed: !social?.discussionClosed })}
-                >
-                  <MessageSquareOff className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {social?.discussionClosed ? t("social.discussionOpen") : t("social.discussionClose")}
-                </DropdownMenuCheckboxItem>
-              )}
-              {post.parentId && post.parentAuthorId === currentUserId && (
-                <DropdownMenuCheckboxItem
-                  className={menuItemClass}
-                  checked={Boolean(post.isBestReply)}
-                  disabled={bestReplyMutation.isPending}
-                  onCheckedChange={() => bestReplyMutation.mutate({ postId: post.parentId!, replyId: post.isBestReply ? null : post.id })}
-                >
-                  <Trophy className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {post.isBestReply ? t("social.bestReplyUnpin") : t("social.bestReplyPin")}
-                </DropdownMenuCheckboxItem>
-              )}
-              {translationStatus.data?.configured && (
-                <DropdownMenuItem
-                  className={menuItemClass}
-                  disabled={translateMutation.isPending}
-                  onClick={() => translateMutation.mutate({ postId: post.id, target: language })}
-                >
-                  <Languages className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("social.translatePost")}
+                <DropdownMenuItem className={menuItemClass} onClick={() => downloadPostCard(post)}>
+                  <Download className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                  {t("post.downloadCard")}
                 </DropdownMenuItem>
+              </DropdownMenuGroup>
+              {(isOwnPost || (post.parentId && post.parentAuthorId === currentUserId)) && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("post.menuManage")}</DropdownMenuLabel>
+                    {isOwnPost && !editing && (
+                      <DropdownMenuItem className={menuItemClass} onClick={() => setEditing(true)}>
+                        <Pencil className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                        {t("post.editPost")}
+                      </DropdownMenuItem>
+                    )}
+                    {isOwnPost && !post.parentId && (
+                      <DropdownMenuCheckboxItem
+                        className={menuItemClass}
+                        checked={pinned}
+                        disabled={pinMutation.isPending}
+                        onCheckedChange={() =>
+                          guardAction("pin", (done) => {
+                            const prev = pinned;
+                            setPinned(!prev);
+                            pinMutation.mutate(
+                              { id: post.id },
+                              { onError: () => setPinned(prev), onSettled: done },
+                            );
+                          })
+                        }
+                      >
+                        <Pin className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                        {pinned ? t("post.unpinPost") : t("post.pinToProfile")}
+                      </DropdownMenuCheckboxItem>
+                    )}
+                    {isOwnPost && !post.parentId && (
+                      <DropdownMenuCheckboxItem
+                        className={menuItemClass}
+                        checked={Boolean(social?.discussionClosed)}
+                        disabled={closeDiscussionMutation.isPending}
+                        onCheckedChange={() =>
+                          guardAction("discussion", (done) =>
+                            closeDiscussionMutation.mutate(
+                              { postId: post.id, closed: !social?.discussionClosed },
+                              { onSettled: done },
+                            ),
+                          )
+                        }
+                      >
+                        <MessageSquareOff className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                        {social?.discussionClosed ? t("social.discussionOpen") : t("social.discussionClose")}
+                      </DropdownMenuCheckboxItem>
+                    )}
+                    {post.parentId && post.parentAuthorId === currentUserId && (
+                      <DropdownMenuCheckboxItem
+                        className={menuItemClass}
+                        checked={Boolean(post.isBestReply)}
+                        disabled={bestReplyMutation.isPending}
+                        onCheckedChange={() =>
+                          guardAction("bestReply", (done) =>
+                            bestReplyMutation.mutate(
+                              { postId: post.parentId!, replyId: post.isBestReply ? null : post.id },
+                              { onSettled: done },
+                            ),
+                          )
+                        }
+                      >
+                        <Trophy className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                        {post.isBestReply ? t("social.bestReplyUnpin") : t("social.bestReplyPin")}
+                      </DropdownMenuCheckboxItem>
+                    )}
+                  </DropdownMenuGroup>
+                </>
               )}
-              <DropdownMenuItem className={menuItemClass} onClick={() => setLikersOpen(true)}>
-                <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                {t("post.whoLiked")}
-              </DropdownMenuItem>
-              {post.editedAt && (
-                <DropdownMenuItem className={menuItemClass} onClick={() => setHistoryOpen(true)}>
-                  <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("post.editHistory")}
-                </DropdownMenuItem>
-              )}
-              {post.editedAt && (
-                <DropdownMenuItem className={menuItemClass} onClick={() => setDiffOpen(true)}>
-                  <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("social.editDiff")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem className={menuItemClass} onClick={() => setCoAuthorsOpen(true)}>
-                <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                {t("extras.coAuthorsTitle")}
-              </DropdownMenuItem>
-              <DropdownMenuItem className={menuItemClass} onClick={() => downloadPostCard(post)}>
-                <Download className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                {t("post.downloadCard")}
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {!isOwnPost && (
-                <DropdownMenuItem className={menuItemClass} disabled={hideMutation.isPending} onClick={() => hideMutation.mutate({ id: post.id })}>
-                  <EyeOff className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("post.hideFromFeed")}
-                </DropdownMenuItem>
-              )}
-              {!isOwnPost && (
-                <DropdownMenuItem className={menuItemClass} variant="destructive" onClick={() => setReportOpen(true)}>
-                  <Flag className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("post.reportPost")}
-                </DropdownMenuItem>
-              )}
-              {isOwnPost && !editing && (
-                <DropdownMenuItem className={menuItemClass} variant="destructive" onClick={() => setConfirmingDelete(true)}>
-                  <Trash2 className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                  {t("post.deletePost")}
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t("post.menuDanger")}</DropdownMenuLabel>
+                {!isOwnPost && (
+                  <DropdownMenuItem
+                    className={menuItemClass}
+                    disabled={hideMutation.isPending}
+                    onClick={() =>
+                      guardAction("hide", (done) => {
+                        setHidden(true);
+                        hideMutation.mutate(
+                          { id: post.id },
+                          { onError: () => setHidden(false), onSettled: done },
+                        );
+                      })
+                    }
+                  >
+                    <EyeOff className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("post.hideFromFeed")}
+                  </DropdownMenuItem>
+                )}
+                {!isOwnPost && (
+                  <DropdownMenuItem className={menuItemClass} variant="destructive" onClick={() => setReportOpen(true)}>
+                    <Flag className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("post.reportPost")}
+                  </DropdownMenuItem>
+                )}
+                {isOwnPost && !editing && (
+                  <DropdownMenuItem className={menuItemClass} variant="destructive" onClick={() => setConfirmingDelete(true)}>
+                    <Trash2 className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                    {t("post.deletePost")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -17,6 +17,7 @@ import {
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { PersonLine, UniqueNotifications } from "@/components/unique/shared";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -194,8 +195,9 @@ function ProjectList() {
         </ul>
       )}
 
+      <CreateDisclosure label={t("unique.projectCreate")} className="mt-8" panelClassName="mt-4">
       <form
-        className={`${panelCls} mt-8 space-y-3`}
+        className={`${panelCls} space-y-3`}
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate({
@@ -207,7 +209,6 @@ function ProjectList() {
           });
         }}
       >
-        <h2 className="text-[17px] leading-6 font-semibold">{t("unique.projectCreate")}</h2>
         <label className={labelCls}>
           {t("unique.projectTitleLabel")}
           <input value={title} maxLength={120} required onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -237,6 +238,7 @@ function ProjectList() {
           {t("unique.projectCreateBtn")}
         </Button>
       </form>
+      </CreateDisclosure>
     </>
   );
 }

@@ -42,7 +42,14 @@ export function reconcileMessages<T extends SyncMessageLike>(
       seen.add(message.id);
       return true;
     })
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    .sort((a, b) => {
+      const at = new Date(a.createdAt).getTime();
+      const bt = new Date(b.createdAt).getTime();
+      const diff = (Number.isNaN(at) ? 0 : at) - (Number.isNaN(bt) ? 0 : bt);
+      // Same-millisecond rows (optimistic vs server echo, bulk sends)
+      // need a deterministic order or the thread reshuffles per render.
+      return diff !== 0 ? diff : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
 }
 
 export type MessageStatus = "sending" | "sent" | "delivered" | "read" | "error";

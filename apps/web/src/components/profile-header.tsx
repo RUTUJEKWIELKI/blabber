@@ -259,7 +259,7 @@ export function ProfileHeader({
           ))}
         </ul>
       )}
-      {profile.birthday && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Cake className="size-4" aria-hidden="true" /> {t("common.birthday")} {new Intl.DateTimeFormat(language, { day: "numeric", month: "long" }).format(new Date(2000, profile.birthday.month - 1, profile.birthday.day))}</p>}
+      {profile.birthday && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Cake className="size-4" aria-hidden="true" /> {t("common.birthday")} {formatDate(new Date(2000, profile.birthday.month - 1, profile.birthday.day), language, { day: "numeric", month: "long" })}</p>}
       {/* Email reaches this DTO only when the owner's visibility
           setting allows this viewer (server-filtered); the owner
           view shows it in the private-details block instead. */}

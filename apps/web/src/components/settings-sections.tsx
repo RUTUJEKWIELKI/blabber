@@ -16,7 +16,7 @@ import {
   setAccent, setContrast, setLanguage, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
   type AccentPreference,
 } from "@/lib/preferences";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -546,7 +546,7 @@ export function AccountSection() {
           </div>
           {sessions && (sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noSessions")}</p> : (
             <ul className="mt-2 divide-y divide-border">{sessions.map((session: any) => (
-              <li key={session.id ?? session.token} className="py-2 text-sm"><span className="font-medium">{session.userAgent || t("settings.unknownDevice")}</span><span className="block text-muted-foreground">{session.ipAddress || t("settings.unknownIp")} · {t("settings.expires", { date: session.expiresAt ? formatDateTime(session.expiresAt, language) : t("common.unknown") })}</span></li>
+              <li key={session.id ?? session.token} className="py-2 text-sm"><span className="font-medium">{formatDeviceName(session.userAgent, language)}</span><span className="block text-muted-foreground">{t("settings.expires", { date: session.expiresAt ? formatDateTime(session.expiresAt, language) : t("common.unknown") })}</span></li>
             ))}</ul>))}
         </div>
         <form onSubmit={(e) => void changePassword(e)} className="space-y-3">

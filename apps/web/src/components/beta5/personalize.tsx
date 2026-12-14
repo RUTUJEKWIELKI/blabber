@@ -14,7 +14,9 @@ import {
   accentPresetForHex, isPersonalizationThemeSuppressed,
   markPersonalizationThemeApplied, setAccent,
 } from "@/lib/preferences";
+import { normalizeHexColor } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { CUSTOMIZABLE_SHORTCUTS, validateCustomShortcuts } from "@/lib/shortcuts";
 import { trpc } from "@/utils/trpc";
 import { useTheme } from "@/components/theme-provider";
 
@@ -27,7 +29,6 @@ export const DEFAULT_PAGES = [
   "home", "explore", "search", "notifications", "messages", "bookmarks",
   "profile", "common", "media",
 ] as const;
-const SHORTCUT_ACTIONS = ["home", "search", "notifications", "profile", "explore", "messages", "common", "media"] as const;
 
 const moduleLabelKey = (module: string): MessageKey =>
   (module === "common" ? "beta5.navCommon"
@@ -115,13 +116,20 @@ export function Personalize() {
     setPrefs((p) => ({ ...p, sidebar: { ...p.sidebar, order: next } }));
   };
 
+  const shortcutErrors = validateCustomShortcuts(prefs.shortcuts);
+  const hasShortcutErrors = Object.keys(shortcutErrors).length > 0;
+
   return (
     <form
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate({
-          theme: prefs.theme, autoTheme: prefs.autoTheme,
+          theme: {
+            ...prefs.theme,
+            primary: normalizeHexColor(prefs.theme.primary) ?? prefs.theme.primary,
+            background: normalizeHexColor(prefs.theme.background) ?? prefs.theme.background,
+          }, autoTheme: prefs.autoTheme,
           lightStartMin: prefs.lightStartMin, darkStartMin: prefs.darkStartMin,
           sidebar: { order: prefs.sidebar.order ?? [], hidden: prefs.sidebar.hidden ?? [] },
           defaultPage: prefs.defaultPage as (typeof DEFAULT_PAGES)[number],
@@ -141,10 +149,10 @@ export function Personalize() {
           <label className={labelCls}>{t("beta5.persPrimary")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persPrimary")}
-                value={prefs.theme.primary ?? "#149BF3"}
+                value={(normalizeHexColor(prefs.theme.primary) ?? "#149BF3").toLowerCase()}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, primary: e.target.value } }))}
                 className="min-h-11 w-14 cursor-pointer rounded-xl border border-border bg-card" />
-              <input value={prefs.theme.primary ?? ""} placeholder="#149BF3"
+              <input value={normalizeHexColor(prefs.theme.primary) ?? prefs.theme.primary ?? ""} placeholder="#149BF3"
                 aria-label={t("beta5.persPrimary")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, primary: e.target.value || undefined },
@@ -154,10 +162,10 @@ export function Personalize() {
           <label className={labelCls}>{t("beta5.persBackground")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persBackground")}
-                value={prefs.theme.background ?? "#F7F8FA"}
+                value={(normalizeHexColor(prefs.theme.background) ?? "#F7F8FA").toLowerCase()}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, background: e.target.value } }))}
                 className="min-h-11 w-14 cursor-pointer rounded-xl border border-border bg-card" />
-              <input value={prefs.theme.background ?? ""} placeholder="#F7F8FA"
+              <input value={normalizeHexColor(prefs.theme.background) ?? prefs.theme.background ?? ""} placeholder="#F7F8FA"
                 aria-label={t("beta5.persBackground")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, background: e.target.value || undefined },
@@ -236,25 +244,41 @@ export function Personalize() {
         <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.persShortcuts")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.persShortcutHint")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {SHORTCUT_ACTIONS.map((action) => (
-            <label key={action} className={labelCls}>
-              g + {t(moduleLabelKey(action))}
-              <input
-                value={prefs.shortcuts[action] ?? ""} maxLength={1}
-                aria-label={`g + ${t(moduleLabelKey(action))}`}
-                placeholder={action[0]} className={inputCls}
-                onChange={(e) => setPrefs((p) => ({
-                  ...p,
-                  shortcuts: { ...p.shortcuts, [action]: e.target.value.toLowerCase() },
-                }))}
-              />
-            </label>
-          ))}
+          {CUSTOMIZABLE_SHORTCUTS.map((destination) => {
+            const error = shortcutErrors[destination.id];
+            const errorId = `shortcut-error-${destination.id}`;
+            return (
+              <label key={destination.id} className={labelCls}>
+                g + {t(destination.labelKey)}
+                <input
+                  value={prefs.shortcuts[destination.id] ?? ""} maxLength={1}
+                  aria-label={`g + ${t(destination.labelKey)}`}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? errorId : undefined}
+                  placeholder={destination.defaultKey} className={inputCls}
+                  onChange={(e) => setPrefs((p) => ({
+                    ...p,
+                    shortcuts: { ...p.shortcuts, [destination.id]: e.target.value.toLowerCase() },
+                  }))}
+                />
+                {error && (
+                  <span id={errorId} role="alert" className="mt-1 block text-sm font-normal text-destructive">
+                    {error.kind === "invalid"
+                      ? t("beta5.persShortcutInvalid")
+                      : t("beta5.persShortcutConflict", {
+                          key: error.key,
+                          name: t(error.conflictsWith.labelKey),
+                        })}
+                  </span>
+                )}
+              </label>
+            );
+          })}
         </div>
       </section>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
+        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending || hasShortcutErrors}>
           {save.isPending ? t("common.saving") : t("common.save")}
         </Button>
         <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"

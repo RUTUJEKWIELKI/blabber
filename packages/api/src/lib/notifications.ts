@@ -12,9 +12,13 @@ type NotificationDb = {
         postId?: string | null;
       }>;
     }) => Promise<unknown>;
+    findMany?: (args: any) => Promise<Array<{ recipientId: string; type: string }>>;
   };
   user: {
     findMany: (args: any) => Promise<Array<{ id: string }>>;
+  };
+  post?: {
+    findUnique: (args: any) => Promise<{ authorId: string } | null>;
   };
   mutedUser?: { findMany: (args: any) => Promise<Array<{ muterId: string }>> };
   blockedUser?: { findMany: (args: any) => Promise<Array<{ blockerId: string; blockedId: string }>> };
@@ -74,4 +78,86 @@ export async function notifyMentions(
     type: "MENTION",
     postId: input.postId,
   });
+}
+
+/**
+ * REPLY / QUOTE / MENTION notifications for a post becoming visible.
+ *
+ * Called at creation for immediately-published posts, and by the worker
+ * (or post.publishNow) when a scheduled post goes live — never at
+ * scheduling time, because the notification payload carries the post
+ * content and would leak a not-yet-published post to the mentioned /
+ * replied-to / quoted users.
+ *
+ * Idempotent: recipients who already hold a notification of the same
+ * type for this post+actor are skipped, so a worker/publishNow race —
+ * or a post scheduled before this split existed, whose notifications
+ * already went out at creation — never double-notifies.
+ */
+export async function notifyPostPublished(
+  db: NotificationDb,
+  post: {
+    id: string;
+    authorId: string;
+    content: string;
+    parentId?: string | null;
+    quotedPostId?: string | null;
+    parentAuthorId?: string | null;
+    quotedAuthorId?: string | null;
+  },
+): Promise<void> {
+  let parentAuthorId = post.parentAuthorId ?? null;
+  if (!parentAuthorId && post.parentId && db.post) {
+    parentAuthorId =
+      (await db.post.findUnique({ where: { id: post.parentId }, select: { authorId: true } }))
+        ?.authorId ?? null;
+  }
+  let quotedAuthorId = post.quotedAuthorId ?? null;
+  if (!quotedAuthorId && post.quotedPostId && db.post) {
+    quotedAuthorId =
+      (await db.post.findUnique({ where: { id: post.quotedPostId }, select: { authorId: true } }))
+        ?.authorId ?? null;
+  }
+
+  const alreadySent = new Set<string>();
+  try {
+    const existing = (await db.notification.findMany?.({
+      where: { postId: post.id, actorId: post.authorId },
+      select: { recipientId: true, type: true },
+    })) ?? [];
+    for (const row of existing) alreadySent.add(`${row.type}:${row.recipientId}`);
+  } catch {
+    // Dedupe is best-effort; a failed lookup must not lose notifications.
+  }
+  const fresh = (type: NotificationKind, recipientId: string | null) =>
+    recipientId && !alreadySent.has(`${type}:${recipientId}`) ? [recipientId] : [];
+
+  await notify(db, {
+    recipientIds: fresh("QUOTE", quotedAuthorId),
+    actorId: post.authorId,
+    type: "QUOTE",
+    postId: post.id,
+  });
+  await notify(db, {
+    recipientIds: fresh("REPLY", parentAuthorId),
+    actorId: post.authorId,
+    type: "REPLY",
+    postId: post.id,
+  });
+
+  const usernames = parseMentions(post.content ?? "");
+  if (usernames.length) {
+    const users = await db.user.findMany({
+      where: { username: { in: usernames } },
+      select: { id: true },
+    });
+    await notify(db, {
+      recipientIds: users
+        .map((user) => user.id)
+        .filter((id) => id !== parentAuthorId && !alreadySent.has(`MENTION:${id}`)),
+      actorId: post.authorId,
+      type: "MENTION",
+      postId: post.id,
+    });
+  }
 }

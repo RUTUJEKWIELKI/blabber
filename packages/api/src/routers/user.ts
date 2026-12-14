@@ -4,6 +4,7 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import { applyProfilePrivacy, fieldVisibleTo, normalizeFieldVisibility } from "../lib/account";
 import { notify } from "../lib/notifications";
+import { isUniqueViolation } from "../lib/prisma-errors";
 import { isMissingTableError } from "../lib/social";
 import { viewerExclusions } from "../lib/features";
 import { parseSearchQuery, personMatchesSearch } from "../lib/search";
@@ -148,6 +149,49 @@ function serializeProfile(
     followRequested: Boolean((user as any).followRequested),
     mutualFollowers: (user as any).mutualFollowers ?? [],
   };
+}
+
+/**
+ * May the viewer see this account's follower/following lists? Two gates,
+ * matching the rest of the privacy model: the owner's "followers" field
+ * visibility, and private accounts — their posts are hidden from
+ * non-followers, so the lists (who they follow / who follows them) must
+ * not stay readable through a side endpoint. The owner always sees
+ * their own lists; previewAsOther downgrades the owner to a stranger.
+ */
+async function canSeeFollowLists(
+  ctx: { db: any },
+  targetId: string,
+  viewerId: string,
+  previewAsOther: boolean,
+): Promise<boolean> {
+  if (targetId === viewerId && !previewAsOther) return true;
+  let fieldVisibility = normalizeFieldVisibility(null);
+  try {
+    const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: targetId } });
+    fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
+  } catch (error) {
+    if (!isMissingTableError(error)) throw error;
+  }
+  const viewerFollowsOwner = previewAsOther
+    ? false
+    : Boolean(
+        await ctx.db.follow.findUnique({
+          where: { followerId_followingId: { followerId: viewerId, followingId: targetId } },
+          select: { followerId: true },
+        }),
+      );
+  if (!fieldVisibleTo(fieldVisibility, "followers", { isSelf: false, viewerFollowsOwner })) {
+    return false;
+  }
+  if (!viewerFollowsOwner) {
+    const target = await ctx.db.user.findUnique({
+      where: { id: targetId },
+      select: { isPrivate: true },
+    });
+    if (target?.isPrivate) return false;
+  }
+  return true;
 }
 
 export const userRouter = router({
@@ -456,26 +500,8 @@ export const userRouter = router({
       // count while still serving the list would leak the same data.
       const viewerId = ctx.session.user.id;
       const previewAsOther = Boolean(input.previewAsOther) && input.userId === viewerId;
-      const isSelf = input.userId === viewerId && !previewAsOther;
-      if (!isSelf) {
-        let fieldVisibility = normalizeFieldVisibility(null);
-        try {
-          const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: input.userId } });
-          fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
-        } catch (error) {
-          if (!isMissingTableError(error)) throw error;
-        }
-        const viewerFollowsOwner = previewAsOther
-          ? false
-          : Boolean(
-              await ctx.db.follow.findUnique({
-                where: { followerId_followingId: { followerId: viewerId, followingId: input.userId } },
-                select: { followerId: true },
-              }),
-            );
-        if (!fieldVisibleTo(fieldVisibility, "followers", { isSelf: false, viewerFollowsOwner })) {
-          return { items: [], nextOffset: null };
-        }
+      if (!(await canSeeFollowLists(ctx, input.userId, viewerId, previewAsOther))) {
+        return { items: [], nextOffset: null };
       }
       const rows = await ctx.db.follow.findMany({
         where: { followingId: input.userId },
@@ -487,7 +513,9 @@ export const userRouter = router({
             },
           },
         },
-        orderBy: { createdAt: "desc" },
+        // Follow has a composite PK (no id): followerId breaks ties so
+        // offset pages cannot repeat/skip rows created in the same ms.
+        orderBy: [{ createdAt: "desc" }, { followerId: "desc" }],
         take: input.limit + 1,
         skip: input.offset,
       });
@@ -520,9 +548,16 @@ export const userRouter = router({
         userId: z.string().min(1),
         limit: z.number().int().min(1).max(50).default(20),
         offset: z.number().int().min(0).default(0),
+        // Same downgrade-only preview as user.profile / user.followers.
+        previewAsOther: z.boolean().optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const viewerId = ctx.session.user.id;
+      const previewAsOther = Boolean(input.previewAsOther) && input.userId === viewerId;
+      if (!(await canSeeFollowLists(ctx, input.userId, viewerId, previewAsOther))) {
+        return { items: [], nextOffset: null };
+      }
       const rows = await ctx.db.follow.findMany({
         where: { followerId: input.userId },
         include: {
@@ -533,7 +568,7 @@ export const userRouter = router({
             },
           },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { followingId: "desc" }],
         take: input.limit + 1,
         skip: input.offset,
       });
@@ -596,37 +631,51 @@ export const userRouter = router({
       if (!existing && target.isPrivate) {
         const requested = await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: followerId, targetId: target.id } } });
         if (requested) {
-          await ctx.db.followRequest.delete({ where: { requesterId_targetId: { requesterId: followerId, targetId: target.id } } });
+          await ctx.db.followRequest.deleteMany({ where: { requesterId: followerId, targetId: target.id } });
           const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
           return { following: false, requested: false, followerCount };
         }
-        await ctx.db.followRequest.create({ data: { requesterId: followerId, targetId: target.id } });
-        await notify(ctx.db, { recipientIds: [target.id], actorId: followerId, type: "FOLLOW_REQUEST" });
+        try {
+          await ctx.db.followRequest.create({ data: { requesterId: followerId, targetId: target.id } });
+          await notify(ctx.db, { recipientIds: [target.id], actorId: followerId, type: "FOLLOW_REQUEST" });
+        } catch (error) {
+          // Concurrent identical request already created it (and notified).
+          if (!isUniqueViolation(error)) throw error;
+        }
         const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
         return { following: false, requested: true, followerCount };
       }
 
+      // Race-safe toggle (double-click / two tabs): deleteMany never
+      // throws on an already-removed row, and a P2002 on create means
+      // the concurrent request already followed — answer that state
+      // instead of a 500, notifying only from the creating request.
+      let following: boolean;
       if (existing) {
-        await ctx.db.follow.delete({
-          where: {
-            followerId_followingId: { followerId, followingId: target.id },
-          },
+        await ctx.db.follow.deleteMany({
+          where: { followerId, followingId: target.id },
         });
+        following = false;
       } else {
-        await ctx.db.follow.create({
-          data: { followerId, followingId: target.id },
-        });
-        await notify(ctx.db, {
-          recipientIds: [target.id],
-          actorId: followerId,
-          type: "FOLLOW",
-        });
+        try {
+          await ctx.db.follow.create({
+            data: { followerId, followingId: target.id },
+          });
+          await notify(ctx.db, {
+            recipientIds: [target.id],
+            actorId: followerId,
+            type: "FOLLOW",
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+        }
+        following = true;
       }
 
       const followerCount = await ctx.db.follow.count({
         where: { followingId: target.id },
       });
 
-      return { following: !existing, requested: false, followerCount };
+      return { following, requested: false, followerCount };
     }),
 });

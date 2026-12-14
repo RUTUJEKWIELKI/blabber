@@ -636,3 +636,99 @@ Statusy: OPEN / IN PROGRESS / IMPLEMENTED / VERIFIED / PARTIALLY VERIFIED / BLOC
 | A13 | PARTIALLY VERIFIED | Defaulty przed wczytaniem, supresja personalizacji po cichu blokowała zapisane wartości, shell stosował raz, mirrory bez zakresu konta | Brak toggle'ów przed wczytaniem, disabled zależnych, rollback przy błędzie zapisu, nota supresji + Save zdejmuje, timer auto-theme, jeden tor akcentu, syncAccountScope | quiet/preferences/passkey-state testy |
 
 Ograniczenia pozostałe: preview postów onlyMe/friends w zakładkach (post.list bez trybu preview — nie wyciek, wierność podglądu); search/suggestions followerCount bez bramki visibility; search na ograniczonym oknie kandydatów (docelowo indeks/unaccent w DB); szkice legacy nieprzypisane do konta (nie kasowano); endpoint statusu Live zwraca flagi konfiguracji (niewyświetlane); nowe pozycje More poza enumem hiddenModules Personalize. Pozostałe ustalenia audytu (A08-A12, A14-A29) pozostają OPEN na kolejne fazy.
+
+---
+
+## Śledzenie implementacji — stabilizacja A08–A29 + C01–C15 (2026-12-14)
+
+Dopisek do oryginalnego raportu (treść powyżej bez zmian). Baza: master
+`7720889`, lokalnie HEAD `dec23ca`; pakiet stabilizacji to 107 zmienionych
+plików w working tree, bez commita i bez pusha (decyzja właściciela).
+Pełny raport: `FINAL_QA_REPORT.md`; postęp prac: `QA_PROGRESS.md`.
+
+Statusy jak w fazie 0+1: naprawy są **PARTIALLY VERIFIED / UNIT VERIFIED**
+(testy jednostkowe/integracyjne logiki + build), **nie** „browser verified” —
+w środowisku implementacji nie było żywego renderu zalogowanej aplikacji,
+Dockera/Postgresa/Redisa ani przeglądarek Playwright (chromium headless
+shell 1255 zainstalowany, wymagany 1259; brak firefox/webkit). Baza
+użytkownika celowo nieużyta. CI GitHub Actions nadal zablokowane billingiem
+konta właściciela; limitów nie omijano. E2EE nadal brak (tylko plan
+`docs/e2ee-plan.md`).
+
+### A08–A29
+
+| ID | Status | Rozwiązanie (skrót) |
+|---|---|---|
+| A08 | PARTIALLY VERIFIED | Skeleton przejść po 120 ms, tytuł natychmiast, koniec pełnoekranowego „checking session” |
+| A09 | PARTIALLY VERIFIED | Explore grupuje Społeczność/Tworzenie/Na co dzień z opisami, jeden punkt wejścia; More w shellu nadal płaskie (ograniczenie) |
+| A10 | PARTIALLY VERIFIED | Lista najpierw + create disclosure: Bookmarks, Events, Spaces, Boards, Feeds, Projects, Time Capsule, Notifications |
+| A11 | PARTIALLY VERIFIED | Picker postów zamiast Post ID (też Boards) |
+| A12 | PARTIALLY VERIFIED | Ustawienia: zakładka w URL `?section=`, sticky subnawigacja, panele zamontowane |
+| A14 | PARTIALLY VERIFIED | Composer: auto-wysokość, licznik x/limit, etykiety, Options Escape + fokus |
+| A15 | PARTIALLY VERIFIED | Fullscreen composera 720 px + X |
+| A16 | PARTIALLY VERIFIED | Menu posta: grupowanie, separatory, obsługa kolizji |
+| A17 | PARTIALLY VERIFIED | Rail: prawdziwy search input z sugestiami, wspólny próg trendów ≥2, rail ukryty w messages/settings |
+| A18 | PARTIALLY VERIFIED | Messages: master–detail szerszy, akcje w menu „…”, filtry zwijane |
+| A19 | PARTIALLY VERIFIED | Mini-chat: akcje hover/focus; Feedback odsuwa się od miniokna |
+| A20 | PARTIALLY VERIFIED | Explore: posty najpierw, puste sekcje ukryte, koniec duplikacji trending xl |
+| A21 | PARTIALLY VERIFIED | Search: jeden system zakładek, koniec „Search 2.0”, scroll-mt |
+| A22 | PARTIALLY VERIFIED | Notifications: lista najpierw |
+| A23 | PARTIALLY VERIFIED | Feed: views min. 1, liczniki compact, karta cytatu, koniec feedu, Following hint, optimistic rollback, guard szybkich klików |
+| A24 | PARTIALLY VERIFIED | Paleta: pełny indeks 26 sekcji + Stories + Groups, deduplikacja, grupowanie, pusty stan |
+| A25 | PARTIALLY VERIFIED | Rejestr skrótów: g+m tylko Messages, Media g+i, guard input/IME, walidacja konfliktów |
+| A26 | PARTIALLY VERIFIED | Koniec jargonu 2.0/3.0/server mail w 6 językach, utility formatowania, macierz pluralizacji, granice czasu względnego, nazwy urządzeń zamiast UA/IP |
+| A27 | PARTIALLY VERIFIED | Focus halo, kontrast disabled, reduced motion, link czasu posta, etykiety Journal |
+| A28 | PARTIALLY VERIFIED | Wykres Studio: osie, zakres, empty state |
+| A29 | PARTIALLY VERIFIED | „Show on map” opt-in off, puste karty ukryte, jeden awatar, hex kanoniczny |
+
+A01–A07 i A13 pozostają PARTIALLY VERIFIED z fazy 0+1 (tabela wyżej);
+regresje pokryte pełnymi zestawami testów końcowych.
+
+Design system w tym pakiecie: tokeny statusów/elevated/text-muted/
+border-strong/scrim, kontrast text-secondary `#5F6B7A` ≥ 4.87:1, skale
+typografii/spacing/promieni/ikon/ruchu/breakpointów, nowe prymitywy
+Select/Switch/Radio/Badge/Avatar/Tabs/Alert/IconButton (jeszcze
+nieadoptowane przez strony), unifikacja istniejących, responsywność
+globalna (overflow-x clip, dvh, safe-area, input 16 px mobile),
+`docs/design-system.md` przepisany.
+
+### C01–C15 (nowe defekty znalezione w stabilizacji, naprawione)
+
+| ID | Status | Defekt → naprawa |
+|---|---|---|
+| C01 (P1) | PARTIALLY VERIFIED | Wyciek zaplanowanych postów przez powiadomienia → powiadomienia przy publikacji, idempotentne |
+| C02 (P1) | PARTIALLY VERIFIED | Listy followers/following konta prywatnego czytelne → bramka prywatności |
+| C03 | PARTIALLY VERIFIED | newSince liczył prywatnych autorów → filtr prywatności |
+| C04 | PARTIALLY VERIFIED | Toggle race P2002/P2025 kończył się 500 → operacje idempotentne |
+| C05 | PARTIALLY VERIFIED | Brak transakcji → transakcje edycja/pin/block/follow-accept |
+| C06 | PARTIALLY VERIFIED | createCollection maskował błędy → błędy propagowane |
+| C07 | PARTIALLY VERIFIED | viewCount kanału rósł przy pollingu 5 s → deduper z TTL |
+| C08 | PARTIALLY VERIFIED | Feed nextCursor null przy pustej przefiltrowanej stronie → poprawny kursor |
+| C09 | PARTIALLY VERIFIED | Niestabilna paginacja → tiebreaki (czat/likers/followers/editHistory/odpowiedzi cap 500) |
+| C10 | PARTIALLY VERIFIED | authorStats: zła strefa czasowa → poprawna |
+| C11 | PARTIALLY VERIFIED | likers.isFollowing i safety.state hardcoded false → prawdziwy stan |
+| C12 | PARTIALLY VERIFIED | React Query retry 4xx + surowe angielskie toasty → brak retry 4xx, toasty lokalizowane |
+| C13 | PARTIALLY VERIFIED | reconcileMessages: zły porządek → poprawny |
+| C14 | PARTIALLY VERIFIED | Auth handler: stale content-length/host → odświeżane |
+| C15 | PARTIALLY VERIFIED | SSE EventSource nigdy nie zamykany po ostatnim listenerze → grace close 5 s (integracja koordynatora) |
+
+### Testy końcowe i ograniczenia
+
+- Web vitest **388/388** (39 plików; baseline 336), API **236/236**
+  (baseline 221), vite build OK, check-i18n clean.
+- E2E **niewykonane**: Playwright `--list` 204 testy / 12 plików; wrapper
+  exit 2 (`localhost:3001` ECONNREFUSED); chromium 1255 vs wymagany 1259;
+  brak firefox/webkit, Dockera/Postgresa/Redisa. Komendy:
+  `pnpm exec playwright install chromium firefox webkit`;
+  `docker compose -f docker-compose.test.yml --profile app up -d --build`;
+  `E2E_BASE_URL=http://localhost:3301 pnpm test:e2e`.
+- Bundle: baseline dist 4 080 872 B / 122 assety / JS gzip 957 614 B →
+  po stabilizacji 4 120 669 B / 124 assety / JS gzip 967 311 B (delta
+  zawiera wszystkie zmiany UI).
+- Otwarte: polling 5 s mimo SSE; zbędne zależności servera
+  `@hono/trpc-server`/`zod` (pnpm + lockfile); autocomplete okno 300/500;
+  enqueueJob dedupe po done/failed no-op; martwy sinceId; osierocone
+  rekordy plain-id (propozycja joba raportującego); prymitywy nieadoptowane;
+  More płaskie; search daty tylko wyniki dodatkowe; trending próg 2; brak
+  żywego renderu/viewportów/przeglądarek; CI billing; brak E2EE; funkcje
+  zależne od env.

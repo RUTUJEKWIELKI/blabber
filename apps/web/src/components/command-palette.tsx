@@ -2,30 +2,45 @@ import { useQuery } from "@tanstack/react-query";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  Activity,
   Bell,
   Bookmark,
   CalendarDays,
+  CalendarRange,
+  CircleHelp,
+  Clapperboard,
   Compass,
   FileText,
   FolderKanban,
   Hash,
   Home,
+  Hourglass,
+  Image,
+  LayoutGrid,
+  MapPin,
   MessageCircle,
+  MessagesSquare,
+  Palette,
   PenLine,
   Radio,
+  Rss,
   Search,
   Settings,
   Shield,
+  Sparkles,
+  Sprout,
   UserRound,
   Users,
+  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { UserAvatar } from "@/components/user-avatar";
-import { moveCommandSelection, rankCommands, type CommandItem } from "@/lib/design-v3";
-import { useI18n, type MessageKey } from "@/lib/i18n";
+import { groupCommands, moveCommandSelection, type CommandItem } from "@/lib/design-v3";
+import { useI18n } from "@/lib/i18n";
+import { SHORTCUT_DESTINATIONS } from "@/lib/shortcuts";
 import type { PersonSummary } from "@/lib/person";
 import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
@@ -35,6 +50,36 @@ type PaletteItem = CommandItem & {
   run: () => void;
   hint?: string;
   avatar?: { name: string; image: string | null };
+};
+
+/** Icon per registry destination id (lib/shortcuts is the index). */
+const DESTINATION_ICONS: Record<string, LucideIcon> = {
+  home: Home,
+  explore: Compass,
+  search: Search,
+  notifications: Bell,
+  messages: MessageCircle,
+  bookmarks: Bookmark,
+  drafts: FileText,
+  profile: UserRound,
+  live: Radio,
+  daily: CalendarDays,
+  projects: FolderKanban,
+  friends: Users,
+  spaces: MessagesSquare,
+  boards: LayoutGrid,
+  studio: Clapperboard,
+  feeds: Rss,
+  events: CalendarRange,
+  local: MapPin,
+  ask: CircleHelp,
+  "time-capsule": Hourglass,
+  "common-ground": Sprout,
+  common: UsersRound,
+  media: Image,
+  status: Activity,
+  personalize: Palette,
+  settings: Settings,
 };
 
 /**
@@ -81,15 +126,50 @@ export function CommandPalette({
       onClose();
       void navigate({ to: to as never });
     };
-    const page = (
-      id: string,
-      labelKey: MessageKey,
-      to: string,
-      icon: LucideIcon,
-      keywords?: string,
-    ): PaletteItem => ({ id, label: t(labelKey), group: "pages", icon, keywords, run: go(to) });
 
-    const base: PaletteItem[] = [
+    // Full page index from the shared registry (A24): every section
+    // in the navigation is findable here exactly once — the old
+    // hand-written list missed most "More" destinations and listed
+    // Settings as an action, duplicating the Actions header.
+    const pages: PaletteItem[] = SHORTCUT_DESTINATIONS.map((destination) => ({
+      id: destination.id,
+      label: t(destination.labelKey),
+      group: "pages",
+      icon: DESTINATION_ICONS[destination.id] ?? Hash,
+      keywords: destination.keywords,
+      run: go(destination.path),
+    }));
+    // Features without their own route still belong in the index:
+    // Stories live on Home, groups/channels inside Messages.
+    pages.push(
+      {
+        id: "stories",
+        label: t("extras.storiesTitle"),
+        group: "pages",
+        icon: Sparkles,
+        keywords: "story",
+        run: go("/home"),
+      },
+      {
+        id: "groups",
+        label: t("extras.cgGroups"),
+        group: "pages",
+        icon: UsersRound,
+        keywords: "group-channel-chat",
+        run: go("/messages"),
+      },
+    );
+    if (isAdmin) {
+      pages.push({
+        id: "admin",
+        label: t("nav.admin"),
+        group: "pages",
+        icon: Shield,
+        run: go("/admin"),
+      });
+    }
+
+    const actions: PaletteItem[] = [
       {
         id: "action-new-post",
         label: t("design.newPost"),
@@ -107,28 +187,7 @@ export function CommandPalette({
           });
         },
       },
-      page("home", "nav.homeShort", "/home", Home),
-      page("explore", "nav.explore", "/explore", Compass),
-      page("search", "nav.search", "/search", Search),
-      page("notifications", "nav.notifications", "/notifications", Bell),
-      page("messages", "nav.messages", "/messages", MessageCircle, "chat-dm"),
-      page("live", "nav.live", "/live", Radio),
-      page("daily", "nav.daily", "/daily", CalendarDays),
-      page("projects", "nav.projects", "/projects", FolderKanban),
-      page("friends", "nav.friends", "/friends", Users),
-      page("bookmarks", "nav.bookmarks", "/bookmarks", Bookmark),
-      page("drafts", "nav.drafts", "/drafts", FileText),
-      page("common-ground", "extras.commonGroundTitle", "/common-ground", Hash, "interests"),
-      page("profile", "nav.profile", "/profile", UserRound),
-      {
-        id: "action-settings",
-        label: t("nav.settings"),
-        group: "actions",
-        icon: Settings,
-        run: go("/settings"),
-      },
     ];
-    if (isAdmin) base.push(page("admin", "nav.admin", "/admin", Shield));
 
     const people: PaletteItem[] = ((peopleQuery.data ?? []) as unknown as PersonSummary[]).map((person) => ({
       id: `person-${person.id}`,
@@ -143,16 +202,28 @@ export function CommandPalette({
         void navigate({ to: "/users/$userId", params: { userId: person.id } });
       },
     }));
-    return [...base, ...people];
+    return [...actions, ...pages, ...people];
   }, [t, navigate, onClose, isAdmin, peopleQuery.data]);
 
-  const visible = useMemo(() => rankCommands(query, items), [query, items]);
+  // Grouped for display: one header per group, score order inside.
+  const sections = useMemo(() => groupCommands(query, items), [query, items]);
+  const visible = useMemo(() => sections.flatMap((section) => section.items), [sections]);
+
 
   useEffect(() => {
     setSelected((current) =>
       visible.length === 0 ? -1 : Math.min(Math.max(current, 0), visible.length - 1),
     );
   }, [visible.length]);
+
+  // Keep the keyboard selection visible while arrowing through the
+  // (scrollable) full index.
+  useEffect(() => {
+    if (!open || selected < 0) return;
+    document
+      .getElementById(`command-option-${visible[selected]?.id}`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [open, selected, visible]);
 
   if (!open) return null;
 
@@ -164,6 +235,8 @@ export function CommandPalette({
         : t("design.commandPeople");
 
   function onKeyDown(event: React.KeyboardEvent) {
+    // IME composition owns Enter/arrows until the candidate commits.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setSelected((current) =>
@@ -175,8 +248,6 @@ export function CommandPalette({
     }
     // Escape / Tab trap / scroll lock / focus restore: useModal.
   }
-
-  let lastGroup: PaletteItem["group"] | null = null;
 
   return (
     <OverlayPortal>
@@ -228,45 +299,47 @@ export function CommandPalette({
         <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[min(55dvh,32rem)] overflow-y-auto overscroll-contain p-2">
           {visible.length === 0 ? (
             <p className="px-3 py-8 text-center text-[15px] text-muted-foreground" role="status">
-              {peopleQuery.isFetching ? t("design.commandSearching") : t("design.commandEmpty")}
+              {peopleQuery.isFetching
+                ? t("design.commandSearching")
+                : t("design.commandEmpty", { query: query.trim() })}
             </p>
           ) : (
-            visible.map((item, index) => {
-              const showGroup = item.group !== lastGroup;
-              lastGroup = item.group;
-              const Icon = item.icon;
-              const active = index === selected;
-              return (
-                <div key={item.id}>
-                  {showGroup && (
-                    <p className="px-3 pt-3 pb-1 text-[13px] font-semibold text-muted-foreground">
-                      {groupLabel(item.group)}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    id={`command-option-${item.id}`}
-                    role="option"
-                    aria-selected={active}
-                    onMouseEnter={() => setSelected(index)}
-                    onClick={() => item.run()}
-                    className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-ring ${
-                      active ? "bg-accent font-semibold text-foreground" : "text-foreground"
-                    }`}
-                  >
-                    {item.avatar ? (
-                      <UserAvatar name={item.avatar.name} image={item.avatar.image} size="sm" />
-                    ) : (
-                      <Icon className="size-5 shrink-0 text-foreground" aria-hidden="true" />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.hint && (
-                      <span className="shrink-0 text-[15px] text-muted-foreground">{item.hint}</span>
-                    )}
-                  </button>
-                </div>
-              );
-            })
+            sections.map((section) => (
+              <div key={section.group} role="group" aria-label={groupLabel(section.group)}>
+                <p aria-hidden="true" className="px-3 pt-3 pb-1 text-[13px] font-semibold text-muted-foreground">
+                  {groupLabel(section.group)}
+                </p>
+                {section.items.map((item) => {
+                  const index = visible.indexOf(item);
+                  const Icon = item.icon;
+                  const active = index === selected;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      id={`command-option-${item.id}`}
+                      role="option"
+                      aria-selected={active}
+                      onMouseEnter={() => setSelected(index)}
+                      onClick={() => item.run()}
+                      className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-ring ${
+                        active ? "bg-accent font-semibold text-foreground" : "text-foreground"
+                      }`}
+                    >
+                      {item.avatar ? (
+                        <UserAvatar name={item.avatar.name} image={item.avatar.image} size="sm" />
+                      ) : (
+                        <Icon className="size-5 shrink-0 text-foreground" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {item.hint && (
+                        <span className="shrink-0 text-[13px] text-muted-foreground">{item.hint}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
           )}
         </div>
         <p className="border-t border-border px-4 py-2 text-[13px] text-muted-foreground">

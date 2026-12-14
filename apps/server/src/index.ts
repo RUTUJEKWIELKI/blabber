@@ -72,6 +72,10 @@ fastify.route({
       const url = new URL(request.url, `http://${request.headers.host}`);
       const headers = new Headers();
       Object.entries(request.headers).forEach(([key, value]) => {
+        // Hop-by-hop / framing headers must not be forwarded: the body
+        // is re-serialized below (and may shrink when betaInviteCode is
+        // stripped), so a copied content-length would lie about it.
+        if (["content-length", "host", "connection", "transfer-encoding"].includes(key)) return;
         if (value) headers.append(key, value.toString());
       });
       // Closed beta gate (Etap Beta 7): email sign-up may carry a

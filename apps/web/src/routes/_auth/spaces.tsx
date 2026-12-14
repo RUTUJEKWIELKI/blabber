@@ -16,6 +16,7 @@ import {
   useInvalidate,
   type PersonUser,
 } from "@/components/extras/shared";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
@@ -184,15 +185,15 @@ function SpacesPage() {
           <SpaceDetail spaceId={openSpaceId} onBack={() => setOpenSpaceId(null)} />
         ) : (
           <>
+            <CreateDisclosure label={t("extras.spaceCreate")} className="mt-6" panelClassName="mt-4">
             <form
-              className={`${panelCls} mt-6 space-y-4`}
+              className={`${panelCls} space-y-4`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!name.trim() || create.isPending) return;
                 create.mutate({ name: name.trim(), description: description.trim() || undefined });
               }}
             >
-              <h2 className="text-[17px] leading-6 font-semibold">{t("extras.spaceCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.spaceName")}
@@ -207,6 +208,7 @@ function SpacesPage() {
                 <Orbit className="size-4" aria-hidden="true" /> {t("extras.spaceCreate")}
               </Button>
             </form>
+            </CreateDisclosure>
 
             <div className="mt-8">
               {spaces.isPending ? (

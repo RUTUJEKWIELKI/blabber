@@ -23,11 +23,34 @@ import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferen
 import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } from "@/lib/profile-form";
 import { isHttpUrl } from "@/lib/safe-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { optionalEnumParam } from "@/lib/search-params";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
+const SETTINGS_SECTIONS = [
+  "profile",
+  "appearance",
+  "discovery",
+  "safety",
+  "account",
+  "activity",
+] as const;
+type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
+  profile: "nav.profile",
+  appearance: "settingsPage.appearance",
+  discovery: "extras.discoverSettingsTitle",
+  safety: "settings.safetyTitle",
+  account: "settings.accountTitle",
+  activity: "settings.statsTitle",
+};
+
 export const Route = createFileRoute("/_auth/settings")({
   component: SettingsPage,
+  // A12: each settings area is linkable (?section=safety) instead of
+  // one giant scroll; unknown values degrade to the profile section.
+  validateSearch: z.object({ section: optionalEnumParam(SETTINGS_SECTIONS) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.settings") }] }),
 });
 
@@ -150,6 +173,9 @@ function SettingsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
+  const { section: sectionParam } = Route.useSearch();
+  const section: SettingsSection = sectionParam ?? "profile";
+  const sectionNavigate = Route.useNavigate();
   const user = session.data!.user;
   const [density, setDensity] = useState<FeedDensity>(() => getFeedDensity());
 
@@ -270,21 +296,68 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("settingsPage.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("settingsPage.subtitle")}
-            </p>
+        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 pt-3 backdrop-blur-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("settingsPage.title")}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("settingsPage.subtitle")}
+              </p>
+            </div>
+            <Link
+              to="/profile"
+              className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t("settingsPage.backToProfile")}
+            </Link>
           </div>
-          <Link
-            to="/profile"
-            className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          <nav
+            className="mt-3 flex gap-1 overflow-x-auto border-b border-border"
+            role="tablist"
+            aria-label={t("settingsPage.sectionsLabel")}
+            onKeyDown={(event) => {
+              const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const index = SETTINGS_SECTIONS.indexOf(section);
+              const next =
+                event.key === "Home"
+                  ? SETTINGS_SECTIONS[0]
+                  : event.key === "End"
+                    ? SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1]
+                    : SETTINGS_SECTIONS[
+                        (index + (event.key === "ArrowRight" ? 1 : -1) + SETTINGS_SECTIONS.length) %
+                          SETTINGS_SECTIONS.length
+                      ];
+              void sectionNavigate({ search: { section: next }, replace: true });
+              document.getElementById(`settings-tab-${next}`)?.focus();
+            }}
           >
-            {t("settingsPage.backToProfile")}
-          </Link>
+            {SETTINGS_SECTIONS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`settings-tab-${id}`}
+                aria-selected={section === id}
+                aria-controls={`settings-panel-${id}`}
+                onClick={() =>
+                  void sectionNavigate({ search: { section: id }, replace: true })
+                }
+                className={`min-h-11 shrink-0 cursor-pointer rounded-t-control px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${section === id ? "border-b-2 border-primary font-semibold text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"}`}
+              >
+                {t(SETTINGS_SECTION_LABELS[id])}
+              </button>
+            ))}
+          </nav>
         </div>
 
+        <div
+          role="tabpanel"
+          id="settings-panel-profile"
+          aria-labelledby="settings-tab-profile"
+          hidden={section !== "profile"}
+        >
         <form
           noValidate
           className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
@@ -440,6 +513,14 @@ function SettingsPage() {
           </div>
         </form>
 
+        <ProfileExtrasSection user={user} />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-appearance"
+          aria-labelledby="settings-tab-appearance"
+          hidden={section !== "appearance"}
+        >
         <section
           aria-labelledby="appearance-title"
           className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
@@ -478,14 +559,42 @@ function SettingsPage() {
           </p>
         </section>
         <AppearanceSection />
-        <ProfileExtrasSection user={user} />
-        <DiscoverySection user={user} />
-        <SafetySection />
-        <AccountSection />
-        <AccountSecuritySection user={user} />
-        <PasskeySection />
-        <TrashSection />
-        <AuthorStatsSection />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-discovery"
+          aria-labelledby="settings-tab-discovery"
+          hidden={section !== "discovery"}
+        >
+          <DiscoverySection user={user} />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-safety"
+          aria-labelledby="settings-tab-safety"
+          hidden={section !== "safety"}
+        >
+          <SafetySection />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-account"
+          aria-labelledby="settings-tab-account"
+          hidden={section !== "account"}
+        >
+          <AccountSection />
+          <AccountSecuritySection user={user} />
+          <PasskeySection />
+          <TrashSection />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-activity"
+          aria-labelledby="settings-tab-activity"
+          hidden={section !== "activity"}
+        >
+          <AuthorStatsSection />
+        </div>
       </section>
     </SocialAppShell>
   );

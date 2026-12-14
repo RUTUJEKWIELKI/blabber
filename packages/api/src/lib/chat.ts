@@ -197,3 +197,38 @@ export function isSpaceConversationVisible(
   if (viewerIsActiveMember) return true;
   return conversation.type === "channel" && Boolean(conversation.isPublic);
 }
+
+/**
+ * Channel view counting dedupe. The messages query increments viewCount
+ * for the fetched page, but the client polls it every few seconds, so a
+ * single reader inflated every post's counter by ~12/minute. A view now
+ * counts at most once per (viewer, conversation, page cursor) per TTL
+ * window. In-memory per instance: with several instances a reader can
+ * count once per instance per window — still bounded, unlike polling.
+ * The map is size-capped; expired entries are swept lazily on insert.
+ */
+export function createChannelViewDeduper(options?: {
+  ttlMs?: number;
+  maxEntries?: number;
+}): (key: string, now?: number) => boolean {
+  const ttlMs = options?.ttlMs ?? 10 * 60_000;
+  const maxEntries = options?.maxEntries ?? 10_000;
+  const seen = new Map<string, number>();
+  return (key, now = Date.now()) => {
+    const last = seen.get(key);
+    if (last !== undefined && now - last < ttlMs) return false;
+    if (seen.size >= maxEntries) {
+      for (const [entryKey, at] of seen) {
+        if (now - at >= ttlMs) seen.delete(entryKey);
+      }
+      // Still full of fresh entries: drop the oldest (insertion order).
+      while (seen.size >= maxEntries) {
+        const oldest = seen.keys().next().value;
+        if (oldest === undefined) break;
+        seen.delete(oldest);
+      }
+    }
+    seen.set(key, now);
+    return true;
+  };
+}

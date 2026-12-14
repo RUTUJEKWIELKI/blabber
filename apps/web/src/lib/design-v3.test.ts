@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  groupCommands,
   moveCommandSelection,
   parseOnboardingState,
   rankCommands,
@@ -85,5 +86,26 @@ describe("command palette ranking", () => {
     expect(moveCommandSelection(2, 3, 1)).toBe(0);
     expect(moveCommandSelection(0, 3, -1)).toBe(2);
     expect(moveCommandSelection(0, 0, 1)).toBe(-1);
+  });
+});
+
+describe("command palette grouping (A24)", () => {
+  it("one section per group, deduplicated by id, score order inside", () => {
+    const items = [
+      { id: "new", label: "New post", group: "actions" as const },
+      { id: "home", label: "Home", group: "pages" as const },
+      { id: "settings", label: "Settings", group: "actions" as const },
+      { id: "home", label: "Home duplicate", group: "pages" as const },
+      { id: "person-1", label: "Homer", group: "people" as const },
+    ];
+    const sections = groupCommands("", items);
+    expect(sections.map((section) => section.group)).toEqual(["actions", "pages", "people"]);
+    expect(sections.flatMap((section) => section.items.map((i) => i.id))).toEqual([
+      "new", "settings", "home", "person-1",
+    ]);
+    // Query ranking stays within groups instead of interleaving headers.
+    const queried = groupCommands("ho", items);
+    expect(queried.map((section) => section.group)).toEqual(["pages", "people"]);
+    expect(groupCommands("zzzz", items)).toEqual([]);
   });
 });

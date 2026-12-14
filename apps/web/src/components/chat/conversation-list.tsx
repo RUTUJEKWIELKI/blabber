@@ -1,10 +1,11 @@
 import { Button } from "@blabber/ui/components/button";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  Archive, ArchiveRestore, BellOff, Check, Hash, MessageSquarePlus, Pin, PinOff,
+  Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff,
   Radio, Search, SquareArrowOutUpRight, Users, X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -16,6 +17,7 @@ import {
   previewKind, sortConversations,
 } from "@/lib/chat-ui";
 import { formatDate } from "@/lib/format";
+import { conversationFiltersExpandedByDefault } from "@/lib/feed-ui";
 import { useI18n } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { EmptyState } from "@/components/empty-state";
@@ -235,6 +237,7 @@ export function ConversationList({
   const [createKind, setCreateKind] = useState<"group" | "channel" | null>(null);
   const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
   const [showInvite, setShowInvite] = useState(Boolean(initialInvite));
+  const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null);
 
   const listInput =
     folder === "archived"
@@ -406,12 +409,40 @@ export function ConversationList({
         />
       </div>
 
-      <div className="flex gap-1 overflow-x-auto overscroll-x-contain px-1 py-3" role="group" aria-label={t("chat.foldersLabel")}>
-        {chip("all", t("chat.folderAll"))}
-        {chip("requests", t("chat.folderRequests"))}
-        {chip("archived", t("chat.folderArchived"))}
-        {folders.map((name) => chip(name, name))}
-      </div>
+      {(() => {
+        // Filters proportional to the list (A18): a few conversations
+        // get one toggle instead of a row of chips; the chips stay
+        // reachable (requests/archived/custom folders) either way.
+        const expanded =
+          filtersOpen ??
+          conversationFiltersExpandedByDefault({
+            total: (allQuery.data?.items ?? []).length,
+            customFolders: folders.length,
+            folder,
+          });
+        return (
+          <div className="px-1 py-3">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls="conversation-folders"
+              onClick={() => setFiltersOpen(!expanded)}
+              className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("chat.foldersLabel")}
+              <ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            {expanded && (
+              <div id="conversation-folders" className="mt-1 flex gap-1 overflow-x-auto overscroll-x-contain" role="group" aria-label={t("chat.foldersLabel")}>
+                {chip("all", t("chat.folderAll"))}
+                {chip("requests", t("chat.folderRequests"))}
+                {chip("archived", t("chat.folderArchived"))}
+                {folders.map((name) => chip(name, name))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {query.trim().length >= 2 && searchHits.length > 0 && (
         <section className="mb-3 rounded-2xl border border-border bg-card shadow-(--shadow-card)" aria-label={t("chat.searchResults")}>
@@ -525,49 +556,58 @@ export function ConversationList({
                         </span>
                       </span>
                     </Link>
-                    <span className="hidden shrink-0 md:flex">
-                      <button
-                        type="button"
-                        aria-label={t("chat.miniChat")}
-                        title={t("chat.miniChat")}
-                        onClick={() => openMiniChat(item.id)}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <button
+                            type="button"
+                            aria-label={t("chat.conversationActions")}
+                            title={t("chat.conversationActions")}
+                            className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                          />
+                        }
                       >
-                        <SquareArrowOutUpRight className="size-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
-                        title={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
-                        onClick={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-                      >
-                        {item.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={item.archived ? t("chat.unarchive") : t("chat.archive")}
-                        title={item.archived ? t("chat.unarchive") : t("chat.archive")}
-                        onClick={() => {
-                          const nextArchived = !item.archived;
-                          mySettings.mutate(
-                            { conversationId: item.id, archived: nextArchived },
-                            {
-                              onSuccess: () =>
-                                undoToast({
-                                  message: t(nextArchived ? "design.conversationArchived" : "design.conversationUnarchived"),
-                                  undoLabel: t("design.undo"),
-                                  onUndo: () =>
-                                    mySettings.mutate({ conversationId: item.id, archived: item.archived }),
-                                }),
-                            },
-                          );
-                        }}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-                      >
-                        {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
-                      </button>
-                    </span>
+                        <MoreHorizontal className="size-5" aria-hidden="true" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" sideOffset={8} className="w-56">
+                        <DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => openMiniChat(item.id)}>
+                          <SquareArrowOutUpRight className="size-[18px]" aria-hidden="true" />
+                          {t("chat.miniChat")}
+                        </DropdownMenuItem>
+                        <DropdownMenuCheckboxItem
+                          className="min-h-11 cursor-pointer text-sm"
+                          checked={Boolean(item.pinned)}
+                          disabled={mySettings.isPending}
+                          onCheckedChange={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
+                        >
+                          {item.pinned ? <PinOff className="size-[18px]" aria-hidden="true" /> : <Pin className="size-[18px]" aria-hidden="true" />}
+                          {item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          className="min-h-11 cursor-pointer text-sm"
+                          checked={Boolean(item.archived)}
+                          disabled={mySettings.isPending}
+                          onCheckedChange={() => {
+                            const nextArchived = !item.archived;
+                            mySettings.mutate(
+                              { conversationId: item.id, archived: nextArchived },
+                              {
+                                onSuccess: () =>
+                                  undoToast({
+                                    message: t(nextArchived ? "design.conversationArchived" : "design.conversationUnarchived"),
+                                    undoLabel: t("design.undo"),
+                                    onUndo: () =>
+                                      mySettings.mutate({ conversationId: item.id, archived: item.archived }),
+                                  }),
+                              },
+                            );
+                          }}
+                        >
+                          {item.archived ? <ArchiveRestore className="size-[18px]" aria-hidden="true" /> : <Archive className="size-[18px]" aria-hidden="true" />}
+                          {item.archived ? t("chat.unarchive") : t("chat.archive")}
+                        </DropdownMenuCheckboxItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </li>
               );

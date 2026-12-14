@@ -147,6 +147,37 @@ export function rankCommands<T extends CommandItem>(query: string, items: readon
     .map(({ item }) => item);
 }
 
+/** Display order of palette groups; each group renders one header. */
+export const COMMAND_GROUP_ORDER: readonly CommandItem["group"][] = [
+  "actions",
+  "pages",
+  "people",
+];
+
+/**
+ * Ranked commands re-grouped for display (A24): deduplicated by id
+ * (first occurrence wins), then ordered by group and, within a group,
+ * by match score. Plain score sorting interleaved groups, which made
+ * the palette repeat the same group header (Actions … Pages …
+ * Actions) and could list a destination twice.
+ */
+export function groupCommands<T extends CommandItem>(
+  query: string,
+  items: readonly T[],
+): Array<{ group: CommandItem["group"]; items: T[] }> {
+  const seen = new Set<string>();
+  const unique = items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  const ranked = rankCommands(query, unique);
+  return COMMAND_GROUP_ORDER.map((group) => ({
+    group,
+    items: ranked.filter((item) => item.group === group),
+  })).filter((section) => section.items.length > 0);
+}
+
 function normalize(value: string): string {
   return value
     .toLowerCase()

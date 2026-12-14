@@ -9,8 +9,9 @@
 /*
  * incommon design tokens — light X-like reference, incommon identity.
  * Light (default): page #F7F8FA, white surface/card, sidebar #F2F3F5,
- * hover #F0F3F7, ink #101828, secondary text #667085 (4.97:1 on
- * white, 4.68:1 on page), one blue accent #149BF3 / hover #0788DB,
+ * hover #F0F3F7, ink #101828, secondary text #5F6B7A (5.43:1 on
+ * white, 4.87:1 on the hover surface — AA on every light surface),
+ * one blue accent #149BF3 / hover #0788DB,
  * hairline borders #E8EAED / #F0F1F3, pill controls. The semantic
  * names (--surface, --surface-hover, --text-*, --border-light,
  * --primary-hover) are aliased onto the shadcn/Astryx names below so
@@ -36,13 +37,58 @@
   --layer-popover: 60;
   --layer-tooltip: 70;
   --layer-toast: 90;
+  /*
+   * Non-colour scale (theme-independent; light/dark share it).
+   * Spacing is a 4px base (--spacing in @theme) plus semantic steps;
+   * radii name the surface, not the size; motion is 150/200/300ms;
+   * icons step 12/14/16/20/24. --target-min is the WCAG 2.2 AA
+   * touch target every interactive primitive meets (hit area may be
+   * a pseudo-element, e.g. checkbox/radio). Safe-area + dvh tokens
+   * keep fixed chrome and full-height shells off notches and the
+   * mobile URL bar; 100vh is the pre-dvh fallback.
+   */
+  --space-inline: 0.5rem;
+  --space-stack: 0.75rem;
+  --space-card: 1rem;
+  --space-page: 1rem;
+  --space-section: 1.5rem;
+  --radius-popover: 0.75rem;
+  --radius-dialog: 1rem;
+  --radius-bubble: 1.125rem;
+  --radius-pill: 999px;
+  --icon-xs: 0.75rem;
+  --icon-sm: 0.875rem;
+  --icon-md: 1rem;
+  --icon-lg: 1.25rem;
+  --icon-xl: 1.5rem;
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --target-min: 2.75rem;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --app-height: 100vh;
+  --app-height: 100dvh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   color-scheme: light;
   --background: #F7F8FA;
   --foreground: #101828;
   --surface: #FFFFFF;
+  /* Elevated = popovers/dialogs/menus: same white in light, told
+     apart by --shadow-popover/--shadow-dialog; one step lighter
+     than card in dark. */
+  --surface-elevated: #FFFFFF;
   --surface-hover: #F0F3F7;
   --text-primary: #101828;
-  --text-secondary: #667085;
+  --text-secondary: #5F6B7A;
+  /* Muted is the same step as secondary (one quiet text level);
+     kept as its own name so callers state intent. */
+  --text-muted: #5F6B7A;
   --card: #FFFFFF;
   --card-foreground: #101828;
   --popover: #FFFFFF;
@@ -57,13 +103,30 @@
   --secondary: #F0F3F7;
   --secondary-foreground: #101828;
   --muted: #F0F3F7;
-  --muted-foreground: #667085;
+  --muted-foreground: #5F6B7A;
   --accent: #F0F3F7;
   --accent-foreground: #101828;
   --destructive: #B42318;
   --destructive-foreground: #FFFFFF;
+  --destructive-subtle: #FEF3F2;
+  /* Semantic status: text-safe on card/page and on their subtle
+     tint (>= 4.5:1, asserted in design-system.test.ts); the
+     -foreground is the label colour on a solid fill. */
+  --success: #067647;
+  --success-foreground: #FFFFFF;
+  --success-subtle: #ECFDF3;
+  --warning: #B54708;
+  --warning-foreground: #FFFFFF;
+  --warning-subtle: #FFFAEB;
+  --info: #0B6FAE;
+  --info-foreground: #FFFFFF;
+  --info-subtle: #EFF8FF;
   --border: #E8EAED;
   --border-light: #F0F1F3;
+  /* Stronger decorative divider (table heads, pressed outlines).
+     Not a control boundary — that is --control-border (AA). */
+  --border-strong: #D0D5DD;
+  --scrim: rgb(16 24 40 / 0.48);
   --input: #667085;
   --control-border: #667085;
   --ring: #0788DB;
@@ -96,8 +159,8 @@
 /*
  * Dark (explicit option only): graphite, never pure black — page
  * #15181D, sidebar #191D23, raised surface/card #1D2128, hover
- * #242A33, hairlines #2B313B/#232933, text #F2F4F7, secondary
- * #A6B0BE (7.36:1 on card). Same blue primary #149BF3; hover/ring
+ * #242A33 (also elevated/popover), hairlines #2B313B/#232933,
+ * text #F2F4F7, secondary #A6B0BE (7.36:1 on card). Same blue primary #149BF3; hover/ring
  * lighten to #38AFF7 for visibility on graphite.
  */
 .dark {
@@ -105,12 +168,14 @@
   --background: #15181D;
   --foreground: #F2F4F7;
   --surface: #1D2128;
+  --surface-elevated: #242A33;
   --surface-hover: #242A33;
   --text-primary: #F2F4F7;
   --text-secondary: #A6B0BE;
+  --text-muted: #A6B0BE;
   --card: #1D2128;
   --card-foreground: #F2F4F7;
-  --popover: #1D2128;
+  --popover: #242A33;
   --popover-foreground: #F2F4F7;
   --primary: #149BF3;
   --primary-hover: #38AFF7;
@@ -127,8 +192,20 @@
      text on it as a solid fill is only 2.44:1, so solid fills take
      ink text instead. */
   --destructive-foreground: #2A0E08;
+  --destructive-subtle: #3A1712;
+  --success: #32D583;
+  --success-foreground: #052E16;
+  --success-subtle: #0B2E1F;
+  --warning: #FDB022;
+  --warning-foreground: #2A1A02;
+  --warning-subtle: #332408;
+  --info: #38AFF7;
+  --info-foreground: #082F49;
+  --info-subtle: #0B2A3F;
   --border: #2B313B;
   --border-light: #232933;
+  --border-strong: #3A424E;
+  --scrim: rgb(0 0 0 / 0.6);
   --input: #A6B0BE;
   --control-border: #A6B0BE;
   --ring: #38AFF7;
@@ -251,6 +328,12 @@
   --secondary-foreground: #000000;
   --muted: #E9EDF2;
   --muted-foreground: #3D4A56;
+  --text-secondary: #3D4A56;
+  --text-muted: #3D4A56;
+  --success: #05603A;
+  --warning: #93370D;
+  --info: #095C91;
+  --border-strong: #667085;
   --accent: #E9EDF2;
   --accent-foreground: #000000;
   --primary: #0B6FAE;
@@ -276,12 +359,19 @@
   --foreground: #FFFFFF;
   --card: #171B21;
   --card-foreground: #FFFFFF;
-  --popover: #171B21;
+  --popover: #1D2128;
   --popover-foreground: #FFFFFF;
   --secondary: #1D2128;
   --secondary-foreground: #FFFFFF;
   --muted: #242A33;
   --muted-foreground: #C4CFD8;
+  --text-secondary: #C4CFD8;
+  --text-muted: #C4CFD8;
+  --success: #6CE9A6;
+  --warning: #FEC84B;
+  --info: #7CCBF8;
+  --border-strong: #8B98A5;
+  --surface-elevated: #1D2128;
   --accent: #242A33;
   --accent-foreground: #FFFFFF;
   --primary: #4DB8F5;
@@ -317,6 +407,29 @@ html[data-text-size="l"] {
   --font-display: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   --spacing: 0.25rem;
+  /* Breakpoints: Tailwind defaults, declared so the scale is a
+     token decision, not an accident. Shell switches at md/lg/xl;
+     xs covers large phones in landscape / small tablets. */
+  --breakpoint-xs: 30rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+  /* Type scale: meta 13 / body 15 are the incommon steps between
+     Tailwind's sm(14) and base(16); section/title are headings.
+     Utilities: text-meta, text-body, text-section, text-title. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.45;
+  --text-section: 1.0625rem;
+  --text-section--line-height: 1.5rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --font-weight-heading: 650;
+  --leading-body: 1.45;
+  --leading-tight-ui: 1.35;
   --radius-control: 0.625rem; /* 10px inputs/controls */
   --radius-panel: 0.875rem; /* 14px cards/panels */
   --radius-avatar: 50%;
@@ -335,10 +448,24 @@ html[data-text-size="l"] {
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-surface-hover: var(--surface-hover);
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
   --color-border-light: var(--border-light);
+  --color-border-strong: var(--border-strong);
+  --color-scrim: var(--scrim);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-primary-hover: var(--primary-hover);
   --color-input: var(--input);
   --color-control-border: var(--control-border);
@@ -389,7 +516,8 @@ html[data-text-size="l"] {
     padding-block: 0.5rem;
   }
 
-  /* Already-read posts recede; hovering restores full strength. */
+  /* Already-read posts recede; hovering restores full strength.
+     0.92 keeps muted-foreground >= 4.5:1 on white. */
   .post-card[data-read="true"] {
     opacity: 0.92;
   }
@@ -428,9 +556,12 @@ html[data-text-size="l"] {
   body {
     @apply font-sans bg-background text-foreground;
     /* 15px UI base (rem, so the text-size preference still scales it). */
-    font-size: 0.9375rem;
+    font-size: var(--text-body);
     font-weight: 400;
-    line-height: 1.45;
+    line-height: var(--leading-body);
+    /* Long words/URLs wrap instead of forcing horizontal scroll;
+       overflow-wrap inherits, so this covers descendants. */
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -452,17 +583,22 @@ html[data-text-size="l"] {
     line-height: 1.4;
   }
 
-  /* Quiet 180ms colour transitions; explicit utilities override. */
+  /* Quiet colour transitions on the fast token; utilities override. */
   :where(a[href], button:not(:disabled)) {
     transition:
-      color 180ms ease,
-      background-color 180ms ease,
-      border-color 180ms ease;
+      color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
   }
 
   html {
     @apply font-sans;
     background-color: var(--background);
+    /* No iOS text inflation on rotate; rem zoom/reflow stays ours. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* clip (not hidden): no scroll container, sticky keeps working. */
+    overflow-x: clip;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent) transparent;
   }
@@ -516,6 +652,19 @@ html[data-text-size="l"] {
 
   :where(input, textarea) {
     caret-color: var(--foreground);
+  }
+
+  /* Reflow guards: media and code never widen the page; links and
+     inline code break anywhere (long URLs have no break points). */
+  :where(img, video, canvas, iframe) {
+    max-width: 100%;
+  }
+  :where(pre) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  :where(a[href], code) {
+    overflow-wrap: anywhere;
   }
 
   /* Autofill must follow the theme: without this, Chrome paints its

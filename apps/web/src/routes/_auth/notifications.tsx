@@ -10,6 +10,7 @@ import { chat } from "@/components/chat/chat-api";
 import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { NotificationCenter } from "@/components/beta5/notification-center";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
@@ -167,9 +168,7 @@ function NotificationsPage() {
           </Button>
         </div>
 
-        <NotificationCenter />
-
-        <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
+        <div className="mt-4 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
           {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
             <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
           ))}
@@ -298,6 +297,10 @@ function NotificationsPage() {
             </div>
           )}
         </div>
+
+        <CreateDisclosure label={t("beta5.notifCenter")} className="mt-6">
+          <NotificationCenter />
+        </CreateDisclosure>
       </section>
     </SocialAppShell>
   );

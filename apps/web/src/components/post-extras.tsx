@@ -3,7 +3,7 @@ import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Eye, Flag, History, Repeat2, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
@@ -43,7 +43,10 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
   const { language } = useI18n();
   return (
     <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-2.5 block rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      <p className="text-[15px] leading-5 break-words"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
+      <p className="flex min-w-0 items-center gap-2 text-[15px] leading-5 break-words">
+        <UserAvatar name={post.author.name} image={post.author.image} className="size-6 shrink-0 text-[10px]" />
+        <span className="min-w-0 truncate"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></span>
+      </p>
       <div className="mt-0.5 text-[15px] leading-[1.45] font-normal break-words"><RichText content={post.content} interactive={false} /></div>
       {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 aspect-[16/10] max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
     </Link>
@@ -53,6 +56,7 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
 export function PollView({ post }: { post: FeedPost }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
+  const votingRef = useRef(false);
   const vote = useMutation(trpc.post.votePoll.mutationOptions({
     onSuccess: async () => { toast.success(t("extras.voteSaved")); await queryClient.invalidateQueries(); },
     onError: (e) => toast.error(tError(e)),
@@ -65,7 +69,14 @@ export function PollView({ post }: { post: FeedPost }) {
       <div className="mt-2 space-y-2">
         {post.poll.options.map((option) => (
           <button key={option.id} type="button" disabled={ended || vote.isPending} aria-pressed={post.poll?.myOptionId === option.id}
-            onClick={() => vote.mutate({ postId: post.id, optionId: option.id })}
+            onClick={() => {
+              if (votingRef.current || vote.isPending) return;
+              votingRef.current = true;
+              vote.mutate(
+                { postId: post.id, optionId: option.id },
+                { onSettled: () => { votingRef.current = false; } },
+              );
+            }}
             className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-[12px] border px-3 text-left text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
             <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${Math.min(100, Math.max(0, option.percent))}%` }} />
             <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatNumber(option.percent)}%</span></span>
@@ -123,7 +134,7 @@ export function ReportDialog({ post, open, onClose }: { post: FeedPost; open: bo
     onError: (e) => toast.error(tError(e)),
   }));
   return <SimpleDialog open={open} title={t("post.reportPost")} onClose={onClose}>
-    <form onSubmit={(e) => { e.preventDefault(); mutation.mutate({ id: post.id, reason, details: details || undefined }); }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); if (!mutation.isPending) mutation.mutate({ id: post.id, reason, details: details || undefined }); }} className="space-y-4">
       <label className="block text-sm font-medium">{t("extras.reason")}
         <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {([["Spam", "extras.reasonSpam"], ["Harassment", "extras.reasonHarassment"], ["Hate speech", "extras.reasonHate"], ["Misinformation", "extras.reasonMisinformation"], ["Other", "extras.reasonOther"]] as const).map(([value, label]) => <option key={value} value={value}>{t(label as MessageKey)}</option>)}

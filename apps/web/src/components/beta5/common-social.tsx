@@ -300,7 +300,10 @@ export function CommonMap() {
   const mine = useQuery(trpc.beta5.mapMe.queryOptions());
   const regions = useQuery(trpc.beta5.mapRegions.queryOptions());
   const [region, setRegion] = useState("");
-  const [visible, setVisible] = useState(true);
+  // Opt-in (A29): never pre-check sharing location; the saved value
+  // replaces this once loaded, and Save stays disabled until then so
+  // a slow load cannot overwrite an existing opt-in/out choice.
+  const [visible, setVisible] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   useEffect(() => {
     if (!mine.data) return;
@@ -338,7 +341,7 @@ export function CommonMap() {
               onChange={(e) => setVisible(e.target.checked)} className="size-4" />
             {t("beta5.mapVisible")}
           </label>
-          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending || mine.isPending}>
             {t("common.save")}
           </Button>
         </div>

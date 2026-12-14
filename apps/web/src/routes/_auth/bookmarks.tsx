@@ -6,6 +6,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
+import { BookmarkPostPicker, type PickablePost } from "@/components/bookmark-post-picker";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
@@ -55,12 +57,14 @@ function BookmarksPage() {
   const [collectionId, setCollectionId] = useState<string | undefined>(undefined);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [notePostId, setNotePostId] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  // A11: the post is picked from the saved list, never typed as an ID.
+  const [selectedPost, setSelectedPost] = useState<PickablePost | null>(null);
   const [note, setNote] = useState("");
-  const [tagPostId, setTagPostId] = useState("");
   const [tags, setTags] = useState("");
   const collections = useQuery(trpc.safety.collections.queryOptions());
-  const create = useMutation(trpc.safety.createCollection.mutationOptions({ onSuccess: async () => { setName(""); toast.success(t("bookmarks.collectionCreated")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
+  const create = useMutation(trpc.safety.createCollection.mutationOptions({ onSuccess: async () => { setName(""); setCreateOpen(false); toast.success(t("bookmarks.collectionCreated")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   const remove = useMutation(trpc.safety.deleteCollection.mutationOptions({ onSuccess: async () => { setCollectionId(undefined); toast.success(t("bookmarks.collectionDeleted")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   const setMeta = useMutation(trpc.safety.setBookmarkMeta.mutationOptions({ onSuccess: async () => { toast.success(t("bookmarks.updated")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   const tagBookmark = useMutation(trpc.extras.tagBookmark.mutationOptions({ onSuccess: async () => { toast.success(t("extras.bookmarkTagsSaved")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
@@ -96,23 +100,46 @@ function BookmarksPage() {
             </span>
           ))}
         </div>
-        <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate({ name: name.trim() }); }}>
-          <label className="min-w-48 flex-1 text-sm">{t("bookmarks.newCollection")}<input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder={t("bookmarks.newCollectionPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}><FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.create")}</Button>
-        </form>
-        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (notePostId.trim()) setMeta.mutate({ postId: notePostId.trim(), collectionId: collectionId ?? null, note: note.trim() || null }); }}>
-          <label className="text-sm">{t("bookmarks.postId")}<input value={notePostId} onChange={(e) => setNotePostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <label className="text-sm">{t("bookmarks.note")}<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={t("bookmarks.notePlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!notePostId.trim() || setMeta.isPending}>{collectionId ? t("bookmarks.saveNoteCollection") : t("bookmarks.saveNote")}</Button>
-        </form>
-        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (tagPostId.trim()) tagBookmark.mutate({ postId: tagPostId.trim(), tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); }}>
-          <label className="text-sm">{t("bookmarks.postId")}<input value={tagPostId} onChange={(e) => setTagPostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <label className="text-sm">{t("extras.bookmarkTagsLabel")}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("extras.bookmarkTagsHint")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!tagPostId.trim() || tagBookmark.isPending}>{t("extras.bookmarkTagsSave")}</Button>
-        </form>
+        <CreateDisclosure
+          label={t("bookmarks.newCollection")}
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          className="mt-4"
+          panelClassName="mt-3"
+        >
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate({ name: name.trim() }); }}>
+            <label className="min-w-48 flex-1 text-sm">{t("bookmarks.newCollection")}<input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder={t("bookmarks.newCollectionPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+            <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}><FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.create")}</Button>
+          </form>
+        </CreateDisclosure>
         <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
-          <PostFeed key={collectionId ?? "all"} currentUserId={user.id} bookmarkedOnly collectionId={collectionId} emptyTitle={t("bookmarks.emptyTitle")} emptyDescription={t("bookmarks.emptyBody")} />
+          <PostFeed
+            key={collectionId ?? "all"}
+            currentUserId={user.id}
+            bookmarkedOnly
+            collectionId={collectionId}
+            emptyTitle={t("bookmarks.emptyTitle")}
+            emptyDescription={t("bookmarks.emptyBody")}
+            emptyAction={
+              <Button type="button" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateOpen(true)}>
+                <FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.newCollection")}
+              </Button>
+            }
+          />
         </div>
+        <CreateDisclosure label={t("bookmarks.organize")} open={organizeOpen} onOpenChange={setOrganizeOpen} className="mt-6" panelClassName="mt-3">
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-(--shadow-card)">
+            <BookmarkPostPicker selected={selectedPost} onSelect={setSelectedPost} enabled={organizeOpen} />
+            <form className="grid gap-2 sm:grid-cols-[1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (selectedPost) setMeta.mutate({ postId: selectedPost.id, collectionId: collectionId ?? null, note: note.trim() || null }); }}>
+              <label className="text-sm">{t("bookmarks.note")}<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={t("bookmarks.notePlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+              <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!selectedPost || setMeta.isPending}>{collectionId ? t("bookmarks.saveNoteCollection") : t("bookmarks.saveNote")}</Button>
+            </form>
+            <form className="grid gap-2 sm:grid-cols-[1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (selectedPost) tagBookmark.mutate({ postId: selectedPost.id, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); }}>
+              <label className="text-sm">{t("extras.bookmarkTagsLabel")}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("extras.bookmarkTagsHint")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+              <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!selectedPost || tagBookmark.isPending}>{t("extras.bookmarkTagsSave")}</Button>
+            </form>
+          </div>
+        </CreateDisclosure>
       </section>
     </SocialAppShell>
   );

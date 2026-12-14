@@ -6,6 +6,7 @@ import {
   canUseEveryone,
   canWriteInConversation,
   containsEveryone,
+  createChannelViewDeduper,
   countUnread,
   disappearingExpiresAt,
   dmNeedsRequest,
@@ -181,4 +182,27 @@ test("space listing hides private groups from non-members", () => {
   assert.equal(isSpaceConversationVisible({ type: "channel", isPublic: false }, false), false);
   assert.equal(isSpaceConversationVisible({ type: "channel", isPublic: true }, false), true);
   assert.equal(isSpaceConversationVisible({ type: "group", isPublic: false }, true), true);
+});
+
+test("channel view deduper counts once per TTL window, per key", () => {
+  const shouldCount = createChannelViewDeduper({ ttlMs: 60_000 });
+  assert.equal(shouldCount("u1:c1:first", 0), true);
+  // Polling refetches inside the window do not inflate the counter.
+  assert.equal(shouldCount("u1:c1:first", 5_000), false);
+  assert.equal(shouldCount("u1:c1:first", 59_999), false);
+  assert.equal(shouldCount("u1:c1:first", 60_000), true);
+  // Another viewer / page counts independently.
+  assert.equal(shouldCount("u2:c1:first", 5_000), true);
+  assert.equal(shouldCount("u1:c1:cursor-9", 5_000), true);
+});
+
+test("channel view deduper stays bounded under many keys", () => {
+  const shouldCount = createChannelViewDeduper({ ttlMs: 60_000, maxEntries: 3 });
+  assert.equal(shouldCount("a", 0), true);
+  assert.equal(shouldCount("b", 0), true);
+  assert.equal(shouldCount("c", 0), true);
+  assert.equal(shouldCount("d", 0), true);
+  // Oldest entry was evicted, so it counts again instead of growing.
+  assert.equal(shouldCount("a", 1_000), true);
+  assert.equal(shouldCount("d", 1_000), false);
 });

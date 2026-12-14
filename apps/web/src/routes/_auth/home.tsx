@@ -123,6 +123,12 @@ function HomePage() {
           </div>
         </div>
 
+        {effectiveTab === "following" && (
+          <p className="mt-2.5 text-sm text-muted-foreground" role="note">
+            {t("home.followingHint")}
+          </p>
+        )}
+
         <PostComposer currentUser={user} className="mt-2.5" />
 
         <div

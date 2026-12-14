@@ -5,26 +5,27 @@
 @import "@astryxdesign/core/astryx.css";
 
 /*
- * Shell/type tokens on top of the palette in packages/ui globals.css
- * (light default: #F7F8FA page, white cards, #F2F3F5 sidebar, ink
- * #101828, blue #149BF3; no gradients, no serif display). Colours
- * are not redefined here — only mapped onto Astryx variables below.
- * The v3-* class names are kept because pages already use them.
+ * Shell/type aliases on top of the design tokens in packages/ui
+ * globals.css (light default: #F7F8FA page, white cards, #F2F3F5
+ * sidebar, ink #101828, blue #149BF3; no gradients, no serif
+ * display). Nothing is redefined here: every v3-* name aliases the
+ * canonical token so the two can never drift apart. The v3-* class
+ * names are kept because pages already use them.
  */
 :root {
-  --v3-text-title: clamp(1.25rem, 1.15rem + 0.4vw, 1.375rem); /* 20-22px page title */
-  --v3-text-section: 1.0625rem; /* 17px section heading */
+  --v3-text-title: clamp(1.25rem, 1.15rem + 0.4vw, var(--text-title));
+  --v3-text-section: var(--text-section);
   --v3-leading-title: 1.25;
-  --v3-leading-body: 1.45;
-  --v3-space-page: 1rem;
-  --v3-space-section: 1.5rem;
+  --v3-leading-body: var(--leading-body);
+  --v3-space-page: var(--space-page);
+  --v3-space-section: var(--space-section);
   --v3-measure: 51.25rem; /* 820px content cap inside the full-width shell main column */
-  --v3-target: 2.75rem; /* 44px minimum touch target */
-  --v3-focus-width: 2px;
-  --v3-focus-offset: 2px;
-  --v3-motion-fast: 160ms;
-  --v3-motion: 200ms;
-  --v3-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --v3-target: var(--target-min);
+  --v3-focus-width: var(--focus-ring-width);
+  --v3-focus-offset: var(--focus-ring-offset);
+  --v3-motion-fast: var(--duration-fast);
+  --v3-motion: var(--duration-normal);
+  --v3-ease: var(--ease-out);
 }
 
 @layer components {
@@ -84,6 +85,31 @@
     --color-border-control: var(--control-border);
     --color-overlay-hover: var(--surface-hover);
     --color-overlay-pressed: var(--surface-hover);
+    --color-overlay: var(--scrim);
+    --color-success: var(--success);
+    --color-success-muted: var(--success-subtle);
+    --color-on-success: var(--success-foreground);
+    --color-on-success-muted: var(--success);
+    --color-text-success: var(--success);
+    --color-border-success: var(--success);
+    --color-warning: var(--warning);
+    --color-warning-muted: var(--warning-subtle);
+    --color-on-warning: var(--warning-foreground);
+    --color-on-warning-muted: var(--warning);
+    --color-text-warning: var(--warning);
+    --color-border-warning: var(--warning);
+    --color-info: var(--info);
+    --color-info-muted: var(--info-subtle);
+    --color-on-info: var(--info-foreground);
+    --color-on-info-muted: var(--info);
+    --color-text-info: var(--info);
+    --color-border-info: var(--info);
+    --color-error: var(--destructive);
+    --color-error-muted: var(--destructive-subtle);
+    --color-on-error: var(--destructive-foreground);
+    --color-on-error-muted: var(--destructive);
+    --color-text-error: var(--destructive);
+    --color-border-error: var(--destructive);
   }
 
   /* Micro-interactions: transform/opacity only, short and quiet. */
@@ -144,20 +170,6 @@
 
   :where(input, select, textarea) {
     max-width: 100%;
-  }
-
-  /*
-   * Read posts recede slightly. 0.92 keeps muted-foreground >= 4.5:1
-   * on white while still reading as "already seen"; hover and
-   * focus-within restore full strength.
-   */
-  .post-card[data-read="true"] {
-    opacity: 0.92;
-  }
-
-  .post-card[data-read="true"]:hover,
-  .post-card[data-read="true"]:focus-within {
-    opacity: 1;
   }
 
   /*
@@ -258,4 +270,51 @@ html[data-reduce-motion="true"] .v3-enter {
 
 html[data-reduce-motion="true"] .v3-press {
   transition: none;
+}
+
+/*
+ * A27 accessibility pass (point fixes, not a WCAG claim):
+ * - focus-visible gets a second, surface-coloured halo so the ring
+ *   stays visible on accent/photo backgrounds, not only on cards;
+ * - disabled form controls keep readable contrast instead of the
+ *   browser's washed-out grey (WCAG exempts disabled controls, but
+ *   the audit found them illegible);
+ * - reduced motion (OS or in-app) calms every animation/transition,
+ *   not only the v3 micro-interactions, and disables smooth scroll.
+ */
+@layer base {
+  :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+    box-shadow: 0 0 0 calc(var(--v3-focus-offset) + var(--v3-focus-width)) var(--background);
+  }
+
+  :where(input, select, textarea):disabled {
+    color: var(--muted-foreground);
+    background-color: var(--muted);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-reduce-motion="true"] {
+  scroll-behavior: auto;
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

@@ -5,7 +5,7 @@ import { BookmarkPlus, CalendarDays, Hash, Radio, Trash2, Users } from "lucide-r
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyBox, inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
+import { inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
 import { UserAvatar } from "@/components/user-avatar";
 import { highlightSegments } from "@/lib/beta5";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
@@ -27,25 +27,29 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   );
 }
 
-type Kind = "all" | "people" | "posts" | "communities" | "channels" | "events" | "media";
+export type SearchKind =
+  | "all" | "people" | "posts" | "hashtags"
+  | "communities" | "channels" | "events" | "media";
 
 /**
- * Search 2.0 panel under the classic results: server history, saved
- * searches with alerts, suggestions, did-you-mean, date/media filters and
- * communities/channels/events/media results with highlighting.
+ * Extra results under the main results: server history, saved searches
+ * with alerts, suggestions, did-you-mean and communities/channels/
+ * events/media results with highlighting. The tab + filter system
+ * lives on the search page (A21) — this panel is controlled by it and
+ * never repeats the people/posts sections the page already renders.
  */
-export function Search2({ query, onRunSearch }: {
+export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
   query: string;
   onRunSearch: (value: string) => void;
+  kind: SearchKind;
+  from: string;
+  to: string;
+  mediaOnly: boolean;
 }) {
   const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries();
   const onError = (error: unknown) => toast.error(tError(error as never));
-  const [kind, setKind] = useState<Kind>("all");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [mediaOnly, setMediaOnly] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [saveAlert, setSaveAlert] = useState(false);
   const hasQuery = query.trim().length > 0;
@@ -65,7 +69,7 @@ export function Search2({ query, onRunSearch }: {
   const results = useQuery({
     ...trpc.beta5.searchAll.queryOptions({
       query,
-      kind,
+      kind: kind === "hashtags" || kind === "people" || kind === "posts" ? "all" : kind,
       mediaOnly,
       ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
       ...(to ? { to: new Date(`${to}T23:59:59`).toISOString() } : {}),
@@ -82,19 +86,11 @@ export function Search2({ query, onRunSearch }: {
   const updateSaved = useMutation(trpc.beta5.savedSearchUpdate.mutationOptions({ onSuccess: invalidate, onError }));
   const deleteSaved = useMutation(trpc.beta5.savedSearchDelete.mutationOptions({ onSuccess: invalidate, onError }));
 
-  const kinds: [Kind, string][] = [
-    ["all", t("common.all")],
-    ["people", t("common.people")],
-    ["posts", t("profile.tabsPosts")],
-    ["communities", t("beta5.searchCommunities")],
-    ["channels", t("beta5.searchChannels")],
-    ["events", t("beta5.searchEvents")],
-    ["media", t("beta5.searchMedia")],
-  ];
+
 
   return (
     <section aria-label={t("beta5.searchAdvanced")} className={`mt-8 ${panelCls}`}>
-      <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.searchAdvanced")}</h2>
+      <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold">{t("beta5.searchAdvanced")}</h2>
 
       {history.data && history.data.length > 0 && (
         <div className="mt-3">
@@ -170,27 +166,6 @@ export function Search2({ query, onRunSearch }: {
 
       {hasQuery && (
         <>
-          <div className="mt-5 flex flex-wrap gap-1" role="tablist" aria-label={t("search.resultsLabel")}>
-            {kinds.map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={kind === id}
-                onClick={() => setKind(id)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className={labelCls}>{t("beta5.searchFrom")}
-              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
-            </label>
-            <label className={labelCls}>{t("beta5.searchTo")}
-              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
-            </label>
-            <label className="flex min-h-11 items-center gap-2 self-end text-sm">
-              <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4 accent-primary" />
-              {t("beta5.searchMediaOnly")}
-            </label>
-          </div>
 
           {results.isPending ? <LoadingLine /> : results.isError || !results.data ? (
             <p className="mt-4 text-sm text-destructive" role="alert">{t("search.couldNotSearchPeople")}</p>
@@ -221,29 +196,6 @@ export function Search2({ query, onRunSearch }: {
                     ))}
                   </ul>
                 </div>
-              )}
-              {(kind === "all" || kind === "people") && (
-                <section aria-label={t("search.peopleTitle")}>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Users className="size-4 text-primary-text" aria-hidden="true" /> {t("search.peopleTitle")}
-                  </h3>
-                  {results.data.people.length === 0
-                    ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
-                    : <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
-                        {results.data.people.map((person) => (
-                          <li key={person.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                            <UserAvatar name={person.name} image={person.image} size="sm" />
-                            <span className="min-w-0">
-                              <Link to="/users/$userId" params={{ userId: person.id }}
-                                className="font-semibold underline-offset-4 hover:underline">
-                                <Highlighted text={person.name} query={query} />
-                              </Link>
-                              {person.username && <span className="block truncate text-muted-foreground">@{person.username}</span>}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>}
-                </section>
               )}
               {(kind === "all" || kind === "communities") && (
                 <section aria-label={t("beta5.searchCommunities")}>
@@ -324,28 +276,7 @@ export function Search2({ query, onRunSearch }: {
                       </ul>}
                 </section>
               )}
-              {(kind === "all" || kind === "posts") && (
-                <section aria-label={t("profile.tabsPosts")}>
-                  {results.data.posts.length === 0
-                    ? <EmptyBox>{t("beta5.searchNoResults")}</EmptyBox>
-                    : <ul className="divide-y divide-border rounded-2xl border border-border">
-                        {results.data.posts.map((post) => (
-                          <li key={post.id} className="flex gap-3 px-3 py-2">
-                            <UserAvatar name={post.author.name} image={post.author.image} size="sm" />
-                            <div className="min-w-0 text-sm">
-                              <Link to="/posts/$postId" params={{ postId: post.id }}
-                                className="font-semibold underline-offset-4 hover:underline">
-                                {post.author.name}
-                              </Link>{" "}
-                              <span className="text-muted-foreground">{formatRelativeTime(post.createdAt, language)}</span>
-                              <p className="break-words"><Highlighted text={post.content} query={query} /></p>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>}
-                </section>
-              )}
-              {results.data.hashtags.length > 0 && (
+              {(kind === "all" || kind === "hashtags") && results.data.hashtags.length > 0 && (
                 <section aria-label={t("common.hashtags")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
                     <Hash className="size-4 text-primary-text" aria-hidden="true" /> {t("common.hashtags")}

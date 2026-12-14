@@ -13,7 +13,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="input-group"
       role="group"
       className={cn(
-        "group/input-group relative flex min-h-11 w-full min-w-0 items-center rounded-xl border border-border bg-card transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none outline-none has-[>textarea]:h-auto has-[>textarea]:rounded-xl",
+        "group/input-group relative flex min-h-11 w-full min-w-0 items-center rounded-(--radius-control) border border-input bg-card transition-[border-color,box-shadow,background-color] duration-(--duration-fast) motion-reduce:transition-none outline-none has-[>textarea]:h-auto has-[>textarea]:rounded-(--radius-control)",
         "has-[>[data-align=inline-start]]:[&>input]:pl-1 has-[>[data-align=inline-end]]:[&>input]:pr-1",
         "has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-start]]:[&>input]:pb-3",
         "has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3",
@@ -69,19 +69,24 @@ function InputGroupAddon({
   );
 }
 
-const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-none", {
-  variants: {
-    size: {
-      xs: "h-6 gap-1 rounded-full px-2 [&>svg:not([class*='size-'])]:size-3.5",
-      sm: "h-7 gap-1 rounded-full px-2.5",
-      "icon-xs": "size-6 rounded-full p-0 has-[>svg]:p-0",
-      "icon-sm": "size-7 rounded-full p-0 has-[>svg]:p-0",
+const inputGroupButtonVariants = cva(
+  // Compact visual inside the 44px group; pseudo-element restores
+  // the 44px hit area (min-h-0 undoes Button's min-h-11).
+  "relative flex min-h-0 items-center gap-2 text-sm shadow-none after:absolute after:-inset-2",
+  {
+    variants: {
+      size: {
+        xs: "h-6 gap-1 rounded-full px-2 [&>svg:not([class*='size-'])]:size-3.5",
+        sm: "h-7 gap-1 rounded-full px-2.5",
+        "icon-xs": "size-6 rounded-full p-0 has-[>svg]:p-0",
+        "icon-sm": "size-7 rounded-full p-0 has-[>svg]:p-0",
+      },
+    },
+    defaultVariants: {
+      size: "xs",
     },
   },
-  defaultVariants: {
-    size: "xs",
-  },
-});
+);
 
 function InputGroupButton({
   className,
@@ -121,7 +126,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<"input">)
     <Input
       data-slot="input-group-control"
       className={cn(
-        "min-h-11 flex-1 rounded-xl border-0 bg-transparent shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
+        "min-h-11 flex-1 rounded-(--radius-control) border-0 bg-transparent shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
         className,
       )}
       {...props}
@@ -134,7 +139,7 @@ function InputGroupTextarea({ className, ...props }: React.ComponentProps<"texta
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        "flex-1 resize-none rounded-xl border-0 bg-transparent py-2 shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
+        "flex-1 resize-none rounded-(--radius-control) border-0 bg-transparent py-2 shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
         className,
       )}
       {...props}

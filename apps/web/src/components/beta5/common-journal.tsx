@@ -133,11 +133,11 @@ export function CommonJournal() {
           </h2>
           <div className="flex gap-1">
             <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
-              aria-label={t("beta5.mediaPrev")} onClick={() => shiftMonth(-1)}>
+              aria-label={t("beta5.prevMonth")} onClick={() => shiftMonth(-1)}>
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Button>
             <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
-              aria-label={t("beta5.mediaNext")} onClick={() => shiftMonth(1)}>
+              aria-label={t("beta5.nextMonth")} onClick={() => shiftMonth(1)}>
               <ChevronRight className="size-5" aria-hidden="true" />
             </Button>
           </div>

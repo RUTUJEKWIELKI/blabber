@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
 import { trpc } from "@/utils/trpc";
@@ -377,10 +377,10 @@ export function AccountSecuritySection({ user }: { user: any }) {
             {((sessions.data ?? []) as any[]).map((session: any) => (
               <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <span>
-                  <span className="font-medium">{session.userAgent || t("settings.unknownDevice")}</span>
+                  <span className="font-medium">{formatDeviceName(session.userAgent, language)}</span>
                   {session.current && <span className="ml-2 text-muted-foreground">{t("account.currentSession")}</span>}
                   <span className="block text-muted-foreground">
-                    {session.ipAddress || t("settings.unknownIp")} · {formatDateTime(session.createdAt, language)}
+                    {formatDateTime(session.createdAt, language)}
                   </span>
                 </span>
                 {!session.current && (
@@ -404,10 +404,10 @@ export function AccountSecuritySection({ user }: { user: any }) {
               <ul className="mt-1 divide-y divide-border">
                 {data.loginEvents.slice(0, 8).map((event: any) => (
                   <li key={event.id} className="py-2 text-sm">
-                    <span className="font-medium">{event.userAgent || t("settings.unknownDevice")}</span>
+                    <span className="font-medium">{formatDeviceName(event.userAgent, language)}</span>
                     {event.isNewDevice && <span className="ml-2 text-destructive">{t("account.newDevice")}</span>}
                     <span className="block text-muted-foreground">
-                      {event.ipAddress || t("settings.unknownIp")} · {formatDateTime(event.createdAt, language)}
+                      {formatDateTime(event.createdAt, language)}
                     </span>
                   </li>
                 ))}

@@ -15,6 +15,7 @@ import {
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import SocialAppShell from "@/components/social-app-shell";
 import { UniqueNotifications, UserPicker, type UniquePerson } from "@/components/unique/shared";
 import { formatDate } from "@/lib/format";
@@ -261,8 +262,9 @@ function TimeCapsulePage() {
         <PageHeader title={t("unique.capsuleTitle")} subtitle={t("unique.capsuleSubtitle")} />
         <UniqueNotifications />
 
+        <CreateDisclosure label={t("unique.capsuleCreate")} className="mt-6" panelClassName="mt-4">
         <form
-          className={`${panelCls} mt-6 space-y-3`}
+          className={`${panelCls} space-y-3`}
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate({
@@ -275,7 +277,6 @@ function TimeCapsulePage() {
             });
           }}
         >
-          <h2 className="text-[17px] leading-6 font-semibold">{t("unique.capsuleCreate")}</h2>
           <label className={labelCls}>
             {t("unique.capsuleTitleLabel")}
             <input
@@ -405,6 +406,7 @@ function TimeCapsulePage() {
             {t("unique.capsuleCreateBtn")}
           </Button>
         </form>
+        </CreateDisclosure>
 
         {capsules.isPending ? (
           <LoadingLine />

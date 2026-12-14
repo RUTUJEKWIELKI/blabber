@@ -12,7 +12,7 @@ import {
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import SocialAppShell from "@/components/social-app-shell";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateOnly, formatNumberValue } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -94,56 +94,87 @@ function StudioPage() {
 
               <div className={`${panelCls} mt-6`}>
                 <h2 className="text-[17px] leading-6 font-semibold">{t("extras.studioLast14")}</h2>
-                <div
-                  className="mt-4 flex h-36 items-end gap-1"
-                  role="img"
-                  aria-label={t("extras.studioChartLabel", {
-                    posts: t("count.posts", { count: totalPosts }),
-                    likes: t("count.likes", { count: totalLikes }),
-                  })}
-                >
-                  {days.map((day) => (
-                    <div
-                      key={day.date}
-                      className="flex min-w-0 flex-1 items-end justify-center gap-px"
-                      title={t("extras.studioDayLabel", {
-                        date: formatDate(day.date, language),
-                        posts: t("count.posts", { count: day.posts }),
-                        likes: t("count.likes", { count: day.likes }),
-                      })}
-                    >
-                      <span
-                        className="w-1/3 bg-primary"
-                        style={{ height: `${Math.max(3, (day.posts / max) * 100)}%` }}
-                      />
-                      <span
-                        className="w-1/3 bg-primary/40"
-                        style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }}
-                      />
+                {days.length > 0 && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {formatDateOnly(days[0]!.date, language)} –{" "}
+                    {formatDateOnly(days[days.length - 1]!.date, language)}
+                  </p>
+                )}
+                {totalPosts + totalLikes === 0 ? (
+                  <div className="mt-4">
+                    <EmptyBox>{t("extras.studioNoActivity")}</EmptyBox>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-4 flex gap-2">
+                      {/* Y axis: unit count per day, 0 at the baseline. */}
+                      <div
+                        aria-hidden="true"
+                        className="flex h-36 w-8 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-muted-foreground"
+                      >
+                        <span>{formatNumberValue(max, language)}</span>
+                        <span>{formatNumberValue(Math.round(max / 2), language)}</span>
+                        <span>0</span>
+                      </div>
+                      <div
+                        className="flex h-36 min-w-0 flex-1 items-end gap-1 border-b border-border"
+                        role="img"
+                        aria-label={t("extras.studioChartLabel", {
+                          posts: t("count.posts", { count: totalPosts }),
+                          likes: t("count.likes", { count: totalLikes }),
+                        })}
+                      >
+                        {days.map((day) => (
+                          <div
+                            key={day.date}
+                            className="flex h-full min-w-0 flex-1 items-end justify-center gap-px"
+                            title={t("extras.studioDayLabel", {
+                              date: formatDateOnly(day.date, language),
+                              posts: t("count.posts", { count: day.posts }),
+                              likes: t("count.likes", { count: day.likes }),
+                            })}
+                          >
+                            <span
+                              className="w-1/3 bg-primary"
+                              style={{ height: day.posts ? `${Math.max(3, (day.posts / max) * 100)}%` : "0%" }}
+                            />
+                            <span
+                              className="w-1/3 bg-primary/40"
+                              style={{ height: day.likes ? `${Math.max(3, (day.likes / max) * 100)}%` : "0%" }}
+                            />
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
-                <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-                  <span>
-                    <span className="mr-1 inline-block size-2.5 bg-primary" />
-                    {t("extras.studioPosts")}
-                  </span>
-                  <span>
-                    <span className="mr-1 inline-block size-2.5 bg-primary/40" />
-                    {t("extras.studioLikes")}
-                  </span>
-                </p>
-                <ul className="sr-only">
-                  {days.map((day) => (
-                    <li key={day.date}>
-                      {t("extras.studioDayLabel", {
-                        date: formatDate(day.date, language),
-                        posts: t("count.posts", { count: day.posts }),
-                        likes: t("count.likes", { count: day.likes }),
-                      })}
-                    </li>
-                  ))}
-                </ul>
+                    {/* X axis: first and last day of the range (today). */}
+                    <div aria-hidden="true" className="mt-1 ml-10 flex justify-between text-xs text-muted-foreground">
+                      <span>{days[0] ? formatDateOnly(days[0].date, language, { day: "numeric", month: "short" }) : ""}</span>
+                      <span>{days.length ? formatDateOnly(days[days.length - 1]!.date, language, { day: "numeric", month: "short" }) : ""}</span>
+                    </div>
+                    <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+                      <span>
+                        <span className="mr-1 inline-block size-2.5 bg-primary" aria-hidden="true" />
+                        {t("extras.studioPosts")}
+                      </span>
+                      <span>
+                        <span className="mr-1 inline-block size-2.5 bg-primary/40" aria-hidden="true" />
+                        {t("extras.studioLikes")}
+                      </span>
+                      <span>{t("extras.studioChartUnit")}</span>
+                    </p>
+                    <ul className="sr-only">
+                      {days.map((day) => (
+                        <li key={day.date}>
+                          {t("extras.studioDayLabel", {
+                            date: formatDateOnly(day.date, language),
+                            posts: t("count.posts", { count: day.posts }),
+                            likes: t("count.likes", { count: day.likes }),
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
 
               <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("extras.studioTopPosts")}</h2>

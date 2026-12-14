@@ -9,6 +9,7 @@ import {
   canUseEveryone,
   canWriteInConversation,
   containsEveryone,
+  createChannelViewDeduper,
   disappearingExpiresAt,
   dmNeedsRequest,
   isAdminRole,
@@ -31,6 +32,9 @@ import { createPresignedDownloadUrls, extractUploadKey, isSafeUploadKey } from "
 // here (the pattern safety.ts/post.ts already use for newer models).
 
 type Ctx = { db: any; session: { user: { id: string } } };
+
+/** One counted channel view per viewer+page per TTL (polling-safe). */
+const shouldCountChannelView = createChannelViewDeduper();
 
 const me = (ctx: Ctx) => ctx.session.user.id;
 const idInput = z.object({ conversationId: z.string().min(1) });
@@ -794,13 +798,21 @@ export const chatRouter = router({
           ],
         },
         include: messageInclude,
-        orderBy: { createdAt: "desc" },
+        // id tiebreak: same-millisecond messages otherwise paginate
+        // unstably across the cursor (skips/duplicates in history).
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: input.limit + 1,
         ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
       });
       const page = rows.slice(0, input.limit);
-      // Channel views: fetching a page counts as viewing those posts.
-      if (conversation.type === "channel" && page.length) {
+      // Channel views: fetching a page counts as viewing those posts —
+      // once per viewer+page per TTL, because the client polls this
+      // query every few seconds and every poll used to add a view.
+      if (
+        conversation.type === "channel" &&
+        page.length &&
+        shouldCountChannelView(`${me(ctx)}:${input.conversationId}:${input.cursor ?? "first"}`)
+      ) {
         await ctx.db.message.updateMany({
           where: { id: { in: page.map((row: any) => row.id) } },
           data: { viewCount: { increment: 1 } },

@@ -4,6 +4,7 @@ import { runSearchAlerts, runWeeklyDigests } from "./beta5";
 import { runEmailJob, scrubEmailPayload, type EmailSendFn } from "./email";
 import { enqueueJob, jobBackoffMs, jobFailureOutcome, JOB_LOCK_TIMEOUT_MS } from "./jobs";
 import { readVapidConfig, sendPush, type PushSender, type VapidConfig } from "./push";
+import { notifyPostPublished } from "./notifications";
 import { publish } from "./realtime";
 import { trashPurgeCutoff } from "./post-visibility";
 import { deleteObject, extractUploadKey, isSafeUploadKey } from "./s3";
@@ -126,7 +127,7 @@ export async function publishDuePosts(
 ): Promise<number> {
   const due = await db.post.findMany({
     where: { scheduledAt: { lte: now }, deletedAt: null, moderation: { is: null } },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, content: true, parentId: true, quotedPostId: true },
     orderBy: { scheduledAt: "asc" },
     take: 100,
   });
@@ -140,6 +141,15 @@ export async function publishDuePosts(
     });
     if (claimed.count === 0) continue;
     published += 1;
+    // Deferred REPLY/QUOTE/MENTION notifications: scheduling must not
+    // leak the unpublished post, so they go out only now that it is
+    // live. Idempotent against publishNow and pre-split scheduled posts.
+    await notifyPostPublished(db, post).catch((error: unknown) => {
+      log("scheduled post notify failed", {
+        postId: post.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
     const followers = await db.follow.findMany({
       where: { followingId: post.authorId },
       select: { followerId: true },
