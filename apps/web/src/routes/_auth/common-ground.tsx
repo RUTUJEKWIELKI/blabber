@@ -1,0 +1,240 @@
+import { Button } from "@blabber/ui/components/button";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Hash, Users } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { EventCard, type EventItem } from "@/components/extras/event-card";
+import { InterestPicker } from "@/components/extras/interest-picker";
+import {
+  EmptyBox,
+  ErrorLine,
+  LoadingLine,
+  PageHeader,
+  PersonRow,
+  SharedLine,
+  panelCls,
+  useInvalidate,
+  type PersonUser,
+} from "@/components/extras/shared";
+import SocialAppShell from "@/components/social-app-shell";
+import { UserAvatar } from "@/components/user-avatar";
+import { translate, useI18n } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
+import { trpc } from "@/utils/trpc";
+
+export const Route = createFileRoute("/_auth/common-ground")({
+  component: CommonGroundPage,
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.commonGround") }] }),
+});
+
+type GroupItem = {
+  conversationId: string;
+  type: string;
+  name: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  memberCount: number;
+  shared: string[];
+};
+
+function GroupRow({ group }: { group: GroupItem }) {
+  const { t, tError } = useI18n();
+  const invalidate = useInvalidate();
+  const [subscribed, setSubscribed] = useState(false);
+  const subscribe = useMutation(
+    trpc.chat.subscribe.mutationOptions({
+      onSuccess: async () => {
+        setSubscribed(true);
+        toast.success(t("extras.cgSubscribed"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const isChannel = group.type === "channel";
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <UserAvatar name={group.name ?? t(isChannel ? "extras.cgChannel" : "extras.cgGroup")} image={group.imageUrl} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{group.name}</span>
+        {group.description && (
+          <span className="block truncate text-sm text-muted-foreground">{group.description}</span>
+        )}
+        <SharedLine shared={group.shared} />
+        <span className="block text-xs text-muted-foreground">
+          {t(isChannel ? "extras.cgChannel" : "extras.cgGroup")} ·{" "}
+          {t("extras.cgMembers", { count: group.memberCount })}
+        </span>
+      </span>
+      {isChannel ? (
+        <Button
+          type="button"
+          size="sm"
+          variant={subscribed ? "outline" : "default"}
+          className="min-h-11 shrink-0"
+          aria-pressed={subscribed}
+          disabled={subscribed || subscribe.isPending}
+          onClick={() => subscribe.mutate({ conversationId: group.conversationId })}
+        >
+          {subscribed ? t("extras.cgSubscribed") : t("extras.cgSubscribe")}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11 shrink-0"
+          render={<Link to="/messages" />}
+        >
+          {t("extras.open")}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className="mt-8 font-display text-lg font-semibold">{children}</h2>;
+}
+
+function CommonGroundPage() {
+  const { t } = useI18n();
+  const { session } = Route.useRouteContext();
+  const user = session.data!.user;
+  const ground = useQuery(trpc.extras.commonGround.queryOptions());
+  const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 12 }));
+  const data = ground.data as
+    | {
+        people: Array<{ user: PersonUser; shared: string[]; score: number }>;
+        groups: GroupItem[];
+        events: Array<{ event: EventItem; shared: string[] }>;
+        discussions: Array<{ tag: string; postCount: number; shared: string[] }>;
+        needsInterests: boolean;
+      }
+    | undefined;
+
+  return (
+    <SocialAppShell activePage="explore">
+      <section className="py-6 sm:py-8">
+        <PageHeader title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")} />
+
+        <div className={`${panelCls} mt-6`}>
+          <h2 className="font-display text-lg font-semibold">{t("extras.interestsTitle")}</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
+          <div className="mt-4">
+            <InterestPicker />
+          </div>
+        </div>
+
+        {ground.isPending ? (
+          <LoadingLine />
+        ) : ground.isError ? (
+          <div className="mt-6">
+            <ErrorLine />
+          </div>
+        ) : data?.needsInterests ? (
+          <div className="mt-6">
+            <EmptyBox>{t("extras.cgNeedsInterests")}</EmptyBox>
+          </div>
+        ) : (
+          data && (
+            <>
+              <SectionTitle>{t("extras.cgPeople")}</SectionTitle>
+              {data.people.length ? (
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                  {data.people.map((person) => (
+                    <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.cgNoPeople")}</EmptyBox>
+                </div>
+              )}
+
+              <SectionTitle>{t("extras.cgGroups")}</SectionTitle>
+              {data.groups.length ? (
+                <>
+                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                    {data.groups.map((group) => (
+                      <GroupRow key={group.conversationId} group={group} />
+                    ))}
+                  </ul>
+                  <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Users className="size-3.5" aria-hidden="true" /> {t("extras.cgGroupNote")}
+                  </p>
+                </>
+              ) : (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.cgNoGroups")}</EmptyBox>
+                </div>
+              )}
+
+              <SectionTitle>{t("extras.cgEvents")}</SectionTitle>
+              {data.events.length ? (
+                <div className="mt-3 space-y-3">
+                  {data.events.map(({ event, shared }) => (
+                    <EventCard key={event.id} event={event} currentUserId={user.id} shared={shared} />
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.cgNoEvents")}</EmptyBox>
+                </div>
+              )}
+
+              <SectionTitle>{t("extras.cgDiscussions")}</SectionTitle>
+              {data.discussions.length ? (
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                  {data.discussions.map((discussion) => (
+                    <li key={discussion.tag}>
+                      <Link
+                        to="/tags/$tag"
+                        params={{ tag: discussion.tag }}
+                        className="flex min-h-11 items-center gap-2 px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <Hash className="size-4 text-primary" aria-hidden="true" />
+                        <span className="flex-1 truncate font-medium">{discussion.tag}</span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {t("count.posts", { count: discussion.postCount })}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.cgNoDiscussions")}</EmptyBox>
+                </div>
+              )}
+            </>
+          )
+        )}
+
+        <SectionTitle>{t("extras.discoverTitle")}</SectionTitle>
+        <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
+        {discover.isPending ? (
+          <LoadingLine />
+        ) : discover.isError ? (
+          <div className="mt-3">
+            <ErrorLine />
+          </div>
+        ) : discover.data?.people.length ? (
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+            {(discover.data.people as Array<{ user: PersonUser; shared: string[]; score: number }>).map(
+              (person) => (
+                <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />
+              ),
+            )}
+          </ul>
+        ) : (
+          <div className="mt-3">
+            <EmptyBox>{t("extras.discoverEmpty")}</EmptyBox>
+          </div>
+        )}
+      </section>
+    </SocialAppShell>
+  );
+}

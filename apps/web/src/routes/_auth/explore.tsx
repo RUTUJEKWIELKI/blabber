@@ -1,10 +1,11 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Compass, Hash } from "lucide-react";
+import { CalendarDays, Compass, Hash, LayoutGrid, MapPin, Orbit, Rss, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FollowButton } from "@/components/follow-button";
+import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
@@ -28,6 +29,7 @@ function ExplorePage() {
   const people = useQuery(trpc.user.trendingPeople.queryOptions({ limit: 8 }));
   const topWeek = useQuery(trpc.post.topWeek.queryOptions({ limit: 10 }));
   const safety = useQuery(trpc.safety.state.queryOptions());
+  const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 6 }));
   const toggleTag = useMutation(trpc.safety.toggleFollowHashtag.mutationOptions({
     onSuccess: async (r) => { toast.success(r.following ? t("explore.followingTag", { tag: r.tag }) : t("explore.unfollowedTag", { tag: r.tag })); await queryClient.invalidateQueries(); },
     onError: (e) => toast.error(tError(e)),
@@ -38,6 +40,34 @@ function ExplorePage() {
       <section className="py-6 sm:py-8">
         <h1 className="flex items-center gap-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl"><Compass className="size-7 text-primary" aria-hidden="true" /> {t("explore.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("explore.subtitle")}</p>
+
+        <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.exploreTitle")}</h2>
+        <nav aria-label={t("extras.exploreTitle")} className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {([
+            { to: "/common-ground", label: "extras.commonGroundTitle", icon: Sparkles },
+            { to: "/events", label: "extras.eventsTitle", icon: CalendarDays },
+            { to: "/local", label: "extras.localTitle", icon: MapPin },
+            { to: "/spaces", label: "extras.spacesTitle", icon: Orbit },
+            { to: "/feeds", label: "extras.feedsTitle", icon: Rss },
+            { to: "/boards", label: "extras.boardsTitle", icon: LayoutGrid },
+            { to: "/studio", label: "extras.studioTitle", icon: Users },
+          ] as const).map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} className="flex min-h-11 items-center gap-2.5 rounded-panel border border-border bg-card px-4 py-3 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" /> {t(label)}
+            </Link>
+          ))}
+        </nav>
+
+        <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.discoverTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
+        <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+          {discover.isPending ? <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("extras.loadingPeople")}</p>
+          : discover.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
+          : !discover.data?.people.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("extras.discoverEmpty")}</p>
+          : <ul className="divide-y divide-border">{(discover.data.people as Array<{ user: PersonUser; shared: string[]; score: number }>).map((person) => (
+            <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />
+          ))}</ul>}
+        </div>
 
         <h2 className="mt-8 font-display text-lg font-semibold">{t("explore.trendingHashtags")}</h2>
         <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">

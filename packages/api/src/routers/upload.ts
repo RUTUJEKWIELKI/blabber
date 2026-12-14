@@ -16,7 +16,7 @@ const UPLOAD_ERRORS = {
 
 export const uploadRouter = router({
   /**
-   * Presigned S3 PUT for one image. The client PUTs the file bytes to
+   * Presigned S3 PUT for one upload (image, or chat media/file). The client PUTs the file bytes to
    * `uploadUrl` (with the same Content-Type and exact size) within
    * `expiresIn` seconds, then stores `publicUrl`. See docs/uploads.md.
    */
@@ -25,7 +25,7 @@ export const uploadRouter = router({
       z.object({
         contentType: z.string().min(1).max(100),
         size: z.number().int().positive(),
-        purpose: z.enum(["post", "avatar", "banner"]),
+        purpose: z.enum(["post", "avatar", "banner", "chat", "story"]),
       }),
     )
     .mutation(async ({ ctx, input }) => {

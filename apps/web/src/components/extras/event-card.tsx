@@ -1,0 +1,143 @@
+import { Button } from "@blabber/ui/components/button";
+import { useMutation } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { CalendarDays, MapPin, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { formatDateTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { trpc } from "@/utils/trpc";
+
+import { SharedLine, panelCls, useInvalidate, type PersonUser } from "./shared";
+
+export type EventItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  imageUrl: string | null;
+  organizer: PersonUser;
+  goingCount: number;
+  interestedCount: number;
+  myRsvp: "going" | "interested" | "declined" | null;
+};
+
+const RSVP_OPTIONS = [
+  { status: "going", label: "extras.eventGoing" },
+  { status: "interested", label: "extras.eventInterested" },
+  { status: "declined", label: "extras.eventDeclined" },
+] as const;
+
+export function EventCard({
+  event,
+  currentUserId,
+  shared,
+}: {
+  event: EventItem;
+  currentUserId: string;
+  shared?: string[];
+}) {
+  const { t, tError, language, formatNumber } = useI18n();
+  const invalidate = useInvalidate();
+  const rsvp = useMutation(
+    trpc.extras.rsvp.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("extras.eventRsvpSaved"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const remove = useMutation(
+    trpc.extras.deleteEvent.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("extras.eventDeleted"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const mine = event.organizer.id === currentUserId;
+
+  return (
+    <article className={panelCls}>
+      {event.imageUrl && (
+        <img
+          src={event.imageUrl}
+          alt={t("extras.eventImageAlt")}
+          className="mb-4 max-h-56 w-full rounded-control object-cover"
+          loading="lazy"
+        />
+      )}
+      <div className="flex flex-wrap items-start gap-2">
+        <h3 className="min-w-0 flex-1 font-display text-lg font-semibold break-words">{event.title}</h3>
+        {mine && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+            aria-label={t("extras.eventDelete")}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ eventId: event.id })}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      <SharedLine shared={shared} />
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+          <time dateTime={event.startsAt}>{formatDateTime(event.startsAt, language)}</time>
+          {event.endsAt && (
+            <>
+              <span aria-hidden="true">–</span>
+              <time dateTime={event.endsAt}>{formatDateTime(event.endsAt, language)}</time>
+            </>
+          )}
+        </span>
+        {event.location && (
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin className="size-4 text-primary" aria-hidden="true" /> {event.location}
+          </span>
+        )}
+      </p>
+      {event.description && (
+        <p className="mt-2 text-sm leading-6 break-words whitespace-pre-wrap">{event.description}</p>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        <Link
+          to="/users/$userId"
+          params={{ userId: event.organizer.id }}
+          className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {t("extras.eventOrganizer", { name: event.organizer.name })}
+        </Link>
+        {" · "}
+        {t("extras.eventCounts", {
+          going: formatNumber(event.goingCount),
+          interested: formatNumber(event.interestedCount),
+        })}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={event.title}>
+        {RSVP_OPTIONS.map((option) => (
+          <Button
+            key={option.status}
+            type="button"
+            size="sm"
+            variant={event.myRsvp === option.status ? "default" : "outline"}
+            className="min-h-11"
+            aria-pressed={event.myRsvp === option.status}
+            disabled={rsvp.isPending}
+            onClick={() => rsvp.mutate({ eventId: event.id, status: option.status })}
+          >
+            {t(option.label)}
+          </Button>
+        ))}
+      </div>
+    </article>
+  );
+}

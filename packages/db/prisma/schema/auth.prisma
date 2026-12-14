@@ -21,6 +21,14 @@ model User {
   birthdayMonth Int?
   showBirthday Boolean @default(false)
   mutedWords String[] @default([])
+  region String?
+  musicStatus String?
+  // everyone | following | nobody
+  chatWhoCanMessage String @default("everyone")
+  // everyone | following | nobody
+  chatWhoCanCall String @default("everyone")
+  chatReadReceipts Boolean @default(true)
+  chatShowActivity Boolean @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -44,6 +52,27 @@ model User {
   followRequestsReceived FollowRequest[] @relation("FollowRequestTarget")
   followedHashtags FollowedHashtag[]
   bookmarkCollections BookmarkCollection[]
+  spacesOwned Space[] @relation("SpaceOwner")
+  conversationsCreated Conversation[] @relation("ConversationCreator")
+  conversationParticipants ConversationParticipant[]
+  messagesSent Message[] @relation("MessageSender")
+  messageReactions MessageReaction[]
+  favoriteMessages FavoriteMessage[]
+  callsMade CallLog[] @relation("CallCaller")
+  callsReceived CallLog[] @relation("CallCallee")
+  callSignalsSent CallSignal[]
+  liveRoomsHosted LiveRoom[] @relation("LiveRoomHost")
+  liveRoomParticipants LiveRoomParticipant[]
+  liveRoomMessages LiveRoomMessage[]
+  stories Story[]
+  storyViews StoryView[]
+  note Note?
+  eventsOrganized Event[] @relation("EventOrganizer")
+  eventRsvps EventRsvp[]
+  interests UserInterest[]
+  customFeeds CustomFeed[]
+  boards Board[]
+  postCollaborations PostCollaborator[]
 
   @@unique([email])
   @@map("user")

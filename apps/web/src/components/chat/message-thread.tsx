@@ -1,0 +1,736 @@
+import { Button } from "@blabber/ui/components/button";
+import { Skeleton } from "@blabber/ui/components/skeleton";
+import { cn } from "@blabber/ui/lib/utils";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, Minimize, Phone,
+  Pin, Search, Settings2, Video, X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { UserAvatar } from "@/components/user-avatar";
+import {
+  conversationTimeKind, formatClockTime, groupMessages, isEmojiOnly, linkifySegments,
+  mergeMessages, normalizePollOptions, pollPercent,
+} from "@/lib/chat-ui";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+
+import {
+  chat, conversationImage, conversationName, startCall, useChatEvents,
+  type ChatMessage, type ConversationDetail,
+} from "./chat-api";
+import { ConversationSettings, wallpaperClass } from "./chat-settings";
+import { ChatComposer } from "./composer";
+import { ReactionPicker } from "./stickers";
+
+type Panel = "none" | "settings" | "gallery" | "search";
+
+const ACCENT_HEX: Record<string, string> = {
+  clay: "#9A3B1E",
+  ink: "#26221C",
+  plum: "#6B2D5B",
+  ochre: "#B07D10",
+};
+
+function MessageText({ text }: { text: string }) {
+  return (
+    <>
+      {linkifySegments(text).map((segment, index) =>
+        segment.type === "link" ? (
+          <a
+            key={index}
+            href={segment.href}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="font-medium break-all underline underline-offset-2"
+          >
+            {segment.value}
+          </a>
+        ) : (
+          <span key={index}>{segment.value}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function MessageMedia({ message }: { message: ChatMessage }) {
+  const { t } = useI18n();
+  if (!message.mediaUrl) return null;
+  if (message.mediaType === "image") {
+    return (
+      <a href={message.mediaUrl} target="_blank" rel="noreferrer noopener" className="block">
+        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="max-h-80 w-full rounded-panel object-cover" loading="lazy" />
+      </a>
+    );
+  }
+  if (message.mediaType === "video") {
+    return <video src={message.mediaUrl} controls preload="metadata" className="max-h-80 w-full rounded-panel" aria-label={t("chat.previewVideo")} />;
+  }
+  if (message.mediaType === "audio") {
+    return <audio src={message.mediaUrl} controls preload="metadata" className="w-56 max-w-full" aria-label={t("chat.previewAudio")} />;
+  }
+  return (
+    <a
+      href={message.mediaUrl}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="flex min-h-11 items-center gap-2 rounded-control bg-background/60 px-3 py-2 text-sm font-medium underline-offset-4 hover:underline"
+    >
+      <FileDown className="size-5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{message.mediaName ?? t("chat.previewFile")}</span>
+    </a>
+  );
+}
+
+export function MessageThread({
+  conversationId,
+  myId,
+  compact,
+  showBack,
+}: {
+  conversationId: string;
+  myId?: string;
+  compact?: boolean;
+  showBack?: boolean;
+}) {
+  const { t, tError, language } = useI18n();
+  const queryClient = useQueryClient();
+  const [panel, setPanel] = useState<Panel>("none");
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [reactFor, setReactFor] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [forwardFor, setForwardFor] = useState<string | null>(null);
+  const [typingNames, setTypingNames] = useState<string[]>([]);
+  const [galleryKind, setGalleryKind] = useState<"media" | "links" | "files">("media");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const typingTimers = useRef(new Map<string, number>());
+
+  const conversationQuery = useQuery({
+    ...chat.getConversation.queryOptions({ conversationId }),
+    refetchInterval: 5000,
+  });
+  const conversation = conversationQuery.data as ConversationDetail | undefined;
+
+  const messagesQuery = useInfiniteQuery({
+    ...chat.messages.infiniteQueryOptions(
+      { conversationId },
+      { getNextPageParam: (lastPage: { nextCursor?: string | null }) => lastPage.nextCursor ?? undefined },
+    ),
+    refetchInterval: 5000,
+  });
+  const messages = useMemo<(ChatMessage & { senderId: string })[]>(
+    () =>
+      mergeMessages(
+        (messagesQuery.data?.pages ?? []).map(
+          (page: { items: ChatMessage[] }) =>
+            page.items.map((message) => ({ ...message, senderId: message.sender.id })),
+        ),
+      ),
+    [messagesQuery.data],
+  );
+  const groups = useMemo(() => groupMessages(messages), [messages]);
+  const pinned = messages.filter((message) => message.pinnedAt && !message.deleted);
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries();
+  };
+  const mutationOptions = (success?: string) => ({
+    onSuccess: async () => {
+      if (success) toast.success(success);
+      setMenuFor(null);
+      await invalidate();
+    },
+    onError: (error: unknown) => toast.error(tError(error)),
+  });
+  const markRead = useMutation(chat.markRead.mutationOptions({ onError: () => undefined }));
+  const editMessage = useMutation(chat.editMessage.mutationOptions(mutationOptions(t("chat.messageEdited"))));
+  const deleteMessage = useMutation(chat.deleteMessage.mutationOptions(mutationOptions(t("chat.messageDeleted"))));
+  const pinMessage = useMutation(
+    chat.pinMessage.mutationOptions({
+      onSuccess: async (_result: unknown, variables: { pinned: boolean }) => {
+        toast.success(variables.pinned ? t("chat.pinnedToast") : t("chat.unpinnedToast"));
+        setMenuFor(null);
+        await invalidate();
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+  const react = useMutation(chat.react.mutationOptions(mutationOptions()));
+  const forwardMessage = useMutation(chat.forwardMessage.mutationOptions(mutationOptions(t("chat.forwardedToast"))));
+  const vote = useMutation(chat.voteChatPoll.mutationOptions(mutationOptions()));
+  const favorite = useMutation(chat.favoriteMessage.mutationOptions(mutationOptions(t("chat.favoriteAdded"))));
+  const subscribe = useMutation(chat.subscribe.mutationOptions(mutationOptions(t("chat.subscribedToast"))));
+  const unsubscribe = useMutation(chat.unsubscribe.mutationOptions(mutationOptions(t("chat.unsubscribedToast"))));
+
+  const lastMessageId = messages[messages.length - 1]?.id;
+  useEffect(() => {
+    markRead.mutate({ conversationId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, lastMessageId]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [lastMessageId, conversationId]);
+
+  useChatEvents((event) => {
+    if (event.conversationId !== conversationId) return;
+    if (event.type === "typing") {
+      const name = event.name ?? conversation?.participants.find((p) => p.id === event.userId)?.name;
+      if (!name || event.userId === myId) return;
+      setTypingNames((names) => (names.includes(name) ? names : [...names, name]));
+      const existing = typingTimers.current.get(name);
+      if (existing) window.clearTimeout(existing);
+      typingTimers.current.set(
+        name,
+        window.setTimeout(() => setTypingNames((names) => names.filter((n) => n !== name)), 4000),
+      );
+    } else if (["message", "read", "reaction"].includes(event.type)) {
+      void invalidate();
+    }
+  });
+
+  const galleryQuery = useQuery({
+    ...chat.gallery.queryOptions({ conversationId, kind: galleryKind }),
+    enabled: panel === "gallery",
+  });
+  const searchResults = useQuery({
+    ...chat.searchMessages.queryOptions({ query: searchQuery.trim(), conversationId }),
+    enabled: panel === "search" && searchQuery.trim().length >= 2,
+  });
+  const forwardTargets = useQuery({
+    ...chat.listConversations.queryOptions({}),
+    enabled: forwardFor !== null,
+  });
+
+  if (conversationQuery.isPending) {
+    return (
+      <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+        <Skeleton className="h-11 w-48" />
+        <Skeleton className="h-16 w-3/4" />
+        <Skeleton className="ml-auto h-16 w-2/3" />
+      </div>
+    );
+  }
+  if (conversationQuery.isError || !conversation) {
+    return (
+      <div className="px-4 py-10 text-center">
+        <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+        <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={() => void conversationQuery.refetch()}>
+          {t("common.tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+
+  const name = conversationName(conversation, myId);
+  const canPost =
+    conversation.type !== "channel" || conversation.myRole === "owner" || conversation.myRole === "admin";
+  const readers = conversation.participants.filter(
+    (person) =>
+      person.id !== myId &&
+      person.lastReadAt &&
+      messages.some((m) => m.mine && new Date(person.lastReadAt!) >= new Date(m.createdAt)),
+  );
+  const lastMineId = [...messages].reverse().find((m) => m.mine && !m.deleted)?.id;
+  const iconButton =
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      } else {
+        await rootRef.current?.requestFullscreen();
+        setIsFullscreen(true);
+      }
+    } catch {
+      setIsFullscreen((value) => !value);
+    }
+  }
+
+  const dayLabel = (iso: string) => {
+    const info = conversationTimeKind(iso);
+    if (info?.kind === "today") return t("chat.today");
+    if (info?.kind === "yesterday") return t("chat.yesterday");
+    return formatDate(iso, language, { weekday: "long", day: "numeric", month: "long" });
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn("flex min-h-0 flex-col bg-card", isFullscreen && "fixed inset-0 z-40 h-svh")}
+      style={
+        conversation.color && ACCENT_HEX[conversation.color]
+          ? ({ "--primary": ACCENT_HEX[conversation.color] } as React.CSSProperties)
+          : undefined
+      }
+    >
+      <header className="flex items-center gap-1 border-b border-border px-2 py-2">
+        {showBack && (
+          <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "md:hidden")}>
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </Link>
+        )}
+        <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
+        <div className="min-w-0 flex-1 px-1">
+          <h2 className="truncate font-display text-base font-semibold">{name}</h2>
+          <p className="truncate text-xs text-muted-foreground">
+            {conversation.type === "dm"
+              ? conversation.participants.find((p) => p.id !== myId)?.username
+                ? `@${conversation.participants.find((p) => p.id !== myId)?.username}`
+                : ""
+              : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", {
+                  count: conversation.participants.length,
+                })}
+          </p>
+        </div>
+        {conversation.type === "dm" && !compact && (
+          <>
+            <button type="button" aria-label={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
+              <Phone className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
+              <Video className="size-5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+        {!compact && (
+          <>
+            <button type="button" aria-label={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => setPanel(panel === "search" ? "none" : "search")}>
+              <Search className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}>
+              <Images className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={isFullscreen ? t("chat.exitFullscreen") : t("chat.fullscreen")} className={iconButton} onClick={() => void toggleFullscreen()}>
+              {isFullscreen ? <Minimize className="size-5" aria-hidden="true" /> : <Maximize className="size-5" aria-hidden="true" />}
+            </button>
+          </>
+        )}
+        <button type="button" aria-label={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
+          <Settings2 className="size-5" aria-hidden="true" />
+        </button>
+      </header>
+
+      {conversation.announcement && (
+        <p className="border-b border-border bg-accent px-4 py-2 text-sm">
+          <span className="font-semibold">{t("chat.announcement")}:</span> {conversation.announcement}
+        </p>
+      )}
+      {pinned.length > 0 && (
+        <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
+          <Pin className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0 truncate">{pinned[pinned.length - 1]?.content ?? t("chat.previewFile")}</span>
+        </p>
+      )}
+      {conversation.type === "group" && !compact && (
+        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">{t("chat.groupCallNote")}</p>
+      )}
+
+      {panel === "search" && (
+        <div className="border-b border-border px-4 py-3">
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("chat.searchInConversation")}
+            aria-label={t("chat.searchInConversation")}
+            autoFocus
+            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+          />
+          <ul className="mt-2 divide-y divide-border">
+            {((searchResults.data?.items ?? searchResults.data ?? []) as ChatMessage[]).map((message) => (
+              <li key={message.id} className="py-2 text-sm">
+                <span className="font-semibold">{message.sender?.name}</span>{" "}
+                <span className="text-muted-foreground">{formatDateTime(message.createdAt, language)}</span>
+                <span className="block break-words">{message.content}</span>
+              </li>
+            ))}
+          </ul>
+          {searchQuery.trim().length >= 2 && !searchResults.isPending && !(searchResults.data?.items ?? searchResults.data)?.length && (
+            <p className="mt-2 text-sm text-muted-foreground">{t("chat.noResults")}</p>
+          )}
+        </div>
+      )}
+
+      {panel === "gallery" && (
+        <div className="border-b border-border px-4 py-3">
+          <div className="flex gap-1" role="group" aria-label={t("chat.gallery")}>
+            {(
+              [
+                ["media", t("chat.galleryMedia")],
+                ["links", t("chat.galleryLinks")],
+                ["files", t("chat.galleryFiles")],
+              ] as const
+            ).map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={galleryKind === kind}
+                onClick={() => setGalleryKind(kind)}
+                className={cn(
+                  "min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+                  galleryKind === kind ? "border-primary bg-accent" : "border-border text-muted-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {galleryQuery.isPending ? (
+            <p className="mt-3 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
+          ) : !(galleryQuery.data?.items ?? galleryQuery.data)?.length ? (
+            <p className="mt-3 text-sm text-muted-foreground">{t("chat.galleryEmpty")}</p>
+          ) : galleryKind === "media" ? (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {((galleryQuery.data?.items ?? galleryQuery.data) as ChatMessage[]).map((item) =>
+                item.mediaType === "video" ? (
+                  <video key={item.id} src={item.mediaUrl ?? undefined} controls preload="metadata" className="aspect-square w-full rounded-panel object-cover" />
+                ) : (
+                  <a key={item.id} href={item.mediaUrl ?? "#"} target="_blank" rel="noreferrer noopener">
+                    <img src={item.mediaUrl ?? ""} alt={item.mediaName ?? t("chat.previewPhoto")} className="aspect-square w-full rounded-panel object-cover" loading="lazy" />
+                  </a>
+                ),
+              )}
+            </div>
+          ) : (
+            <ul className="mt-2 divide-y divide-border">
+              {((galleryQuery.data?.items ?? galleryQuery.data) as (ChatMessage & { url?: string })[]).map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={item.url ?? item.mediaUrl ?? "#"}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="flex min-h-11 items-center gap-2 py-1 text-sm font-medium break-all underline-offset-4 hover:underline"
+                  >
+                    <Link2 className="size-4 shrink-0" aria-hidden="true" />
+                    {item.mediaName ?? item.url ?? item.mediaUrl ?? item.content}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {panel === "settings" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ConversationSettings conversation={conversation} myId={myId} />
+        </div>
+      ) : (
+        <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4", wallpaperClass(conversation.wallpaper))}>
+          {messagesQuery.hasNextPage && (
+            <div className="mb-3 text-center">
+              <Button type="button" variant="outline" className="min-h-11" disabled={messagesQuery.isFetchingNextPage} onClick={() => void messagesQuery.fetchNextPage()}>
+                {t("chat.loadEarlier")}
+              </Button>
+            </div>
+          )}
+          {messagesQuery.isPending ? (
+            <p className="text-sm text-muted-foreground" role="status">{t("chat.loading")}</p>
+          ) : messages.length === 0 ? (
+            <p className="mx-auto max-w-sm py-10 text-center text-sm leading-6 text-muted-foreground">{t("chat.emptyThread")}</p>
+          ) : (
+            groups.map((group, groupIndex) => {
+              const first = group.messages[0]!;
+              const showDay = groupIndex === 0 || groups[groupIndex - 1]?.dayKey !== group.dayKey;
+              return (
+                <div key={`${group.dayKey}-${first.id}`}>
+                  {showDay && (
+                    <p className="my-4 text-center">
+                      <span className="rounded-control bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+                        {dayLabel(first.createdAt)}
+                      </span>
+                    </p>
+                  )}
+                  {group.messages.map((message, index) => {
+                    const mine = message.mine;
+                    const options = normalizePollOptions(message.poll);
+                    const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
+                    const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
+                    return (
+                      <div key={message.id} className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
+                        {!mine && conversation.type !== "dm" && (
+                          <span className="w-9 shrink-0">
+                            {index === group.messages.length - 1 && (
+                              <UserAvatar name={message.sender.name} image={message.sender.image} size="sm" />
+                            )}
+                          </span>
+                        )}
+                        <div className={cn("min-w-0 max-w-[85%] sm:max-w-[75%]", mine && "flex flex-col items-end")}>
+                          {!mine && conversation.type !== "dm" && index === 0 && (
+                            <p className="mb-0.5 px-1 text-xs font-semibold text-primary">{message.sender.name}</p>
+                          )}
+                          <div
+                            className={cn(
+                              "relative rounded-panel px-3 py-2 text-sm leading-6 break-words",
+                              message.deleted
+                                ? "border border-dashed border-border text-muted-foreground italic"
+                                : stickerText && !message.mediaUrl
+                                  ? "bg-transparent px-1 text-5xl leading-tight"
+                                  : mine
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-muted text-foreground",
+                            )}
+                          >
+                            {message.forwarded && !message.deleted && (
+                              <p className="text-xs font-medium opacity-75">{t("chat.forwarded")}</p>
+                            )}
+                            {message.replyTo && !message.deleted && (
+                              <p className="mb-1 rounded-control bg-background/50 px-2 py-1 text-xs text-foreground">
+                                {message.replyTo.content ?? t("chat.previewFile")}
+                              </p>
+                            )}
+                            {message.deleted ? (
+                              t("chat.deletedMessage")
+                            ) : (
+                              <>
+                                <MessageMedia message={message} />
+                                {message.poll ? (
+                                  <div className="min-w-56">
+                                    <p className="font-semibold">{message.poll.question}</p>
+                                    <div className="mt-2 space-y-1.5">
+                                      {options.map((option, optionIndex) => (
+                                        <button
+                                          key={optionIndex}
+                                          type="button"
+                                          aria-pressed={message.myVote === optionIndex}
+                                          onClick={() => vote.mutate({ messageId: message.id, optionIndex })}
+                                          className="relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-control border border-current/30 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                                        >
+                                          <span
+                                            aria-hidden="true"
+                                            className="absolute inset-y-0 left-0 bg-current opacity-15"
+                                            style={{ width: `${pollPercent(option.votes, totalVotes)}%` }}
+                                          />
+                                          <span className="relative flex justify-between gap-3">
+                                            <span>{option.text}</span>
+                                            <span className="tabular-nums">{pollPercent(option.votes, totalVotes)}%</span>
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                    <p className="mt-1 text-xs opacity-75">{t("chat.votes", { count: totalVotes })}</p>
+                                  </div>
+                                ) : stickerText ? (
+                                  <span>{stickerText}</span>
+                                ) : message.content ? (
+                                  <p className="whitespace-pre-wrap">
+                                    <MessageText text={message.content} />
+                                  </p>
+                                ) : null}
+                              </>
+                            )}
+                            {!message.deleted && (
+                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] opacity-75", mine && "justify-end")}>
+                                <time dateTime={message.createdAt} title={formatDateTime(message.createdAt, language)}>
+                                  {formatClockTime(message.createdAt, language)}
+                                </time>
+                                {message.editedAt && <span>{t("common.edited")}</span>}
+                                {message.pinnedAt && <Pin className="size-3" aria-label={t("common.pinned")} />}
+                                {message.scheduledAt && <span>{t("chat.scheduledFor", { date: formatDateTime(message.scheduledAt, language) })}</span>}
+                                {message.expiresAt && <span>{t("chat.expiresAt", { date: formatDateTime(message.expiresAt, language) })}</span>}
+                                {conversation.type === "channel" && typeof message.viewCount === "number" && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Eye className="size-3" aria-hidden="true" />
+                                    {t("chat.views", { count: message.viewCount })}
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                          </div>
+
+                          {message.reactions?.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {message.reactions.map((reaction) => (
+                                <button
+                                  key={reaction.emoji}
+                                  type="button"
+                                  aria-pressed={reaction.mine}
+                                  onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
+                                  className={cn(
+                                    "flex min-h-8 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring",
+                                    reaction.mine ? "border-primary bg-accent font-semibold" : "border-border bg-card",
+                                  )}
+                                >
+                                  {reaction.emoji} <span className="tabular-nums">{reaction.count}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {mine && message.id === lastMineId && readers.length > 0 && (
+                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
+                              <CheckCheck className="size-3.5 text-primary" aria-hidden="true" />
+                              {conversation.type === "dm"
+                                ? t("chat.seen")
+                                : t("chat.seenBy", { names: readers.map((r) => r.nickname || r.name).join(", ") })}
+                            </p>
+                          )}
+
+                          {!message.deleted && (
+                            <div className="relative mt-0.5 flex gap-0.5">
+                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                                {t("chat.react")}
+                              </button>
+                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                                {t("chat.reply")}
+                              </button>
+                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                                {t("chat.moreOptions")}
+                              </button>
+                              {reactFor === message.id && (
+                                <div className="absolute bottom-full left-0 z-10">
+                                  <ReactionPicker
+                                    onPick={(emoji) => {
+                                      setReactFor(null);
+                                      react.mutate({ messageId: message.id, emoji });
+                                    }}
+                                  />
+                                </div>
+                              )}
+                              {menuFor === message.id && (
+                                <div className={cn("absolute bottom-full z-10 w-52 rounded-panel border border-border bg-card p-1 shadow-lg", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
+                                  {[
+                                    [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
+                                    [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
+                                    [message.pinnedAt ? t("chat.unpinMessage") : t("chat.pinMessage"), () => pinMessage.mutate({ messageId: message.id, pinned: !message.pinnedAt })],
+                                    ...(mine && message.content
+                                      ? [[t("chat.editMessage"), () => { setEditing({ id: message.id, content: message.content ?? "" }); setMenuFor(null); }] as const]
+                                      : []),
+                                    ...(mine
+                                      ? [[t("chat.deleteMessage"), () => { setConfirmDelete(message.id); setMenuFor(null); }] as const]
+                                      : []),
+                                  ].map(([label, action]) => (
+                                    <button
+                                      key={label as string}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={action as () => void}
+                                      className="flex min-h-11 w-full cursor-pointer items-center rounded-control px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                    >
+                                      {label as string}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {editing?.id === message.id && (
+                            <div className="mt-1 w-64 max-w-full">
+                              <textarea
+                                value={editing.content}
+                                onChange={(e) => setEditing({ id: message.id, content: e.target.value })}
+                                aria-label={t("chat.editMessage")}
+                                rows={3}
+                                autoFocus
+                                className="w-full rounded-control border border-control-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                              />
+                              <div className="mt-1 flex gap-2">
+                                <Button type="button" className="min-h-11" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
+                                  {t("common.save")}
+                                </Button>
+                                <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing(null)}>
+                                  {t("common.cancel")}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          {confirmDelete === message.id && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-panel border border-destructive/40 bg-card p-3">
+                              <p className="w-full text-sm font-medium">{t("chat.deleteConfirm")}</p>
+                              <Button type="button" variant="destructive" className="min-h-11" onClick={() => { deleteMessage.mutate({ messageId: message.id }); setConfirmDelete(null); }}>
+                                {t("common.delete")}
+                              </Button>
+                              <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirmDelete(null)}>
+                                {t("common.cancel")}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })
+          )}
+          {typingNames.length > 0 && (
+            <p className="mt-3 px-1 text-sm text-muted-foreground" role="status">
+              {typingNames.length === 1 ? t("chat.typing", { name: typingNames[0]! }) : t("chat.typingMany")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {conversation.type === "channel" && !canPost && (
+        <div className="border-t border-border px-4 py-3 text-center">
+          {conversation.myRole ? (
+            <Button type="button" variant="outline" className="min-h-11" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId })}>
+              {t("chat.unsubscribe")}
+            </Button>
+          ) : (
+            <Button type="button" className="min-h-11" disabled={subscribe.isPending} onClick={() => subscribe.mutate({ conversationId })}>
+              {t("chat.subscribe")}
+            </Button>
+          )}
+        </div>
+      )}
+      <ChatComposer
+        conversationId={conversationId}
+        replyTo={replyTo}
+        onClearReply={() => setReplyTo(null)}
+        disabled={!canPost}
+        compact={compact}
+      />
+
+      {forwardFor && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("chat.forwardTo")}
+            className="max-h-[80svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-4 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-semibold">{t("chat.forwardTo")}</h3>
+              <button type="button" aria-label={t("common.close")} className={iconButton} onClick={() => setForwardFor(null)}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="mt-2 divide-y divide-border">
+              {((forwardTargets.data?.items ?? []) as ConversationDetail[]).map((target) => (
+                <li key={target.id}>
+                  <button
+                    type="button"
+                    disabled={forwardMessage.isPending}
+                    onClick={() => {
+                      forwardMessage.mutate({ messageId: forwardFor, conversationId: target.id });
+                      setForwardFor(null);
+                    }}
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <UserAvatar name={conversationName(target, myId) || "?"} image={conversationImage(target, myId)} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{conversationName(target, myId)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

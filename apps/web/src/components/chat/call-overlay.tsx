@@ -1,0 +1,416 @@
+import { Button } from "@blabber/ui/components/button";
+import { Mic, MicOff, MonitorUp, Phone, PhoneOff, PictureInPicture2, Video, VideoOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { UserAvatar } from "@/components/user-avatar";
+import { formatDuration } from "@/lib/chat-ui";
+import { useI18n } from "@/lib/i18n";
+
+import { chatClient, START_CALL_EVENT, useChatEvents, type ChatEvent } from "./chat-api";
+
+type CallState = {
+  phase: "outgoing" | "incoming" | "connecting" | "active";
+  callId: string | null;
+  conversationId: string | null;
+  kind: "audio" | "video";
+  name: string;
+};
+
+type Signal = { id: string; type: string; payload: unknown; senderId?: string };
+
+function parsePayload(payload: unknown): Record<string, unknown> {
+  if (typeof payload === "string") {
+    try {
+      return JSON.parse(payload) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  return (payload ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * 1:1 WebRTC calls. Signaling goes through trpc.chat.signal /
+ * pollSignals, with SSE "call-signal" / "incoming-call" events as the
+ * fast path. Mounted once by the app shell.
+ */
+export function CallHost({ myId }: { myId?: string }) {
+  const { t } = useI18n();
+  const [call, setCall] = useState<CallState | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const callRef = useRef<CallState | null>(null);
+  const seenSignals = useRef(new Set<string>());
+  const pendingIce = useRef<RTCIceCandidateInit[]>([]);
+  const lastSignalId = useRef<string | undefined>(undefined);
+  callRef.current = call;
+
+  const cleanup = useCallback(() => {
+    pcRef.current?.close();
+    pcRef.current = null;
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+    screenStreamRef.current = null;
+    seenSignals.current.clear();
+    pendingIce.current = [];
+    lastSignalId.current = undefined;
+    setMuted(false);
+    setCameraOff(false);
+    setSharing(false);
+    setSeconds(0);
+    setCall(null);
+  }, []);
+
+  const sendSignal = useCallback(async (type: string, payload: unknown) => {
+    const callId = callRef.current?.callId;
+    if (!callId) return;
+    try {
+      await chatClient.signal.mutate({ callId, type, payload });
+    } catch {
+      // A lost ICE candidate is recoverable; offer/answer failures
+      // surface as a stuck "connecting" state the user can hang up.
+    }
+  }, []);
+
+  const handleSignal = useCallback(
+    async (signal: Signal) => {
+      const current = callRef.current;
+      if (!current || seenSignals.current.has(signal.id)) return;
+      if (myId && signal.senderId === myId) {
+        seenSignals.current.add(signal.id);
+        lastSignalId.current = signal.id;
+        return;
+      }
+      seenSignals.current.add(signal.id);
+      lastSignalId.current = signal.id;
+      const payload = parsePayload(signal.payload);
+      const pc = pcRef.current;
+      try {
+        if (signal.type === "hangup" || signal.type === "reject") {
+          toast.info(t("chat.callEnded"));
+          cleanup();
+        } else if (signal.type === "offer" && pc && current.phase !== "outgoing") {
+          await pc.setRemoteDescription({ type: "offer", sdp: String(payload.sdp ?? "") });
+          for (const candidate of pendingIce.current) await pc.addIceCandidate(candidate);
+          pendingIce.current = [];
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await sendSignal("answer", { sdp: answer.sdp });
+          setCall((c) => (c ? { ...c, phase: "connecting" } : c));
+        } else if (signal.type === "answer" && pc && current.phase === "outgoing") {
+          await pc.setRemoteDescription({ type: "answer", sdp: String(payload.sdp ?? "") });
+          for (const candidate of pendingIce.current) await pc.addIceCandidate(candidate);
+          pendingIce.current = [];
+          setCall((c) => (c ? { ...c, phase: "connecting" } : c));
+        } else if (signal.type === "ice") {
+          const candidate = payload as RTCIceCandidateInit;
+          if (pc?.remoteDescription) await pc.addIceCandidate(candidate);
+          else pendingIce.current.push(candidate);
+        }
+      } catch {
+        toast.error(t("chat.callFailed"));
+        cleanup();
+      }
+    },
+    [cleanup, myId, sendSignal, t],
+  );
+
+  const setupPeer = useCallback(
+    async (kind: "audio" | "video") => {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: kind === "video",
+      });
+      localStreamRef.current = stream;
+      let iceServers: RTCIceServer[] = [];
+      try {
+        const result = await chatClient.iceServers.query();
+        iceServers = (result?.iceServers ?? []) as RTCIceServer[];
+      } catch {
+        iceServers = [];
+      }
+      const pc = new RTCPeerConnection({ iceServers });
+      pcRef.current = pc;
+      for (const track of stream.getTracks()) pc.addTrack(track, stream);
+      pc.ontrack = (event) => {
+        const [remote] = event.streams;
+        if (remoteVideoRef.current && remote) remoteVideoRef.current.srcObject = remote;
+      };
+      pc.onicecandidate = (event) => {
+        if (event.candidate) void sendSignal("ice", event.candidate.toJSON());
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          setCall((c) => (c ? { ...c, phase: "active" } : c));
+        } else if (pc.connectionState === "failed") {
+          toast.error(t("chat.callFailed"));
+          cleanup();
+        }
+      };
+      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      return pc;
+    },
+    [cleanup, sendSignal, t],
+  );
+
+  const startOutgoing = useCallback(
+    async (conversationId: string, kind: "audio" | "video", name: string) => {
+      if (callRef.current) return;
+      setCall({ phase: "outgoing", callId: null, conversationId, kind, name });
+      try {
+        const pc = await setupPeer(kind);
+        const { callId } = await chatClient.startCall.mutate({ conversationId, kind });
+        callRef.current = { phase: "outgoing", callId, conversationId, kind, name };
+        setCall(callRef.current);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignal("offer", { sdp: offer.sdp });
+      } catch {
+        toast.error(t("chat.cameraDenied"));
+        cleanup();
+      }
+    },
+    [cleanup, sendSignal, setupPeer, t],
+  );
+
+  useEffect(() => {
+    function onStart(event: Event) {
+      const detail = (event as CustomEvent).detail as {
+        conversationId: string;
+        kind: "audio" | "video";
+        name: string;
+      };
+      void startOutgoing(detail.conversationId, detail.kind, detail.name);
+    }
+    window.addEventListener(START_CALL_EVENT, onStart);
+    return () => window.removeEventListener(START_CALL_EVENT, onStart);
+  }, [startOutgoing]);
+
+  useChatEvents((event: ChatEvent) => {
+    if (event.type === "incoming-call" && !callRef.current && event.callId) {
+      const incoming: CallState = {
+        phase: "incoming",
+        callId: event.callId,
+        conversationId: event.conversationId ?? null,
+        kind: event.payload?.kind === "video" || event.kind === "video" ? "video" : "audio",
+        name: event.callerName ?? event.from?.name ?? event.name ?? "",
+      };
+      setCall(incoming);
+      // The event carries no display name; resolve it from the DM.
+      if (!incoming.name && incoming.conversationId) {
+        void chatClient.getConversation
+          .query({ conversationId: incoming.conversationId })
+          .then((conversation: { name?: string | null }) => {
+            if (conversation.name) {
+              setCall((current) =>
+                current?.callId === incoming.callId ? { ...current, name: conversation.name! } : current,
+              );
+            }
+          })
+          .catch(() => undefined);
+      }
+    } else if (event.type === "call-signal" && event.callId === callRef.current?.callId) {
+      void handleSignal({
+        id: String(event.payload?.signalId ?? `${event.payload?.signalType}-${Date.now()}`),
+        type: String(event.payload?.signalType ?? ""),
+        payload: event.payload?.data,
+        senderId: event.userId,
+      });
+    }
+  });
+
+  // Poll signals while a call exists: covers missed SSE frames and
+  // delivers the offer to the callee after accepting.
+  useEffect(() => {
+    if (!call?.callId || call.phase === "incoming") return;
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await chatClient.pollSignals.query({
+          callId: call.callId,
+          sinceId: lastSignalId.current,
+        });
+        const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
+        for (const signal of items) {
+          await handleSignal({ ...signal, senderId: signal.fromUserId });
+        }
+      } catch {
+        // Keep polling; SSE may still deliver.
+      }
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [call?.callId, call?.phase, handleSignal]);
+
+  useEffect(() => {
+    if (call?.phase !== "active") return;
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [call?.phase]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+    }
+  }, [call?.phase]);
+
+  if (!call) return null;
+
+  async function accept() {
+    if (!call) return;
+    try {
+      await setupPeer(call.kind);
+      setCall({ ...call, phase: "connecting" });
+      callRef.current = { ...call, phase: "connecting" };
+      // The offer arrives via pollSignals/SSE and is answered there.
+      const result = await chatClient.pollSignals.query({ callId: call.callId });
+      const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
+      for (const signal of items) {
+        await handleSignal({ ...signal, senderId: signal.fromUserId });
+      }
+    } catch {
+      toast.error(t("chat.cameraDenied"));
+      cleanup();
+    }
+  }
+
+  async function hangup() {
+    await sendSignal(call?.phase === "incoming" ? "reject" : "hangup", {});
+    cleanup();
+  }
+
+  function toggleMute() {
+    const track = localStreamRef.current?.getAudioTracks()[0];
+    if (track) track.enabled = muted;
+    setMuted((value) => !value);
+  }
+
+  function toggleCamera() {
+    const track = localStreamRef.current?.getVideoTracks()[0];
+    if (track) track.enabled = cameraOff;
+    setCameraOff((value) => !value);
+  }
+
+  async function toggleShare() {
+    const pc = pcRef.current;
+    if (!pc) return;
+    const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+    try {
+      if (sharing) {
+        screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+        screenStreamRef.current = null;
+        const camera = localStreamRef.current?.getVideoTracks()[0] ?? null;
+        if (sender) await sender.replaceTrack(camera);
+        if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
+        setSharing(false);
+      } else {
+        const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        screenStreamRef.current = screen;
+        const [track] = screen.getVideoTracks();
+        if (sender && track) {
+          await sender.replaceTrack(track);
+        } else if (track) {
+          pc.addTrack(track, screen);
+        }
+        if (localVideoRef.current) localVideoRef.current.srcObject = screen;
+        track?.addEventListener("ended", () => {
+          if (sharing) void toggleShare();
+        });
+        setSharing(true);
+      }
+    } catch {
+      toast.error(t("chat.callFailed"));
+    }
+  }
+
+  async function togglePip() {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await remoteVideoRef.current?.requestPictureInPicture();
+    } catch {
+      toast.error(t("chat.callFailed"));
+    }
+  }
+
+  const statusText =
+    call.phase === "incoming"
+      ? t("chat.incomingFrom", { name: call.name })
+      : call.phase === "outgoing"
+        ? t("chat.calling", { name: call.name })
+        : call.phase === "connecting"
+          ? t("chat.callConnecting")
+          : `${t("chat.callInProgress")} · ${formatDuration(seconds)}`;
+
+  const controlButton =
+    "flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
+      <div className="w-full max-w-lg rounded-panel border border-border bg-card p-5 shadow-lg">
+        <div className="relative overflow-hidden rounded-panel bg-muted">
+          <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
+          {call.kind === "audio" && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <UserAvatar name={call.name || "?"} size="lg" />
+            </div>
+          )}
+          {call.kind === "video" && (
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute right-3 bottom-3 aspect-video w-28 rounded-control border border-border object-cover"
+              aria-label={t("common.you")}
+            />
+          )}
+        </div>
+        <h2 className="mt-4 text-center font-display text-xl font-semibold">{call.name}</h2>
+        <p className="mt-1 text-center text-sm text-muted-foreground" role="status">
+          {statusText}
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          {call.phase === "incoming" ? (
+            <>
+              <Button type="button" className="min-h-12 rounded-full px-5" onClick={() => void accept()}>
+                <Phone className="size-5" aria-hidden="true" /> {t("chat.acceptCall")}
+              </Button>
+              <Button type="button" variant="destructive" className="min-h-12 rounded-full px-5" aria-label={t("chat.rejectCall")} onClick={() => void hangup()}>
+                <PhoneOff className="size-5" aria-hidden="true" /> {t("chat.rejectCall")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <button type="button" aria-label={muted ? t("chat.unmuteMic") : t("chat.muteMic")} aria-pressed={muted} className={controlButton} onClick={toggleMute}>
+                {muted ? <MicOff className="size-5" aria-hidden="true" /> : <Mic className="size-5" aria-hidden="true" />}
+              </button>
+              {call.kind === "video" && (
+                <>
+                  <button type="button" aria-label={cameraOff ? t("chat.cameraOn") : t("chat.cameraOff")} aria-pressed={cameraOff} className={controlButton} onClick={toggleCamera}>
+                    {cameraOff ? <VideoOff className="size-5" aria-hidden="true" /> : <Video className="size-5" aria-hidden="true" />}
+                  </button>
+                  <button type="button" aria-label={sharing ? t("chat.stopSharing") : t("chat.shareScreen")} aria-pressed={sharing} className={controlButton} onClick={() => void toggleShare()}>
+                    <MonitorUp className="size-5" aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={t("chat.pip")} className={controlButton} onClick={() => void togglePip()}>
+                    <PictureInPicture2 className="size-5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+              <Button type="button" variant="destructive" className="min-h-12 rounded-full px-5" aria-label={t("chat.hangup")} onClick={() => void hangup()}>
+                <PhoneOff className="size-5" aria-hidden="true" /> {t("chat.hangup")}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

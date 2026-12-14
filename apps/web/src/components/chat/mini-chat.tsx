@@ -1,0 +1,72 @@
+import { Link } from "@tanstack/react-router";
+import { Expand, Minus, X } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { useI18n } from "@/lib/i18n";
+
+import { MINI_CHAT_EVENT } from "./chat-api";
+import { MessageThread } from "./message-thread";
+
+/**
+ * Floating mini chat window (desktop). Opened from the conversation
+ * list via the MINI_CHAT_EVENT window event; mounted by the shell.
+ */
+export function MiniChatHost({ myId }: { myId?: string }) {
+  const { t } = useI18n();
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    function onOpen(event: Event) {
+      const detail = (event as CustomEvent).detail as { conversationId: string };
+      setConversationId(detail.conversationId);
+      setCollapsed(false);
+    }
+    window.addEventListener(MINI_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(MINI_CHAT_EVENT, onOpen);
+  }, []);
+
+  if (!conversationId) return null;
+
+  const iconButton =
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+
+  return (
+    <div className="fixed right-4 bottom-4 z-40 hidden w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-panel border border-border bg-card shadow-xl md:flex">
+      <div className="flex items-center justify-end gap-0.5 border-b border-border px-1">
+        <Link
+          to="/messages/$conversationId"
+          params={{ conversationId }}
+          aria-label={t("chat.openFull")}
+          title={t("chat.openFull")}
+          className={iconButton}
+          onClick={() => setConversationId(null)}
+        >
+          <Expand className="size-4" aria-hidden="true" />
+        </Link>
+        <button
+          type="button"
+          aria-label={t("chat.miniChat")}
+          aria-expanded={!collapsed}
+          className={iconButton}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          <Minus className="size-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label={t("common.close")}
+          className={iconButton}
+          onClick={() => setConversationId(null)}
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      {!collapsed && (
+        <div className="flex h-[32rem] max-h-[70svh] flex-col">
+          <MessageThread conversationId={conversationId} myId={myId} compact />
+        </div>
+      )}
+    </div>
+  );
+}

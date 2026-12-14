@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, MessageCircle, Pencil, Pin, Quote, Repeat2, Share2, Trash2 } from "lucide-react";
+import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, MessageCircle, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +13,7 @@ import { trpc } from "@/utils/trpc";
 
 import { postEmbedUrl, postShareUrl } from "@/lib/share";
 
+import { CoAuthorsDialog } from "./extras/co-authors";
 import { RichText } from "./rich-text";
 import { EditHistoryDialog, LikersDialog, PollView, PostMedia, QuotedPost, ReportDialog, downloadPostCard } from "./post-extras";
 import { PostComposer } from "./post-composer";
@@ -77,6 +78,7 @@ export function PostCard({
   const [likersOpen, setLikersOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [read, setRead] = useState(() => isPostRead(post.id));
@@ -345,6 +347,9 @@ export function PostCard({
           <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground" aria-label={t("count.views", { count: post.viewCount ?? 0 })}><Eye className="size-4" aria-hidden="true" /><span className="tabular-nums">{post.viewCount ?? 0}</span></span>
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.whoLiked")} onClick={() => setLikersOpen(true)}>{t("post.likers")}</Button>
           {post.editedAt && <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.editHistory")} onClick={() => setHistoryOpen(true)}><History className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("post.history")}</span></Button>}
+          <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("extras.coAuthorsTitle")} onClick={() => setCoAuthorsOpen(true)}>
+            <Users className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("extras.coAuthorsTitle")}</span>
+          </Button>
           <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 text-muted-foreground" aria-label={t("post.downloadCard")} onClick={() => downloadPostCard(post)}><Download className="size-4" aria-hidden="true" /></Button>
           {!isOwnPost && <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 text-muted-foreground" aria-label={t("post.hideFromFeed")} disabled={hideMutation.isPending} onClick={() => hideMutation.mutate({ id: post.id })}><EyeOff className="size-4" aria-hidden="true" /></Button>}
           {!isOwnPost && <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 text-muted-foreground" aria-label={t("post.reportPost")} onClick={() => setReportOpen(true)}><Flag className="size-4" aria-hidden="true" /></Button>}
@@ -431,6 +436,7 @@ export function PostCard({
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
       <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
       <ReportDialog post={post} open={reportOpen} onClose={() => setReportOpen(false)} />
+      <CoAuthorsDialog postId={post.id} isOwnPost={isOwnPost} open={coAuthorsOpen} onClose={() => setCoAuthorsOpen(false)} />
       <ShareDialog
         open={shareOpen}
         onClose={() => setShareOpen(false)}

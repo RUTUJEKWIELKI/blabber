@@ -14,6 +14,7 @@ import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { registerPlatformRoutes } from "./platform";
+import { registerRealtimeRoutes } from "./realtime";
 import { auth, db } from "./services";
 
 const baseCorsConfig = {
@@ -88,6 +89,9 @@ registerPlatformRoutes(fastify as never, {
   webOrigin: ENV.CORS_ORIGIN,
   serverOrigin: ENV.BETTER_AUTH_URL,
 });
+
+// Chat realtime stream (SSE, session-cookie auth).
+registerRealtimeRoutes(fastify);
 
 fastify.get("/", async () => {
   return "OK";

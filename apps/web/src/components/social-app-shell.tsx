@@ -2,10 +2,14 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Bookmark, Compass, FileText, Hash, Home, Search, UserRound, X } from "lucide-react";
+import { Bell, Bookmark, Compass, FileText, Hash, Home, MessageCircle, Search, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
+import { CallHost } from "@/components/chat/call-overlay";
+import { chat, useChatEvents } from "@/components/chat/chat-api";
+import { MiniChatHost } from "@/components/chat/mini-chat";
+import { authClient } from "@/lib/auth-client";
 import { FollowButton } from "@/components/follow-button";
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
@@ -14,13 +18,14 @@ import type { PersonSummary } from "@/lib/person";
 import { playNotificationSound } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
-export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status";
+export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages";
 
 const destinations = [
   { page: "home", to: "/home", label: "nav.homeShort", icon: Home },
   { page: "explore", to: "/explore", label: "nav.explore", icon: Compass },
   { page: "search", to: "/search", label: "nav.search", icon: Search },
   { page: "notifications", to: "/notifications", label: "nav.notifications", icon: Bell },
+  { page: "messages", to: "/messages", label: "nav.messages", icon: MessageCircle },
   { page: "bookmarks", to: "/bookmarks", label: "nav.bookmarks", icon: Bookmark },
   { page: "drafts", to: "/drafts", label: "nav.drafts", icon: FileText },
   { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound },
@@ -139,6 +144,26 @@ export default function SocialAppShell({
     refetchInterval: 60_000,
   });
   const unreadCount = unreadQuery.data?.count ?? 0;
+  const chatUnreadQuery = useQuery({
+    ...chat.unreadCount.queryOptions(),
+    refetchInterval: 15_000,
+  });
+  const chatUnreadCount = chatUnreadQuery.data?.count ?? 0;
+  const [myId, setMyId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    void authClient.getSession().then((session) => {
+      if (!cancelled) setMyId(session.data?.user.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useChatEvents((event) => {
+    if (event.type === "message" || event.type === "read") {
+      void chatUnreadQuery.refetch();
+    }
+  });
   const { t, language: lang } = useI18n();
   const previousUnread = useRef<number | null>(null);
   const pendingG = useRef(false);
@@ -170,7 +195,7 @@ export default function SocialAppShell({
       } else if (pendingG.current) {
         pendingG.current = false;
         const key = event.key.toLowerCase();
-        const target = key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : null;
+        const target = key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : null;
         if (target) { event.preventDefault(); void navigate({ to: target }); }
       } else if (event.key.toLowerCase() === "g") {
         pendingG.current = true;
@@ -201,16 +226,17 @@ export default function SocialAppShell({
         >
           <BrandWordmark />
         </Link>
-        <nav aria-label={t("nav.primary")} className="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:gap-1">
+        <nav aria-label={t("nav.primary")} className="grid grid-cols-8 gap-0.5 md:flex md:flex-col md:gap-1">
           {destinations.map(({ page, to, label: labelKey, icon: Icon }) => { const label = t(labelKey as MessageKey);
             const active = activePage === page;
-            const showBadge = page === "notifications" && unreadCount > 0;
+            const badgeCount = page === "notifications" ? unreadCount : page === "messages" ? chatUnreadCount : 0;
+            const showBadge = badgeCount > 0;
             return (
               <Link
                 key={page}
                 to={to}
                 aria-current={active ? "page" : undefined}
-                aria-label={showBadge ? `${label}, ${t("count.unread", { count: unreadCount })}` : label}
+                aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
                   "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control px-2 text-[0.6875rem] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted md:flex-row md:justify-center md:gap-3 md:px-3 md:text-sm lg:justify-start",
                   active
@@ -225,7 +251,7 @@ export default function SocialAppShell({
                       aria-hidden="true"
                       className="absolute -top-2 -right-3 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold tabular-nums text-primary-foreground"
                     >
-                      {unreadCount > 99 ? "99+" : unreadCount}
+                      {badgeCount > 99 ? "99+" : badgeCount}
                     </span>
                   )}
                 </span>
@@ -317,6 +343,8 @@ export default function SocialAppShell({
         </div>
       )}
     </div>
+    <MiniChatHost myId={myId} />
+    <CallHost myId={myId} />
     </>
   );
 }

@@ -4,6 +4,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { NotesBar } from "@/components/extras/notes-bar";
+import { StoriesBar } from "@/components/extras/stories-bar";
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
@@ -53,6 +55,9 @@ function HomePage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {t("home.subtitle")}
         </p>
+
+        <StoriesBar currentUser={user} />
+        <NotesBar currentUser={user} />
 
         <PostComposer currentUser={user} className="mt-6" />
 

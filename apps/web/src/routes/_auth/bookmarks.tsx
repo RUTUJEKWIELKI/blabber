@@ -1,9 +1,12 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { FolderPlus, Trash2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, FolderPlus, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
+import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
+import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
@@ -12,21 +15,64 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/bookmarks")({
   component: BookmarksPage,
+  validateSearch: z.object({ collection: z.string().max(200).optional() }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.bookmarks") }] }),
 });
+
+function SharedCollection({ token, currentUserId }: { token: string; currentUserId: string }) {
+  const { t } = useI18n();
+  const query = useQuery(trpc.extras.getSharedCollection.queryOptions({ token }));
+  return (
+    <div className="mt-6">
+      <Link to="/bookmarks" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+        <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.bookmarkSharedBack")}
+      </Link>
+      {query.isPending ? <LoadingLine />
+      : query.isError ? <div className="mt-3"><EmptyBox>{t("extras.bookmarkSharedMissing")}</EmptyBox></div>
+      : (
+        <>
+          <h2 className="mt-2 font-display text-2xl font-semibold">{t("extras.bookmarkSharedTitle", { name: query.data.name })}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("extras.bookmarkSharedBy", { name: query.data.owner.name })}</p>
+          <div className="mt-4">
+            {!query.data.posts.length ? <EmptyBox>{t("extras.bookmarkSharedEmpty")}</EmptyBox>
+            : <div className="overflow-hidden rounded-panel border border-border bg-card"><div className="divide-y divide-border">
+              {(query.data.posts as unknown as FeedPost[]).map((post) => <PostCard key={post.id} post={post} currentUserId={currentUserId} />)}
+            </div></div>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 function BookmarksPage() {
   const { t, tError, formatNumber } = useI18n();
   const { session } = Route.useRouteContext();
+  const { collection: sharedToken } = Route.useSearch();
   const user = session.data!.user;
   const queryClient = useQueryClient();
+  const copyLink = useCopyLink();
   const [collectionId, setCollectionId] = useState<string | undefined>(undefined);
   const [name, setName] = useState("");
   const [notePostId, setNotePostId] = useState("");
   const [note, setNote] = useState("");
+  const [tagPostId, setTagPostId] = useState("");
+  const [tags, setTags] = useState("");
   const collections = useQuery(trpc.safety.collections.queryOptions());
   const create = useMutation(trpc.safety.createCollection.mutationOptions({ onSuccess: async () => { setName(""); toast.success(t("bookmarks.collectionCreated")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   const remove = useMutation(trpc.safety.deleteCollection.mutationOptions({ onSuccess: async () => { setCollectionId(undefined); toast.success(t("bookmarks.collectionDeleted")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   const setMeta = useMutation(trpc.safety.setBookmarkMeta.mutationOptions({ onSuccess: async () => { toast.success(t("bookmarks.updated")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
+  const tagBookmark = useMutation(trpc.extras.tagBookmark.mutationOptions({ onSuccess: async () => { toast.success(t("extras.bookmarkTagsSaved")); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
+  const shareCollection = useMutation(trpc.extras.shareCollection.mutationOptions({ onSuccess: async (r) => { await copyLink(`${window.location.origin}/bookmarks?collection=${r.token}`); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
+  if (sharedToken) {
+    return (
+      <SocialAppShell activePage="bookmarks">
+        <section className="py-6 sm:py-8">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("bookmarks.title")}</h1>
+          <SharedCollection token={sharedToken} currentUserId={user.id} />
+        </section>
+      </SocialAppShell>
+    );
+  }
   return (
     <SocialAppShell activePage="bookmarks">
       <section className="py-6 sm:py-8">
@@ -37,6 +83,7 @@ function BookmarksPage() {
           {((collections.data ?? []) as any[]).map((collection) => (
             <span key={collection.id} className="inline-flex items-center">
               <button type="button" aria-pressed={collectionId === collection.id} onClick={() => setCollectionId(collection.id)} className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${collectionId === collection.id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>{collection.name} ({formatNumber(collection.count)})</button>
+              <button type="button" aria-label={t("extras.bookmarkShareCollection")} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-foreground" disabled={shareCollection.isPending} onClick={() => shareCollection.mutate({ collectionId: collection.id })}><Share2 className="mx-auto size-4" aria-hidden="true" /></button>
               <button type="button" aria-label={t("bookmarks.deleteCollection", { name: collection.name })} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-destructive" disabled={remove.isPending} onClick={() => remove.mutate({ id: collection.id })}><Trash2 className="mx-auto size-4" aria-hidden="true" /></button>
             </span>
           ))}
@@ -49,6 +96,11 @@ function BookmarksPage() {
           <label className="text-sm">{t("bookmarks.postId")}<input value={notePostId} onChange={(e) => setNotePostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
           <label className="text-sm">{t("bookmarks.note")}<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={t("bookmarks.notePlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
           <Button type="submit" className="min-h-11 self-end" disabled={!notePostId.trim() || setMeta.isPending}>{collectionId ? t("bookmarks.saveNoteCollection") : t("bookmarks.saveNote")}</Button>
+        </form>
+        <form className="mt-4 grid gap-2 rounded-panel border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (tagPostId.trim()) tagBookmark.mutate({ postId: tagPostId.trim(), tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); }}>
+          <label className="text-sm">{t("bookmarks.postId")}<input value={tagPostId} onChange={(e) => setTagPostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <label className="text-sm">{t("extras.bookmarkTagsLabel")}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("extras.bookmarkTagsHint")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <Button type="submit" className="min-h-11 self-end" disabled={!tagPostId.trim() || tagBookmark.isPending}>{t("extras.bookmarkTagsSave")}</Button>
         </form>
         <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
           <PostFeed key={collectionId ?? "all"} currentUserId={user.id} bookmarkedOnly collectionId={collectionId} emptyTitle={t("bookmarks.emptyTitle")} emptyDescription={t("bookmarks.emptyBody")} />

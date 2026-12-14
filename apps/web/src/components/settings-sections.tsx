@@ -4,6 +4,8 @@ import { Download, KeyRound, MonitorSmartphone, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ImageUploadButton } from "@/components/image-upload-button";
+import { InterestPicker } from "@/components/extras/interest-picker";
+import { inputCls, labelCls } from "@/components/extras/shared";
 import { BANNER_STYLES, ProfileHeader, type Profile } from "@/components/profile-header";
 import { UserAvatar } from "@/components/user-avatar";
 import { authClient } from "@/lib/auth-client";
@@ -329,6 +331,43 @@ export function AuthorStatsSection() {
         <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><span className="mr-1 inline-block size-2.5 bg-primary" />{t("profile.tabsPosts")}</span><span><span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />{t("profile.tabsLikes")}</span><span><span className="mr-1 inline-block size-2.5 bg-muted-foreground" />{t("settings.statsNewFollowers")}</span></p>
         <ul className="sr-only">{stats.data.map((day) => <li key={day.date}>{t("settings.statsDayLabel", { date: formatDate(day.date, language), posts: t("count.posts", { count: day.posts }), likes: t("count.likes", { count: day.likes }), followers: t("count.followers", { count: day.followers }) })}</li>)}</ul>
       </>}
+    </Section>
+  );
+}
+
+export function DiscoverySection() {
+  const { t, tError } = useI18n();
+  const queryClient = useQueryClient();
+  const [region, setRegion] = useState("");
+  const [musicStatus, setMusicStatus] = useState("");
+  const invalidate = async () => { await queryClient.invalidateQueries(); };
+  const saveRegion = useMutation(trpc.extras.setRegion.mutationOptions({
+    onSuccess: async () => { toast.success(t("extras.localRegionSaved")); await invalidate(); },
+    onError: (e) => toast.error(tError(e)),
+  }));
+  const saveMusic = useMutation(trpc.extras.setMusicStatus.mutationOptions({
+    onSuccess: async () => { toast.success(t("extras.musicStatusSaved")); await invalidate(); },
+    onError: (e) => toast.error(tError(e)),
+  }));
+  return (
+    <Section title={t("extras.discoverSettingsTitle")} description={t("extras.discoverSettingsBody")}>
+      <div className="space-y-6">
+        <div>
+          <h3 className="text-sm font-semibold">{t("extras.interestsTitle")}</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
+          <div className="mt-3"><InterestPicker /></div>
+        </div>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
+          <label className={`${labelCls} min-w-48 flex-1`}>{t("extras.localRegionLabel")}
+            <input value={region} maxLength={80} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
+          <Button type="submit" size="sm" className="min-h-11" disabled={saveRegion.isPending}>{t("extras.localRegionSave")}</Button>
+        </form>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
+          <label className={`${labelCls} min-w-48 flex-1`}>{t("extras.musicStatusLabel")}
+            <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
+          <Button type="submit" size="sm" className="min-h-11" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
+        </form>
+      </div>
     </Section>
   );
 }

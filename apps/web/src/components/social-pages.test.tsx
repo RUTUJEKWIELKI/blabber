@@ -97,7 +97,7 @@ describe("protected social pages", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
-    expect(authMocks.getSession).toHaveBeenCalledTimes(2);
+    expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
   });
 
   it("retries a session response that contains an error", async () => {
@@ -108,7 +108,7 @@ describe("protected social pages", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
-    expect(authMocks.getSession).toHaveBeenCalledTimes(2);
+    expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
   });
 
   it("Home shows a post composer and feed tabs", async () => {
@@ -185,7 +185,7 @@ describe("protected social pages", () => {
     expect(await screen.findByRole("img", { name: "Initials for !!!" })).toHaveTextContent("B");
   });
 
-  it("social navigation links to Home, Search, Notifications, Bookmarks, and Profile", async () => {
+  it("social navigation links to Home, Search, Notifications, Messages, Bookmarks, and Profile", async () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
     renderAt("/home");
 
@@ -194,7 +194,7 @@ describe("protected social pages", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
 
-    expect(destinations).toEqual(["/home", "/explore", "/search", "/notifications", "/bookmarks", "/drafts", "/profile"]);
+    expect(destinations).toEqual(["/home", "/explore", "/search", "/notifications", "/messages", "/bookmarks", "/drafts", "/profile"]);
   });
 
   it("reports a failed sign-out and allows another attempt", async () => {

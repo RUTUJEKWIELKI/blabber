@@ -37,6 +37,45 @@ export const ALLOWED_IMAGE_TYPES: Readonly<Record<string, string>> = {
   "image/avif": "avif",
 };
 
+/** What an upload is for; drives the type allowlist and the size cap. */
+export type UploadPurpose = "post" | "avatar" | "banner" | "chat" | "story";
+
+/**
+ * Chat attachments additionally allow video, audio (voice notes) and a
+ * small set of document types. Still no SVG/HTML/executables: chat files
+ * are served from the public bucket URL like every other upload.
+ */
+export const ALLOWED_CHAT_TYPES: Readonly<Record<string, string>> = {
+  ...ALLOWED_IMAGE_TYPES,
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "audio/webm": "webm",
+  "audio/mpeg": "mp3",
+  "audio/ogg": "ogg",
+  "audio/mp4": "m4a",
+  "application/pdf": "pdf",
+  "text/plain": "txt",
+  "application/zip": "zip",
+};
+
+/** Fixed per-purpose caps; post/avatar/banner use the configured cap. */
+export const PURPOSE_MAX_BYTES: Readonly<Partial<Record<UploadPurpose, number>>> = {
+  chat: 25 * 1024 * 1024,
+  story: 8 * 1024 * 1024,
+};
+
+/** Effective size cap for a purpose given the configured image cap. */
+export function maxBytesForPurpose(purpose: UploadPurpose, configuredMaxBytes: number): number {
+  return PURPOSE_MAX_BYTES[purpose] ?? configuredMaxBytes;
+}
+
+/** Content-type allowlist for a purpose (chat is the only extended one). */
+export function allowedTypesForPurpose(
+  purpose: UploadPurpose | undefined,
+): Readonly<Record<string, string>> {
+  return purpose === "chat" ? ALLOWED_CHAT_TYPES : ALLOWED_IMAGE_TYPES;
+}
+
 export type S3Config = {
   bucket: string;
   /** Custom endpoint for S3-compatible storage; undefined means AWS S3. */
@@ -95,9 +134,12 @@ export type UploadValidation =
  * size cap. The declared size is later bound into the presigned URL
  * (ContentLength is signed), so the bucket rejects a different body size.
  */
-export function validateUpload(input: { contentType: string; size: number }, maxBytes: number): UploadValidation {
+export function validateUpload(
+  input: { contentType: string; size: number; purpose?: UploadPurpose },
+  maxBytes: number,
+): UploadValidation {
   const contentType = input.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
-  const ext = ALLOWED_IMAGE_TYPES[contentType];
+  const ext = allowedTypesForPurpose(input.purpose)[contentType];
   if (!ext) return { ok: false, code: "UNSUPPORTED_TYPE" };
   if (!Number.isFinite(input.size) || input.size <= 0) return { ok: false, code: "INVALID_SIZE" };
   if (input.size > maxBytes) return { ok: false, code: "TOO_LARGE" };
@@ -307,17 +349,19 @@ export type PresignedUpload = {
  * Full presign flow used by the tRPC router: config check, validation,
  * per-user rate limit, key generation, signing. Throws UploadError with a
  * stable code; the router maps codes to user-facing messages.
- * `purpose` is accepted for future per-purpose rules (size caps, prefixes);
- * today all purposes share the same limits and key layout.
+ * `purpose` selects the allowlist and cap: chat allows video/audio/files
+ * up to 25 MiB, story images up to 8 MiB, post/avatar/banner keep the
+ * configured image cap (S3_UPLOAD_MAX_MB, default 8 MiB). Key layout is
+ * shared across purposes.
  */
 export async function createImageUpload(
-  input: { userId: string; contentType: string; size: number; purpose: "post" | "avatar" | "banner" },
+  input: { userId: string; contentType: string; size: number; purpose: UploadPurpose },
   deps?: { config?: S3Config; rateLimiter?: RateLimiter; client?: S3Client; sign?: PresignSigner },
 ): Promise<PresignedUpload> {
   const config = deps?.config ?? readS3Config();
   if (!isS3Configured(config)) throw new UploadError("NOT_CONFIGURED");
 
-  const validation = validateUpload(input, config.maxBytes);
+  const validation = validateUpload(input, maxBytesForPurpose(input.purpose, config.maxBytes));
   if (!validation.ok) throw new UploadError(validation.code);
 
   if (!(deps?.rateLimiter ?? uploadRateLimiter).check(input.userId)) {

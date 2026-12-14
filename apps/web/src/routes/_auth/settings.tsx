@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import SocialAppShell from "@/components/social-app-shell";
-import { AccountSection, AppearanceSection, AuthorStatsSection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
+import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
 import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -380,6 +380,7 @@ function SettingsPage() {
         </section>
         <AppearanceSection />
         <ProfileExtrasSection user={user} />
+        <DiscoverySection />
         <SafetySection />
         <AccountSection />
         <AuthorStatsSection />

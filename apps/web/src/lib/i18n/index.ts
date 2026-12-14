@@ -241,6 +241,13 @@ const TITLE_KEYS: Array<[RegExp, MessageKey]> = [
   [/^\/posts\//, "title.post"],
   [/^\/users\//, "title.profile"],
   [/^\/tags\//, "title.hashtag"],
+  [/^\/common-ground\/?$/, "title.commonGround"],
+  [/^\/events\/?$/, "title.events"],
+  [/^\/feeds\/?$/, "title.feeds"],
+  [/^\/boards\/?$/, "title.boards"],
+  [/^\/studio\/?$/, "title.studio"],
+  [/^\/spaces\/?$/, "title.spaces"],
+  [/^\/local\/?$/, "title.local"],
 ];
 
 export function titleKeyForPath(pathname: string): MessageKey {

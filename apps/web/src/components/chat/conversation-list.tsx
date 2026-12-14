@@ -1,0 +1,549 @@
+import { Button } from "@blabber/ui/components/button";
+import { Skeleton } from "@blabber/ui/components/skeleton";
+import { cn } from "@blabber/ui/lib/utils";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Archive, ArchiveRestore, BellOff, Check, Hash, MessageSquarePlus, Pin, PinOff,
+  Radio, Search, SquareArrowOutUpRight, Users, X,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import { UserAvatar } from "@/components/user-avatar";
+import {
+  conversationFolders, conversationTimeKind, filterConversations, formatClockTime,
+  previewKind, sortConversations,
+} from "@/lib/chat-ui";
+import { formatDate } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { trpc } from "@/utils/trpc";
+
+import {
+  chat, conversationImage, conversationName, openMiniChat, useChatEvents,
+  type ChatMessage, type ConversationSummary,
+} from "./chat-api";
+
+type FolderFilter = "all" | "archived" | "requests" | string;
+
+type PersonHit = { id: string; name: string; username: string | null; image: string | null };
+
+function usePeopleSearch(query: string) {
+  const result = useQuery({
+    ...trpc.user.search.queryOptions({ query, sort: "newest" }),
+    enabled: query.trim().length >= 2,
+  });
+  return { ...result, data: (result.data ?? []) as unknown as PersonHit[] };
+}
+
+function MemberPicker({
+  selected,
+  onToggle,
+}: {
+  selected: { id: string; name: string }[];
+  onToggle: (person: { id: string; name: string }) => void;
+}) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const people = usePeopleSearch(query);
+  return (
+    <div>
+      <label className="block text-sm font-medium" htmlFor="chat-member-search">{t("chat.addMembers")}</label>
+      <input
+        id="chat-member-search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t("chat.searchPeople")}
+        className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+      />
+      {selected.length > 0 && (
+        <p className="mt-2 flex flex-wrap gap-1">
+          {selected.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              onClick={() => onToggle(person)}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-control bg-accent px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {person.name} <X className="size-3" aria-hidden="true" />
+            </button>
+          ))}
+        </p>
+      )}
+      <ul className="mt-1 divide-y divide-border">
+        {(people.data ?? []).slice(0, 6).map((person) => {
+          const isSelected = selected.some((p) => p.id === person.id);
+          return (
+            <li key={person.id}>
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onToggle({ id: person.id, name: person.name })}
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <UserAvatar name={person.name} image={person.image} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{person.name}</span>
+                  {person.username && <span className="block truncate text-xs text-muted-foreground">@{person.username}</span>}
+                </span>
+                {isSelected && <Check className="size-5 text-primary" aria-hidden="true" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function CreateDialog({
+  kind,
+  onClose,
+}: {
+  kind: "group" | "channel";
+  onClose: () => void;
+}) {
+  const { t, tError } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+
+  const create = useMutation(
+    (kind === "group" ? chat.createGroup : chat.createChannel).mutationOptions({
+      onSuccess: async (result: { conversationId?: string; id?: string }) => {
+        toast.success(t("chat.created"));
+        await queryClient.invalidateQueries();
+        onClose();
+        const id = result.conversationId ?? result.id;
+        if (id) void navigate({ to: "/messages/$conversationId", params: { conversationId: id } });
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+
+  function submit() {
+    if (!name.trim()) {
+      toast.error(t("chat.nameRequired"));
+      return;
+    }
+    if (kind === "group") {
+      create.mutate({ name: name.trim(), description: description.trim() || undefined, memberIds: members.map((m) => m.id) });
+    } else {
+      create.mutate({ name: name.trim(), description: description.trim() || undefined, isPublic });
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 sm:items-center" role="presentation" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
+        className="max-h-[85svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-lg font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
+          <button type="button" aria-label={t("common.close")} onClick={onClose} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="mt-3 space-y-3">
+          <div>
+            <label className="block text-sm font-medium" htmlFor="chat-create-name">
+              {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
+            </label>
+            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium" htmlFor="chat-create-description">{t("chat.description")}</label>
+            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-control border border-control-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" />
+          </div>
+          {kind === "channel" ? (
+            <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
+              <span>{t("chat.publicChannel")}</span>
+              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="size-5 accent-[var(--primary)]" />
+            </label>
+          ) : (
+            <MemberPicker
+              selected={members}
+              onToggle={(person) =>
+                setMembers((current) =>
+                  current.some((p) => p.id === person.id)
+                    ? current.filter((p) => p.id !== person.id)
+                    : [...current, person],
+                )
+              }
+            />
+          )}
+          <div className="flex gap-2">
+            <Button type="button" className="min-h-11" disabled={create.isPending} onClick={submit}>
+              {create.isPending ? t("chat.creating") : t("chat.create")}
+            </Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ConversationList({
+  activeId,
+  myId,
+  initialInvite,
+}: {
+  activeId?: string;
+  myId?: string;
+  initialInvite?: string;
+}) {
+  const { t, tError, language } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [folder, setFolder] = useState<FolderFilter>("all");
+  const [query, setQuery] = useState("");
+  const [createKind, setCreateKind] = useState<"group" | "channel" | null>(null);
+  const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
+  const [showInvite, setShowInvite] = useState(Boolean(initialInvite));
+
+  const listInput =
+    folder === "archived"
+      ? { archived: true }
+      : folder !== "all" && folder !== "requests"
+        ? { folder }
+        : {};
+  const listQuery = useQuery({
+    ...chat.listConversations.queryOptions(listInput),
+    refetchInterval: 5000,
+    enabled: folder !== "requests",
+  });
+  const allQuery = useQuery({
+    ...chat.listConversations.queryOptions({}),
+    refetchInterval: 30_000,
+  });
+  const requestsQuery = useQuery({
+    ...chat.listRequests.queryOptions(),
+    enabled: folder === "requests",
+    refetchInterval: 5000,
+  });
+  const globalSearch = useQuery({
+    ...chat.searchMessages.queryOptions({ query: query.trim() }),
+    enabled: query.trim().length >= 2,
+  });
+
+  useChatEvents((event) => {
+    if (["message", "read", "reaction", "live"].includes(event.type)) {
+      void queryClient.invalidateQueries();
+    }
+  });
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries();
+  };
+  const mySettings = useMutation(
+    chat.updateMySettings.mutationOptions({
+      onSuccess: invalidate,
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+  const respondRequest = useMutation(
+    chat.respondRequest.mutationOptions({
+      onSuccess: async (_result: unknown, variables: { accept: boolean }) => {
+        toast.success(variables.accept ? t("chat.requestAccepted") : t("chat.requestDeclined"));
+        await invalidate();
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+  const joinByInvite = useMutation(
+    chat.joinByInvite.mutationOptions({
+      onSuccess: async (result: { conversationId: string }) => {
+        toast.success(t("chat.joined"));
+        await invalidate();
+        void navigate({ to: "/messages/$conversationId", params: { conversationId: result.conversationId } });
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+
+  const items = useMemo(() => {
+    const raw = (listQuery.data?.items ?? []) as ConversationSummary[];
+    return sortConversations(filterConversations(raw, query));
+  }, [listQuery.data, query]);
+  const folders = useMemo(
+    () => conversationFolders((allQuery.data?.items ?? []) as ConversationSummary[]),
+    [allQuery.data],
+  );
+  const requests = (requestsQuery.data?.items ?? requestsQuery.data ?? []) as ConversationSummary[];
+  const searchHits = (globalSearch.data?.items ?? globalSearch.data ?? []) as (ChatMessage & {
+    conversationId: string;
+  })[];
+
+  const timeLabel = (iso: string | null) => {
+    const info = conversationTimeKind(iso);
+    if (!info || !iso) return "";
+    if (info.kind === "today") return formatClockTime(iso, language);
+    if (info.kind === "yesterday") return t("chat.yesterday");
+    if (info.kind === "week") return formatDate(iso, language, { weekday: "short" });
+    return formatDate(iso, language, { day: "numeric", month: "short" });
+  };
+
+  const preview = (item: ConversationSummary) => {
+    const kind = previewKind(item.lastMessage);
+    const text =
+      kind === "text"
+        ? item.lastMessage?.content ?? ""
+        : kind === "photo"
+          ? t("chat.previewPhoto")
+          : kind === "video"
+            ? t("chat.previewVideo")
+            : kind === "audio"
+              ? t("chat.previewAudio")
+              : kind === "file"
+                ? t("chat.previewFile")
+                : kind === "sticker"
+                  ? t("chat.previewSticker")
+                  : kind === "poll"
+                    ? t("chat.previewPoll")
+                    : t("chat.previewEmpty");
+    if (item.lastMessage && item.lastMessage.senderId === myId) return t("chat.youPrefix", { text });
+    if (item.type !== "dm" && item.lastMessage) {
+      const sender = item.participants.find((p) => p.id === item.lastMessage?.senderId);
+      if (sender) return `${sender.nickname || sender.name}: ${text}`;
+    }
+    return text;
+  };
+
+  const chip = (value: FolderFilter, label: string) => (
+    <button
+      key={value}
+      type="button"
+      aria-pressed={folder === value}
+      onClick={() => setFolder(value)}
+      className={cn(
+        "min-h-11 shrink-0 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+        folder === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground",
+      )}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="flex flex-wrap gap-2 px-1 pb-3">
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => setCreateKind("group")}>
+          <Users className="size-4" aria-hidden="true" /> {t("chat.newGroup")}
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => setCreateKind("channel")}>
+          <Radio className="size-4" aria-hidden="true" /> {t("chat.newChannel")}
+        </Button>
+        <Button type="button" variant="ghost" className="min-h-11" aria-expanded={showInvite} onClick={() => setShowInvite((v) => !v)}>
+          <MessageSquarePlus className="size-4" aria-hidden="true" /> {t("chat.joinByInvite")}
+        </Button>
+      </div>
+
+      {showInvite && (
+        <form
+          className="mb-3 flex gap-2 px-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (inviteCode.trim()) joinByInvite.mutate({ token: inviteCode.trim() });
+          }}
+        >
+          <input
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value)}
+            placeholder={t("chat.inviteCode")}
+            aria-label={t("chat.inviteCode")}
+            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring"
+          />
+          <Button type="submit" className="min-h-11 shrink-0" disabled={joinByInvite.isPending || !inviteCode.trim()}>
+            {t("chat.join")}
+          </Button>
+        </form>
+      )}
+
+      <div className="relative px-1">
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("chat.searchPlaceholder")}
+          aria-label={t("chat.searchPlaceholder")}
+          className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+        />
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto px-1 py-3" role="group" aria-label={t("chat.foldersLabel")}>
+        {chip("all", t("chat.folderAll"))}
+        {chip("requests", t("chat.folderRequests"))}
+        {chip("archived", t("chat.folderArchived"))}
+        {folders.map((name) => chip(name, name))}
+      </div>
+
+      {query.trim().length >= 2 && searchHits.length > 0 && (
+        <section className="mb-3 rounded-panel border border-border bg-card" aria-label={t("chat.searchResults")}>
+          <h3 className="border-b border-border px-4 py-2 text-sm font-semibold">{t("chat.searchResults")}</h3>
+          <ul className="divide-y divide-border">
+            {searchHits.slice(0, 10).map((hit) => (
+              <li key={hit.id}>
+                <Link
+                  to="/messages/$conversationId"
+                  params={{ conversationId: hit.conversationId }}
+                  className="block px-4 py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="font-semibold">{hit.sender?.name}</span>
+                  <span className="block truncate text-muted-foreground">{hit.content}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="min-h-0 overflow-y-auto rounded-panel border border-border bg-card">
+        {folder === "requests" ? (
+          requestsQuery.isPending ? (
+            <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+              <Skeleton className="h-11 w-56" />
+              <Skeleton className="h-11 w-44" />
+            </div>
+          ) : requests.length === 0 ? (
+            <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t("chat.requestsEmpty")}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {requests.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                  <UserAvatar name={conversationName(item, myId) || "?"} image={conversationImage(item, myId)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{conversationName(item, myId)}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
+                    <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
+                  </span>
+                  <span className="flex shrink-0 gap-1">
+                    <Button type="button" className="min-h-11" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
+                      {t("chat.accept")}
+                    </Button>
+                    <Button type="button" variant="outline" className="min-h-11" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
+                      {t("chat.decline")}
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : listQuery.isPending ? (
+          <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+            <Skeleton className="h-11 w-64" />
+            <Skeleton className="h-11 w-52" />
+            <Skeleton className="h-11 w-72" />
+          </div>
+        ) : listQuery.isError ? (
+          <div className="px-4 py-8 text-center">
+            <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+            <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => void listQuery.refetch()}>
+              {t("common.tryAgain")}
+            </Button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <h3 className="font-display text-base font-semibold">{query ? t("chat.noResults") : t("chat.emptyTitle")}</h3>
+            {!query && <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.emptyBody")}</p>}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {items.map((item) => {
+              const name = conversationName(item, myId);
+              const unread = item.unreadCount > 0;
+              return (
+                <li key={item.id} className={cn(activeId === item.id && "bg-accent/60")}>
+                  <div className="group flex items-center gap-1 px-2 py-1">
+                    <Link
+                      to="/messages/$conversationId"
+                      params={{ conversationId: item.id }}
+                      aria-current={activeId === item.id ? "page" : undefined}
+                      aria-label={`${name}${unread ? `, ${t("chat.unread")}` : ""}`}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2 focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="relative shrink-0">
+                        <UserAvatar name={name || "?"} image={conversationImage(item, myId)} />
+                        {item.type === "channel" && (
+                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Hash className="size-3" aria-hidden="true" />
+                          </span>
+                        )}
+                        {item.type === "group" && (
+                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Users className="size-3" aria-hidden="true" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")}>{name}</span>
+                          {item.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-label={t("chat.pinnedConversation")} />}
+                          {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
+                          <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-bold text-primary" : "text-muted-foreground")}>
+                            {timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
+                          </time>
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-medium text-foreground" : "text-muted-foreground")}>
+                            {preview(item)}
+                          </span>
+                          {unread && (
+                            <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold tabular-nums text-primary-foreground">
+                              {item.unreadCount > 99 ? "99+" : item.unreadCount}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                    <span className="hidden shrink-0 flex-col md:flex">
+                      <button
+                        type="button"
+                        aria-label={t("chat.miniChat")}
+                        title={t("chat.miniChat")}
+                        onClick={() => openMiniChat(item.id)}
+                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <SquareArrowOutUpRight className="size-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
+                        title={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
+                        onClick={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
+                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {item.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={item.archived ? t("chat.unarchive") : t("chat.archive")}
+                        title={item.archived ? t("chat.unarchive") : t("chat.archive")}
+                        onClick={() => mySettings.mutate({ conversationId: item.id, archived: !item.archived })}
+                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
+                      </button>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {createKind && <CreateDialog kind={createKind} onClose={() => setCreateKind(null)} />}
+    </div>
+  );
+}

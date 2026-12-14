@@ -1,0 +1,1660 @@
+import { randomBytes } from "node:crypto";
+
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+
+import { protectedProcedure, router } from "../index";
+import {
+  canReceiveCall,
+  canUseEveryone,
+  canWriteInConversation,
+  containsEveryone,
+  disappearingExpiresAt,
+  dmNeedsRequest,
+  isAdminRole,
+  isMessageVisible,
+  isModeratorRole,
+  isMuted,
+  tallyPollVotes,
+} from "../lib/chat";
+import { publish, type RealtimeEvent } from "../lib/realtime";
+
+// Error messages are a contract with the web UI, which maps them to i18n
+// strings (same convention as upload.ts). Do not reword casually.
+//
+// The Prisma client is generated from packages/db/prisma/schema; until
+// `db:generate` runs after the chat migration, ctx.db is used as `any`
+// here (the pattern safety.ts/post.ts already use for newer models).
+
+type Ctx = { db: any; session: { user: { id: string } } };
+
+const me = (ctx: Ctx) => ctx.session.user.id;
+const idInput = z.object({ conversationId: z.string().min(1) });
+const userSelect = { id: true, name: true, username: true, image: true } as const;
+const participantInclude = { user: { select: userSelect } } as const;
+
+const notFound = (what: string) => new TRPCError({ code: "NOT_FOUND", message: `That ${what} does not exist` });
+const forbidden = (message: string) => new TRPCError({ code: "FORBIDDEN", message });
+
+async function getConversation(ctx: Ctx, conversationId: string) {
+  const conversation = await ctx.db.conversation.findUnique({ where: { id: conversationId } });
+  if (!conversation) throw notFound("conversation");
+  return conversation;
+}
+
+async function getParticipant(ctx: Ctx, conversationId: string, userId: string) {
+  return ctx.db.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId } },
+  });
+}
+
+/** Participant row for the caller, or FORBIDDEN. Optionally allow requests. */
+async function requireParticipant(
+  ctx: Ctx,
+  conversationId: string,
+  options?: { allowRequest?: boolean },
+) {
+  const participant = await getParticipant(ctx, conversationId, me(ctx));
+  const allowed =
+    participant &&
+    (participant.status === "active" || (options?.allowRequest && participant.status === "request"));
+  if (!allowed) throw forbidden("You are not a member of this conversation");
+  return participant;
+}
+
+async function activeParticipantIds(ctx: Ctx, conversationId: string): Promise<string[]> {
+  const rows = await ctx.db.conversationParticipant.findMany({
+    where: { conversationId, status: "active" },
+    select: { userId: true },
+  });
+  return rows.map((row: any) => row.userId);
+}
+
+/** Publish to the other active participants (never echoes to the actor). */
+async function publishToConversation(ctx: Ctx, conversationId: string, event: RealtimeEvent) {
+  const ids = await activeParticipantIds(ctx, conversationId);
+  publish(
+    ids.filter((id) => id !== me(ctx)),
+    { conversationId, userId: me(ctx), ...event },
+  );
+}
+
+function serializeParticipant(row: any) {
+  return {
+    id: row.user.id,
+    name: row.user.name,
+    username: row.user.username,
+    image: row.user.image,
+    nickname: row.nickname ?? null,
+    role: row.role,
+    status: row.status,
+    joinedAt: row.joinedAt?.toISOString() ?? null,
+    lastReadAt: row.lastReadAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Conversation summary for list/get/requests. DM name/avatar come from the
+ * other participant; unread and last message are fetched by the caller.
+ */
+function summarize(
+  conversation: any,
+  myParticipant: any,
+  participants: any[],
+  viewerId: string,
+  extras: { unreadCount: number; lastMessage: any },
+) {
+  const other =
+    conversation.type === "dm"
+      ? participants.find((row) => row.userId !== viewerId)
+      : undefined;
+  return {
+    id: conversation.id,
+    type: conversation.type,
+    name: conversation.type === "dm" ? (other?.nickname ?? other?.user?.name ?? null) : conversation.name,
+    imageUrl: conversation.type === "dm" ? (other?.user?.image ?? null) : conversation.imageUrl,
+    isPublic: conversation.isPublic,
+    spaceId: conversation.spaceId ?? null,
+    unreadCount: extras.unreadCount,
+    lastMessage: extras.lastMessage
+      ? {
+          content: extras.lastMessage.deletedAt ? null : extras.lastMessage.content,
+          mediaType: extras.lastMessage.mediaType,
+          senderId: extras.lastMessage.senderId,
+          createdAt: extras.lastMessage.createdAt.toISOString(),
+        }
+      : null,
+    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    myRole: myParticipant?.role ?? null,
+    myStatus: myParticipant?.status ?? null,
+    pinned: myParticipant?.pinned ?? false,
+    archived: myParticipant?.archived ?? false,
+    folder: myParticipant?.folder ?? null,
+    muted: isMuted(myParticipant?.mutedUntil),
+    mutedUntil: myParticipant?.mutedUntil?.toISOString() ?? null,
+    wallpaper: myParticipant?.wallpaper ?? null,
+    color: myParticipant?.color ?? null,
+    participants: participants.map(serializeParticipant),
+  };
+}
+
+async function unreadFor(ctx: Ctx, conversationId: string, lastReadAt: Date | null) {
+  const now = new Date();
+  return ctx.db.message.count({
+    where: {
+      conversationId,
+      senderId: { not: me(ctx) },
+      deletedAt: null,
+      ...(lastReadAt ? { createdAt: { gt: lastReadAt } } : {}),
+      AND: [
+        { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      ],
+    },
+  });
+}
+
+async function summaryFor(ctx: Ctx, conversation: any, myParticipant: any) {
+  const [participants, lastMessage, unreadCount] = await Promise.all([
+    ctx.db.conversationParticipant.findMany({
+      where: { conversationId: conversation.id, status: { in: ["active", "request", "invited"] } },
+      include: participantInclude,
+      orderBy: { joinedAt: "asc" },
+    }),
+    ctx.db.message.findFirst({
+      where: {
+        conversationId: conversation.id,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { senderId: me(ctx) }],
+      },
+      orderBy: { createdAt: "desc" },
+      select: { content: true, mediaType: true, senderId: true, createdAt: true, deletedAt: true },
+    }),
+    unreadFor(ctx, conversation.id, myParticipant?.lastReadAt ?? null),
+  ]);
+  return summarize(conversation, myParticipant, participants, me(ctx), { unreadCount, lastMessage });
+}
+
+const messageInclude = {
+  sender: { select: userSelect },
+  replyTo: { select: { id: true, content: true, senderId: true, deletedAt: true } },
+  reactions: { select: { userId: true, emoji: true } },
+} as const;
+
+function serializeMessage(message: any, viewerId: string) {
+  const reactionMap = new Map<string, { emoji: string; count: number; mine: boolean }>();
+  for (const reaction of message.reactions ?? []) {
+    const entry = reactionMap.get(reaction.emoji) ?? { emoji: reaction.emoji, count: 0, mine: false };
+    entry.count += 1;
+    if (reaction.userId === viewerId) entry.mine = true;
+    reactionMap.set(reaction.emoji, entry);
+  }
+  const poll = message.poll
+    ? {
+        question: message.poll.question,
+        options: message.poll.options,
+        ...tallyPollVotes(message.pollVotes, message.poll.options?.length ?? 0, viewerId),
+      }
+    : null;
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    sender: message.sender,
+    content: message.deletedAt ? null : message.content,
+    mediaUrl: message.deletedAt ? null : message.mediaUrl,
+    mediaType: message.mediaType,
+    mediaName: message.mediaName,
+    sticker: message.deletedAt ? null : message.sticker,
+    replyTo: message.replyTo
+      ? {
+          id: message.replyTo.id,
+          content: message.replyTo.deletedAt ? null : message.replyTo.content,
+          senderId: message.replyTo.senderId,
+        }
+      : null,
+    forwarded: Boolean(message.forwardedFromId),
+    reactions: [...reactionMap.values()],
+    poll,
+    pollVotesCount: poll?.total ?? 0,
+    myVote: poll?.myVote ?? null,
+    editedAt: message.editedAt?.toISOString() ?? null,
+    deleted: Boolean(message.deletedAt),
+    pinnedAt: message.pinnedAt?.toISOString() ?? null,
+    scheduledAt: message.scheduledAt?.toISOString() ?? null,
+    expiresAt: message.expiresAt?.toISOString() ?? null,
+    viewCount: message.viewCount ?? 0,
+    createdAt: message.createdAt.toISOString(),
+    mine: message.senderId === viewerId,
+  };
+}
+
+async function fetchMessageDto(ctx: Ctx, messageId: string) {
+  const message = await ctx.db.message.findUnique({
+    where: { id: messageId },
+    include: messageInclude,
+  });
+  return message ? serializeMessage(message, me(ctx)) : null;
+}
+
+/** Message + conversation + my participant, with membership enforced. */
+async function requireMessage(ctx: Ctx, messageId: string) {
+  const message = await ctx.db.message.findUnique({
+    where: { id: messageId },
+    include: { ...messageInclude, conversation: true },
+  });
+  if (!message) throw notFound("message");
+  const participant = await requireParticipant(ctx, message.conversationId);
+  return { message, conversation: message.conversation, participant };
+}
+
+async function isBlockedEitherWay(ctx: Ctx, otherId: string) {
+  const row = await ctx.db.blockedUser.findFirst({
+    where: {
+      OR: [
+        { blockerId: me(ctx), blockedId: otherId },
+        { blockerId: otherId, blockedId: me(ctx) },
+      ],
+    },
+    select: { blockerId: true },
+  });
+  return Boolean(row);
+}
+
+async function follows(ctx: Ctx, followerId: string, followingId: string) {
+  const row = await ctx.db.follow.findUnique({
+    where: { followerId_followingId: { followerId, followingId } },
+    select: { followerId: true },
+  });
+  return Boolean(row);
+}
+
+export const chatRouter = router({
+  listConversations: protectedProcedure
+    .input(
+      z
+        .object({
+          folder: z.string().trim().max(50).nullish(),
+          archived: z.boolean().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      const mine = await ctx.db.conversationParticipant.findMany({
+        where: {
+          userId: me(ctx),
+          status: "active",
+          ...(input?.folder !== undefined ? { folder: input.folder ?? null } : {}),
+          ...(input?.archived !== undefined ? { archived: input.archived } : {}),
+        },
+        include: { conversation: true },
+      });
+      const items = await Promise.all(
+        mine.map((row: any) => summaryFor(ctx, row.conversation, row)),
+      );
+      items.sort((a: any, b: any) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? "");
+      });
+      return { items };
+    }),
+
+  unreadCount: protectedProcedure.query(async ({ ctx }) => {
+    const mine = await ctx.db.conversationParticipant.findMany({
+      where: { userId: me(ctx), status: "active" },
+      select: { conversationId: true, lastReadAt: true },
+    });
+    const counts = await Promise.all(
+      mine.map((row: any) => unreadFor(ctx, row.conversationId, row.lastReadAt)),
+    );
+    return { count: counts.reduce((sum: number, n: number) => sum + n, 0) };
+  }),
+
+  getConversation: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    const conversation = await getConversation(ctx, input.conversationId);
+    const participant = await getParticipant(ctx, input.conversationId, me(ctx));
+    const readable =
+      participant?.status === "active" ||
+      participant?.status === "request" ||
+      (conversation.type === "channel" && conversation.isPublic);
+    if (!readable) throw forbidden("You are not a member of this conversation");
+    const summary = await summaryFor(ctx, conversation, participant);
+    return {
+      ...summary,
+      description: conversation.description,
+      announcement: conversation.announcement,
+      disappearingSeconds: conversation.disappearingSeconds,
+      // Invite links are moderator-only information.
+      inviteToken: isModeratorRole(participant?.role) ? conversation.inviteToken : null,
+      createdById: conversation.createdById,
+      createdAt: conversation.createdAt.toISOString(),
+    };
+  }),
+
+  createDm: protectedProcedure
+    .input(z.object({ userId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.userId === me(ctx)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot message yourself" });
+      }
+      const target = await ctx.db.user.findUnique({
+        where: { id: input.userId },
+        select: { id: true, isPrivate: true, chatWhoCanMessage: true },
+      });
+      if (!target) throw notFound("profile");
+      if (await isBlockedEitherWay(ctx, input.userId)) {
+        throw forbidden("You cannot message this person");
+      }
+      const existing = await ctx.db.conversation.findFirst({
+        where: {
+          type: "dm",
+          AND: [
+            { participants: { some: { userId: me(ctx) } } },
+            { participants: { some: { userId: input.userId } } },
+          ],
+        },
+        include: { participants: true },
+      });
+      if (existing) {
+        // Reopening a DM I left reactivates my side; the other side keeps
+        // its status (a pending request stays pending).
+        const mine = existing.participants.find((row: any) => row.userId === me(ctx));
+        if (mine && mine.status !== "active") {
+          await ctx.db.conversationParticipant.update({
+            where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) } },
+            data: { status: "active", leftAt: null },
+          });
+        }
+        const other = existing.participants.find((row: any) => row.userId === input.userId);
+        return { conversationId: existing.id, requestPending: other?.status === "request" };
+      }
+      // Anti-spam: cap brand-new DMs per rolling day.
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const recent = await ctx.db.conversation.count({
+        where: { type: "dm", createdById: me(ctx), createdAt: { gte: since } },
+      });
+      if (recent >= 20) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many new conversations today, try again later",
+        });
+      }
+      const [senderFollowsRecipient, recipientFollowsSender] = await Promise.all([
+        follows(ctx, me(ctx), input.userId),
+        follows(ctx, input.userId, me(ctx)),
+      ]);
+      const requestPending = dmNeedsRequest({
+        recipientIsPrivate: target.isPrivate,
+        senderFollowsRecipient,
+        recipientFollowsSender,
+        chatWhoCanMessage: target.chatWhoCanMessage,
+      });
+      const conversation = await ctx.db.conversation.create({
+        data: {
+          type: "dm",
+          createdById: me(ctx),
+          participants: {
+            create: [
+              { userId: me(ctx), role: "owner", status: "active" },
+              {
+                userId: input.userId,
+                role: "member",
+                status: requestPending ? "request" : "active",
+              },
+            ],
+          },
+        },
+      });
+      publish([input.userId], {
+        type: "conversation",
+        conversationId: conversation.id,
+        userId: me(ctx),
+        payload: { requestPending },
+      });
+      return { conversationId: conversation.id, requestPending };
+    }),
+
+  createGroup: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(1).max(100),
+        description: z.string().trim().max(500).nullish(),
+        memberIds: z.array(z.string().min(1)).max(200).default([]),
+        spaceId: z.string().min(1).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const memberIds = [...new Set(input.memberIds)].filter((id) => id !== me(ctx));
+      const users = memberIds.length
+        ? await ctx.db.user.findMany({ where: { id: { in: memberIds } }, select: { id: true } })
+        : [];
+      const validIds = users.map((user: any) => user.id);
+      const conversation = await ctx.db.conversation.create({
+        data: {
+          type: "group",
+          name: input.name,
+          description: input.description ?? null,
+          spaceId: input.spaceId ?? null,
+          createdById: me(ctx),
+          participants: {
+            create: [
+              { userId: me(ctx), role: "owner", status: "active" },
+              ...validIds.map((userId: string) => ({ userId, role: "member", status: "active" })),
+            ],
+          },
+        },
+      });
+      publish(validIds, { type: "conversation", conversationId: conversation.id, userId: me(ctx) });
+      return { conversationId: conversation.id };
+    }),
+
+  createChannel: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(1).max(100),
+        description: z.string().trim().max(500).nullish(),
+        isPublic: z.boolean().default(true),
+        spaceId: z.string().min(1).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await ctx.db.conversation.create({
+        data: {
+          type: "channel",
+          name: input.name,
+          description: input.description ?? null,
+          isPublic: input.isPublic,
+          spaceId: input.spaceId ?? null,
+          createdById: me(ctx),
+          participants: { create: [{ userId: me(ctx), role: "owner", status: "active" }] },
+        },
+      });
+      return { conversationId: conversation.id };
+    }),
+
+  createInvite: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const conversation = await getConversation(ctx, input.conversationId);
+    if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
+    const participant = await requireParticipant(ctx, input.conversationId);
+    if (!isModeratorRole(participant.role)) {
+      throw forbidden("Only moderators can create invite links");
+    }
+    const token = randomBytes(24).toString("hex");
+    await ctx.db.conversation.update({
+      where: { id: input.conversationId },
+      data: { inviteToken: token },
+    });
+    return { token };
+  }),
+
+  joinByInvite: protectedProcedure
+    .input(z.object({ token: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await ctx.db.conversation.findUnique({
+        where: { inviteToken: input.token },
+      });
+      if (!conversation) throw notFound("invite link");
+      const existing = await getParticipant(ctx, conversation.id, me(ctx));
+      if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
+      const role = conversation.type === "channel" ? "subscriber" : "member";
+      await ctx.db.conversationParticipant.upsert({
+        where: { conversationId_userId: { conversationId: conversation.id, userId: me(ctx) } },
+        create: { conversationId: conversation.id, userId: me(ctx), role, status: "active" },
+        update: { status: "active", leftAt: null },
+      });
+      await publishToConversation(ctx, conversation.id, { type: "conversation" });
+      return { conversationId: conversation.id };
+    }),
+
+  addMembers: protectedProcedure
+    .input(z.object({ conversationId: z.string().min(1), userIds: z.array(z.string().min(1)).min(1).max(100) }))
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await getConversation(ctx, input.conversationId);
+      if (conversation.type === "dm") throw forbidden("Direct messages cannot gain members");
+      const participant = await requireParticipant(ctx, input.conversationId);
+      if (!isModeratorRole(participant.role)) throw forbidden("Only moderators can add members");
+      const role = conversation.type === "channel" ? "subscriber" : "member";
+      const userIds = [...new Set(input.userIds)].filter((id) => id !== me(ctx));
+      const users = await ctx.db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true },
+      });
+      for (const user of users) {
+        await ctx.db.conversationParticipant.upsert({
+          where: { conversationId_userId: { conversationId: input.conversationId, userId: user.id } },
+          create: { conversationId: input.conversationId, userId: user.id, role, status: "active" },
+          update: { status: "active", leftAt: null },
+        });
+      }
+      publish(
+        users.map((user: any) => user.id),
+        { type: "conversation", conversationId: input.conversationId, userId: me(ctx) },
+      );
+      return { added: users.length };
+    }),
+
+  removeMember: protectedProcedure
+    .input(z.object({ conversationId: z.string().min(1), userId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const participant = await requireParticipant(ctx, input.conversationId);
+      const target = await getParticipant(ctx, input.conversationId, input.userId);
+      if (!target) throw notFound("member");
+      const self = input.userId === me(ctx);
+      if (!self) {
+        if (!isAdminRole(participant.role)) throw forbidden("Only admins can remove members");
+        if (target.role === "owner") throw forbidden("The owner cannot be removed");
+      }
+      await ctx.db.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId: input.conversationId, userId: input.userId } },
+        data: { status: self ? "left" : "removed", leftAt: new Date() },
+      });
+      if (self) await promoteSuccessor(ctx, input.conversationId, participant.role);
+      publish([input.userId], {
+        type: "conversation",
+        conversationId: input.conversationId,
+        userId: me(ctx),
+      });
+      return { removed: true };
+    }),
+
+  setRole: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        userId: z.string().min(1),
+        role: z.enum(["admin", "moderator", "member", "subscriber"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const participant = await requireParticipant(ctx, input.conversationId);
+      if (participant.role !== "owner") throw forbidden("Only the owner can change roles");
+      if (input.userId === me(ctx)) throw forbidden("You cannot change your own role");
+      const target = await getParticipant(ctx, input.conversationId, input.userId);
+      if (!target || target.status !== "active") throw notFound("member");
+      await ctx.db.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId: input.conversationId, userId: input.userId } },
+        data: { role: input.role },
+      });
+      publish([input.userId], {
+        type: "conversation",
+        conversationId: input.conversationId,
+        userId: me(ctx),
+        payload: { role: input.role },
+      });
+      return { role: input.role };
+    }),
+
+  leave: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const participant = await requireParticipant(ctx, input.conversationId);
+    await ctx.db.conversationParticipant.update({
+      where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+      data: { status: "left", leftAt: new Date() },
+    });
+    await promoteSuccessor(ctx, input.conversationId, participant.role);
+    await publishToConversation(ctx, input.conversationId, { type: "conversation" });
+    return { left: true };
+  }),
+
+  messages: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        cursor: z.string().min(1).nullish(),
+        limit: z.number().int().min(1).max(100).default(50),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const conversation = await getConversation(ctx, input.conversationId);
+      const participant = await getParticipant(ctx, input.conversationId, me(ctx));
+      const readable =
+        participant?.status === "active" ||
+        participant?.status === "request" ||
+        (conversation.type === "channel" && conversation.isPublic);
+      if (!readable) throw forbidden("You are not a member of this conversation");
+      const now = new Date();
+      const rows = await ctx.db.message.findMany({
+        where: {
+          conversationId: input.conversationId,
+          AND: [
+            { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+            {
+              OR: [
+                { scheduledAt: null },
+                { scheduledAt: { lte: now } },
+                { senderId: me(ctx) },
+              ],
+            },
+          ],
+        },
+        include: messageInclude,
+        orderBy: { createdAt: "desc" },
+        take: input.limit + 1,
+        ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+      });
+      const page = rows.slice(0, input.limit);
+      // Channel views: fetching a page counts as viewing those posts.
+      if (conversation.type === "channel" && page.length) {
+        await ctx.db.message.updateMany({
+          where: { id: { in: page.map((row: any) => row.id) } },
+          data: { viewCount: { increment: 1 } },
+        });
+        for (const row of page) row.viewCount = (row.viewCount ?? 0) + 1;
+      }
+      const items = page
+        .filter((row: any) => isMessageVisible(row, me(ctx), now))
+        .map((row: any) => serializeMessage(row, me(ctx)))
+        .reverse();
+      return {
+        items,
+        nextCursor: rows.length > input.limit ? page[page.length - 1]?.id ?? null : null,
+      };
+    }),
+
+  sendMessage: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        content: z.string().trim().max(4000).nullish(),
+        mediaUrl: z.string().trim().max(1000).nullish(),
+        mediaType: z.enum(["image", "video", "audio", "file", "gif", "sticker"]).nullish(),
+        mediaName: z.string().trim().max(255).nullish(),
+        replyToId: z.string().min(1).nullish(),
+        sticker: z.string().trim().max(500).nullish(),
+        poll: z
+          .object({
+            question: z.string().trim().min(1).max(300),
+            options: z.array(z.string().trim().min(1).max(100)).min(2).max(6),
+          })
+          .nullish(),
+        scheduledAt: z.coerce.date().nullish(),
+        disappearingSeconds: z.number().int().min(1).max(60 * 60 * 24 * 30).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await getConversation(ctx, input.conversationId);
+      const participant = await requireParticipant(ctx, input.conversationId, {
+        allowRequest: conversation.type === "dm",
+      });
+      if (!input.content && !input.mediaUrl && !input.sticker && !input.poll) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
+      }
+      if (containsEveryone(input.content) && !canUseEveryone(participant.role)) {
+        throw forbidden("Only moderators can mention everyone");
+      }
+      if (conversation.type === "dm") {
+        const others = await ctx.db.conversationParticipant.findMany({
+          where: { conversationId: input.conversationId, userId: { not: me(ctx) } },
+        });
+        const other = others[0];
+        if (other && (await isBlockedEitherWay(ctx, other.userId))) {
+          throw forbidden("You cannot message this person");
+        }
+        if (participant.status === "request") {
+          // Replying to a message request accepts it.
+          await ctx.db.conversationParticipant.update({
+            where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+            data: { status: "active" },
+          });
+          participant.status = "active";
+        } else if (other?.status === "request") {
+          // One message until the request is accepted.
+          const sent = await ctx.db.message.count({
+            where: { conversationId: input.conversationId, senderId: me(ctx) },
+          });
+          if (sent >= 1) {
+            throw forbidden("Wait for them to accept your message request");
+          }
+        }
+      } else if (!canWriteInConversation(conversation.type, participant.role, participant.status)) {
+        throw forbidden(
+          conversation.type === "channel"
+            ? "Only moderators can post in this channel"
+            : "You cannot write in this conversation",
+        );
+      }
+      if (input.replyToId) {
+        const replyTo = await ctx.db.message.findUnique({
+          where: { id: input.replyToId },
+          select: { conversationId: true },
+        });
+        if (!replyTo || replyTo.conversationId !== input.conversationId) {
+          throw notFound("message");
+        }
+      }
+      const now = new Date();
+      const message = await ctx.db.message.create({
+        data: {
+          conversationId: input.conversationId,
+          senderId: me(ctx),
+          content: input.content ?? null,
+          mediaUrl: input.mediaUrl ?? null,
+          mediaType: input.mediaType ?? null,
+          mediaName: input.mediaName ?? null,
+          replyToId: input.replyToId ?? null,
+          sticker: input.sticker ?? null,
+          poll: input.poll ?? undefined,
+          pollVotes: input.poll ? {} : undefined,
+          scheduledAt: input.scheduledAt ?? null,
+          expiresAt: disappearingExpiresAt(
+            input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now,
+            input.disappearingSeconds ?? conversation.disappearingSeconds,
+          ),
+        },
+        include: messageInclude,
+      });
+      await ctx.db.conversation.update({
+        where: { id: input.conversationId },
+        data: { lastMessageAt: message.createdAt },
+      });
+      const dto = serializeMessage(message, me(ctx));
+      // Scheduled messages go out when due; until then only the author
+      // sees them, so nothing is published now.
+      if (!input.scheduledAt || input.scheduledAt <= now) {
+        const recipients = await ctx.db.conversationParticipant.findMany({
+          where: {
+            conversationId: input.conversationId,
+            status: { in: ["active", "request"] },
+            userId: { not: me(ctx) },
+          },
+          select: { userId: true },
+        });
+        publish(
+          recipients.map((row: any) => row.userId),
+          { type: "message", conversationId: input.conversationId, userId: me(ctx), message: dto },
+        );
+      }
+      return dto;
+    }),
+
+  editMessage: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1), content: z.string().trim().min(1).max(4000) }))
+    .mutation(async ({ ctx, input }) => {
+      const { message } = await requireMessage(ctx, input.messageId);
+      if (message.senderId !== me(ctx)) throw forbidden("You can only edit your own messages");
+      if (message.deletedAt) throw forbidden("That message was deleted");
+      await ctx.db.message.update({
+        where: { id: input.messageId },
+        data: { content: input.content, editedAt: new Date() },
+      });
+      const dto = await fetchMessageDto(ctx, input.messageId);
+      await publishToConversation(ctx, message.conversationId, {
+        type: "message-edited",
+        message: dto,
+      });
+      return dto;
+    }),
+
+  deleteMessage: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const { message, participant } = await requireMessage(ctx, input.messageId);
+      if (message.senderId !== me(ctx) && !isModeratorRole(participant.role)) {
+        throw forbidden("You can only delete your own messages");
+      }
+      await ctx.db.message.update({
+        where: { id: input.messageId },
+        data: { deletedAt: new Date(), content: null, mediaUrl: null, sticker: null },
+      });
+      await publishToConversation(ctx, message.conversationId, {
+        type: "message-deleted",
+        payload: { messageId: input.messageId },
+      });
+      return { deleted: true };
+    }),
+
+  pinMessage: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1), pinned: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const { message, conversation, participant } = await requireMessage(ctx, input.messageId);
+      if (conversation.type !== "dm" && !isModeratorRole(participant.role)) {
+        throw forbidden("Only moderators can pin messages");
+      }
+      await ctx.db.message.update({
+        where: { id: input.messageId },
+        data: { pinnedAt: input.pinned ? new Date() : null },
+      });
+      const dto = await fetchMessageDto(ctx, input.messageId);
+      await publishToConversation(ctx, message.conversationId, {
+        type: "message-edited",
+        message: dto,
+      });
+      return dto;
+    }),
+
+  react: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1), emoji: z.string().trim().min(1).max(16) }))
+    .mutation(async ({ ctx, input }) => {
+      const { message } = await requireMessage(ctx, input.messageId);
+      const where = {
+        messageId_userId_emoji: { messageId: input.messageId, userId: me(ctx), emoji: input.emoji },
+      };
+      const existing = await ctx.db.messageReaction.findUnique({ where });
+      if (existing) await ctx.db.messageReaction.delete({ where });
+      else {
+        await ctx.db.messageReaction.create({
+          data: { messageId: input.messageId, userId: me(ctx), emoji: input.emoji },
+        });
+      }
+      const dto = await fetchMessageDto(ctx, input.messageId);
+      await publishToConversation(ctx, message.conversationId, {
+        type: "reaction",
+        message: dto,
+        payload: { messageId: input.messageId, emoji: input.emoji },
+      });
+      return { reactions: dto?.reactions ?? [] };
+    }),
+
+  forwardMessage: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1), conversationId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const { message } = await requireMessage(ctx, input.messageId);
+      if (message.deletedAt) throw forbidden("That message was deleted");
+      const target = await getConversation(ctx, input.conversationId);
+      const participant = await requireParticipant(ctx, input.conversationId);
+      if (!canWriteInConversation(target.type, participant.role, participant.status)) {
+        throw forbidden("You cannot write in this conversation");
+      }
+      const created = await ctx.db.message.create({
+        data: {
+          conversationId: input.conversationId,
+          senderId: me(ctx),
+          content: message.content,
+          mediaUrl: message.mediaUrl,
+          mediaType: message.mediaType,
+          mediaName: message.mediaName,
+          sticker: message.sticker,
+          forwardedFromId: message.id,
+          expiresAt: disappearingExpiresAt(new Date(), target.disappearingSeconds),
+        },
+        include: messageInclude,
+      });
+      await ctx.db.conversation.update({
+        where: { id: input.conversationId },
+        data: { lastMessageAt: created.createdAt },
+      });
+      const dto = serializeMessage(created, me(ctx));
+      await publishToConversation(ctx, input.conversationId, { type: "message", message: dto });
+      return dto;
+    }),
+
+  voteChatPoll: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1), optionIndex: z.number().int().min(0).max(5) }))
+    .mutation(async ({ ctx, input }) => {
+      const { message } = await requireMessage(ctx, input.messageId);
+      if (!message.poll?.options?.length) throw notFound("poll");
+      if (input.optionIndex >= message.poll.options.length) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "That poll option does not exist" });
+      }
+      const pollVotes = { ...(message.pollVotes ?? {}), [me(ctx)]: input.optionIndex };
+      await ctx.db.message.update({ where: { id: input.messageId }, data: { pollVotes } });
+      const dto = await fetchMessageDto(ctx, input.messageId);
+      await publishToConversation(ctx, message.conversationId, {
+        type: "message-edited",
+        message: dto,
+      });
+      return dto;
+    }),
+
+  markRead: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await requireParticipant(ctx, input.conversationId, { allowRequest: true });
+    const readAt = new Date();
+    await ctx.db.conversationParticipant.update({
+      where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+      data: { lastReadAt: readAt },
+    });
+    const user = await ctx.db.user.findUnique({
+      where: { id: me(ctx) },
+      select: { chatReadReceipts: true },
+    });
+    if (user?.chatReadReceipts !== false) {
+      await publishToConversation(ctx, input.conversationId, {
+        type: "read",
+        payload: { readAt: readAt.toISOString() },
+      });
+    }
+    return { readAt: readAt.toISOString() };
+  }),
+
+  typing: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    await requireParticipant(ctx, input.conversationId);
+    await publishToConversation(ctx, input.conversationId, { type: "typing" });
+    return { ok: true };
+  }),
+
+  searchMessages: protectedProcedure
+    .input(
+      z.object({
+        query: z.string().trim().min(1).max(200),
+        conversationId: z.string().min(1).nullish(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const mine = await ctx.db.conversationParticipant.findMany({
+        where: { userId: me(ctx), status: "active" },
+        select: { conversationId: true },
+      });
+      const allowed = mine.map((row: any) => row.conversationId);
+      if (input.conversationId && !allowed.includes(input.conversationId)) {
+        throw forbidden("You are not a member of this conversation");
+      }
+      const now = new Date();
+      const rows = await ctx.db.message.findMany({
+        where: {
+          conversationId: input.conversationId ? input.conversationId : { in: allowed },
+          content: { contains: input.query, mode: "insensitive" },
+          deletedAt: null,
+          AND: [
+            { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+            { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { senderId: me(ctx) }] },
+          ],
+        },
+        include: messageInclude,
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      });
+      return { items: rows.map((row: any) => serializeMessage(row, me(ctx))) };
+    }),
+
+  gallery: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        kind: z.enum(["media", "links", "files"]),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      await requireParticipant(ctx, input.conversationId);
+      const where: Record<string, unknown> = {
+        conversationId: input.conversationId,
+        deletedAt: null,
+      };
+      if (input.kind === "media") where.mediaUrl = { not: null };
+      if (input.kind === "files") where.mediaType = "file";
+      if (input.kind === "links") where.content = { contains: "http", mode: "insensitive" };
+      const rows = await ctx.db.message.findMany({
+        where,
+        include: messageInclude,
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      });
+      return { items: rows.map((row: any) => serializeMessage(row, me(ctx))) };
+    }),
+
+  updateMySettings: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        nickname: z.string().trim().max(50).nullish(),
+        folder: z.string().trim().max(50).nullish(),
+        archived: z.boolean().optional(),
+        pinned: z.boolean().optional(),
+        mutedUntil: z.coerce.date().nullish(),
+        wallpaper: z.string().trim().max(500).nullish(),
+        color: z.string().trim().max(32).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await requireParticipant(ctx, input.conversationId, { allowRequest: true });
+      const { conversationId, ...data } = input;
+      const updated = await ctx.db.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId, userId: me(ctx) } },
+        data,
+      });
+      return {
+        nickname: updated.nickname,
+        folder: updated.folder,
+        archived: updated.archived,
+        pinned: updated.pinned,
+        mutedUntil: updated.mutedUntil?.toISOString() ?? null,
+        wallpaper: updated.wallpaper,
+        color: updated.color,
+      };
+    }),
+
+  updateConversation: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        name: z.string().trim().min(1).max(100).optional(),
+        description: z.string().trim().max(500).nullish(),
+        imageUrl: z.string().trim().max(1000).nullish(),
+        announcement: z.string().trim().max(500).nullish(),
+        disappearingSeconds: z.number().int().min(1).max(60 * 60 * 24 * 30).nullish(),
+        isPublic: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await getConversation(ctx, input.conversationId);
+      const participant = await requireParticipant(ctx, input.conversationId);
+      const { conversationId, ...data } = input;
+      if (conversation.type === "dm") {
+        // In a DM only the disappearing timer is shared settings.
+        const keys = Object.keys(data).filter((key) => key !== "disappearingSeconds");
+        if (keys.length) throw forbidden("Direct messages only allow the disappearing timer");
+      } else if (!isAdminRole(participant.role)) {
+        throw forbidden("Only admins can change conversation settings");
+      }
+      const updated = await ctx.db.conversation.update({ where: { id: conversationId }, data });
+      await publishToConversation(ctx, conversationId, { type: "conversation" });
+      return {
+        id: updated.id,
+        name: updated.name,
+        description: updated.description,
+        imageUrl: updated.imageUrl,
+        announcement: updated.announcement,
+        disappearingSeconds: updated.disappearingSeconds,
+        isPublic: updated.isPublic,
+      };
+    }),
+
+  listRequests: protectedProcedure.query(async ({ ctx }) => {
+    const mine = await ctx.db.conversationParticipant.findMany({
+      where: { userId: me(ctx), status: "request" },
+      include: { conversation: true },
+    });
+    const items = await Promise.all(
+      mine.map((row: any) => summaryFor(ctx, row.conversation, row)),
+    );
+    return { items };
+  }),
+
+  respondRequest: protectedProcedure
+    .input(z.object({ conversationId: z.string().min(1), accept: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const participant = await getParticipant(ctx, input.conversationId, me(ctx));
+      if (!participant || participant.status !== "request") throw notFound("message request");
+      await ctx.db.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+        data: input.accept
+          ? { status: "active", joinedAt: new Date() }
+          : { status: "left", leftAt: new Date() },
+      });
+      await publishToConversation(ctx, input.conversationId, {
+        type: "conversation",
+        payload: { requestAccepted: input.accept },
+      });
+      return { accepted: input.accept };
+    }),
+
+  channelCatalog: protectedProcedure
+    .input(z.object({ query: z.string().trim().max(100).optional() }).optional())
+    .query(async ({ ctx, input }) => {
+      const channels = await ctx.db.conversation.findMany({
+        where: {
+          type: "channel",
+          isPublic: true,
+          ...(input?.query ? { name: { contains: input.query, mode: "insensitive" } } : {}),
+        },
+        orderBy: { lastMessageAt: "desc" },
+        take: 100,
+      });
+      const items = await Promise.all(
+        channels.map(async (channel: any) => {
+          const [subscribers, mine] = await Promise.all([
+            ctx.db.conversationParticipant.count({
+              where: { conversationId: channel.id, status: "active" },
+            }),
+            getParticipant(ctx, channel.id, me(ctx)),
+          ]);
+          return {
+            id: channel.id,
+            name: channel.name,
+            description: channel.description,
+            imageUrl: channel.imageUrl,
+            subscribers,
+            subscribed: mine?.status === "active",
+            lastMessageAt: channel.lastMessageAt?.toISOString() ?? null,
+          };
+        }),
+      );
+      return { items };
+    }),
+
+  subscribe: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const conversation = await getConversation(ctx, input.conversationId);
+    if (conversation.type !== "channel" || !conversation.isPublic) {
+      throw forbidden("Only public channels can be subscribed to");
+    }
+    const existing = await getParticipant(ctx, input.conversationId, me(ctx));
+    if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
+    if (!existing || existing.status !== "active") {
+      await ctx.db.conversationParticipant.upsert({
+        where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+        create: {
+          conversationId: input.conversationId,
+          userId: me(ctx),
+          role: "subscriber",
+          status: "active",
+        },
+        update: { status: "active", leftAt: null },
+      });
+    }
+    return { subscribed: true };
+  }),
+
+  unsubscribe: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
+    const participant = await requireParticipant(ctx, input.conversationId);
+    if (participant.role === "owner") throw forbidden("The owner cannot unsubscribe");
+    await ctx.db.conversationParticipant.update({
+      where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+      data: { status: "left", leftAt: new Date() },
+    });
+    return { subscribed: false };
+  }),
+
+  channelStats: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
+    const participant = await requireParticipant(ctx, input.conversationId);
+    if (!isAdminRole(participant.role)) throw forbidden("Only admins can see channel stats");
+    const [subscribers, messages, views] = await Promise.all([
+      ctx.db.conversationParticipant.count({
+        where: { conversationId: input.conversationId, status: "active" },
+      }),
+      ctx.db.message.count({ where: { conversationId: input.conversationId } }),
+      ctx.db.message.aggregate({
+        where: { conversationId: input.conversationId },
+        _sum: { viewCount: true },
+      }),
+    ]);
+    return { subscribers, messages, views: views._sum.viewCount ?? 0 };
+  }),
+
+  favoriteMessage: protectedProcedure
+    .input(z.object({ messageId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      await requireMessage(ctx, input.messageId);
+      const where = { userId_messageId: { userId: me(ctx), messageId: input.messageId } };
+      const existing = await ctx.db.favoriteMessage.findUnique({ where });
+      if (existing) {
+        await ctx.db.favoriteMessage.delete({ where });
+        return { favorite: false };
+      }
+      await ctx.db.favoriteMessage.create({
+        data: { userId: me(ctx), messageId: input.messageId },
+      });
+      return { favorite: true };
+    }),
+
+  listFavorites: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.favoriteMessage.findMany({
+      where: { userId: me(ctx) },
+      include: { message: { include: messageInclude } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return {
+      items: rows
+        .filter((row: any) => isMessageVisible(row.message, me(ctx)))
+        .map((row: any) => serializeMessage(row.message, me(ctx))),
+    };
+  }),
+
+  iceServers: protectedProcedure.query(async () => {
+    const iceServers: Array<{ urls: string; username?: string; credential?: string }> = [
+      { urls: "stun:stun.l.google.com:19302" },
+    ];
+    const turnUrl = process.env.WEBRTC_TURN_URL?.trim();
+    if (turnUrl) {
+      iceServers.push({
+        urls: turnUrl,
+        username: process.env.WEBRTC_TURN_USERNAME?.trim() || undefined,
+        credential: process.env.WEBRTC_TURN_CREDENTIAL?.trim() || undefined,
+      });
+    }
+    return { iceServers };
+  }),
+
+  startCall: protectedProcedure
+    .input(
+      z.object({
+        conversationId: z.string().min(1),
+        kind: z.enum(["audio", "video"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const conversation = await getConversation(ctx, input.conversationId);
+      await requireParticipant(ctx, input.conversationId);
+      let calleeId: string | null = null;
+      if (conversation.type === "dm") {
+        const other = await ctx.db.conversationParticipant.findFirst({
+          where: { conversationId: input.conversationId, userId: { not: me(ctx) } },
+          include: { user: { select: { id: true, chatWhoCanCall: true } } },
+        });
+        if (!other) throw notFound("conversation");
+        calleeId = other.userId;
+        if (await isBlockedEitherWay(ctx, other.userId)) throw forbidden("You cannot call this person");
+        const calleeFollowsCaller = await follows(ctx, other.userId, me(ctx));
+        if (!canReceiveCall({ chatWhoCanCall: other.user.chatWhoCanCall, calleeFollowsCaller })) {
+          throw forbidden("This person does not accept calls from you");
+        }
+      }
+      const call = await ctx.db.callLog.create({
+        data: {
+          conversationId: input.conversationId,
+          callerId: me(ctx),
+          calleeId,
+          kind: input.kind,
+          status: "ringing",
+        },
+      });
+      await publishToConversation(ctx, input.conversationId, {
+        type: "incoming-call",
+        callId: call.id,
+        payload: { kind: input.kind, callerId: me(ctx) },
+      });
+      return { callId: call.id };
+    }),
+
+  signal: protectedProcedure
+    .input(
+      z.object({
+        callId: z.string().min(1),
+        type: z.enum(["offer", "answer", "ice", "hangup", "reject", "screen"]),
+        payload: z.unknown().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const call = await requireCallParty(ctx, input.callId);
+      const signal = await ctx.db.callSignal.create({
+        data: {
+          callId: input.callId,
+          fromUserId: me(ctx),
+          type: input.type,
+          payload: (input.payload ?? {}) as any,
+        },
+      });
+      if (input.type === "answer" && call.status === "ringing") {
+        await ctx.db.callLog.update({ where: { id: input.callId }, data: { status: "active" } });
+      }
+      if (input.type === "hangup" || input.type === "reject") {
+        await ctx.db.callLog.update({
+          where: { id: input.callId },
+          data: {
+            status: input.type === "reject" ? "rejected" : "ended",
+            endedAt: new Date(),
+          },
+        });
+      }
+      const recipients = await callRecipients(ctx, call);
+      publish(
+        recipients.filter((id) => id !== me(ctx)),
+        {
+          type: "call-signal",
+          conversationId: call.conversationId ?? undefined,
+          callId: input.callId,
+          userId: me(ctx),
+          payload: { signalType: input.type, data: input.payload ?? null, signalId: signal.id },
+        },
+      );
+      return { signalId: signal.id };
+    }),
+
+  pollSignals: protectedProcedure
+    .input(z.object({ callId: z.string().min(1), sinceId: z.string().min(1).nullish() }))
+    .query(async ({ ctx, input }) => {
+      await requireCallParty(ctx, input.callId);
+      const rows = await ctx.db.callSignal.findMany({
+        where: { callId: input.callId },
+        orderBy: { createdAt: "asc" },
+        take: 500,
+      });
+      const start = input.sinceId
+        ? rows.findIndex((row: any) => row.id === input.sinceId) + 1
+        : 0;
+      return {
+        items: rows.slice(start).map((row: any) => ({
+          id: row.id,
+          callId: row.callId,
+          fromUserId: row.fromUserId,
+          type: row.type,
+          payload: row.payload,
+          createdAt: row.createdAt.toISOString(),
+        })),
+      };
+    }),
+
+  callHistory: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.callLog.findMany({
+      where: { OR: [{ callerId: me(ctx) }, { calleeId: me(ctx) }] },
+      include: {
+        caller: { select: userSelect },
+        callee: { select: userSelect },
+        conversation: { select: { id: true, type: true, name: true } },
+      },
+      orderBy: { startedAt: "desc" },
+      take: 100,
+    });
+    return {
+      items: rows.map((row: any) => {
+        const incoming = row.calleeId === me(ctx);
+        const peer = incoming ? row.caller : row.callee;
+        return {
+          id: row.id,
+          conversationId: row.conversationId,
+          conversationName: row.conversation?.name ?? null,
+          kind: row.kind,
+          status: row.status,
+          incoming,
+          missed: incoming && (row.status === "missed" || row.status === "ringing"),
+          peer: peer ?? null,
+          startedAt: row.startedAt.toISOString(),
+          endedAt: row.endedAt?.toISOString() ?? null,
+        };
+      }),
+    };
+  }),
+
+  listLiveRooms: protectedProcedure.query(async ({ ctx }) => {
+    const rooms = await ctx.db.liveRoom.findMany({
+      where: { isPublic: true, endedAt: null },
+      include: { host: { select: userSelect } },
+      orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
+      take: 100,
+    });
+    const items = await Promise.all(
+      rooms.map(async (room: any) => {
+        const [listeners, mine] = await Promise.all([
+          ctx.db.liveRoomParticipant.count({ where: { roomId: room.id, leftAt: null } }),
+          ctx.db.liveRoomParticipant.findUnique({
+            where: { roomId_userId: { roomId: room.id, userId: me(ctx) } },
+          }),
+        ]);
+        return serializeLiveRoom(room, listeners, mine && !mine.leftAt ? mine.role : null);
+      }),
+    );
+    return { items };
+  }),
+
+  createLiveRoom: protectedProcedure
+    .input(
+      z.object({
+        title: z.string().trim().min(1).max(120),
+        isPublic: z.boolean().default(true),
+        scheduledAt: z.coerce.date().nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const room = await ctx.db.liveRoom.create({
+        data: {
+          title: input.title,
+          hostId: me(ctx),
+          isPublic: input.isPublic,
+          scheduledAt: input.scheduledAt ?? null,
+          startedAt: input.scheduledAt ? null : new Date(),
+          participants: { create: [{ userId: me(ctx), role: "host" }] },
+        },
+      });
+      return { roomId: room.id };
+    }),
+
+  joinLiveRoom: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const room = await getLiveRoom(ctx, input.roomId);
+      if (room.endedAt) throw forbidden("That live room has ended");
+      const role = room.hostId === me(ctx) ? "host" : "listener";
+      const existing = await ctx.db.liveRoomParticipant.findUnique({
+        where: { roomId_userId: { roomId: input.roomId, userId: me(ctx) } },
+      });
+      await ctx.db.liveRoomParticipant.upsert({
+        where: { roomId_userId: { roomId: input.roomId, userId: me(ctx) } },
+        create: { roomId: input.roomId, userId: me(ctx), role },
+        // Rejoining keeps a granted speaker role; a fresh join is listener.
+        update: { leftAt: null, ...(existing ? {} : { role }) },
+      });
+      if (!room.startedAt && room.hostId === me(ctx)) {
+        await ctx.db.liveRoom.update({
+          where: { id: input.roomId },
+          data: { startedAt: new Date() },
+        });
+      }
+      await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { joined: true } });
+      return { roomId: input.roomId, role: existing?.role ?? role };
+    }),
+
+  leaveLiveRoom: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db.liveRoomParticipant.updateMany({
+        where: { roomId: input.roomId, userId: me(ctx) },
+        data: { leftAt: new Date(), handRaised: false },
+      });
+      await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { left: true } });
+      return { left: true };
+    }),
+
+  setHand: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1), raised: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const participant = await requireLiveParticipant(ctx, input.roomId);
+      await ctx.db.liveRoomParticipant.update({
+        where: { roomId_userId: { roomId: input.roomId, userId: me(ctx) } },
+        data: { handRaised: input.raised },
+      });
+      await publishToLiveRoom(ctx, input.roomId, {
+        type: "live",
+        payload: { handRaised: input.raised, role: participant.role },
+      });
+      return { handRaised: input.raised };
+    }),
+
+  setSpeaker: protectedProcedure
+    .input(
+      z.object({
+        roomId: z.string().min(1),
+        userId: z.string().min(1),
+        role: z.enum(["speaker", "listener"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const room = await getLiveRoom(ctx, input.roomId);
+      if (room.hostId !== me(ctx)) throw forbidden("Only the host can change speakers");
+      const target = await ctx.db.liveRoomParticipant.findUnique({
+        where: { roomId_userId: { roomId: input.roomId, userId: input.userId } },
+      });
+      if (!target || target.leftAt) throw notFound("participant");
+      await ctx.db.liveRoomParticipant.update({
+        where: { roomId_userId: { roomId: input.roomId, userId: input.userId } },
+        data: { role: input.role, handRaised: false },
+      });
+      await publishToLiveRoom(ctx, input.roomId, {
+        type: "live",
+        payload: { speakerUserId: input.userId, role: input.role },
+      });
+      return { role: input.role };
+    }),
+
+  liveReact: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1), emoji: z.string().trim().min(1).max(16) }))
+    .mutation(async ({ ctx, input }) => {
+      await requireLiveParticipant(ctx, input.roomId);
+      const row = await ctx.db.liveRoomMessage.create({
+        data: { roomId: input.roomId, userId: me(ctx), content: input.emoji, reaction: input.emoji },
+      });
+      await publishToLiveRoom(ctx, input.roomId, {
+        type: "live",
+        payload: { reaction: input.emoji, messageId: row.id },
+      });
+      return { id: row.id };
+    }),
+
+  sendLiveChat: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1), content: z.string().trim().min(1).max(500) }))
+    .mutation(async ({ ctx, input }) => {
+      await requireLiveParticipant(ctx, input.roomId);
+      const row = await ctx.db.liveRoomMessage.create({
+        data: { roomId: input.roomId, userId: me(ctx), content: input.content },
+        include: { user: { select: userSelect } },
+      });
+      const dto = serializeLiveMessage(row);
+      await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { message: dto } });
+      return dto;
+    }),
+
+  liveChat: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const room = await getLiveRoom(ctx, input.roomId);
+      if (!room.isPublic) await requireLiveParticipant(ctx, input.roomId);
+      const rows = await ctx.db.liveRoomMessage.findMany({
+        where: { roomId: input.roomId },
+        include: { user: { select: userSelect } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      });
+      const participants = await ctx.db.liveRoomParticipant.findMany({
+        where: { roomId: input.roomId, leftAt: null },
+        include: { user: { select: userSelect } },
+        orderBy: { joinedAt: "asc" },
+      });
+      return {
+        room: serializeLiveRoom(room, participants.length, null),
+        participants: participants.map((row: any) => ({
+          ...row.user,
+          role: row.role,
+          handRaised: row.handRaised,
+        })),
+        items: rows.reverse().map(serializeLiveMessage),
+      };
+    }),
+
+  endLiveRoom: protectedProcedure
+    .input(z.object({ roomId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const room = await getLiveRoom(ctx, input.roomId);
+      if (room.hostId !== me(ctx)) throw forbidden("Only the host can end the live room");
+      await ctx.db.liveRoom.update({
+        where: { id: input.roomId },
+        data: { endedAt: new Date() },
+      });
+      await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { ended: true } });
+      return { ended: true };
+    }),
+
+  getChatPrivacy: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.db.user.findUnique({
+      where: { id: me(ctx) },
+      select: {
+        chatWhoCanMessage: true,
+        chatWhoCanCall: true,
+        chatReadReceipts: true,
+        chatShowActivity: true,
+      },
+    });
+    return {
+      chatWhoCanMessage: user?.chatWhoCanMessage ?? "everyone",
+      chatWhoCanCall: user?.chatWhoCanCall ?? "everyone",
+      chatReadReceipts: user?.chatReadReceipts ?? true,
+      chatShowActivity: user?.chatShowActivity ?? true,
+    };
+  }),
+
+  updateChatPrivacy: protectedProcedure
+    .input(
+      z.object({
+        chatWhoCanMessage: z.enum(["everyone", "following", "nobody"]).optional(),
+        chatWhoCanCall: z.enum(["everyone", "following", "nobody"]).optional(),
+        chatReadReceipts: z.boolean().optional(),
+        chatShowActivity: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.db.user.update({
+        where: { id: me(ctx) },
+        data: input,
+        select: {
+          chatWhoCanMessage: true,
+          chatWhoCanCall: true,
+          chatReadReceipts: true,
+          chatShowActivity: true,
+        },
+      });
+      return user;
+    }),
+});
+
+/** When the owner leaves, the longest-serving admin/member inherits. */
+async function promoteSuccessor(ctx: Ctx, conversationId: string, leavingRole: string) {
+  if (leavingRole !== "owner") return;
+  const candidates = await ctx.db.conversationParticipant.findMany({
+    where: { conversationId, status: "active" },
+    orderBy: { joinedAt: "asc" },
+  });
+  const successor =
+    candidates.find((row: any) => row.role === "admin") ??
+    candidates.find((row: any) => row.role === "moderator") ??
+    candidates[0];
+  if (successor) {
+    await ctx.db.conversationParticipant.update({
+      where: { conversationId_userId: { conversationId, userId: successor.userId } },
+      data: { role: "owner" },
+    });
+  }
+}
+
+async function requireCallParty(ctx: Ctx, callId: string) {
+  const call = await ctx.db.callLog.findUnique({ where: { id: callId } });
+  if (!call) throw notFound("call");
+  if (call.callerId === me(ctx) || call.calleeId === me(ctx)) return call;
+  if (call.conversationId) {
+    const participant = await getParticipant(ctx, call.conversationId, me(ctx));
+    if (participant?.status === "active") return call;
+  }
+  throw forbidden("You are not part of this call");
+}
+
+async function callRecipients(ctx: Ctx, call: any): Promise<string[]> {
+  if (call.conversationId) return activeParticipantIds(ctx, call.conversationId);
+  return [call.callerId, call.calleeId].filter(Boolean);
+}
+
+async function getLiveRoom(ctx: Ctx, roomId: string) {
+  const room = await ctx.db.liveRoom.findUnique({
+    where: { id: roomId },
+    include: { host: { select: userSelect } },
+  });
+  if (!room) throw notFound("live room");
+  return room;
+}
+
+async function requireLiveParticipant(ctx: Ctx, roomId: string) {
+  const participant = await ctx.db.liveRoomParticipant.findUnique({
+    where: { roomId_userId: { roomId, userId: me(ctx) } },
+  });
+  if (!participant || participant.leftAt) throw forbidden("Join the live room first");
+  return participant;
+}
+
+async function publishToLiveRoom(ctx: Ctx, roomId: string, event: RealtimeEvent) {
+  const rows = await ctx.db.liveRoomParticipant.findMany({
+    where: { roomId, leftAt: null, userId: { not: me(ctx) } },
+    select: { userId: true },
+  });
+  publish(
+    rows.map((row: any) => row.userId),
+    { roomId, userId: me(ctx), ...event },
+  );
+}
+
+function serializeLiveRoom(room: any, listeners: number, myRole: string | null) {
+  return {
+    id: room.id,
+    title: room.title,
+    host: room.host,
+    isPublic: room.isPublic,
+    scheduledAt: room.scheduledAt?.toISOString() ?? null,
+    startedAt: room.startedAt?.toISOString() ?? null,
+    endedAt: room.endedAt?.toISOString() ?? null,
+    listeners,
+    myRole,
+    createdAt: room.createdAt.toISOString(),
+  };
+}
+
+function serializeLiveMessage(row: any) {
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    user: row.user,
+    content: row.content,
+    reaction: row.reaction,
+    createdAt: row.createdAt.toISOString(),
+  };
+}

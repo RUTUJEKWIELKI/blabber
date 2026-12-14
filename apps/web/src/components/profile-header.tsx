@@ -1,6 +1,6 @@
 import { UserAvatar } from "@/components/user-avatar";
-import { Link } from "@tanstack/react-router";
-import { Cake, CalendarDays, Link2, Lock, MapPin, Share2, Users } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Cake, CalendarDays, Link2, Lock, MapPin, MessageCircle, Share2, Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { trpc } from "@/utils/trpc";
@@ -13,6 +13,7 @@ import { formatDate, formatJoinedDate } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { profileEmbedUrl, profileShareUrl } from "@/lib/share";
 
+import { chat } from "./chat/chat-api";
 import { ShareDialog } from "./share-dialog";
 
 export type Profile = {
@@ -38,6 +39,8 @@ export type Profile = {
   bannerStyle?: string | null;
   bannerUrl?: string | null;
   statusText?: string | null;
+  region?: string | null;
+  musicStatus?: string | null;
   profileLinks?: Array<{ label: string; url: string }>;
   birthday?: { day: number; month: number } | null;
   birthdayDay?: number | null;
@@ -88,6 +91,35 @@ function SafetyActions({ profile }: { profile: Profile }) {
     </span>
   );
 }
+function MessageButton({ profile }: { profile: Profile }) {
+  const { t, tError } = useI18n();
+  const navigate = useNavigate();
+  const createDm = useMutation(
+    chat.createDm.mutationOptions({
+      onSuccess: (result: { conversationId: string; requestPending?: boolean }) => {
+        if (result.requestPending) toast.info(t("chat.requestPending"));
+        void navigate({
+          to: "/messages/$conversationId",
+          params: { conversationId: result.conversationId },
+        });
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+  if (profile.isSelf) return null;
+  return (
+    <button
+      type="button"
+      disabled={createDm.isPending}
+      onClick={() => createDm.mutate({ userId: profile.id })}
+      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+    >
+      <MessageCircle className="size-4" aria-hidden="true" />
+      {t("chat.messageAction")}
+    </button>
+  );
+}
+
 export function ProfileHeader({
   profile,
   action,
@@ -126,6 +158,8 @@ export function ProfileHeader({
             <p className="break-all text-sm text-muted-foreground">@{profile.username}</p>
           )}
           {profile.statusText && <p className="mt-1 inline-flex rounded-control bg-accent px-2 py-1 text-sm font-medium text-foreground">{profile.statusText}</p>}
+          {profile.musicStatus && <p className="mt-1 text-sm text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
+          {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
           {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
           {profile.bio && (
             <p className="mt-2 max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
@@ -149,6 +183,7 @@ export function ProfileHeader({
             (!profile.isSelf && (
               <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
             ))}
+          <MessageButton profile={profile} />
           <SafetyActions profile={profile} />
         </div>
       </div>

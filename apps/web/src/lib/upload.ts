@@ -1,7 +1,7 @@
 import { trpcClient } from "../utils/trpc";
 import type { MessageKey } from "./i18n";
 
-export type UploadPurpose = "post" | "avatar" | "banner";
+export type UploadPurpose = "post" | "avatar" | "banner" | "story";
 
 /**
  * Client-side image limits. These must stay in sync with the backend

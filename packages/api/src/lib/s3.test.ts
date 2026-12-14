@@ -251,3 +251,45 @@ test("real presigning works offline and binds content-length/type into the signa
   assert.equal(url.searchParams.get("x-amz-checksum-crc32"), null);
   assert.equal(url.searchParams.get("x-amz-sdk-checksum-algorithm"), null);
 });
+
+test("chat purpose allows video/audio/files up to 25 MiB, story images up to 8 MiB", async () => {
+  const sign: PresignSigner = async () => "https://signed.example/upload";
+  const deps = { config: configured, rateLimiter: createRateLimiter({ limit: 100 }), sign };
+  const chat = await createImageUpload(
+    { userId: "u1", contentType: "video/mp4", size: 20 * 1024 * 1024, purpose: "chat" },
+    deps,
+  );
+  assert.match(chat.key, /\.mp4$/);
+  for (const [contentType, ext] of [
+    ["video/webm", "webm"],
+    ["audio/webm", "webm"],
+    ["audio/mpeg", "mp3"],
+    ["audio/ogg", "ogg"],
+    ["application/pdf", "pdf"],
+    ["text/plain", "txt"],
+    ["application/zip", "zip"],
+  ] as const) {
+    assert.deepEqual(validateUpload({ contentType, size: 10, purpose: "chat" }, 25 * 1024 * 1024), {
+      ok: true,
+      ext,
+    });
+    // The same types stay rejected for image purposes.
+    assert.deepEqual(validateUpload({ contentType, size: 10, purpose: "post" }, 25 * 1024 * 1024), {
+      ok: false,
+      code: "UNSUPPORTED_TYPE",
+    });
+  }
+  await assert.rejects(
+    createImageUpload({ userId: "u1", contentType: "video/mp4", size: 25 * 1024 * 1024 + 1, purpose: "chat" }, deps),
+    (error: unknown) => error instanceof UploadError && error.code === "TOO_LARGE",
+  );
+  await assert.rejects(
+    createImageUpload({ userId: "u1", contentType: "image/png", size: 8 * 1024 * 1024 + 1, purpose: "story" }, deps),
+    (error: unknown) => error instanceof UploadError && error.code === "TOO_LARGE",
+  );
+  const story = await createImageUpload(
+    { userId: "u1", contentType: "image/png", size: 8 * 1024 * 1024, purpose: "story" },
+    deps,
+  );
+  assert.match(story.key, /\.png$/);
+});

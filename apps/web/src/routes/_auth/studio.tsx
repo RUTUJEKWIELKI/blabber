@@ -1,0 +1,249 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Hash } from "lucide-react";
+
+import { CoAuthorRespondSection } from "@/components/extras/co-authors";
+import {
+  EmptyBox,
+  ErrorLine,
+  LoadingLine,
+  PageHeader,
+  panelCls,
+} from "@/components/extras/shared";
+import { PostCard, type FeedPost } from "@/components/post-card";
+import SocialAppShell from "@/components/social-app-shell";
+import { formatDate } from "@/lib/format";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
+import { trpc } from "@/utils/trpc";
+
+export const Route = createFileRoute("/_auth/studio")({
+  component: StudioPage,
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.studio") }] }),
+});
+
+function Stat({ label, value }: { label: string; value: number }) {
+  const { formatNumber } = useI18n();
+  return (
+    <div className={panelCls}>
+      <p className="font-display text-2xl font-semibold tabular-nums">{formatNumber(value)}</p>
+      <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
+    </div>
+  );
+}
+
+function StudioPage() {
+  const { t, language } = useI18n();
+  const { session } = Route.useRouteContext();
+  const user = session.data!.user;
+  const stats = useQuery(trpc.extras.creatorStats.queryOptions());
+  const wrapped = useQuery(trpc.extras.wrapped.queryOptions(undefined));
+
+  const days = stats.data?.last14Days ?? [];
+  const max = Math.max(1, ...days.flatMap((day) => [day.posts, day.likes]));
+  const totalPosts = days.reduce((sum, day) => sum + day.posts, 0);
+  const totalLikes = days.reduce((sum, day) => sum + day.likes, 0);
+
+  const statCards: Array<{ label: MessageKey; value: number }> = stats.data
+    ? [
+        { label: "extras.studioPosts", value: stats.data.posts },
+        { label: "extras.studioFollowers", value: stats.data.followers },
+        { label: "extras.studioFollowing", value: stats.data.following },
+        { label: "extras.studioLikes", value: stats.data.likesReceived },
+        { label: "extras.studioViews", value: stats.data.views },
+        { label: "extras.studioBookmarks", value: stats.data.bookmarksReceived },
+        { label: "extras.studioReposts", value: stats.data.repostsReceived },
+      ]
+    : [];
+
+  const wrappedCards: Array<{ label: MessageKey; value: number }> = wrapped.data
+    ? [
+        { label: "extras.wrappedPosts", value: wrapped.data.posts },
+        { label: "extras.wrappedLikesGiven", value: wrapped.data.likesGiven },
+        { label: "extras.wrappedLikesReceived", value: wrapped.data.likesReceived },
+        { label: "extras.wrappedFollowersGained", value: wrapped.data.followers },
+        { label: "extras.wrappedFollowingGained", value: wrapped.data.following },
+        { label: "extras.wrappedActiveDays", value: wrapped.data.activeDays },
+        { label: "extras.wrappedBookmarks", value: wrapped.data.bookmarks },
+        { label: "extras.wrappedReposts", value: wrapped.data.reposts },
+      ]
+    : [];
+  const wrappedEmpty =
+    wrapped.data && wrapped.data.posts === 0 && wrapped.data.likesGiven === 0 && wrapped.data.followers === 0;
+
+  return (
+    <SocialAppShell activePage="profile">
+      <section className="py-6 sm:py-8">
+        <PageHeader title={t("extras.studioTitle")} subtitle={t("extras.studioSubtitle")} />
+
+        {stats.isPending ? (
+          <LoadingLine />
+        ) : stats.isError ? (
+          <div className="mt-6">
+            <ErrorLine />
+          </div>
+        ) : (
+          stats.data && (
+            <>
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {statCards.map((card) => (
+                  <Stat key={card.label} label={t(card.label)} value={card.value} />
+                ))}
+              </div>
+
+              <div className={`${panelCls} mt-6`}>
+                <h2 className="font-display text-lg font-semibold">{t("extras.studioLast14")}</h2>
+                <div
+                  className="mt-4 flex h-36 items-end gap-1"
+                  role="img"
+                  aria-label={t("extras.studioChartLabel", {
+                    posts: t("count.posts", { count: totalPosts }),
+                    likes: t("count.likes", { count: totalLikes }),
+                  })}
+                >
+                  {days.map((day) => (
+                    <div
+                      key={day.date}
+                      className="flex min-w-0 flex-1 items-end justify-center gap-px"
+                      title={t("extras.studioDayLabel", {
+                        date: formatDate(day.date, language),
+                        posts: t("count.posts", { count: day.posts }),
+                        likes: t("count.likes", { count: day.likes }),
+                      })}
+                    >
+                      <span
+                        className="w-1/3 bg-primary"
+                        style={{ height: `${Math.max(3, (day.posts / max) * 100)}%` }}
+                      />
+                      <span
+                        className="w-1/3 bg-[#9A3B1E]"
+                        style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+                  <span>
+                    <span className="mr-1 inline-block size-2.5 bg-primary" />
+                    {t("extras.studioPosts")}
+                  </span>
+                  <span>
+                    <span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />
+                    {t("extras.studioLikes")}
+                  </span>
+                </p>
+                <ul className="sr-only">
+                  {days.map((day) => (
+                    <li key={day.date}>
+                      {t("extras.studioDayLabel", {
+                        date: formatDate(day.date, language),
+                        posts: t("count.posts", { count: day.posts }),
+                        likes: t("count.likes", { count: day.likes }),
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.studioTopPosts")}</h2>
+              {stats.data.topPosts.length ? (
+                <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+                  <div className="divide-y divide-border">
+                    {(stats.data.topPosts as unknown as FeedPost[]).map((post) => (
+                      <PostCard key={post.id} post={post} currentUserId={user.id} />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.studioNoTopPosts")}</EmptyBox>
+                </div>
+              )}
+            </>
+          )
+        )}
+
+        {wrapped.isPending ? (
+          <LoadingLine />
+        ) : wrapped.isError ? (
+          <div className="mt-8">
+            <ErrorLine />
+          </div>
+        ) : (
+          wrapped.data && (
+            <section className="mt-10" aria-label={t("extras.wrappedTitle", { year: wrapped.data.year })}>
+              <h2 className="font-display text-2xl font-semibold">
+                {t("extras.wrappedTitle", { year: wrapped.data.year })}
+              </h2>
+              {wrappedEmpty ? (
+                <div className="mt-3">
+                  <EmptyBox>{t("extras.wrappedEmpty")}</EmptyBox>
+                </div>
+              ) : (
+                <>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {wrappedCards.map((card) => (
+                      <Stat key={card.label} label={t(card.label)} value={card.value} />
+                    ))}
+                  </div>
+                  <div className={`${panelCls} mt-4`}>
+                    <h3 className="font-display text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h3>
+                    {wrapped.data.topHashtags.length ? (
+                      <ul className="mt-3 flex flex-wrap gap-2">
+                        {wrapped.data.topHashtags.map((entry: any) => (
+                          <li key={entry.tag}>
+                            <Link
+                              to="/tags/$tag"
+                              params={{ tag: entry.tag }}
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                              <Hash className="size-4 text-primary" aria-hidden="true" />
+                              {entry.tag}
+                              <span className="tabular-nums text-muted-foreground">
+                                {t("count.posts", { count: entry.count })}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">{t("extras.wrappedNoHashtags")}</p>
+                    )}
+                    {wrapped.data.mostLikedPost && (
+                      <div className="mt-5 border-t border-border pt-4">
+                        <h3 className="font-display text-lg font-semibold">{t("extras.wrappedMostLiked")}</h3>
+                        <Link
+                          to="/posts/$postId"
+                          params={{ postId: wrapped.data.mostLikedPost.id }}
+                          className="mt-2 block rounded-panel border border-border bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          {wrapped.data.mostLikedPost.imageUrl && (
+                            <img
+                              src={wrapped.data.mostLikedPost.imageUrl}
+                              alt=""
+                              className="mb-3 max-h-56 w-full rounded-control object-cover"
+                              loading="lazy"
+                            />
+                          )}
+                          <p className="text-sm leading-6 break-words whitespace-pre-wrap">
+                            {wrapped.data.mostLikedPost.content}
+                          </p>
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            {t("count.likes", { count: wrapped.data.mostLikedPost.likeCount })} ·{" "}
+                            {formatDate(wrapped.data.mostLikedPost.createdAt, language)}
+                          </p>
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          )
+        )}
+
+        <CoAuthorRespondSection />
+      </section>
+    </SocialAppShell>
+  );
+}

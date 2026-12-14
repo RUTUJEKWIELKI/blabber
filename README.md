@@ -58,6 +58,23 @@ richer embeds, `/health` and `/status`. Full checklist with evidence:
 [docs/67-things-2026-12-14.md](docs/67-things-2026-12-14.md). Database changes
 are in migration `20261214010000_sixty_seven` and must be applied before deploy.
 
+## Chat and extras (2026-12-14)
+
+incommon Chat: 1:1 DMs with message requests, group chats with roles and
+invite links, broadcast channels with subscriptions and a catalog, reactions,
+replies, forwarding, edit/delete/pin, polls, voice notes and S3 attachments,
+stickers, scheduled and disappearing messages, read receipts, typing
+indicators, search, media gallery, folders/archive/pinned conversations,
+mini chat window, WebRTC 1:1 audio/video calls with screen sharing and PiP,
+and text Live Rooms with host/speaker/listener roles. Realtime over SSE
+(`GET /events`) with polling fallback. Plus Stories, Notes, Events, Spaces,
+Boards/Moments, Custom Feeds, Common Ground interest matching, Discover
+People, Local feed, Music status, Collaborations, Bookmarks Pro, Creator
+Studio and Wrapped. Architecture, TURN env and honest limits (no E2EE, no
+SFU for group calls/live media yet): `docs/chat.md`; source spec:
+`docs/chat-spec.md`. Database changes are in migration
+`20261214210000_chat` and must be applied before deploy.
+
 ## Features
 
 - **TypeScript** - For type safety and improved developer experience

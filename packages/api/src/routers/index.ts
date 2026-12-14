@@ -1,4 +1,6 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
+import { chatRouter } from "./chat";
+import { extrasRouter } from "./extras";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
 import { safetyRouter } from "./safety";
@@ -18,5 +20,7 @@ export const appRouter = router({
   user: userRouter,
   safety: safetyRouter,
   upload: uploadRouter,
+  chat: chatRouter,
+  extras: extrasRouter,
 });
 export type AppRouter = typeof appRouter;
