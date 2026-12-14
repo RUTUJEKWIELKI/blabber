@@ -5,6 +5,7 @@ import { ArrowLeft, Rss, Share2, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 
 import {
   EmptyBox,
@@ -27,7 +28,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/feeds")({
   component: FeedsPage,
-  validateSearch: z.object({ token: z.string().max(200).optional() }),
+  validateSearch: z.object({ token: optionalStringParam(200) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.feeds") }] }),
 });
 

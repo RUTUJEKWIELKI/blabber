@@ -99,7 +99,13 @@ function OnboardingPage() {
       }
       if (step === 1) {
         const trimmedName = name.trim();
-        if (trimmedName.length >= 2 && (trimmedName !== user.name || bio !== (user.bio ?? ""))) {
+        if (trimmedName.length < 2) {
+          // Silently skipping would drop the bio edit too and look saved.
+          toast.error(t("validation.nameMin"));
+          setBusy(false);
+          return;
+        }
+        if (trimmedName !== user.name || bio !== (user.bio ?? "")) {
           await saveProfile.mutateAsync({ name: trimmedName, bio: bio.trim() || null });
         }
       }
@@ -180,6 +186,8 @@ function OnboardingPage() {
           {step === 0 && (
             catalog.isPending || mine.isPending ? (
               <PeopleSkeleton />
+            ) : catalog.isError || mine.isError ? (
+              <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
             ) : (
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("extras.interestsTitle")}>
                 {(catalog.data?.all ?? []).map((slug) => {
@@ -236,6 +244,8 @@ function OnboardingPage() {
           {step === 2 && (
             suggestions.isPending ? (
               <PeopleSkeleton />
+            ) : suggestions.isError ? (
+              <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
             ) : !suggestions.data?.length ? (
               <EmptyState
                 illustration="people"

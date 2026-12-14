@@ -13,6 +13,7 @@ import {
   canvasFilter, cropRect, DEFAULT_FILTERS, type CropRatio, type PhotoFilters,
 } from "@/lib/beta5";
 import { useI18n } from "@/lib/i18n";
+import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 
 type MediaItem = {
@@ -32,16 +33,16 @@ function Lightbox({ items, index, onClose, onIndex }: {
   useEffect(() => { setZoom(1); }, [index]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") onIndex(Math.min(items.length - 1, index + 1));
       if (e.key === "ArrowLeft") onIndex(Math.max(0, index - 1));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [index, items.length, onClose, onIndex]);
+  const dialogRef = useModal(Boolean(item), onClose);
   if (!item) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
       aria-label={item.imageAlt ?? t("beta5.mediaTitle")}>
       <div className="flex items-center justify-between gap-2 text-white">
         <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>

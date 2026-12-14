@@ -82,6 +82,7 @@ function ExplorePage() {
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("explore.trendingHashtags")}</h2>
         <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
           {trending.isPending ? <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("shell.loadingHashtags")}</p>
+          : trending.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !trending.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noHashtags")}</p>
           : <ul className="divide-y divide-border">{trending.data.map(({ tag, count }) => (
             <li key={tag} className="flex items-center gap-2 px-4 py-2 transition-colors hover:bg-muted/50">
@@ -93,6 +94,7 @@ function ExplorePage() {
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("explore.trendingPeople")}</h2>
         <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
           {people.isPending ? <div className="px-4 py-4"><PeopleSkeleton /></div>
+          : people.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !people.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noTrendingPeople")}</p>
           : <ul className="divide-y divide-border">{(people.data as unknown as any[]).map((person: any) => (
             <li key={person.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
@@ -110,6 +112,7 @@ function ExplorePage() {
         <div className="mt-4">
           {effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
           : topWeek.isPending ? <FeedSkeleton />
+          : topWeek.isError ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !topWeek.data?.length ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{t("explore.noPostsWeek")}</p>
           : <div className="space-y-3">{(topWeek.data as unknown as FeedPost[]).map((post) => <PostCard key={post.id} post={post} currentUserId={user.id} />)}</div>}
         </div>

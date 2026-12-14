@@ -32,6 +32,7 @@ import z from "zod";
 import { authClient } from "@/lib/auth-client";
 import { getAuthDestination } from "@/lib/auth-destination";
 import { inviteStateKey } from "@/lib/beta7";
+import { isHttpUrl } from "@/lib/safe-url";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -117,7 +118,7 @@ const signUpSchema = z
       .string()
       .trim()
       .refine(
-        (value) => value === "" || (z.url().safeParse(value).success && value.length <= 200),
+        (value) => value === "" || (isHttpUrl(value) && value.length <= 200),
         "validation.website",
       )
       .transform((value) => value || undefined),
@@ -173,6 +174,14 @@ export default function SignUpForm({
     ...trpc.beta.validateInvite.queryOptions({ code: invite.trim().toUpperCase() }),
     enabled: inviteShape,
   });
+  // The form is noValidate, so `required` on the invite input does not
+  // stop submission: gate the submit button explicitly whenever
+  // invite-only registration has no
+  // verified code yet (otherwise the server rejects with a generic
+  // error after the user filled the whole form).
+  const inviteBlocked =
+    (inviteOnly && (!inviteShape || inviteCheck.isPending || inviteCheck.data?.valid !== true)) ||
+    (Boolean(inviteCode) && invite.trim() !== "" && inviteShape && inviteCheck.data?.valid === false);
   const [showOptional, setShowOptional] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -382,6 +391,17 @@ export default function SignUpForm({
         onSubmit={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (inviteBlocked) return;
+          // Errors inside the collapsed optional section would otherwise
+          // fail silently: the fields are unmounted, so nothing shows
+          // and the submit button just stops working.
+          const parsed = signUpSchema.safeParse(form.state.values);
+          if (!parsed.success) {
+            const optionalFields = ["username", "dateOfBirth", "gender", "phoneNumber", "country", "city", "website", "bio"];
+            if (parsed.error.issues.some((issue) => optionalFields.includes(String(issue.path[0])))) {
+              setShowOptional(true);
+            }
+          }
           form.handleSubmit();
         }}
         className="space-y-5"
@@ -653,7 +673,7 @@ export default function SignUpForm({
               type="submit"
               size="lg"
               className="min-h-12 w-full text-[15px] font-semibold rounded-full"
-              disabled={!canSubmit || isSubmitting}
+              disabled={!canSubmit || isSubmitting || inviteBlocked}
             >
               {isSubmitting ? (
                 t("auth.creatingAccount")

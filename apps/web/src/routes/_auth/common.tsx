@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { optionalEnumParam } from "@/lib/search-params";
 
 import { CommonJournal, CommonRewind } from "@/components/beta5/common-journal";
 import { CommonChallenges, CommonMap, CommonPolls, GoalsProgress } from "@/components/beta5/common-social";
@@ -14,7 +15,7 @@ type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_auth/common")({
   component: CommonPage,
-  validateSearch: z.object({ tab: z.enum(TABS).optional() }),
+  validateSearch: z.object({ tab: optionalEnumParam(TABS) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "beta5.titleCommon") }] }),
 });
 

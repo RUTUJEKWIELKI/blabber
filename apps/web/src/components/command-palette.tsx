@@ -26,6 +26,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { moveCommandSelection, rankCommands, type CommandItem } from "@/lib/design-v3";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
+import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 
 type PaletteItem = CommandItem & {
@@ -55,6 +56,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useModal(open, onClose);
   const deferredQuery = useDeferredValue(query.trim());
 
   useEffect(() => {
@@ -169,10 +171,8 @@ export function CommandPalette({
     } else if (event.key === "Enter") {
       event.preventDefault();
       visible[selected]?.run();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
     }
+    // Escape / Tab trap / scroll lock / focus restore: useModal.
   }
 
   let lastGroup: PaletteItem["group"] | null = null;
@@ -184,6 +184,7 @@ export function CommandPalette({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("design.commandPalette")}

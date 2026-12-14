@@ -1863,7 +1863,7 @@ export const uniqueRouter = router({
   myAskInbox: protectedProcedure.query(async ({ ctx }): Promise<AskDTO[]> => {
     const c = ctx as Ctx;
     const rows = await db(c).askQuestion.findMany({
-      where: { recipientId: me(c), status: { in: ["pending", "answered"] } },
+      where: { recipientId: me(c), status: { in: ["pending", "answered", "hidden"] } },
       orderBy: { createdAt: "desc" },
       take: 100,
     });

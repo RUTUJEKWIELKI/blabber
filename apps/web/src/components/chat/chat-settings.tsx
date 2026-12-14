@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/user-avatar";
-import { DISAPPEARING_OPTIONS, MUTE_OPTIONS, muteUntilIso } from "@/lib/chat-ui";
+import { DISAPPEARING_OPTIONS, MUTE_OPTIONS, isModeratorRole, muteUntilIso } from "@/lib/chat-ui";
 import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
@@ -58,6 +58,9 @@ export function ConversationSettings({
   const invalidate = useInvalidate();
   const isAdmin = conversation.myRole === "owner" || conversation.myRole === "admin";
   const isOwner = conversation.myRole === "owner";
+  // The API lets moderators add members and rotate invite links, but
+  // only the owner changes roles and only admins remove members.
+  const isModerator = isModeratorRole(conversation.myRole);
   const [nickname, setNickname] = useState(
     conversation.participants.find((p) => p.id === myId)?.nickname ?? "",
   );
@@ -262,15 +265,15 @@ export function ConversationSettings({
             <label className={labelClass} htmlFor="chat-name">
               {conversation.type === "channel" ? t("chat.channelName") : t("chat.groupName")}
             </label>
-            <input id="chat-name" value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} mt-1`} />
+            <input id="chat-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} className={`${inputClass} mt-1`} />
           </div>
           <div>
             <label className={labelClass} htmlFor="chat-description">{t("chat.description")}</label>
-            <textarea id="chat-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputClass} mt-1 py-2`} />
+            <textarea id="chat-description" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputClass} mt-1 py-2`} />
           </div>
           <div>
             <label className={labelClass} htmlFor="chat-announcement">{t("chat.announcement")}</label>
-            <textarea id="chat-announcement" value={announcement} onChange={(e) => setAnnouncement(e.target.value)} placeholder={t("chat.announcementPlaceholder")} rows={2} className={`${inputClass} mt-1 py-2`} />
+            <textarea id="chat-announcement" value={announcement} maxLength={500} onChange={(e) => setAnnouncement(e.target.value)} placeholder={t("chat.announcementPlaceholder")} rows={2} className={`${inputClass} mt-1 py-2`} />
           </div>
           {conversation.type === "channel" && (
             <label className={toggleRow}>
@@ -302,6 +305,7 @@ export function ConversationSettings({
           <Button
             type="button"
             className="min-h-11 rounded-full font-semibold"
+            disabled={updateConversation.isPending}
             onClick={() =>
               updateConversation.mutate({
                 conversationId: conversation.id,
@@ -331,7 +335,7 @@ export function ConversationSettings({
                 <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void copyInvite()}>
                   <Copy className="size-4" aria-hidden="true" /> {t("chat.copyLink")}
                 </Button>
-                {isAdmin && (
+                {isModerator && (
                   <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
                     <RefreshCw className="size-4" aria-hidden="true" /> {t("chat.newInvite")}
                   </Button>
@@ -339,7 +343,7 @@ export function ConversationSettings({
               </div>
             </div>
           ) : (
-            isAdmin && (
+            isModerator && (
               <Button type="button" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
                 {t("chat.newInvite")}
               </Button>
@@ -387,16 +391,20 @@ export function ConversationSettings({
               </span>
               {isAdmin && person.id !== myId && person.role !== "owner" && (
                 <span className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setRole.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}
-                    className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    {person.role === "admin" ? t("chat.makeMember") : t("chat.makeAdmin")}
-                  </button>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      disabled={setRole.isPending}
+                      onClick={() => setRole.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}
+                      className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                    >
+                      {person.role === "admin" ? t("chat.makeMember") : t("chat.makeAdmin")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label={t("chat.removeMember")}
+                    disabled={removeMember.isPending}
                     onClick={() => removeMember.mutate({ conversationId: conversation.id, userId: person.id })}
                     className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                   >
@@ -407,7 +415,7 @@ export function ConversationSettings({
             </li>
           ))}
         </ul>
-        {isAdmin && conversation.type === "group" && (
+        {isModerator && conversation.type !== "dm" && (
           <div className="mt-3">
             <label className={labelClass} htmlFor="chat-add-people">{t("chat.addMembers")}</label>
             <input
@@ -428,6 +436,7 @@ export function ConversationSettings({
                     <button
                       type="button"
                       aria-label={t("chat.addMembers")}
+                      disabled={addMembers.isPending}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
                       className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
@@ -440,7 +449,7 @@ export function ConversationSettings({
         )}
       </section>
 
-      {conversation.type !== "dm" && !isOwner && (
+      {conversation.type !== "dm" && (
         <section className="border-t border-border pt-4">
           {confirmLeave ? (
             <div className="flex flex-wrap items-center gap-2">

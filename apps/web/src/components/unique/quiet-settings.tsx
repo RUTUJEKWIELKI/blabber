@@ -128,7 +128,9 @@ export function QuietSettingsSection() {
   );
 
   const quiet = draft ?? DEFAULT_QUIET_PREFS;
+  const loaded = draft !== null;
   const updateQuiet = (patch: Partial<QuietPrefs>) => {
+    if (!loaded) return;
     const next = { ...quiet, ...patch };
     setDraft(next);
     setQuietPrefs(next);
@@ -225,12 +227,12 @@ export function QuietSettingsSection() {
               { value: "friends", label: t("unique.askWhoFriends") },
               { value: "nobody", label: t("unique.askWhoNobody") },
             ]}
-            onChange={(askWho) => save.mutate({ askWho })}
+            onChange={(askWho) => { if (prefs) save.mutate({ askWho }); }}
           />
           <Toggle
             label={t("unique.askAllowAnonymous")}
             checked={prefs?.askAllowAnonymous ?? true}
-            onChange={(askAllowAnonymous) => save.mutate({ askAllowAnonymous })}
+            onChange={(askAllowAnonymous) => { if (prefs) save.mutate({ askAllowAnonymous }); }}
           />
         </div>
       </section>
@@ -246,12 +248,12 @@ export function QuietSettingsSection() {
               { value: "followers", label: t("unique.cg2VisibilityFollowers") },
               { value: "nobody", label: t("unique.cg2VisibilityNobody") },
             ]}
-            onChange={(interestsVisibility) => save.mutate({ interestsVisibility })}
+            onChange={(interestsVisibility) => { if (prefs) save.mutate({ interestsVisibility }); }}
           />
           <Toggle
             label={t("unique.cg2HideFromMatches")}
             checked={prefs?.hideFromMatches ?? false}
-            onChange={(hideFromMatches) => save.mutate({ hideFromMatches })}
+            onChange={(hideFromMatches) => { if (prefs) save.mutate({ hideFromMatches }); }}
           />
         </div>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("unique.cg2HideBody")}</p>

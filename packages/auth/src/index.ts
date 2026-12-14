@@ -5,6 +5,9 @@ import { passkey } from "@better-auth/passkey";
 import { multiSession, twoFactor } from "better-auth/plugins";
 
 import { deliverAuthMail } from "./mailer";
+import { sanitizeProfileFields } from "./profile-fields";
+
+export { sanitizeProfileFields } from "./profile-fields";
 
 export { deliverAuthMail, readSmtpConfig, sendMail } from "./mailer";
 export type { SmtpConfig } from "./mailer";
@@ -217,7 +220,7 @@ export function createAuth(
             // Deliberately NOT caught: throwing here is the registration
             // gate (closed beta). Existing accounts never hit this hook.
             await hooks.onUserCreateBefore?.({ email: user.email, name: user.name });
-            return { data: user };
+            return { data: sanitizeProfileFields(user) };
           },
           after: async (user) => {
             if (!hooks.onUserCreated) return;
@@ -227,6 +230,11 @@ export function createAuth(
               console.error("[auth] onUserCreated hook failed", error);
             }
           },
+        },
+        update: {
+          // update-user accepts the same additionalFields as sign-up;
+          // apply the same limits so it cannot bypass profile rules.
+          before: async (user) => ({ data: sanitizeProfileFields(user) }),
         },
       },
       session: {

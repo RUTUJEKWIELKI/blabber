@@ -5,6 +5,7 @@ import { ArrowLeft, FolderPlus, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
@@ -15,7 +16,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/bookmarks")({
   component: BookmarksPage,
-  validateSearch: z.object({ collection: z.string().max(200).optional() }),
+  validateSearch: z.object({ collection: optionalStringParam(200) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.bookmarks") }] }),
 });
 
@@ -52,6 +53,7 @@ function BookmarksPage() {
   const queryClient = useQueryClient();
   const copyLink = useCopyLink();
   const [collectionId, setCollectionId] = useState<string | undefined>(undefined);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [notePostId, setNotePostId] = useState("");
   const [note, setNote] = useState("");
@@ -86,7 +88,11 @@ function BookmarksPage() {
             <span key={collection.id} className="inline-flex items-center">
               <button type="button" aria-pressed={collectionId === collection.id} onClick={() => setCollectionId(collection.id)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${collectionId === collection.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{collection.name} ({formatNumber(collection.count)})</button>
               <button type="button" aria-label={t("extras.bookmarkShareCollection")} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-foreground" disabled={shareCollection.isPending} onClick={() => shareCollection.mutate({ collectionId: collection.id })}><Share2 className="mx-auto size-4" aria-hidden="true" /></button>
-              <button type="button" aria-label={t("bookmarks.deleteCollection", { name: collection.name })} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-destructive" disabled={remove.isPending} onClick={() => remove.mutate({ id: collection.id })}><Trash2 className="mx-auto size-4" aria-hidden="true" /></button>
+              {confirmDeleteId === collection.id ? (
+                <button type="button" className="min-h-11 cursor-pointer rounded-full bg-destructive px-3 text-sm font-semibold text-white" disabled={remove.isPending} onClick={() => { setConfirmDeleteId(null); remove.mutate({ id: collection.id }); }}>{t("admin.confirmAction")}</button>
+              ) : (
+                <button type="button" aria-label={t("bookmarks.deleteCollection", { name: collection.name })} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-destructive" disabled={remove.isPending} onClick={() => setConfirmDeleteId(collection.id)} onBlur={() => setConfirmDeleteId((current) => (current === collection.id ? null : current))}><Trash2 className="mx-auto size-4" aria-hidden="true" /></button>
+              )}
             </span>
           ))}
         </div>

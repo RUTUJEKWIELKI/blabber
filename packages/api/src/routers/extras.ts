@@ -20,6 +20,7 @@ import {
   validateInterestSlugs,
   type CustomFeedDef,
 } from "../lib/extras";
+import { isSpaceConversationVisible } from "../lib/chat";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
 import { filterPostsByVisibility } from "../lib/social";
 import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
@@ -1547,11 +1548,27 @@ export const extrasRouter = router({
           take: 100,
         }),
       ]);
-      const memberCounts = conversations.length
+      // Private groups/private channels are listed only for their
+      // active members; public channels are discoverable by anyone.
+      const myMemberships = conversations.length
+        ? await db.conversationParticipant.findMany({
+            where: {
+              conversationId: { in: conversations.map((c: any) => c.id) },
+              userId: me,
+              status: "active",
+            },
+            select: { conversationId: true },
+          })
+        : [];
+      const myConversationIds = new Set(myMemberships.map((row: any) => row.conversationId));
+      const visibleConversations = conversations.filter((conversation: any) =>
+        isSpaceConversationVisible(conversation, myConversationIds.has(conversation.id)),
+      );
+      const memberCounts = visibleConversations.length
         ? await db.conversationParticipant.groupBy({
             by: ["conversationId"],
             where: {
-              conversationId: { in: conversations.map((c: any) => c.id) },
+              conversationId: { in: visibleConversations.map((c: any) => c.id) },
               status: "active",
             },
             _count: { conversationId: true },
@@ -1566,11 +1583,11 @@ export const extrasRouter = router({
           name: space.name,
           description: space.description ?? null,
           owner: owners.get(space.ownerId) ?? { id: space.ownerId, name: "", username: null, image: null },
-          channelCount: conversations.length,
+          channelCount: visibleConversations.length,
           mine: space.ownerId === me,
           createdAt: space.createdAt.toISOString(),
         },
-        channels: conversations.map((conversation: any) => ({
+        channels: visibleConversations.map((conversation: any) => ({
           id: conversation.id,
           name: conversation.name ?? null,
           type: conversation.type,
@@ -1604,6 +1621,16 @@ export const extrasRouter = router({
       }
       if (conversation.type === "dm") {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Direct messages cannot be added to a space" });
+      }
+      // Only a member may place a conversation in a space; otherwise a
+      // space owner could pull someone else's private group into a
+      // public listing (and out of its current space) by id alone.
+      const membership = await db.conversationParticipant.findUnique({
+        where: { conversationId_userId: { conversationId: conversation.id, userId: me } },
+        select: { status: true },
+      });
+      if (membership?.status !== "active") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "You are not a member of this conversation" });
       }
       await db.conversation.update({
         where: { id: conversation.id },

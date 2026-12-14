@@ -11,6 +11,7 @@ import { STORY_BACKGROUND_CLASSES, type SocialStory } from "@/components/social/
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { isTypingTarget, useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInvalidate, type PersonUser } from "./shared";
@@ -113,14 +114,26 @@ function StoryViewer({
     setStoryIndex(0);
   }, [groupIndex]);
 
+  // Drafts belong to one story: carrying a reply/highlight title to the
+  // next story would send it to the wrong author.
+  useEffect(() => {
+    setReply("");
+    setHighlightTitle("");
+    setViewersOpen(false);
+  }, [story?.id]);
+
   useEffect(() => {
     if (story && !story.mine && !story.seen) view.mutate({ storyId: story.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [story?.id]);
 
+  const dialogRef = useModal(true, onClose);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      // Arrows move the caret / change the select / seek the video
+      // while the user is interacting with a control, not the story.
+      if (isTypingTarget(event.target)) return;
+      if ((event.target as HTMLElement | null)?.tagName === "VIDEO") return;
       if (event.key === "ArrowRight") next();
       if (event.key === "ArrowLeft") previous();
     }
@@ -143,6 +156,7 @@ function StoryViewer({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
@@ -470,11 +484,11 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
   const others = groups.filter((group) => group.user.id !== currentUser.id);
 
   return (
-    <section aria-label={t("extras.storiesTitle")} className="mt-6">
+    <section aria-label={t("extras.storiesTitle")} className="mt-2.5">
       <h2 className="sr-only">{t("extras.storiesTitle")}</h2>
       <CoAuthorInvites />
-      <ul className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2">
-        <li className="flex w-16 shrink-0 flex-col items-center gap-1">
+      <ul className="flex gap-3 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <li className="flex w-14 shrink-0 flex-col items-center gap-1">
           <span className="relative">
             <button
               type="button"
@@ -485,7 +499,18 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
               <span
                 className={`block rounded-avatar p-0.5 ${mineIndex >= 0 ? "bg-primary" : "border-2 border-dashed border-control-border"}`}
               >
-                <UserAvatar name={currentUser.name} image={currentUser.image} size="lg" />
+                <UserAvatar name={currentUser.name} image={currentUser.image} size="lg" className="size-12 text-base" />
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label={t("social.storyArchiveTitle")}
+              title={t("social.storyArchiveTitle")}
+              onClick={() => setArchiveOpen(true)}
+              className="absolute -top-3 -left-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full border border-border bg-card">
+                <Archive className="size-3.5" aria-hidden="true" />
               </span>
             </button>
             <button
@@ -499,14 +524,7 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
               </span>
             </button>
           </span>
-          <span className="w-full truncate text-center text-xs text-muted-foreground">{t("extras.yourStory")}</span>
-          <button
-            type="button"
-            className="min-h-11 cursor-pointer text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            onClick={() => setArchiveOpen(true)}
-          >
-            {t("social.storyArchiveTitle")}
-          </button>
+          <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground">{t("extras.yourStory")}</span>
         </li>
         {others.map((group) => {
           const unseen = group.stories.some((story) => !story.seen);
@@ -520,10 +538,10 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
                 onClick={() => setViewerGroup(index)}
               >
                 <span className={`block rounded-avatar p-0.5 ${unseen ? "bg-primary" : "bg-muted"}`}>
-                  <UserAvatar name={group.user.name} image={group.user.image} size="lg" />
+                  <UserAvatar name={group.user.name} image={group.user.image} size="lg" className="size-12 text-base" />
                 </span>
               </button>
-              <span className="w-full truncate text-center text-xs text-muted-foreground" title={group.user.name}>{group.user.name}</span>
+              <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground" title={group.user.name}>{group.user.name}</span>
             </li>
           );
         })}

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 
 import { chat, type ChatMessage } from "@/components/chat/chat-api";
 import { CallHistory, ChatPrivacySettings } from "@/components/chat/chat-settings";
@@ -19,7 +20,7 @@ import { getLanguage } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/messages")({
   component: MessagesPage,
-  validateSearch: z.object({ invite: z.string().max(200).optional(), stickerPack: z.string().max(200).optional() }),
+  validateSearch: z.object({ invite: optionalStringParam(200), stickerPack: optionalStringParam(200) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.messages") }] }),
 });
 

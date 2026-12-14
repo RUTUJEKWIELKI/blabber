@@ -5,6 +5,7 @@ import { CalendarHeart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 
 import {
   EmptyBox,
@@ -25,7 +26,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/daily")({
   component: DailyPage,
-  validateSearch: z.object({ question: z.string().max(200).optional() }),
+  validateSearch: z.object({ question: optionalStringParam(200) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.daily") }] }),
 });
 

@@ -301,3 +301,25 @@ export function mediaKindForType(contentType: string): "image" | "video" | "audi
   if (contentType.startsWith("audio/")) return "audio";
   return "file";
 }
+
+/** Roles that moderate a conversation; mirrors packages/api lib/chat. */
+export function isModeratorRole(role: string | null | undefined): boolean {
+  return role === "owner" || role === "admin" || role === "moderator";
+}
+
+/**
+ * May the viewer write here? Mirrors the API's canWriteInConversation:
+ * active participants only, subscribers never, and in a channel only
+ * owner/admin/moderator. A DM message request (status "request") may
+ * still reply, which the API treats as accepting the request.
+ */
+export function canPostInConversation(
+  type: string,
+  role: string | null | undefined,
+  status: string | null | undefined,
+): boolean {
+  if (type === "dm") return status === "active" || status === "request";
+  if (status !== "active" || role === "subscriber") return false;
+  if (type === "channel") return isModeratorRole(role);
+  return role === "owner" || role === "admin" || role === "moderator" || role === "member";
+}

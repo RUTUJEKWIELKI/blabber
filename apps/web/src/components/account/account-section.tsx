@@ -52,11 +52,13 @@ function ChoiceRow<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: T;
   options: Array<{ value: T; label: string }>;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
@@ -70,6 +72,7 @@ function ChoiceRow<T extends string>({
             variant={value === option.value ? "default" : "outline"}
             className="min-h-11 rounded-full font-semibold"
             aria-pressed={value === option.value}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
           >
             {option.label}
@@ -469,6 +472,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               label={t(labelKey)}
               value={(data?.fieldVisibility[field] ?? fallback) as "everyone" | "followers" | "onlyMe"}
               options={visibilityOptions}
+              disabled={!data || setVisibility.isPending}
               onChange={(visibility) => setVisibility.mutate({ field, visibility })}
             />
           ))}
@@ -479,18 +483,21 @@ export function AccountSecuritySection({ user }: { user: any }) {
               { value: "on", label: t("common.on") },
               { value: "off", label: t("common.off") },
             ]}
+            disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ isPrivate: value === "on" })}
           />
           <ChoiceRow
             label={t("account.chatWhoCanMessage")}
             value={(data?.privacy.chatWhoCanMessage ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
+            disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanMessage) => updatePrivacy.mutate({ chatWhoCanMessage })}
           />
           <ChoiceRow
             label={t("account.chatWhoCanCall")}
             value={(data?.privacy.chatWhoCanCall ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
+            disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanCall) => updatePrivacy.mutate({ chatWhoCanCall })}
           />
           <ChoiceRow
@@ -500,6 +507,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               { value: "on", label: t("common.on") },
               { value: "off", label: t("common.off") },
             ]}
+            disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ chatReadReceipts: value === "on" })}
           />
           <ChoiceRow
@@ -509,6 +517,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               { value: "on", label: t("common.on") },
               { value: "off", label: t("common.off") },
             ]}
+            disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ chatShowActivity: value === "on" })}
           />
         </Block>

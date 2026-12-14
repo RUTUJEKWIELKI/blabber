@@ -86,7 +86,7 @@ export function MiniChatHost({ myId }: { myId?: string }) {
       </div>
       {!collapsed && (
         <div className="flex h-[32rem] max-h-[70dvh] min-h-0 flex-col">
-          <MessageThread conversationId={conversationId} myId={myId} compact />
+          <MessageThread key={conversationId} conversationId={conversationId} myId={myId} compact />
         </div>
       )}
     </div>

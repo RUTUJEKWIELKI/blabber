@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canPostInConversation,
   conversationFolders,
   conversationTimeKind,
   dayKey,
   extractLinks,
   filterConversations,
   formatDuration,
+  isModeratorRole,
   groupMessages,
   isEmojiOnly,
   linkifySegments,
@@ -167,5 +169,31 @@ describe("misc helpers", () => {
   it("builds day keys", () => {
     expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05");
     expect(dayKey("nope")).toBe("");
+  });
+});
+
+describe("conversation permissions (mirror of the API rules)", () => {
+  it("lets channel moderators post, not only owner/admin", () => {
+    for (const role of ["owner", "admin", "moderator"]) {
+      expect(canPostInConversation("channel", role, "active")).toBe(true);
+    }
+    for (const role of ["member", "subscriber", null]) {
+      expect(canPostInConversation("channel", role, "active")).toBe(false);
+    }
+  });
+  it("blocks subscribers and non-active participants in groups", () => {
+    expect(canPostInConversation("group", "member", "active")).toBe(true);
+    expect(canPostInConversation("group", "subscriber", "active")).toBe(false);
+    expect(canPostInConversation("group", "member", "left")).toBe(false);
+    expect(canPostInConversation("group", "member", null)).toBe(false);
+  });
+  it("lets a DM request reply but not a removed participant", () => {
+    expect(canPostInConversation("dm", "member", "request")).toBe(true);
+    expect(canPostInConversation("dm", "member", "removed")).toBe(false);
+  });
+  it("recognizes moderator roles", () => {
+    expect(isModeratorRole("moderator")).toBe(true);
+    expect(isModeratorRole("member")).toBe(false);
+    expect(isModeratorRole(null)).toBe(false);
   });
 });

@@ -15,6 +15,7 @@ import {
   isMessageVisible,
   isModeratorRole,
   isMuted,
+  pushRecipientIds,
   tallyPollVotes,
 } from "../lib/chat";
 import { enqueueJob } from "../lib/jobs";
@@ -62,6 +63,17 @@ async function requireParticipant(
     (participant.status === "active" || (options?.allowRequest && participant.status === "request"));
   if (!allowed) throw forbidden("You are not a member of this conversation");
   return participant;
+}
+
+/** A conversation may only be created inside a space the caller owns. */
+async function requireOwnSpace(ctx: Ctx, spaceId: string | null | undefined) {
+  if (!spaceId) return;
+  const space = await ctx.db.space.findUnique({
+    where: { id: spaceId },
+    select: { ownerId: true },
+  });
+  if (!space) throw notFound("space");
+  if (space.ownerId !== me(ctx)) throw forbidden("Only the space owner can add channels");
 }
 
 async function activeParticipantIds(ctx: Ctx, conversationId: string): Promise<string[]> {
@@ -559,6 +571,7 @@ export const chatRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await requireOwnSpace(ctx, input.spaceId);
       const memberIds = [...new Set(input.memberIds)].filter((id) => id !== me(ctx));
       const users = memberIds.length
         ? await ctx.db.user.findMany({ where: { id: { in: memberIds } }, select: { id: true } })
@@ -593,6 +606,7 @@ export const chatRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await requireOwnSpace(ctx, input.spaceId);
       const conversation = await ctx.db.conversation.create({
         data: {
           type: "channel",
@@ -629,6 +643,7 @@ export const chatRouter = router({
         where: { inviteToken: input.token },
       });
       if (!conversation) throw notFound("invite link");
+      if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
       const existing = await getParticipant(ctx, conversation.id, me(ctx));
       if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
       const role = conversation.type === "channel" ? "subscriber" : "member";
@@ -969,13 +984,15 @@ export const chatRouter = router({
             status: { in: ["active", "request"] },
             userId: { not: me(ctx) },
           },
-          select: { userId: true },
+          select: { userId: true, mutedUntil: true },
         });
         publish(
           recipients.map((row: any) => row.userId),
           { type: "message", conversationId: input.conversationId, userId: me(ctx), message: dto },
         );
-        if (recipients.length) {
+        // Muted conversations still sync realtime, but never push.
+        const pushIds = pushRecipientIds(recipients, now);
+        if (pushIds.length) {
           const sender = await ctx.db.user.findUnique({
             where: { id: me(ctx) },
             select: { name: true },
@@ -984,7 +1001,7 @@ export const chatRouter = router({
             type: "push-send",
             dedupeKey: `push-message:${message.id}`,
             payload: {
-              userIds: recipients.map((row: any) => row.userId),
+              userIds: pushIds,
               title: sender?.name ?? "incommon",
               body: (input.content ?? "").slice(0, 120) || "…",
               url: `/messages/${input.conversationId}`,
@@ -1390,7 +1407,7 @@ export const chatRouter = router({
         channelIds.length
           ? ctx.db.conversationParticipant.findMany({
               where: { conversationId: { in: channelIds }, userId: me(ctx) },
-              select: { conversationId: true, status: true },
+              select: { conversationId: true, status: true, role: true },
             })
           : Promise.resolve([]),
       ]);
@@ -1400,6 +1417,9 @@ export const chatRouter = router({
       const myStatusByChannel = new Map<string, string>(
         myRows.map((row: any) => [row.conversationId, row.status]),
       );
+      const myRoleByChannel = new Map<string, string>(
+        myRows.map((row: any) => [row.conversationId, row.role]),
+      );
       const items = channels.map((channel: any) => ({
         id: channel.id,
         name: channel.name,
@@ -1407,6 +1427,7 @@ export const chatRouter = router({
         imageUrl: channel.imageUrl,
         subscribers: subscribersByChannel.get(channel.id) ?? 0,
         subscribed: myStatusByChannel.get(channel.id) === "active",
+        myRole: myRoleByChannel.get(channel.id) ?? null,
         lastMessageAt: channel.lastMessageAt?.toISOString() ?? null,
       }));
       return { items };

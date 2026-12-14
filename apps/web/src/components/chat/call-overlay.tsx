@@ -3,6 +3,7 @@ import { Mic, MicOff, MonitorUp, Phone, PhoneOff, PictureInPicture2, Video, Vide
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDuration } from "@/lib/chat-ui";
 import { useI18n } from "@/lib/i18n";
@@ -48,10 +49,16 @@ export function CallHost({ myId }: { myId?: string }) {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const callRef = useRef<CallState | null>(null);
+  const fullscreen = useFullscreen();
   const seenSignals = useRef(new Set<string>());
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const lastSignalId = useRef<string | undefined>(undefined);
   callRef.current = call;
+  const fullscreenActive = fullscreen.isFullscreen;
+  const exitFullscreen = fullscreen.exit;
+  useEffect(() => {
+    if (!call && fullscreenActive) void exitFullscreen();
+  }, [call, fullscreenActive, exitFullscreen]);
 
   const cleanup = useCallback(() => {
     pcRef.current?.close();
@@ -352,8 +359,14 @@ export function CallHost({ myId }: { myId?: string }) {
     "flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5">
+    <div
+      ref={fullscreen.ref}
+      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${fullscreen.isFullscreen ? "h-dvh w-full bg-black p-0" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("chat.incomingCall")}
+    >
+      <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center bg-card p-5" : "w-full max-w-lg rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5"}>
         <div className="relative overflow-hidden rounded-2xl bg-muted">
           <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
           {call.kind === "audio" && (
@@ -404,6 +417,13 @@ export function CallHost({ myId }: { myId?: string }) {
                   </button>
                 </>
               )}
+              <FullscreenToggleButton
+                isFullscreen={fullscreen.isFullscreen}
+                onToggle={() => void fullscreen.toggle()}
+                enterLabel={t("chat.fullscreen")}
+                exitLabel={t("chat.exitFullscreen")}
+                className={controlButton}
+              />
               <Button type="button" variant="destructive" className="min-h-12 rounded-full px-5" aria-label={t("chat.hangup")} onClick={() => void hangup()}>
                 <PhoneOff className="size-5" aria-hidden="true" /> {t("chat.hangup")}
               </Button>

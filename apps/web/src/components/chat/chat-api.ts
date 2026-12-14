@@ -44,6 +44,7 @@ export type ConversationSummary = {
   } | null;
   lastMessageAt: string | null;
   myRole: string | null;
+  myStatus?: string | null;
   pinned?: boolean;
   archived?: boolean;
   folder?: string | null;

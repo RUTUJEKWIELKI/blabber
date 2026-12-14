@@ -56,18 +56,18 @@ function HomePage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="py-4 sm:py-6">
-        <h1 className="text-[20px] leading-6 font-semibold tracking-[-0.01em]">{t("home.title")}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("home.subtitle")}
-        </p>
+      <section className="py-3 sm:py-4">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h1 className="text-[19px] leading-6 font-semibold tracking-[-0.01em]">{t("home.title")}</h1>
+          <p className="min-w-0 truncate text-sm text-muted-foreground">{t("home.subtitle")}</p>
+        </div>
 
         <StoriesBar currentUser={user} />
         <NotesBar currentUser={user} />
 
 
         <div
-          className="sticky top-0 z-20 mt-3 flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-[0_2px_6px_rgba(16,24,40,0.035)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="sticky top-0 z-20 mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-[0_2px_6px_rgba(16,24,40,0.035)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label={t("home.feedLabel")}
         >
@@ -80,7 +80,7 @@ function HomePage() {
               aria-selected={tab === id}
               aria-controls="feed-panel"
               onClick={() => setTab(id)}
-              className={`relative min-h-11 shrink-0 cursor-pointer px-4 text-[15px] whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+              className={`relative min-h-11 shrink-0 cursor-pointer px-3.5 text-[15px] whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                 tab === id
                   ? "font-semibold text-foreground after:bg-primary"
                   : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
@@ -91,7 +91,7 @@ function HomePage() {
           ))}
           <div className="ml-auto flex shrink-0 items-center justify-end gap-1 py-1 pl-2">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
-            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 max-w-36 cursor-pointer rounded-full border border-border bg-card px-3 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-10 max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </select>
             {!quietNoRecs && (<>
@@ -102,7 +102,7 @@ function HomePage() {
               id="feed-sort"
               value={sort}
               onChange={(event) => setSort(event.target.value as "latest" | "top")}
-              className="min-h-11 max-w-36 cursor-pointer rounded-full border border-border bg-card px-3 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-10 max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
@@ -112,7 +112,7 @@ function HomePage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-11 min-w-11 gap-1.5 rounded-full font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              className="min-h-10 min-w-10 gap-1.5 rounded-[10px] font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
               aria-label={t("home.refresh")}
               disabled={refreshing}
               onClick={() => void refreshFeed()}
@@ -123,14 +123,14 @@ function HomePage() {
           </div>
         </div>
 
-        <PostComposer currentUser={user} className="mt-3" />
+        <PostComposer currentUser={user} className="mt-2.5" />
 
         <div
           id="feed-panel"
           role="tabpanel"
           aria-labelledby={`feed-tab-${tab}`}
           aria-label={t("design.feedSwipe")}
-          className="mt-3"
+          className="mt-2.5"
           onTouchStart={(event) => {
             const touch = event.touches[0];
             touchStart.current = touch
@@ -153,7 +153,7 @@ function HomePage() {
           }}
         >
           {quiet.active && (
-            <p className="mb-3 rounded-[14px] bg-accent px-4 py-2.5 text-center text-sm font-medium" role="status">
+            <p className="mb-2.5 rounded-[12px] bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
               {t("unique.quietActiveNote")}
             </p>
           )}

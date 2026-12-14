@@ -101,7 +101,7 @@ export function ChannelCatalog() {
                     )}
                     <span className="block text-xs text-muted-foreground">{t("chat.subscribers", { count })}</span>
                   </span>
-                  {isSubscribed ? (
+                  {isSubscribed && item.myRole === "owner" ? null : isSubscribed ? (
                     <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId: item.id })}>
                       {t("chat.unsubscribe")}
                     </Button>

@@ -54,12 +54,13 @@ function UserProfilePage() {
               </Button>
             </div>
           ) : (
-            <ProfileHeader profile={profileQuery.data} showProfileLink={false} />
+            <ProfileHeader key={profileQuery.data.id} profile={profileQuery.data} showProfileLink={false} />
           )}
         </div>
 
         {profileQuery.isSuccess && (
           <ProfileTabs
+            key={profileQuery.data.id}
             profileId={profileQuery.data.id}
             profileName={profileQuery.data.name}
             currentUserId={viewer.id}

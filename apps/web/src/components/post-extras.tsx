@@ -2,37 +2,19 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Eye, Flag, History, Repeat2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { postCardSvg } from "@/lib/features";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 import type { FeedPost } from "./post-card";
 
 export function useFocusTrap(open: boolean, onClose: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const node = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
-    const focusables = () => [...(node?.querySelectorAll<HTMLElement>('button,a[href],input,textarea,select,[tabindex]:not([tabindex="-1"])') ?? [])].filter((el) => !el.hasAttribute("disabled"));
-    focusables()[0]?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-      if (event.key !== "Tab") return;
-      const items = focusables();
-      if (!items.length) return;
-      const first = items[0]!, last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); previous?.focus?.(); };
-  }, [open, onClose]);
-  return ref;
+  return useModal(open, onClose);
 }
 
 export function SimpleDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
@@ -41,7 +23,7 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[16px] border border-border bg-card p-5 text-card-foreground shadow-[0_12px_32px_rgba(16,24,40,0.12)]" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_12px_32px_rgba(16,24,40,0.12)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
           <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
@@ -55,7 +37,7 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
 export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]> }) {
   const { language } = useI18n();
   return (
-    <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-3 block rounded-[14px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-2.5 block rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <p className="text-[15px] leading-5"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
       <p className="mt-0.5 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words"><RichText content={post.content} /></p>
       {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" />}
@@ -91,9 +73,9 @@ export function PollView({ post }: { post: FeedPost }) {
 
 export function PostMedia({ post }: { post: FeedPost }) {
   return (<>
-    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-3 max-h-[28rem] w-full rounded-[14px] border border-border object-cover" loading="lazy" />}
+    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2.5 max-h-[28rem] w-full rounded-[12px] border border-border object-cover" loading="lazy" />}
     {post.linkUrl && (
-      <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-3 flex gap-3 rounded-[14px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-2.5 flex gap-3 rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {post.linkImage && <img src={post.linkImage} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" loading="lazy" />}
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-semibold">{post.linkTitle || post.linkUrl}</span>

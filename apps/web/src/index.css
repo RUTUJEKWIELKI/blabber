@@ -18,7 +18,7 @@
   --v3-leading-body: 1.45;
   --v3-space-page: 1rem;
   --v3-space-section: 1.5rem;
-  --v3-measure: 41.25rem; /* 660px central column */
+  --v3-measure: 51.25rem; /* 820px content cap inside the full-width shell main column */
   --v3-target: 2.75rem; /* 44px minimum touch target */
   --v3-focus-width: 2px;
   --v3-focus-offset: 2px;

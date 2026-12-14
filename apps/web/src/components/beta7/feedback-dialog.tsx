@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 
 const CATEGORIES = [
@@ -39,14 +40,7 @@ export function FeedbackDialog() {
     if (open) textareaRef.current?.focus();
   }, [open ]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open ]);
+  const dialogRef = useModal(open, () => setOpen(false));
 
   return (
     <>
@@ -65,6 +59,7 @@ export function FeedbackDialog() {
           onClick={() => setOpen(false)}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="beta7-feedback-title"

@@ -112,7 +112,7 @@ export function ProfileExtrasSection({ user }: { user: any }) {
     }
   }
   async function saveAll() {
-    if (saving || uploading) return;
+    if (saving || uploading || !profile) return;
     setSaving(true);
     try {
       await save.mutateAsync({
@@ -192,7 +192,7 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
-        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={saving || uploading !== null} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
+        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={saving || uploading !== null || !profile} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
         {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t("settings.livePreview")}</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
         <Profile3Settings user={user} />
       </div>
@@ -331,7 +331,7 @@ export function Profile3Settings({ user }: { user: any }) {
       <Button
         type="button"
         className="min-h-11 rounded-full font-semibold"
-        disabled={save.isPending}
+        disabled={save.isPending || !meta.data}
         onClick={() =>
           save.mutate({
             layout: layout as "classic" | "compact" | "gallery",
@@ -533,11 +533,23 @@ export function AuthorStatsSection() {
   );
 }
 
-export function DiscoverySection() {
+export function DiscoverySection({ user }: { user: { id: string } }) {
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
   const [region, setRegion] = useState("");
   const [musicStatus, setMusicStatus] = useState("");
+  // Prefill with the stored values: an empty-looking form whose save
+  // clears the existing region/music status is a data-loss trap.
+  const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
+  const profileLoaded = Boolean(profileQuery.data);
+  useEffect(() => {
+    if (!profileQuery.data) return;
+    setRegion(profileQuery.data.region ?? "");
+    setMusicStatus(profileQuery.data.musicStatus ?? "");
+    // Only the first load prefills; later invalidations must not
+    // overwrite what the user is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileLoaded]);
   const invalidate = async () => { await queryClient.invalidateQueries(); };
   const saveRegion = useMutation(trpc.extras.setRegion.mutationOptions({
     onSuccess: async () => { toast.success(t("extras.localRegionSaved")); await invalidate(); },
@@ -558,12 +570,12 @@ export function DiscoverySection() {
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.localRegionLabel")}
             <input value={region} maxLength={80} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
-          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveRegion.isPending}>{t("extras.localRegionSave")}</Button>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveRegion.isPending || !profileLoaded}>{t("extras.localRegionSave")}</Button>
         </form>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.musicStatusLabel")}
             <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
-          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending || !profileLoaded}>{t("extras.musicStatusSave")}</Button>
         </form>
         <QuietSettingsSection />
       </div>

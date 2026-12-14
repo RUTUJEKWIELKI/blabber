@@ -74,16 +74,16 @@ function RightRail() {
   const suggestionsQuery = useQuery(trpc.user.suggestions.queryOptions({ limit: 5 }));
 
   return (
-    <aside className="hidden py-4 xl:col-start-3 xl:row-start-1 xl:block">
+    <aside className="hidden min-w-0 py-3 pr-4 xl:col-start-3 xl:row-start-1 xl:block 2xl:pr-6">
       <div className="sticky top-3 max-h-[calc(100dvh-1.5rem)] space-y-4 overflow-y-auto overscroll-contain pb-4">
         <Link
           to="/search"
-          className="flex min-h-11 items-center gap-2.5 rounded-full border border-transparent bg-muted px-4 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-transparent bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Search className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{t("nav.search")}</span>
         </Link>
-        <section aria-labelledby="rail-trending" className="rounded-2xl border border-border bg-card px-4 py-4 shadow-(--shadow-card)">
+        <section aria-labelledby="rail-trending" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
           <h2 id="rail-trending" className="text-[17px] font-semibold">
             {t("nav.trending")}
           </h2>
@@ -102,7 +102,7 @@ function RightRail() {
                   <Link
                     to="/tags/$tag"
                     params={{ tag }}
-                    className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="-mx-2 flex min-h-11 items-center gap-2 rounded-[10px] px-2 py-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
@@ -116,7 +116,7 @@ function RightRail() {
           )}
         </section>
 
-        <section aria-labelledby="rail-suggestions" className="rounded-2xl border border-border bg-card px-4 py-4 shadow-(--shadow-card)">
+        <section aria-labelledby="rail-suggestions" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
           <h2 id="rail-suggestions" className="text-[17px] font-semibold">
             {t("nav.peopleToFollow")}
           </h2>
@@ -139,7 +139,7 @@ function RightRail() {
           ) : (
             <ul className="mt-1">
               {(suggestionsQuery.data as unknown as PersonSummary[]).map((person) => (
-                <li key={person.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-hover">
+                <li key={person.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-surface-hover">
                   <ProfileHoverCard userId={person.id} name={person.name} align="end">
                   <Link
                     to="/users/$userId"
@@ -311,6 +311,16 @@ export default function SocialAppShell({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      const modalOpen = document.querySelector('[aria-modal="true"], [role="dialog"]');
+      if (modalOpen && event.key !== "Escape" && event.key !== "?") return;
+      if (pendingG.current && event.key.toLowerCase() !== "g") {
+        pendingG.current = false;
+        const key = event.key.toLowerCase();
+        const custom = Object.entries(personalization?.shortcuts ?? {})
+          .find(([, shortcut]) => shortcut && shortcut.toLowerCase() === key)?.[0];
+        const target = custom ? `/${custom}` : key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : key === "c" ? "/common" : null;
+        if (target) { event.preventDefault(); void navigate({ to: target }); return; }
+      }
       if (event.key === "?") {
         event.preventDefault();
         setShortcutsOpen((open) => !open);
@@ -326,13 +336,6 @@ export default function SocialAppShell({
         }
       } else if (event.key === "Escape") {
         setShortcutsOpen(false);
-      } else if (pendingG.current) {
-        pendingG.current = false;
-        const key = event.key.toLowerCase();
-        const custom = Object.entries(personalization?.shortcuts ?? {})
-          .find(([, shortcut]) => shortcut && shortcut.toLowerCase() === key)?.[0];
-        const target = custom ? `/${custom}` : key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : key === "c" ? "/common" : null;
-        if (target) { event.preventDefault(); void navigate({ to: target }); }
       } else if (event.key.toLowerCase() === "g") {
         pendingG.current = true;
         window.setTimeout(() => { pendingG.current = false; }, 1200);
@@ -353,12 +356,12 @@ export default function SocialAppShell({
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className="mx-auto min-h-svh w-full max-w-[96rem] bg-background md:grid md:grid-cols-[4.5rem_minmax(0,41.25rem)] md:justify-center md:gap-4 lg:grid-cols-[15.75rem_minmax(0,41.25rem)] lg:gap-6 xl:grid-cols-[15.75rem_minmax(0,41.25rem)_20.25rem]">
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-4 md:backdrop-blur-none lg:px-3">
+    <div className="min-h-dvh w-full bg-background md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)_clamp(300px,23vw,420px)] xl:gap-7">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-4 lg:py-4">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
-          className="mb-3 hidden min-h-11 w-fit items-center self-center rounded-full px-3 text-[22px] leading-none text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:self-start lg:px-3.5"
+          className="mb-2 hidden min-h-11 w-fit items-center self-center rounded-[10px] px-3 text-[22px] leading-none text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:self-start lg:px-3.5"
         >
           <span className="brand-wordmark lg:hidden" aria-hidden="true">i</span>
           <span className="hidden lg:inline">
@@ -377,7 +380,7 @@ export default function SocialAppShell({
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
-                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-hover md:size-11 md:flex-row md:justify-center md:gap-3.5 md:px-0 lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
+                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-hover md:size-11 md:flex-row md:justify-center md:gap-3.5 md:px-0 lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
                   mobileHidden && "hidden md:flex",
                   active
                     ? "bg-surface-hover font-semibold text-foreground md:border md:border-border-light md:bg-card md:shadow-(--shadow-card)"
@@ -422,7 +425,7 @@ export default function SocialAppShell({
             aria-controls="shell-more-nav"
             aria-label={t("nav.more")}
             onClick={() => setMoreOpen((open) => !open)}
-            className="flex size-11 cursor-pointer items-center justify-center gap-3.5 rounded-full text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5"
+            className="flex size-11 cursor-pointer items-center justify-center gap-3.5 rounded-[10px] text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5"
           >
             <CircleEllipsis className="size-5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
             <span className="sr-only lg:not-sr-only lg:leading-5">{t("nav.more")}</span>
@@ -447,7 +450,7 @@ export default function SocialAppShell({
                       aria-current={active ? "page" : undefined}
                       aria-label={label}
                       className={cn(
-                        "flex size-11 items-center justify-center gap-3.5 rounded-full text-[15px] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
+                        "flex size-11 items-center justify-center gap-3.5 rounded-[10px] text-[15px] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
                         active
                           ? "border border-border-light bg-card font-semibold text-foreground shadow-(--shadow-card)"
                           : "text-foreground",
@@ -476,7 +479,7 @@ export default function SocialAppShell({
             type="button"
             onClick={() => setShortcutsOpen(true)}
             aria-label={t("nav.shortcutsShort")}
-            className="hidden min-h-11 cursor-pointer items-center gap-3.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
+            className="hidden min-h-11 cursor-pointer items-center gap-3.5 rounded-[10px] px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
           >
             <span aria-hidden="true" className="flex size-5 items-center justify-center text-base font-semibold">
               ?
@@ -488,7 +491,7 @@ export default function SocialAppShell({
               to="/profile"
               aria-label={me.username ? `${me.name} (@${me.username})` : me.name}
               aria-current={activePage === "profile" ? "page" : undefined}
-              className="flex min-h-11 items-center justify-center gap-3 rounded-full p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
+              className="flex min-h-11 items-center justify-center gap-3 rounded-[10px] p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
             >
               <UserAvatar name={me.name} image={me.image} size="sm" />
               <span className="hidden min-w-0 flex-1 lg:block">
@@ -502,8 +505,8 @@ export default function SocialAppShell({
         </div>
       </div>
 
-      <div className="min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:row-start-1 md:w-full md:pb-10">
-        <header className="sticky top-0 z-20 flex min-h-[53px] items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md lg:hidden">
+      <div className="min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-10 lg:px-2 xl:px-0">
+        <header className="sticky top-0 z-20 -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <Link
             to="/"
             className="inline-flex min-h-11 items-center rounded-full px-2 text-xl text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
@@ -526,7 +529,7 @@ export default function SocialAppShell({
             <ModeToggle />
           </div>
         </header>
-        <main id="main-content" lang={lang} className="min-w-0" tabIndex={-1}>
+        <main id="main-content" lang={lang} className="w-full min-w-0 max-w-[51.25rem]" tabIndex={-1}>
           {children}
         </main>
       </div>
@@ -543,7 +546,7 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-5 shadow-(--shadow-card) sm:p-6"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover p-5 shadow-(--shadow-card) sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

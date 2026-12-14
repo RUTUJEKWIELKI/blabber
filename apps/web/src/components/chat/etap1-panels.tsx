@@ -298,9 +298,11 @@ type ChannelComment = {
 export function ChannelComments({
   messageId,
   canComment,
+  canModerate = false,
 }: {
   messageId: string;
   canComment: boolean;
+  canModerate?: boolean;
 }) {
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
@@ -330,6 +332,13 @@ export function ChannelComments({
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           {t("common.loading")}
         </p>
+      ) : commentsQuery.isError ? (
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {t("chat.loadError")}{" "}
+          <button type="button" className="min-h-11 cursor-pointer font-medium underline underline-offset-4" onClick={() => void commentsQuery.refetch()}>
+            {t("common.tryAgain")}
+          </button>
+        </p>
       ) : comments.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{t("etap1.noComments")}</p>
       ) : (
@@ -340,10 +349,11 @@ export function ChannelComments({
               <span className={comment.deleted ? "text-muted-foreground italic" : ""}>
                 {comment.deleted ? t("chat.deletedMessage") : comment.content}
               </span>
-              {comment.mine && !comment.deleted && (
+              {(comment.mine || canModerate) && !comment.deleted && (
                 <button
                   type="button"
                   aria-label={t("etap1.deleteComment")}
+                  disabled={remove.isPending}
                   onClick={() => remove.mutate({ commentId: comment.id })}
                   className="ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
@@ -359,8 +369,9 @@ export function ChannelComments({
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            maxLength={2000}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && draft.trim()) {
+              if (event.key === "Enter" && draft.trim() && !add.isPending) {
                 add.mutate({ messageId, content: draft.trim() });
               }
             }}

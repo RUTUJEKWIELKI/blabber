@@ -2,10 +2,11 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, ImagePlus, X } from "lucide-react";
+import { BarChart3, CalendarClock, ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { useI18n } from "@/lib/i18n";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
@@ -97,6 +98,7 @@ export function PostComposer({
   const { t, tMessage } = useI18n();
   const fieldId = useId();
   const [content, setContent] = useState(() => initialContent ?? readDraft(parentId));
+  const fullscreen = useFullscreen<HTMLFormElement>();
   const [error, setError] = useState<string | null>(null);
   const restoredDraft = useRef(content.length > 0);
   const [showPoll, setShowPoll] = useState(false);
@@ -122,6 +124,8 @@ export function PostComposer({
   const [quotePolicy, setQuotePolicy] = useState<"everyone" | "nobody">("everyone");
   const [gallery, setGallery] = useState<string[]>([]);
   const [showPreview, setShowPreview] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const friendsOverview = useQuery({ ...trpc.social.friendsOverview.queryOptions(), enabled: !parentId && !quotedPost });
   const friendLists = friendsOverview.data?.lists ?? [];
@@ -218,6 +222,10 @@ export function PostComposer({
   const metaIsDefault =
     visibility === "public" && !spoiler && !contentWarning.trim() && replyPolicy === "everyone" && quotePolicy === "everyone" && gallery.length === 0;
 
+  const optionsActive = !metaIsDefault || Boolean(schedule);
+  const expanded =
+    focused || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
+    showPoll || showImage || optionsOpen || showPreview;
   const maxLength = parentId || quotedPost || mode === "post" ? MAX_POST_LENGTH : mode === "thread" ? MAX_THREAD_LENGTH : MAX_ARTICLE_LENGTH;
   const remaining = maxLength - content.length;
   const threadParts = mode === "thread" ? splitThreadPreview(content) : [];
@@ -313,11 +321,18 @@ export function PostComposer({
   }
   return (
     <form
+      ref={fullscreen.ref}
       className={cn(
-        "rounded-[16px] border border-border bg-card p-4 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:p-5",
+        "rounded-[14px] border border-border bg-card p-3.5 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] transition-shadow duration-150 focus-within:shadow-[0_4px_14px_rgba(16,24,40,0.06)] sm:p-4",
+        fullscreen.className,
+        fullscreen.isFullscreen && "overflow-y-auto overscroll-contain rounded-none border-0 p-4 sm:p-6",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
         className,
       )}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -346,7 +361,7 @@ export function PostComposer({
       }}
     >
       <div className="flex min-w-0 gap-3">
-        <UserAvatar name={currentUser.name} image={currentUser.image} className="size-10 text-sm" />
+        <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 text-xs" />
         <div className="min-w-0 flex-1">
           <label htmlFor={fieldId} className="sr-only">
             {parentId ? t("composer.writeReply") : t("composer.writePost")}
@@ -357,7 +372,7 @@ export function PostComposer({
             value={content}
             autoFocus={autoFocus}
             maxLength={maxLength}
-            rows={mode === "article" ? 10 : mode === "thread" ? 6 : 3}
+            rows={!expanded ? 1 : mode === "article" ? 8 : mode === "thread" ? 5 : 3}
             placeholder={placeholder ?? t("composer.placeholder")}
             ref={textareaRef}
             aria-autocomplete="list"
@@ -384,7 +399,7 @@ export function PostComposer({
                 submit();
               }
             }}
-            className="min-h-16 w-full resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none placeholder:text-muted-foreground"
+            className={cn("w-full resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none transition-[min-height] duration-150 placeholder:text-muted-foreground", expanded ? "min-h-16" : "min-h-10")}
             aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
             aria-invalid={Boolean(error)}
           />
@@ -405,84 +420,50 @@ export function PostComposer({
               <button type="button" aria-label={t("composer.removePreview")} className="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
             </div>
           )}
-          {!parentId && !quotedPost && (
-            <div className="mt-3 space-y-3 rounded-[14px] bg-muted/50 p-3.5">
-              <div className="flex flex-wrap gap-1" role="group" aria-label={t("social.composerMode")}>
-                {(["post", "thread", "article"] as const).map((value) => (
-                  <Button key={value} type="button" size="sm" variant={mode === value ? "default" : "outline"} className={mode === value ? "min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full border-border bg-card px-4 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"} aria-pressed={mode === value} onClick={() => setMode(value)}>
-                    {t(`social.mode.${value}` as never)}
-                  </Button>
-                ))}
-                <Button type="button" size="sm" variant={showPreview ? "default" : "ghost"} className={showPreview ? "min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary"} aria-pressed={showPreview} onClick={() => setShowPreview((v) => !v)}>
+          {!parentId && !quotedPost && expanded && (
+            <div className="mt-2 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-[10px] border border-border bg-muted/60 p-0.5" role="group" aria-label={t("social.composerMode")}>
+                  {(["post", "thread", "article"] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={mode === value}
+                      onClick={() => setMode(value)}
+                      className={cn(
+                        "min-h-10 cursor-pointer rounded-[8px] px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                        mode === value ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgba(16,24,40,0.08)]" : "font-medium text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {t(`social.mode.${value}` as never)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={showPreview}
+                  onClick={() => setShowPreview((v) => !v)}
+                  className={cn(
+                    "min-h-10 cursor-pointer rounded-[8px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                    showPreview ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
                   {t("social.preview")}
-                </Button>
+                </button>
                 {mode === "thread" && content.trim() && (
-                  <span className="inline-flex min-h-11 items-center text-xs text-muted-foreground">
-                    {t("social.threadParts", { count: threadParts.length })}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{t("social.threadParts", { count: threadParts.length })}</span>
                 )}
                 {mode === "article" && content.trim() && (
-                  <span className="inline-flex min-h-11 items-center text-xs text-muted-foreground">
-                    {t("social.readingTime", { count: readingTimeMinutes(content) })}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{t("social.readingTime", { count: readingTimeMinutes(content) })}</span>
                 )}
               </div>
               {mode === "article" && (
                 <label className="block text-sm font-medium">
                   {t("social.articleTitle")}
-                  <input value={articleTitle} maxLength={140} onChange={(e) => setArticleTitle(e.target.value)} placeholder={t("social.articleTitlePlaceholder")} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                  <input value={articleTitle} maxLength={140} onChange={(e) => setArticleTitle(e.target.value)} placeholder={t("social.articleTitlePlaceholder")} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
                 </label>
               )}
               {mode === "article" && <p className="text-xs text-muted-foreground">{t("social.markdownHint")}</p>}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm font-medium">
-                  {t("social.visibility")}
-                  <select value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <option value="public">{t("social.visibilityPublic")}</option>
-                    <option value="friends">{t("social.visibilityFriends")}</option>
-                    <option value="closeFriends">{t("social.visibilityCloseFriends")}</option>
-                    <option value="list">{t("social.visibilityList")}</option>
-                    <option value="onlyMe">{t("social.visibilityOnlyMe")}</option>
-                  </select>
-                </label>
-                {visibility === "list" && (
-                  <label className="block text-sm font-medium">
-                    {t("social.visibilityPickList")}
-                    <select value={friendsListId} onChange={(e) => setFriendsListId(e.target.value)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      <option value="">{t("social.visibilityPickList")}</option>
-                      {friendLists.map((list: any) => (
-                        <option key={list.id} value={list.id}>{list.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label className="block text-sm font-medium">
-                  {t("social.replyPolicy")}
-                  <select value={replyPolicy} onChange={(e) => setReplyPolicy(e.target.value as typeof replyPolicy)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <option value="everyone">{t("social.policyEveryone")}</option>
-                    <option value="following">{t("social.policyFollowing")}</option>
-                    <option value="friends">{t("social.policyFriends")}</option>
-                    <option value="nobody">{t("social.policyNobody")}</option>
-                  </select>
-                </label>
-                <label className="block text-sm font-medium">
-                  {t("social.quotePolicy")}
-                  <select value={quotePolicy} onChange={(e) => setQuotePolicy(e.target.value as typeof quotePolicy)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    <option value="everyone">{t("social.policyEveryone")}</option>
-                    <option value="nobody">{t("social.policyNobody")}</option>
-                  </select>
-                </label>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} className="size-5" />
-                  {t("social.spoiler")}
-                </label>
-                <label className="min-w-[min(14rem,100%)] flex-1 text-sm font-medium">
-                  {t("social.contentWarning")}
-                  <input value={contentWarning} maxLength={120} onChange={(e) => setContentWarning(e.target.value)} placeholder={t("social.contentWarningPlaceholder")} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                </label>
-              </div>
               {showPreview && content.trim() && (
                 <div className="rounded-[14px] bg-card p-3.5" aria-label={t("social.preview")}>
                   {mode === "article" ? (
@@ -506,31 +487,87 @@ export function PostComposer({
               )}
             </div>
           )}
-          {!parentId && (
-            <div className="mt-3 space-y-3">
-              <div className="flex flex-wrap gap-1">
-                {mode === "post" && <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-[18px]" aria-hidden="true" /> {t("composer.poll")}</Button>}
-                <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-[18px]" aria-hidden="true" /> {t("composer.image")}</Button>
-                {mode === "post" && <label className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-full px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10"><CalendarClock className="size-[18px]" aria-hidden="true" /> {t("composer.schedule")}
-                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-full border border-border bg-card px-3 text-base font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                </label>}
-              </div>
-              {showPoll && <div className="space-y-2 rounded-[14px] bg-muted/50 p-3.5">
+          {!parentId && optionsOpen && (
+            <div className="mt-2.5 space-y-3 rounded-[12px] bg-muted/50 p-3.5">
+              {!quotedPost && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-medium">
+                      {t("social.visibility")}
+                      <select value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <option value="public">{t("social.visibilityPublic")}</option>
+                        <option value="friends">{t("social.visibilityFriends")}</option>
+                        <option value="closeFriends">{t("social.visibilityCloseFriends")}</option>
+                        <option value="list">{t("social.visibilityList")}</option>
+                        <option value="onlyMe">{t("social.visibilityOnlyMe")}</option>
+                      </select>
+                    </label>
+                    {visibility === "list" && (
+                      <label className="block text-sm font-medium">
+                        {t("social.visibilityPickList")}
+                        <select value={friendsListId} onChange={(e) => setFriendsListId(e.target.value)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                          <option value="">{t("social.visibilityPickList")}</option>
+                          {friendLists.map((list: any) => (
+                            <option key={list.id} value={list.id}>{list.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="block text-sm font-medium">
+                      {t("social.replyPolicy")}
+                      <select value={replyPolicy} onChange={(e) => setReplyPolicy(e.target.value as typeof replyPolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <option value="everyone">{t("social.policyEveryone")}</option>
+                        <option value="following">{t("social.policyFollowing")}</option>
+                        <option value="friends">{t("social.policyFriends")}</option>
+                        <option value="nobody">{t("social.policyNobody")}</option>
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      {t("social.quotePolicy")}
+                      <select value={quotePolicy} onChange={(e) => setQuotePolicy(e.target.value as typeof quotePolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <option value="everyone">{t("social.policyEveryone")}</option>
+                        <option value="nobody">{t("social.policyNobody")}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} className="size-5" />
+                      {t("social.spoiler")}
+                    </label>
+                    <label className="min-w-[min(14rem,100%)] flex-1 text-sm font-medium">
+                      {t("social.contentWarning")}
+                      <input value={contentWarning} maxLength={120} onChange={(e) => setContentWarning(e.target.value)} placeholder={t("social.contentWarningPlaceholder")} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                    </label>
+                  </div>
+                </>
+              )}
+              {mode === "post" && (
+                <label className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium">
+                  <CalendarClock className="size-[18px] text-primary" aria-hidden="true" /> {t("composer.schedule")}
+                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-[10px] border border-border bg-card px-3 text-base font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+                </label>
+              )}
+            </div>
+          )}
+          {!parentId && (showPoll || showImage) && (
+            <div className="mt-2.5 space-y-2.5">
+              {showPoll && <div className="space-y-2 rounded-[12px] bg-muted/50 p-3.5">
                 <p className="text-xs text-muted-foreground">{t("composer.pollEnds24")}</p>
                 {pollOptions.map((option, index) => (
                   <label key={index} className="block text-sm">{t("composer.optionN", { count: index + 1 })}
                     <input value={option} maxLength={80} onChange={(e) => setPollOptions(pollOptions.map((o, i) => i === index ? e.target.value : o))} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
                 ))}
-                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full border-primary/30 bg-transparent px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
+                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-[10px] border-primary/30 bg-transparent px-3.5 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
               </div>}
-              {showImage && <div className="space-y-2 rounded-[14px] bg-muted/50 p-3.5">
+              {showImage && <div className="space-y-2 rounded-[12px] bg-muted/50 p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <ImageUploadButton label={t("upload.chooseImage")} uploading={uploadingImage} onFile={(file) => void handleImageFile(file)} />
                   <span className="text-xs text-muted-foreground">{t("upload.formatsHint")}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("upload.dropHint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-primary/30 bg-card px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-primary/30 bg-card px-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
                     {t("social.galleryAdd")}
                     <input
                       type="file"
@@ -585,7 +622,31 @@ export function PostComposer({
               </div>}
             </div>
           )}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2">
+          {schedule && mode === "post" && !optionsOpen && (
+            <p className="mt-2 text-[13px] font-medium text-primary">
+              {t("post.scheduledFor", { date: new Date(schedule).toLocaleString() })}
+            </p>
+          )}
+          <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
+            {!parentId && mode === "post" && (
+              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary" : "text-primary hover:bg-primary/10")}>
+                <BarChart3 className="size-[19px]" aria-hidden="true" />
+              </button>
+            )}
+            {!parentId && (
+              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary" : "text-primary hover:bg-primary/10")}>
+                <ImagePlus className="size-[19px]" aria-hidden="true" />
+              </button>
+            )}
+            {!parentId && (
+              <button type="button" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                <SlidersHorizontal className="size-[18px]" aria-hidden="true" />
+                {t("composer.options")}
+                {optionsActive && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />}
+              </button>
+            )}
+              <FullscreenToggleButton isFullscreen={fullscreen.isFullscreen} onToggle={fullscreen.toggle} enterLabel={t("chat.fullscreen")} exitLabel={t("chat.exitFullscreen")} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring" />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pl-2">
             <p id={`${fieldId}-hint`} className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground">
               <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="var(--border)" strokeWidth="2.5" />
@@ -621,6 +682,7 @@ export function PostComposer({
                 </>
               )}
             </Button>
+            </div>
           </div>
 
           {error && (

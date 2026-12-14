@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 export type LiveRole = "host" | "speaker" | "listener" | "broadcaster" | "viewer";
@@ -227,6 +228,7 @@ export function RoomStage({
   const { t, tError } = useI18n();
   const canPublish = role === "host" || role === "speaker" || role === "broadcaster";
   const roomRef = useRef<Room | null>(null);
+  const fullscreen = useFullscreen();
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [connection, setConnection] = useState<"connecting" | "connected" | "disconnected">(
     "connecting",
@@ -430,7 +432,10 @@ export function RoomStage({
   );
 
   return (
-    <div>
+    <div
+      ref={fullscreen.ref}
+      className={fullscreen.isFullscreen ? `${fullscreen.className} overflow-y-auto overscroll-contain bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]` : undefined}
+    >
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
         <Signal className="size-4" aria-hidden="true" />
         <span>
@@ -481,6 +486,13 @@ export function RoomStage({
             </Button>
           </>
         )}
+        <FullscreenToggleButton
+          isFullscreen={fullscreen.isFullscreen}
+          onToggle={() => void fullscreen.toggle()}
+          enterLabel={t("chat.fullscreen")}
+          exitLabel={t("chat.exitFullscreen")}
+          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        />
         <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" onClick={onLeave}>
           <PhoneOff className="size-4" aria-hidden="true" />
           {t("live.leave")}

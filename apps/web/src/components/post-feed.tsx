@@ -154,17 +154,17 @@ export function PostFeed({
     <div className={className}>
       {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
         <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-          className="mb-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          className="mb-2.5 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {t("count.newPosts", { count: newQuery.data!.count })}
         </button>
       )}
       {quiet.prefs.quietDailyLimitMin !== null &&
         quietUsedMinutes >= quiet.prefs.quietDailyLimitMin && (
-          <p className="mb-3 rounded-[14px] bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
+          <p className="mb-3 rounded-[12px] bg-accent px-4 py-2.5 text-center text-sm font-medium" role="status">
             {t("unique.quietLimitReached")}
           </p>
         )}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {posts.map((post) => (
           // content-visibility lets the browser skip layout/paint for
           // off-screen cards in long infinite feeds (cheap virtualization

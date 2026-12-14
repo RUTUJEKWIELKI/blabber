@@ -5,6 +5,7 @@ import { ArrowLeft, FolderKanban, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 
 import {
   EmptyBox,
@@ -25,7 +26,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/projects")({
   component: ProjectsPage,
-  validateSearch: z.object({ project: z.string().max(200).optional() }),
+  validateSearch: z.object({ project: optionalStringParam(200) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.projects") }] }),
 });
 

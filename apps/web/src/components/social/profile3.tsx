@@ -78,7 +78,20 @@ export function Profile3Sections({
     }
   }, [qrOpen, profile.username, profile.name, t]);
 
-  if (!data) return null;
+  if (!data) {
+    // Meta failing to load must not take the friend action (and the
+    // whole section) down with it.
+    return (
+      <div className="rounded-[16px] border border-border bg-card p-4 shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          {!profile.isSelf && <FriendButton userId={profile.id} name={profile.name} />}
+          {meta.isError && (
+            <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
   const guestbook = ownerView ? data.guestbook : data.guestbook.filter((entry: any) => entry.status === "visible");
 
   return (

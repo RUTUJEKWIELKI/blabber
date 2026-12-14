@@ -16,6 +16,7 @@ import {
 } from "@/lib/chat-ui";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useModal } from "@/lib/use-modal";
 import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { undoToast } from "@/components/undo-toast";
@@ -72,6 +73,15 @@ function MemberPicker({
           ))}
         </p>
       )}
+      {query.trim().length >= 2 && people.isPending && (
+        <p className="mt-2 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
+      )}
+      {query.trim().length >= 2 && people.isError && (
+        <p className="mt-2 text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+      )}
+      {query.trim().length >= 2 && !people.isPending && !people.isError && people.data.length === 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">{t("chat.noResults")}</p>
+      )}
       <ul className="mt-1 divide-y divide-border">
         {(people.data ?? []).slice(0, 6).map((person) => {
           const isSelected = selected.some((p) => p.id === person.id);
@@ -112,6 +122,7 @@ function CreateDialog({
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+  const modalRef = useModal<HTMLFormElement>(true, onClose);
 
   const create = useMutation(
     (kind === "group" ? chat.createGroup : chat.createChannel).mutationOptions({
@@ -127,6 +138,7 @@ function CreateDialog({
   );
 
   function submit() {
+    if (create.isPending) return;
     if (!name.trim()) {
       toast.error(t("chat.nameRequired"));
       return;
@@ -139,13 +151,19 @@ function CreateDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
+      role="presentation"
+      onClick={onClose}
+    >
+      <form
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
         className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5"
         onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => { e.preventDefault(); submit(); }}
       >
         <div className="flex items-center justify-between">
           <h3 className="text-[17px] leading-6 font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
@@ -158,11 +176,11 @@ function CreateDialog({
             <label className="block text-sm font-medium" htmlFor="chat-create-name">
               {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
             </label>
-            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+            <input id="chat-create-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
           </div>
           <div>
             <label className="block text-sm font-medium" htmlFor="chat-create-description">{t("chat.description")}</label>
-            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+            <textarea id="chat-create-description" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
           </div>
           {kind === "channel" ? (
             <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
@@ -182,7 +200,7 @@ function CreateDialog({
             />
           )}
           <div className="flex gap-2">
-            <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={create.isPending} onClick={submit}>
+            <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || !name.trim()}>
               {create.isPending ? t("chat.creating") : t("chat.create")}
             </Button>
             <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onClose}>
@@ -190,7 +208,7 @@ function CreateDialog({
             </Button>
           </div>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
@@ -427,10 +445,10 @@ export function ConversationList({
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
                   </span>
                   <span className="ml-auto flex shrink-0 flex-wrap gap-1">
-                    <Button type="button" className="min-h-11 rounded-full font-semibold" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
+                    <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
                       {t("chat.accept")}
                     </Button>
-                    <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
+                    <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
                       {t("chat.decline")}
                     </Button>
                   </span>

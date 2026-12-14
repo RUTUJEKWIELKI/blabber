@@ -10,7 +10,9 @@ import {
   disappearingExpiresAt,
   dmNeedsRequest,
   isMessageVisible,
+  isSpaceConversationVisible,
   isMuted,
+  pushRecipientIds,
   tallyPollVotes,
 } from "./chat";
 import { publish, subscribe, subscriberCount } from "./realtime";
@@ -161,4 +163,22 @@ test("realtime bus delivers to subscribers and unsubscribes cleanly", () => {
   assert.equal(subscriberCount("u1"), 0);
   publish(["u1"], { type: "typing" });
   assert.deepEqual(seen, ["a:typing", "c:message"]);
+});
+
+test("push recipients skip people who muted the conversation", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const rows = [
+    { userId: "a", mutedUntil: null },
+    { userId: "b", mutedUntil: new Date("2026-12-14T13:00:00Z") },
+    { userId: "c", mutedUntil: new Date("2026-12-14T11:00:00Z") },
+  ];
+  assert.deepEqual(pushRecipientIds(rows, now), ["a", "c"]);
+});
+
+test("space listing hides private groups from non-members", () => {
+  assert.equal(isSpaceConversationVisible({ type: "group", isPublic: false }, false), false);
+  assert.equal(isSpaceConversationVisible({ type: "group", isPublic: true }, false), false);
+  assert.equal(isSpaceConversationVisible({ type: "channel", isPublic: false }, false), false);
+  assert.equal(isSpaceConversationVisible({ type: "channel", isPublic: true }, false), true);
+  assert.equal(isSpaceConversationVisible({ type: "group", isPublic: false }, true), true);
 });

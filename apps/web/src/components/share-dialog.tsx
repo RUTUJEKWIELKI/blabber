@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { Check, Copy, Mail, Share2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/share";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
+import { useModal } from "@/lib/use-modal";
 
 export type ShareDialogProps = {
   open: boolean;
@@ -48,42 +49,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
   const { t } = useI18n();
   const [theme, setTheme] = useState<EmbedThemeChoice>("auto");
   const [copied, setCopied] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<Element | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    returnFocusRef.current = document.activeElement;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-      // Focus trap: keep Tab cycling inside the dialog.
-      if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || !dialogRef.current.contains(active))) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      if (returnFocusRef.current instanceof HTMLElement) returnFocusRef.current.focus();
-    };
-  }, [open, onClose]);
+  const dialogRef = useModal(open, onClose);
 
   if (!open) return null;
 
@@ -121,7 +87,6 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         <div className="flex items-start justify-between gap-4">
           <h2 className="min-w-0 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{heading}</h2>
           <Button
-            ref={closeRef}
             type="button"
             variant="ghost"
             size="icon-sm"

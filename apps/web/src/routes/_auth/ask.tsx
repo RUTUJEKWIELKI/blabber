@@ -87,6 +87,7 @@ function AskPage() {
 
   const pending = (inbox.data ?? []).filter((item) => item.status === "pending");
   const answered = (inbox.data ?? []).filter((item) => item.status === "answered");
+  const hidden = (inbox.data ?? []).filter((item) => item.status === "hidden");
 
   return (
     <SocialAppShell activePage="explore">
@@ -104,7 +105,7 @@ function AskPage() {
           <div className="mt-3">
             <ErrorLine />
           </div>
-        ) : !pending.length && !answered.length ? (
+        ) : !pending.length && !answered.length && !hidden.length ? (
           <div className="mt-3">
             <EmptyBox>{t("unique.askInboxEmpty")}</EmptyBox>
           </div>
@@ -155,6 +156,26 @@ function AskPage() {
                     {t("unique.askReject")}
                   </Button>
                 </div>
+              </li>
+            ))}
+            {hidden.map((item) => (
+              <li key={item.id} className={panelCls}>
+                <p className="text-base font-medium">{item.question}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {item.isAnonymous ? t("unique.askFromAnonymous") : item.asker?.name} ·{" "}
+                  {statusLabel(item.status, t)}
+                </p>
+                <p className="mt-2 text-sm leading-6">{item.answer}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 min-h-11 rounded-full font-semibold"
+                  disabled={hide.isPending}
+                  onClick={() => hide.mutate({ askId: item.id, hidden: false })}
+                >
+                  {t("unique.askUnhide")}
+                </Button>
               </li>
             ))}
             {answered.map((item) => (

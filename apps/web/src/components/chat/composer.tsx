@@ -42,7 +42,18 @@ export function ChatComposer({
 }) {
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
-  const [text, setText] = useState("");
+  // Drafts are per conversation: switching groups (or remounting the
+  // thread) must neither lose this draft nor leak it into another group.
+  const draftKey = `incommon:draft:chat:${conversationId}`;
+  const [text, setText] = useState(() => {
+    try { return window.localStorage.getItem(draftKey) ?? ""; } catch { return ""; }
+  });
+  useEffect(() => {
+    try {
+      if (text) window.localStorage.setItem(draftKey, text);
+      else window.localStorage.removeItem(draftKey);
+    } catch { /* drafts are a convenience */ }
+  }, [text, draftKey]);
   const [panel, setPanel] = useState<Panel>("none");
   const [attachment, setAttachment] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -65,8 +76,11 @@ export function ChatComposer({
 
   const send = useMutation(
     chat.sendMessage.mutationOptions({
-      onSuccess: async () => {
-        setText("");
+      onSuccess: async (_result: unknown, variables: { content?: string }) => {
+        // Only clear what was sent; a draft typed while sending survives.
+        setText((current) =>
+          variables?.content && current.trim() === variables.content ? "" : current,
+        );
         setAttachment(null);
         setScheduledAt("");
         setPanel("none");
@@ -125,6 +139,10 @@ export function ChatComposer({
   async function submit() {
     const content = text.trim();
     if ((!content && !attachment) || send.isPending || uploading) return;
+    if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
+      toast.error(t("error.scheduledFuture"));
+      return;
+    }
     let media: Awaited<ReturnType<typeof uploadChatFile>> | null = null;
     if (attachment) {
       setUploading(true);
@@ -208,6 +226,7 @@ export function ChatComposer({
   }
 
   function submitPoll() {
+    if (send.isPending) return;
     const options = pollOptions.map((option) => option.trim()).filter(Boolean);
     if (!pollQuestion.trim() || options.length < 2) {
       toast.error(t("chat.pollNeedsOptions"));
@@ -301,6 +320,7 @@ export function ChatComposer({
             onChange={(event) => setPollQuestion(event.target.value)}
             placeholder={t("chat.pollQuestion")}
             aria-label={t("chat.pollQuestion")}
+            maxLength={300}
             className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {pollOptions.map((option, index) => (
@@ -312,6 +332,7 @@ export function ChatComposer({
               }
               placeholder={t("chat.pollOption", { number: index + 1 })}
               aria-label={t("chat.pollOption", { number: index + 1 })}
+              maxLength={100}
               className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
             />
           ))}
@@ -458,6 +479,7 @@ export function ChatComposer({
             }}
             placeholder={t("chat.messagePlaceholder")}
             aria-label={t("chat.messagePlaceholder")}
+            maxLength={4000}
             className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-[22px] border border-border bg-card px-4 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 sm:order-none sm:w-auto sm:flex-1"
           />
           {text.trim() || attachment ? (

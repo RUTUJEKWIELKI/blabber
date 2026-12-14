@@ -188,7 +188,7 @@ function SpacesPage() {
               className={`${panelCls} mt-6 space-y-4`}
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!name.trim()) return;
+                if (!name.trim() || create.isPending) return;
                 create.mutate({ name: name.trim(), description: description.trim() || undefined });
               }}
             >

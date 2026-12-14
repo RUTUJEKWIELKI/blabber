@@ -307,10 +307,17 @@ function FriendsPage() {
                           friends={data.friends}
                           memberIds={list.members.map((member: any) => member.id)}
                           saving={setMembers.isPending || renameList.isPending}
-                          onSave={(name, userIds) => {
-                            if (name.trim() && name.trim() !== list.name) renameList.mutate({ listId: list.id, name: name.trim() });
-                            setMembers.mutate({ listId: list.id, userIds });
-                            setEditingList(null);
+                          onSave={async (name, userIds) => {
+                            try {
+                              if (name.trim() && name.trim() !== list.name) {
+                                await renameList.mutateAsync({ listId: list.id, name: name.trim() });
+                              }
+                              await setMembers.mutateAsync({ listId: list.id, userIds });
+                              setEditingList(null);
+                            } catch {
+                              // Error toast comes from the mutation; keep the
+                              // editor open so the selection is not lost.
+                            }
                           }}
                         />
                       )}
@@ -355,7 +362,7 @@ function ListMembersEditor({
   friends: FriendRow[];
   memberIds: string[];
   saving: boolean;
-  onSave: (name: string, userIds: string[]) => void;
+  onSave: (name: string, userIds: string[]) => void | Promise<void>;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(listName);
@@ -389,7 +396,7 @@ function ListMembersEditor({
           ))}
         </ul>
       )}
-      <Button type="button" size="sm" className="mt-3 min-h-11 rounded-full font-semibold" disabled={saving} onClick={() => onSave(name, selected)}>
+      <Button type="button" size="sm" className="mt-3 min-h-11 rounded-full font-semibold" disabled={saving} onClick={() => void onSave(name, selected)}>
         {t("common.save")}
       </Button>
     </div>

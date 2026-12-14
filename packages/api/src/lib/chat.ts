@@ -171,3 +171,29 @@ export function tallyPollVotes(
   }
   return { counts, total: counts.reduce((sum, n) => sum + n, 0), myVote };
 }
+
+/**
+ * Who gets a push for a new message: everyone addressed except people
+ * who muted this conversation (mutedUntil in the future). Muting used
+ * to only hide the badge in the UI while pushes kept arriving.
+ */
+export function pushRecipientIds(
+  rows: Array<{ userId: string; mutedUntil?: Date | string | null }>,
+  now: Date = new Date(),
+): string[] {
+  return rows.filter((row) => !isMuted(row.mutedUntil, now)).map((row) => row.userId);
+}
+
+/**
+ * May this conversation be listed inside a space for this viewer?
+ * Public channels are discoverable; groups (and private channels) only
+ * for their active members — otherwise any space would leak the name,
+ * description and member count of private groups added to it.
+ */
+export function isSpaceConversationVisible(
+  conversation: { type: string; isPublic?: boolean | null },
+  viewerIsActiveMember: boolean,
+): boolean {
+  if (viewerIsActiveMember) return true;
+  return conversation.type === "channel" && Boolean(conversation.isPublic);
+}

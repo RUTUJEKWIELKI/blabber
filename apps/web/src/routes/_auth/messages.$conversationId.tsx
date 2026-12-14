@@ -24,7 +24,7 @@ function ConversationPage() {
             <ConversationList activeId={conversationId} myId={myId} />
           </div>
           <div className="flex h-[calc(100dvh-11rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:min-h-[28rem] md:h-[calc(100dvh-9rem)]">
-            <MessageThread conversationId={conversationId} myId={myId} showBack />
+            <MessageThread key={conversationId} conversationId={conversationId} myId={myId} showBack />
           </div>
         </div>
       </section>

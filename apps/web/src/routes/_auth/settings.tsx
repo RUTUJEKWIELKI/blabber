@@ -17,6 +17,7 @@ import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
 import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
+import { isHttpUrl } from "@/lib/safe-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -66,7 +67,7 @@ const settingsSchema = z.object({
     .string()
     .trim()
     .refine(
-      (value) => value === "" || (z.url().safeParse(value).success && value.length <= 200),
+      (value) => value === "" || (isHttpUrl(value) && value.length <= 200),
       "validation.website",
     )
     .transform((value) => value || null),
@@ -383,7 +384,7 @@ function SettingsPage() {
         </section>
         <AppearanceSection />
         <ProfileExtrasSection user={user} />
-        <DiscoverySection />
+        <DiscoverySection user={user} />
         <SafetySection />
         <AccountSection />
         <AccountSecuritySection user={user} />

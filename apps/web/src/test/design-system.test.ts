@@ -49,8 +49,8 @@ describe("design system tokens", () => {
     expect(root.getPropertyValue("--control-border").trim()).toBe("#667085");
     expect(root.getPropertyValue("--font-sans").replace(/\s+/g, " ").trim()).toBe('"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
     expect(root.getPropertyValue("--spacing").trim()).toBe("0.25rem");
-    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.75rem");
-    expect(root.getPropertyValue("--radius-panel").trim()).toBe("1rem");
+    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.625rem");
+    expect(root.getPropertyValue("--radius-panel").trim()).toBe("0.875rem");
     expect(root.getPropertyValue("--radius-avatar").trim()).toBe("50%");
 
     expect(contrastRatio("#101828", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);

@@ -5,6 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Hash, History, Search, X } from "lucide-react";
 import { useDeferredValue, useEffect, useState } from "react";
 import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 
 import { FollowButton } from "@/components/follow-button";
 import { PostFeed } from "@/components/post-feed";
@@ -18,7 +19,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/search")({
   component: SearchPage,
-  validateSearch: z.object({ q: z.string().max(100).optional() }),
+  validateSearch: z.object({ q: optionalStringParam(100) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.search") }] }),
 });
 

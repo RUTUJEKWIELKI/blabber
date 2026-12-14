@@ -11,6 +11,7 @@ import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { formatDate, formatJoinedDate } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { safeHttpUrl } from "@/lib/safe-url";
 import { profileEmbedUrl, profileShareUrl } from "@/lib/share";
 
 import { chat } from "./chat/chat-api";
@@ -135,6 +136,13 @@ export function ProfileHeader({
 }) {
   const { t, language } = useI18n();
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
+  // Stored values can bypass tRPC validation via Better Auth
+  // additionalFields; only http(s) may become a clickable href.
+  const websiteUrl = safeHttpUrl(profile.website);
+  const profileLinks = (profile.profileLinks ?? []).flatMap((link) => {
+    const url = safeHttpUrl(link.url);
+    return url ? [{ label: link.label, url }] : [];
+  });
   const [shareOpen, setShareOpen] = useState(false);
 
   return (
@@ -203,7 +211,7 @@ export function ProfileHeader({
         </span>
       </div>
 
-      {(location || profile.website) && (
+      {(location || websiteUrl) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {location && (
             <span>
@@ -211,23 +219,23 @@ export function ProfileHeader({
               {location}
             </span>
           )}
-          {profile.website && (
+          {websiteUrl && (
             <a
-              href={profile.website}
+              href={websiteUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-11 max-w-full items-center break-all rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Link2 className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
-              {profile.website}
+              {websiteUrl}
             </a>
           )}
         </div>
       )}
 
-      {Boolean(profile.profileLinks?.length) && (
+      {profileLinks.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {profile.profileLinks!.slice(0, 3).map((link) => (
+          {profileLinks.slice(0, 3).map((link) => (
             <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-1 font-medium break-all text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5 shrink-0" aria-hidden="true" />{link.label}</a></li>
           ))}
         </ul>

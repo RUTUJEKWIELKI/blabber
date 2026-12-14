@@ -4,19 +4,21 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, Minimize, Phone,
+  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Phone,
   Pin, Search, Settings2, Video, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
 import { UserAvatar } from "@/components/user-avatar";
 import {
-  conversationTimeKind, formatClockTime, groupMessages, isEmojiOnly, linkifySegments,
-  mergeMessages, normalizePollOptions, pollPercent,
+  canPostInConversation, conversationTimeKind, formatClockTime, groupMessages, isEmojiOnly,
+  isModeratorRole, linkifySegments, mergeMessages, normalizePollOptions, pollPercent,
 } from "@/lib/chat-ui";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useModal } from "@/lib/use-modal";
 
 import { estimateMessageHeight, messageStatus, reconcileMessages, windowRange } from "@/lib/chat-sync";
 
@@ -110,14 +112,14 @@ export function MessageThread({
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [forwardFor, setForwardFor] = useState<string | null>(null);
+  const forwardModalRef = useModal(forwardFor !== null, () => setForwardFor(null));
   const [typingNames, setTypingNames] = useState<string[]>([]);
   const [galleryKind, setGalleryKind] = useState<"media" | "links" | "files">("media");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const fullscreen = useFullscreen();
   const [optimistic, setOptimistic] = useState<(ChatMessage & { senderId: string; payload?: Record<string, unknown> })[]>([]);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800 });
-  const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const typingTimers = useRef(new Map<string, number>());
 
@@ -317,8 +319,10 @@ export function MessageThread({
   }
 
   const name = conversationName(conversation, myId);
-  const canPost =
-    conversation.type !== "channel" || conversation.myRole === "owner" || conversation.myRole === "admin";
+  // Same rule the API enforces (canWriteInConversation): channel
+  // moderators post too, subscribers and non-active members never do.
+  const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
+  const canModerate = isModeratorRole(conversation.myRole) && conversation.myStatus === "active";
   const readers = conversation.participants.filter(
     (person) =>
       person.id !== myId &&
@@ -329,20 +333,6 @@ export function MessageThread({
   const iconButton =
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
 
-  async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      } else {
-        await rootRef.current?.requestFullscreen();
-        setIsFullscreen(true);
-      }
-    } catch {
-      setIsFullscreen((value) => !value);
-    }
-  }
-
   const dayLabel = (iso: string) => {
     const info = conversationTimeKind(iso);
     if (info?.kind === "today") return t("chat.today");
@@ -352,8 +342,8 @@ export function MessageThread({
 
   return (
     <div
-      ref={rootRef}
-      className={cn("flex min-h-0 flex-col bg-card", isFullscreen && "fixed inset-0 z-40 h-dvh")}
+      ref={fullscreen.ref}
+      className={cn("flex min-h-0 flex-col bg-card", fullscreen.className)}
       data-conversation-color={conversation.color && ACCENT_HEX[conversation.color] ? conversation.color : undefined}
       style={
         conversation.color && ACCENT_HEX[conversation.color]
@@ -398,9 +388,13 @@ export function MessageThread({
             <button type="button" aria-label={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}>
               <Images className="size-5" aria-hidden="true" />
             </button>
-            <button type="button" aria-label={isFullscreen ? t("chat.exitFullscreen") : t("chat.fullscreen")} className={iconButton} onClick={() => void toggleFullscreen()}>
-              {isFullscreen ? <Minimize className="size-5" aria-hidden="true" /> : <Maximize className="size-5" aria-hidden="true" />}
-            </button>
+            <FullscreenToggleButton
+              isFullscreen={fullscreen.isFullscreen}
+              onToggle={() => void fullscreen.toggle()}
+              enterLabel={t("chat.fullscreen")}
+              exitLabel={t("chat.exitFullscreen")}
+              className={iconButton}
+            />
           </>
         )}
         <button type="button" aria-label={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
@@ -754,11 +748,13 @@ export function MessageThread({
                                   {[
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
-                                    [message.pinnedAt ? t("chat.unpinMessage") : t("chat.pinMessage"), () => pinMessage.mutate({ messageId: message.id, pinned: !message.pinnedAt })],
+                                    ...(conversation.type === "dm" || canModerate
+                                      ? [[message.pinnedAt ? t("chat.unpinMessage") : t("chat.pinMessage"), () => pinMessage.mutate({ messageId: message.id, pinned: !message.pinnedAt })] as const]
+                                      : []),
                                     ...(mine && message.content
                                       ? [[t("chat.editMessage"), () => { setEditing({ id: message.id, content: message.content ?? "" }); setMenuFor(null); }] as const]
                                       : []),
-                                    ...(mine
+                                    ...(mine || canModerate
                                       ? [[t("chat.deleteMessage"), () => { setConfirmDelete(message.id); setMenuFor(null); }] as const]
                                       : []),
                                   ].map(([label, action]) => (
@@ -780,7 +776,8 @@ export function MessageThread({
                           {commentsFor === message.id && conversation.type === "channel" && (
                             <ChannelComments
                               messageId={message.id}
-                              canComment={Boolean(conversation.myRole)}
+                              canComment={conversation.myStatus === "active"}
+                              canModerate={canModerate}
                             />
                           )}
                           {editing?.id === message.id && (
@@ -834,7 +831,7 @@ export function MessageThread({
 
       {conversation.type === "channel" && !canPost && (
         <div className="border-t border-border px-4 py-3 text-center">
-          {conversation.myRole ? (
+          {conversation.myStatus === "active" ? (
             <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId })}>
               {t("chat.unsubscribe")}
             </Button>
@@ -899,6 +896,7 @@ export function MessageThread({
       {forwardFor && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
           <div
+            ref={forwardModalRef}
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
@@ -918,8 +916,10 @@ export function MessageThread({
                     type="button"
                     disabled={forwardMessage.isPending}
                     onClick={() => {
-                      forwardMessage.mutate({ messageId: forwardFor, conversationId: target.id });
-                      setForwardFor(null);
+                      forwardMessage.mutate(
+                        { messageId: forwardFor, conversationId: target.id },
+                        { onSuccess: () => setForwardFor(null) },
+                      );
                     }}
                     className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
