@@ -266,7 +266,7 @@ export const PostCard = memo(function PostCard({
       data-read={read || undefined}
       tabIndex={-1}
       className={cn(
-        "post-card flex min-w-0 flex-wrap gap-3 rounded-[14px] border border-border bg-card px-4 text-card-foreground outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring",
+        "post-card flex min-w-0 flex-wrap gap-3 rounded-[16px] border border-border bg-card px-4 py-4 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring sm:px-5",
         className,
       )}
       aria-labelledby={`post-${post.id}-author`}
@@ -282,7 +282,7 @@ export const PostCard = memo(function PostCard({
 
       <div className="min-w-0 flex-1">
         {post.pinnedAt && (
-          <p className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+          <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
             <Pin className="size-3.5" aria-hidden="true" />
             {t("common.pinned")}
           </p>
@@ -293,20 +293,20 @@ export const PostCard = memo(function PostCard({
               id={`post-${post.id}-author`}
               to="/users/$userId"
               params={{ userId: post.author.id }}
-              className="min-w-0 rounded-sm text-[15px] leading-5 font-bold break-words text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-w-0 rounded-sm text-[15px] leading-5 font-semibold break-words text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {post.author.name}
             </Link>
           </ProfileHoverCard>
           {authorHandle && (
-            <span className="text-[15px] leading-5 break-all text-muted-foreground">{authorHandle}</span>
+            <span className="text-[13px] leading-5 break-all text-muted-foreground">{authorHandle}</span>
           )}
-          <span aria-hidden="true" className="text-[15px] leading-5 text-muted-foreground">
+          <span aria-hidden="true" className="text-[13px] leading-5 text-muted-foreground">
             &middot;
           </span>
           <time
             dateTime={post.createdAt}
-            className="text-[15px] leading-5 text-muted-foreground"
+            className="text-[13px] leading-5 whitespace-nowrap text-muted-foreground"
             title={formatDateTime(post.createdAt, language)}
           >
             {absoluteTime ? formatShortDateTime(post.createdAt, language) : formatRelativeTime(post.createdAt, language)}
@@ -341,20 +341,20 @@ export const PostCard = memo(function PostCard({
               rows={3}
               maxLength={280}
               onChange={(event) => setDraft(event.target.value)}
-              className="min-h-20 w-full resize-none rounded-[12px] border border-border bg-card px-3 py-2 text-[15px] leading-[1.4] text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-20 w-full resize-none rounded-[12px] border border-border bg-card px-3 py-2 text-[15px] leading-[1.45] font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="mr-auto text-[13px] tabular-nums text-muted-foreground" aria-live="polite">
                 {t("count.charactersLeft", { count: remaining })}
               </span>
-              <Button type="submit" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!draft.trim() || updateMutation.isPending}>
+              <Button type="submit" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!draft.trim() || updateMutation.isPending}>
                 {updateMutation.isPending ? t("common.saving") : t("common.save")}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="min-h-11 rounded-full px-4 font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="min-h-11 rounded-full px-4 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => {
                   setDraft(post.content);
                   setEditing(false);
@@ -391,11 +391,11 @@ export const PostCard = memo(function PostCard({
             </p>
           ) : null}
           {(social?.contentWarning || social?.spoiler) && !revealed ? (
-            <div className="mt-2 rounded-[14px] border border-border bg-muted/60 p-4">
-              <p className="text-sm font-semibold">
+            <div className="mt-2 rounded-[14px] bg-muted/60 p-4">
+              <p className="text-sm font-medium">
                 {social.contentWarning ? t("social.contentWarningLabel", { warning: social.contentWarning }) : t("social.spoilerLabel")}
               </p>
-              <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full border-border bg-card px-4 font-semibold hover:bg-muted" onClick={() => setRevealed(true)}>
+              <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" onClick={() => setRevealed(true)}>
                 <Eye className="size-4" aria-hidden="true" /> {t("social.revealContent")}
               </Button>
             </div>
@@ -403,18 +403,18 @@ export const PostCard = memo(function PostCard({
             <>
               {social?.kind === "article" ? (
                 <div className="mt-1.5">
-                  {social.title && <h3 className="mb-2 text-xl leading-tight font-bold tracking-tight break-words">{social.title}</h3>}
-                  <div className={articleExpanded ? "text-[15px] leading-[1.4]" : "line-clamp-[12] text-[15px] leading-[1.4]"}>
+                  {social.title && <h3 className="mb-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{social.title}</h3>}
+                  <div className={articleExpanded ? "text-[15px] leading-[1.45] font-normal" : "line-clamp-[12] text-[15px] leading-[1.45] font-normal"}>
                     <MarkdownLite source={translated && !showOriginal ? translated : post.content} />
                   </div>
                   {post.content.length > 900 && (
-                    <Button type="button" size="sm" variant="ghost" className="mt-1 min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary" aria-expanded={articleExpanded} onClick={() => setArticleExpanded((v) => !v)}>
+                    <Button type="button" size="sm" variant="ghost" className="mt-1 min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" aria-expanded={articleExpanded} onClick={() => setArticleExpanded((v) => !v)}>
                       {articleExpanded ? t("social.articleCollapse") : t("social.articleExpand")}
                     </Button>
                   )}
                 </div>
               ) : (
-                <p className="mt-0.5 text-[15px] leading-[1.4] whitespace-pre-wrap break-words text-foreground">
+                <p className="mt-0.5 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words text-foreground">
                   {translated && !showOriginal ? translated : <RichText content={post.content} />}
                 </p>
               )}
@@ -441,7 +441,7 @@ export const PostCard = memo(function PostCard({
           )}
           {post.quotedPost && <QuotedPost post={post.quotedPost} />}
           <PollView post={post} />
-          {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => publishNowMutation.mutate({ id: post.id })}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-semibold hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => cancelScheduledMutation.mutate({ id: post.id })}>{t("post.cancelScheduled")}</Button></>}</div>}
+          {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => publishNowMutation.mutate({ id: post.id })}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => cancelScheduledMutation.mutate({ id: post.id })}>{t("post.cancelScheduled")}</Button></>}</div>}
           {post.bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} {post.bookmarkNote}</p>}
           </>
         )}
@@ -506,7 +506,7 @@ export const PostCard = memo(function PostCard({
             <span className="hidden sm:inline">{t("common.share")}</span>
           </Button>
 
-          <Button type="button" variant="ghost" size="sm" className={cn(actionClass, post.repostedByMe ? "text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400" : "text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400")} aria-pressed={Boolean(post.repostedByMe)} aria-label={t("post.repost")} disabled={repostMutation.isPending} onClick={() => repostMutation.mutate({ id: post.id })}>
+          <Button type="button" variant="ghost" size="sm" className={cn(actionClass, post.repostedByMe ? "text-primary hover:bg-primary/10 hover:text-primary" : "text-muted-foreground hover:bg-primary/10 hover:text-primary")} aria-pressed={Boolean(post.repostedByMe)} aria-label={t("post.repost")} disabled={repostMutation.isPending} onClick={() => repostMutation.mutate({ id: post.id })}>
             <Repeat2 className="size-[18px]" aria-hidden="true" />{!hideStats && <span className="tabular-nums">{post.repostCount ?? 0}</span>}
           </Button>
           {(isOwnPost || social?.quotePolicy !== "nobody") && (
@@ -584,7 +584,7 @@ export const PostCard = memo(function PostCard({
                     type="button"
                     variant="destructive"
                     size="xs"
-                    className="min-h-11 rounded-full px-3 font-semibold"
+                    className="min-h-11 rounded-full px-3 font-medium"
                     disabled={deleteMutation.isPending}
                     aria-label={t("post.confirmDelete")}
                     onClick={requestDelete}
@@ -595,7 +595,7 @@ export const PostCard = memo(function PostCard({
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className="min-h-11 rounded-full px-3 font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="min-h-11 rounded-full px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={() => setConfirmingDelete(false)}
                   >
                     {t("common.cancel")}
@@ -617,7 +617,7 @@ export const PostCard = memo(function PostCard({
           )}
         </div>
       </div>
-      {hidden && <div className="flex basis-full flex-wrap items-center gap-3 rounded-[12px] bg-muted/60 px-3 py-2 text-sm text-muted-foreground"><span>{t("post.hidden")}</span><Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary" disabled={unhideMutation.isPending} onClick={() => unhideMutation.mutate({ id: post.id })}>{t("post.undo")}</Button></div>}
+      {hidden && <div className="flex basis-full flex-wrap items-center gap-3 rounded-[12px] bg-muted/60 px-3 py-2 text-sm text-muted-foreground"><span>{t("post.hidden")}</span><Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" disabled={unhideMutation.isPending} onClick={() => unhideMutation.mutate({ id: post.id })}>{t("post.undo")}</Button></div>}
       {quoting && <div className="mt-2 min-w-0 basis-full"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
       <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />

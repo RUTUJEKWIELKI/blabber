@@ -89,7 +89,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
   return (
     <li className={panelCls}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold">
+        <h3 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           {capsule.isOpen ? (
             <Hourglass className="size-5 text-primary" aria-hidden="true" />
           ) : (
@@ -275,7 +275,7 @@ function TimeCapsulePage() {
             });
           }}
         >
-          <h2 className="text-lg font-semibold">{t("unique.capsuleCreate")}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold">{t("unique.capsuleCreate")}</h2>
           <label className={labelCls}>
             {t("unique.capsuleTitleLabel")}
             <input
@@ -414,7 +414,7 @@ function TimeCapsulePage() {
           </div>
         ) : (
           <>
-            <h2 className="mt-8 text-lg font-semibold">
+            <h2 className="mt-8 text-[17px] leading-6 font-semibold">
               {t("unique.capsuleReceived")}
             </h2>
             {!capsules.data?.received.length ? (
@@ -428,7 +428,7 @@ function TimeCapsulePage() {
                 ))}
               </ul>
             )}
-            <h2 className="mt-8 text-lg font-semibold">{t("unique.capsuleSent")}</h2>
+            <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.capsuleSent")}</h2>
             {!capsules.data?.sent.length ? (
               <div className="mt-3">
                 <EmptyBox>{t("unique.capsuleEmpty")}</EmptyBox>

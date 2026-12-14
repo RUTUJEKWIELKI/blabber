@@ -21,6 +21,11 @@ import {
   isPostRead,
   markPostRead,
   MAX_READ_POSTS,
+  migrateThemePreferences,
+  needsThemeRedesignMigration,
+  shouldApplyPersonalizationTheme,
+  THEME_REDESIGN_VERSION,
+  THEME_STORAGE_KEY,
   parseAccent,
   parseBoolean,
   parseContrast,
@@ -66,7 +71,9 @@ describe("preference parsers", () => {
     expect(parseTextSize("xl")).toBe("m");
     expect(parseAccent("clay")).toBe("clay");
     expect(parseAccent("ink")).toBe("ink");
-    expect(parseAccent("purple")).toBe("green");
+    expect(parseAccent("purple")).toBe("blue");
+    expect(parseAccent("green")).toBe("blue");
+    expect(parseAccent("blue")).toBe("blue");
     expect(parseLanguage("pl")).toBe("pl");
     expect(parseLanguage("en")).toBe("en");
     expect(parseTimeFormat("absolute")).toBe("absolute");
@@ -118,7 +125,7 @@ describe("preference storage and application", () => {
     expect(getFeedDensity()).toBe("comfortable");
     expect(getContrast()).toBe("normal");
     expect(getTextSize()).toBe("m");
-    expect(getAccent()).toBe("green");
+    expect(getAccent()).toBe("blue");
     expect(getTimeFormat()).toBe("relative");
     expect(getSoundNotifications()).toBe(false);
   });
@@ -151,6 +158,43 @@ describe("preference storage and application", () => {
     expect((listener.mock.calls[0]![0] as CustomEvent).detail).toEqual({
       key: "incommon:language",
     });
+  });
+});
+
+describe("redesign theme migration", () => {
+  it("resets stored dark/system theme and accent to light + blue once", () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    window.localStorage.setItem("incommon:accent", "ink");
+
+    expect(needsThemeRedesignMigration(null)).toBe(true);
+    expect(migrateThemePreferences()).toBe(true);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+    expect(getAccent()).toBe("blue");
+    expect(window.localStorage.getItem("incommon:theme-redesign-version")).toBe(
+      THEME_REDESIGN_VERSION,
+    );
+
+    // Later explicit user choices are respected: no second reset.
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    window.localStorage.setItem("incommon:accent", "clay");
+    expect(needsThemeRedesignMigration(THEME_REDESIGN_VERSION)).toBe(false);
+    expect(migrateThemePreferences()).toBe(false);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(getAccent()).toBe("clay");
+  });
+
+  it("suppresses pre-redesign synced personalization until it changes", () => {
+    expect(migrateThemePreferences()).toBe(true);
+    const stale = JSON.stringify({ primary: "legacy-primary", autoTheme: true });
+    expect(shouldApplyPersonalizationTheme(stale)).toBe(false);
+    expect(shouldApplyPersonalizationTheme(stale)).toBe(false);
+    const rechosen = JSON.stringify({ primary: "#149bf3", autoTheme: false });
+    expect(shouldApplyPersonalizationTheme(rechosen)).toBe(true);
+    expect(shouldApplyPersonalizationTheme(rechosen)).toBe(true);
+  });
+
+  it("applies personalization when no migration is pending", () => {
+    expect(shouldApplyPersonalizationTheme("{}")).toBe(true);
   });
 });
 

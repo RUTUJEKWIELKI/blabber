@@ -81,7 +81,7 @@ export function InterestPicker2() {
               aria-pressed={active}
               disabled={!active && current.length >= max}
               onClick={() => toggle(slug)}
-              className={`${chipCls} ${active ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"} disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {interestName(slug)}
             </button>
@@ -108,7 +108,7 @@ export function InterestPicker2() {
                   type="button"
                   aria-pressed="true"
                   onClick={() => removeCustom.mutate({ id: custom.id })}
-                  className={`${chipCls} border-primary bg-accent text-foreground`}
+                  className={`${chipCls} border-primary bg-primary/10 font-semibold text-primary`}
                 >
                   {custom.label} <span aria-hidden="true">×</span>
                 </button>

@@ -35,7 +35,7 @@ const COLOR_SWATCH: Record<string, string> = {
 };
 
 const inputClass =
-  "min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring";
+  "min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15";
 const labelClass = "block text-sm font-medium text-foreground";
 const toggleRow = "flex min-h-11 items-center justify-between gap-3 text-sm";
 
@@ -292,7 +292,7 @@ export function ConversationSettings({
                   type="button"
                   aria-pressed={(conversation.disappearingSeconds ?? 0) === option.seconds}
                   onClick={() => updateConversation.mutate({ conversationId: conversation.id, disappearingSeconds: option.seconds || null })}
-                  className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-accent" : "border-border text-muted-foreground"}`}
+                  className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground"}`}
                 >
                   {t(option.key as MessageKey)}
                 </button>
@@ -359,7 +359,7 @@ export function ConversationSettings({
             ].map(([label, value]) => (
               <div key={label} className="rounded-2xl border border-border px-2 py-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                {value && <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>}
+                {value && <dd className="mt-1 text-[17px] leading-6 font-semibold tabular-nums">{value}</dd>}
               </div>
             ))}
           </dl>
@@ -490,7 +490,7 @@ export function ChatPrivacySettings() {
       <select
         value={value ?? "everyone"}
         onChange={(e) => update.mutate({ [field]: e.target.value })}
-        className="min-h-11 rounded-xl border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
+        className="min-h-11 rounded-xl border border-border bg-card px-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
       >
         <option value="everyone">{t("chat.privacyEveryone")}</option>
         <option value="following">{t("chat.privacyFollowers")}</option>

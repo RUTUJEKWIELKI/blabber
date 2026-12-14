@@ -91,7 +91,7 @@ export function Search2({ query, onRunSearch }: {
 
   return (
     <section aria-label={t("beta5.searchAdvanced")} className={`mt-8 ${panelCls}`}>
-      <h2 className="text-lg font-semibold">{t("beta5.searchAdvanced")}</h2>
+      <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.searchAdvanced")}</h2>
 
       {history.data && history.data.length > 0 && (
         <div className="mt-3">
@@ -129,7 +129,7 @@ export function Search2({ query, onRunSearch }: {
                   <span className="text-muted-foreground">{item.query}</span>
                 </button>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={item.alertEnabled} className="size-4"
+                  <input type="checkbox" checked={item.alertEnabled} className="size-4 accent-primary"
                     onChange={(e) => updateSaved.mutate({ id: item.id, alertEnabled: e.target.checked })} />
                   {t("beta5.searchAlert")}
                 </label>
@@ -155,7 +155,7 @@ export function Search2({ query, onRunSearch }: {
                 placeholder={query} className={inputCls} />
             </label>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} className="size-4" />
+              <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} className="size-4 accent-primary" />
               {t("beta5.searchAlert")}
             </label>
             <Button type="submit" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={createSaved.isPending}>
@@ -171,7 +171,7 @@ export function Search2({ query, onRunSearch }: {
             {kinds.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={kind === id}
                 onClick={() => setKind(id)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
                 {label}
               </button>
             ))}
@@ -184,7 +184,7 @@ export function Search2({ query, onRunSearch }: {
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
             </label>
             <label className="flex min-h-11 items-center gap-2 self-end text-sm">
-              <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4" />
+              <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4 accent-primary" />
               {t("beta5.searchMediaOnly")}
             </label>
           </div>

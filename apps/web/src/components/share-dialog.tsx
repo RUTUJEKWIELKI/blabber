@@ -107,7 +107,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
@@ -115,11 +115,11 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[16px] border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-card-foreground shadow-xl sm:rounded-[16px] sm:p-6"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[16px] border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-card-foreground shadow-[0_16px_40px_rgba(16,24,40,0.14)] sm:rounded-[16px] sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="min-w-0 text-lg font-bold tracking-tight break-words">{heading}</h2>
+          <h2 className="min-w-0 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{heading}</h2>
           <Button
             ref={closeRef}
             type="button"
@@ -134,7 +134,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         </div>
 
         <div className="mt-4 rounded-[14px] border border-border bg-muted/50 px-4 py-3">
-          <p className="text-sm font-bold">incommon</p>
+          <p className="text-sm font-semibold">incommon</p>
           <p className="mt-1 line-clamp-3 text-[15px] leading-[1.4] break-words">{text}</p>
           <p className="mt-1 truncate text-[13px] text-muted-foreground" title={shareUrl}>{shareUrl}</p>
         </div>
@@ -143,7 +143,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button type="button" className="min-h-11 justify-start rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90" onClick={() => void copy("link", shareUrl, t("share.linkCopied"))}>
+          <Button type="button" className="min-h-11 justify-start rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" onClick={() => void copy("link", shareUrl, t("share.linkCopied"))}>
             {copied === "link" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
             {t("share.copyLink")}
           </Button>

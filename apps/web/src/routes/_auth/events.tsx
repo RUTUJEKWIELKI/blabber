@@ -83,7 +83,7 @@ function EventsPage() {
             });
           }}
         >
-          <h2 className="text-lg font-semibold">{t("extras.eventCreate")}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold">{t("extras.eventCreate")}</h2>
           <label className={labelCls}>
             {t("extras.eventTitleLabel")}
             <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -128,7 +128,7 @@ function EventsPage() {
               type="button"
               aria-pressed={scope === item.id}
               onClick={() => setScope(item.id)}
-              className={`${chipCls} ${scope === item.id ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+              className={`${chipCls} ${scope === item.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
             >
               {t(item.label)}
             </button>

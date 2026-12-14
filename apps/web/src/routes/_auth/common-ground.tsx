@@ -99,7 +99,7 @@ function GroupRow({ group }: { group: GroupItem }) {
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return <h2 className="mt-8 text-lg font-semibold">{children}</h2>;
+  return <h2 className="mt-8 text-[17px] leading-6 font-semibold">{children}</h2>;
 }
 
 type Ground2Person = {
@@ -175,7 +175,7 @@ function CommonGroundPage() {
         <PageHeader title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")} />
 
         <div className={`${panelCls} mt-6`}>
-          <h2 className="text-lg font-semibold">{t("extras.interestsTitle")}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold">{t("extras.interestsTitle")}</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
           <div className="mt-4">
             <InterestPicker2 />
@@ -197,7 +197,7 @@ function CommonGroundPage() {
             <>
               <SectionTitle>{t("extras.cgPeople")}</SectionTitle>
               {data.people.length ? (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
                   {data.people.map((person) => (
                     <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />
                   ))}
@@ -211,7 +211,7 @@ function CommonGroundPage() {
               <SectionTitle>{t("extras.cgGroups")}</SectionTitle>
               {data.groups.length ? (
                 <>
-                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
                     {data.groups.map((group) => (
                       <GroupRow key={group.conversationId} group={group} />
                     ))}
@@ -241,7 +241,7 @@ function CommonGroundPage() {
 
               <SectionTitle>{t("extras.cgDiscussions")}</SectionTitle>
               {data.discussions.length ? (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
                   {data.discussions.map((discussion) => (
                     <li key={discussion.tag}>
                       <Link
@@ -282,7 +282,7 @@ function CommonGroundPage() {
             <EmptyBox>{t("extras.cgNoPeople")}</EmptyBox>
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
             {ground2.data.people.map((person) => (
               <CommonGround2Row key={person.user.id} person={person} />
             ))}
@@ -300,7 +300,7 @@ function CommonGroundPage() {
             <ErrorLine />
           </div>
         ) : discover.data?.people.length ? (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
             {(discover.data.people as Array<{ user: PersonUser; shared: string[]; score: number }>).map(
               (person) => (
                 <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />

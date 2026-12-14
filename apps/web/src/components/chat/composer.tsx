@@ -250,7 +250,7 @@ export function ChatComposer({
       )}
 
       {panel === "stickers" && (
-        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-3">
+        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
           <StickerPicker
             onPick={(sticker) =>
               sendWithOptimistic(
@@ -301,7 +301,7 @@ export function ChatComposer({
             onChange={(event) => setPollQuestion(event.target.value)}
             placeholder={t("chat.pollQuestion")}
             aria-label={t("chat.pollQuestion")}
-            className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {pollOptions.map((option, index) => (
             <input
@@ -312,7 +312,7 @@ export function ChatComposer({
               }
               placeholder={t("chat.pollOption", { number: index + 1 })}
               aria-label={t("chat.pollOption", { number: index + 1 })}
-              className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+              className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
             />
           ))}
           <div className="flex flex-wrap gap-2">
@@ -335,7 +335,7 @@ export function ChatComposer({
             type="datetime-local"
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
-            className="min-h-11 min-w-0 rounded-xl border border-control-border bg-background px-2 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 rounded-xl border border-border bg-card px-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {scheduledAt && (
             <button type="button" onClick={() => setScheduledAt("")} className={toolButton} aria-label={t("common.clear")}>
@@ -353,7 +353,7 @@ export function ChatComposer({
               type="button"
               aria-pressed={disappearing === option.seconds}
               onClick={() => setDisappearing(option.seconds)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-accent text-foreground" : "border-border text-muted-foreground"}`}
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground"}`}
             >
               {t(option.key as MessageKey)}
             </button>
@@ -374,7 +374,7 @@ export function ChatComposer({
       {recording ? (
         <div className="flex items-center gap-2">
           <span className="flex min-h-11 flex-1 items-center gap-2 px-2 text-sm font-medium text-destructive" role="status">
-            <span className="size-2.5 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
+            <span className="size-2.5 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" aria-hidden="true" />
             {t("chat.recording", { time: formatDuration(recordSeconds) })}
           </span>
           <button
@@ -417,7 +417,7 @@ export function ChatComposer({
               className={toolButton}
               onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
             >
-              <span className="text-xs font-bold tracking-wide">{t("etap1.gif")}</span>
+              <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
             </button>
           )}
           <button
@@ -458,7 +458,7 @@ export function ChatComposer({
             }}
             placeholder={t("chat.messagePlaceholder")}
             aria-label={t("chat.messagePlaceholder")}
-            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-3xl border border-control-border bg-background px-4 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring sm:order-none sm:w-auto sm:flex-1"
+            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-[22px] border border-border bg-card px-4 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 sm:order-none sm:w-auto sm:flex-1"
           />
           {text.trim() || attachment ? (
             <Button

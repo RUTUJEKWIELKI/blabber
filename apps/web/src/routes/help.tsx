@@ -21,7 +21,7 @@ function HelpPage() {
 
   return (
     <PublicShell>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+      <h1 className="text-[22px] font-semibold tracking-[-0.01em] sm:text-[26px]">
         {t("beta7.helpTitle")}
       </h1>
       <p className="mt-3 max-w-prose leading-7 text-muted-foreground">{t("beta7.helpBody")}</p>

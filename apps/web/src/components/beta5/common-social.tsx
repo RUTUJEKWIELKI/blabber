@@ -45,7 +45,7 @@ export function GoalsProgress() {
     <div>
       <GoalsSection />
       <section aria-label={t("beta5.goalProgress", { percent: 0 })} className="mt-8">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <Target className="size-5 text-primary" aria-hidden="true" />
           {t("unique.goalsTitle")}
         </h2>
@@ -177,7 +177,7 @@ export function CommonPolls() {
             ...(closesAt ? { closesAt: new Date(closesAt).toISOString() } : {}),
           });
         }}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <Vote className="size-5 text-primary" aria-hidden="true" /> {t("beta5.pollCreate")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.pollQuestion")}
@@ -244,9 +244,9 @@ export function CommonPolls() {
                           <button type="button" disabled={poll.closed}
                             aria-pressed={selected}
                             onClick={() => toggleOption(poll.id, poll.mode, option.id)}
-                            className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}>
+                            className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${selected ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card"}`}>
                             {poll.mode === "ranked" && selected && (
-                              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                                 {rankIndex + 1}
                               </span>
                             )}
@@ -324,7 +324,7 @@ export function CommonMap() {
           e.preventDefault();
           save.mutate({ region: region.trim() || null, visible });
         }}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <MapPin className="size-5 text-primary" aria-hidden="true" /> {t("beta5.mapRegion")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.mapPrivacy")}</p>
@@ -442,7 +442,7 @@ export function CommonChallenges() {
             endsAt: new Date(endsAt).toISOString(),
           });
         }}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <Trophy className="size-5 text-primary" aria-hidden="true" /> {t("beta5.challengeCreate")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.challengeTitleField")}

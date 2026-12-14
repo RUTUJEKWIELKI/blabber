@@ -14,7 +14,7 @@ const CATEGORIES = [
 ] as const;
 
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 
 /** In-app feedback (Etap Beta 7): floating button + dialog -> beta.submitFeedback. */
 export function FeedbackDialog() {
@@ -53,7 +53,7 @@ export function FeedbackDialog() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold shadow-sm shadow-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold shadow-[0_16px_40px_rgba(16,24,40,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
       >
         <MessageSquareText aria-hidden="true" size={17} />
         {t("beta7.feedbackOpen")}
@@ -61,19 +61,19 @@ export function FeedbackDialog() {
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-end bg-foreground/40 p-0 sm:place-items-center sm:p-6"
+          className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-0 sm:place-items-center sm:p-6"
           onClick={() => setOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="beta7-feedback-title"
-            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="beta7-feedback-title" className="text-xl font-bold tracking-tight">
+                <h2 id="beta7-feedback-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
                   {t("beta7.feedbackTitle")}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta7.feedbackBody")}</p>

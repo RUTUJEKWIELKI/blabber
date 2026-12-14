@@ -20,7 +20,7 @@ import { STORY_BACKGROUND_CLASSES, type SocialStory } from "./types";
 
 const THEME_CLASSES: Record<string, string> = {
   green: "bg-primary",
-  clay: "bg-[#9A3B1E]",
+  clay: "bg-destructive/70",
   ink: "bg-foreground",
   paper: "bg-accent",
 };
@@ -79,22 +79,21 @@ export function Profile3Sections({
   }, [qrOpen, profile.username, profile.name, t]);
 
   if (!data) return null;
-  const compact = data.layout === "compact";
   const guestbook = ownerView ? data.guestbook : data.guestbook.filter((entry: any) => entry.status === "visible");
 
   return (
-    <div className={compact ? "mt-4 space-y-3 border-t border-border pt-4" : "mt-5 space-y-5 border-t border-border pt-5"}>
+    <div className="space-y-3">
       {data.colorTheme && THEME_CLASSES[data.colorTheme] && (
         <div aria-hidden="true" className={`h-1.5 rounded-full ${THEME_CLASSES[data.colorTheme]}`} />
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] flex flex-wrap items-center gap-2 p-4 sm:p-5">
         {!profile.isSelf && <FriendButton userId={profile.id} name={profile.name} />}
         {profile.isSelf && (
           <>
             <Link
               to="/friends"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Users className="size-4" aria-hidden="true" /> {t("social.friendsTitle")}
             </Link>
@@ -102,7 +101,7 @@ export function Profile3Sections({
               type="button"
               size="sm"
               variant={previewAsOther ? "default" : "outline"}
-              className="min-h-11 rounded-full font-semibold"
+              className="min-h-11 rounded-full font-medium"
               aria-pressed={previewAsOther}
               onClick={() => setPreviewAsOther((v) => !v)}
             >
@@ -111,7 +110,7 @@ export function Profile3Sections({
           </>
         )}
         {profile.username && (
-          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setQrOpen(true)}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-medium" onClick={() => setQrOpen(true)}>
             <QrCode className="size-4" aria-hidden="true" /> {t("social.profileQr")}
           </Button>
         )}
@@ -124,18 +123,18 @@ export function Profile3Sections({
         )}
       </div>
       {previewAsOther && (
-        <p className="rounded-xl bg-accent px-3 py-2 text-sm" role="status">
+        <p className="rounded-[14px] bg-accent px-3.5 py-2.5 text-sm" role="status">
           {t("social.previewAsOtherHint")}
         </p>
       )}
 
       {data.badges.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label={t("social.badges")}>
+        <ul className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] flex flex-wrap gap-2 p-4 sm:p-5" aria-label={t("social.badges")}>
           {data.badges.map((badge) => (
             <li
               key={badge.slug}
               title={badge.description ?? undefined}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1 text-sm font-medium"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[13px] font-medium"
             >
               {badge.icon && <span aria-hidden="true">{badge.icon}</span>}
               {badge.name}
@@ -145,28 +144,28 @@ export function Profile3Sections({
       )}
 
       {data.aboutMe && (
-        <section aria-label={t("social.aboutMe")}>
-          <h3 className="text-base font-semibold">{t("social.aboutMe")}</h3>
-          <p className="mt-1 max-w-prose text-sm leading-6 whitespace-pre-wrap break-words">{data.aboutMe}</p>
+        <section aria-label={t("social.aboutMe")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+          <h3 className="text-[15px] font-semibold">{t("social.aboutMe")}</h3>
+          <p className="mt-1.5 max-w-prose text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">{data.aboutMe}</p>
         </section>
       )}
 
       {data.favoriteMusic && (
-        <p className="flex items-center gap-2 text-sm">
+        <p className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] flex items-center gap-2 p-4 text-sm sm:p-5">
           <Music className="size-4 text-primary" aria-hidden="true" />
           <span className="font-medium">{t("social.favoriteMusic")}:</span> {data.favoriteMusic}
         </p>
       )}
 
       {data.featuredMedia.length > 0 && (
-        <section aria-label={t("social.featuredMedia")}>
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <Sparkles className="size-4 text-primary" aria-hidden="true" /> {t("social.featuredMedia")}
+        <section aria-label={t("social.featuredMedia")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+          <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+            <Sparkles className="size-[18px] text-primary" aria-hidden="true" /> {t("social.featuredMedia")}
           </h3>
           <ul className={`mt-2 grid gap-2 ${data.layout === "gallery" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
             {data.featuredMedia.map((url: string) => (
               <li key={url}>
-                <img src={url} alt="" className="aspect-square w-full rounded-xl object-cover" loading="lazy" />
+                <img src={url} alt="" className="aspect-square w-full rounded-[14px] object-cover" loading="lazy" />
               </li>
             ))}
           </ul>
@@ -174,11 +173,11 @@ export function Profile3Sections({
       )}
 
       {data.interestsSection && data.interests.length > 0 && (
-        <section aria-label={t("social.interestsSection")}>
-          <h3 className="text-base font-semibold">{t("social.interestsSection")}</h3>
+        <section aria-label={t("social.interestsSection")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+          <h3 className="text-[15px] font-semibold">{t("social.interestsSection")}</h3>
           <ul className="mt-2 flex flex-wrap gap-2">
             {data.interests.map((slug: string) => (
-              <li key={slug} className="rounded-xl bg-accent px-2.5 py-1 text-sm font-medium">
+              <li key={slug} className="rounded-full bg-muted px-3 py-1 text-[13px] font-medium text-foreground">
                 {interestName(slug)}
               </li>
             ))}
@@ -187,8 +186,8 @@ export function Profile3Sections({
       )}
 
       {(highlights.data?.items.length ?? 0) > 0 && (
-        <section aria-label={t("social.highlights")}>
-          <h3 className="text-base font-semibold">{t("social.highlights")}</h3>
+        <section aria-label={t("social.highlights")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+          <h3 className="text-[15px] font-semibold">{t("social.highlights")}</h3>
           <ul className="mt-2 flex flex-wrap gap-3">
             {highlights.data!.items.map((highlight: any) => (
               <li key={highlight.id}>
@@ -217,16 +216,16 @@ export function Profile3Sections({
       )}
 
       {data.guestbookEnabled && (
-        <section aria-label={t("social.guestbook")}>
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <BookOpen className="size-4 text-primary" aria-hidden="true" /> {t("social.guestbook")}
+        <section aria-label={t("social.guestbook")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+          <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+            <BookOpen className="size-[18px] text-primary" aria-hidden="true" /> {t("social.guestbook")}
           </h3>
           {guestbook.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">{t("social.guestbookEmpty")}</p>
           ) : (
             <ul className="mt-2 space-y-3">
               {guestbook.map((entry: any) => (
-                <li key={entry.id} className="rounded-2xl border border-border bg-background p-3">
+                <li key={entry.id} className="rounded-[14px] bg-background p-3.5">
                   <div className="flex items-center gap-2">
                     <UserAvatar name={entry.author!.name} image={entry.author!.image} size="sm" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.author!.name}</span>
@@ -244,7 +243,7 @@ export function Profile3Sections({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="min-h-11 rounded-full font-semibold"
+                        className="min-h-11 rounded-full font-medium"
                         disabled={moderate.isPending}
                         onClick={() => moderate.mutate({ entryId: entry.id, action: entry.status === "hidden" ? "show" : "hide" })}
                       >
@@ -254,7 +253,7 @@ export function Profile3Sections({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="min-h-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
+                        className="min-h-11 rounded-full font-medium text-muted-foreground hover:text-destructive"
                         disabled={moderate.isPending}
                         onClick={() => moderate.mutate({ entryId: entry.id, action: "delete" })}
                       >
@@ -297,7 +296,7 @@ export function Profile3Sections({
         <div className="space-y-3 text-center">
           {qr && (
             <div
-              className="mx-auto w-48 rounded-2xl bg-white p-3 text-black [&>svg]:h-auto [&>svg]:w-full"
+              className="mx-auto w-48 rounded-[14px] bg-card p-3 text-foreground [&>svg]:h-auto [&>svg]:w-full"
               // qrSvg output is generated locally from the profile URL only.
               dangerouslySetInnerHTML={{ __html: qr }}
             />
@@ -316,7 +315,7 @@ export function Profile3Sections({
           {(highlightOpen?.stories ?? []).map((story) => (
             <div
               key={story.id}
-              className={`relative flex aspect-[4/5] max-h-[24rem] w-full items-center justify-center overflow-hidden rounded-2xl ${
+              className={`relative flex aspect-[4/5] max-h-[24rem] w-full items-center justify-center overflow-hidden rounded-[14px] ${
                 story.mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[story.background ?? "green"] ?? STORY_BACKGROUND_CLASSES.green)
               }`}
             >

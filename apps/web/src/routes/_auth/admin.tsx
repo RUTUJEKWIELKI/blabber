@@ -107,7 +107,7 @@ function AppealForm() {
 
       {mine.data && (mine.data as unknown as any[]).length > 0 && (
         <section className={panelCls}>
-          <h2 className="text-lg font-semibold tracking-tight">{t("admin.myAppeals")}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("admin.myAppeals")}</h2>
           <ul className="mt-3 space-y-3 text-sm">
             {(mine.data as unknown as any[]).map((appeal: any) => (
               <li key={appeal.id} className="border-b border-border pb-3 last:border-0">
@@ -134,9 +134,9 @@ function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-start justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">{t("admin.title")}</h1>
+          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("admin.title")}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("admin.subtitle")}</p>
         </div>
         <Link

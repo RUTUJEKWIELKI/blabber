@@ -28,15 +28,15 @@ export function HowItWorks() {
   return (
     <section id="jak-to-dziala" aria-labelledby="jak-dziala-title" className="py-14 sm:py-20">
       <Reveal>
-        <h2 id="jak-dziala-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+        <h2 id="jak-dziala-title" className="text-[22px] font-semibold tracking-[-0.01em] sm:text-[26px]">
           {t("landing.howItWorks")}
         </h2>
         <ol className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map((step) => (
-            <li key={step.number} className={`rounded-2xl border border-border bg-card shadow-sm p-5 ${step.className}`}>
-              <p className="text-2xl font-extrabold text-primary">{step.number}</p>
-              <h3 className="mt-3 text-lg font-semibold">{t(step.title as MessageKey)}</h3>
-              <p className="mt-2 text-base leading-7 text-muted-foreground">{t(step.description as MessageKey)}</p>
+            <li key={step.number} className={`rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 ${step.className}`}>
+              <p className="text-[17px] leading-6 font-semibold text-primary">{step.number}</p>
+              <h3 className="mt-2.5 text-[17px] font-semibold">{t(step.title as MessageKey)}</h3>
+              <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{t(step.description as MessageKey)}</p>
             </li>
           ))}
         </ol>

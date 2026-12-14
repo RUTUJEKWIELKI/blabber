@@ -73,7 +73,7 @@ export function CommonJournal() {
             sharedWith: sharedWith.split(",").map((s) => s.trim()).filter(Boolean),
           });
         }}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <BookOpen className="size-5 text-primary" aria-hidden="true" /> {t("beta5.journalNew")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.journalTitleField")}
@@ -127,7 +127,7 @@ export function CommonJournal() {
 
       <section className={panelCls} aria-label={t("beta5.journalCalendar")}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-[17px] leading-6 font-semibold">
             {t("beta5.journalCalendar")} · {monthName}
           </h2>
           <div className="flex gap-1">
@@ -175,7 +175,7 @@ export function CommonJournal() {
           ] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -188,7 +188,7 @@ export function CommonJournal() {
                 <li key={entry.id} className={panelCls}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-lg font-semibold">{entry.title}</p>
+                      <p className="text-[17px] leading-6 font-semibold">{entry.title}</p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {formatDate(entry.entryDate, language)}
                         {entry.mood ? ` · ${entry.mood}` : ""}
@@ -271,7 +271,7 @@ export function CommonRewind() {
           {([["month", t("beta5.rewindMonth")], ["year", t("beta5.rewindYear")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={kind === id}
               onClick={() => setKind(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -294,7 +294,7 @@ export function CommonRewind() {
       {rewind.isPending ? <LoadingLine /> : rewind.isError || !rewind.data ? <ErrorLine /> : (
         <>
           <section className={panelCls} aria-label={t("beta5.tabRewind")}>
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
               <History className="size-5 text-primary" aria-hidden="true" />
               {kind === "month" ? `${monthName(month)} ${year}` : year}
             </h2>
@@ -313,7 +313,7 @@ export function CommonRewind() {
           </section>
 
           <section className={panelCls} aria-label={t("extras.wrappedTopHashtags")}>
-            <h2 className="text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h2>
+            <h2 className="text-[17px] leading-6 font-semibold">{t("extras.wrappedTopHashtags")}</h2>
             {rewind.data.topHashtags.length === 0
               ? <p className="mt-2 text-sm text-muted-foreground">{t("extras.wrappedNoHashtags")}</p>
               : <ul className="mt-2 flex flex-wrap gap-1">
@@ -342,7 +342,7 @@ export function CommonRewind() {
 
           {kind === "year" && rewind.data.postsByMonth.length > 0 && (
             <section className={panelCls} aria-label={t("beta5.rewindByMonth")}>
-              <h2 className="text-lg font-semibold">{t("beta5.rewindByMonth")}</h2>
+              <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.rewindByMonth")}</h2>
               <ul className="mt-3 space-y-2">
                 {rewind.data.postsByMonth.map(({ month: key, count }) => (
                   <li key={key} className="flex items-center gap-3 text-sm">

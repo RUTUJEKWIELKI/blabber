@@ -369,7 +369,7 @@ export default function SignUpForm({
   return (
     <div className="w-full">
       <div className="mb-7">
-        <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
+        <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em]">
           {t("auth.createTitle")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -490,7 +490,7 @@ export default function SignUpForm({
         </button>
 
         {showOptional && (
-          <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-300">
+          <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-200">
             <div className="grid gap-5 sm:grid-cols-2">
               {renderTextField("username", optionalLabel(t("common.username"), t("common.optional")), {
                 autoComplete: "username",
@@ -527,7 +527,7 @@ export default function SignUpForm({
                         <select
                           id={field.name}
                           name={field.name}
-                          className="min-h-11 w-full appearance-none rounded-xl border border-control-border bg-background px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
+                          className="min-h-11 w-full appearance-none rounded-xl border border-border bg-card px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
                           aria-invalid={hasErrors}
                           aria-describedby={hasErrors ? `${field.name}-error` : undefined}
                           value={field.state.value ?? ""}
@@ -652,7 +652,7 @@ export default function SignUpForm({
             <Button
               type="submit"
               size="lg"
-              className="min-h-12 w-full text-base font-semibold shadow-sm rounded-full"
+              className="min-h-12 w-full text-[15px] font-semibold rounded-full"
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (

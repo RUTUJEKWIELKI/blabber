@@ -266,7 +266,7 @@ export function AnnouncementsTab() {
             <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputCls} />
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="size-4 accent-primary" />
             {t("admin.colActive")}
           </label>
         </div>
@@ -387,7 +387,7 @@ export function QuestionsTab() {
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={inputCls} />
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="size-4 accent-primary" />
             {t("admin.colActive")}
           </label>
         </div>

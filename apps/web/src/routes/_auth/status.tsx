@@ -174,14 +174,14 @@ function StatusPage() {
     // shell highlights Profile. Add "status" to SocialPage and pass it here.
     <SocialAppShell activePage="status">
       <section className="py-6 sm:py-8">
-        <h1 className="text-xl font-bold tracking-tight">
+        <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
           {t("nav.status")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("status.subtitle")}
         </p>
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
           {state.phase === "loading" ? (
             <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
               {t("status.checking")}

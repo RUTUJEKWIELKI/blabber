@@ -22,7 +22,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
 import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
-import { playNotificationSound } from "@/lib/preferences";
+import { playNotificationSound, shouldApplyPersonalizationTheme } from "@/lib/preferences";
 import { applyPersonalization, orderModules } from "@/lib/beta5";
 import { useTheme } from "@/components/theme-provider";
 import { trpc } from "@/utils/trpc";
@@ -74,17 +74,17 @@ function RightRail() {
   const suggestionsQuery = useQuery(trpc.user.suggestions.queryOptions({ limit: 5 }));
 
   return (
-    <aside className="hidden bg-secondary px-5 py-3 dark:bg-background xl:col-start-3 xl:row-start-1 xl:block">
+    <aside className="hidden py-4 xl:col-start-3 xl:row-start-1 xl:block">
       <div className="sticky top-3 max-h-[calc(100dvh-1.5rem)] space-y-4 overflow-y-auto overscroll-contain pb-4">
         <Link
           to="/search"
-          className="flex min-h-11 items-center gap-3 rounded-full border border-transparent bg-card px-4 text-[15px] text-muted-foreground transition-colors hover:border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-11 items-center gap-2.5 rounded-full border border-transparent bg-muted px-4 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <Search className="size-[18px] shrink-0" aria-hidden="true" />
+          <Search className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{t("nav.search")}</span>
         </Link>
-        <section aria-labelledby="rail-trending" className="rounded-2xl border border-border bg-card px-4 pt-3 pb-2">
-          <h2 id="rail-trending" className="font-display text-xl font-extrabold">
+        <section aria-labelledby="rail-trending" className="rounded-2xl border border-border bg-card px-4 py-4 shadow-(--shadow-card)">
+          <h2 id="rail-trending" className="text-[17px] font-semibold">
             {t("nav.trending")}
           </h2>
           {trendingQuery.isPending ? (
@@ -92,7 +92,7 @@ function RightRail() {
               <PeopleSkeleton />
             </div>
           ) : trendingQuery.isError || !trendingQuery.data?.length ? (
-            <p className="mt-3 pb-2 text-[15px] leading-5 text-muted-foreground">
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">
               {t("shell.noHashtags")}
             </p>
           ) : (
@@ -102,11 +102,11 @@ function RightRail() {
                   <Link
                     to="/tags/$tag"
                     params={{ tag }}
-                    className="-mx-4 flex min-h-11 items-center gap-2 px-4 py-2 text-[15px] transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="-mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 py-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate font-bold text-foreground">{tag}</span>
-                    <span className="text-[13px] tabular-nums text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {t("count.posts", { count })}
                     </span>
                   </Link>
@@ -116,8 +116,8 @@ function RightRail() {
           )}
         </section>
 
-        <section aria-labelledby="rail-suggestions" className="rounded-2xl border border-border bg-card px-4 pt-3 pb-2">
-          <h2 id="rail-suggestions" className="font-display text-xl font-extrabold">
+        <section aria-labelledby="rail-suggestions" className="rounded-2xl border border-border bg-card px-4 py-4 shadow-(--shadow-card)">
+          <h2 id="rail-suggestions" className="text-[17px] font-semibold">
             {t("nav.peopleToFollow")}
           </h2>
           {suggestionsQuery.isPending ? (
@@ -126,12 +126,12 @@ function RightRail() {
             </div>
           ) : suggestionsQuery.isError || !suggestionsQuery.data?.length ? (
             <div className="mt-3">
-              <p className="text-[15px] leading-5 text-muted-foreground">
+              <p className="text-sm leading-5 text-muted-foreground">
                 {t("shell.noSuggestions")}
               </p>
               <Link
                 to="/search"
-                className="mt-1 inline-flex min-h-11 items-center text-[15px] font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {t("design.findPeopleAction")}
               </Link>
@@ -139,7 +139,7 @@ function RightRail() {
           ) : (
             <ul className="mt-1">
               {(suggestionsQuery.data as unknown as PersonSummary[]).map((person) => (
-                <li key={person.id} className="-mx-4 flex min-w-0 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent">
+                <li key={person.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-hover">
                   <ProfileHoverCard userId={person.id} name={person.name} align="end">
                   <Link
                     to="/users/$userId"
@@ -148,11 +148,11 @@ function RightRail() {
                   >
                     <UserAvatar name={person.name} image={person.image} size="sm" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-bold text-foreground">
+                      <span className="block truncate text-sm font-semibold text-foreground">
                         {person.name}
                       </span>
                       {person.username && (
-                        <span className="block truncate text-[15px] text-muted-foreground">
+                        <span className="block truncate text-[13px] text-muted-foreground">
                           @{person.username}
                         </span>
                       )}
@@ -166,7 +166,7 @@ function RightRail() {
           )}
         </section>
 
-        <p className="px-4 text-[13px] leading-5 text-muted-foreground">
+        <p className="px-2 text-xs leading-5 text-muted-foreground">
           {t("shell.pressShortcuts").split("?")[0]}<kbd className="font-sans font-semibold text-foreground">?</kbd>{t("shell.pressShortcuts").split("?")[1]}
         </p>
       </div>
@@ -220,7 +220,20 @@ export default function SocialAppShell({
   const personalization = personalizationQuery.data;
   useEffect(() => {
     if (!personalization) return;
-    const choice = applyPersonalization(personalization);
+    // After the redesign migration, pre-redesign synced theme values
+    // (e.g. a legacy green primary / auto-dark) stay suppressed until the user
+    // re-chooses them in Personalize; radius/sidebar still apply.
+    const fingerprint = JSON.stringify({
+      primary: personalization.theme.primary ?? null,
+      background: personalization.theme.background ?? null,
+      autoTheme: personalization.autoTheme,
+      lightStartMin: personalization.lightStartMin,
+      darkStartMin: personalization.darkStartMin,
+    });
+    const effective = shouldApplyPersonalizationTheme(fingerprint)
+      ? personalization
+      : { ...personalization, theme: { radius: personalization.theme.radius }, autoTheme: false };
+    const choice = applyPersonalization(effective);
     if (choice) setTheme(choice);
   }, [personalization, setTheme]);
   useEffect(() => {
@@ -340,19 +353,19 @@ export default function SocialAppShell({
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className="mx-auto min-h-svh w-full max-w-[79rem] md:grid md:grid-cols-[4.5rem_minmax(0,40rem)] md:justify-center lg:grid-cols-[17rem_minmax(0,40rem)] xl:grid-cols-[17rem_minmax(0,40rem)_21.875rem]">
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-r md:border-t-0 md:border-sidebar-border md:bg-sidebar md:px-2 md:py-2 md:backdrop-blur-none lg:px-3">
+    <div className="mx-auto min-h-svh w-full max-w-[96rem] bg-background md:grid md:grid-cols-[4.5rem_minmax(0,41.25rem)] md:justify-center md:gap-4 lg:grid-cols-[15.75rem_minmax(0,41.25rem)] lg:gap-6 xl:grid-cols-[15.75rem_minmax(0,41.25rem)_20.25rem]">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-4 md:backdrop-blur-none lg:px-3">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
-          className="mb-1 hidden min-h-12 w-fit items-center self-center rounded-full px-3 text-[28px] leading-none text-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:self-start"
+          className="mb-3 hidden min-h-11 w-fit items-center self-center rounded-full px-3 text-[22px] leading-none text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:self-start lg:px-3.5"
         >
           <span className="brand-wordmark lg:hidden" aria-hidden="true">i</span>
           <span className="hidden lg:inline">
             <BrandWordmark />
           </span>
         </Link>
-        <nav aria-label={t("nav.primary")} className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:items-center md:gap-0.5 lg:items-start">
+        <nav aria-label={t("nav.primary")} className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:items-center md:gap-1 lg:items-stretch">
           {destinations.map(({ page, to, label: labelKey, icon: Icon, mobileHidden }) => { const label = t(labelKey as MessageKey);
             const active = activePage === page;
             const badgeCount = page === "notifications" ? unreadCount : page === "messages" ? chatUnreadCount : 0;
@@ -364,15 +377,15 @@ export default function SocialAppShell({
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
-                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[0.625rem] transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent md:min-h-12 md:w-12 md:flex-row md:justify-center md:gap-5 md:px-0 md:hover:bg-sidebar-accent lg:w-fit lg:max-w-full lg:justify-start lg:pr-7 lg:pl-3",
+                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-hover md:size-11 md:flex-row md:justify-center md:gap-3.5 md:px-0 lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
                   mobileHidden && "hidden md:flex",
                   active
-                    ? "bg-accent font-extrabold text-foreground md:bg-background md:shadow-[0_1px_3px_rgb(0_0_0/0.08)] md:dark:bg-sidebar-accent md:dark:shadow-none"
-                    : "font-normal text-foreground",
+                    ? "bg-surface-hover font-semibold text-foreground md:border md:border-border-light md:bg-card md:shadow-(--shadow-card)"
+                    : "text-foreground",
                 )}
               >
                 <span className="relative">
-                  <Icon className="size-6 shrink-0 md:size-[26px]" strokeWidth={active ? 2.4 : 1.8} aria-hidden="true" />
+                  <Icon className="size-[22px] shrink-0 md:size-5" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
                   {showBadge && (
                     <span
                       aria-hidden="true"
@@ -382,15 +395,15 @@ export default function SocialAppShell({
                     </span>
                   )}
                 </span>
-                <span className="max-w-full truncate md:sr-only lg:not-sr-only lg:min-w-0 lg:text-[17px] lg:leading-6">{label}</span>
+                <span className="max-w-full truncate md:sr-only lg:not-sr-only lg:min-w-0 lg:text-[15px] lg:leading-5">{label}</span>
               </Link>
               {page === "explore" && (
           <button
             type="button"
             onClick={focusComposer}
-            className="v3-press flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-primary px-1 text-[0.625rem] font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+            className="v3-press flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
           >
-            <PenLine className="size-6 shrink-0" aria-hidden="true" />
+            <PenLine className="size-[22px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
             <span className="max-w-full truncate">{t("design.newPost")}</span>
           </button>
               )}
@@ -402,20 +415,20 @@ export default function SocialAppShell({
         {/* More: Live / Daily / Projects / Friends / Settings (+ Admin for
             staff). Tablet rail shows icons only; labels return at lg.
             On phones these destinations are in the command palette. */}
-        <div className="mt-0.5 hidden md:flex md:flex-col md:items-center lg:items-start">
+        <div className="mt-1 hidden md:flex md:flex-col md:items-center lg:items-stretch">
           <button
             type="button"
             aria-expanded={moreOpen}
             aria-controls="shell-more-nav"
             aria-label={t("nav.more")}
             onClick={() => setMoreOpen((open) => !open)}
-            className="flex min-h-12 w-12 cursor-pointer items-center justify-center gap-5 rounded-full text-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:w-fit lg:max-w-full lg:justify-start lg:pr-7 lg:pl-3"
+            className="flex size-11 cursor-pointer items-center justify-center gap-3.5 rounded-full text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5"
           >
-            <CircleEllipsis className="size-[26px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            <span className="sr-only lg:not-sr-only lg:text-[17px] lg:leading-6">{t("nav.more")}</span>
+            <CircleEllipsis className="size-5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+            <span className="sr-only lg:not-sr-only lg:leading-5">{t("nav.more")}</span>
           </button>
           {moreOpen && (
-            <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-0.5 flex flex-col items-center gap-0.5 lg:items-start">
+            <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-1 flex flex-col items-center gap-1 lg:items-stretch">
               {orderModules(
                 moreDestinations.map((d) => d.page),
                 personalization?.sidebar ?? {},
@@ -434,14 +447,14 @@ export default function SocialAppShell({
                       aria-current={active ? "page" : undefined}
                       aria-label={label}
                       className={cn(
-                        "flex min-h-12 w-12 items-center justify-center gap-5 rounded-full transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:w-fit lg:max-w-full lg:justify-start lg:pr-7 lg:pl-3",
+                        "flex size-11 items-center justify-center gap-3.5 rounded-full text-[15px] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
                         active
-                          ? "bg-background font-extrabold text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.08)] dark:bg-sidebar-accent dark:shadow-none"
-                          : "font-normal text-foreground",
+                          ? "border border-border-light bg-card font-semibold text-foreground shadow-(--shadow-card)"
+                          : "text-foreground",
                       )}
                     >
-                      <Icon className="size-[26px] shrink-0" strokeWidth={active ? 2.4 : 1.8} aria-hidden="true" />
-                      <span className="sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:text-[17px] lg:leading-6">{label}</span>
+                      <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
+                      <span className="sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:leading-5">{label}</span>
                     </Link>
                   );
                 },
@@ -453,9 +466,9 @@ export default function SocialAppShell({
           type="button"
           onClick={focusComposer}
           aria-label={t("design.newPost")}
-          className="v3-press mt-4 hidden size-[52px] shrink-0 cursor-pointer items-center justify-center self-center rounded-full bg-primary text-[17px] font-bold text-primary-foreground shadow-[0_8px_20px_color-mix(in_srgb,var(--primary)_35%,transparent)] transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,black)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:min-h-[52px] lg:w-[92%] lg:self-start"
+          className="v3-press mt-4 hidden size-11 shrink-0 cursor-pointer items-center justify-center self-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:h-11 lg:w-full lg:self-stretch"
         >
-          <PenLine className="size-6 shrink-0 lg:hidden" aria-hidden="true" />
+          <PenLine className="size-5 shrink-0 lg:hidden" strokeWidth={1.8} aria-hidden="true" />
           <span className="sr-only lg:not-sr-only">{t("design.newPost")}</span>
         </button>
         <div className="mt-auto hidden flex-col gap-1 pt-4 md:flex md:items-center lg:items-stretch">
@@ -463,9 +476,9 @@ export default function SocialAppShell({
             type="button"
             onClick={() => setShortcutsOpen(true)}
             aria-label={t("nav.shortcutsShort")}
-            className="hidden min-h-11 cursor-pointer items-center gap-5 rounded-full px-3 text-[15px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
+            className="hidden min-h-11 cursor-pointer items-center gap-3.5 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
           >
-            <span aria-hidden="true" className="flex size-[26px] items-center justify-center font-display text-lg font-bold">
+            <span aria-hidden="true" className="flex size-5 items-center justify-center text-base font-semibold">
               ?
             </span>
             {t("nav.shortcutsShort")}
@@ -475,13 +488,13 @@ export default function SocialAppShell({
               to="/profile"
               aria-label={me.username ? `${me.name} (@${me.username})` : me.name}
               aria-current={activePage === "profile" ? "page" : undefined}
-              className="flex min-h-12 items-center justify-center gap-3 rounded-full p-2 transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
+              className="flex min-h-11 items-center justify-center gap-3 rounded-full p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
             >
               <UserAvatar name={me.name} image={me.image} size="sm" />
               <span className="hidden min-w-0 flex-1 lg:block">
-                <span className="block truncate text-[15px] leading-5 font-bold text-foreground">{me.name}</span>
+                <span className="block truncate text-sm leading-5 font-semibold text-foreground">{me.name}</span>
                 {me.username && (
-                  <span className="block truncate text-[15px] leading-5 text-muted-foreground">@{me.username}</span>
+                  <span className="block truncate text-[13px] leading-5 text-muted-foreground">@{me.username}</span>
                 )}
               </span>
             </Link>
@@ -489,11 +502,11 @@ export default function SocialAppShell({
         </div>
       </div>
 
-      <div className="min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:row-start-1 md:w-full md:border-r md:border-border md:pb-10">
-        <header className="sticky top-0 z-20 flex min-h-[53px] items-center justify-between border-b border-border bg-background/70 px-4 backdrop-blur-md lg:hidden">
+      <div className="min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:row-start-1 md:w-full md:pb-10">
+        <header className="sticky top-0 z-20 flex min-h-[53px] items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md lg:hidden">
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center rounded-full px-2 text-[22px] text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+            className="inline-flex min-h-11 items-center rounded-full px-2 text-xl text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
           >
             <BrandWordmark />
           </Link>
@@ -503,7 +516,7 @@ export default function SocialAppShell({
               aria-label={t("design.commandPalette")}
               aria-keyshortcuts="Control+K Meta+K"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Search className="size-5" aria-hidden="true" />
               <kbd className="hidden rounded-md border border-border bg-secondary px-1.5 py-0.5 font-sans text-xs font-semibold lg:inline">
@@ -530,11 +543,11 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-5 shadow-[0_8px_30px_rgb(0_0_0/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.7)] sm:p-6"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-5 shadow-(--shadow-card) sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
-              <h2 id="shortcuts-title" className="font-display text-xl font-extrabold">
+              <h2 id="shortcuts-title" className="text-lg font-semibold">
                 {t("nav.shortcuts")}
               </h2>
               <Button
@@ -548,7 +561,7 @@ export default function SocialAppShell({
                 <X className="size-4" aria-hidden="true" />
               </Button>
             </div>
-            <dl className="mt-4 divide-y divide-border text-[15px]">
+            <dl className="mt-4 divide-y divide-border-light text-sm">
               {[
                 ["n", t("shortcut.writePost")],
                 ["/", t("shortcut.goSearch")],

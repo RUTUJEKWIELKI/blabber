@@ -52,7 +52,7 @@ export type Profile = {
   mutualFollowers?: Array<{ id: string; name: string; username: string | null; image: string | null }>;
 };
 export const BANNER_STYLES: Record<string, string> = {
-  green: "bg-primary",
+  green: "bg-[linear-gradient(120deg,var(--accent),var(--muted)_55%,color-mix(in_oklab,var(--primary)_24%,var(--card)))]",
   clay: "bg-destructive/80",
   ink: "bg-foreground",
   paper: "bg-muted",
@@ -64,7 +64,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
     <span className="text-sm break-words text-muted-foreground">
-      <span className="font-bold tabular-nums text-foreground">{formatNumber(value)}</span> {label}
+      <span className="font-semibold tabular-nums text-foreground">{formatNumber(value)}</span> {label}
     </span>
   );
 }
@@ -88,8 +88,8 @@ function SafetyActions({ profile }: { profile: Profile }) {
   if (profile.isSelf) return null;
   return (
     <span className="inline-flex flex-wrap gap-2">
-      <button type="button" aria-pressed={muted} disabled={mute.isPending} onClick={() => mute.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{muted ? t("profile.unmute") : t("profile.mute")}</button>
-      <button type="button" aria-pressed={blocked} disabled={block.isPending} onClick={() => block.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{blocked ? t("profile.unblock") : t("profile.block")}</button>
+      <button type="button" aria-pressed={muted} disabled={mute.isPending} onClick={() => mute.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{muted ? t("profile.unmute") : t("profile.mute")}</button>
+      <button type="button" aria-pressed={blocked} disabled={block.isPending} onClick={() => block.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{blocked ? t("profile.unblock") : t("profile.block")}</button>
     </span>
   );
 }
@@ -114,7 +114,7 @@ function MessageButton({ profile }: { profile: Profile }) {
       type="button"
       disabled={createDm.isPending}
       onClick={() => createDm.mutate({ userId: profile.id })}
-      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
     >
       <MessageCircle className="size-4" aria-hidden="true" />
       {t("chat.messageAction")}
@@ -140,12 +140,13 @@ export function ProfileHeader({
   return (
     <section
       aria-label={t("common.profileOf", { name: profile.name })}
-      className="overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground"
+      className="space-y-3"
     >
+      <div className="overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
       {profile.bannerUrl ? (
-        <img src={profile.bannerUrl} alt="" aria-hidden="true" className="h-28 w-full object-cover sm:h-36" />
+        <img src={profile.bannerUrl} alt="" aria-hidden="true" className="h-28 w-full rounded-t-[16px] object-cover sm:h-36" />
       ) : (
-        <div aria-hidden="true" className={`h-28 w-full sm:h-36 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
+        <div aria-hidden="true" className={`h-28 w-full rounded-t-[16px] sm:h-36 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
       )}
       <div className="px-4 pb-5 sm:px-5">
       <div className="flex min-w-0 flex-wrap items-start gap-3">
@@ -162,7 +163,7 @@ export function ProfileHeader({
               type="button"
               aria-label={t("profile.shareProfileOf", { name: profile.name })}
               onClick={() => setShareOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Share2 className="size-4" aria-hidden="true" />
               {t("common.share")}
@@ -177,16 +178,16 @@ export function ProfileHeader({
         </div>
       </div>
       <div className="mt-2 min-w-0">
-        <h2 className="text-xl leading-tight font-bold tracking-tight wrap-break-word">{profile.name}</h2>
+        <h2 className="text-[20px] leading-6 font-[650] tracking-[-0.01em] wrap-break-word">{profile.name}</h2>
         {profile.username && (
-          <p className="text-[15px] leading-5 break-all text-muted-foreground">@{profile.username}</p>
+          <p className="text-sm leading-5 break-all text-muted-foreground">@{profile.username}</p>
         )}
-        {profile.statusText && <p className="mt-2 inline-flex max-w-full rounded-full bg-accent px-2.5 py-1 text-[13px] font-semibold break-words text-primary">{profile.statusText}</p>}
+        {profile.statusText && <p className="mt-2 inline-flex max-w-full rounded-full bg-accent px-2.5 py-1 text-[13px] font-medium break-words text-primary">{profile.statusText}</p>}
         {profile.musicStatus && <p className="mt-1 text-sm break-words text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
         {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
         {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
         {profile.bio && (
-          <p className="mt-2 max-w-prose text-[15px] leading-[1.4] break-words whitespace-pre-wrap text-foreground">
+          <p className="mt-2 max-w-prose text-[15px] leading-[1.45] font-normal break-words whitespace-pre-wrap text-foreground">
             <RichText content={profile.bio} />
           </p>
         )}
@@ -236,7 +237,7 @@ export function ProfileHeader({
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" aria-hidden="true" /> {t("common.followedBy")} {profile.mutualFollowers!.map((person) => person.name).join(", ")}</p>
       )}
       {showPrivateDetails && profile.email && (
-        <dl className="mt-4 grid gap-x-8 gap-y-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+        <dl className="mt-4 grid gap-x-8 gap-y-3 rounded-[14px] bg-background p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">{t("common.email")}</dt>
             <dd className="mt-0.5 break-all font-medium text-foreground">{profile.email}</dd>
@@ -275,9 +276,10 @@ export function ProfileHeader({
           </Link>
         </p>
       )}
+      </div>
+      </div>
       <Profile3Sections profile={profile} />
       <AskProfileSection userId={profile.id} isSelf={profile.isSelf} />
-      </div>
       {profile.username && (
         <ShareDialog
           open={shareOpen}

@@ -95,7 +95,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
     return (
       <div className="w-full">
         <div className="mb-7">
-          <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
+          <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em]">
             {t("account.twoFactorVerifyTitle")}
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -144,7 +144,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
   return (
     <div className="w-full">
       <div className="mb-7">
-        <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
+        <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em]">
           {t("auth.welcomeBack")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -243,7 +243,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
             <Button
               type="submit"
               size="lg"
-              className="min-h-12 w-full text-base font-semibold shadow-sm rounded-full"
+              className="min-h-12 w-full text-[15px] font-semibold rounded-full"
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (

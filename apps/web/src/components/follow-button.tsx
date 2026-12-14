@@ -34,8 +34,8 @@ export function FollowButton({
       size="sm"
       className={
         isFollowing || requested
-          ? "min-h-11 shrink-0 rounded-full border-border bg-transparent px-4 text-sm font-bold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
-          : "min-h-11 shrink-0 rounded-full border-transparent bg-foreground px-4 text-sm font-bold text-background hover:bg-foreground/90 hover:text-background"
+          ? "min-h-11 shrink-0 rounded-full border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
+          : "min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold"
       }
       aria-pressed={isFollowing || requested}
       aria-label={requested ? t("follow.cancelRequestName", { name }) : isFollowing ? t("follow.unfollowName", { name }) : t("follow.followName", { name })}

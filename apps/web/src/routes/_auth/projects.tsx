@@ -159,7 +159,7 @@ function ProjectList() {
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <FolderKanban className="size-5 text-primary" aria-hidden="true" />
-                  <span className="text-lg font-semibold">{project.title}</span>
+                  <span className="text-[17px] leading-6 font-semibold">{project.title}</span>
                   <span className="text-xs font-medium text-muted-foreground">
                     {t(STATUS_KEYS[project.status] ?? "unique.projectStatusOpen")}
                     {project.lookingFor && <> · {t("unique.projectLooking")}</>}
@@ -206,7 +206,7 @@ function ProjectList() {
           });
         }}
       >
-        <h2 className="text-lg font-semibold">{t("unique.projectCreate")}</h2>
+        <h2 className="text-[17px] leading-6 font-semibold">{t("unique.projectCreate")}</h2>
         <label className={labelCls}>
           {t("unique.projectTitleLabel")}
           <input value={title} maxLength={120} required onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -395,7 +395,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
       </Button>
 
       <div className={`${panelCls} mt-4`}>
-        <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight">
+        <h2 className="flex flex-wrap items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">
           <FolderKanban className="size-6 text-primary" aria-hidden="true" />
           {project.title}
         </h2>
@@ -541,7 +541,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       {project.canManage && project.applications.length > 0 && (
         <>
-          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectApplications")}</h3>
+          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectApplications")}</h3>
           <ul className="mt-3 space-y-3">
             {project.applications.map((application) => (
               <li key={application.id} className={panelCls}>
@@ -572,8 +572,8 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 text-lg font-semibold">{t("unique.projectMembersTitle")}</h3>
-      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+      <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectMembersTitle")}</h3>
+      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
         {project.members.map((member) => (
           <li key={member.user?.id ?? member.role} className="flex flex-wrap items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">
@@ -618,10 +618,10 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       {project.isMember && (
         <>
-          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectBoard")}</h3>
+          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectBoard")}</h3>
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             {COLUMNS.map((column) => (
-              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-sm p-3">
+              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
                 <h4 className="text-sm font-semibold">{t(column.label)}</h4>
                 <ul className="mt-2 space-y-2">
                   {project.tasks
@@ -710,13 +710,13 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             </Button>
           </form>
 
-          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectFiles")}</h3>
+          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectFiles")}</h3>
           {!project.files.length ? (
             <div className="mt-3">
               <EmptyBox>{t("unique.projectFilesEmpty")}</EmptyBox>
             </div>
           ) : (
-            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               {project.files.map((file) => (
                 <li key={file.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
                   {file.kind === "image" && (
@@ -776,7 +776,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 text-lg font-semibold">{t("unique.projectUpdates")}</h3>
+      <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectUpdates")}</h3>
       {!project.updates.length ? (
         <div className="mt-3">
           <EmptyBox>{t("unique.projectUpdatesEmpty")}</EmptyBox>

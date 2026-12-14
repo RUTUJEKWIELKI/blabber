@@ -125,7 +125,7 @@ export function MarkdownLite({ source }: { source: string }) {
           ? "text-2xl font-semibold tracking-tight"
           : level === 2
             ? "text-xl font-semibold tracking-tight"
-            : "text-lg font-semibold";
+            : "text-[17px] leading-6 font-semibold";
       const content = renderInline(heading[2]!.trim(), `h${key}`);
       blocks.push(
         level === 1 ? (

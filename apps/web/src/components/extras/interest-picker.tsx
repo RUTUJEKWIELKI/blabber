@@ -63,7 +63,7 @@ export function InterestPicker() {
               aria-pressed={active}
               disabled={!active && current.length >= MAX_INTERESTS}
               onClick={() => toggle(slug)}
-              className={`${chipCls} ${active ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"} disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"} disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {interestName(slug)}
             </button>

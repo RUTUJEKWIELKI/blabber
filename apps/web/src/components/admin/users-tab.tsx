@@ -105,7 +105,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
               setSuspendedOnly(e.target.checked);
               setOffset(0);
             }}
-            className="size-4"
+            className="size-4 accent-primary"
           />
           {t("admin.suspendedOnly")}
         </label>

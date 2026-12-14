@@ -409,7 +409,7 @@ export function MessageThread({
       </header>
 
       {conversation.announcement && (
-        <p className="border-b border-border bg-accent px-4 py-2 text-sm">
+        <p className="border-b border-border bg-primary/10 px-4 py-2 text-sm">
           <span className="font-semibold">{t("chat.announcement")}:</span> {conversation.announcement}
         </p>
       )}
@@ -431,7 +431,7 @@ export function MessageThread({
             placeholder={t("chat.searchInConversation")}
             aria-label={t("chat.searchInConversation")}
             autoFocus
-            className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           <ul className="mt-2 max-h-[40dvh] divide-y divide-border overflow-y-auto overscroll-contain">
             {((searchResults.data?.items ?? searchResults.data ?? []) as ChatMessage[]).map((message) => (
@@ -465,7 +465,7 @@ export function MessageThread({
                 onClick={() => setGalleryKind(kind)}
                 className={cn(
                   "min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-                  galleryKind === kind ? "border-primary bg-accent" : "border-border text-muted-foreground",
+                  galleryKind === kind ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground",
                 )}
               >
                 {label}
@@ -543,7 +543,7 @@ export function MessageThread({
                 <div key={`${group.dayKey}-${first.id}`}>
                   {showDay && (
                     <p className="my-4 text-center">
-                      <span className="rounded-xl bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+                      <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
                         {dayLabel(first.createdAt)}
                       </span>
                     </p>
@@ -568,21 +568,21 @@ export function MessageThread({
                           )}
                           <div
                             className={cn(
-                              "relative rounded-3xl px-4 py-2.5 text-[0.9375rem] leading-5 break-words",
+                              "relative rounded-[18px] px-3.5 py-2 text-[15px] leading-[1.35] break-words",
                               message.deleted
                                 ? "border border-dashed border-border text-muted-foreground italic"
                                 : stickerText && !message.mediaUrl
                                   ? "bg-transparent px-1 text-5xl leading-tight"
                                   : mine
-                                    ? "bg-primary text-primary-foreground"
-                                    : "bg-muted text-foreground",
+                                    ? "rounded-br-md bg-primary text-primary-foreground"
+                                    : "rounded-bl-md bg-muted text-foreground",
                             )}
                           >
                             {message.forwarded && !message.deleted && (
                               <p className="text-xs font-medium opacity-75">{t("chat.forwarded")}</p>
                             )}
                             {message.replyTo && !message.deleted && (
-                              <p className="mb-1 rounded-xl bg-background/50 px-2 py-1 text-xs text-foreground">
+                              <p className="mb-1 rounded-xl bg-card/70 px-2 py-1 text-xs text-foreground">
                                 {message.replyTo.content ?? t("chat.previewFile")}
                               </p>
                             )}
@@ -655,7 +655,7 @@ export function MessageThread({
                                   onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
                                   className={cn(
                                     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
-                                    reaction.mine ? "border-primary bg-accent font-semibold" : "border-border bg-card",
+                                    reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card",
                                   )}
                                 >
                                   {reaction.emoji} <span className="tabular-nums">{reaction.count}</span>
@@ -750,7 +750,7 @@ export function MessageThread({
                                 </div>
                               )}
                               {menuFor === message.id && (
-                                <div className={cn("absolute bottom-full z-10 w-52 rounded-2xl border border-border bg-card shadow-sm p-1", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
+                                <div className={cn("absolute bottom-full z-10 w-52 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-1", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
                                   {[
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
@@ -791,7 +791,7 @@ export function MessageThread({
                                 aria-label={t("chat.editMessage")}
                                 rows={3}
                                 autoFocus
-                                className="w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring"
+                                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
                               />
                               <div className="mt-1 flex gap-2">
                                 <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
@@ -897,16 +897,16 @@ export function MessageThread({
       />
 
       {forwardFor && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
-            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-4"
+            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold">{t("chat.forwardTo")}</h3>
+              <h3 className="text-[17px] leading-6 font-semibold">{t("chat.forwardTo")}</h3>
               <button type="button" aria-label={t("common.close")} className={iconButton} onClick={() => setForwardFor(null)}>
                 <X className="size-5" aria-hidden="true" />
               </button>

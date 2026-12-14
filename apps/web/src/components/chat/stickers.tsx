@@ -16,7 +16,7 @@ export const REACTION_EMOJIS = ["❤️", "😂", "👍", "🔥", "😮", "😢"
 export function StickerPicker({ onPick }: { onPick: (sticker: string) => void }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-sm p-3">
+    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
       <p className="text-xs font-medium text-muted-foreground">{t("chat.stickerHint")}</p>
       <div className="mt-2 grid grid-cols-8 gap-1" role="group" aria-label={t("chat.stickers")}>
         {STICKERS.map((sticker) => (
@@ -38,7 +38,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
   const { t } = useI18n();
   return (
     <div
-      className="flex gap-0.5 rounded-2xl border border-border bg-card shadow-sm p-1"
+      className="flex gap-0.5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-1"
       role="group"
       aria-label={t("chat.react")}
     >

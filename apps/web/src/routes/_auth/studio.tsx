@@ -26,7 +26,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
     <div className={panelCls}>
-      <p className="text-xl font-bold tracking-tight tabular-nums">{formatNumber(value)}</p>
+      <p className="text-[21px] leading-7 font-[650] tracking-[-0.01em] tabular-nums">{formatNumber(value)}</p>
       <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
     </div>
   );
@@ -92,7 +92,7 @@ function StudioPage() {
               </div>
 
               <div className={`${panelCls} mt-6`}>
-                <h2 className="text-lg font-semibold">{t("extras.studioLast14")}</h2>
+                <h2 className="text-[17px] leading-6 font-semibold">{t("extras.studioLast14")}</h2>
                 <div
                   className="mt-4 flex h-36 items-end gap-1"
                   role="img"
@@ -145,9 +145,9 @@ function StudioPage() {
                 </ul>
               </div>
 
-              <h2 className="mt-8 text-lg font-semibold">{t("extras.studioTopPosts")}</h2>
+              <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("extras.studioTopPosts")}</h2>
               {stats.data.topPosts.length ? (
-                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
                   <div className="space-y-3">
                     {(stats.data.topPosts as unknown as FeedPost[]).map((post) => (
                       <PostCard key={post.id} post={post} currentUserId={user.id} />
@@ -172,7 +172,7 @@ function StudioPage() {
         ) : (
           wrapped.data && (
             <section className="mt-10" aria-label={t("extras.wrappedTitle", { year: wrapped.data.year })}>
-              <h2 className="text-xl font-bold tracking-tight">
+              <h2 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
                 {t("extras.wrappedTitle", { year: wrapped.data.year })}
               </h2>
               {wrappedEmpty ? (
@@ -187,7 +187,7 @@ function StudioPage() {
                     ))}
                   </div>
                   <div className={`${panelCls} mt-4`}>
-                    <h3 className="text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h3>
+                    <h3 className="text-[17px] leading-6 font-semibold">{t("extras.wrappedTopHashtags")}</h3>
                     {wrapped.data.topHashtags.length ? (
                       <ul className="mt-3 flex flex-wrap gap-2">
                         {wrapped.data.topHashtags.map((entry: any) => (
@@ -211,7 +211,7 @@ function StudioPage() {
                     )}
                     {wrapped.data.mostLikedPost && (
                       <div className="mt-5 border-t border-border pt-4">
-                        <h3 className="text-lg font-semibold">{t("extras.wrappedMostLiked")}</h3>
+                        <h3 className="text-[17px] leading-6 font-semibold">{t("extras.wrappedMostLiked")}</h3>
                         <Link
                           to="/posts/$postId"
                           params={{ postId: wrapped.data.mostLikedPost.id }}

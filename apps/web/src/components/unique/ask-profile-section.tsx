@@ -38,9 +38,9 @@ export function AskProfileSection({
   );
 
   return (
-    <section aria-label={t("unique.askProfileTitle")} className="mt-5 border-t border-border pt-4">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <MessageCircleQuestion className="size-5 text-primary" aria-hidden="true" />
+    <section aria-label={t("unique.askProfileTitle")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <MessageCircleQuestion className="size-[18px] text-primary" aria-hidden="true" />
         {t("unique.askProfileTitle")}
       </h2>
 
@@ -58,7 +58,7 @@ export function AskProfileSection({
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {item.isAnonymous ? t("unique.askFromAnonymous") : item.asker?.name}
               </p>
-              <p className="mt-1 text-sm leading-6">{item.answer}</p>
+              <p className="mt-1 text-[15px] leading-[1.45] font-normal">{item.answer}</p>
             </li>
           ))}
         </ul>
@@ -89,13 +89,13 @@ export function AskProfileSection({
               type="button"
               size="sm"
               variant={anonymous ? "default" : "outline"}
-              className="min-h-11 rounded-full font-semibold"
+              className="min-h-11 rounded-full font-medium"
               aria-pressed={anonymous}
               onClick={() => setAnonymous((v) => !v)}
             >
               {t("unique.askAnonymousToggle")}
             </Button>
-            <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={ask.isPending || question.trim().length < 3}>
+            <Button type="submit" size="sm" className="min-h-11 rounded-full font-medium" disabled={ask.isPending || question.trim().length < 3}>
               {t("unique.askSend")}
             </Button>
           </div>

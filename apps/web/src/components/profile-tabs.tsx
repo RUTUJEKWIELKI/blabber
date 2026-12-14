@@ -55,14 +55,14 @@ export function ProfileTabs({
   ];
 
   return (
-    <div className="mt-6">
+    <div className="mt-3">
       {pinnedPost && tab === "posts" && (
         <div className="mb-3">
           <PostCard post={pinnedPost} currentUserId={currentUserId} />
         </div>
       )}
 
-      <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1 border-b border-border bg-background/80 backdrop-blur-md" role="tablist" aria-label={t("profile.contentLabel")}>
+      <div className="sticky top-0 z-20 flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-[0_2px_6px_rgba(16,24,40,0.035)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("profile.contentLabel")}>
         {tabs.map(({ id, label }) => (
           <button
             key={id}
@@ -72,16 +72,16 @@ export function ProfileTabs({
             aria-selected={tab === id}
             aria-controls="profile-panel"
             onClick={() => setTab(id)}
-            className={`min-h-11 min-w-[4.5rem] flex-1 cursor-pointer rounded-t-[12px] px-2 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+            className={`relative min-h-11 shrink-0 cursor-pointer px-3.5 text-[15px] whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
               tab === id
-                ? "border-b-2 border-primary text-foreground"
-                : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                ? "font-semibold text-foreground after:bg-primary"
+                : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
             }`}
           >
             {label}
           </button>
         ))}
-        <div className="ml-auto flex flex-wrap gap-1 py-1">
+        <div className="ml-auto flex shrink-0 gap-1 py-1 pl-2">
           {(["followers", "following"] as const).map((list) => (
             <button
               key={list}
@@ -91,7 +91,7 @@ export function ProfileTabs({
                 setPeopleOffset(0);
                 setPeopleList(peopleList === list ? null : list);
               }}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-semibold capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm font-medium whitespace-nowrap capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 peopleList === list
                   ? "border-primary/40 bg-accent text-primary"
                   : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -104,8 +104,8 @@ export function ProfileTabs({
       </div>
 
       {peopleList && (
-        <section aria-label={peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground">
-          <h3 className="border-b border-border px-4 py-3 text-base font-bold capitalize">
+        <section aria-label={peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          <h3 className="px-4 pt-4 pb-1 text-[15px] font-semibold capitalize sm:px-5">
             {peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
           </h3>
           {peopleQuery.isPending ? (
@@ -124,9 +124,9 @@ export function ProfileTabs({
             </p>
           ) : (
             <>
-              <ul className="divide-y divide-border">
+              <ul className="space-y-1 px-2 pb-2">
                 {(peopleQuery.data.items as PersonSummary[]).map((person) => (
-                  <li key={person.id} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
+                  <li key={person.id} className="flex min-w-0 items-center gap-3 rounded-[12px] px-2 py-2.5 transition-colors hover:bg-muted/50">
                     <Link
                       to="/users/$userId"
                       params={{ userId: person.id }}
@@ -134,7 +134,7 @@ export function ProfileTabs({
                     >
                       <UserAvatar name={person.name} image={person.image} className="size-10 text-sm" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[15px] leading-5 font-bold text-foreground">{person.name}</span>
+                        <span className="block truncate text-[15px] leading-5 font-semibold text-foreground">{person.name}</span>
                         {person.username && (
                           <span className="block truncate text-sm text-muted-foreground">@{person.username}</span>
                         )}
@@ -150,11 +150,11 @@ export function ProfileTabs({
                 ))}
               </ul>
               {peopleQuery.data.nextOffset !== null && (
-                <div className="border-t border-border px-4 py-3 text-center">
+                <div className="px-4 py-3 text-center">
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 rounded-full border-border bg-card px-5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+                    className="min-h-11 rounded-full border-border bg-card px-5 font-medium text-primary hover:bg-primary/10 hover:text-primary"
                     onClick={() => setPeopleOffset(peopleQuery.data.nextOffset ?? 0)}
                   >
                     {t("profile.showMorePeople")}
@@ -162,8 +162,8 @@ export function ProfileTabs({
                 </div>
               )}
               {peopleOffset > 0 && (
-                <div className="border-t border-border px-4 py-3 text-center">
-                  <Button type="button" variant="ghost" className="min-h-11 rounded-full px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPeopleOffset(0)}>
+                <div className="px-4 py-3 text-center">
+                  <Button type="button" variant="ghost" className="min-h-11 rounded-full px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPeopleOffset(0)}>
                     {t("profile.backToStart")}
                   </Button>
                 </div>
@@ -192,7 +192,7 @@ export function ProfileTabs({
             }
             emptyAction={
               isSelf ? (
-                <Button render={<Link to="/home" />} className="min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
+                <Button render={<Link to="/home" />} className="min-h-11 rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90">
                   {t("composer.writePost")}
                 </Button>
               ) : undefined

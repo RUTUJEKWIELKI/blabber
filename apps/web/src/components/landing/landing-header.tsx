@@ -22,7 +22,7 @@ export function LandingHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-1 px-3 sm:px-8">
         <Link
           to="/"
@@ -51,7 +51,7 @@ export function LandingHeader({
           {!isPending && (
             <Link
               to={isSignedIn ? "/home" : "/register"}
-            className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-full bg-primary px-4 text-center text-sm font-semibold break-words text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-px sm:px-4"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center rounded-full bg-primary px-4 text-center text-sm font-semibold break-words text-primary-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,black)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-px sm:px-4"
           >
               {isSignedIn ? t("landing.openHome") : t("landing.createAccount")}
             </Link>

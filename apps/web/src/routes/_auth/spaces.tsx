@@ -79,7 +79,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.spaceBack")}
       </button>
-      <h2 className="mt-2 text-xl font-bold tracking-tight">{space.name}</h2>
+      <h2 className="mt-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{space.name}</h2>
       {space.description && <p className="mt-1 text-sm text-muted-foreground">{space.description}</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {t("extras.spaceOwner", { name: space.owner.name })} ·{" "}
@@ -88,7 +88,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       </p>
 
       {channels.length ? (
-        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
           {channels.map((channel) => (
             <li key={channel.id}>
               <Link
@@ -122,7 +122,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
 
       {space.mine && (
         <div className={`${panelCls} mt-6`}>
-          <h3 className="text-lg font-semibold">{t("extras.spaceAddConversation")}</h3>
+          <h3 className="text-[17px] leading-6 font-semibold">{t("extras.spaceAddConversation")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("extras.spaceChooseConversation")}</p>
           {conversations.isPending ? (
             <LoadingLine />
@@ -192,7 +192,7 @@ function SpacesPage() {
                 create.mutate({ name: name.trim(), description: description.trim() || undefined });
               }}
             >
-              <h2 className="text-lg font-semibold">{t("extras.spaceCreate")}</h2>
+              <h2 className="text-[17px] leading-6 font-semibold">{t("extras.spaceCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.spaceName")}
@@ -219,7 +219,7 @@ function SpacesPage() {
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {(spaces.data.items as Space[]).map((space) => (
                     <li key={space.id} className={panelCls}>
-                      <span className="block truncate text-lg font-semibold">{space.name}</span>
+                      <span className="block truncate text-[17px] leading-6 font-semibold">{space.name}</span>
                       {space.description && (
                         <span className="block truncate text-sm text-muted-foreground">{space.description}</span>
                       )}

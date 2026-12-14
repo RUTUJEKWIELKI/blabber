@@ -141,12 +141,12 @@ function StoryViewer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex gap-1 px-4 pt-4" aria-hidden="true">
@@ -273,7 +273,7 @@ function StoryViewer({
                 maxLength={1000}
                 onChange={(event) => setReply(event.target.value)}
                 placeholder={t("social.storyReplyPlaceholder", { name: group.user.name })}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base"
               />
               <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={!reply.trim() || replyMutation.isPending}>
                 <Send className="size-4" aria-hidden="true" /> {t("social.storySendAnswer")}
@@ -392,7 +392,7 @@ function CoAuthorInvites() {
   return (
     <ul className="mb-4 space-y-2">
       {invites.data.items.map((invite: any) => (
-        <li key={invite.story.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-sm px-4 py-3 text-sm">
+        <li key={invite.story.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3 text-sm">
           <span className="min-w-0 flex-1">{t("social.storyCoAuthorInvite", { name: invite.author.name })}</span>
           <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: true })}>
             {t("social.acceptFriend")}

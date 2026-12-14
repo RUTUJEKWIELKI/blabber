@@ -93,7 +93,7 @@ function BoardDetail({
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.boardBack")}
       </button>
-      <h2 className="mt-2 text-xl font-bold tracking-tight">{board.name}</h2>
+      <h2 className="mt-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{board.name}</h2>
       {board.description && <p className="mt-1 text-sm text-muted-foreground">{board.description}</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {t(board.kind === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")} ·{" "}
@@ -113,7 +113,7 @@ function BoardDetail({
           });
         }}
       >
-        <h3 className="text-lg font-semibold">{t("extras.boardAddItem")}</h3>
+        <h3 className="text-[17px] leading-6 font-semibold">{t("extras.boardAddItem")}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelCls}>
             {t("extras.boardItemImageUrl")}
@@ -145,13 +145,13 @@ function BoardDetail({
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {items.map((item) => (
-              <li key={item.id} className="relative overflow-hidden rounded-2xl border border-border bg-card">
+              <li key={item.id} className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
                 <button
                   type="button"
                   aria-label={t("extras.boardRemoveItem")}
                   disabled={removeItem.isPending}
                   onClick={() => removeItem.mutate({ itemId: item.id })}
-                  className="absolute top-2 right-2 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full bg-card/90 text-muted-foreground shadow-sm hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                  className="absolute top-2 right-2 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full bg-card/90 text-muted-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -246,7 +246,7 @@ function BoardsPage() {
                 });
               }}
             >
-              <h2 className="text-lg font-semibold">{t("extras.boardCreate")}</h2>
+              <h2 className="text-[17px] leading-6 font-semibold">{t("extras.boardCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.boardName")}
@@ -266,7 +266,7 @@ function BoardsPage() {
                       type="button"
                       aria-pressed={newKind === value}
                       onClick={() => setNewKind(value)}
-                      className={`${chipCls} ${newKind === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                      className={`${chipCls} ${newKind === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
                     >
                       {t(value === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")}
                     </button>
@@ -285,7 +285,7 @@ function BoardsPage() {
                   type="button"
                   aria-pressed={kind === filter.id}
                   onClick={() => setKind(filter.id)}
-                  className={`${chipCls} ${kind === filter.id ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                  className={`${chipCls} ${kind === filter.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
                 >
                   {t(filter.label)}
                 </button>
@@ -305,7 +305,7 @@ function BoardsPage() {
                     <li key={board.id} className={panelCls}>
                       <div className="flex items-start gap-2">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-lg font-semibold">{board.name}</span>
+                          <span className="block truncate text-[17px] leading-6 font-semibold">{board.name}</span>
                           {board.description && (
                             <span className="block truncate text-sm text-muted-foreground">{board.description}</span>
                           )}

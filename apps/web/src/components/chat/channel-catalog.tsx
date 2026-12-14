@@ -57,10 +57,10 @@ export function ChannelCatalog() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("chat.catalogSearch")}
           aria-label={t("chat.catalogSearch")}
-          className="min-h-12 w-full rounded-2xl border border-control-border bg-card py-3 pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="min-h-12 w-full rounded-full border border-border bg-secondary py-3 pr-4 pl-11 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:bg-card focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
         />
       </div>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
         {catalog.isPending ? (
           <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
             <Skeleton className="h-11 w-64" />

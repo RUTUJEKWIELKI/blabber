@@ -127,7 +127,7 @@ function OnboardingPage() {
   ];
 
   const choiceCls = (active: boolean) =>
-    `${chipCls} ${active ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
+    `${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-12">
@@ -145,7 +145,7 @@ function OnboardingPage() {
         </Button>
       </div>
 
-      <h1 className="mt-10 text-xl font-bold tracking-tight">{t("design.onboardingTitle")}</h1>
+      <h1 className="mt-10 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("design.onboardingTitle")}</h1>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("design.onboardingSubtitle")}</p>
 
       <div className="mt-8">
@@ -170,8 +170,8 @@ function OnboardingPage() {
         </div>
       </div>
 
-      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-7" key={step}>
-        <h2 id="onboarding-step-title" className="text-xl font-bold tracking-tight">
+      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-7" key={step}>
+        <h2 id="onboarding-step-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
           {stepTitles[step]}
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{stepBodies[step]}</p>
@@ -313,7 +313,7 @@ function OnboardingPage() {
                 <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("settings.accent")}>
                   {(
                     [
-                      ["green", t("settings.accentGreen")],
+                      ["blue", t("settings.accentGreen")],
                       ["clay", t("settings.accentClay")],
                       ["ink", t("settings.accentInk")],
                     ] as const

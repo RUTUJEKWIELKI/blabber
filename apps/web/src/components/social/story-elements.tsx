@@ -131,7 +131,7 @@ function InteractiveElement({
 
   if (element.type === "countdown") {
     return (
-      <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-center text-card-foreground">
+      <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-center text-card-foreground">
         <p className="text-sm font-semibold">{element.label}</p>
         <CountdownText endsAt={element.endsAt} />
         {interactive && !story.mine && (
@@ -152,7 +152,7 @@ function InteractiveElement({
 
   if (element.type === "question") {
     return (
-      <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-card-foreground">
+      <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-card-foreground">
         <p className="text-sm font-semibold">{element.prompt}</p>
         {value ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("social.storyYourAnswer", { answer: value })}</p>
@@ -175,7 +175,7 @@ function InteractiveElement({
               maxLength={500}
               onChange={(event) => setAnswer(event.target.value)}
               placeholder={t("social.storyAnswerPlaceholder")}
-              className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base"
             />
             <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={!answer.trim() || interact.isPending}>
               {t("social.storySendAnswer")}
@@ -189,7 +189,7 @@ function InteractiveElement({
   // poll | quiz
   const showResults = value !== undefined || story.mine;
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-card-foreground">
+    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-card-foreground">
       <p className="text-sm font-semibold">{element.question}</p>
       {!showResults && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       <div className="mt-2 space-y-2">
@@ -250,7 +250,7 @@ function CountdownText({ endsAt }: { endsAt: string }) {
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
   const minutes = Math.floor((diff % 3_600_000) / 60_000);
   return (
-    <p className="mt-1 text-lg font-semibold tabular-nums">
+    <p className="mt-1 text-[17px] leading-6 font-semibold tabular-nums">
       {days > 0
         ? t("social.storyCountdownDays", { days, hours })
         : t("social.storyCountdownHours", { hours, minutes })}

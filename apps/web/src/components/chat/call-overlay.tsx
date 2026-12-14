@@ -352,8 +352,8 @@ export function CallHost({ myId }: { myId?: string }) {
     "flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-foreground/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-sm p-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5">
         <div className="relative overflow-hidden rounded-2xl bg-muted">
           <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
           {call.kind === "audio" && (

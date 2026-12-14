@@ -41,27 +41,27 @@ function Lightbox({ items, index, onClose, onIndex }: {
   }, [index, items.length, onClose, onIndex]);
   if (!item) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-foreground/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
       aria-label={item.imageAlt ?? t("beta5.mediaTitle")}>
-      <div className="flex items-center justify-between gap-2 text-background">
+      <div className="flex items-center justify-between gap-2 text-white">
         <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>
         <div className="flex gap-1">
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
             aria-label={t("beta5.mediaZoomOut")} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>
             <ZoomOut className="size-5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
             aria-label={t("beta5.mediaZoomIn")} onClick={() => setZoom((z) => Math.min(4, z + 0.25))}>
             <ZoomIn className="size-5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
             aria-label={t("common.close")} onClick={onClose}>
             <X className="size-5" aria-hidden="true" />
           </Button>
         </div>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-2 overflow-auto">
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background rounded-full font-semibold"
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
           aria-label={t("beta5.mediaPrev")} disabled={index === 0}
           onClick={() => onIndex(index - 1)}>
           <ChevronLeft className="size-6" aria-hidden="true" />
@@ -72,13 +72,13 @@ function Lightbox({ items, index, onClose, onIndex }: {
           style={{ transform: `scale(${zoom})` }}
           onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
         />
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background rounded-full font-semibold"
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
           aria-label={t("beta5.mediaNext")} disabled={index >= items.length - 1}
           onClick={() => onIndex(index + 1)}>
           <ChevronRight className="size-6" aria-hidden="true" />
         </Button>
       </div>
-      <p className="mx-auto line-clamp-2 max-w-2xl text-center text-sm break-words text-background">{item.content}</p>
+      <p className="mx-auto line-clamp-2 max-w-2xl text-center text-sm break-words text-white">{item.content}</p>
     </div>
   );
 }
@@ -258,7 +258,7 @@ export function MediaCenter() {
           {([["all", t("beta5.mediaAll")], ["mine", t("beta5.mediaMine")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -288,7 +288,7 @@ export function MediaCenter() {
           )}
         {selected && (
           <div className="mt-6 border-t border-border pt-4">
-            <h2 className="text-lg font-semibold">{t("beta5.mediaEditor")}</h2>
+            <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.mediaEditor")}</h2>
             <PhotoEditor item={selected} />
             <GalleryOrder item={selected} />
           </div>
@@ -320,7 +320,7 @@ export function MediaCenter() {
               autoPlay={autoplay !== "never" && !dataSaver}
               muted={autoplay === "muted"}
               preload={dataSaver ? "none" : "metadata"}
-              className="w-full rounded-2xl bg-foreground"
+              className="w-full rounded-2xl bg-black"
               onLoadedMetadata={(e) => { e.currentTarget.playbackRate = videoSpeed; }}
             >
               {captionsUrl.trim() && (
@@ -331,7 +331,7 @@ export function MediaCenter() {
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 {t("beta5.mediaVideoSpeed")}
                 <select value={videoSpeed} aria-label={t("beta5.mediaVideoSpeed")}
-                  className="min-h-11 rounded-xl border border-control-border bg-card px-2"
+                  className="min-h-11 rounded-xl border border-border bg-card px-2"
                   onChange={(e) => setVideoSpeed(Number(e.target.value))}>
                   {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => (
                     <option key={speed} value={speed}>{speed}×</option>
@@ -373,11 +373,11 @@ export function MediaCenter() {
             </select>
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} className="size-4 accent-primary" />
             {t("beta5.mediaDataSaver")}
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} className="size-4 accent-primary" />
             {t("beta5.mediaCaptions")}
           </label>
         </div>

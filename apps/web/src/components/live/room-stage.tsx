@@ -163,7 +163,7 @@ function ParticipantTile({ tile, speakerId }: { tile: Tile; speakerId: string | 
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center px-4 text-center">
-            <span className="text-lg font-semibold text-muted-foreground">
+            <span className="text-[17px] leading-6 font-semibold text-muted-foreground">
               {tile.name}
             </span>
           </div>
@@ -413,7 +413,7 @@ export function RoomStage({
     <label className="block text-sm font-medium">
       {label}
       <select
-        className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none"
         value={value ?? ""}
         onChange={(event) => void switchDevice(kind, event.target.value)}
       >
@@ -487,7 +487,7 @@ export function RoomStage({
         </Button>
       </div>
 
-      <details className="mt-5 rounded-2xl border border-border bg-card shadow-sm p-4">
+      <details className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
         <summary className="min-h-11 cursor-pointer text-sm font-semibold">{t("live.devices")}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {deviceSelect(t("live.microphone"), "audioinput", devices.microphones, prefs.microphoneId)}

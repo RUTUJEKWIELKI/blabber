@@ -124,7 +124,7 @@ export function PostFeed({
           <Button
             type="button"
             variant="outline"
-            className="mt-4 min-h-11 rounded-full border-border bg-card px-5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+            className="mt-4 min-h-11 rounded-full border-border bg-card px-5 font-medium text-primary hover:bg-primary/10 hover:text-primary"
             onClick={() => void feedQuery.refetch()}
             disabled={feedQuery.isRefetching}
           >
@@ -154,13 +154,13 @@ export function PostFeed({
     <div className={className}>
       {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
         <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-          className="mb-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-accent px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          className="mb-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {t("count.newPosts", { count: newQuery.data!.count })}
         </button>
       )}
       {quiet.prefs.quietDailyLimitMin !== null &&
         quietUsedMinutes >= quiet.prefs.quietDailyLimitMin && (
-          <p className="mb-3 rounded-[14px] border border-border bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
+          <p className="mb-3 rounded-[14px] bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
             {t("unique.quietLimitReached")}
           </p>
         )}
@@ -183,7 +183,7 @@ export function PostFeed({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 rounded-full border-border bg-card px-5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+            className="min-h-11 rounded-full border-border bg-card px-5 font-medium text-primary hover:bg-primary/10 hover:text-primary"
             disabled={feedQuery.isFetchingNextPage}
             onClick={() => void feedQuery.fetchNextPage()}
           >

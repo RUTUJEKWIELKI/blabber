@@ -72,8 +72,8 @@ function MessagesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
-          <h1 className="text-xl font-bold tracking-tight">{t("chat.title")}</h1>
+        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("chat.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
         </div>
         {stickerPack && (
@@ -112,17 +112,17 @@ function MessagesPage() {
           {view === "catalog" && <ChannelCatalog />}
           {view === "live" && <LiveRooms myId={myId} />}
           {view === "favorites" && (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               <FavoritesPanel />
             </div>
           )}
           {view === "history" && (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               <CallHistory />
             </div>
           )}
           {view === "privacy" && (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               <ChatPrivacySettings />
             </div>
           )}

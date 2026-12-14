@@ -97,7 +97,7 @@ export function NotificationCenter() {
               {t("beta5.notifSnooze")}
               <select
                 aria-label={t("beta5.notifSnooze")}
-                className="min-h-11 rounded-xl border border-control-border bg-card px-2 text-sm text-foreground"
+                className="min-h-11 rounded-xl border border-border bg-card px-2 text-sm text-foreground"
                 defaultValue=""
                 onChange={(e) => { if (e.target.value) snooze.mutate({ id: item.id, hours: Number(e.target.value) }); }}
               >
@@ -144,7 +144,7 @@ export function NotificationCenter() {
 
   return (
     <section aria-label={t("beta5.notifCenter")} className={`mt-6 ${panelCls}`}>
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
         <BellRing className="size-5 text-primary" aria-hidden="true" />
         {t("beta5.notifCenter")}
       </h2>
@@ -187,7 +187,7 @@ export function NotificationCenter() {
         ] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+            className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
             {label}
           </button>
         ))}
@@ -286,7 +286,7 @@ export function NotificationCenter() {
         <p className="mt-1 text-xs text-muted-foreground">{t("beta5.notifQuietOff")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={weeklyDigest} onChange={(e) => setWeeklyDigest(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={weeklyDigest} onChange={(e) => setWeeklyDigest(e.target.checked)} className="size-4 accent-primary" />
             {t("beta5.notifWeeklyDigest")}
           </label>
           <label className={labelCls}>{t("beta5.notifDigestDay")}
@@ -297,7 +297,7 @@ export function NotificationCenter() {
             </select>
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={groupByType} onChange={(e) => setGroupByType(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={groupByType} onChange={(e) => setGroupByType(e.target.checked)} className="size-4 accent-primary" />
             {t("beta5.notifGroupByType")}
           </label>
         </div>

@@ -192,9 +192,9 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-center justify-between gap-3">
+        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">{t("settingsPage.title")}</h1>
+            <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("settingsPage.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("settingsPage.subtitle")}
             </p>
@@ -209,7 +209,7 @@ function SettingsPage() {
 
         <form
           noValidate
-          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
+          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -286,7 +286,7 @@ function SettingsPage() {
                     <select
                       id="settings-gender"
                       name="gender"
-                      className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none"
                       aria-invalid={hasErrors}
                       value={String(field.state.value ?? "")}
                       onBlur={field.handleBlur}
@@ -346,7 +346,7 @@ function SettingsPage() {
 
         <section
           aria-labelledby="appearance-title"
-          className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
+          className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6"
         >
           <h2 id="appearance-title" className="text-xl font-semibold">
             {t("settingsPage.appearance")}

@@ -11,9 +11,9 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 export const inputCls =
-  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 export const labelCls = "block text-sm font-medium";
-export const panelCls = "rounded-2xl border border-border bg-card shadow-sm p-4 sm:p-5";
+export const panelCls = "rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5";
 export const chipCls =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -30,8 +30,8 @@ export type PersonUser = {
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
-      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+    <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+      <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
     </div>
   );
@@ -39,7 +39,7 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle: strin
 
 export function EmptyBox({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-2xl border border-border bg-card shadow-sm px-4 py-8 text-center text-sm text-muted-foreground">
+    <p className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-8 text-center text-sm text-muted-foreground">
       {children}
     </p>
   );

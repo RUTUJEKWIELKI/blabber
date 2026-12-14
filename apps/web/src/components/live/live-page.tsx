@@ -277,7 +277,7 @@ export function LivePage({ myId }: { myId?: string }) {
       <PageHeader title={t("live.title")} subtitle={t("live.subtitle")} />
 
       {status.isSuccess && !configured && (
-        <div className="mt-5 rounded-2xl border border-border bg-card shadow-sm p-4" role="status">
+        <div className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4" role="status">
           <h2 className="text-base font-semibold">{t("live.notConfiguredTitle")}</h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
             {t("live.notConfiguredBody")}

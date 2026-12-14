@@ -43,7 +43,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      { name: "theme-color", content: "#1D9BF0" },
+      { name: "theme-color", content: "#149BF3" },
     ],
     links: [
       {
@@ -64,9 +64,14 @@ function RootComponent() {
   return (
     <>
       <HeadContent />
+      {/* Light is the default. System is honoured only when the user
+          picks it explicitly in the theme toggle (stored "system");
+          the one-time redesign migration in theme-provider.tsx resets
+          any pre-redesign stored choice to light first. */}
       <ThemeProvider
         attribute="class"
         defaultTheme="light"
+        enableSystem
         disableTransitionOnChange
         storageKey="vite-ui-theme"
       >

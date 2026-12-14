@@ -1,4 +1,4 @@
-# System designu incommon — redesign 2026-12-14
+# System designu incommon — redesign v2 2026-12-14 (jasny domyślny)
 
 > Status: wdrożony na podstawie referencji wizualnej właściciela (jasny,
 > kompaktowy układ platformy społecznościowej: lewy sidebar, centralna
@@ -15,9 +15,10 @@ Hierarchię robią wagi fontu i rytm odstępów (siatka 4/8 px).
 
 - Font: Inter Variable / Inter / system sans (`--font-sans` i `--font-display`
   to ten sam stos; serif usunięty z UI). Zero pobierania fontów z sieci.
-- Baza tekstu: 15 px / 1.4; nagłówki stron 20 px / 800; nazwa autora 15 px / 700;
-  liczniki 13 px; nawigacja 17 px.
-- Przyciski główne: pill (pełne zaokrąglenie), bold. Follow: czarny pill,
+- Baza tekstu: 15 px / 400, lh 1.45; nagłówki stron 20–22 px / 650; sekcji
+  16–18 px / 600; nazwa autora 15 px / 600; liczniki i tekst pomocniczy
+  12–13 px; nawigacja 14–15 px / 500. Bez extrabold/black w UI.
+- Przyciski główne: pill (pełne zaokrąglenie), semibold, bez glow. Follow: czarny pill,
   Following: outline pill. Inputy: pill lub radius 12, focus w akcencie.
 - Przejścia 150–250 ms, `prefers-reduced-motion` respektowane.
 
@@ -30,22 +31,29 @@ klas tokenów (`bg-card`, `text-muted-foreground`, `border-border`,
 
 | Rola | Jasny | Ciemny |
 | --- | --- | --- |
-| Tło strony (`background`) | `#FFFFFF` | `#000000` |
-| Powierzchnia wtórna (`secondary`) | `#F7F8FA` | `#16181C` |
-| Sidebar (`sidebar`) | `#F1F3F5` | `#16181C` |
-| Karta (`card`) | `#FFFFFF` | `#16181C` |
-| Tekst (`foreground`) | `#0F1419` | `#E7E9EA` |
-| Tekst pomocniczy (`muted-foreground`) | `#5B6B7A` | `#8B98A5` |
-| Akcent (`primary`) | `#1D9BF0` | `#1D9BF0` |
-| Hover / wyciszenie (`muted`, `accent`) | `#EFF3F6` | `#1D1F23` / `#202327` |
-| Separator (`border`) | `#E5E7EB` | `#2F3336` |
-| Pierścień focus (`ring`) | `#1577B5` | `#1D9BF0` |
+| Tło strony (`background`) | `#F7F8FA` | `#15181D` |
+| Powierzchnia (`surface`/`card`) | `#FFFFFF` | `#1D2128` |
+| Sidebar (`sidebar`) | `#F2F3F5` | `#191D23` |
+| Hover (`surface-hover`/`muted`) | `#F0F3F7` | `#242A33` |
+| Tekst (`text-primary`/`foreground`) | `#101828` | `#F2F4F7` |
+| Tekst pomocniczy (`text-secondary`) | `#667085` | `#A6B0BE` |
+| Akcent (`primary` / hover) | `#149BF3` / `#0788DB` | `#149BF3` / `#38AFF7` |
+| Border jasny (`border-light`) | `#F0F1F3` | `#232933` |
+| Separator (`border`) | `#E8EAED` | `#2B313B` |
+| Pierścień focus (`ring`) | `#0788DB` | `#38AFF7` |
 | Błąd (`destructive`) | `#B42318` | `#F08A7A` |
 
-Uwagi kontrastu: `muted-foreground` przyciemniono względem referencyjnego
-`#687684`, żeby mały tekst spełniał AA także na tle secondary/sidebar/hover
-(≥4.9:1). Biały tekst na akcencie `#1D9BF0` ma 3.0:1 — przyciski primary
-używają bold 15–17 px; to świadoma konsekwencja koloru referencji.
+Uwagi kontrastu: tekst pomocniczy `#667085` ma 4.97:1 na bieli i 4.48:1 na
+sidebarze. Biały tekst na akcencie `#149BF3` ma ok. 3.0:1 — przyciski primary
+używają semibold 15–17 px; to świadoma konsekwencja koloru referencji.
+Cień karty: `0 2px 6px rgba(16,24,40,.035)` (`--shadow-card`).
+
+Motyw jasny jest domyślny. Jednorazowa migracja preferencji
+(`incommon:theme-redesign-version`) resetuje zapisany motyw i akcent do
+light + blue przy pierwszym wejściu po redesignie v2; późniejszy wybór
+użytkownika (też dark/system) jest szanowany. Zsynchronizowana
+personalizacja sprzed redesignu nie nadpisuje kolorów do czasu ponownego
+wyboru w Personalize.
 Wariant wysokiego kontrastu (`data-contrast="high"`) wzmacnia tekst,
 obramowania i akcent pod AA.
 
@@ -53,20 +61,20 @@ Promienie: `--radius` 0.75rem, `--radius-control` 0.75rem,
 `--radius-panel` 1rem, `--radius-avatar` 50%. Karty postów 14 px, karty
 rail/modale 16 px, media 14 px.
 
-Personalizacja działa dalej: `data-accent` (historyczna nazwa `green` =
-niebieski default, etykieta „Niebieski”; `clay`/`ink` warianty), `data-density`,
+Personalizacja działa dalej: `data-accent` (`blue` default; historyczne
+`green` parsowane do `blue`; `clay`/`ink` warianty), `data-density`,
 `data-contrast`, `data-text-size`, `data-reduce-motion`, własne kolory
 z personalizacji nadpisują tokeny inline.
 
 ## Układ
 
-Desktop (≥1280 px): siatka sidebar 272 px / kolumna centralna 640 px
-z obramowaniem bocznym / prawy rail 350 px, całość max 79 rem, wyśrodkowana,
-strona wypełnia viewport.
+Desktop (≥1280 px): siatka sidebar 252 px / kolumna centralna 660 px /
+prawy rail 324 px, gap 16–24 px, całość max 1536 px, wyśrodkowana na tle
+`#F7F8FA` wypełniającym viewport, bez ciężkich linii pionowych.
 
 - **Lewy sidebar**: tło `sidebar`, logo incommon, nawigacja ikony outline
-  26 px + etykiety 17 px, aktywny stan jasny zaokrąglony pill + extrabold,
-  badge powiadomień/wiadomości, duży przycisk Post pill 52 px w akcencie
+  20 px + etykiety 15 px / 500, aktywny biały pill na całą szerokość,
+  badge powiadomień/wiadomości, przycisk Post pill 44 px w akcencie
   (focus composera), na dole profil zalogowanego użytkownika.
 - **Kolumna centralna**: zakładki feedu na górze (For you / Following,
   aktywna z podkreśleniem w akcencie, sticky, półprzezroczyste tło z blur),
@@ -81,19 +89,20 @@ dotykowe ≥44 px dla głównych akcji.
 
 ## Komponenty
 
-- **Post**: awatar 40 px, nazwa bold, `@handle · czas` w muted, treść
+- **Post**: awatar 40 px, nazwa 600, `@handle · czas` w muted, treść
   15 px/1.4, media radius 14 z borderem, akcje outline kompaktowe
-  (odpowiedź/cytat/udostępnij hover w akcencie, like czerwony, repost zielony),
+  (odpowiedź/cytat/udostępnij hover w akcencie, like czerwony, repost w akcencie),
   liczniki 13 px tabular.
 - **Composer**: karta radius 16, awatar, placeholder muted, rząd ikon akcji
   w akcencie, licznik z pierścieniem, przycisk Post pill (disabled jaśniejszy).
-- **Profil**: banner, awatar nachodzący na banner z ringiem karty, akcje
-  outline pill, zakładki z podkreśleniem w akcencie.
+- **Profil**: osobne białe karty sekcji, cover radius 16, awatar z białą
+  obwódką, akcje outline pill, zakładki nowrap z przewijaniem poziomym
+  i cienkim niebieskim podkreśleniem (bez łamania słów).
 - **Czat**: bąbelki radius 24 (własne w akcencie, cudze `muted`), composer
   pill, lista rozmów z separatorami i hover.
 - **Formularze/auth**: wyśrodkowana karta radius 16, inputy radius 12/pill,
   submit pill. **Admin/settings**: sekcje kartami, tabele kompaktowe
-  z nagłówkiem `muted` i hover wierszy. **Landing**: biały, sans extrabold,
+  z nagłówkiem `muted` i hover wierszy. **Landing**: jasny, sans 600,
   CTA pill w akcencie, spójny z aplikacją.
 - Modale/dropdowny: radius 16, border, subtelny cień, backdrop `black/50`.
   Skeletony radius 8, empty states z ikoną w kółku secondary.
@@ -104,4 +113,5 @@ Test tokenów: `apps/web/src/test/design-system.test.ts` (paleta, promienie,
 kontrasty). Audyt hardcoded: `node scripts/check-i18n.mjs`. Zgodność
 pikselowa z referencją wymaga żywego renderu — do sprawdzenia ręcznie:
 home, profil, wiadomości, powiadomienia, explore, settings, admin, auth,
-landing w motywie jasnym i ciemnym oraz na 360/768/1280 px.
+landing w motywie jasnym i ciemnym oraz na 1920×1080, 1440×900, 1366×768,
+768×1024 i 390×844.

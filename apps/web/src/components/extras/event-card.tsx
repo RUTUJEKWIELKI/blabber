@@ -72,7 +72,7 @@ export function EventCard({
         />
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-lg font-semibold break-words">{event.title}</h3>
+        <h3 className="min-w-0 flex-1 text-[17px] leading-6 font-semibold break-words">{event.title}</h3>
         {mine && (
           <Button
             type="button"

@@ -56,7 +56,7 @@ function MemberPicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("chat.searchPeople")}
-        className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+        className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
       />
       {selected.length > 0 && (
         <p className="mt-2 flex flex-wrap gap-1">
@@ -139,16 +139,16 @@ function CreateDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-5"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
+          <h3 className="text-[17px] leading-6 font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
           <button type="button" aria-label={t("common.close")} onClick={onClose} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -158,11 +158,11 @@ function CreateDialog({
             <label className="block text-sm font-medium" htmlFor="chat-create-name">
               {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
             </label>
-            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring" />
+            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
           </div>
           <div>
             <label className="block text-sm font-medium" htmlFor="chat-create-description">{t("chat.description")}</label>
-            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring" />
+            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
           </div>
           {kind === "channel" ? (
             <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
@@ -329,7 +329,7 @@ export function ConversationList({
       onClick={() => setFolder(value)}
       className={cn(
         "min-h-11 shrink-0 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-        folder === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground",
+        folder === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground",
       )}
     >
       {label}
@@ -363,7 +363,7 @@ export function ConversationList({
             onChange={(e) => setInviteCode(e.target.value)}
             placeholder={t("chat.inviteCode")}
             aria-label={t("chat.inviteCode")}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-card px-3 font-mono text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 font-mono text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           <Button type="submit" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={joinByInvite.isPending || !inviteCode.trim()}>
             {t("chat.join")}
@@ -379,7 +379,7 @@ export function ConversationList({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("chat.searchPlaceholder")}
           aria-label={t("chat.searchPlaceholder")}
-          className="min-h-12 w-full rounded-full border border-transparent bg-muted py-3 pr-4 pl-11 focus-visible:border-ring focus-visible:bg-card text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="min-h-12 w-full rounded-full border border-border bg-secondary py-3 pr-4 pl-11 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
         />
       </div>
 
@@ -391,7 +391,7 @@ export function ConversationList({
       </div>
 
       {query.trim().length >= 2 && searchHits.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-border bg-card" aria-label={t("chat.searchResults")}>
+        <section className="mb-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]" aria-label={t("chat.searchResults")}>
           <h3 className="border-b border-border px-4 py-2 text-sm font-semibold">{t("chat.searchResults")}</h3>
           <ul className="divide-y divide-border">
             {searchHits.slice(0, 10).map((hit) => (
@@ -410,7 +410,7 @@ export function ConversationList({
         </section>
       )}
 
-      <div className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card">
+      <div className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
         {folder === "requests" ? (
           requestsQuery.isPending ? (
             <MessagesSkeleton />
@@ -459,7 +459,7 @@ export function ConversationList({
               const name = conversationName(item, myId);
               const unread = item.unreadCount > 0;
               return (
-                <li key={item.id} className={cn(activeId === item.id && "bg-accent/60")}>
+                <li key={item.id} className={cn(activeId === item.id && "bg-primary/5")}>
                   <div className="group flex items-center gap-1 px-2 py-1">
                     <Link
                       to="/messages/$conversationId"
@@ -483,10 +483,10 @@ export function ConversationList({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")} title={name}>{name}</span>
+                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-semibold")} title={name}>{name}</span>
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
-                          <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-bold text-primary" : "text-muted-foreground")}>
+                          <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary" : "text-muted-foreground")}>
                             {timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
                           </time>
                         </span>
@@ -495,7 +495,7 @@ export function ConversationList({
                             {preview(item)}
                           </span>
                           {unread && (
-                            <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold tabular-nums text-primary-foreground">
+                            <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold tabular-nums text-primary-foreground">
                               {item.unreadCount > 99 ? "99+" : item.unreadCount}
                             </span>
                           )}

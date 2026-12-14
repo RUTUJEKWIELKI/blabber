@@ -78,17 +78,17 @@ function ProfilePage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-4 sm:py-6">
-        <h1 className="text-xl font-bold tracking-tight">{t("profilePage.title")}</h1>
+        <h1 className="text-[20px] leading-6 font-semibold tracking-[-0.01em]">{t("profilePage.title")}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {t("profilePage.subtitle")}
         </p>
 
-        <div className="mt-4">
+        <div className="mt-3">
           <ProfileHeader
             profile={profile}
             showPrivateDetails
             action={
-              <Button render={<Link to="/settings" />} variant="outline" className="min-h-11 rounded-full border-border bg-transparent px-4 font-bold text-foreground hover:bg-muted">
+              <Button render={<Link to="/settings" />} variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium text-foreground hover:bg-muted">
                 {t("profilePage.editProfile")}
               </Button>
             }
@@ -102,7 +102,7 @@ function ProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="ml-3 min-h-11 rounded-full border-border bg-card px-4 font-semibold hover:bg-muted"
+                className="ml-3 min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted"
                 onClick={() => void profileQuery.refetch()}
               >
                 {t("common.tryAgain")}
@@ -113,7 +113,7 @@ function ProfilePage() {
 
         <ProfileTabs profileId={user.id} profileName={profile.name} currentUserId={user.id} isSelf />
 
-        <div className="mt-8 border-t border-border pt-6">
+        <div className="mt-6">
           {signOutError && (
             <p
               className="mb-4 rounded-[14px] border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
@@ -125,7 +125,7 @@ function ProfilePage() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 rounded-full border-border bg-card px-4 font-semibold hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive disabled:cursor-not-allowed"
+            className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive disabled:cursor-not-allowed"
             disabled={isSigningOut}
             onClick={signOut}
           >

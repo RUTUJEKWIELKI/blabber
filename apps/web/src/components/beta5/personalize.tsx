@@ -89,15 +89,15 @@ export function Personalize() {
       }}
     >
       <section className={panelCls} aria-label={t("beta5.persTheme")}>
-        <h2 className="text-lg font-semibold">{t("beta5.persTheme")}</h2>
+        <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.persTheme")}</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={labelCls}>{t("beta5.persPrimary")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persPrimary")}
-                value={prefs.theme.primary ?? "#1d9bf0"}
+                value={prefs.theme.primary ?? "#149BF3"}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, primary: e.target.value } }))}
-                className="min-h-11 w-14 cursor-pointer rounded-xl border border-control-border bg-card" />
-              <input value={prefs.theme.primary ?? ""} placeholder="#1d9bf0"
+                className="min-h-11 w-14 cursor-pointer rounded-xl border border-border bg-card" />
+              <input value={prefs.theme.primary ?? ""} placeholder="#149BF3"
                 aria-label={t("beta5.persPrimary")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, primary: e.target.value || undefined },
@@ -107,10 +107,10 @@ export function Personalize() {
           <label className={labelCls}>{t("beta5.persBackground")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persBackground")}
-                value={prefs.theme.background ?? "#ffffff"}
+                value={prefs.theme.background ?? "#F7F8FA"}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, background: e.target.value } }))}
-                className="min-h-11 w-14 cursor-pointer rounded-xl border border-control-border bg-card" />
-              <input value={prefs.theme.background ?? ""} placeholder="#ffffff"
+                className="min-h-11 w-14 cursor-pointer rounded-xl border border-border bg-card" />
+              <input value={prefs.theme.background ?? ""} placeholder="#F7F8FA"
                 aria-label={t("beta5.persBackground")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, background: e.target.value || undefined },
@@ -127,7 +127,7 @@ export function Personalize() {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={prefs.autoTheme} className="size-4"
+            <input type="checkbox" checked={prefs.autoTheme} className="size-4 accent-primary"
               onChange={(e) => setPrefs((p) => ({ ...p, autoTheme: e.target.checked }))} />
             {t("beta5.persAutoTheme")}
           </label>
@@ -155,13 +155,13 @@ export function Personalize() {
       </section>
 
       <section className={panelCls} aria-label={t("beta5.persSidebar")}>
-        <h2 className="text-lg font-semibold">{t("beta5.persSidebar")}</h2>
+        <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.persSidebar")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.persSidebarBody")}</p>
         <ul className="mt-3 divide-y divide-border rounded-2xl border border-border">
           {order.map((module, index) => (
             <li key={module} className="flex items-center gap-2 px-3 py-1">
               <label className="flex min-h-11 flex-1 items-center gap-2 text-sm">
-                <input type="checkbox" checked={!hidden.has(module)} className="size-4"
+                <input type="checkbox" checked={!hidden.has(module)} className="size-4 accent-primary"
                   onChange={(e) => setPrefs((p) => ({
                     ...p,
                     hiddenModules: e.target.checked
@@ -186,7 +186,7 @@ export function Personalize() {
       </section>
 
       <section className={panelCls} aria-label={t("beta5.persShortcuts")}>
-        <h2 className="text-lg font-semibold">{t("beta5.persShortcuts")}</h2>
+        <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.persShortcuts")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.persShortcutHint")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {SHORTCUT_ACTIONS.map((action) => (

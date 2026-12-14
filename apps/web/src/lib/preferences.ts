@@ -1,7 +1,7 @@
 export type FeedDensity = "comfortable" | "compact";
 export type ContrastPreference = "normal" | "high";
 export type TextSizePreference = "s" | "m" | "l";
-export type AccentPreference = "green" | "clay" | "ink";
+export type AccentPreference = "blue" | "clay" | "ink";
 export const SUPPORTED_LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"] as const;
 export type LanguagePreference = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -87,7 +87,9 @@ export function parseTextSize(value: string | null): TextSizePreference {
 }
 
 export function parseAccent(value: string | null): AccentPreference {
-  return value === "clay" || value === "ink" ? value : "green";
+  // Legacy stored "green" (and anything unknown) is the blue default:
+  // no stored value may repaint primary with the old green accent.
+  return value === "clay" || value === "ink" ? value : "blue";
 }
 
 export function parseLanguage(
@@ -296,6 +298,84 @@ export function getScrollPosition(key: string): number {
 export function setScrollPosition(key: string, position: number) {
   if (!Number.isFinite(position) || position < 0) return;
   write(KEYS.scrollPrefix + key, String(Math.round(position)));
+}
+
+// --- One-time redesign theme migration (light + blue default) ---
+
+/** next-themes storage key (see routes/__root.tsx ThemeProvider). */
+export const THEME_STORAGE_KEY = "vite-ui-theme";
+/** Bump to re-run the one-time reset on the next redesign. */
+export const THEME_REDESIGN_VERSION = "2026-12-light-blue-v1";
+const THEME_REDESIGN_KEY = "incommon:theme-redesign-version";
+const PERSONALIZATION_SUPPRESSION_KEY = "incommon:theme-redesign-personalization";
+
+type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+function defaultStorage(): StorageLike | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Pure: the reset runs exactly once per redesign version. */
+export function needsThemeRedesignMigration(storedVersion: string | null): boolean {
+  return storedVersion !== THEME_REDESIGN_VERSION;
+}
+
+/**
+ * First entry after the redesign: reset the stored next-themes choice
+ * (dark/system) and accent to light + blue, whatever was saved before.
+ * Runs before ThemeProvider mounts (components/theme-provider.tsx) so
+ * there is no dark flash. Afterwards the user's own choice — including
+ * dark or system picked explicitly in the toggle — is respected.
+ * Returns true when the reset ran.
+ */
+export function migrateThemePreferences(storage: StorageLike | null = defaultStorage()): boolean {
+  if (!storage) return false;
+  try {
+    if (!needsThemeRedesignMigration(storage.getItem(THEME_REDESIGN_KEY))) return false;
+    storage.setItem(THEME_STORAGE_KEY, "light");
+    storage.setItem(KEYS.accent, "blue");
+    // Synced personalization (beta5) can also repaint primary/background
+    // and auto-switch to dark; arm one-time suppression for whatever
+    // values are currently synced (see shouldApplyPersonalizationTheme).
+    storage.setItem(PERSONALIZATION_SUPPRESSION_KEY, "pending");
+    storage.setItem(THEME_REDESIGN_KEY, THEME_REDESIGN_VERSION);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Gate for synced personalization theme values after the redesign.
+ * The first fingerprint seen after migration is recorded and NOT
+ * applied (it predates the redesign, e.g. a legacy green primary); the same
+ * fingerprint stays suppressed on later visits, while any changed
+ * fingerprint means the user re-chose in Personalize and applies.
+ * Radius/sidebar/shortcuts are unaffected — the caller only strips
+ * primary/background/autoTheme when this returns false.
+ */
+export function shouldApplyPersonalizationTheme(
+  fingerprint: string,
+  storage: StorageLike | null = defaultStorage(),
+): boolean {
+  if (!storage) return true;
+  try {
+    const suppressed = storage.getItem(PERSONALIZATION_SUPPRESSION_KEY);
+    if (suppressed === null) return true;
+    if (suppressed === "pending") {
+      storage.setItem(PERSONALIZATION_SUPPRESSION_KEY, fingerprint);
+      return false;
+    }
+    if (suppressed === fingerprint) return false;
+    storage.setItem(PERSONALIZATION_SUPPRESSION_KEY, "");
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 // --- Apply everything to <html> ---

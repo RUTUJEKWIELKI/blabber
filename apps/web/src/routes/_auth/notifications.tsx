@@ -146,9 +146,9 @@ function NotificationsPage() {
   return (
     <SocialAppShell activePage="notifications">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-end justify-between gap-3">
+        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">
+            <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
               {t("notifications.title")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -170,10 +170,10 @@ function NotificationsPage() {
 
         <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
           {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
-            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
+            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
           {notificationsQuery.isPending ? (
             <MessagesSkeleton />
           ) : notificationsQuery.isError ? (
@@ -214,7 +214,7 @@ function NotificationsPage() {
                   ? ({ to: "/posts/$postId", params: { postId: item.post.parentId ?? item.post.id } } as const)
                   : ({ to: "/users/$userId", params: { userId: item.actor.id } } as const);
                 return (
-                  <li key={item.id} className={cn(unread && "bg-accent/60")}>
+                  <li key={item.id} className={cn(unread && "bg-primary/5")}>
                     <div className="flex min-w-0 items-start gap-3 px-4 py-3 sm:px-5">
                       <Link
                         to="/users/$userId"

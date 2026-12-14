@@ -179,7 +179,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[min(10dvh,4rem)]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[min(10dvh,4rem)]"
       role="presentation"
       onClick={onClose}
     >
@@ -187,7 +187,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("design.commandPalette")}
-        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-[0_8px_30px_rgb(0_0_0/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.7)]"
+        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-[0_16px_40px_rgba(16,24,40,0.14)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">
@@ -236,7 +236,7 @@ export function CommandPalette({
               return (
                 <div key={item.id}>
                   {showGroup && (
-                    <p className="px-3 pt-3 pb-1 text-[13px] font-bold text-muted-foreground">
+                    <p className="px-3 pt-3 pb-1 text-[13px] font-semibold text-muted-foreground">
                       {groupLabel(item.group)}
                     </p>
                   )}

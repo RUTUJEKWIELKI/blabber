@@ -46,13 +46,13 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
   });
   const items = (results.data?.items ?? []) as GifItem[];
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-sm p-3">
+    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("etap1.gifSearch")}
         aria-label={t("etap1.gifSearch")}
-        className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+        className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
       />
       {results.isError ? (
         <p className="mt-2 text-sm text-destructive" role="alert">
@@ -266,7 +266,7 @@ export function CustomStickerPacks({
           onChange={(event) => setPackName(event.target.value)}
           placeholder={t("etap1.packName")}
           aria-label={t("etap1.packName")}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
         />
         <Button
           type="button"
@@ -324,7 +324,7 @@ export function ChannelComments({
     }),
   );
   return (
-    <div className="mt-2 rounded-2xl border border-border bg-card shadow-sm p-3">
+    <div className="mt-2 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
       <p className="text-sm font-semibold">{t("etap1.comments")}</p>
       {commentsQuery.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
@@ -366,7 +366,7 @@ export function ChannelComments({
             }}
             placeholder={t("etap1.commentPlaceholder")}
             aria-label={t("etap1.commentPlaceholder")}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           <Button
             type="button"
@@ -555,7 +555,7 @@ export function StickerPackShareBanner({ token }: { token: string }) {
   if (packQuery.isPending || packQuery.isError || !packQuery.data) return null;
   const pack = packQuery.data as StickerPack;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-sm p-4">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold">{pack.name}</p>
         <p className="text-sm text-muted-foreground">{t("etap1.stickerPacks")}</p>

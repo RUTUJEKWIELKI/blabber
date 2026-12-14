@@ -29,15 +29,15 @@ function UserProfilePage() {
       <section className="py-4 sm:py-6">
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
         </Link>
 
-        <div className="mt-4">
+        <div className="mt-3">
           {profileQuery.isPending ? (
-            <div className="rounded-[16px] border border-border bg-card px-4 sm:px-5">
+            <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 sm:px-5">
               <ProfileSkeleton />
             </div>
           ) : profileQuery.isError ? (
@@ -49,7 +49,7 @@ function UserProfilePage() {
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("users.notExistBody")}
               </p>
-              <Button render={<Link to="/search" />} className="mt-4 min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
+              <Button render={<Link to="/search" />} className="mt-4 min-h-11 rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90">
                 {t("common.findPeople")}
               </Button>
             </div>

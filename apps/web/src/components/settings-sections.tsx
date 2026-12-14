@@ -22,8 +22,8 @@ import { trpc } from "@/utils/trpc";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
-      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+    <section aria-label={title} className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
+      <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
       {description && <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -59,7 +59,7 @@ export function AppearanceSection() {
     <Section title={t("settings.a11yTitle")} description={t("settings.a11yBody")}>
       <Choice label={t("settings.contrast")} value={getContrast()} options={[{ value: "normal", label: t("settings.contrastNormal") }, { value: "high", label: t("settings.contrastHigh") }]} onChange={(v) => { setContrast(v); refresh(); }} />
       <Choice label={t("settings.textSize")} value={getTextSize()} options={[{ value: "s", label: t("settings.textSizeS") }, { value: "m", label: t("settings.textSizeM") }, { value: "l", label: t("settings.textSizeL") }]} onChange={(v) => { setTextSize(v); refresh(); }} />
-      <Choice label={t("settings.accent")} value={getAccent()} options={[{ value: "green", label: t("settings.accentGreen") }, { value: "clay", label: t("settings.accentClay") }, { value: "ink", label: t("settings.accentInk") }]} onChange={(v) => { setAccent(v); refresh(); }} />
+      <Choice label={t("settings.accent")} value={getAccent()} options={[{ value: "blue", label: t("settings.accentGreen") }, { value: "clay", label: t("settings.accentClay") }, { value: "ink", label: t("settings.accentInk") }]} onChange={(v) => { setAccent(v); refresh(); }} />
       <Choice label={t("settings.language")} value={getLanguage()} options={SUPPORTED_LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} onChange={(v) => { setLanguage(v); refresh(); }} />
       <Choice label={t("settings.postTime")} value={getTimeFormat()} options={[{ value: "relative", label: t("settings.timeRelative") }, { value: "absolute", label: t("settings.timeAbsolute") }]} onChange={(v) => { setTimeFormat(v); refresh(); }} />
       <Toggle label={t("settings.reduceMotion")} checked={getReduceMotion()} onChange={(v) => { setReduceMotion(v); refresh(); }} />
@@ -175,20 +175,20 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           </div>
         </div>
         <label className="block text-sm font-medium">{t("settings.statusText")}
-          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
         <fieldset><legend className="text-sm font-medium">{t("settings.profileLinks")}</legend>
           <div className="mt-2 space-y-2">
             {links.map((link, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr]">
-                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-xl border border-control-border bg-background px-3 text-base" />
-                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-xl border border-control-border bg-background px-3 text-base" />
+                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
+                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
               </div>
             ))}
             {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => setLinks([...links, { label: "", url: "" }])}>{t("settings.addLink")}</Button>}
           </div></fieldset>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
-          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
@@ -277,7 +277,7 @@ export function Profile3Settings({ user }: { user: any }) {
   return (
     <div className="space-y-4 border-t border-border pt-5">
       <div>
-        <h3 className="text-lg font-semibold">{t("social.profile3Title")}</h3>
+        <h3 className="text-[17px] leading-6 font-semibold">{t("social.profile3Title")}</h3>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("social.profile3Body")}</p>
       </div>
       <Choice
@@ -422,7 +422,7 @@ export function SafetySection() {
           </div>
           <form onSubmit={(e) => { e.preventDefault(); saveWords.mutate({ words: words.split(",").map((w) => w.trim()).filter(Boolean) }); }}>
             <label className="block text-sm font-medium">{t("settings.mutedWords")}
-              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
             <Button type="submit" size="sm" className="mt-2 min-h-11 rounded-full font-semibold" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
           </form>
           <div className="grid gap-6 sm:grid-cols-2">
@@ -494,8 +494,8 @@ export function AccountSection() {
         </div>
         <form onSubmit={(e) => void changePassword(e)} className="space-y-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary" aria-hidden="true" /> {t("settings.changePassword")}</h3>
-          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
-          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
         </form>
         <div>

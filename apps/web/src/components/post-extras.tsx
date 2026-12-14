@@ -41,9 +41,9 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[16px] border border-border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[16px] border border-border bg-card p-5 text-card-foreground shadow-[0_12px_32px_rgba(16,24,40,0.12)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
           <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
         </div>
         <div className="mt-4">{children}</div>
@@ -55,9 +55,9 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
 export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]> }) {
   const { language } = useI18n();
   return (
-    <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-3 block rounded-[14px] border border-border bg-card p-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      <p className="text-[15px] leading-5"><span className="font-bold">{post.author.name}</span>{post.author.username && <span className="text-muted-foreground"> @{post.author.username}</span>}<span className="text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
-      <p className="mt-0.5 text-[15px] leading-[1.4] whitespace-pre-wrap break-words"><RichText content={post.content} /></p>
+    <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-3 block rounded-[14px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <p className="text-[15px] leading-5"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
+      <p className="mt-0.5 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words"><RichText content={post.content} /></p>
       {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" />}
     </Link>
   );
@@ -93,7 +93,7 @@ export function PostMedia({ post }: { post: FeedPost }) {
   return (<>
     {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-3 max-h-[28rem] w-full rounded-[14px] border border-border object-cover" loading="lazy" />}
     {post.linkUrl && (
-      <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-3 flex gap-3 rounded-[14px] border border-border bg-card p-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-3 flex gap-3 rounded-[14px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {post.linkImage && <img src={post.linkImage} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" loading="lazy" />}
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-semibold">{post.linkTitle || post.linkUrl}</span>
@@ -112,8 +112,8 @@ export function LikersDialog({ post, open, onClose }: { post: FeedPost; open: bo
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("extras.loadingPeople")}</p>
     : query.isError ? <p role="alert" className="text-sm text-destructive">{t("extras.couldNotLoadLikers")}</p>
     : !query.data?.length ? <p className="text-sm text-muted-foreground">{t("extras.noLikes")}</p>
-    : <ul className="divide-y divide-border">{(query.data as unknown as any[]).map((person: any) => (
-      <li key={person.id}><Link to="/users/$userId" params={{ userId: person.id }} onClick={onClose} className="-mx-2 flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"><UserAvatar name={person.name} image={person.image} className="size-10 text-sm" /><span className="min-w-0"><span className="block truncate text-[15px] font-bold">{person.name}</span>{person.username && <span className="block text-sm text-muted-foreground">@{person.username}</span>}</span></Link></li>))}</ul>}
+    : <ul className="space-y-1">{(query.data as unknown as any[]).map((person: any) => (
+      <li key={person.id}><Link to="/users/$userId" params={{ userId: person.id }} onClick={onClose} className="-mx-2 flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"><UserAvatar name={person.name} image={person.image} className="size-10 text-sm" /><span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{person.name}</span>{person.username && <span className="block text-sm text-muted-foreground">@{person.username}</span>}</span></Link></li>))}</ul>}
   </SimpleDialog>;
 }
 
@@ -123,7 +123,7 @@ export function EditHistoryDialog({ post, open, onClose }: { post: FeedPost; ope
   return <SimpleDialog open={open} title={t("post.editHistory")} onClose={onClose}>
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("extras.loadingHistory")}</p>
     : !query.data?.length ? <p className="text-sm text-muted-foreground">{t("extras.noPreviousVersions")}</p>
-    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-[13px] text-muted-foreground">{formatDateTime(row.createdAt, language)}</p><p className="mt-1 text-[15px] leading-[1.4] whitespace-pre-wrap break-words">{row.content}</p></li>)}</ol>}
+    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-[13px] text-muted-foreground">{formatDateTime(row.createdAt, language)}</p><p className="mt-1 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">{row.content}</p></li>)}</ol>}
   </SimpleDialog>;
 }
 
@@ -144,7 +144,7 @@ export function ReportDialog({ post, open, onClose }: { post: FeedPost; open: bo
       <label className="block text-sm font-medium">{t("extras.detailsOptional")}
         <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-[12px] border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
       <p className="flex gap-2 text-sm text-muted-foreground"><Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t("extras.reportNote")}</p>
-      <Button type="submit" className="min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={mutation.isPending}>{mutation.isPending ? t("extras.sending") : t("extras.sendReport")}</Button>
+      <Button type="submit" className="min-h-11 rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={mutation.isPending}>{mutation.isPending ? t("extras.sending") : t("extras.sendReport")}</Button>
     </form>
   </SimpleDialog>;
 }

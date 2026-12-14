@@ -60,7 +60,7 @@ export function PostsTab() {
               setReportedOnly(e.target.checked);
               setOffset(0);
             }}
-            className="size-4"
+            className="size-4 accent-primary"
           />
           {t("admin.reportedOnly")}
         </label>
@@ -407,7 +407,7 @@ export function AppealsTab({ permissions }: { permissions: AdminPermissions }) {
           </select>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-          <input type="checkbox" checked={lift} onChange={(e) => setLift(e.target.checked)} className="size-4" />
+          <input type="checkbox" checked={lift} onChange={(e) => setLift(e.target.checked)} className="size-4 accent-primary" />
           {t("admin.appealLiftSuspension")}
         </label>
       </div>

@@ -359,7 +359,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                             event.target.checked ? [...ids, friend.user.id] : ids.filter((id) => id !== friend.user.id),
                           )
                         }
-                        className="size-5"
+                        className="size-5 accent-primary"
                       />
                       {friend.user.name}
                     </label>
@@ -478,7 +478,7 @@ function ElementEditor({
                     name={`quiz-correct-${element.id}`}
                     checked={element.correctIndex === index}
                     onChange={() => onChange({ correctIndex: index })}
-                    className="size-5"
+                    className="size-5 accent-primary"
                   />
                   {t("social.storyQuizCorrectOption")}
                 </label>

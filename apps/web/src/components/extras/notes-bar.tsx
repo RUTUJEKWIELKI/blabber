@@ -35,7 +35,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
 
   return (
     <section aria-label={t("extras.notesTitle")} className={`${panelCls} mt-4`}>
-      <h2 className="text-lg font-semibold">{t("extras.notesTitle")}</h2>
+      <h2 className="text-[17px] leading-6 font-semibold">{t("extras.notesTitle")}</h2>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {

@@ -20,7 +20,7 @@ import { trpc } from "@/utils/trpc";
 
 const SAVED_ACCOUNTS_KEY = "incommon.savedAccounts";
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 
 type SavedAccount = { id: string; email: string; name: string; username: string | null };
 
@@ -185,7 +185,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
   ];
 
   return (
-    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
+    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
       <h2 className="text-xl font-semibold">{t("account.title")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("account.body")}</p>
       <div className="mt-4">

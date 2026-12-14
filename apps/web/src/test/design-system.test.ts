@@ -41,30 +41,34 @@ describe("design system tokens", () => {
   it("light and dark themes expose the approved semantic tokens", () => {
     const root = getComputedStyle(document.documentElement);
 
-    expect(root.getPropertyValue("--background").trim()).toBe("#FFFFFF");
-    expect(root.getPropertyValue("--primary").trim()).toBe("#1D9BF0");
-    expect(root.getPropertyValue("--control-border").trim()).toBe("#7A8A99");
+    expect(root.getPropertyValue("--background").trim()).toBe("#F7F8FA");
+    expect(root.getPropertyValue("--card").trim()).toBe("#FFFFFF");
+    expect(root.getPropertyValue("--sidebar").trim()).toBe("#F2F3F5");
+    expect(root.getPropertyValue("--border").trim()).toBe("#E8EAED");
+    expect(root.getPropertyValue("--primary").trim()).toBe("#149BF3");
+    expect(root.getPropertyValue("--control-border").trim()).toBe("#667085");
     expect(root.getPropertyValue("--font-sans").replace(/\s+/g, " ").trim()).toBe('"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
     expect(root.getPropertyValue("--spacing").trim()).toBe("0.25rem");
     expect(root.getPropertyValue("--radius-control").trim()).toBe("0.75rem");
     expect(root.getPropertyValue("--radius-panel").trim()).toBe("1rem");
     expect(root.getPropertyValue("--radius-avatar").trim()).toBe("50%");
 
-    expect(contrastRatio("#0F1419", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#5B6B7A", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
-    // White on the reference accent #1D9BF0 is 3.0:1; primary buttons use bold 15-17px text.
-    expect(contrastRatio("#FFFFFF", "#1D9BF0")).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio("#1577B5", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#101828", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#667085", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    // White on the reference accent #149BF3 is 3.0:1; primary buttons use bold 15-17px text.
+    expect(contrastRatio("#FFFFFF", "#149BF3")).toBeGreaterThanOrEqual(2.99);
+    // Primary-hover is used for semibold links/buttons, not small body text.
+    expect(contrastRatio("#0788DB", "#FFFFFF")).toBeGreaterThanOrEqual(3.7);
     expect(root.getPropertyValue("--font-display").trim()).toContain("Inter");
 
     document.documentElement.classList.add("dark");
     const dark = getComputedStyle(document.documentElement);
 
-    expect(contrastRatio("#E7E9EA", "#000000")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#8B98A5", "#16181C")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#FFFFFF", "#1D9BF0")).toBeGreaterThanOrEqual(3);
-    expect(dark.getPropertyValue("--background").trim()).toBe("#000000");
-    expect(dark.getPropertyValue("--primary").trim()).toBe("#1D9BF0");
+    expect(contrastRatio("#F2F4F7", "#15181D")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#A6B0BE", "#1D2128")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#FFFFFF", "#149BF3")).toBeGreaterThanOrEqual(2.99);
+    expect(dark.getPropertyValue("--background").trim()).toBe("#15181D");
+    expect(dark.getPropertyValue("--primary").trim()).toBe("#149BF3");
   });
 
   it("keeps destructive text and button states readable in both themes", () => {

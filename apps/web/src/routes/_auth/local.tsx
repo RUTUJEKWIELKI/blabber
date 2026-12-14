@@ -99,7 +99,7 @@ function LocalPage() {
           ) : !posts.length ? (
             <EmptyBox>{t("extras.localFeedEmpty")}</EmptyBox>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               <div className="space-y-3">
                 {posts.map((post) => (
                   <PostCard key={post.id} post={post} currentUserId={user.id} />

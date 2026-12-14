@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const inputCls =
-  "min-h-11 w-full rounded-xl border border-control-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 const linkCls =
   "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -37,7 +37,7 @@ export function BetaSection({ isSignedIn }: { isSignedIn: boolean }) {
       </p>
       <div className="mt-3 grid items-start gap-8 md:grid-cols-2 md:gap-16">
         <div>
-          <h2 id="beta-title" className="text-xl font-bold tracking-tight">
+          <h2 id="beta-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
             {t("beta7.landingTitle")}
           </h2>
           <p className="mt-3 max-w-md leading-7 text-muted-foreground">

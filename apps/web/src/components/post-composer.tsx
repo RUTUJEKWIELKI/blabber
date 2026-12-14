@@ -314,7 +314,7 @@ export function PostComposer({
   return (
     <form
       className={cn(
-        "rounded-[16px] border border-border bg-card p-4 text-card-foreground",
+        "rounded-[16px] border border-border bg-card p-4 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:p-5",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
         className,
       )}
@@ -384,36 +384,36 @@ export function PostComposer({
                 submit();
               }
             }}
-            className="min-h-20 w-full resize-none bg-transparent py-2 text-[15px] leading-[1.4] text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-h-16 w-full resize-none bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none placeholder:text-muted-foreground"
             aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
             aria-invalid={Boolean(error)}
           />
 
           {quotedPost && <QuotedPost post={quotedPost} />}
           {suggestions.length > 0 && (
-            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover shadow-lg">
+            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
               {suggestions.map((item, index) => (
-                <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer truncate px-3 text-left text-[15px] transition-colors hover:bg-muted/60 ${index === suggestionIndex ? "bg-accent font-semibold" : ""}`} title={item.label}>{item.label}</button></li>
+                <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer truncate px-3 text-left text-[15px] transition-colors hover:bg-muted/60 ${index === suggestionIndex ? "bg-accent font-medium" : ""}`} title={item.label}>{item.label}</button></li>
               ))}
             </ul>
           )}
           {linkLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
           {linkPreview && (
-            <div className="mt-3 flex gap-3 rounded-[14px] border border-border bg-card p-3">
+            <div className="mt-3 flex gap-3 rounded-[14px] bg-background p-3">
               {linkPreview.image && <img src={linkPreview.image} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" />}
               <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold" title={linkPreview.title || linkPreview.url}>{linkPreview.title || linkPreview.url}</p>{linkPreview.description && <p className="line-clamp-2 text-sm break-words text-muted-foreground">{linkPreview.description}</p>}<p className="truncate text-xs text-muted-foreground" title={linkPreview.siteName || linkPreview.url}>{linkPreview.siteName || linkPreview.url}</p></div>
               <button type="button" aria-label={t("composer.removePreview")} className="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
             </div>
           )}
           {!parentId && !quotedPost && (
-            <div className="mt-3 space-y-3 rounded-[14px] border border-border bg-muted/40 p-3">
+            <div className="mt-3 space-y-3 rounded-[14px] bg-muted/50 p-3.5">
               <div className="flex flex-wrap gap-1" role="group" aria-label={t("social.composerMode")}>
                 {(["post", "thread", "article"] as const).map((value) => (
-                  <Button key={value} type="button" size="sm" variant={mode === value ? "default" : "outline"} className={mode === value ? "min-h-11 rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full border-border bg-card px-4 font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"} aria-pressed={mode === value} onClick={() => setMode(value)}>
+                  <Button key={value} type="button" size="sm" variant={mode === value ? "default" : "outline"} className={mode === value ? "min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full border-border bg-card px-4 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"} aria-pressed={mode === value} onClick={() => setMode(value)}>
                     {t(`social.mode.${value}` as never)}
                   </Button>
                 ))}
-                <Button type="button" size="sm" variant={showPreview ? "default" : "ghost"} className={showPreview ? "min-h-11 rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary"} aria-pressed={showPreview} onClick={() => setShowPreview((v) => !v)}>
+                <Button type="button" size="sm" variant={showPreview ? "default" : "ghost"} className={showPreview ? "min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" : "min-h-11 rounded-full px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary"} aria-pressed={showPreview} onClick={() => setShowPreview((v) => !v)}>
                   {t("social.preview")}
                 </Button>
                 {mode === "thread" && content.trim() && (
@@ -484,23 +484,23 @@ export function PostComposer({
                 </label>
               </div>
               {showPreview && content.trim() && (
-                <div className="rounded-[14px] border border-border bg-card p-3" aria-label={t("social.preview")}>
+                <div className="rounded-[14px] bg-card p-3.5" aria-label={t("social.preview")}>
                   {mode === "article" ? (
                     <>
-                      {articleTitle.trim() && <h3 className="mb-2 text-xl leading-tight font-bold tracking-tight break-words">{articleTitle.trim()}</h3>}
+                      {articleTitle.trim() && <h3 className="mb-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{articleTitle.trim()}</h3>}
                       <MarkdownLite source={content} />
                     </>
                   ) : mode === "thread" ? (
                     <ol className="space-y-2">
                       {threadParts.map((part, index) => (
-                        <li key={index} className="rounded-[12px] border border-border bg-card p-3 text-[15px] leading-[1.4] whitespace-pre-wrap break-words">
-                          <span className="mb-1 block text-xs font-semibold text-muted-foreground">{index + 1}/{threadParts.length}</span>
+                        <li key={index} className="rounded-[12px] bg-card p-3 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">
+                          <span className="mb-1 block text-xs font-medium text-muted-foreground">{index + 1}/{threadParts.length}</span>
                           {part}
                         </li>
                       ))}
                     </ol>
                   ) : (
-                    <p className="text-[15px] leading-[1.4] whitespace-pre-wrap break-words">{content}</p>
+                    <p className="text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">{content}</p>
                   )}
                 </div>
               )}
@@ -509,28 +509,28 @@ export function PostComposer({
           {!parentId && (
             <div className="mt-3 space-y-3">
               <div className="flex flex-wrap gap-1">
-                {mode === "post" && <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-[18px]" aria-hidden="true" /> {t("composer.poll")}</Button>}
-                <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-[18px]" aria-hidden="true" /> {t("composer.image")}</Button>
-                {mode === "post" && <label className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-full px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/10"><CalendarClock className="size-[18px]" aria-hidden="true" /> {t("composer.schedule")}
+                {mode === "post" && <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-[18px]" aria-hidden="true" /> {t("composer.poll")}</Button>}
+                <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10 hover:text-primary" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-[18px]" aria-hidden="true" /> {t("composer.image")}</Button>
+                {mode === "post" && <label className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-full px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10"><CalendarClock className="size-[18px]" aria-hidden="true" /> {t("composer.schedule")}
                   <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-full border border-border bg-card px-3 text-base font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
                 </label>}
               </div>
-              {showPoll && <div className="space-y-2 rounded-[14px] border border-border bg-muted/40 p-3">
+              {showPoll && <div className="space-y-2 rounded-[14px] bg-muted/50 p-3.5">
                 <p className="text-xs text-muted-foreground">{t("composer.pollEnds24")}</p>
                 {pollOptions.map((option, index) => (
                   <label key={index} className="block text-sm">{t("composer.optionN", { count: index + 1 })}
                     <input value={option} maxLength={80} onChange={(e) => setPollOptions(pollOptions.map((o, i) => i === index ? e.target.value : o))} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
                 ))}
-                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full border-primary/30 bg-transparent px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
+                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full border-primary/30 bg-transparent px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
               </div>}
-              {showImage && <div className="space-y-2 rounded-[14px] border border-border bg-muted/40 p-3">
+              {showImage && <div className="space-y-2 rounded-[14px] bg-muted/50 p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <ImageUploadButton label={t("upload.chooseImage")} uploading={uploadingImage} onFile={(file) => void handleImageFile(file)} />
                   <span className="text-xs text-muted-foreground">{t("upload.formatsHint")}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("upload.dropHint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-primary/30 px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-primary/30 bg-card px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
                     {t("social.galleryAdd")}
                     <input
                       type="file"
@@ -585,7 +585,7 @@ export function PostComposer({
               </div>}
             </div>
           )}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2">
             <p id={`${fieldId}-hint`} className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground">
               <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="var(--border)" strokeWidth="2.5" />
@@ -612,7 +612,7 @@ export function PostComposer({
               )}
               <span className="hidden lg:inline">&middot; {t("composer.ctrlEnter")}</span>
             </p>
-            <Button type="submit" className="min-h-11 rounded-full bg-primary px-5 text-[15px] font-bold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!canSubmit || createPost.isPending || createThread.isPending || createArticle.isPending || uploadingImage}>
+            <Button type="submit" className="min-h-11 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!canSubmit || createPost.isPending || createThread.isPending || createArticle.isPending || uploadingImage}>
               {createPost.isPending || createThread.isPending || createArticle.isPending ? (
                 t("composer.posting")
               ) : (

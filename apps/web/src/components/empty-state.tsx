@@ -19,7 +19,7 @@ function Illustration({ kind }: { kind: EmptyIllustration }) {
     strokeLinejoin: "round" as const,
   };
   return (
-    <svg viewBox="0 0 96 72" className="h-18 w-24" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 96 72" className="h-16 w-[5.5rem]" aria-hidden="true" focusable="false">
       {/* Paper sheet shared by every variant. */}
       <rect x="14" y="8" width="68" height="56" rx="12" fill="var(--secondary)" stroke={faint} strokeWidth="1.6" />
       {kind === "feed" && (
@@ -79,11 +79,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-4 py-10 text-center">
+    <div className="flex flex-col items-center px-4 py-8 text-center">
       <Illustration kind={illustration} />
-      <h2 className="mt-4 font-display text-xl font-extrabold text-foreground">{title}</h2>
+      <h2 className="mt-4 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
       {body && (
-        <p className="mt-2 max-w-sm text-[15px] leading-5 text-muted-foreground">{body}</p>
+        <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">{body}</p>
       )}
       {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

@@ -9,13 +9,13 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 
 function Shell({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
-      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
+      <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
       {children}
       <p className="mt-4 text-sm">

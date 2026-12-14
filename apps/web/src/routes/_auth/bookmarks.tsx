@@ -31,7 +31,7 @@ function SharedCollection({ token, currentUserId }: { token: string; currentUser
       : query.isError ? <div className="mt-3"><EmptyBox>{t("extras.bookmarkSharedMissing")}</EmptyBox></div>
       : (
         <>
-          <h2 className="mt-2 text-xl font-bold tracking-tight">{t("extras.bookmarkSharedTitle", { name: query.data.name })}</h2>
+          <h2 className="mt-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("extras.bookmarkSharedTitle", { name: query.data.name })}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t("extras.bookmarkSharedBy", { name: query.data.owner.name })}</p>
           <div className="mt-4">
             {!query.data.posts.length ? <EmptyBox>{t("extras.bookmarkSharedEmpty")}</EmptyBox>
@@ -67,7 +67,7 @@ function BookmarksPage() {
     return (
       <SocialAppShell activePage="bookmarks">
         <section className="py-6 sm:py-8">
-          <h1 className="text-xl font-bold tracking-tight">{t("bookmarks.title")}</h1>
+          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("bookmarks.title")}</h1>
           <SharedCollection token={sharedToken} currentUserId={user.id} />
         </section>
       </SocialAppShell>
@@ -76,35 +76,35 @@ function BookmarksPage() {
   return (
     <SocialAppShell activePage="bookmarks">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
-          <h1 className="text-xl font-bold tracking-tight">{t("bookmarks.title")}</h1>
+        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("bookmarks.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("bookmarks.subtitle")}</p>
         </div>
         <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("bookmarks.collectionsLabel")}>
-          <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${!collectionId ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>{t("bookmarks.all")}</button>
+          <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${!collectionId ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{t("bookmarks.all")}</button>
           {((collections.data ?? []) as any[]).map((collection) => (
             <span key={collection.id} className="inline-flex items-center">
-              <button type="button" aria-pressed={collectionId === collection.id} onClick={() => setCollectionId(collection.id)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${collectionId === collection.id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>{collection.name} ({formatNumber(collection.count)})</button>
+              <button type="button" aria-pressed={collectionId === collection.id} onClick={() => setCollectionId(collection.id)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${collectionId === collection.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{collection.name} ({formatNumber(collection.count)})</button>
               <button type="button" aria-label={t("extras.bookmarkShareCollection")} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-foreground" disabled={shareCollection.isPending} onClick={() => shareCollection.mutate({ collectionId: collection.id })}><Share2 className="mx-auto size-4" aria-hidden="true" /></button>
               <button type="button" aria-label={t("bookmarks.deleteCollection", { name: collection.name })} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground hover:text-destructive" disabled={remove.isPending} onClick={() => remove.mutate({ id: collection.id })}><Trash2 className="mx-auto size-4" aria-hidden="true" /></button>
             </span>
           ))}
         </div>
         <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate({ name: name.trim() }); }}>
-          <label className="min-w-48 flex-1 text-sm">{t("bookmarks.newCollection")}<input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder={t("bookmarks.newCollectionPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-card px-3 text-base" /></label>
+          <label className="min-w-48 flex-1 text-sm">{t("bookmarks.newCollection")}<input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder={t("bookmarks.newCollectionPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}><FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.create")}</Button>
         </form>
-        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-sm p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (notePostId.trim()) setMeta.mutate({ postId: notePostId.trim(), collectionId: collectionId ?? null, note: note.trim() || null }); }}>
-          <label className="text-sm">{t("bookmarks.postId")}<input value={notePostId} onChange={(e) => setNotePostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
-          <label className="text-sm">{t("bookmarks.note")}<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={t("bookmarks.notePlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (notePostId.trim()) setMeta.mutate({ postId: notePostId.trim(), collectionId: collectionId ?? null, note: note.trim() || null }); }}>
+          <label className="text-sm">{t("bookmarks.postId")}<input value={notePostId} onChange={(e) => setNotePostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="text-sm">{t("bookmarks.note")}<input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={t("bookmarks.notePlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!notePostId.trim() || setMeta.isPending}>{collectionId ? t("bookmarks.saveNoteCollection") : t("bookmarks.saveNote")}</Button>
         </form>
-        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-sm p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (tagPostId.trim()) tagBookmark.mutate({ postId: tagPostId.trim(), tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); }}>
-          <label className="text-sm">{t("bookmarks.postId")}<input value={tagPostId} onChange={(e) => setTagPostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
-          <label className="text-sm">{t("extras.bookmarkTagsLabel")}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("extras.bookmarkTagsHint")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+        <form className="mt-4 grid gap-2 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (tagPostId.trim()) tagBookmark.mutate({ postId: tagPostId.trim(), tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); }}>
+          <label className="text-sm">{t("bookmarks.postId")}<input value={tagPostId} onChange={(e) => setTagPostId(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="text-sm">{t("extras.bookmarkTagsLabel")}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("extras.bookmarkTagsHint")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <Button type="submit" className="min-h-11 self-end rounded-full font-semibold" disabled={!tagPostId.trim() || tagBookmark.isPending}>{t("extras.bookmarkTagsSave")}</Button>
         </form>
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
           <PostFeed key={collectionId ?? "all"} currentUserId={user.id} bookmarkedOnly collectionId={collectionId} emptyTitle={t("bookmarks.emptyTitle")} emptyDescription={t("bookmarks.emptyBody")} />
         </div>
       </section>
