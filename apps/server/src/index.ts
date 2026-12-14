@@ -21,8 +21,30 @@ import { registerRealtimeRoutes } from "./realtime";
 import { auth, db, prepareBetaSignup, releaseBetaSignup } from "./services";
 import { startWorker } from "./worker";
 
+// CORS_ORIGIN may hold several comma-separated origins. Outside
+// production, any localhost/127.0.0.1 origin is also allowed so the
+// dev web app works whatever port Vite picks (3001 by default).
+const configuredOrigins = ENV.CORS_ORIGIN.split(",")
+  .map((value) => value.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/$/, "");
+  if (configuredOrigins.includes(normalized)) return true;
+  if (ENV.NODE_ENV === "production") return false;
+  try {
+    const url = new URL(normalized);
+    return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 const baseCorsConfig = {
-  origin: ENV.CORS_ORIGIN,
+  origin: (origin: string | undefined, callback: (error: Error | null, allow: boolean) => void) => {
+    callback(null, isAllowedOrigin(origin));
+  },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   credentials: true,
