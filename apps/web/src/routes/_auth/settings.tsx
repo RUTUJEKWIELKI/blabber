@@ -14,14 +14,23 @@ import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
 import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/settings")({
   component: SettingsPage,
-  head: () => ({ meta: [{ title: "Edit profile | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.settings") }] }),
 });
 
 const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
+const GENDER_LABEL_KEYS: Record<(typeof GENDERS)[number], MessageKey> = {
+  Female: "auth.genderFemale",
+  Male: "auth.genderMale",
+  "Non-binary": "auth.genderNonBinary",
+  Other: "auth.genderOther",
+  "Prefer not to say": "auth.genderPreferNot",
+};
 
 function toDateInputValue(value: string | Date | null | undefined) {
   if (!value) return "";
@@ -34,19 +43,19 @@ const optionalText = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, `Use at most ${max} characters`)
+    .max(max, `validation.maxChars:${max}`)
     .transform((value) => value || null);
 
 const settingsSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(50, "Name is too long"),
+  name: z.string().trim().min(2, "validation.nameMin").max(50, "validation.nameLong"),
   username: z
     .string()
     .trim()
-    .refine((value) => value === "" || value.length >= 3, "Username must be at least 3 characters")
-    .refine((value) => value === "" || value.length <= 20, "Username must be at most 20 characters")
+    .refine((value) => value === "" || value.length >= 3, "validation.usernameMin")
+    .refine((value) => value === "" || value.length <= 20, "validation.usernameMax")
     .refine(
       (value) => value === "" || /^[a-zA-Z0-9_]+$/.test(value),
-      "Use letters, numbers, or underscores only",
+      "validation.usernameChars",
     )
     .transform((value) => (value ? value.toLowerCase() : null)),
   bio: optionalText(160),
@@ -55,7 +64,7 @@ const settingsSchema = z.object({
     .trim()
     .refine(
       (value) => value === "" || (z.url().safeParse(value).success && value.length <= 200),
-      "Enter a valid website URL, starting with https://",
+      "validation.website",
     )
     .transform((value) => value || null),
   country: optionalText(60),
@@ -64,24 +73,25 @@ const settingsSchema = z.object({
     .string()
     .refine(
       (value) => value === "" || (GENDERS as readonly string[]).includes(value),
-      "Select your gender",
+      "validation.gender",
     )
     .transform((value) => value || null),
   dateOfBirth: z
     .string()
     .refine(
       (value) => value === "" || !Number.isNaN(Date.parse(value)),
-      "Enter a valid date of birth",
+      "validation.dobValid",
     )
     .refine(
       (value) => value === "" || new Date(value) <= new Date(),
-      "Date of birth cannot be in the future",
+      "validation.dobFuture",
     ),
 });
 
 type FormValues = z.infer<typeof settingsSchema>;
 
 function SettingsPage() {
+  const { t, tMessage, tError, formatNumber } = useI18n();
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -92,7 +102,7 @@ function SettingsPage() {
   const updateProfile = useMutation(
     trpc.user.updateProfile.mutationOptions({
       onSuccess: async () => {
-        toast.success("Profile updated");
+        toast.success(t("settingsPage.profileUpdated"));
         await authClient.getSession();
         await queryClient.invalidateQueries();
         await router.invalidate();
@@ -167,7 +177,7 @@ function SettingsPage() {
             )}
             {hasErrors && (
               <p id={`settings-${name}-error`} className="text-sm text-destructive" role="alert">
-                {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
               </p>
             )}
           </div>
@@ -181,16 +191,16 @@ function SettingsPage() {
       <section className="py-6 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Edit profile</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("settingsPage.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Update how you appear to other people.
+              {t("settingsPage.subtitle")}
             </p>
           </div>
           <Link
             to="/profile"
             className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Back to profile
+            {t("settingsPage.backToProfile")}
           </Link>
         </div>
 
@@ -203,12 +213,12 @@ function SettingsPage() {
             void form.handleSubmit();
           }}
         >
-          {renderField("name", "Name", { autoComplete: "name", placeholder: "Alex Example" })}
-          {renderField("username", "Username", {
+          {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
+          {renderField("username", t("common.username"), {
             autoComplete: "username",
-            placeholder: "alex_example",
+            placeholder: t("auth.usernamePlaceholder"),
             maxLength: 20,
-            hint: "3–20 characters: letters, numbers, underscores.",
+            hint: t("auth.usernameHint"),
           })}
 
           <form.Field name="bio">
@@ -216,12 +226,12 @@ function SettingsPage() {
               const hasErrors = field.state.meta.errors.length > 0;
               return (
                 <div className="space-y-2">
-                  <Label htmlFor="settings-bio">Bio</Label>
+                  <Label htmlFor="settings-bio">{t("common.bio")}</Label>
                   <Textarea
                     id="settings-bio"
                     name="bio"
                     className="min-h-24 px-3 py-2 text-base"
-                    placeholder="Tell people a little about yourself"
+                    placeholder={t("auth.bioPlaceholder")}
                     maxLength={160}
                     aria-invalid={hasErrors}
                     value={String(field.state.value ?? "")}
@@ -229,14 +239,14 @@ function SettingsPage() {
                     onChange={(event) => field.handleChange(event.target.value)}
                   />
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm text-muted-foreground">Up to 160 characters.</p>
+                    <p className="text-sm text-muted-foreground">{t("auth.bioHint")}</p>
                     <p className="text-xs tabular-nums text-muted-foreground" aria-hidden="true">
-                      {String(field.state.value ?? "").length}/160
+                      {formatNumber(String(field.state.value ?? "").length)}/{formatNumber(160)}
                     </p>
                   </div>
                   {hasErrors && (
                     <p className="text-sm text-destructive" role="alert">
-                      {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                      {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                     </p>
                   )}
                 </div>
@@ -244,21 +254,21 @@ function SettingsPage() {
             }}
           </form.Field>
 
-          {renderField("website", "Website", {
+          {renderField("website", t("common.website"), {
             type: "url",
             autoComplete: "url",
             placeholder: "https://example.com",
           })}
 
           <div className="grid gap-5 sm:grid-cols-2">
-            {renderField("country", "Country", {
+            {renderField("country", t("common.country"), {
               autoComplete: "country-name",
-              placeholder: "Poland",
+              placeholder: t("auth.countryPlaceholder"),
               maxLength: 60,
             })}
-            {renderField("city", "City", {
+            {renderField("city", t("common.city"), {
               autoComplete: "address-level2",
-              placeholder: "Warsaw",
+              placeholder: t("auth.cityPlaceholder"),
               maxLength: 60,
             })}
           </div>
@@ -269,7 +279,7 @@ function SettingsPage() {
                 const hasErrors = field.state.meta.errors.length > 0;
                 return (
                   <div className="space-y-2">
-                    <Label htmlFor="settings-gender">Gender</Label>
+                    <Label htmlFor="settings-gender">{t("common.gender")}</Label>
                     <select
                       id="settings-gender"
                       name="gender"
@@ -279,23 +289,23 @@ function SettingsPage() {
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.target.value)}
                     >
-                      <option value="">Prefer not to say</option>
+                      <option value="">{t("auth.genderPreferNot")}</option>
                       {GENDERS.map((gender) => (
                         <option key={gender} value={gender}>
-                          {gender}
+                          {t(GENDER_LABEL_KEYS[gender])}
                         </option>
                       ))}
                     </select>
                     {hasErrors && (
                       <p className="text-sm text-destructive" role="alert">
-                        {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                        {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                       </p>
                     )}
                   </div>
                 );
               }}
             </form.Field>
-            {renderField("dateOfBirth", "Date of birth", { type: "date" })}
+            {renderField("dateOfBirth", t("common.dateOfBirth"), { type: "date" })}
           </div>
 
           {updateProfile.isError && (
@@ -304,7 +314,7 @@ function SettingsPage() {
               role="alert"
             >
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <p>{updateProfile.error.message}</p>
+              <p>{tError(updateProfile.error)}</p>
             </div>
           )}
 
@@ -316,7 +326,7 @@ function SettingsPage() {
                   className="min-h-11 px-5"
                   disabled={isSubmitting || updateProfile.isPending}
                 >
-                  {isSubmitting || updateProfile.isPending ? "Saving..." : "Save changes"}
+                  {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
                 </Button>
               )}
             </form.Subscribe>
@@ -326,7 +336,7 @@ function SettingsPage() {
               className="min-h-11"
               type="button"
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </form>
@@ -336,16 +346,16 @@ function SettingsPage() {
           className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6"
         >
           <h2 id="appearance-title" className="font-display text-xl font-semibold">
-            Appearance
+            {t("settingsPage.appearance")}
           </h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Feed density changes how much space each post takes. It is saved on this device.
+            {t("settingsPage.densityBody")}
           </p>
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Feed density">
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t("settingsPage.feedDensity")}>
             {(
               [
-                { value: "comfortable", label: "Comfortable" },
-                { value: "compact", label: "Compact" },
+                { value: "comfortable", label: t("settingsPage.densityComfortable") },
+                { value: "compact", label: t("settingsPage.densityCompact") },
               ] as const
             ).map((option) => (
               <Button
@@ -357,7 +367,7 @@ function SettingsPage() {
                 onClick={() => {
                   setDensity(option.value);
                   setFeedDensity(option.value);
-                  toast.success(`Feed density: ${option.label.toLowerCase()}`);
+                  toast.success(t("settingsPage.densityToast", { label: option.label.toLocaleLowerCase() }));
                 }}
               >
                 {option.label}
@@ -365,7 +375,7 @@ function SettingsPage() {
             ))}
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            Theme (light, dark, or system) is in the top bar.
+            {t("settingsPage.themeNote")}
           </p>
         </section>
         <AppearanceSection />

@@ -10,6 +10,8 @@ import {
   shareTargets,
   type EmbedThemeChoice,
 } from "@/lib/share";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 
 export type ShareDialogProps = {
   open: boolean;
@@ -25,10 +27,10 @@ export type ShareDialogProps = {
   embedUrl: (theme: EmbedThemeChoice) => string;
 };
 
-const THEMES: { id: EmbedThemeChoice; label: string }[] = [
-  { id: "auto", label: "Auto" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
+const THEMES: { id: EmbedThemeChoice; label: MessageKey }[] = [
+  { id: "auto", label: "common.themeAuto" },
+  { id: "light", label: "common.themeLight" },
+  { id: "dark", label: "common.themeDark" },
 ];
 
 async function copyText(value: string, success: string) {
@@ -37,12 +39,13 @@ async function copyText(value: string, success: string) {
     toast.success(success);
     return true;
   } catch {
-    toast.error("Could not copy — copy it manually");
+    toast.error(translate(getLanguage(), "share.couldNotCopy"));
     return false;
   }
 }
 
 export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, username, embedUrl }: ShareDialogProps) {
+  const { t } = useI18n();
   const [theme, setTheme] = useState<EmbedThemeChoice>("auto");
   const [copied, setCopied] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -84,7 +87,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
 
   if (!open) return null;
 
-  const targets = shareTargets(shareUrl, text);
+  const targets = shareTargets(shareUrl, text, t("share.emailLabel"));
   const iframeCode = iframeEmbedCode(embedUrl(theme), heading, postId ? 240 : 220);
   const scriptCode = scriptEmbedCode({
     postId,
@@ -123,7 +126,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
             variant="ghost"
             size="icon-sm"
             className="min-h-11 min-w-11"
-            aria-label="Close share dialog"
+            aria-label={t("share.closeDialog")}
             onClick={onClose}
           >
             <X className="size-5" aria-hidden="true" />
@@ -136,19 +139,19 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
           <p className="mt-1 truncate text-xs text-muted-foreground">{shareUrl}</p>
         </div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          This is how the link preview looks on Discord, Facebook and similar services.
+          {t("share.previewNote")}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button type="button" className="min-h-11 justify-start" onClick={() => void copy("link", shareUrl, "Link copied")}>
+          <Button type="button" className="min-h-11 justify-start" onClick={() => void copy("link", shareUrl, t("share.linkCopied"))}>
             {copied === "link" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-            Copy link
+            {t("share.copyLink")}
           </Button>
           <Button
             type="button"
             variant="outline"
             className="min-h-11 justify-start"
-            onClick={() => void copy("discord", shareUrl, "Link copied — paste it in Discord")}
+            onClick={() => void copy("discord", shareUrl, t("share.discordCopied"))}
           >
             <Copy className="size-4" aria-hidden="true" />
             Discord
@@ -162,7 +165,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
                 <a
                   href={target.href}
                   {...(target.id === "email" ? {} : { target: "_blank", rel: "noreferrer noopener" })}
-                  aria-label={`Share on ${target.label}`}
+                  aria-label={t("share.shareOn", { service: target.label })}
                 />
               }
             >
@@ -182,18 +185,18 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
               onClick={() => void navigator.share({ title: heading, text, url: shareUrl }).catch(() => undefined)}
             >
               <Share2 className="size-4" aria-hidden="true" />
-              More…
+              {t("common.more")}
             </Button>
           )}
         </div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          Discord has no share button — copy the link and paste it into a channel; Discord renders the embed itself.
+          {t("share.discordNote")}
         </p>
 
         <div className="mt-6 border-t border-border pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">Embed on your website</h3>
-            <div className="flex gap-1" role="group" aria-label="Embed theme">
+            <h3 className="text-sm font-semibold">{t("share.embedTitle")}</h3>
+            <div className="flex gap-1" role="group" aria-label={t("share.embedTheme")}>
               {THEMES.map((option) => (
                 <button
                   key={option.id}
@@ -207,14 +210,14 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
                       : "border-border text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
           </div>
 
           <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-iframe">
-            Iframe
+            {t("share.iframe")}
           </label>
           <div className="mt-1 flex gap-2">
             <textarea
@@ -225,14 +228,14 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
               className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
               onFocus={(event) => event.target.select()}
             />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("iframe", iframeCode, "Embed code copied")}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("iframe", iframeCode, t("share.embedCodeCopied"))}>
               {copied === "iframe" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-              Copy
+              {t("common.copy")}
             </Button>
           </div>
 
           <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-script">
-            Script (auto-resizing)
+            {t("share.scriptAuto")}
           </label>
           <div className="mt-1 flex gap-2">
             <textarea
@@ -243,9 +246,9 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
               className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
               onFocus={(event) => event.target.select()}
             />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("script", scriptCode, "Embed code copied")}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("script", scriptCode, t("share.embedCodeCopied"))}>
               {copied === "script" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-              Copy
+              {t("common.copy")}
             </Button>
           </div>
         </div>

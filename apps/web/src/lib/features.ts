@@ -16,11 +16,13 @@ export function pollPercent(votes: number, total: number) {
 export function escapeXml(value: string) {
   return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 }
-export function postCardSvg(post: {content:string; author:{name:string;username:string|null}; createdAt:string}) {
+import { getLanguage, type LanguagePreference } from "./preferences";
+
+export function postCardSvg(post: {content:string; author:{name:string;username:string|null}; createdAt:string}, language: LanguagePreference = getLanguage()) {
   const lines: string[] = [];
   let line = "";
   for (const word of post.content.split(/\s+/)) { if ((line+" "+word).trim().length > 42) { lines.push(line.trim()); line = word; } else line += " "+word; }
   if (line.trim()) lines.push(line.trim());
   const body = lines.slice(0,6).map((l,i)=>`<text x="64" y="${210+i*42}" font-family="Georgia,serif" font-size="34" fill="#1C2420">${escapeXml(l)}</text>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#F7F3EC"/><rect width="1200" height="10" fill="#175E4C"/><text x="64" y="92" font-family="Georgia,serif" font-size="42" font-weight="bold" fill="#1C2420">incommon<tspan fill="#175E4C">.</tspan></text><text x="64" y="150" font-family="Arial,sans-serif" font-size="26" fill="#52635A">${escapeXml(post.author.name)}${post.author.username?` @${escapeXml(post.author.username)}`:""} · ${escapeXml(new Date(post.createdAt).toLocaleDateString("en-GB"))}</text>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#F7F3EC"/><rect width="1200" height="10" fill="#175E4C"/><text x="64" y="92" font-family="Georgia,serif" font-size="42" font-weight="bold" fill="#1C2420">incommon<tspan fill="#175E4C">.</tspan></text><text x="64" y="150" font-family="Arial,sans-serif" font-size="26" fill="#52635A">${escapeXml(post.author.name)}${post.author.username?` @${escapeXml(post.author.username)}`:""} · ${escapeXml(new Date(post.createdAt).toLocaleDateString(language))}</text>${body}</svg>`;
 }

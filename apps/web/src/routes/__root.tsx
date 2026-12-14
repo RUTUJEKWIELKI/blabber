@@ -12,7 +12,8 @@ import {
 } from "@tanstack/react-router";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { defaultThemeSlug, themes } from "../astryx-themes";
-import { applyStoredPreferences } from "@/lib/preferences";
+import { I18nProvider, translate, useI18n } from "@/lib/i18n";
+import { applyStoredPreferences, getLanguage } from "@/lib/preferences";
 import type { trpc } from "@/utils/trpc";
 
 
@@ -25,28 +26,21 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: RootErrorComponent,
-  head: () => ({
+  head: () => {
+    const language = getLanguage();
+    const title = translate(language, "meta.title");
+    const description = translate(language, "meta.description");
+    return {
     meta: [
-      {
-        title: "incommon",
-      },
-      {
-        name: "description",
-        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
-      },
+      { title },
+      { name: "description", content: description },
       { property: "og:site_name", content: "incommon" },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "incommon" },
-      {
-        property: "og:description",
-        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
-      },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "incommon" },
-      {
-        name: "twitter:description",
-        content: "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",
-      },
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
       { name: "theme-color", content: "#175E4C" },
     ],
     links: [
@@ -56,7 +50,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         type: "image/svg+xml",
       },
     ],
-  }),
+    };
+  },
 });
 
 function RootComponent() {
@@ -74,8 +69,10 @@ function RootComponent() {
         storageKey="vite-ui-theme"
       >
         <AstryxTheme>
-          <Outlet />
-          <Toaster richColors />
+          <I18nProvider>
+            <Outlet />
+            <Toaster richColors />
+          </I18nProvider>
         </AstryxTheme>
       </ThemeProvider>
     </>
@@ -83,21 +80,22 @@ function RootComponent() {
 }
 
 function NotFoundComponent() {
+  const { t } = useI18n();
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-16 sm:py-24">
       <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">404</p>
       <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-        This page does not exist
+        {t("root.notFoundTitle")}
       </h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        The link may be old, or the post or profile behind it was removed.
+        {t("root.notFoundBody")}
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
         <Link
           to="/home"
           className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Home
+          {t("nav.homeShort")}
         </Link>
         {/* Plain anchor: /explore is added separately; a full load keeps this
             page valid before that route lands in the generated route tree. */}
@@ -105,7 +103,7 @@ function NotFoundComponent() {
           href="/explore"
           className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Explore
+          {t("nav.explore")}
         </a>
       </div>
     </main>
@@ -113,20 +111,19 @@ function NotFoundComponent() {
 }
 
 function RootErrorComponent({ error, reset }: ErrorComponentProps) {
+  const { t, tError } = useI18n();
   const router = useRouter();
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-16 sm:py-24">
       <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-        Something went wrong
+        {t("root.errorEyebrow")}
       </p>
       <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-        incommon hit an error
+        {t("root.errorTitle")}
       </h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        {error instanceof Error && error.message
-          ? error.message
-          : "An unexpected error interrupted this page."}
+        {tError(error, "root.errorBody")}
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
         <button
@@ -136,13 +133,13 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
           }}
           className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Try again
+          {t("common.tryAgain")}
         </button>
         <Link
           to="/home"
           className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Home
+          {t("nav.homeShort")}
         </Link>
       </div>
     </main>

@@ -9,6 +9,9 @@ import {
   getAccent, getContrast, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
   setAccent, setContrast, setLanguage, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
 } from "@/lib/preferences";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -33,31 +36,34 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
       <span className="text-sm font-medium">{label}</span>
-      <Button type="button" size="sm" variant={checked ? "default" : "outline"} className="min-h-11" aria-pressed={checked} onClick={() => onChange(!checked)}>{checked ? "On" : "Off"}</Button>
+      <Button type="button" size="sm" variant={checked ? "default" : "outline"} className="min-h-11" aria-pressed={checked} onClick={() => onChange(!checked)}>{checked ? t("common.on") : t("common.off")}</Button>
     </div>
   );
 }
 
 export function AppearanceSection() {
+  const { t } = useI18n();
   const [, force] = useState(0);
   const refresh = () => force((n) => n + 1);
   return (
-    <Section title="Accessibility & personalization" description="Saved on this device and applied immediately.">
-      <Choice label="Contrast" value={getContrast()} options={[{ value: "normal", label: "Normal" }, { value: "high", label: "High" }]} onChange={(v) => { setContrast(v); refresh(); }} />
-      <Choice label="Text size" value={getTextSize()} options={[{ value: "s", label: "S" }, { value: "m", label: "M" }, { value: "l", label: "L" }]} onChange={(v) => { setTextSize(v); refresh(); }} />
-      <Choice label="Accent color" value={getAccent()} options={[{ value: "green", label: "Green" }, { value: "clay", label: "Clay" }, { value: "ink", label: "Ink" }]} onChange={(v) => { setAccent(v); refresh(); }} />
-      <Choice label="Language (navigation)" value={getLanguage()} options={[{ value: "en", label: "English" }, { value: "pl", label: "Polski" }]} onChange={(v) => { setLanguage(v); refresh(); }} />
-      <Choice label="Post time" value={getTimeFormat()} options={[{ value: "relative", label: "Relative" }, { value: "absolute", label: "Absolute" }]} onChange={(v) => { setTimeFormat(v); refresh(); }} />
-      <Toggle label="Reduce animations" checked={getReduceMotion()} onChange={(v) => { setReduceMotion(v); refresh(); }} />
-      <Toggle label="Notification sound" checked={getSoundNotifications()} onChange={(v) => { setSoundNotifications(v); refresh(); }} />
+    <Section title={t("settings.a11yTitle")} description={t("settings.a11yBody")}>
+      <Choice label={t("settings.contrast")} value={getContrast()} options={[{ value: "normal", label: t("settings.contrastNormal") }, { value: "high", label: t("settings.contrastHigh") }]} onChange={(v) => { setContrast(v); refresh(); }} />
+      <Choice label={t("settings.textSize")} value={getTextSize()} options={[{ value: "s", label: t("settings.textSizeS") }, { value: "m", label: t("settings.textSizeM") }, { value: "l", label: t("settings.textSizeL") }]} onChange={(v) => { setTextSize(v); refresh(); }} />
+      <Choice label={t("settings.accent")} value={getAccent()} options={[{ value: "green", label: t("settings.accentGreen") }, { value: "clay", label: t("settings.accentClay") }, { value: "ink", label: t("settings.accentInk") }]} onChange={(v) => { setAccent(v); refresh(); }} />
+      <Choice label={t("settings.language")} value={getLanguage()} options={SUPPORTED_LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} onChange={(v) => { setLanguage(v); refresh(); }} />
+      <Choice label={t("settings.postTime")} value={getTimeFormat()} options={[{ value: "relative", label: t("settings.timeRelative") }, { value: "absolute", label: t("settings.timeAbsolute") }]} onChange={(v) => { setTimeFormat(v); refresh(); }} />
+      <Toggle label={t("settings.reduceMotion")} checked={getReduceMotion()} onChange={(v) => { setReduceMotion(v); refresh(); }} />
+      <Toggle label={t("settings.notificationSound")} checked={getSoundNotifications()} onChange={(v) => { setSoundNotifications(v); refresh(); }} />
     </Section>
   );
 }
 
 export function ProfileExtrasSection({ user }: { user: any }) {
+  const { t, tError } = useI18n();
   const queryClient = useQueryClient();
   const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
   const profile = profileQuery.data as Profile | undefined;
@@ -79,85 +85,86 @@ export function ProfileExtrasSection({ user }: { user: any }) {
     setIsPrivate(Boolean(profile.isPrivate));
   }, [profile?.id]);
   const save = useMutation(trpc.user.updateProfile.mutationOptions({
-    onSuccess: async () => { toast.success("Profile extras saved"); await queryClient.invalidateQueries(); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: async () => { toast.success(t("settings.extrasSaved")); await queryClient.invalidateQueries(); },
+    onError: (e) => toast.error(tError(e)),
   }));
   const preview: Profile | null = profile ? { ...profile, bannerStyle, statusText: statusText || null, profileLinks: links.filter((l) => l.label && l.url), isPrivate, birthday: showBirthday && birthdayDay && birthdayMonth ? { day: Number(birthdayDay), month: Number(birthdayMonth) } : null } : null;
   return (
-    <Section title="Profile extras" description="Banner, status, up to three links, birthday, and private account. The preview updates as you type.">
+    <Section title={t("settings.extrasTitle")} description={t("settings.extrasBody")}>
       <div className="space-y-4">
         <div>
-          <span className="text-sm font-medium">Banner</span>
-          <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Banner style">
-            {Object.entries(BANNER_STYLES).map(([key, cls]) => (
-              <button key={key} type="button" aria-pressed={bannerStyle === key} aria-label={`Banner ${key}`} onClick={() => setBannerStyle(key)} className={`h-11 cursor-pointer rounded-control border ${cls} ${bannerStyle === key ? "border-primary ring-2 ring-ring" : "border-border"}`} />
+          <span className="text-sm font-medium">{t("settings.banner")}</span>
+          <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("settings.bannerStyle")}>
+            {Object.entries(BANNER_STYLES).map(([key, cls], index) => (
+              <button key={key} type="button" aria-pressed={bannerStyle === key} aria-label={t("settings.bannerN", { count: index + 1 })} onClick={() => setBannerStyle(key)} className={`h-11 cursor-pointer rounded-control border ${cls} ${bannerStyle === key ? "border-primary ring-2 ring-ring" : "border-border"}`} />
             ))}
           </div>
         </div>
-        <label className="block text-sm font-medium">Status text
-          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder="Reading, building, away..." className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-        <fieldset><legend className="text-sm font-medium">Profile links (up to 3)</legend>
+        <label className="block text-sm font-medium">{t("settings.statusText")}
+          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+        <fieldset><legend className="text-sm font-medium">{t("settings.profileLinks")}</legend>
           <div className="mt-2 space-y-2">
             {links.map((link, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr]">
-                <input aria-label={`Link ${index + 1} label`} value={link.label} maxLength={30} placeholder="Label" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
-                <input aria-label={`Link ${index + 1} URL`} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
+                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
+                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
               </div>
             ))}
-            {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setLinks([...links, { label: "", url: "" }])}>Add link</Button>}
+            {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setLinks([...links, { label: "", url: "" }])}>{t("settings.addLink")}</Button>}
           </div></fieldset>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-medium">Birthday day<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <label className="text-sm font-medium">Birthday month<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <div className="flex items-end"><Toggle label="Show birthday" checked={showBirthday} onChange={setShowBirthday} /></div>
+          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
-        <Toggle label="Private account (follow requests)" checked={isPrivate} onChange={setIsPrivate} />
+        <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
         <Button type="button" className="min-h-11" disabled={save.isPending} onClick={() => save.mutate({
           bannerStyle, statusText: statusText.trim() || null,
           profileLinks: links.filter((l) => l.label.trim() && l.url.trim()),
           birthdayDay: birthdayDay ? Number(birthdayDay) : null,
           birthdayMonth: birthdayMonth ? Number(birthdayMonth) : null,
           showBirthday, isPrivate,
-        })}>{save.isPending ? "Saving..." : "Save profile extras"}</Button>
-        {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">Live preview</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
+        })}>{save.isPending ? t("common.saving") : t("settings.saveExtras")}</Button>
+        {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t("settings.livePreview")}</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
       </div>
     </Section>
   );
 }
 
 export function SafetySection() {
+  const { t, tError } = useI18n();
   const queryClient = useQueryClient();
   const state = useQuery(trpc.safety.state.queryOptions());
   const [words, setWords] = useState("");
   useEffect(() => { if (state.data) setWords(state.data.mutedWords.join(", ")); }, [state.data?.mutedWords.join(",")]);
   const invalidate = async () => { await queryClient.invalidateQueries(); };
-  const saveWords = useMutation(trpc.safety.setMutedWords.mutationOptions({ onSuccess: async () => { toast.success("Muted words saved"); await invalidate(); }, onError: (e) => toast.error(e.message) }));
-  const respond = useMutation(trpc.safety.respondFollowRequest.mutationOptions({ onSuccess: async (r) => { toast.success(r.accepted ? "Follow request accepted" : "Follow request rejected"); await invalidate(); }, onError: (e) => toast.error(e.message) }));
-  const unmute = useMutation(trpc.safety.toggleMute.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(e.message) }));
-  const unblock = useMutation(trpc.safety.toggleBlock.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(e.message) }));
+  const saveWords = useMutation(trpc.safety.setMutedWords.mutationOptions({ onSuccess: async () => { toast.success(t("settings.mutedWordsSaved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const respond = useMutation(trpc.safety.respondFollowRequest.mutationOptions({ onSuccess: async (r) => { toast.success(r.accepted ? t("settings.followAccepted") : t("settings.followRejected")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const unmute = useMutation(trpc.safety.toggleMute.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }));
+  const unblock = useMutation(trpc.safety.toggleBlock.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }));
   return (
-    <Section title="Safety & privacy" description="Muted and blocked people, muted words, and follow requests. Reports are stored for review; there is no admin panel yet.">
-      {state.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading safety settings...</p> : state.isError ? <p role="alert" className="text-sm text-destructive">Could not load safety settings.</p> : (
+    <Section title={t("settings.safetyTitle")} description={t("settings.safetyBody")}>
+      {state.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingSafety")}</p> : state.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadSafety")}</p> : (
         <div className="space-y-6">
           <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary" aria-hidden="true" /> Follow requests</h3>
-            {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">No pending requests.</p> : (
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary" aria-hidden="true" /> {t("settings.followRequests")}</h3>
+            {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noPendingRequests")}</p> : (
               <ul className="mt-2 divide-y divide-border">{state.data.followRequests.map((person: any) => (
                 <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 text-sm"><span className="font-semibold">{person.name}</span>{person.username && <span className="text-muted-foreground"> @{person.username}</span>}</span>
-                  <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>Accept</Button>
-                  <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>Reject</Button></li>
+                  <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
+                  <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button></li>
               ))}</ul>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); saveWords.mutate({ words: words.split(",").map((w) => w.trim()).filter(Boolean) }); }}>
-            <label className="block text-sm font-medium">Muted words (comma separated)
-              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="spam, spoilers" className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-            <Button type="submit" size="sm" className="mt-2 min-h-11" disabled={saveWords.isPending}>Save muted words</Button>
+            <label className="block text-sm font-medium">{t("settings.mutedWords")}
+              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+            <Button type="submit" size="sm" className="mt-2 min-h-11" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
           </form>
           <div className="grid gap-6 sm:grid-cols-2">
-            <div><h3 className="text-sm font-semibold">Muted people</h3>
-              {!state.data.muted.length ? <p className="mt-2 text-sm text-muted-foreground">Nobody muted.</p> : <ul className="mt-2 space-y-1">{state.data.muted.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unmute.isPending} onClick={() => unmute.mutate({ userId: person.id })}>Unmute</Button></li>)}</ul>}</div>
-            <div><h3 className="text-sm font-semibold">Blocked people</h3>
-              {!state.data.blocked.length ? <p className="mt-2 text-sm text-muted-foreground">Nobody blocked.</p> : <ul className="mt-2 space-y-1">{state.data.blocked.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unblock.isPending} onClick={() => unblock.mutate({ userId: person.id })}>Unblock</Button></li>)}</ul>}</div>
+            <div><h3 className="text-sm font-semibold">{t("settings.mutedPeople")}</h3>
+              {!state.data.muted.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyMuted")}</p> : <ul className="mt-2 space-y-1">{state.data.muted.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unmute.isPending} onClick={() => unmute.mutate({ userId: person.id })}>{t("profile.unmute")}</Button></li>)}</ul>}</div>
+            <div><h3 className="text-sm font-semibold">{t("settings.blockedPeople")}</h3>
+              {!state.data.blocked.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyBlocked")}</p> : <ul className="mt-2 space-y-1">{state.data.blocked.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unblock.isPending} onClick={() => unblock.mutate({ userId: person.id })}>{t("profile.unblock")}</Button></li>)}</ul>}</div>
           </div>
         </div>
       )}
@@ -166,6 +173,7 @@ export function SafetySection() {
 }
 
 export function AccountSection() {
+  const { t, tError, language } = useI18n();
   const [sessions, setSessions] = useState<any[] | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -176,59 +184,59 @@ export function AccountSection() {
     try {
       const result: any = await (authClient as any).listSessions();
       setSessions(result?.data ?? []);
-    } catch { toast.error("Could not load sessions"); } finally { setBusy(false); }
+    } catch { toast.error(t("settings.couldNotLoadSessions")); } finally { setBusy(false); }
   }
   async function revokeOthers() {
     setBusy(true);
     try {
       const result: any = await (authClient as any).revokeOtherSessions();
-      if (result?.error) throw new Error(result.error.message ?? "Failed");
-      toast.success("Other sessions signed out");
+      if (result?.error) throw new Error(result.error.message ?? t("settings.failed"));
+      toast.success(t("settings.otherSessionsOut"));
       await loadSessions();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not sign out other sessions"); } finally { setBusy(false); }
+    } catch (error) { toast.error(tError(error, "settings.couldNotSignOutOthers")); } finally { setBusy(false); }
   }
   async function changePassword(event: React.FormEvent) {
     event.preventDefault(); setBusy(true);
     try {
       const result: any = await (authClient as any).changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
-      if (result?.error) throw new Error(result.error.message ?? "Failed");
-      toast.success("Password changed");
+      if (result?.error) throw new Error(result.error.message ?? t("settings.failed"));
+      toast.success(t("settings.passwordChanged"));
       setCurrentPassword(""); setNewPassword("");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not change password"); } finally { setBusy(false); }
+    } catch (error) { toast.error(tError(error, "settings.couldNotChangePassword")); } finally { setBusy(false); }
   }
   async function downloadExport() {
     const result = await exportQuery.refetch();
-    if (!result.data) { toast.error("Could not export your data"); return; }
+    if (!result.data) { toast.error(t("settings.couldNotExport")); return; }
     const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = "incommon-my-data.json"; a.click();
     URL.revokeObjectURL(url);
-    toast.success("Your data export downloaded");
+    toast.success(t("settings.exportDownloaded"));
   }
   return (
-    <Section title="Account" description="Active sessions, password, and a JSON export of your data.">
+    <Section title={t("settings.accountTitle")} description={t("settings.accountBody")}>
       <div className="space-y-6">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary" aria-hidden="true" /> Active sessions</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void loadSessions()}>Show sessions</Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void revokeOthers()}>Sign out other sessions</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
           </div>
-          {sessions && (sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No sessions returned.</p> : (
+          {sessions && (sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noSessions")}</p> : (
             <ul className="mt-2 divide-y divide-border">{sessions.map((session: any) => (
-              <li key={session.id ?? session.token} className="py-2 text-sm"><span className="font-medium">{session.userAgent || "Unknown device"}</span><span className="block text-muted-foreground">{session.ipAddress || "Unknown IP"} · expires {session.expiresAt ? new Date(session.expiresAt).toLocaleString("en-GB") : "unknown"}</span></li>
+              <li key={session.id ?? session.token} className="py-2 text-sm"><span className="font-medium">{session.userAgent || t("settings.unknownDevice")}</span><span className="block text-muted-foreground">{session.ipAddress || t("settings.unknownIp")} · {t("settings.expires", { date: session.expiresAt ? formatDateTime(session.expiresAt, language) : t("common.unknown") })}</span></li>
             ))}</ul>))}
         </div>
         <form onSubmit={(e) => void changePassword(e)} className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary" aria-hidden="true" /> Change password</h3>
-          <label className="block text-sm font-medium">Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <label className="block text-sm font-medium">New password<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <Button type="submit" size="sm" className="min-h-11" disabled={busy || !currentPassword || newPassword.length < 8}>Change password</Button>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary" aria-hidden="true" /> {t("settings.changePassword")}</h3>
+          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <Button type="submit" size="sm" className="min-h-11" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
         </form>
         <div>
-          <h3 className="text-sm font-semibold">Export my data</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Profile, posts, bookmarks, follows, likes, and notifications as JSON.</p>
-          <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? "Preparing..." : "Download JSON export"}</Button>
+          <h3 className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportBody")}</p>
+          <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
         </div>
       </div>
     </Section>
@@ -236,24 +244,25 @@ export function AccountSection() {
 }
 
 export function AuthorStatsSection() {
+  const { t, language } = useI18n();
   const stats = useQuery(trpc.safety.authorStats.queryOptions());
   const max = Math.max(1, ...(stats.data ?? []).flatMap((d) => [d.posts, d.likes, d.followers]));
   return (
-    <Section title="Your last 14 days" description="Posts you wrote, likes you received, and new followers per day.">
-      {stats.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading stats...</p>
-      : stats.isError ? <p role="alert" className="text-sm text-destructive">Could not load stats.</p>
+    <Section title={t("settings.statsTitle")} description={t("settings.statsBody")}>
+      {stats.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingStats")}</p>
+      : stats.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadStats")}</p>
       : <>
-        <div className="flex h-36 items-end gap-1" role="img" aria-label={`Bar chart of activity for the last 14 days. Totals: ${stats.data.reduce((s, d) => s + d.posts, 0)} posts, ${stats.data.reduce((s, d) => s + d.likes, 0)} likes, ${stats.data.reduce((s, d) => s + d.followers, 0)} new followers.`}>
+        <div className="flex h-36 items-end gap-1" role="img" aria-label={t("settings.statsChartLabel", { posts: t("count.posts", { count: stats.data.reduce((s, d) => s + d.posts, 0) }), likes: t("count.likes", { count: stats.data.reduce((s, d) => s + d.likes, 0) }), followers: t("count.followers", { count: stats.data.reduce((s, d) => s + d.followers, 0) }) })}>
           {stats.data.map((day) => (
-            <div key={day.date} className="flex min-w-0 flex-1 items-end justify-center gap-px" title={`${day.date}: ${day.posts} posts, ${day.likes} likes, ${day.followers} followers`}>
+            <div key={day.date} className="flex min-w-0 flex-1 items-end justify-center gap-px" title={t("settings.statsDayLabel", { date: formatDate(day.date, language), posts: t("count.posts", { count: day.posts }), likes: t("count.likes", { count: day.likes }), followers: t("count.followers", { count: day.followers }) })}>
               <span className="w-1/3 bg-primary" style={{ height: `${Math.max(3, (day.posts / max) * 100)}%` }} />
               <span className="w-1/3 bg-[#9A3B1E]" style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }} />
               <span className="w-1/3 bg-muted-foreground" style={{ height: `${Math.max(3, (day.followers / max) * 100)}%` }} />
             </div>
           ))}
         </div>
-        <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><span className="mr-1 inline-block size-2.5 bg-primary" />Posts</span><span><span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />Likes</span><span><span className="mr-1 inline-block size-2.5 bg-muted-foreground" />New followers</span></p>
-        <ul className="sr-only">{stats.data.map((day) => <li key={day.date}>{day.date}: {day.posts} posts, {day.likes} likes, {day.followers} followers</li>)}</ul>
+        <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><span className="mr-1 inline-block size-2.5 bg-primary" />{t("profile.tabsPosts")}</span><span><span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />{t("profile.tabsLikes")}</span><span><span className="mr-1 inline-block size-2.5 bg-muted-foreground" />{t("settings.statsNewFollowers")}</span></p>
+        <ul className="sr-only">{stats.data.map((day) => <li key={day.date}>{t("settings.statsDayLabel", { date: formatDate(day.date, language), posts: t("count.posts", { count: day.posts }), likes: t("count.likes", { count: day.likes }), followers: t("count.followers", { count: day.followers }) })}</li>)}</ul>
       </>}
     </Section>
   );

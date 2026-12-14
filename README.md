@@ -22,6 +22,14 @@ LinkedIn, and email from the Share dialog, or embed them on any website
 pages live on the server at `/s/posts/:id` and `/s/users/:username`.
 Details, examples, and the privacy model: `docs/embeds.md`.
 
+## Languages
+
+The whole product — web app, share/embed pages, feeds and the offline
+page — is localized in Polish, English, German, Spanish, French and
+Ukrainian, following the browser language by default with a selector in
+Settings. Architecture, negotiation rules and the hardcoded-text audit:
+`docs/i18n.md` (`node scripts/check-i18n.mjs`).
+
 Design system: `docs/design-system.md`. Latest big change:
 `docs/mega-update-2026-12-13.md` (includes the database migration notes —
 apply it before deploying that code).

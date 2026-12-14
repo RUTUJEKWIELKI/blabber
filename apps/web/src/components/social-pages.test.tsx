@@ -50,6 +50,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  window.localStorage.setItem("incommon:language", "en");
   authMocks.useSession.mockReturnValue({ data: null, isPending: false });
   authMocks.getSession.mockResolvedValue({ data: null });
   authMocks.signOut.mockReset();
@@ -174,7 +175,7 @@ describe("protected social pages", () => {
     );
     expect(screen.getByText("Warsaw, Poland")).toBeInTheDocument();
     expect(screen.getByText("Female")).toBeInTheDocument();
-    expect(screen.getByText("17 May 1990")).toBeInTheDocument();
+    expect(screen.getByText("May 17, 1990")).toBeInTheDocument();
   });
 
   it("punctuation-only names use a readable initials fallback", async () => {

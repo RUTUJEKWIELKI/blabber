@@ -34,6 +34,7 @@ function renderLanding() {
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("incommon:language", "pl");
   document.documentElement.className = "";
   authMocks.useSession.mockReturnValue({ data: null, isPending: false });
   authMocks.getSession.mockResolvedValue({ data: null });
@@ -132,7 +133,7 @@ describe("public landing page", () => {
 
     const footer = within(await screen.findByRole("contentinfo"));
     expect(footer.getByText("Mikroblog do krótkich wpisów i rozmów.")).toBeInTheDocument();
-    expect(footer.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/home");
+    expect(footer.getByRole("link", { name: "Główna" })).toHaveAttribute("href", "/home");
     expect(footer.getByRole("link", { name: "Utwórz konto" })).toHaveAttribute("href", "/register");
   });
 
@@ -142,7 +143,7 @@ describe("public landing page", () => {
     const heading = await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." });
     expect(heading.querySelector("span")).toHaveClass("text-primary");
     expect(screen.getByText(/spokojny mikroblog/)).toBeInTheDocument();
-    const preview = screen.getByLabelText("Podgląd aplikacji Incommon");
+    const preview = screen.getByLabelText("Podgląd aplikacji incommon");
     expect(within(preview).getByText("Przykładowa rozmowa")).toBeInTheDocument();
     expect(within(preview).getByText(/tylko u Ciebie/)).toBeInTheDocument();
     expect(within(await screen.findByRole("main")).getByRole("link", { name: "Zobacz, jak działa" })).toHaveAttribute("href", "#jak-to-dziala");
@@ -150,7 +151,7 @@ describe("public landing page", () => {
 
   it("lets visitors like and reply in the local demo", async () => {
     const { user } = renderLanding();
-    const demo = within(await screen.findByLabelText("Podgląd aplikacji Incommon"));
+    const demo = within(await screen.findByLabelText("Podgląd aplikacji incommon"));
     const like = demo.getByRole("button", { name: "Polub wpis" });
     await user.click(like);
     expect(like).toHaveAttribute("aria-pressed", "true");
@@ -248,14 +249,14 @@ describe("public landing page", () => {
     const head = landingHead();
     expect(head.meta).toEqual(
       expect.arrayContaining([
-        { title: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
+        { title: "incommon — Krótkie wpisy. Prawdziwe rozmowy." },
         { name: "description", content: description },
-        { property: "og:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
+        { property: "og:title", content: "incommon — Krótkie wpisy. Prawdziwe rozmowy." },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "incommon" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "Incommon | Krótkie wpisy. Prawdziwe rozmowy." },
+        { name: "twitter:title", content: "incommon — Krótkie wpisy. Prawdziwe rozmowy." },
         { name: "twitter:description", content: description },
       ]),
     );
@@ -313,12 +314,12 @@ describe("public landing page", () => {
     const { user } = renderLanding();
 
     await waitFor(() => expect(document.documentElement).toHaveClass("light"));
-    await user.click(screen.getByRole("button", { name: "Toggle theme" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Dark" }));
+    await user.click(screen.getByRole("button", { name: "Przełącz motyw" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Ciemny" }));
     await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
 
-    await user.click(screen.getByRole("button", { name: "Toggle theme" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Light" }));
+    await user.click(screen.getByRole("button", { name: "Przełącz motyw" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Jasny" }));
     await waitFor(() => expect(document.documentElement).toHaveClass("light"));
   });
 });

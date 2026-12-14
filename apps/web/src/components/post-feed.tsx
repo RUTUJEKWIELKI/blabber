@@ -4,13 +4,15 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 import { PostCard } from "./post-card";
 
 function FeedSkeleton() {
+  const { t } = useI18n();
   return (
-    <div className="divide-y divide-border" role="status" aria-label="Loading posts">
+    <div className="divide-y divide-border" role="status" aria-label={t("feed.loadingPostsLabel")}>
       {[0, 1, 2].map((index) => (
         <div key={index} className="flex gap-3 px-4 py-4 sm:px-5">
           <Skeleton className="size-11 shrink-0 rounded-avatar" />
@@ -21,7 +23,7 @@ function FeedSkeleton() {
           </div>
         </div>
       ))}
-      <span className="sr-only">Loading posts...</span>
+      <span className="sr-only">{t("feed.loadingPosts")}</span>
     </div>
   );
 }
@@ -42,8 +44,8 @@ export function PostFeed({
   repostedById,
   scheduledOnly = false,
   showNewBanner = false,
-  emptyTitle = "No posts yet",
-  emptyDescription = "When someone posts, their words will show up here.",
+  emptyTitle,
+  emptyDescription,
   emptyAction,
   className,
 }: {
@@ -67,6 +69,7 @@ export function PostFeed({
   emptyAction?: ReactNode;
   className?: string;
 }) {
+  const { t } = useI18n();
   const feedQuery = useInfiniteQuery(
     trpc.post.list.infiniteQueryOptions(
       {
@@ -128,7 +131,7 @@ export function PostFeed({
       <div className={className}>
         <div className="px-4 py-8 text-center sm:px-5">
           <p className="rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-            We could not load posts. Check your connection and try again.
+            {t("feed.loadError")}
           </p>
           <Button
             type="button"
@@ -137,7 +140,7 @@ export function PostFeed({
             onClick={() => void feedQuery.refetch()}
             disabled={feedQuery.isRefetching}
           >
-            {feedQuery.isRefetching ? "Trying again..." : "Try again"}
+            {feedQuery.isRefetching ? t("feed.tryingAgain") : t("common.tryAgain")}
           </Button>
         </div>
       </div>
@@ -153,9 +156,9 @@ export function PostFeed({
           <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
             <MessageSquare className="size-6" aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-base font-semibold text-foreground">{emptyTitle}</h2>
+          <h2 className="mt-4 text-base font-semibold text-foreground">{emptyTitle ?? t("feed.noPostsYet")}</h2>
           <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-            {emptyDescription}
+            {emptyDescription ?? t("feed.noPostsBody")}
           </p>
           {emptyAction && <div className="mt-4">{emptyAction}</div>}
         </div>
@@ -168,7 +171,7 @@ export function PostFeed({
       {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
         <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
           className="flex min-h-11 w-full cursor-pointer items-center justify-center border-b border-border bg-accent px-4 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
-          {newQuery.data!.count} new {newQuery.data!.count === 1 ? "post" : "posts"} — show
+          {t("count.newPosts", { count: newQuery.data!.count })}
         </button>
       )}
       <div className="divide-y divide-border">
@@ -186,7 +189,7 @@ export function PostFeed({
             disabled={feedQuery.isFetchingNextPage}
             onClick={() => void feedQuery.fetchNextPage()}
           >
-            {feedQuery.isFetchingNextPage ? "Loading more..." : "Load more posts"}
+            {feedQuery.isFetchingNextPage ? t("feed.loadingMore") : t("feed.loadMore")}
           </Button>
         </div>
       )}

@@ -6,6 +6,7 @@ import Fastify from "fastify";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
+import { negotiateLanguage, translateServer } from "./i18n";
 import { registerPlatformRoutes } from "./platform";
 import { auth, db } from "./services";
 
@@ -45,7 +46,10 @@ fastify.route({
     } catch (error) {
       fastify.log.error({ err: error }, "Authentication Error:");
       reply.status(500).send({
-        error: "Internal authentication error",
+        error: translateServer(
+          negotiateLanguage({ acceptLanguage: request.headers["accept-language"] }),
+          "errorAuthInternal",
+        ),
         code: "AUTH_FAILURE",
       });
     }

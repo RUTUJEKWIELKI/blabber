@@ -7,6 +7,7 @@ import { FollowButton } from "@/components/follow-button";
 import { PostCard } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import { UserAvatar } from "@/components/user-avatar";
+import { useI18n } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
 import { trpc } from "@/utils/trpc";
 
@@ -24,6 +25,7 @@ export function ProfileTabs({
   currentUserId: string;
   isSelf: boolean;
 }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<ProfileTab>("posts");
   const [peopleList, setPeopleList] = useState<PeopleList | null>(null);
   const [peopleOffset, setPeopleOffset] = useState(0);
@@ -44,11 +46,11 @@ export function ProfileTabs({
   const peopleQuery = peopleList === "followers" ? followersQuery : followingQuery;
 
   const tabs: Array<{ id: ProfileTab; label: string }> = [
-    { id: "posts", label: "Posts" },
-    { id: "replies", label: "Replies" },
-    { id: "likes", label: "Likes" },
-    { id: "reposts", label: "Reposts" },
-    ...(isSelf ? [{ id: "bookmarks" as const, label: "Bookmarks" }] : []),
+    { id: "posts", label: t("profile.tabsPosts") },
+    { id: "replies", label: t("profile.tabsReplies") },
+    { id: "likes", label: t("profile.tabsLikes") },
+    { id: "reposts", label: t("profile.tabsReposts") },
+    ...(isSelf ? [{ id: "bookmarks" as const, label: t("profile.tabsBookmarks") }] : []),
   ];
 
   return (
@@ -59,7 +61,7 @@ export function ProfileTabs({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label="Profile content">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label={t("profile.contentLabel")}>
         {tabs.map(({ id, label }) => (
           <button
             key={id}
@@ -90,30 +92,30 @@ export function ProfileTabs({
               }}
               className="min-h-11 cursor-pointer rounded-control px-3 text-sm font-medium text-muted-foreground capitalize transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {list}
+              {list === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
             </button>
           ))}
         </div>
       </div>
 
       {peopleList && (
-        <section aria-label={peopleList === "followers" ? "Followers" : "Following"} className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
+        <section aria-label={peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
           <h3 className="border-b border-border px-4 py-3 font-display text-base font-semibold capitalize sm:px-5">
-            {peopleList}
+            {peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
           </h3>
           {peopleQuery.isPending ? (
             <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
-              Loading people...
+              {t("extras.loadingPeople")}
             </p>
           ) : peopleQuery.isError ? (
             <p className="px-4 py-6 text-sm text-destructive" role="alert">
-              Could not load this list. Try again in a moment.
+              {t("profile.couldNotLoadList")}
             </p>
           ) : peopleQuery.data.items.length === 0 ? (
             <p className="px-4 py-6 text-sm text-muted-foreground">
               {peopleList === "followers"
-                ? `No followers yet.`
-                : `${isSelf ? "You are" : `${profileName} is`} not following anyone yet.`}
+                ? t("profile.noFollowers")
+                : t("profile.notFollowingAnyone", { name: isSelf ? t("profile.youAre") : t("profile.is", { name: profileName }) })}
             </p>
           ) : (
             <>
@@ -150,14 +152,14 @@ export function ProfileTabs({
                     className="min-h-11"
                     onClick={() => setPeopleOffset(peopleQuery.data.nextOffset ?? 0)}
                   >
-                    Show more people
+                    {t("profile.showMorePeople")}
                   </Button>
                 </div>
               )}
               {peopleOffset > 0 && (
                 <div className="border-t border-border px-4 py-3 text-center">
                   <Button type="button" variant="ghost" className="min-h-11" onClick={() => setPeopleOffset(0)}>
-                    Back to the start of the list
+                    {t("profile.backToStart")}
                   </Button>
                 </div>
               )}
@@ -177,16 +179,16 @@ export function ProfileTabs({
             key="posts"
             currentUserId={currentUserId}
             authorId={profileId}
-            emptyTitle={isSelf ? "You have not posted yet" : "No posts yet"}
+            emptyTitle={isSelf ? t("profile.youNotPosted") : t("profile.noPostsYet")}
             emptyDescription={
               isSelf
-                ? "Share your first short post from the Home page."
-                : `${profileName} has not posted anything yet.`
+                ? t("profile.firstPostHint")
+                : t("profile.hasNotPosted", { name: profileName })
             }
             emptyAction={
               isSelf ? (
                 <Button render={<Link to="/home" />} className="min-h-11">
-                  Write a post
+                  {t("composer.writePost")}
                 </Button>
               ) : undefined
             }
@@ -197,8 +199,8 @@ export function ProfileTabs({
             key="replies"
             currentUserId={currentUserId}
             repliesByAuthorId={profileId}
-            emptyTitle="No replies yet"
-            emptyDescription={isSelf ? "Replies you write will show up here." : `${profileName} has not replied to anyone yet.`}
+            emptyTitle={t("profile.noRepliesYet")}
+            emptyDescription={isSelf ? t("profile.repliesHint") : t("profile.hasNotReplied", { name: profileName })}
           />
         )}
         {tab === "likes" && (
@@ -206,20 +208,20 @@ export function ProfileTabs({
             key="likes"
             currentUserId={currentUserId}
             likedById={profileId}
-            emptyTitle="No liked posts yet"
-            emptyDescription={isSelf ? "Posts you like will show up here." : `${profileName} has not liked any posts yet.`}
+            emptyTitle={t("profile.noLikedYet")}
+            emptyDescription={isSelf ? t("profile.likedHint") : t("profile.hasNotLiked", { name: profileName })}
           />
         )}
         {tab === "reposts" && (
-          <PostFeed key="reposts" currentUserId={currentUserId} repostedById={profileId} emptyTitle="No reposts yet" emptyDescription={isSelf ? "Posts you repost will show up here." : `${profileName} has not reposted anything yet.`} />
+          <PostFeed key="reposts" currentUserId={currentUserId} repostedById={profileId} emptyTitle={t("profile.noRepostsYet")} emptyDescription={isSelf ? t("profile.repostsHint") : t("profile.hasNotReposted", { name: profileName })} />
         )}
         {tab === "bookmarks" && isSelf && (
           <PostFeed
             key="bookmarks"
             currentUserId={currentUserId}
             bookmarkedOnly
-            emptyTitle="No bookmarks yet"
-            emptyDescription="Save a post with the bookmark button and it will wait for you here."
+            emptyTitle={t("profile.noBookmarksYet")}
+            emptyDescription={t("profile.bookmarksHint")}
           />
         )}
       </div>

@@ -10,25 +10,28 @@ import { toast } from "sonner";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/notifications")({
   component: NotificationsPage,
-  head: () => ({ meta: [{ title: "Notifications | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.notifications") }] }),
 });
 
 const TYPE_META = {
-  LIKE: { icon: Heart, verb: "liked your post" },
-  REPLY: { icon: MessageCircle, verb: "replied to your post" },
-  FOLLOW: { icon: UserPlus, verb: "started following you" },
-  MENTION: { icon: AtSign, verb: "mentioned you" },
-  QUOTE: { icon: Quote, verb: "quoted your post" },
-  REPOST: { icon: Repeat2, verb: "reposted your post" },
-  FOLLOW_REQUEST: { icon: UserPlus, verb: "requested to follow you" },
-  FOLLOW_ACCEPTED: { icon: UserCheck, verb: "accepted your follow request" },
+  LIKE: { icon: Heart, verb: "notifications.likedPost" },
+  REPLY: { icon: MessageCircle, verb: "notifications.repliedPost" },
+  FOLLOW: { icon: UserPlus, verb: "notifications.startedFollowing" },
+  MENTION: { icon: AtSign, verb: "notifications.mentionedYou" },
+  QUOTE: { icon: Quote, verb: "notifications.quotedPost" },
+  REPOST: { icon: Repeat2, verb: "notifications.repostedPost" },
+  FOLLOW_REQUEST: { icon: UserPlus, verb: "notifications.requestedFollow" },
+  FOLLOW_ACCEPTED: { icon: UserCheck, verb: "notifications.acceptedFollow" },
 } as const;
 
 function NotificationsPage() {
+  const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const notificationsQuery = useInfiniteQuery(
@@ -44,16 +47,16 @@ function NotificationsPage() {
   const markRead = useMutation(
     trpc.notification.markRead.mutationOptions({
       onSuccess: invalidate,
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(tError(error)),
     }),
   );
   const markAllRead = useMutation(
     trpc.notification.markAllRead.mutationOptions({
       onSuccess: async (result) => {
-        toast.success(result.updated ? "All notifications marked as read" : "Nothing unread");
+        toast.success(result.updated ? t("notifications.allMarkedRead") : t("notifications.nothingUnread"));
         await invalidate();
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(tError(error)),
     }),
   );
 
@@ -83,10 +86,10 @@ function NotificationsPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              Notifications
+              {t("notifications.title")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Likes, replies, follows, and mentions.
+              {t("notifications.subtitle")}
             </p>
           </div>
           <Button
@@ -96,18 +99,18 @@ function NotificationsPage() {
             disabled={!hasUnread || markAllRead.isPending}
             onClick={() => markAllRead.mutate()}
           >
-            {markAllRead.isPending ? "Marking..." : "Mark all as read"}
+            {markAllRead.isPending ? t("notifications.marking") : t("notifications.markAllRead")}
           </Button>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label="Filter notifications">
-          {[["all","All"],["LIKE","Likes"],["REPLY","Replies"],["FOLLOW","Follows"],["MENTION","Mentions"],["QUOTE","Quotes"],["REPOST","Reposts"],["FOLLOW_REQUEST","Requests"]].map(([value,label]) => (
+        <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
+          {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
             <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
         <div className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
           {notificationsQuery.isPending ? (
-            <div className="space-y-3 p-4 sm:p-5" role="status" aria-label="Loading notifications">
+            <div className="space-y-3 p-4 sm:p-5" role="status" aria-label={t("notifications.loading")}>
               <Skeleton className="h-11 w-64" />
               <Skeleton className="h-11 w-52" />
               <Skeleton className="h-11 w-72" />
@@ -115,7 +118,7 @@ function NotificationsPage() {
           ) : notificationsQuery.isError ? (
             <div className="px-4 py-8 text-center sm:px-5">
               <p className="text-sm text-destructive" role="alert">
-                We could not load notifications. Check your connection and try again.
+                {t("notifications.loadError")}
               </p>
               <Button
                 type="button"
@@ -123,7 +126,7 @@ function NotificationsPage() {
                 className="mt-4 min-h-11"
                 onClick={() => void notificationsQuery.refetch()}
               >
-                Try again
+                {t("common.tryAgain")}
               </Button>
             </div>
           ) : displayItems.length === 0 ? (
@@ -131,9 +134,9 @@ function NotificationsPage() {
               <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
                 <Bell className="size-6" aria-hidden="true" />
               </span>
-              <h2 className="mt-4 text-base font-semibold text-foreground">Nothing here yet</h2>
+              <h2 className="mt-4 text-base font-semibold text-foreground">{t("notifications.emptyTitle")}</h2>
               <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                When someone likes, replies, follows, or mentions you, it will show up here.
+                {t("notifications.emptyBody")}
               </p>
             </div>
           ) : (
@@ -152,7 +155,7 @@ function NotificationsPage() {
                         to="/users/$userId"
                         params={{ userId: item.actor.id }}
                         className="mt-0.5 h-fit rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        aria-label={`View ${item.actor.name}'s profile`}
+                        aria-label={t("common.viewProfile", { name: item.actor.name })}
                       >
                         <UserAvatar name={item.actor.name} image={item.actor.image} />
                       </Link>
@@ -166,12 +169,12 @@ function NotificationsPage() {
                           >
                             {item.actor.name}
                           </Link>{" "}
-                          {item.type === "LIKE" && (item.groupCount ?? 1) > 1 ? `and ${(item.groupCount ?? 1) - 1} others liked your post` : meta.verb}
+                          {item.type === "LIKE" && (item.groupCount ?? 1) > 1 ? t("count.othersLiked", { count: (item.groupCount ?? 1) - 1 }) : t(meta.verb as MessageKey)}
                           <span className="text-muted-foreground">
                             {" "}
-                            &middot; {formatRelativeTime(item.createdAt)}
+                            &middot; {formatRelativeTime(item.createdAt, language)}
                           </span>
-                          {unread && <span className="sr-only"> (unread)</span>}
+                          {unread && <span className="sr-only"> {t("notifications.unread")}</span>}
                         </p>
                         {item.post && (
                           <p className="mt-0.5 line-clamp-2 text-sm leading-6 break-words text-muted-foreground">
@@ -186,7 +189,7 @@ function NotificationsPage() {
                               if (unread) markRead.mutate({ id: item.id });
                             }}
                           >
-                            {item.post ? "Open post" : "View profile"}
+                            {item.post ? t("common.openPost") : t("notifications.viewProfile")}
                           </Link>
                           {unread && (
                             <Button
@@ -197,7 +200,7 @@ function NotificationsPage() {
                               disabled={markRead.isPending}
                               onClick={() => markRead.mutate({ id: item.id })}
                             >
-                              Mark as read
+                              {t("notifications.markAsRead")}
                             </Button>
                           )}
                         </div>
@@ -220,7 +223,7 @@ function NotificationsPage() {
                 disabled={notificationsQuery.isFetchingNextPage}
                 onClick={() => void notificationsQuery.fetchNextPage()}
               >
-                {notificationsQuery.isFetchingNextPage ? "Loading more..." : "Load more notifications"}
+                {notificationsQuery.isFetchingNextPage ? t("feed.loadingMore") : t("notifications.loadMore")}
               </Button>
             </div>
           )}

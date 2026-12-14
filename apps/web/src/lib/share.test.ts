@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   iframeEmbedCode,
@@ -12,10 +12,14 @@ import {
 const ORIGIN = "https://api.example.com";
 
 describe("share helpers", () => {
-  it("builds share URLs on the server origin", () => {
-    expect(postShareUrl("abc 123", ORIGIN)).toBe("https://api.example.com/s/posts/abc%20123");
-    expect(profileShareUrl("@ola", ORIGIN)).toBe("https://api.example.com/s/users/ola");
-    expect(postEmbedUrl("p1", "dark", ORIGIN)).toBe("https://api.example.com/embed/posts/p1?theme=dark");
+  beforeEach(() => {
+    window.localStorage.setItem("incommon:language", "en");
+  });
+
+  it("builds share URLs on the server origin, carrying the UI language", () => {
+    expect(postShareUrl("abc 123", ORIGIN)).toBe("https://api.example.com/s/posts/abc%20123?lang=en");
+    expect(profileShareUrl("@ola", ORIGIN)).toBe("https://api.example.com/s/users/ola?lang=en");
+    expect(postEmbedUrl("p1", "dark", ORIGIN)).toBe("https://api.example.com/embed/posts/p1?theme=dark&lang=en");
   });
 
   it("builds encoded share intents for Facebook, X, Telegram, WhatsApp, LinkedIn and email", () => {

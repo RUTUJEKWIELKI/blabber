@@ -82,6 +82,7 @@ const expectedOptionalSignUpPayload = {
 };
 
 beforeEach(() => {
+  window.localStorage.setItem("incommon:language", "en");
   authMocks.useSession.mockReturnValue({ data: null, isPending: false });
   authMocks.getSession.mockResolvedValue({
     data: {
@@ -258,7 +259,7 @@ describe("auth routes", () => {
     authMocks.signInEmail.mockImplementation((_credentials, callbacks) =>
       new Promise<void>((resolve) => {
         rejectSignIn = () => {
-          callbacks.onError({ error: { message: "Try again", statusText: "Unauthorized" } });
+          callbacks.onError({ error: { message: "Invalid email or password", statusText: "Unauthorized" } });
           resolve();
         };
       }),
@@ -273,7 +274,7 @@ describe("auth routes", () => {
     expect(pendingButton).toBeDisabled();
 
     rejectSignIn();
-    expect(await screen.findByText("Try again")).toBeInTheDocument();
+    expect(await screen.findByText("Email or password is incorrect")).toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByRole("button", { name: "Sign In" })).toBeEnabled();
   });
 

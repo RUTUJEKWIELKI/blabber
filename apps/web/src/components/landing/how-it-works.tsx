@@ -1,40 +1,42 @@
+import { useI18n, type MessageKey } from "@/lib/i18n";
+
 import { Reveal } from "./reveal";
 
 const STEPS = [
   {
     number: "01",
-    title: "Załóż konto",
-    description:
-      "Wypełnij formularz rejestracji: imię, e-mail i hasło wystarczą, a szczegóły profilu dodasz od razu lub później.",
+    title: "landing.step1Title",
+    description: "landing.step1Body",
     className: "",
   },
   {
     number: "02",
-    title: "Uzupełnij profil",
-    description: "Nazwa użytkownika, bio i lokalizacja pokazują się na Twoim profilu.",
+    title: "landing.step2Title",
+    description: "landing.step2Body",
     className: "",
   },
   {
     number: "03",
-    title: "Napisz pierwszy wpis",
-    description: "Opublikuj krótki wpis na Home. Inni mogą odpowiedzieć, polajkować go i zapisać w zakładkach.",
+    title: "landing.step3Title",
+    description: "landing.step3Body",
     className: "md:max-w-xs",
   },
 ] as const;
 
 export function HowItWorks() {
+  const { t } = useI18n();
   return (
     <section id="jak-to-dziala" aria-labelledby="jak-dziala-title" className="py-14 sm:py-20">
       <Reveal>
         <h2 id="jak-dziala-title" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          Jak to działa
+          {t("landing.howItWorks")}
         </h2>
         <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
           {STEPS.map((step) => (
             <li key={step.number} className={`border-t-2 border-border pt-4 ${step.className}`}>
               <p className="text-4xl font-semibold text-foreground">{step.number}</p>
-              <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
-              <p className="mt-2 text-base leading-7 text-muted-foreground">{step.description}</p>
+              <h3 className="mt-3 text-lg font-semibold">{t(step.title as MessageKey)}</h3>
+              <p className="mt-2 text-base leading-7 text-muted-foreground">{t(step.description as MessageKey)}</p>
             </li>
           ))}
         </ol>

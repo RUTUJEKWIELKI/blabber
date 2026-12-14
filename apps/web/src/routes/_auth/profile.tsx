@@ -7,14 +7,17 @@ import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader, type Profile } from "@/components/profile-header";
 import SocialAppShell from "@/components/social-app-shell";
 import { authClient } from "@/lib/auth-client";
+import { translate, useI18n } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/profile")({
   component: ProfilePage,
-  head: () => ({ meta: [{ title: "Profile | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.profile") }] }),
 });
 
 function ProfilePage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
@@ -75,9 +78,9 @@ function ProfilePage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Profile</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("profilePage.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          This is how other people see you on incommon.
+          {t("profilePage.subtitle")}
         </p>
 
         <div className="mt-6">
@@ -86,7 +89,7 @@ function ProfilePage() {
             showPrivateDetails
             action={
               <Button render={<Link to="/settings" />} variant="outline" className="min-h-11">
-                Edit profile
+                {t("profilePage.editProfile")}
               </Button>
             }
           />
@@ -95,14 +98,14 @@ function ProfilePage() {
               className="mt-3 rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
               role="alert"
             >
-              We could not refresh your profile counts.
+              {t("profilePage.countsError")}
               <Button
                 type="button"
                 variant="outline"
                 className="ml-3 min-h-11"
                 onClick={() => void profileQuery.refetch()}
               >
-                Try again
+                {t("common.tryAgain")}
               </Button>
             </div>
           )}
@@ -116,7 +119,7 @@ function ProfilePage() {
               className="mb-4 rounded-control border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
               role="alert"
             >
-              Could not sign out. Please try again.
+              {t("profilePage.signOutError")}
             </p>
           )}
           <Button
@@ -126,7 +129,7 @@ function ProfilePage() {
             disabled={isSigningOut}
             onClick={signOut}
           >
-            {isSigningOut ? "Signing out..." : "Sign out"}
+            {isSigningOut ? t("profilePage.signingOut") : t("profilePage.signOut")}
           </Button>
         </div>
       </section>

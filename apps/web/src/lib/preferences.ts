@@ -2,7 +2,34 @@ export type FeedDensity = "comfortable" | "compact";
 export type ContrastPreference = "normal" | "high";
 export type TextSizePreference = "s" | "m" | "l";
 export type AccentPreference = "green" | "clay" | "ink";
-export type LanguagePreference = "en" | "pl";
+export const SUPPORTED_LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"] as const;
+export type LanguagePreference = (typeof SUPPORTED_LANGUAGES)[number];
+
+/** Native names, shown in the language selector regardless of UI language. */
+export const LANGUAGE_NAMES: Record<LanguagePreference, string> = {
+  pl: "Polski",
+  en: "English",
+  de: "Deutsch",
+  es: "Español",
+  fr: "Français",
+  uk: "Українська",
+};
+
+export function isSupportedLanguage(value: string): value is LanguagePreference {
+  return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
+}
+
+/**
+ * Pick the first supported language from BCP-47 tags (prefix match, so
+ * "de-AT" -> "de"). Falls back to English.
+ */
+export function detectLanguage(candidates: readonly string[] | undefined | null): LanguagePreference {
+  for (const candidate of candidates ?? []) {
+    const prefix = candidate.toLowerCase().split("-")[0] ?? "";
+    if (isSupportedLanguage(prefix)) return prefix;
+  }
+  return "en";
+}
 export type TimeFormatPreference = "relative" | "absolute";
 
 /** Fired on `window` after any preference changes; detail is `{ key }`. */
@@ -63,10 +90,15 @@ export function parseAccent(value: string | null): AccentPreference {
   return value === "clay" || value === "ink" ? value : "green";
 }
 
-export function parseLanguage(value: string | null): LanguagePreference {
-  if (value === "pl" || value === "en") return value;
+export function parseLanguage(
+  value: string | null,
+  candidates?: readonly string[] | null,
+): LanguagePreference {
+  if (value && isSupportedLanguage(value)) return value;
+  if (candidates) return detectLanguage(candidates);
   try {
-    return window.navigator.language.toLowerCase().startsWith("pl") ? "pl" : "en";
+    const nav = window.navigator;
+    return detectLanguage(nav.languages?.length ? nav.languages : [nav.language]);
   } catch {
     return "en";
   }

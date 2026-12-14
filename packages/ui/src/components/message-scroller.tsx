@@ -87,9 +87,13 @@ function MessageScrollerButton({
   render,
   variant = "secondary",
   size = "icon-sm",
+  label,
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  Pick<React.ComponentProps<typeof Button>, "variant" | "size"> & {
+    /** Accessible name, supplied by the caller in the UI language. */
+    label?: string;
+  }) {
   return (
     <MessageScrollerPrimitive.Button
       data-slot="message-scroller-button"
@@ -107,9 +111,7 @@ function MessageScrollerButton({
       {children ?? (
         <>
           <ArrowDownIcon />
-          <span className="sr-only">
-            {direction === "end" ? "Scroll to end" : "Scroll to start"}
-          </span>
+          {label ? <span className="sr-only">{label}</span> : null}
         </>
       )}
     </MessageScrollerPrimitive.Button>

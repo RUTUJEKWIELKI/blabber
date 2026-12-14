@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { postCardSvg } from "@/lib/features";
-import { formatRelativeTime } from "@/lib/format";
+import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import type { FeedPost } from "./post-card";
 
@@ -35,6 +36,7 @@ export function useFocusTrap(open: boolean, onClose: () => void) {
 }
 
 export function SimpleDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useI18n();
   const ref = useFocusTrap(open, onClose);
   if (!open) return null;
   return (
@@ -42,7 +44,7 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85svh] w-full max-w-lg overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="font-display text-xl font-semibold">{title}</h2>
-          <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11" aria-label="Close dialog" onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
         </div>
         <div className="mt-4">{children}</div>
       </div>
@@ -51,9 +53,10 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
 }
 
 export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]> }) {
+  const { language } = useI18n();
   return (
     <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-3 block rounded-panel border border-border bg-background p-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      <p className="text-sm"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-muted-foreground"> @{post.author.username}</span>}<span className="text-muted-foreground"> · {formatRelativeTime(post.createdAt)}</span></p>
+      <p className="text-sm"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-muted-foreground"> @{post.author.username}</span>}<span className="text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
       <p className="mt-1 text-sm leading-6 whitespace-pre-wrap break-words"><RichText content={post.content} /></p>
       {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 max-h-64 w-full rounded-control object-cover" loading="lazy" />}
     </Link>
@@ -61,23 +64,24 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
 }
 
 export function PollView({ post }: { post: FeedPost }) {
+  const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const vote = useMutation(trpc.post.votePoll.mutationOptions({
-    onSuccess: async () => { toast.success("Vote saved"); await queryClient.invalidateQueries(); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: async () => { toast.success(t("extras.voteSaved")); await queryClient.invalidateQueries(); },
+    onError: (e) => toast.error(tError(e)),
   }));
   if (!post.poll) return null;
   const ended = post.poll.endsAt ? new Date(post.poll.endsAt) < new Date() : false;
   return (
-    <div className="mt-3 rounded-panel border border-border bg-background p-3" aria-label="Poll">
-      <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><BarChart3 className="size-4" aria-hidden="true" /> Poll · {post.poll.totalVotes} votes · {ended ? "ended" : `ends ${post.poll.endsAt ? formatRelativeTime(post.poll.endsAt) : ""}`}</p>
+    <div className="mt-3 rounded-panel border border-border bg-background p-3" aria-label={t("composer.poll")}>
+      <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><BarChart3 className="size-4" aria-hidden="true" /> {ended ? t("extras.pollVotesEnded", { votes: t("count.votes", { count: post.poll.totalVotes }) }) : t("extras.pollVotesEnds", { votes: t("count.votes", { count: post.poll.totalVotes }), date: post.poll.endsAt ? formatRelativeTime(post.poll.endsAt, language) : "" })}</p>
       <div className="mt-2 space-y-2">
         {post.poll.options.map((option) => (
           <button key={option.id} type="button" disabled={ended || vote.isPending} aria-pressed={post.poll?.myOptionId === option.id}
             onClick={() => vote.mutate({ postId: post.id, optionId: option.id })}
             className="relative min-h-11 w-full cursor-pointer overflow-hidden rounded-control border border-control-border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default">
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${option.percent}%` }} />
-            <span className="relative flex justify-between gap-3"><span className={post.poll?.myOptionId === option.id ? "font-semibold" : ""}>{option.label}</span><span className="tabular-nums text-muted-foreground">{option.percent}%</span></span>
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${formatNumber(option.percent)}%` }} />
+            <span className="relative flex justify-between gap-3"><span className={post.poll?.myOptionId === option.id ? "font-semibold" : ""}>{option.label}</span><span className="tabular-nums text-muted-foreground">{formatNumber(option.percent)}%</span></span>
           </button>
         ))}
       </div>
@@ -102,42 +106,45 @@ export function PostMedia({ post }: { post: FeedPost }) {
 }
 
 export function LikersDialog({ post, open, onClose }: { post: FeedPost; open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   const query = useQuery({ ...trpc.post.likers.queryOptions({ id: post.id, limit: 30 }), enabled: open });
-  return <SimpleDialog open={open} title="Liked by" onClose={onClose}>
-    {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading people...</p>
-    : query.isError ? <p role="alert" className="text-sm text-destructive">Could not load likers.</p>
-    : !query.data?.length ? <p className="text-sm text-muted-foreground">No likes yet.</p>
+  return <SimpleDialog open={open} title={t("extras.likedBy")} onClose={onClose}>
+    {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("extras.loadingPeople")}</p>
+    : query.isError ? <p role="alert" className="text-sm text-destructive">{t("extras.couldNotLoadLikers")}</p>
+    : !query.data?.length ? <p className="text-sm text-muted-foreground">{t("extras.noLikes")}</p>
     : <ul className="divide-y divide-border">{(query.data as unknown as any[]).map((person: any) => (
       <li key={person.id}><Link to="/users/$userId" params={{ userId: person.id }} onClick={onClose} className="flex min-h-11 items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-ring"><UserAvatar name={person.name} image={person.image} size="sm" /><span><span className="block text-sm font-semibold">{person.name}</span>{person.username && <span className="block text-sm text-muted-foreground">@{person.username}</span>}</span></Link></li>))}</ul>}
   </SimpleDialog>;
 }
 
 export function EditHistoryDialog({ post, open, onClose }: { post: FeedPost; open: boolean; onClose: () => void }) {
+  const { t, language } = useI18n();
   const query = useQuery({ ...trpc.post.editHistory.queryOptions({ id: post.id }), enabled: open });
-  return <SimpleDialog open={open} title="Edit history" onClose={onClose}>
-    {query.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading history...</p>
-    : !query.data?.length ? <p className="text-sm text-muted-foreground">No previous versions.</p>
-    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-xs text-muted-foreground">{new Date(row.createdAt).toLocaleString("en-GB")}</p><p className="mt-1 text-sm leading-6 whitespace-pre-wrap">{row.content}</p></li>)}</ol>}
+  return <SimpleDialog open={open} title={t("post.editHistory")} onClose={onClose}>
+    {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("extras.loadingHistory")}</p>
+    : !query.data?.length ? <p className="text-sm text-muted-foreground">{t("extras.noPreviousVersions")}</p>
+    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-xs text-muted-foreground">{formatDateTime(row.createdAt, language)}</p><p className="mt-1 text-sm leading-6 whitespace-pre-wrap">{row.content}</p></li>)}</ol>}
   </SimpleDialog>;
 }
 
 export function ReportDialog({ post, open, onClose }: { post: FeedPost; open: boolean; onClose: () => void }) {
+  const { t, tError } = useI18n();
   const [reason, setReason] = useState("Spam");
   const [details, setDetails] = useState("");
   const mutation = useMutation(trpc.post.report.mutationOptions({
-    onSuccess: () => { toast.success("Report sent. Thank you."); onClose(); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: () => { toast.success(t("extras.reportSent")); onClose(); },
+    onError: (e) => toast.error(tError(e)),
   }));
-  return <SimpleDialog open={open} title="Report post" onClose={onClose}>
+  return <SimpleDialog open={open} title={t("post.reportPost")} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); mutation.mutate({ id: post.id, reason, details: details || undefined }); }} className="space-y-4">
-      <label className="block text-sm font-medium">Reason
+      <label className="block text-sm font-medium">{t("extras.reason")}
         <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base">
-          {["Spam", "Harassment", "Hate speech", "Misinformation", "Other"].map((r) => <option key={r}>{r}</option>)}
+          {([["Spam", "extras.reasonSpam"], ["Harassment", "extras.reasonHarassment"], ["Hate speech", "extras.reasonHate"], ["Misinformation", "extras.reasonMisinformation"], ["Other", "extras.reasonOther"]] as const).map(([value, label]) => <option key={value} value={value}>{t(label as MessageKey)}</option>)}
         </select></label>
-      <label className="block text-sm font-medium">Details (optional)
+      <label className="block text-sm font-medium">{t("extras.detailsOptional")}
         <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-control border border-control-border bg-background px-3 py-2 text-base" /></label>
-      <p className="flex gap-2 text-sm text-muted-foreground"><Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> Reports are stored for review. There is no admin panel yet.</p>
-      <Button type="submit" className="min-h-11" disabled={mutation.isPending}>{mutation.isPending ? "Sending..." : "Send report"}</Button>
+      <p className="flex gap-2 text-sm text-muted-foreground"><Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t("extras.reportNote")}</p>
+      <Button type="submit" className="min-h-11" disabled={mutation.isPending}>{mutation.isPending ? t("extras.sending") : t("extras.sendReport")}</Button>
     </form>
   </SimpleDialog>;
 }

@@ -7,14 +7,17 @@ import { ArrowLeft } from "lucide-react";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader } from "@/components/profile-header";
 import SocialAppShell from "@/components/social-app-shell";
+import { translate, useI18n } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/users/$userId")({
   component: UserProfilePage,
-  head: () => ({ meta: [{ title: "Profile | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.profile") }] }),
 });
 
 function UserProfilePage() {
+  const { t } = useI18n();
   const { userId } = Route.useParams();
   const { session } = Route.useRouteContext();
   const viewer = session.data!.user;
@@ -29,7 +32,7 @@ function UserProfilePage() {
           className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to Home
+          {t("common.backHome")}
         </Link>
 
         <div className="mt-4">
@@ -44,12 +47,12 @@ function UserProfilePage() {
               className="rounded-panel border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
               role="alert"
             >
-              <h1 className="text-lg font-semibold text-foreground">Profile not found</h1>
+              <h1 className="text-lg font-semibold text-foreground">{t("users.profileNotFound")}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                This account may no longer exist, or the link is wrong.
+                {t("users.notExistBody")}
               </p>
               <Button render={<Link to="/search" />} className="mt-4 min-h-11">
-                Find people
+                {t("common.findPeople")}
               </Button>
             </div>
           ) : (

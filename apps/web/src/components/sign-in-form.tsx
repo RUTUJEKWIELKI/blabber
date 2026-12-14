@@ -10,6 +10,7 @@ import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
 import { getAuthDestination } from "@/lib/auth-destination";
+import { useI18n } from "@/lib/i18n";
 
 import Loader from "./loader";
 
@@ -17,6 +18,7 @@ const inputIconClass =
   "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground";
 
 export default function SignInForm({ returnTo }: { returnTo?: string }) {
+  const { t, tMessage } = useI18n();
   const navigate = useNavigate();
   const { isPending } = authClient.useSession();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -38,21 +40,21 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           {
             onSuccess: () => {
               navigate({ to: getAuthDestination(returnTo) });
-              toast.success("Signed in successfully");
+              toast.success(t("auth.signedIn"));
             },
             onError: (error) => {
-              setErrorMessage(error.error.message || error.error.statusText || "Sign in failed. Try again.");
+              setErrorMessage(error.error.message || "auth.signInFailed");
             },
           },
         );
       } catch {
-        setErrorMessage("Could not sign in. Check your connection and try again.");
+        setErrorMessage("auth.signInConnection");
       }
     },
     validators: {
       onSubmit: z.object({
-        email: z.email("Invalid email address"),
-        password: z.string().min(8, "Password must be at least 8 characters"),
+        email: z.email("validation.email"),
+        password: z.string().min(8, "validation.passwordMin"),
       }),
     },
   });
@@ -65,10 +67,10 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
     <div className="w-full">
       <div className="mb-7">
         <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
-          Welcome back<span aria-hidden="true" className="text-primary">.</span>
+          {t("auth.welcomeBack")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Sign in to your Incommon account to continue.
+          {t("auth.signInBody")}
         </p>
       </div>
 
@@ -85,7 +87,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           <form.Field name="email">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Email</Label>
+                <Label htmlFor={field.name}>{t("common.email")}</Label>
                 <div className="relative">
                   <Mail className={`size-4 ${inputIconClass}`} aria-hidden="true" />
                   <Input
@@ -105,7 +107,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                 </div>
                 {field.state.meta.errors.length > 0 && (
                   <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
-                    {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                    {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                   </p>
                 )}
               </div>
@@ -117,7 +119,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           <form.Field name="password">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Password</Label>
+                <Label htmlFor={field.name}>{t("common.password")}</Label>
                 <div className="relative">
                   <Lock className={`size-4 ${inputIconClass}`} aria-hidden="true" />
                   <Input
@@ -134,7 +136,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((visible) => !visible)}
                     className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -148,7 +150,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                 </div>
                 {field.state.meta.errors.length > 0 && (
                   <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
-                    {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                    {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                   </p>
                 )}
               </div>
@@ -167,10 +169,10 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (
-                "Signing in..."
+                t("auth.signingIn")
               ) : (
                 <>
-                  Sign In
+                  {t("auth.signInButton")}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </>
               )}
@@ -185,19 +187,19 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           role="alert"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p>{errorMessage}</p>
+          <p>{tMessage(errorMessage)}</p>
         </div>
       )}
 
       <div className="mt-7 border-t border-border pt-5 text-center">
         <p className="text-sm text-muted-foreground">
-          Need an account?{" "}
+          {t("auth.needAccount")}{" "}
           <Link
             to="/register"
             search={{ returnTo }}
             className="inline-flex min-h-11 items-center rounded-control px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Sign up
+            {t("auth.signUpLink")}
           </Link>
         </p>
       </div>

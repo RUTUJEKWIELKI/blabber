@@ -9,10 +9,15 @@
  */
 
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
+import {
+  requestLanguage,
+  translateServer,
+  type ServerMessageKey,
+  type SupportedLanguage,
+} from "./i18n";
 
 export const SERVER_VERSION = "0.1.0";
 const SITE_NAME = "incommon";
-const TAGLINE = "Krótkie wpisy. Prawdziwe rozmowy.";
 const STARTED_AT = Date.now();
 
 type PlatformDb = {
@@ -274,7 +279,7 @@ const PREVIEW_MAX_REDIRECTS = 3;
 
 type PreviewResult =
   | { ok: true; finalUrl: string; preview: LinkPreview }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: ServerMessageKey };
 
 async function fetchLinkPreview(startUrl: string, fetchFn: typeof fetch): Promise<PreviewResult> {
   const controller = new AbortController();
@@ -282,7 +287,7 @@ async function fetchLinkPreview(startUrl: string, fetchFn: typeof fetch): Promis
   try {
     let current = startUrl;
     for (let hop = 0; hop <= PREVIEW_MAX_REDIRECTS; hop += 1) {
-      if (isBlockedPreviewUrl(current)) return { ok: false, status: 400, error: "URL not allowed" };
+      if (isBlockedPreviewUrl(current)) return { ok: false, status: 400, error: "errorUrlNotAllowed" };
       const response = await fetchFn(current, {
         method: "GET",
         redirect: "manual",
@@ -296,27 +301,27 @@ async function fetchLinkPreview(startUrl: string, fetchFn: typeof fetch): Promis
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get("location");
         await response.body?.cancel().catch(() => undefined);
-        if (!location) return { ok: false, status: 502, error: "Upstream redirect without Location" };
-        if (hop === PREVIEW_MAX_REDIRECTS) return { ok: false, status: 502, error: "Too many redirects" };
+        if (!location) return { ok: false, status: 502, error: "errorUpstreamRedirect" };
+        if (hop === PREVIEW_MAX_REDIRECTS) return { ok: false, status: 502, error: "errorTooManyRedirects" };
         let next: string;
         try {
           next = new URL(location, current).toString();
         } catch {
-          return { ok: false, status: 502, error: "Upstream redirect is invalid" };
+          return { ok: false, status: 502, error: "errorUpstreamRedirectInvalid" };
         }
-        if (isBlockedPreviewUrl(next)) return { ok: false, status: 400, error: "URL not allowed" };
+        if (isBlockedPreviewUrl(next)) return { ok: false, status: 400, error: "errorUrlNotAllowed" };
         current = next;
         continue;
       }
 
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
-        return { ok: false, status: 502, error: "Upstream fetch failed" };
+        return { ok: false, status: 502, error: "errorUpstreamFailed" };
       }
       const contentType = response.headers.get("content-type") ?? "";
       if (!/^text\/html\b/i.test(contentType)) {
         await response.body?.cancel().catch(() => undefined);
-        return { ok: false, status: 502, error: "Upstream is not HTML" };
+        return { ok: false, status: 502, error: "errorUpstreamNotHtml" };
       }
 
       const bytes = await readLimited(response, PREVIEW_MAX_BYTES);
@@ -329,12 +334,12 @@ async function fetchLinkPreview(startUrl: string, fetchFn: typeof fetch): Promis
       }
       return { ok: true, finalUrl: current, preview: parseOpenGraph(text, current) };
     }
-    return { ok: false, status: 502, error: "Too many redirects" };
+    return { ok: false, status: 502, error: "errorTooManyRedirects" };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      return { ok: false, status: 504, error: "Upstream fetch timed out" };
+      return { ok: false, status: 504, error: "errorUpstreamTimeout" };
     }
-    return { ok: false, status: 502, error: "Upstream fetch failed" };
+    return { ok: false, status: 502, error: "errorUpstreamFailed" };
   } finally {
     clearTimeout(timer);
   }
@@ -482,7 +487,7 @@ export function renderRobots(serverOrigin: string): string {
 /* ---------- 62. RSS 2.0 ---------- */
 
 export type RssItem = { title: string; link: string; guid: string; pubDate: Date; description: string; author?: string };
-export type RssChannel = { title: string; link: string; description: string; selfUrl: string; items: RssItem[] };
+export type RssChannel = { title: string; link: string; description: string; selfUrl: string; items: RssItem[]; language?: SupportedLanguage };
 
 export function renderRss(channel: RssChannel): string {
   const e = escapeXml;
@@ -509,7 +514,7 @@ export function renderRss(channel: RssChannel): string {
     <title>${e(channel.title)}</title>
     <link>${e(channel.link)}</link>
     <description>${e(channel.description)}</description>
-    <language>pl</language>
+    <language>${channel.language ?? "en"}</language>
     <lastBuildDate>${lastBuild.toUTCString()}</lastBuildDate>
     <atom:link href="${e(channel.selfUrl)}" rel="self" type="application/rss+xml" />
 ${items}
@@ -518,9 +523,9 @@ ${items}
 `;
 }
 
-function rssItems(posts: FeedPost[], web: string, server: string): RssItem[] {
+function rssItems(posts: FeedPost[], web: string, server: string, language: SupportedLanguage): RssItem[] {
   return posts.map((post) => ({
-    title: truncate(post.content, 100) || `Post by ${post.author.name}`,
+    title: truncate(post.content, 100) || translateServer(language, "postBy", { name: post.author.name }),
     link: `${web}/posts/${encodeURIComponent(post.id)}`,
     guid: `${server}/s/posts/${encodeURIComponent(post.id)}`,
     pubDate: post.createdAt,
@@ -556,12 +561,13 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
 
   /* 5. Link preview — CORS only for the web origin, never "*". */
   fastify.get("/link-preview", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
     reply.header("access-control-allow-origin", web).header("vary", "Origin");
     const url = req.query.url;
-    if (!url) return sendJson(reply, 400, { error: "Missing url" });
-    if (isBlockedPreviewUrl(url)) return sendJson(reply, 400, { error: "URL not allowed" });
+    if (!url) return sendJson(reply, 400, { error: translateServer(language, "errorMissingUrl") });
+    if (isBlockedPreviewUrl(url)) return sendJson(reply, 400, { error: translateServer(language, "errorUrlNotAllowed") });
     const result = await fetchLinkPreview(url, fetchFn);
-    if (!result.ok) return sendJson(reply, result.status, { error: result.error });
+    if (!result.ok) return sendJson(reply, result.status, { error: translateServer(language, result.error) });
     return sendJson(
       reply,
       200,
@@ -612,9 +618,10 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
 
   /* 62. RSS per user / per tag */
   fastify.get("/rss/users/:file", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.xml$/, "");
     const user = await fetchPublicUser(db, username);
-    if (!user?.username) return sendText(reply, 404, "text/plain; charset=utf-8", "Not found", "no-store");
+    if (!user?.username) return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
     const at = now();
     const posts = toFeedPosts(
       await db.post.findMany({
@@ -628,16 +635,18 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const body = renderRss({
       title: `${user.name} (@${user.username}) · ${SITE_NAME}`,
       link: `${web}/users/${encodeURIComponent(user.id)}`,
-      description: user.bio ? truncate(user.bio, 300) : `Posts by ${user.name} on incommon.`,
+      description: user.bio ? truncate(user.bio, 300) : translateServer(language, "postsBy", { name: user.name }),
       selfUrl: `${server}/rss/users/${encodeURIComponent(user.username)}.xml`,
-      items: rssItems(posts, web, server),
+      items: rssItems(posts, web, server, language),
+      language,
     });
     return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_CACHE);
   });
 
   fastify.get("/rss/tags/:file", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
     const tag = normalizeTag((req.params.file ?? "").replace(/\.xml$/, ""));
-    if (!isValidTag(tag)) return sendText(reply, 404, "text/plain; charset=utf-8", "Not found", "no-store");
+    if (!isValidTag(tag)) return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
     const at = now();
     // Hashtags live in post content; over-fetch then keep exact matches
     // so #tag does not pull in #taggy.
@@ -654,18 +663,20 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const body = renderRss({
       title: `#${tag} · ${SITE_NAME}`,
       link: `${web}/tags/${encodeURIComponent(tag)}`,
-      description: `Public posts tagged #${tag} on incommon.`,
+      description: translateServer(language, "taggedPosts", { tag }),
       selfUrl: `${server}/rss/tags/${encodeURIComponent(tag)}.xml`,
-      items: rssItems(posts, web, server),
+      items: rssItems(posts, web, server, language),
+      language,
     });
     return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_CACHE);
   });
 
   /* 63. JSON Feed 1.1 per user */
   fastify.get("/feed/users/:file", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.json$/, "");
     const user = await fetchPublicUser(db, username);
-    if (!user?.username) return sendJson(reply, 404, { error: "Profile not found" });
+    if (!user?.username) return sendJson(reply, 404, { error: translateServer(language, "errorProfileNotFound") });
     const at = now();
     const posts = toFeedPosts(
       await db.post.findMany({
@@ -686,7 +697,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         description: user.bio ? truncate(user.bio, 300) : undefined,
         home_page_url: `${web}/users/${encodeURIComponent(user.id)}`,
         feed_url: `${server}/feed/users/${encodeURIComponent(user.username)}.json`,
-        language: "pl",
+        language,
         authors: [
           {
             name: user.name,
@@ -709,27 +720,33 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   });
 
   /* 65. Explore / tag share pages */
-  fastify.get("/s/explore", async (_req: Request, reply: Reply) =>
-    sendText(
+  fastify.get("/s/explore", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
+    return sendText(
       reply,
       200,
       "text/html; charset=utf-8",
       renderSharePage(
         {
-          title: `Explore · ${SITE_NAME}`,
-          description: `Discover public posts and people on incommon. ${TAGLINE}`,
+          title: translateServer(language, "exploreTitle"),
+          description: translateServer(language, "exploreDescription", {
+            tagline: translateServer(language, "tagline"),
+          }),
           url: `${server}/s/explore`,
-          image: `${server}/og/default.svg`,
+          image: `${server}/og/default.svg?lang=${language}`,
           imageType: "image/svg+xml",
           type: "website",
         },
         `${web}/explore`,
-        "Explore public posts and people on incommon.",
+        translateServer(language, "exploreBody"),
+        language,
       ),
       "public, max-age=60, s-maxage=300",
-    ));
+    );
+  });
 
   fastify.get("/s/tags/:tag", async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
     const tag = normalizeTag(req.params.tag ?? "");
     if (!isValidTag(tag)) {
       return sendText(
@@ -738,16 +755,17 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         "text/html; charset=utf-8",
         renderSharePage(
           {
-            title: `Not found · ${SITE_NAME}`,
-            description: "This tag does not exist.",
+            title: translateServer(language, "notFoundTitle"),
+            description: translateServer(language, "tagNotFound"),
             url: `${server}/s/`,
-            image: `${server}/og/default.svg`,
+            image: `${server}/og/default.svg?lang=${language}`,
             imageType: "image/svg+xml",
             type: "website",
             noindex: true,
           },
           `${web}/explore`,
-          "This tag does not exist.",
+          translateServer(language, "tagNotFound"),
+          language,
         ),
         "no-store",
       );
@@ -759,14 +777,15 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
       renderSharePage(
         {
           title: `#${tag} · ${SITE_NAME}`,
-          description: `Public posts tagged #${tag} on incommon.`,
+          description: translateServer(language, "taggedPosts", { tag }),
           url: `${server}/s/tags/${encodeURIComponent(tag)}`,
-          image: `${server}/og/default.svg`,
+          image: `${server}/og/default.svg?lang=${language}`,
           imageType: "image/svg+xml",
           type: "website",
         },
         `${web}/tags/${encodeURIComponent(tag)}`,
-        `Public posts tagged #${tag} on incommon.`,
+        translateServer(language, "taggedPosts", { tag }),
+        language,
       ),
       "public, max-age=60, s-maxage=300",
     );

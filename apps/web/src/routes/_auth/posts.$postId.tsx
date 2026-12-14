@@ -7,14 +7,17 @@ import { ArrowLeft } from "lucide-react";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
 import SocialAppShell from "@/components/social-app-shell";
+import { translate, useI18n } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/posts/$postId")({
   component: PostPage,
-  head: () => ({ meta: [{ title: "Post | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.post") }] }),
 });
 
 function PostPage() {
+  const { t } = useI18n();
   const { postId } = Route.useParams();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
@@ -29,7 +32,7 @@ function PostPage() {
           className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to Home
+          {t("common.backHome")}
         </Link>
 
         {postQuery.isPending ? (
@@ -44,12 +47,12 @@ function PostPage() {
             className="mt-4 rounded-panel border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
             role="alert"
           >
-            <h1 className="text-lg font-semibold text-foreground">This post is not available</h1>
+            <h1 className="text-lg font-semibold text-foreground">{t("postPage.notAvailable")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              It may have been deleted, or the link is wrong.
+              {t("postPage.notAvailableBody")}
             </p>
             <Button render={<Link to="/home" />} className="mt-4 min-h-11">
-              Go to Home
+              {t("common.goHome")}
             </Button>
           </div>
         ) : (
@@ -64,14 +67,12 @@ function PostPage() {
 
             <div className="mt-6">
               <h2 className="font-display text-lg font-semibold">
-                {postQuery.data.post.replyCount === 1
-                  ? "1 reply"
-                  : `${postQuery.data.post.replyCount} replies`}
+                {t("count.replies", { count: postQuery.data.post.replyCount })}
               </h2>
               <PostComposer
                 currentUser={user}
                 parentId={postQuery.data.post.id}
-                placeholder={`Reply to ${postQuery.data.post.author.name}`}
+                placeholder={t("postPage.replyTo", { name: postQuery.data.post.author.name })}
                 className="mt-3"
                 autoFocus
               />
@@ -80,7 +81,7 @@ function PostPage() {
             <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
               {postQuery.data.replies.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-muted-foreground sm:px-5">
-                  No replies yet. Be the first to respond.
+                  {t("postPage.noReplies")}
                 </p>
               ) : (
                 <div className="divide-y divide-border">

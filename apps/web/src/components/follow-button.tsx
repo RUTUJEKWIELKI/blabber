@@ -2,6 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 export function FollowButton({
@@ -16,13 +17,14 @@ export function FollowButton({
   requested?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const { t, tError } = useI18n();
   const mutation = useMutation(
     trpc.user.toggleFollow.mutationOptions({
       onSuccess: async (result) => {
-        toast.success(result.requested ? `Follow request sent to ${name}` : result.following ? `You follow ${name}` : `You unfollowed ${name}`);
+        toast.success(result.requested ? t("follow.requestSent", { name }) : result.following ? t("follow.youFollow", { name }) : t("follow.youUnfollowed", { name }));
         await queryClient.invalidateQueries();
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(tError(error)),
     }),
   );
   return (
@@ -32,11 +34,11 @@ export function FollowButton({
       size="sm"
       className="min-h-11 shrink-0"
       aria-pressed={isFollowing || requested}
-      aria-label={requested ? `Cancel follow request to ${name}` : isFollowing ? `Unfollow ${name}` : `Follow ${name}`}
+      aria-label={requested ? t("follow.cancelRequestName", { name }) : isFollowing ? t("follow.unfollowName", { name }) : t("follow.followName", { name })}
       disabled={mutation.isPending}
       onClick={() => mutation.mutate({ userId })}
     >
-      {mutation.isPending ? "Updating..." : requested ? "Requested" : isFollowing ? "Following" : "Follow"}
+      {mutation.isPending ? t("follow.updating") : requested ? t("follow.requested") : isFollowing ? t("follow.following") : t("follow.follow")}
     </Button>
   );
 }

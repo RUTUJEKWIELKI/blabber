@@ -6,6 +6,7 @@ import { BarChart3, CalendarClock, ImagePlus, Link2, Send, X } from "lucide-reac
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import { ENV } from "@/env";
 import { QuotedPost } from "./post-extras";
@@ -45,7 +46,7 @@ function readDraft(parentId?: string) {
 export function PostComposer({
   currentUser,
   parentId,
-  placeholder = "What's on your mind?",
+  placeholder,
   autoFocus = false,
   onPosted,
   className,
@@ -62,6 +63,7 @@ export function PostComposer({
   className?: string;
 }) {
   const queryClient = useQueryClient();
+  const { t, tMessage } = useI18n();
   const fieldId = useId();
   const [content, setContent] = useState(() => initialContent ?? readDraft(parentId));
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function PostComposer({
         setContent("");
         restoredDraft.current = false;
         setError(null);
-        toast.success(schedule ? "Post scheduled" : parentId ? "Reply posted" : "Post published");
+        toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
         await queryClient.invalidateQueries();
         onPosted?.(post);
       },
@@ -126,7 +128,7 @@ export function PostComposer({
     if (!canSubmit || createPost.isPending) return;
     setError(null);
     const options = showPoll ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
-    if (showPoll && options.length < 2) { setError("Add at least two poll options"); return; }
+    if (showPoll && options.length < 2) { setError("composer.pollMinOptions"); return; }
     createPost.mutate({
       content: content.trim(), parentId: parentId ?? null,
       quotedPostId: quotedPost?.id ?? null,
@@ -172,7 +174,7 @@ export function PostComposer({
         <UserAvatar name={currentUser.name} image={currentUser.image} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           <label htmlFor={fieldId} className="sr-only">
-            {parentId ? "Write a reply" : "Write a post"}
+            {parentId ? t("composer.writeReply") : t("composer.writePost")}
           </label>
           <textarea
             id={fieldId}
@@ -181,7 +183,7 @@ export function PostComposer({
             autoFocus={autoFocus}
             maxLength={MAX_POST_LENGTH}
             rows={3}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("composer.placeholder")}
             ref={textareaRef}
             aria-autocomplete="list"
             aria-expanded={suggestions.length > 0}
@@ -205,40 +207,40 @@ export function PostComposer({
 
           {quotedPost && <QuotedPost post={quotedPost} />}
           {suggestions.length > 0 && (
-            <ul role="listbox" aria-label="Suggestions" className="mt-2 overflow-hidden rounded-control border border-border bg-card">
+            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 overflow-hidden rounded-control border border-border bg-card">
               {suggestions.map((item, index) => (
                 <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer px-3 text-left text-sm ${index === suggestionIndex ? "bg-accent font-semibold" : ""}`}>{item.label}</button></li>
               ))}
             </ul>
           )}
-          {linkLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">Loading link preview...</p>}
+          {linkLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
           {linkPreview && (
             <div className="mt-3 flex gap-3 rounded-panel border border-border bg-background p-3">
               {linkPreview.image && <img src={linkPreview.image} alt="" className="size-16 shrink-0 rounded-control object-cover" />}
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{linkPreview.title || linkPreview.url}</p>{linkPreview.description && <p className="line-clamp-2 text-sm text-muted-foreground">{linkPreview.description}</p>}<p className="truncate text-xs text-muted-foreground">{linkPreview.siteName || linkPreview.url}</p></div>
-              <button type="button" aria-label="Remove link preview" className="min-h-11 min-w-11 cursor-pointer text-muted-foreground" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
+              <button type="button" aria-label={t("composer.removePreview")} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
             </div>
           )}
           {!parentId && (
             <div className="mt-3 space-y-3">
               <div className="flex flex-wrap gap-1">
-                <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-4" aria-hidden="true" /> Poll</Button>
-                <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-4" aria-hidden="true" /> Image</Button>
-                <label className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-muted-foreground"><CalendarClock className="size-4" aria-hidden="true" /> Schedule
-                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label="Schedule publication time" className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm text-foreground" />
+                <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-4" aria-hidden="true" /> {t("composer.poll")}</Button>
+                <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-4" aria-hidden="true" /> {t("composer.image")}</Button>
+                <label className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-muted-foreground"><CalendarClock className="size-4" aria-hidden="true" /> {t("composer.schedule")}
+                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm text-foreground" />
                 </label>
               </div>
               {showPoll && <div className="space-y-2 rounded-panel border border-border bg-background p-3">
-                <p className="text-xs text-muted-foreground">Poll ends in 24 hours.</p>
+                <p className="text-xs text-muted-foreground">{t("composer.pollEnds24")}</p>
                 {pollOptions.map((option, index) => (
-                  <label key={index} className="block text-sm">Option {index + 1}
+                  <label key={index} className="block text-sm">{t("composer.optionN", { count: index + 1 })}
                     <input value={option} maxLength={80} onChange={(e) => setPollOptions(pollOptions.map((o, i) => i === index ? e.target.value : o))} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
                 ))}
-                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPollOptions([...pollOptions, ""])}>Add option</Button>}
+                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
               </div>}
               {showImage && <div className="space-y-2 rounded-panel border border-border bg-background p-3">
-                <label className="block text-sm">Image URL<input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com/photo.jpg" className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
-                <label className="block text-sm">Alt text<input value={imageAlt} maxLength={300} onChange={(e) => setImageAlt(e.target.value)} placeholder="Describe the image" className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
+                <label className="block text-sm">{t("composer.imageUrl")}<input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com/photo.jpg" className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
+                <label className="block text-sm">{t("composer.altText")}<input value={imageAlt} maxLength={300} onChange={(e) => setImageAlt(e.target.value)} placeholder={t("composer.altPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
                 {imageUrl && <img src={imageUrl} alt={imageAlt} className="max-h-64 w-full rounded-control object-cover" />}
               </div>}
             </div>
@@ -260,22 +262,22 @@ export function PostComposer({
                 />
               </svg>
               <span aria-live="polite" aria-atomic="true">
-                {remaining} {remaining === 1 ? "character" : "characters"} left
+                {t("count.charactersLeft", { count: remaining })}
               </span>
               {content.length > 0 && (
                 <span className="hidden sm:inline">
-                  &middot; {restoredDraft.current ? "Draft restored" : "Draft saved"}
+                  &middot; {restoredDraft.current ? t("composer.draftRestored") : t("composer.draftSaved")}
                 </span>
               )}
-              <span className="hidden lg:inline">&middot; Ctrl + Enter to post</span>
+              <span className="hidden lg:inline">&middot; {t("composer.ctrlEnter")}</span>
             </p>
             <Button type="submit" className="min-h-11 px-4" disabled={!canSubmit || createPost.isPending}>
               {createPost.isPending ? (
-                "Posting..."
+                t("composer.posting")
               ) : (
                 <>
                   <Send className="size-4" aria-hidden="true" />
-                  {schedule ? "Schedule" : parentId ? "Reply" : "Post"}
+                  {schedule ? t("composer.schedule") : parentId ? t("composer.reply") : t("composer.post")}
                 </>
               )}
             </Button>
@@ -283,7 +285,7 @@ export function PostComposer({
 
           {error && (
             <p id={`${fieldId}-error`} className="mt-3 text-sm text-destructive" role="alert">
-              {error}
+              {tMessage(error)}
             </p>
           )}
         </div>

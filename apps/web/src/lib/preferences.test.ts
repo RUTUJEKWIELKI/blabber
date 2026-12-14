@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { labels, t } from "./i18n";
+import { dictionaries, translate } from "./i18n";
 import {
   applyStoredPreferences,
   getAccent,
@@ -205,16 +205,19 @@ describe("notification sound", () => {
 });
 
 describe("i18n labels", () => {
-  it("covers the same keys in English and Polish", () => {
-    expect(Object.keys(labels.pl).sort()).toEqual(Object.keys(labels.en).sort());
-    for (const value of Object.values(labels.pl)) expect(value.length).toBeGreaterThan(0);
+  it("covers the same keys in every language", () => {
+    const englishKeys = Object.keys(dictionaries.en).sort();
+    for (const dictionary of Object.values(dictionaries)) {
+      expect(Object.keys(dictionary).sort()).toEqual(englishKeys);
+      for (const value of Object.values(dictionary)) expect(value.length).toBeGreaterThan(0);
+    }
   });
 
   it("translates navigation labels", () => {
-    expect(t("en", "home")).toBe("Home");
-    expect(t("pl", "home")).toBe("Strona główna");
-    expect(t("pl", "bookmarks")).toBe("Zakładki");
-    expect(t("pl", "peopleToFollow")).toBe("Kogo obserwować");
-    expect(t("en", "shortcuts")).toBe("Keyboard shortcuts");
+    expect(translate("en", "nav.home")).toBe("Home");
+    expect(translate("pl", "nav.home")).toBe("Strona główna");
+    expect(translate("pl", "nav.bookmarks")).toBe("Zakładki");
+    expect(translate("pl", "nav.peopleToFollow")).toBe("Kogo obserwować");
+    expect(translate("en", "nav.shortcuts")).toBe("Keyboard shortcuts");
   });
 });

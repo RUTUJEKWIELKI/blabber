@@ -1,4 +1,6 @@
 import { ENV } from "../env";
+import { translate } from "./i18n";
+import { getLanguage } from "./preferences";
 
 export type EmbedThemeChoice = "light" | "dark" | "auto";
 
@@ -7,19 +9,19 @@ export function serverOrigin(): string {
 }
 
 export function postShareUrl(postId: string, origin = serverOrigin()): string {
-  return `${origin}/s/posts/${encodeURIComponent(postId)}`;
+  return `${origin}/s/posts/${encodeURIComponent(postId)}?lang=${getLanguage()}`;
 }
 
 export function profileShareUrl(username: string, origin = serverOrigin()): string {
-  return `${origin}/s/users/${encodeURIComponent(username.replace(/^@/, ""))}`;
+  return `${origin}/s/users/${encodeURIComponent(username.replace(/^@/, ""))}?lang=${getLanguage()}`;
 }
 
 export function postEmbedUrl(postId: string, theme: EmbedThemeChoice = "auto", origin = serverOrigin()): string {
-  return `${origin}/embed/posts/${encodeURIComponent(postId)}?theme=${theme}`;
+  return `${origin}/embed/posts/${encodeURIComponent(postId)}?theme=${theme}&lang=${getLanguage()}`;
 }
 
 export function profileEmbedUrl(username: string, theme: EmbedThemeChoice = "auto", origin = serverOrigin()): string {
-  return `${origin}/embed/users/${encodeURIComponent(username.replace(/^@/, ""))}?theme=${theme}`;
+  return `${origin}/embed/users/${encodeURIComponent(username.replace(/^@/, ""))}?theme=${theme}&lang=${getLanguage()}`;
 }
 
 export type ShareTarget = {
@@ -33,7 +35,7 @@ export type ShareTarget = {
  * intent — the UI copies the link and tells the user to paste it, which
  * is when Discord renders the Open Graph embed.
  */
-export function shareTargets(url: string, text: string): ShareTarget[] {
+export function shareTargets(url: string, text: string, emailLabel = translate(getLanguage(), "share.emailLabel")): ShareTarget[] {
   const u = encodeURIComponent(url);
   const t = encodeURIComponent(text);
   return [
@@ -42,7 +44,7 @@ export function shareTargets(url: string, text: string): ShareTarget[] {
     { id: "telegram", label: "Telegram", href: `https://t.me/share/url?url=${u}&text=${t}` },
     { id: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}` },
     { id: "linkedin", label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
-    { id: "email", label: "Email", href: `mailto:?subject=${t}&body=${encodeURIComponent(`${text}\n\n${url}`)}` },
+    { id: "email", label: emailLabel, href: `mailto:?subject=${t}&body=${encodeURIComponent(`${text}\n\n${url}`)}` },
   ];
 }
 

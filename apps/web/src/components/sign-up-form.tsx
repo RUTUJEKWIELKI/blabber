@@ -29,10 +29,18 @@ import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
 import { getAuthDestination } from "@/lib/auth-destination";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 
 import Loader from "./loader";
 
 const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
+const GENDER_LABEL_KEYS: Record<(typeof GENDERS)[number], MessageKey> = {
+  Female: "auth.genderFemale",
+  Male: "auth.genderMale",
+  "Non-binary": "auth.genderNonBinary",
+  Other: "auth.genderOther",
+  "Prefer not to say": "auth.genderPreferNot",
+};
 
 function dateInputValue(date: Date) {
   const year = date.getFullYear();
@@ -63,25 +71,25 @@ const optionalTrimmed = (max: number, tooLongMessage: string) =>
 
 const birthDateSchema = z
   .string()
-  .refine((value) => value === "" || !Number.isNaN(Date.parse(value)), "Enter a valid date of birth")
-  .refine((value) => value === "" || value <= TODAY, "Date of birth cannot be in the future")
-  .refine((value) => value === "" || isAtLeast13YearsOld(value), "You must be at least 13 years old");
+  .refine((value) => value === "" || !Number.isNaN(Date.parse(value)), "validation.dobValid")
+  .refine((value) => value === "" || value <= TODAY, "validation.dobFuture")
+  .refine((value) => value === "" || isAtLeast13YearsOld(value), "validation.age13");
 
 const signUpSchema = z
   .object({
-    name: z.string().trim().min(2, "Name must be at least 2 characters").max(50, "Name is too long"),
-    email: z.email("Invalid email address"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirmPassword: z.string().min(1, "Confirm your password"),
+    name: z.string().trim().min(2, "validation.nameMin").max(50, "validation.nameLong"),
+    email: z.email("validation.email"),
+    password: z.string().min(8, "validation.passwordMin"),
+    confirmPassword: z.string().min(1, "validation.confirmPassword"),
     // Optional profile details — empty is fine, filled values are validated.
     username: z
       .string()
       .trim()
-      .refine((value) => value === "" || value.length >= 3, "Username must be at least 3 characters")
-      .refine((value) => value === "" || value.length <= 20, "Username must be at most 20 characters")
+      .refine((value) => value === "" || value.length >= 3, "validation.usernameMin")
+      .refine((value) => value === "" || value.length <= 20, "validation.usernameMax")
       .refine(
         (value) => value === "" || /^[a-zA-Z0-9_]+$/.test(value),
-        "Use letters, numbers, or underscores only",
+        "validation.usernameChars",
       )
       .transform((value) => (value ? value.toLowerCase() : undefined)),
     dateOfBirth: birthDateSchema,
@@ -89,47 +97,47 @@ const signUpSchema = z
       .string()
       .refine(
         (value) => value === "" || (GENDERS as readonly string[]).includes(value),
-        "Select your gender",
+        "validation.gender",
       ),
     phoneNumber: z
       .string()
       .trim()
       .refine(
         (value) => value === "" || /^\+?[0-9\s\-()]{7,20}$/.test(value),
-        "Enter a valid phone number",
+        "validation.phone",
       )
       .transform((value) => value || undefined),
-    country: optionalTrimmed(60, "Country is too long"),
-    city: optionalTrimmed(60, "City is too long"),
+    country: optionalTrimmed(60, "validation.countryLong"),
+    city: optionalTrimmed(60, "validation.cityLong"),
     website: z
       .string()
       .trim()
       .refine(
         (value) => value === "" || (z.url().safeParse(value).success && value.length <= 200),
-        "Enter a valid website URL, starting with https://",
+        "validation.website",
       )
       .transform((value) => value || undefined),
-    bio: optionalTrimmed(160, "Bio must be at most 160 characters"),
+    bio: optionalTrimmed(160, "validation.bioMax"),
   })
   .refine((value) => value.password === value.confirmPassword, {
-    message: "Passwords do not match",
+    message: "validation.passwordsMatch",
     path: ["confirmPassword"],
   });
 
 type FormValues = z.infer<typeof signUpSchema>;
 type FieldName = keyof FormValues;
 
-const optionalLabel = (label: string) => (
+const optionalLabel = (label: string, optional: string) => (
   <>
     {label}{" "}
-    <span className="font-normal text-muted-foreground">(optional)</span>
+    <span className="font-normal text-muted-foreground">{optional}</span>
   </>
 );
 
 const inputIconClass =
   "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground";
 
-const STRENGTH_LABELS = ["Too short", "Weak", "Fair", "Good", "Strong"] as const;
+const STRENGTH_LABELS = ["auth.strengthTooShort", "auth.strengthWeak", "auth.strengthFair", "auth.strengthGood", "auth.strengthStrong"] as const;
 
 function passwordStrength(password: string): number {
   if (password.length < 8) return 0;
@@ -141,6 +149,7 @@ function passwordStrength(password: string): number {
 }
 
 export default function SignUpForm({ returnTo }: { returnTo?: string }) {
+  const { t, tMessage, formatNumber } = useI18n();
   const navigate = useNavigate();
   const { isPending } = authClient.useSession();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -193,15 +202,15 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
           {
             onSuccess: () => {
               navigate({ to: getAuthDestination(returnTo) });
-              toast.success("Account created successfully");
+              toast.success(t("auth.accountCreated"));
             },
             onError: (error) => {
-              setErrorMessage(error.error.message || error.error.statusText || "Sign up failed. Try again.");
+              setErrorMessage(error.error.message || "auth.signUpFailed");
             },
           },
         );
       } catch {
-        setErrorMessage("Could not create your account. Check your connection and try again.");
+        setErrorMessage("auth.signUpConnection");
       }
     },
     validators: {
@@ -272,7 +281,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
               {isPasswordField && (
                 <button
                   type="button"
-                  aria-label={isVisible ? "Hide password" : "Show password"}
+                  aria-label={isVisible ? t("common.hidePassword") : t("common.showPassword")}
                   aria-pressed={isVisible}
                   onClick={toggleVisibility}
                   className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -295,7 +304,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                 <div
                   className="flex gap-1.5"
                   role="img"
-                  aria-label={`Password strength: ${STRENGTH_LABELS[strength]}`}
+                  aria-label={t("auth.passwordStrengthLabel", { level: t(STRENGTH_LABELS[strength]!) })}
                 >
                   {[0, 1, 2, 3].map((index) => (
                     <span
@@ -313,14 +322,14 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Password strength:{" "}
-                  <span className="font-medium text-foreground">{STRENGTH_LABELS[strength]}</span>
+                  {t("auth.passwordStrength")}{" "}
+                  <span className="font-medium text-foreground">{t(STRENGTH_LABELS[strength]!)}</span>
                 </p>
               </div>
             )}
             {hasErrors && (
               <p id={errorId} className="text-sm text-destructive" role="alert">
-                {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
               </p>
             )}
           </div>
@@ -333,10 +342,10 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
     <div className="w-full">
       <div className="mb-7">
         <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
-          Create an account<span aria-hidden="true" className="text-primary">.</span>
+          {t("auth.createTitle")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Create your Incommon account. You can add profile details now or later.
+          {t("auth.createBody")}
         </p>
       </div>
 
@@ -349,9 +358,9 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
         }}
         className="space-y-5"
       >
-        {renderTextField("name", "Name", {
+        {renderTextField("name", t("common.name"), {
           autoComplete: "name",
-          placeholder: "Alex Example",
+          placeholder: t("auth.namePlaceholder"),
           icon: (
             <span className={inputIconClass}>
               <User className="size-4" aria-hidden="true" />
@@ -359,7 +368,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
           ),
         })}
 
-        {renderTextField("email", "Email", {
+        {renderTextField("email", t("common.email"), {
           type: "email",
           autoComplete: "email",
           inputMode: "email",
@@ -372,17 +381,17 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
         })}
 
         <div className="grid gap-5 sm:grid-cols-2">
-          {renderTextField("password", "Password", {
+          {renderTextField("password", t("common.password"), {
             type: "password",
             autoComplete: "new-password",
-            hint: "At least 8 characters.",
+            hint: t("auth.passwordHint"),
             icon: (
               <span className={inputIconClass}>
                 <Lock className="size-4" aria-hidden="true" />
               </span>
             ),
           })}
-          {renderTextField("confirmPassword", "Confirm password", {
+          {renderTextField("confirmPassword", t("auth.confirmPassword"), {
             type: "password",
             autoComplete: "new-password",
             icon: (
@@ -401,7 +410,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
         >
           <span className="flex min-h-11 items-center gap-2">
             <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            {showOptional ? "Hide profile details" : "Add profile details (optional)"}
+            {showOptional ? t("auth.hideProfileDetails") : t("auth.addProfileDetails")}
           </span>
           <ChevronDown
             className={cn("size-4 shrink-0 transition-transform", showOptional && "rotate-180")}
@@ -412,10 +421,10 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
         {showOptional && (
           <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-300">
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderTextField("username", optionalLabel("Username"), {
+              {renderTextField("username", optionalLabel(t("common.username"), t("common.optional")), {
                 autoComplete: "username",
-                placeholder: "alex_example",
-                hint: "3–20 characters: letters, numbers, underscores.",
+                placeholder: t("auth.usernamePlaceholder"),
+                hint: t("auth.usernameHint"),
                 maxLength: 20,
                 icon: (
                   <span className={inputIconClass}>
@@ -423,7 +432,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                   </span>
                 ),
               })}
-              {renderTextField("dateOfBirth", optionalLabel("Date of birth"), {
+              {renderTextField("dateOfBirth", optionalLabel(t("common.dateOfBirth"), t("common.optional")), {
                 type: "date",
                 autoComplete: "bday",
                 min: OLDEST_DATE,
@@ -442,7 +451,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                   const hasErrors = field.state.meta.errors.length > 0;
                   return (
                     <div className="space-y-2">
-                      <Label htmlFor={field.name}>{optionalLabel("Gender")}</Label>
+                      <Label htmlFor={field.name}>{optionalLabel(t("common.gender"), t("common.optional"))}</Label>
                       <div className="relative">
                         <select
                           id={field.name}
@@ -456,10 +465,10 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                             field.handleChange(e.target.value as FormValues["gender"])
                           }
                         >
-                          <option value="">Select gender (optional)</option>
+                          <option value="">{t("auth.selectGender")}</option>
                           {GENDERS.map((gender) => (
                             <option key={gender} value={gender}>
-                              {gender}
+                              {t(GENDER_LABEL_KEYS[gender])}
                             </option>
                           ))}
                         </select>
@@ -470,14 +479,14 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                       </div>
                       {hasErrors && (
                         <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
-                          {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                          {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                         </p>
                       )}
                     </div>
                   );
                 }}
               </form.Field>
-              {renderTextField("phoneNumber", optionalLabel("Phone number"), {
+              {renderTextField("phoneNumber", optionalLabel(t("common.phoneNumber"), t("common.optional")), {
                 type: "tel",
                 autoComplete: "tel",
                 inputMode: "tel",
@@ -491,9 +500,9 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderTextField("country", optionalLabel("Country"), {
+              {renderTextField("country", optionalLabel(t("common.country"), t("common.optional")), {
                 autoComplete: "country-name",
-                placeholder: "Poland",
+                placeholder: t("auth.countryPlaceholder"),
                 maxLength: 60,
                 icon: (
                   <span className={inputIconClass}>
@@ -501,9 +510,9 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                   </span>
                 ),
               })}
-              {renderTextField("city", optionalLabel("City"), {
+              {renderTextField("city", optionalLabel(t("common.city"), t("common.optional")), {
                 autoComplete: "address-level2",
-                placeholder: "Warsaw",
+                placeholder: t("auth.cityPlaceholder"),
                 maxLength: 60,
                 icon: (
                   <span className={inputIconClass}>
@@ -513,7 +522,7 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
               })}
             </div>
 
-            {renderTextField("website", optionalLabel("Website"), {
+            {renderTextField("website", optionalLabel(t("common.website"), t("common.optional")), {
               type: "url",
               autoComplete: "url",
               inputMode: "url",
@@ -530,12 +539,12 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                 const hasErrors = field.state.meta.errors.length > 0;
                 return (
                   <div className="space-y-2">
-                    <Label htmlFor={field.name}>{optionalLabel("Bio")}</Label>
+                    <Label htmlFor={field.name}>{optionalLabel(t("common.bio"), t("common.optional"))}</Label>
                     <Textarea
                       id={field.name}
                       name={field.name}
                       className="min-h-24 px-3 py-2 text-base"
-                      placeholder="Tell people a little about yourself"
+                      placeholder={t("auth.bioPlaceholder")}
                       maxLength={160}
                       aria-invalid={hasErrors}
                       aria-describedby={
@@ -547,15 +556,15 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
                     />
                     <div className="flex items-center justify-between gap-3">
                       <p id={`${field.name}-hint`} className="text-sm text-muted-foreground">
-                        Up to 160 characters.
+                        {t("auth.bioHint")}
                       </p>
                       <p className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-hidden="true">
-                        {String(field.state.value ?? "").length}/160
+                        {formatNumber(String(field.state.value ?? "").length)}/{formatNumber(160)}
                       </p>
                     </div>
                     {hasErrors && (
                       <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">
-                        {field.state.meta.errors.map((error) => error?.message).join(" ")}
+                        {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                       </p>
                     )}
                   </div>
@@ -576,10 +585,10 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (
-                "Creating account..."
+                t("auth.creatingAccount")
               ) : (
                 <>
-                  Sign Up
+                  {t("auth.signUpButton")}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </>
               )}
@@ -594,19 +603,19 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
           role="alert"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p>{errorMessage}</p>
+          <p>{tMessage(errorMessage)}</p>
         </div>
       )}
 
       <div className="mt-7 border-t border-border pt-5 text-center">
         <p className="text-sm text-muted-foreground">
-          Already have an account?{" "}
+          {t("auth.haveAccount")}{" "}
           <Link
             to="/login"
             search={{ returnTo }}
             className="inline-flex min-h-11 items-center rounded-control px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Sign in
+            {t("auth.signInLink")}
           </Link>
         </p>
       </div>

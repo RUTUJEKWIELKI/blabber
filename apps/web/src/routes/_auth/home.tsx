@@ -7,27 +7,30 @@ import { useEffect, useState } from "react";
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/home")({
   component: HomePage,
-  head: () => ({ meta: [{ title: "Home | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.home") }] }),
 });
 
 const TABS = [
-  { id: "for-you", label: "For you" },
-  { id: "following", label: "Following" },
+  { id: "for-you", label: "home.forYou" },
+  { id: "following", label: "home.followingTab" },
 ] as const;
 
 function HomePage() {
+  const { t } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => { try { return window.localStorage.getItem("incommon:feed-tab") === "following" ? "following" : "for-you"; } catch { return "for-you"; } });
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => (getFeedTab() === "following" ? "following" : "for-you"));
   const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "poll" | "hashtag">("all");
-  useEffect(() => { try { window.localStorage.setItem("incommon:feed-tab", tab); } catch {} }, [tab]);
+  useEffect(() => { setFeedTab(tab); }, [tab]);
   useEffect(() => {
-    try { const y = Number(window.sessionStorage.getItem("incommon:home-scroll") ?? 0); if (y > 0) window.scrollTo(0, y); } catch {}
-    const onScroll = () => { try { window.sessionStorage.setItem("incommon:home-scroll", String(window.scrollY)); } catch {} };
+    const y = getScrollPosition("home"); if (y > 0) window.scrollTo(0, y);
+    const onScroll = () => { setScrollPosition("home", window.scrollY); };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -46,9 +49,9 @@ function HomePage() {
   return (
     <SocialAppShell activePage="home">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Home</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("home.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Short thoughts from people on incommon.
+          {t("home.subtitle")}
         </p>
 
         <PostComposer currentUser={user} className="mt-6" />
@@ -56,7 +59,7 @@ function HomePage() {
         <div
           className="mt-6 flex items-center gap-1 border-b border-border"
           role="tablist"
-          aria-label="Feed"
+          aria-label={t("home.feedLabel")}
         >
           {TABS.map(({ id, label }) => (
             <button
@@ -73,16 +76,16 @@ function HomePage() {
                   : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              {label}
+              {t(label as MessageKey)}
             </button>
           ))}
           <div className="ml-auto flex items-center gap-1 pb-1">
-            <label htmlFor="feed-filter" className="sr-only">Filter posts</label>
+            <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
             <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <option value="all">All posts</option><option value="image">With image</option><option value="poll">With poll</option><option value="hashtag">With hashtag</option>
+              <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </select>
             <label htmlFor="feed-sort" className="sr-only">
-              Sort posts
+              {t("home.sortPosts")}
             </label>
             <select
               id="feed-sort"
@@ -90,8 +93,8 @@ function HomePage() {
               onChange={(event) => setSort(event.target.value as "latest" | "top")}
               className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <option value="latest">Latest</option>
-              <option value="top">Top</option>
+              <option value="latest">{t("common.latest")}</option>
+              <option value="top">{t("common.top")}</option>
             </select>
             <Button
               type="button"
@@ -102,7 +105,7 @@ function HomePage() {
               onClick={() => void refreshFeed()}
             >
               <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-              {refreshing ? "Refreshing..." : "Refresh"}
+              {refreshing ? t("home.refreshing") : t("home.refresh")}
             </Button>
           </div>
         </div>
@@ -120,21 +123,21 @@ function HomePage() {
             sort={sort}
             mediaFilter={mediaFilter}
             showNewBanner
-            emptyTitle={tab === "following" ? "Your following feed is quiet" : "No posts yet"}
+            emptyTitle={tab === "following" ? t("home.followingQuiet") : t("feed.noPostsYet")}
             emptyDescription={
               tab === "following" ? (
                 <>
-                  Follow a few people and their posts will show up here.{" "}
+                  {t("home.followingQuietBody")}{" "}
                   <Link
                     to="/search"
                     className="font-medium text-foreground underline-offset-4 hover:underline"
                   >
-                    Find people to follow
+                    {t("home.findPeopleToFollow")}
                   </Link>
                   .
                 </>
               ) : (
-                "Be the first to post something. Write a few words above and hit Post."
+                t("home.beFirst")
               )
             }
           />

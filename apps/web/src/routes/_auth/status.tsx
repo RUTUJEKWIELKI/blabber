@@ -2,12 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import SocialAppShell from "@/components/social-app-shell";
-import { t, useLanguage } from "@/lib/i18n";
+import { formatTime } from "@/lib/format";
+import { translate, useI18n } from "@/lib/i18n";
+import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
 
 export const Route = createFileRoute("/_auth/status")({
   component: StatusPage,
-  head: () => ({ meta: [{ title: "Status | Incommon" }] }),
+  head: () => ({ meta: [{ title: translate(getLanguage(), "title.status") }] }),
 });
 
 type HealthReport = {
@@ -77,7 +79,7 @@ async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
 }
 
 function StatusPage() {
-  const language = useLanguage();
+  const { t, language, formatNumber } = useI18n();
   const [state, setState] = useState<HealthState>({ phase: "loading" });
   const abortRef = useRef<AbortController | null>(null);
 
@@ -96,9 +98,7 @@ function StatusPage() {
       setState({
         phase: "error",
         message:
-          error instanceof Error && error.message
-            ? error.message
-            : "The server could not be reached.",
+          "status.couldNotReach",
         checkedAt: new Date(),
       });
     }
@@ -112,15 +112,15 @@ function StatusPage() {
   const report = state.phase === "ready" ? state.report : null;
   const rows: { label: string; value: string }[] = report
     ? [
-        { label: "Server", value: report.ok ? "Reachable" : "Responding with an error" },
-        { label: "Status", value: report.status ?? "—" },
-        { label: "Version", value: report.version ?? "Not reported" },
-        { label: "Database", value: report.database ?? "Not reported" },
-        { label: "Server time", value: report.serverTime ?? "Not reported" },
-        { label: "Endpoint", value: `${serverOrigin()}${report.endpoint}` },
-        { label: "HTTP", value: String(report.httpStatus) },
-        { label: "Response time", value: `${report.latencyMs} ms` },
-        { label: "Checked", value: report.checkedAt.toLocaleTimeString() },
+        { label: t("status.server"), value: report.ok ? t("status.reachable") : t("status.respondingError") },
+        { label: t("status.statusLabel"), value: report.status ?? "—" },
+        { label: t("status.version"), value: report.version ?? t("status.notReported") },
+        { label: t("status.database"), value: report.database ?? t("status.notReported") },
+        { label: t("status.serverTime"), value: report.serverTime ?? t("status.notReported") },
+        { label: t("status.endpoint"), value: `${serverOrigin()}${report.endpoint}` },
+        { label: t("status.http"), value: formatNumber(report.httpStatus) },
+        { label: t("status.responseTime"), value: `${formatNumber(report.latencyMs)} ms` },
+        { label: t("status.checked"), value: formatTime(report.checkedAt, language) },
       ]
     : [];
 
@@ -130,22 +130,22 @@ function StatusPage() {
     <SocialAppShell activePage="status">
       <section className="py-6 sm:py-8">
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          {t(language, "status")}
+          {t("nav.status")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Live check of the incommon server, measured from your browser.
+          {t("status.subtitle")}
         </p>
 
         <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
           {state.phase === "loading" ? (
             <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
-              Checking the server…
+              {t("status.checking")}
             </p>
           ) : state.phase === "error" ? (
             <div className="px-4 py-6" role="alert">
-              <p className="text-sm font-semibold">Server unreachable</p>
+              <p className="text-sm font-semibold">{t("status.unreachable")}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {state.message} Checked at {state.checkedAt.toLocaleTimeString()}.
+                {t("status.couldNotReach")} {t("status.checkedAt", { time: formatTime(state.checkedAt, language) })}
               </p>
             </div>
           ) : (
@@ -169,27 +169,25 @@ function StatusPage() {
             onClick={() => void refresh()}
             className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Refresh
+            {t("status.refresh")}
           </button>
           <a
             href="/explore"
             className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {t(language, "explore")}
+            {t("nav.explore")}
           </a>
           <Link
             to="/search"
             className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {t(language, "search")}
+            {t("nav.search")}
           </Link>
         </div>
 
         {report && report.endpoint === "/" ? (
           <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            The server has no <code>/health</code> route yet, so this check used{" "}
-            <code>GET /</code>. Version, database and server time will appear here once{" "}
-            <code>/health</code> reports them.
+            {t("status.noHealthRoute", { health: "/health", root: "GET /" })}
           </p>
         ) : null}
       </section>

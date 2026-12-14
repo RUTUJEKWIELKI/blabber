@@ -9,30 +9,22 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { FollowButton } from "@/components/follow-button";
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
+import { playNotificationSound } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status";
 
 const destinations = [
-  { page: "home", to: "/home", label: "Home", pl: "Główna", icon: Home },
-  { page: "explore", to: "/explore", label: "Explore", pl: "Odkrywaj", icon: Compass },
-  { page: "search", to: "/search", label: "Search", pl: "Szukaj", icon: Search },
-  { page: "notifications", to: "/notifications", label: "Notifications", pl: "Powiadomienia", icon: Bell },
-  { page: "bookmarks", to: "/bookmarks", label: "Bookmarks", pl: "Zakładki", icon: Bookmark },
-  { page: "drafts", to: "/drafts", label: "Drafts", pl: "Szkice", icon: FileText },
-  { page: "profile", to: "/profile", label: "Profile", pl: "Profil", icon: UserRound },
+  { page: "home", to: "/home", label: "nav.homeShort", icon: Home },
+  { page: "explore", to: "/explore", label: "nav.explore", icon: Compass },
+  { page: "search", to: "/search", label: "nav.search", icon: Search },
+  { page: "notifications", to: "/notifications", label: "nav.notifications", icon: Bell },
+  { page: "bookmarks", to: "/bookmarks", label: "nav.bookmarks", icon: Bookmark },
+  { page: "drafts", to: "/drafts", label: "nav.drafts", icon: FileText },
+  { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound },
 ] as const;
-function useLanguageLabel() {
-  const [lang, setLang] = useState(() => { try { return window.localStorage.getItem("incommon:language") === "pl" ? "pl" : "en"; } catch { return "en"; } });
-  useEffect(() => {
-    const update = () => { try { setLang(window.localStorage.getItem("incommon:language") === "pl" ? "pl" : "en"); } catch {} };
-    window.addEventListener("incommon:preferences", update);
-    window.addEventListener("storage", update);
-    return () => { window.removeEventListener("incommon:preferences", update); window.removeEventListener("storage", update); };
-  }, []);
-  return lang;
-}
 
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -45,6 +37,7 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 function RightRail() {
+  const { t } = useI18n();
   const trendingQuery = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 8 }));
   const suggestionsQuery = useQuery(trpc.user.suggestions.queryOptions({ limit: 5 }));
 
@@ -53,15 +46,15 @@ function RightRail() {
       <div className="sticky top-8 space-y-10">
         <section aria-labelledby="rail-trending">
           <h2 id="rail-trending" className="font-display text-lg font-semibold">
-            Trending
+            {t("nav.trending")}
           </h2>
           {trendingQuery.isPending ? (
             <p className="mt-3 text-sm text-muted-foreground" role="status">
-              Loading hashtags...
+              {t("shell.loadingHashtags")}
             </p>
           ) : trendingQuery.isError || !trendingQuery.data?.length ? (
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              No hashtags in the last 7 days. Add one to a post, like #reading.
+              {t("shell.noHashtags")}
             </p>
           ) : (
             <ul className="mt-2 divide-y divide-border">
@@ -75,7 +68,7 @@ function RightRail() {
                     <Hash className="size-4 shrink-0 text-primary" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-medium text-foreground">{tag}</span>
                     <span className="tabular-nums text-muted-foreground">
-                      {count} {count === 1 ? "post" : "posts"}
+                      {t("count.posts", { count })}
                     </span>
                   </Link>
                 </li>
@@ -86,15 +79,15 @@ function RightRail() {
 
         <section aria-labelledby="rail-suggestions">
           <h2 id="rail-suggestions" className="font-display text-lg font-semibold">
-            People to follow
+            {t("nav.peopleToFollow")}
           </h2>
           {suggestionsQuery.isPending ? (
             <p className="mt-3 text-sm text-muted-foreground" role="status">
-              Loading people...
+              {t("shell.loadingPeople")}
             </p>
           ) : suggestionsQuery.isError || !suggestionsQuery.data?.length ? (
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              No suggestions right now. Search for people by name or username.
+              {t("shell.noSuggestions")}
             </p>
           ) : (
             <ul className="mt-3 space-y-4">
@@ -125,8 +118,7 @@ function RightRail() {
         </section>
 
         <p className="text-xs leading-5 text-muted-foreground">
-          Press <kbd className="font-sans font-semibold text-foreground">?</kbd> for keyboard
-          shortcuts.
+          {t("shell.pressShortcuts").split("?")[0]}<kbd className="font-sans font-semibold text-foreground">?</kbd>{t("shell.pressShortcuts").split("?")[1]}
         </p>
       </div>
     </aside>
@@ -147,17 +139,12 @@ export default function SocialAppShell({
     refetchInterval: 60_000,
   });
   const unreadCount = unreadQuery.data?.count ?? 0;
-  const lang = useLanguageLabel();
+  const { t, language: lang } = useI18n();
   const previousUnread = useRef<number | null>(null);
   const pendingG = useRef(false);
   useEffect(() => {
     if (previousUnread.current !== null && unreadCount > previousUnread.current) {
-      try {
-        if (window.localStorage.getItem("incommon:sound-notifications") === "true") {
-          const AudioCtor = window.AudioContext || (window as any).webkitAudioContext;
-          if (AudioCtor) { const ctx = new AudioCtor(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.frequency.value = 880; gain.gain.value = 0.04; osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.15); }
-        }
-      } catch {}
+      playNotificationSound();
     }
     previousUnread.current = unreadCount;
   }, [unreadCount]);
@@ -204,18 +191,18 @@ export default function SocialAppShell({
 
   return (
     <>
-    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-primary focus:px-4 focus:text-primary-foreground">Skip to content</a>
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
     <div className="mx-auto min-h-svh w-full max-w-360 md:grid md:grid-cols-[5rem_minmax(0,1fr)] md:justify-center lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,42rem)_19rem]">
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-svh md:flex-col md:border-r md:border-t-0 md:bg-transparent md:px-3 md:py-7 lg:px-4">
         <Link
           to="/"
-          aria-label="incommon — landing page"
+          aria-label={t("nav.landingPage")}
           className="mb-10 hidden min-h-11 w-fit items-center px-3 text-2xl text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
         >
           <BrandWordmark />
         </Link>
-        <nav aria-label="Primary navigation" className="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:gap-1">
-          {destinations.map(({ page, to, label: enLabel, pl, icon: Icon }) => { const label = lang === "pl" ? pl : enLabel;
+        <nav aria-label={t("nav.primary")} className="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:gap-1">
+          {destinations.map(({ page, to, label: labelKey, icon: Icon }) => { const label = t(labelKey as MessageKey);
             const active = activePage === page;
             const showBadge = page === "notifications" && unreadCount > 0;
             return (
@@ -223,7 +210,7 @@ export default function SocialAppShell({
                 key={page}
                 to={to}
                 aria-current={active ? "page" : undefined}
-                aria-label={showBadge ? `${label}, ${unreadCount} unread` : label}
+                aria-label={showBadge ? `${label}, ${t("count.unread", { count: unreadCount })}` : label}
                 className={cn(
                   "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control px-2 text-[0.6875rem] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted md:flex-row md:justify-center md:gap-3 md:px-3 md:text-sm lg:justify-start",
                   active
@@ -255,7 +242,7 @@ export default function SocialAppShell({
           <span aria-hidden="true" className="flex size-5 items-center justify-center font-display text-base font-semibold">
             ?
           </span>
-          Shortcuts
+          {t("nav.shortcutsShort")}
         </button>
       </div>
 
@@ -293,14 +280,14 @@ export default function SocialAppShell({
           >
             <div className="flex items-start justify-between gap-4">
               <h2 id="shortcuts-title" className="font-display text-xl font-semibold">
-                Keyboard shortcuts
+                {t("nav.shortcuts")}
               </h2>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 className="min-h-11 min-w-11"
-                aria-label="Close shortcuts"
+                aria-label={t("nav.closeShortcuts")}
                 onClick={() => setShortcutsOpen(false)}
               >
                 <X className="size-4" aria-hidden="true" />
@@ -308,13 +295,13 @@ export default function SocialAppShell({
             </div>
             <dl className="mt-4 divide-y divide-border text-sm">
               {[
-                ["n", "Write a post (on Home)"],
-                ["/", "Go to Search"],
-                ["?", "Open or close this help"],
-                ["Ctrl + Enter", "Publish from the composer"],
-                ["Esc", "Close this help"],
-                ["g then h/s/n/p/e", "Go to Home/Search/Notifications/Profile/Explore"],
-                ["j / k", "Next / previous post in feed"],
+                ["n", t("shortcut.writePost")],
+                ["/", t("shortcut.goSearch")],
+                ["?", t("shortcut.toggleHelp")],
+                ["Ctrl + Enter", t("shortcut.publish")],
+                ["Esc", t("shortcut.closeHelp")],
+                [t("shortcut.then"), t("shortcut.goPages", { pages: [t("nav.homeShort"), t("nav.search"), t("nav.notifications"), t("nav.profile"), t("nav.explore")].join("/") })],
+                ["j / k", t("shortcut.nextPrev")],
               ].map(([key, description]) => (
                 <div key={key} className="flex items-center justify-between gap-4 py-3">
                   <dt>

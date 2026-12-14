@@ -66,10 +66,15 @@ export type EmbedOptions = {
   serverOrigin: string;
 };
 
+import {
+  formatServerDate,
+  formatServerNumber,
+  requestLanguage,
+  translateServer,
+  type SupportedLanguage,
+} from "./i18n";
+
 const SITE_NAME = "incommon";
-const TAGLINE = "Krótkie wpisy. Prawdziwe rozmowy.";
-const DESCRIPTION_EN =
-  "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.";
 
 export function escapeHtml(value: string): string {
   return value
@@ -169,10 +174,10 @@ const PAGE_CSS = `
   a.btn{display:inline-block;margin-top:8px;padding:12px 18px;border-radius:6px;background:#175E4C;color:#fff;text-decoration:none;font-weight:600}
 `;
 
-export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string): string {
+export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string, language: SupportedLanguage = "en"): string {
   const e = escapeHtml;
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -183,7 +188,7 @@ export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string
     <main>
       <p class="wordmark">incommon<i>.</i></p>
       <p>${e(bodyText)}</p>
-      <p><a class="btn" href="${e(redirectTo)}">Open in incommon</a></p>
+      <p><a class="btn" href="${e(redirectTo)}">${e(translateServer(language, "openIn"))}</a></p>
     </main>
     <script>location.replace(${JSON.stringify(redirectTo)});</script>
   </body>
@@ -191,12 +196,12 @@ export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string
 `;
 }
 
-export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: string): string {
+export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: string, language: SupportedLanguage = "en"): string {
   const server = trimOrigin(serverOrigin);
   return renderSharePage(
     {
-      title: `Not found · ${SITE_NAME}`,
-      description: kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist.",
+      title: translateServer(language, "notFoundTitle"),
+      description: translateServer(language, kind === "post" ? "postNotFound" : "profileNotFound"),
       url: `${server}/s/`,
       image: `${server}/og/default.svg`,
       imageType: "image/svg+xml",
@@ -204,7 +209,8 @@ export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: strin
       noindex: true,
     },
     `${server}/s/`,
-    kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist.",
+    translateServer(language, kind === "post" ? "postNotFound" : "profileNotFound"),
+    language,
   );
 }
 
@@ -233,7 +239,7 @@ function wrapText(value: string, maxChars: number, maxLines: number): string[] {
   return lines.length ? lines : [""];
 }
 
-export function renderOgSvg(input: { heading: string; subheading?: string; body?: string }): string {
+export function renderOgSvg(input: { heading: string; subheading?: string; body?: string }, language: SupportedLanguage = "en"): string {
   const e = escapeHtml;
   const bodyLines = input.body ? wrapText(input.body, 42, 4) : [];
   const bodySvg = bodyLines
@@ -246,7 +252,7 @@ export function renderOgSvg(input: { heading: string; subheading?: string; body?
   <text x="84" y="196" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#1C2420">${e(truncate(input.heading, 48))}</text>
   ${input.subheading ? `<text x="84" y="242" font-family="system-ui, sans-serif" font-size="27" fill="#52615A">${e(truncate(input.subheading, 60))}</text>` : ""}
   ${bodySvg}
-  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#52615A">${e(TAGLINE)}</text>
+  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#52615A">${e(translateServer(language, "tagline"))}</text>
 </svg>
 `;
 }
@@ -301,9 +307,9 @@ function avatarHtml(name: string, image: string | null): string {
   return `<span class="avatar" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
 }
 
-function embedShell(title: string, theme: EmbedTheme, inner: string): string {
+function embedShell(title: string, theme: EmbedTheme, inner: string, language: SupportedLanguage = "en"): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -327,58 +333,62 @@ function quotedHtml(quoted: PublicQuotedPost, web: string): string {
       </blockquote>`;
 }
 
-function pollHtml(poll: PublicPoll): string {
+function pollHtml(poll: PublicPoll, language: SupportedLanguage): string {
   const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
   const options = poll.options
     .map((option) => {
       const pct = total > 0 ? Math.round((option.votes / total) * 100) : 0;
-      return `<div class="poll-option"><span class="poll-bar" style="width:${pct}%"></span><span class="poll-row"><span>${escapeHtml(option.label)}</span><span class="poll-pct">${pct}% · ${option.votes}</span></span></div>`;
+      return `<div class="poll-option"><span class="poll-bar" style="width:${pct}%"></span><span class="poll-row"><span>${escapeHtml(option.label)}</span><span class="poll-pct">${formatServerNumber(language, pct)}% · ${formatServerNumber(language, option.votes)}</span></span></div>`;
     })
     .join("\n        ");
   const ends = poll.endsAt
-    ? poll.endsAt.getTime() > Date.now()
-      ? `Ends ${poll.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-      : `Poll ended ${poll.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
-    : "Poll";
-  return `<div class="poll" role="group" aria-label="Poll results">
+    ? translateServer(
+        language,
+        poll.endsAt.getTime() > Date.now() ? "pollEnds" : "pollEnded",
+        { date: formatServerDate(language, poll.endsAt) },
+      )
+    : translateServer(language, "poll");
+  return `<div class="poll" role="group" aria-label="${escapeHtml(translateServer(language, "pollResults"))}">
         ${options}
-        <span class="poll-meta">${total} ${total === 1 ? "vote" : "votes"} · ${escapeHtml(ends)}</span>
+        <span class="poll-meta">${escapeHtml(translateServer(language, "votes", { count: total }))} · ${escapeHtml(ends)}</span>
       </div>`;
 }
 
-export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme }): string {
+export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage }): string {
+  const language = opts.language ?? "en";
   const web = trimOrigin(opts.webOrigin);
   const postUrl = `${web}/posts/${encodeURIComponent(post.id)}`;
   const profileUrl = `${web}/users/${encodeURIComponent(post.author.id)}`;
-  const date = post.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const date = formatServerDate(language, post.createdAt);
   const inner = `<article class="card">
       <div class="head">
-        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="View ${escapeHtml(post.author.name)}'s profile">${avatarHtml(post.author.name, post.author.image)}</a>
+        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="${escapeHtml(translateServer(language, "viewProfile", { name: post.author.name }))}">${avatarHtml(post.author.name, post.author.image)}</a>
         <div>
           <a class="name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">${escapeHtml(post.author.name)}</a>
-          <div class="handle">${escapeHtml(handle(post.author.username))}${post.author.username ? " · " : ""}<time datetime="${post.createdAt.toISOString()}">${escapeHtml(date)}</time>${post.editedAt ? " · Edited" : ""}</div>
+          <div class="handle">${escapeHtml(handle(post.author.username))}${post.author.username ? " · " : ""}<time datetime="${post.createdAt.toISOString()}">${escapeHtml(date)}</time>${post.editedAt ? ` · ${escapeHtml(translateServer(language, "edited"))}` : ""}</div>
         </div>
       </div>
       <p class="content">${richTextHtml(post.content, web)}</p>
       ${post.quotedPost ? quotedHtml(post.quotedPost, web) : ""}
-      ${post.poll && post.poll.options.length > 0 ? pollHtml(post.poll) : ""}
+      ${post.poll && post.poll.options.length > 0 ? pollHtml(post.poll, language) : ""}
       <div class="foot">
-        <span><b>${post.likeCount}</b> likes</span>
-        <span><b>${post.replyCount}</b> replies</span>
-        <a href="${escapeHtml(postUrl)}" target="_blank" rel="noopener">Open post</a>
+        <span>${escapeHtml(translateServer(language, "likes", { count: post.likeCount }))}</span>
+        <span>${escapeHtml(translateServer(language, "replies", { count: post.replyCount }))}</span>
+        <a href="${escapeHtml(postUrl)}" target="_blank" rel="noopener">${escapeHtml(translateServer(language, "openPost"))}</a>
         <a class="wordmark" href="${escapeHtml(postUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
       </div>
     </article>`;
-  return embedShell(`${post.author.name} on incommon`, opts.theme, inner);
+  return embedShell(translateServer(language, "onIncommon", { name: post.author.name }), opts.theme, inner, language);
 }
 
-export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme }): string {
+export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage }): string {
+  const language = opts.language ?? "en";
   const web = trimOrigin(opts.webOrigin);
   const profileUrl = `${web}/users/${encodeURIComponent(profile.id)}`;
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
-  const inner = `<section class="card" aria-label="${escapeHtml(profile.name)}'s profile">
+  const inner = `<section class="card" aria-label="${escapeHtml(translateServer(language, "profileOf", { name: profile.name }))}">
       <div class="head">
-        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="View ${escapeHtml(profile.name)}'s profile">${avatarHtml(profile.name, profile.image)}</a>
+        <a href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener" aria-label="${escapeHtml(translateServer(language, "viewProfile", { name: profile.name }))}">${avatarHtml(profile.name, profile.image)}</a>
         <div>
           <a class="name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">${escapeHtml(profile.name)}</a>
           <div class="handle">${escapeHtml(handle(profile.username))}</div>
@@ -388,17 +398,17 @@ export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: strin
       ${location ? `<p class="meta">${escapeHtml(location)}</p>` : ""}
       ${isHttpUrl(profile.website) ? `<p class="meta"><a href="${escapeHtml(profile.website)}" target="_blank" rel="noreferrer noopener">${escapeHtml(profile.website)}</a></p>` : ""}
       <div class="foot">
-        <span class="stats"><span><b>${profile.postCount}</b> posts</span><span><b>${profile.followerCount}</b> followers</span><span><b>${profile.followingCount}</b> following</span></span>
+        <span class="stats"><span>${escapeHtml(translateServer(language, "posts", { count: profile.postCount }))}</span><span>${escapeHtml(translateServer(language, "followers", { count: profile.followerCount }))}</span><span>${escapeHtml(translateServer(language, "following", { count: profile.followingCount }))}</span></span>
         <a class="wordmark" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
       </div>
     </section>`;
-  return embedShell(`${profile.name} on incommon`, opts.theme, inner);
+  return embedShell(translateServer(language, "onIncommon", { name: profile.name }), opts.theme, inner, language);
 }
 
-export function renderEmbedNotFound(kind: "post" | "profile", theme: EmbedTheme): string {
-  const inner = `<section class="card"><p class="content">${kind === "post" ? "This post does not exist or was deleted." : "This profile does not exist."}</p>
+export function renderEmbedNotFound(kind: "post" | "profile", theme: EmbedTheme, language: SupportedLanguage = "en"): string {
+  const inner = `<section class="card"><p class="content">${escapeHtml(translateServer(language, kind === "post" ? "postNotFound" : "profileNotFound"))}</p>
       <div class="foot"><span class="wordmark">incommon<i>.</i></span></div></section>`;
-  return embedShell("Not found · incommon", theme, inner);
+  return embedShell(translateServer(language, "notFoundTitle"), theme, inner, language);
 }
 
 /* ---------- oEmbed ---------- */
@@ -425,7 +435,7 @@ export function oembedHtml(embedUrl: string, title: string, width: number, heigh
 
 /* ---------- embed.js ---------- */
 
-export function embedJsSource(): string {
+export function embedJsSource(language: SupportedLanguage = "en"): string {
   return `/* incommon embed loader — https://incommon.example/docs/embeds (see docs/embeds.md) */
 (function () {
   "use strict";
@@ -450,13 +460,14 @@ export function embedJsSource(): string {
     var postId = el.getAttribute("data-post-id") || el.getAttribute("data-incommon-post");
     var username = el.getAttribute("data-username") || el.getAttribute("data-incommon-user");
     var theme = el.getAttribute("data-theme") || "auto";
-    var src = null, title = "incommon embed", height = 240;
+    var lang = el.getAttribute("data-lang") || ${JSON.stringify(language)};
+    var src = null, title = ${JSON.stringify(translateServer(language, "embedTitle"))}, height = 240;
     if (postId) {
-      src = origin + "/embed/posts/" + encodeURIComponent(postId) + "?theme=" + encodeURIComponent(theme);
-      title = "Post on incommon";
+      src = origin + "/embed/posts/" + encodeURIComponent(postId) + "?theme=" + encodeURIComponent(theme) + "&lang=" + encodeURIComponent(lang);
+      title = ${JSON.stringify(translateServer(language, "postOnIncommon"))};
     } else if (username) {
-      src = origin + "/embed/users/" + encodeURIComponent(username.replace(/^@/, "")) + "?theme=" + encodeURIComponent(theme);
-      title = "Profile on incommon";
+      src = origin + "/embed/users/" + encodeURIComponent(username.replace(/^@/, "")) + "?theme=" + encodeURIComponent(theme) + "&lang=" + encodeURIComponent(lang);
+      title = ${JSON.stringify(translateServer(language, "profileOnIncommon"))};
       height = 220;
     }
     if (!src) return;
@@ -618,7 +629,11 @@ export type Reply = {
   header: (name: string, value: string) => Reply;
   send: (body: string) => unknown;
 };
-export type Request = { params: Record<string, string>; query: Record<string, string | undefined> };
+export type Request = {
+  params: Record<string, string>;
+  query: Record<string, string | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
+};
 export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
 function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
@@ -640,29 +655,36 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   const server = trimOrigin(options.serverOrigin);
   const { db } = options;
 
-  const homeShare = async (_req: Request, reply: Reply) =>
-    html(reply, renderSharePage(
+  const homeShare = async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
+    const tagline = translateServer(language, "tagline");
+    return html(reply, renderSharePage(
       {
-        title: `${SITE_NAME} — ${TAGLINE}`,
-        description: DESCRIPTION_EN,
+        title: `${SITE_NAME} — ${tagline}`,
+        description: translateServer(language, "description"),
         url: `${server}/s/`,
-        image: `${server}/og/default.svg`,
+        image: `${server}/og/default.svg?lang=${language}`,
         imageType: "image/svg+xml",
         type: "website",
       },
       `${web}/`,
-      `${TAGLINE} Open incommon to read and write short posts.`,
+      translateServer(language, "homeBody", { tagline }),
+      language,
     ));
+  };
   fastify.get("/s/", homeShare);
   fastify.get("/s", homeShare);
   fastify.get("/s/home", homeShare);
 
   fastify.get("/s/posts/:id", async (req, reply) => {
+    const language = requestLanguage(req);
     const post = await fetchPost(db, req.params.id ?? "");
-    if (!post) return html(reply, renderNotFoundPage("post", server), 404, "no-store");
+    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404, "no-store");
     const shareUrl = `${server}/s/posts/${encodeURIComponent(post.id)}`;
     const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
-    const title = `${post.author.name}${post.author.username ? ` (@${post.author.username})` : ""} on incommon`;
+    const title = post.author.username
+      ? translateServer(language, "onIncommonHandle", { name: post.author.name, handle: `@${post.author.username}` })
+      : translateServer(language, "onIncommon", { name: post.author.name });
     return html(reply, renderSharePage(
       {
         title,
@@ -677,20 +699,27 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       },
       `${web}/posts/${encodeURIComponent(post.id)}`,
       truncate(post.content, 280),
+      language,
     ));
   });
 
   fastify.get("/s/users/:username", async (req, reply) => {
+    const language = requestLanguage(req);
     const profile = await fetchProfile(db, req.params.username ?? "");
-    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server), 404, "no-store");
+    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404, "no-store");
     const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
     const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
     const description = profile.bio
       ? truncate(profile.bio, 200)
-      : `${profile.name} (@${profile.username}) on incommon — ${profile.postCount} posts, ${profile.followerCount} followers.`;
+      : translateServer(language, "profileStats", {
+          name: profile.name,
+          handle: `@${profile.username}`,
+          posts: translateServer(language, "posts", { count: profile.postCount }),
+          followers: translateServer(language, "followers", { count: profile.followerCount }),
+        });
     return html(reply, renderSharePage(
       {
-        title: `${profile.name} (@${profile.username}) on incommon`,
+        title: translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` }),
         description,
         url: shareUrl,
         image,
@@ -700,75 +729,83 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       },
       `${web}/users/${encodeURIComponent(profile.id)}`,
       description,
+      language,
     ));
   });
 
   fastify.get("/embed/posts/:id", async (req, reply) => {
     const theme = normalizeTheme(req.query.theme);
+    const language = requestLanguage(req);
     const post = await fetchPost(db, req.params.id ?? "");
     embedHeaders(reply);
-    if (!post) return html(reply, renderEmbedNotFound("post", theme), 404, "no-store");
-    return html(reply, renderPostEmbed(post, { webOrigin: web, theme }));
+    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404, "no-store");
+    return html(reply, renderPostEmbed(post, { webOrigin: web, theme, language }));
   });
 
   fastify.get("/embed/users/:username", async (req, reply) => {
     const theme = normalizeTheme(req.query.theme);
+    const language = requestLanguage(req);
     const profile = await fetchProfile(db, req.params.username ?? "");
     embedHeaders(reply);
-    if (!profile) return html(reply, renderEmbedNotFound("profile", theme), 404, "no-store");
-    return html(reply, renderUserEmbed(profile, { webOrigin: web, theme }));
+    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404, "no-store");
+    return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
   });
 
-  fastify.get("/og/default.svg", async (_req, reply) =>
-    reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
+  fastify.get("/og/default.svg", async (req, reply) => {
+    const language = requestLanguage(req);
+    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
       .header("cache-control", "public, max-age=86400")
-      .send(renderOgSvg({ heading: TAGLINE, body: "incommon" })));
+      .send(renderOgSvg({ heading: translateServer(language, "tagline"), body: SITE_NAME }, language));
+  });
 
   fastify.get("/og/posts/:file", async (req, reply) => {
+    const language = requestLanguage(req);
     const id = (req.params.file ?? "").replace(/\.svg$/, "");
     const post = await fetchPost(db, id);
-    if (!post) return reply.status(404).header("content-type", "text/plain").send("Not found");
+    if (!post) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
       .header("cache-control", "public, max-age=300, s-maxage=3600")
       .send(renderOgSvg({
         heading: post.author.name,
         subheading: handle(post.author.username),
         body: post.content,
-      }));
+      }, language));
   });
 
   fastify.get("/og/users/:file", async (req, reply) => {
+    const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.svg$/, "");
     const profile = await fetchProfile(db, username);
-    if (!profile) return reply.status(404).header("content-type", "text/plain").send("Not found");
+    if (!profile) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
       .header("cache-control", "public, max-age=300, s-maxage=3600")
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
-        body: profile.bio ?? `${profile.postCount} posts · ${profile.followerCount} followers`,
-      }));
+        body: profile.bio ?? `${translateServer(language, "posts", { count: profile.postCount })} · ${translateServer(language, "followers", { count: profile.followerCount })}`,
+      }, language));
   });
 
   fastify.get("/oembed", async (req, reply) => {
+    const language = requestLanguage(req);
     reply.header("access-control-allow-origin", "*");
     const format = req.query.format ?? "json";
     if (format !== "json") {
       return reply.status(501).header("content-type", "application/json")
-        .send(JSON.stringify({ error: "Only format=json is supported" }));
+        .send(JSON.stringify({ error: translateServer(language, "errorOnlyJson") }));
     }
     const target = req.query.url ? parseOembedTarget(req.query.url) : null;
     if (!target) {
       return reply.status(404).header("content-type", "application/json")
-        .send(JSON.stringify({ error: "Unknown or unsupported URL" }));
+        .send(JSON.stringify({ error: translateServer(language, "errorUnknownUrl") }));
     }
     const maxwidth = Number(req.query.maxwidth);
     const width = Number.isFinite(maxwidth) && maxwidth > 0 ? Math.min(560, Math.floor(maxwidth)) : 560;
 
     if (target.kind === "post") {
       const post = await fetchPost(db, target.id);
-      if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: "Post not found" }));
-      const title = `${post.author.name} on incommon`;
+      if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorPostNotFound") }));
+      const title = translateServer(language, "onIncommon", { name: post.author.name });
       return reply.status(200).header("content-type", "application/json; charset=utf-8")
         .header("cache-control", "public, max-age=300")
         .send(JSON.stringify({
@@ -779,7 +816,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
           title,
           author_name: post.author.name,
           author_url: post.author.username ? `${server}/s/users/${encodeURIComponent(post.author.username)}` : `${web}/users/${encodeURIComponent(post.author.id)}`,
-          html: oembedHtml(`${server}/embed/posts/${encodeURIComponent(post.id)}`, title, width, 240),
+          html: oembedHtml(`${server}/embed/posts/${encodeURIComponent(post.id)}?lang=${language}`, title, width, 240),
           width,
           height: 240,
         }));
@@ -787,9 +824,9 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
 
     const profile = await fetchProfile(db, target.username);
     if (!profile || !profile.username) {
-      return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: "Profile not found" }));
+      return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorProfileNotFound") }));
     }
-    const title = `${profile.name} (@${profile.username}) on incommon`;
+    const title = translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` });
     return reply.status(200).header("content-type", "application/json; charset=utf-8")
       .header("cache-control", "public, max-age=300")
       .send(JSON.stringify({
@@ -800,18 +837,18 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         title,
         author_name: profile.name,
         author_url: `${server}/s/users/${encodeURIComponent(profile.username)}`,
-        html: oembedHtml(`${server}/embed/users/${encodeURIComponent(profile.username)}`, title, width, 220),
+        html: oembedHtml(`${server}/embed/users/${encodeURIComponent(profile.username)}?lang=${language}`, title, width, 220),
         width,
         height: 220,
       }));
   });
 
-  fastify.get("/embed.js", async (_req, reply) =>
+  fastify.get("/embed.js", async (req, reply) =>
     reply.status(200)
       .header("content-type", "application/javascript; charset=utf-8")
       .header("access-control-allow-origin", "*")
       .header("cache-control", "public, max-age=3600")
-      .send(embedJsSource()));
+      .send(embedJsSource(requestLanguage(req))));
 
   fastify.get("/favicon.svg", async (_req, reply) =>
     reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
