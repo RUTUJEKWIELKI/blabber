@@ -329,6 +329,7 @@ Zacznij od `pnpm doctor` (lokalnie) albo `./scripts/doctor.sh --production`
 | Rozmowy działają tylko w LAN | UDP zamknięte, brak `TURN_EXTERNAL_IP` | Otwórz zakresy UDP, ustaw publiczne IP, test z innej sieci |
 | Caddy nie ma certyfikatu | DNS nie wskazuje na serwer, port 80 zamknięty | Sprawdź rekordy A i firewall; logi caddy |
 | `/health` degraded | Któraś usługa `error` | JSON pokazuje którą; logi tej usługi |
+| `SCHEMA_MISMATCH` / brak tabel twoFactor, passkey | Migracje niezastosowane albo `auth:generate` nadpisał schemat | `git checkout -- packages/db/prisma/schema/auth.prisma`, potem `pnpm db:generate` i `pnpm --filter @blabber/db exec prisma migrate deploy`. NIE kopiuj wygenerowanego schematu auth na `auth.prisma` |
 | Beta: rejestracja odrzucona | `BETA_INVITE_ONLY=true` bez kodu | To zamierzone — wygeneruj kod w panelu Beta |
 
 ## 14. Ostrzeżenia bezpieczeństwa (przeczytaj)

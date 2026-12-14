@@ -208,4 +208,4 @@ blabber/
 
 ## Better Auth Schema Generation
 
-After changing auth plugins or schema options, run `pnpm run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
+After changing auth plugins or schema options, run `pnpm run auth:generate` from the project root. It writes a **reference only** schema to `docs/generated/auth-reference.prisma`. Never copy it over `packages/db/prisma/schema/auth.prisma`: that file is hand-maintained (profile fields and relations), and the `TwoFactor`/`Passkey` models already live in `account.prisma`/`beta1.prisma`, so overwriting creates duplicate models and breaks Prisma validation. Diff the reference against the schema files and merge changes manually, then migrate. If you already overwrote it, restore with `git checkout -- packages/db/prisma/schema/auth.prisma`, then run `pnpm db:generate`.
