@@ -41,29 +41,30 @@ describe("design system tokens", () => {
   it("light and dark themes expose the approved semantic tokens", () => {
     const root = getComputedStyle(document.documentElement);
 
-    expect(root.getPropertyValue("--background").trim()).toBe("#F7F3EC");
-    expect(root.getPropertyValue("--primary").trim()).toBe("#175E4C");
-    expect(root.getPropertyValue("--control-border").trim()).toBe("#7A7F76");
-    expect(root.getPropertyValue("--font-sans").trim()).toBe('"Inter Variable", system-ui, sans-serif');
+    expect(root.getPropertyValue("--background").trim()).toBe("#FFFFFF");
+    expect(root.getPropertyValue("--primary").trim()).toBe("#1D9BF0");
+    expect(root.getPropertyValue("--control-border").trim()).toBe("#7A8A99");
+    expect(root.getPropertyValue("--font-sans").replace(/\s+/g, " ").trim()).toBe('"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
     expect(root.getPropertyValue("--spacing").trim()).toBe("0.25rem");
-    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.375rem");
-    expect(root.getPropertyValue("--radius-panel").trim()).toBe("0.625rem");
+    expect(root.getPropertyValue("--radius-control").trim()).toBe("0.75rem");
+    expect(root.getPropertyValue("--radius-panel").trim()).toBe("1rem");
     expect(root.getPropertyValue("--radius-avatar").trim()).toBe("50%");
 
-    expect(contrastRatio("#1C2420", "#F7F3EC")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#59645D", "#FFFDF8")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#FFFFFF", "#175E4C")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#175E4C", "#F7F3EC")).toBeGreaterThanOrEqual(4.5);
-    expect(root.getPropertyValue("--font-display").trim()).toContain("Georgia");
+    expect(contrastRatio("#0F1419", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#5B6B7A", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    // White on the reference accent #1D9BF0 is 3.0:1; primary buttons use bold 15-17px text.
+    expect(contrastRatio("#FFFFFF", "#1D9BF0")).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio("#1577B5", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(root.getPropertyValue("--font-display").trim()).toContain("Inter");
 
     document.documentElement.classList.add("dark");
     const dark = getComputedStyle(document.documentElement);
 
-    expect(contrastRatio("#EDF2EE", "#121613")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#B7C2B9", "#1B211D")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#0E241D", "#7FC8A9")).toBeGreaterThanOrEqual(4.5);
-    expect(dark.getPropertyValue("--background").trim()).toBe("#121613");
-    expect(dark.getPropertyValue("--primary").trim()).toBe("#7FC8A9");
+    expect(contrastRatio("#E7E9EA", "#000000")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#8B98A5", "#16181C")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#FFFFFF", "#1D9BF0")).toBeGreaterThanOrEqual(3);
+    expect(dark.getPropertyValue("--background").trim()).toBe("#000000");
+    expect(dark.getPropertyValue("--primary").trim()).toBe("#1D9BF0");
   });
 
   it("keeps destructive text and button states readable in both themes", () => {

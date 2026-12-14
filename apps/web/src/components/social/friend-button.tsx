@@ -60,14 +60,14 @@ export function FriendButton({ userId, name }: { userId: string; name: string })
 
   if (state.data.state === "none") {
     return (
-      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={() => request.mutate({ userId })}>
+      <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={pending} onClick={() => request.mutate({ userId })}>
         <UserPlus className="size-4" aria-hidden="true" /> {t("social.addFriend")}
       </Button>
     );
   }
   if (state.data.state === "outgoing") {
     return (
-      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={() => remove.mutate({ userId })}>
+      <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={pending} onClick={() => remove.mutate({ userId })}>
         <X className="size-4" aria-hidden="true" /> {t("social.cancelRequest")}
       </Button>
     );
@@ -75,10 +75,10 @@ export function FriendButton({ userId, name }: { userId: string; name: string })
   if (state.data.state === "incoming") {
     return (
       <span className="inline-flex flex-wrap gap-2">
-        <Button type="button" size="sm" className="min-h-11" disabled={pending} onClick={() => respond.mutate({ userId, accept: true })}>
+        <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={pending} onClick={() => respond.mutate({ userId, accept: true })}>
           <Check className="size-4" aria-hidden="true" /> {t("social.acceptFriend")}
         </Button>
-        <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={() => respond.mutate({ userId, accept: false })}>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={pending} onClick={() => respond.mutate({ userId, accept: false })}>
           {t("social.declineFriend")}
         </Button>
       </span>
@@ -90,7 +90,7 @@ export function FriendButton({ userId, name }: { userId: string; name: string })
         type="button"
         size="sm"
         variant={state.data.closeFriend ? "default" : "outline"}
-        className="min-h-11"
+        className="min-h-11 rounded-full font-semibold"
         aria-pressed={state.data.closeFriend}
         disabled={pending}
         onClick={() => close.mutate({ userId, close: !state.data!.closeFriend })}
@@ -98,7 +98,7 @@ export function FriendButton({ userId, name }: { userId: string; name: string })
         <Star className={`size-4 ${state.data.closeFriend ? "fill-current" : ""}`} aria-hidden="true" />
         {t("social.closeFriend")}
       </Button>
-      <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground" disabled={pending} onClick={() => remove.mutate({ userId })}>
+      <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground rounded-full font-semibold" disabled={pending} onClick={() => remove.mutate({ userId })}>
         <UserMinus className="size-4" aria-hidden="true" /> {t("social.removeFriend")}
       </Button>
     </span>

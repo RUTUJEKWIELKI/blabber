@@ -14,7 +14,7 @@ const CATEGORIES = [
 ] as const;
 
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** In-app feedback (Etap Beta 7): floating button + dialog -> beta.submitFeedback. */
 export function FeedbackDialog() {
@@ -53,7 +53,7 @@ export function FeedbackDialog() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-control border border-border bg-card px-3 text-sm font-semibold shadow-lg shadow-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold shadow-sm shadow-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
       >
         <MessageSquareText aria-hidden="true" size={17} />
         {t("beta7.feedbackOpen")}
@@ -68,12 +68,12 @@ export function FeedbackDialog() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="beta7-feedback-title"
-            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-panel sm:pb-5"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="beta7-feedback-title" className="font-display text-2xl font-semibold tracking-tight">
+                <h2 id="beta7-feedback-title" className="text-xl font-bold tracking-tight">
                   {t("beta7.feedbackTitle")}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta7.feedbackBody")}</p>
@@ -82,7 +82,7 @@ export function FeedbackDialog() {
                 type="button"
                 aria-label={t("beta7.feedbackClose")}
                 onClick={() => setOpen(false)}
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X aria-hidden="true" size={18} />
               </button>
@@ -130,7 +130,7 @@ export function FeedbackDialog() {
               <button
                 type="submit"
                 disabled={submit.isPending || message.trim().length < 3}
-                className="inline-flex min-h-11 items-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {t(submit.isPending ? "beta7.feedbackSending" : "beta7.feedbackSend")}
               </button>

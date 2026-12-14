@@ -107,7 +107,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
@@ -115,17 +115,17 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-panel sm:p-6"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[16px] border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-card-foreground shadow-xl sm:rounded-[16px] sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="min-w-0 font-display text-xl font-semibold tracking-tight break-words">{heading}</h2>
+          <h2 className="min-w-0 text-lg font-bold tracking-tight break-words">{heading}</h2>
           <Button
             ref={closeRef}
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={t("share.closeDialog")}
             onClick={onClose}
           >
@@ -133,24 +133,24 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
           </Button>
         </div>
 
-        <div className="mt-4 border-l-[3px] border-primary bg-muted px-4 py-3">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">incommon</p>
-          <p className="mt-1 line-clamp-3 text-sm leading-6 break-words">{text}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground" title={shareUrl}>{shareUrl}</p>
+        <div className="mt-4 rounded-[14px] border border-border bg-muted/50 px-4 py-3">
+          <p className="text-sm font-bold">incommon</p>
+          <p className="mt-1 line-clamp-3 text-[15px] leading-[1.4] break-words">{text}</p>
+          <p className="mt-1 truncate text-[13px] text-muted-foreground" title={shareUrl}>{shareUrl}</p>
         </div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
           {t("share.previewNote")}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button type="button" className="min-h-11 justify-start" onClick={() => void copy("link", shareUrl, t("share.linkCopied"))}>
+          <Button type="button" className="min-h-11 justify-start rounded-full bg-primary px-4 font-bold text-primary-foreground hover:bg-primary/90" onClick={() => void copy("link", shareUrl, t("share.linkCopied"))}>
             {copied === "link" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
             {t("share.copyLink")}
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 justify-start"
+            className="min-h-11 justify-start rounded-full border-border bg-card px-4 font-semibold hover:bg-muted"
             onClick={() => void copy("discord", shareUrl, t("share.discordCopied"))}
           >
             <Copy className="size-4" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
             <Button
               key={target.id}
               variant="outline"
-              className="min-h-11 justify-start"
+              className="min-h-11 justify-start rounded-full border-border bg-card px-4 font-semibold hover:bg-muted"
               render={
                 <a
                   href={target.href}
@@ -181,7 +181,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 justify-start"
+              className="min-h-11 justify-start rounded-full border-border bg-card px-4 font-semibold hover:bg-muted"
               onClick={() => void navigator.share({ title: heading, text, url: shareUrl }).catch(() => undefined)}
             >
               <Share2 className="size-4" aria-hidden="true" />
@@ -204,7 +204,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
                   aria-pressed={theme === option.id}
                   onClick={() => setTheme(option.id)}
                   className={cn(
-                    "min-h-11 rounded-control border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "min-h-11 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     theme === option.id
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border text-muted-foreground hover:text-foreground",
@@ -216,7 +216,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
             </div>
           </div>
 
-          <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-iframe">
+          <label className="mt-4 block text-[13px] font-semibold text-muted-foreground" htmlFor="share-embed-iframe">
             {t("share.iframe")}
           </label>
           <div className="mt-1 flex gap-2">
@@ -225,16 +225,16 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
               readOnly
               rows={3}
               value={iframeCode}
-              className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
+              className="min-w-0 flex-1 resize-none rounded-[12px] border border-border bg-muted/50 px-3 py-2 font-mono text-xs leading-5 outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               onFocus={(event) => event.target.select()}
             />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("iframe", iframeCode, t("share.embedCodeCopied"))}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full border-border bg-card px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary" onClick={() => void copy("iframe", iframeCode, t("share.embedCodeCopied"))}>
               {copied === "iframe" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
               {t("common.copy")}
             </Button>
           </div>
 
-          <label className="mt-4 block text-xs font-semibold tracking-wide text-muted-foreground uppercase" htmlFor="share-embed-script">
+          <label className="mt-4 block text-[13px] font-semibold text-muted-foreground" htmlFor="share-embed-script">
             {t("share.scriptAuto")}
           </label>
           <div className="mt-1 flex gap-2">
@@ -243,10 +243,10 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
               readOnly
               rows={3}
               value={scriptCode}
-              className="min-w-0 flex-1 resize-none rounded-control border border-border bg-muted px-3 py-2 font-mono text-xs leading-5"
+              className="min-w-0 flex-1 resize-none rounded-[12px] border border-border bg-muted/50 px-3 py-2 font-mono text-xs leading-5 outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               onFocus={(event) => event.target.select()}
             />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => void copy("script", scriptCode, t("share.embedCodeCopied"))}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full border-border bg-card px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary" onClick={() => void copy("script", scriptCode, t("share.embedCodeCopied"))}>
               {copied === "script" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
               {t("common.copy")}
             </Button>

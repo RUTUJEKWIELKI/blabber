@@ -26,10 +26,10 @@ function UserProfilePage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-6 sm:py-8">
+      <section className="py-4 sm:py-6">
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
@@ -37,19 +37,19 @@ function UserProfilePage() {
 
         <div className="mt-4">
           {profileQuery.isPending ? (
-            <div className="rounded-panel border border-border bg-card px-5 sm:px-6">
+            <div className="rounded-[16px] border border-border bg-card px-4 sm:px-5">
               <ProfileSkeleton />
             </div>
           ) : profileQuery.isError ? (
             <div
-              className="rounded-panel border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
+              className="rounded-[16px] border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
               role="alert"
             >
               <h1 className="text-lg font-semibold text-foreground">{t("users.profileNotFound")}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("users.notExistBody")}
               </p>
-              <Button render={<Link to="/search" />} className="mt-4 min-h-11">
+              <Button render={<Link to="/search" />} className="mt-4 min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
                 {t("common.findPeople")}
               </Button>
             </div>

@@ -146,7 +146,7 @@ function StoryViewer({
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card shadow-lg"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex gap-1 px-4 pt-4" aria-hidden="true">
@@ -176,7 +176,7 @@ function StoryViewer({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="min-h-11 min-w-11 text-muted-foreground"
+                className="min-h-11 min-w-11 text-muted-foreground rounded-full font-semibold"
                 aria-label={t("social.storyViewers")}
                 onClick={() => setViewersOpen((v) => !v)}
               >
@@ -186,7 +186,7 @@ function StoryViewer({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="min-h-11 min-w-11 text-muted-foreground"
+                className="min-h-11 min-w-11 text-muted-foreground rounded-full font-semibold"
                 aria-label={t("social.storyArchive")}
                 disabled={archive.isPending}
                 onClick={() => archive.mutate({ storyId: story.id, archived: true })}
@@ -197,7 +197,7 @@ function StoryViewer({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+                className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                 aria-label={t("extras.deleteStory")}
                 disabled={remove.isPending}
                 onClick={() => remove.mutate({ storyId: story.id })}
@@ -210,7 +210,7 @@ function StoryViewer({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="min-h-11 min-w-11"
+            className="min-h-11 min-w-11 rounded-full font-semibold"
             aria-label={t("common.closeDialog")}
             onClick={onClose}
           >
@@ -231,7 +231,7 @@ function StoryViewer({
               className="max-h-[60dvh] w-full object-cover"
             />
           ) : (
-            <p className="p-6 text-center font-display text-2xl font-semibold break-words whitespace-pre-wrap">
+            <p className="p-6 text-center text-2xl font-semibold break-words whitespace-pre-wrap">
               {story.text}
             </p>
           )}
@@ -250,7 +250,7 @@ function StoryViewer({
                   type="button"
                   aria-label={emoji}
                   disabled={react.isPending}
-                  className="min-h-11 min-w-11 cursor-pointer rounded-control text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                  className="min-h-11 min-w-11 cursor-pointer rounded-full text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                   onClick={() => react.mutate({ storyId: story.id, emoji })}
                 >
                   {emoji}
@@ -273,9 +273,9 @@ function StoryViewer({
                 maxLength={1000}
                 onChange={(event) => setReply(event.target.value)}
                 placeholder={t("social.storyReplyPlaceholder", { name: group.user.name })}
-                className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base"
               />
-              <Button type="submit" size="sm" className="min-h-11" disabled={!reply.trim() || replyMutation.isPending}>
+              <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={!reply.trim() || replyMutation.isPending}>
                 <Send className="size-4" aria-hidden="true" /> {t("social.storySendAnswer")}
               </Button>
             </form>
@@ -325,12 +325,12 @@ function StoryViewer({
                   className={inputCls}
                 />
               </label>
-              <Button type="submit" size="sm" variant="outline" className="min-h-11" disabled={!highlightTitle.trim() || createHighlight.isPending}>
+              <Button type="submit" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!highlightTitle.trim() || createHighlight.isPending}>
                 <BookmarkPlus className="size-4" aria-hidden="true" /> {t("social.storyHighlightSave")}
               </Button>
             </form>
             {viewersOpen && (
-              <div className="rounded-panel border border-border p-3">
+              <div className="rounded-2xl border border-border p-3">
                 <h3 className="text-sm font-semibold">{t("social.storyViewers")}</h3>
                 {viewers.isPending ? (
                   <p className="mt-1 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
@@ -364,10 +364,10 @@ function StoryViewer({
         )}
 
         <div className="flex items-center justify-between px-2 py-2">
-          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={previous}>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold" onClick={previous}>
             <ChevronLeft className="size-4" aria-hidden="true" /> {t("extras.storyPrevious")}
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={next}>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold" onClick={next}>
             {t("extras.storyNext")} <ChevronRight className="size-4" aria-hidden="true" />
           </Button>
         </div>
@@ -392,12 +392,12 @@ function CoAuthorInvites() {
   return (
     <ul className="mb-4 space-y-2">
       {invites.data.items.map((invite: any) => (
-        <li key={invite.story.id} className="flex flex-wrap items-center gap-3 rounded-panel border border-border bg-card px-4 py-3 text-sm">
+        <li key={invite.story.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-sm px-4 py-3 text-sm">
           <span className="min-w-0 flex-1">{t("social.storyCoAuthorInvite", { name: invite.author.name })}</span>
-          <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: true })}>
+          <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: true })}>
             {t("social.acceptFriend")}
           </Button>
-          <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: false })}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: false })}>
             {t("social.declineFriend")}
           </Button>
         </li>
@@ -427,11 +427,11 @@ function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }
       ) : (
         <ul className="space-y-3">
           {archive.data.items.map((story: SocialStory) => (
-            <li key={story.id} className="flex items-center gap-3 rounded-panel border border-border p-3">
+            <li key={story.id} className="flex items-center gap-3 rounded-2xl border border-border p-3">
               {story.mediaUrl && story.mediaType === "image" ? (
-                <img src={story.mediaUrl} alt="" className="size-14 shrink-0 rounded-control object-cover" />
+                <img src={story.mediaUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
               ) : (
-                <span className={`flex size-14 shrink-0 items-center justify-center rounded-control p-1 text-center text-xs font-semibold ${STORY_BACKGROUND_CLASSES[story.background ?? "green"]}`}>
+                <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl p-1 text-center text-xs font-semibold ${STORY_BACKGROUND_CLASSES[story.background ?? "green"]}`}>
                   {story.text?.slice(0, 24) ?? ""}
                 </span>
               )}
@@ -444,7 +444,7 @@ function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-11 shrink-0"
+                  className="min-h-11 shrink-0 rounded-full font-semibold"
                   disabled={unarchive.isPending}
                   onClick={() => unarchive.mutate({ storyId: story.id, archived: false })}
                 >

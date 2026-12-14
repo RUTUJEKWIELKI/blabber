@@ -91,13 +91,13 @@ export function Search2({ query, onRunSearch }: {
 
   return (
     <section aria-label={t("beta5.searchAdvanced")} className={`mt-8 ${panelCls}`}>
-      <h2 className="font-display text-lg font-semibold">{t("beta5.searchAdvanced")}</h2>
+      <h2 className="text-lg font-semibold">{t("beta5.searchAdvanced")}</h2>
 
       {history.data && history.data.length > 0 && (
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">{t("beta5.searchHistory")}</h3>
-            <Button type="button" size="sm" variant="ghost" className="min-h-11"
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
               onClick={() => clearHistory.mutate()}>
               {t("common.clear")}
             </Button>
@@ -106,7 +106,7 @@ export function Search2({ query, onRunSearch }: {
             {history.data.map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => onRunSearch(item.query)}
-                  className="min-h-11 cursor-pointer rounded-control border border-border bg-card px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                  className="min-h-11 cursor-pointer rounded-xl border border-border bg-card px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                   {item.query}
                 </button>
               </li>
@@ -120,7 +120,7 @@ export function Search2({ query, onRunSearch }: {
         {!saved.data?.length ? (
           <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchSavedEmpty")}</p>
         ) : (
-          <ul className="mt-2 divide-y divide-border rounded-panel border border-border">
+          <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
             {saved.data.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <button type="button" onClick={() => onRunSearch(item.query)}
@@ -133,7 +133,7 @@ export function Search2({ query, onRunSearch }: {
                     onChange={(e) => updateSaved.mutate({ id: item.id, alertEnabled: e.target.checked })} />
                   {t("beta5.searchAlert")}
                 </label>
-                <Button type="button" size="sm" variant="ghost" className="min-h-11"
+                <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
                   aria-label={t("common.delete")}
                   onClick={() => deleteSaved.mutate({ id: item.id })}>
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -158,7 +158,7 @@ export function Search2({ query, onRunSearch }: {
               <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} className="size-4" />
               {t("beta5.searchAlert")}
             </label>
-            <Button type="submit" variant="outline" className="min-h-11" disabled={createSaved.isPending}>
+            <Button type="submit" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={createSaved.isPending}>
               <BookmarkPlus className="size-4" aria-hidden="true" /> {t("beta5.searchSave")}
             </Button>
           </form>
@@ -171,7 +171,7 @@ export function Search2({ query, onRunSearch }: {
             {kinds.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={kind === id}
                 onClick={() => setKind(id)}
-                className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
                 {label}
               </button>
             ))}
@@ -211,7 +211,7 @@ export function Search2({ query, onRunSearch }: {
                     {results.data.suggestions.map((suggestion) => (
                       <li key={suggestion}>
                         <button type="button" onClick={() => onRunSearch(suggestion)}
-                          className="min-h-11 cursor-pointer rounded-control border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                          className="min-h-11 cursor-pointer rounded-xl border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                           {suggestion}
                         </button>
                       </li>
@@ -226,7 +226,7 @@ export function Search2({ query, onRunSearch }: {
                   </h3>
                   {results.data.communities.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
-                    : <ul className="mt-2 divide-y divide-border rounded-panel border border-border">
+                    : <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
                         {results.data.communities.map((space) => (
                           <li key={space.id} className="px-3 py-2 text-sm">
                             <span className="font-semibold"><Highlighted text={space.name} query={query} /></span>
@@ -243,7 +243,7 @@ export function Search2({ query, onRunSearch }: {
                   </h3>
                   {results.data.channels.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
-                    : <ul className="mt-2 divide-y divide-border rounded-panel border border-border">
+                    : <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
                         {results.data.channels.map((channel) => (
                           <li key={channel.id} className="px-3 py-2 text-sm">
                             <Link to="/messages/$conversationId" params={{ conversationId: channel.id }}
@@ -263,7 +263,7 @@ export function Search2({ query, onRunSearch }: {
                   </h3>
                   {results.data.events.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
-                    : <ul className="mt-2 divide-y divide-border rounded-panel border border-border">
+                    : <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
                         {results.data.events.map((event) => (
                           <li key={event.id} className="px-3 py-2 text-sm">
                             <span className="font-semibold"><Highlighted text={event.title} query={query} /></span>
@@ -288,7 +288,7 @@ export function Search2({ query, onRunSearch }: {
                             <Link to="/posts/$postId" params={{ postId: item.id }}
                               className="block focus-visible:outline-2 focus-visible:outline-ring">
                               <img src={item.imageUrl} alt={item.imageAlt ?? ""}
-                                loading="lazy" className="aspect-square w-full rounded-panel object-cover" />
+                                loading="lazy" className="aspect-square w-full rounded-2xl object-cover" />
                               <span className="mt-1 block truncate text-xs text-muted-foreground">
                                 <Highlighted text={item.content} query={query} />
                               </span>
@@ -302,7 +302,7 @@ export function Search2({ query, onRunSearch }: {
                 <section aria-label={t("profile.tabsPosts")}>
                   {results.data.posts.length === 0
                     ? <EmptyBox>{t("beta5.searchNoResults")}</EmptyBox>
-                    : <ul className="divide-y divide-border rounded-panel border border-border">
+                    : <ul className="divide-y divide-border rounded-2xl border border-border">
                         {results.data.posts.map((post) => (
                           <li key={post.id} className="flex gap-3 px-3 py-2">
                             <UserAvatar name={post.author.name} image={post.author.image} size="sm" />
@@ -328,7 +328,7 @@ export function Search2({ query, onRunSearch }: {
                     {results.data.hashtags.map(({ tag, count }) => (
                       <li key={tag}>
                         <button type="button" onClick={() => onRunSearch(`#${tag}`)}
-                          className="min-h-11 cursor-pointer rounded-control border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                          className="min-h-11 cursor-pointer rounded-xl border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                           #{tag} <span className="text-muted-foreground">{count}</span>
                         </button>
                       </li>

@@ -26,7 +26,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
     <div className={panelCls}>
-      <p className="font-display text-2xl font-semibold tabular-nums">{formatNumber(value)}</p>
+      <p className="text-xl font-bold tracking-tight tabular-nums">{formatNumber(value)}</p>
       <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
     </div>
   );
@@ -92,7 +92,7 @@ function StudioPage() {
               </div>
 
               <div className={`${panelCls} mt-6`}>
-                <h2 className="font-display text-lg font-semibold">{t("extras.studioLast14")}</h2>
+                <h2 className="text-lg font-semibold">{t("extras.studioLast14")}</h2>
                 <div
                   className="mt-4 flex h-36 items-end gap-1"
                   role="img"
@@ -116,7 +116,7 @@ function StudioPage() {
                         style={{ height: `${Math.max(3, (day.posts / max) * 100)}%` }}
                       />
                       <span
-                        className="w-1/3 bg-[#9A3B1E]"
+                        className="w-1/3 bg-primary/40"
                         style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }}
                       />
                     </div>
@@ -128,7 +128,7 @@ function StudioPage() {
                     {t("extras.studioPosts")}
                   </span>
                   <span>
-                    <span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />
+                    <span className="mr-1 inline-block size-2.5 bg-primary/40" />
                     {t("extras.studioLikes")}
                   </span>
                 </p>
@@ -145,10 +145,10 @@ function StudioPage() {
                 </ul>
               </div>
 
-              <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.studioTopPosts")}</h2>
+              <h2 className="mt-8 text-lg font-semibold">{t("extras.studioTopPosts")}</h2>
               {stats.data.topPosts.length ? (
-                <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
-                  <div className="divide-y divide-border">
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className="space-y-3">
                     {(stats.data.topPosts as unknown as FeedPost[]).map((post) => (
                       <PostCard key={post.id} post={post} currentUserId={user.id} />
                     ))}
@@ -172,7 +172,7 @@ function StudioPage() {
         ) : (
           wrapped.data && (
             <section className="mt-10" aria-label={t("extras.wrappedTitle", { year: wrapped.data.year })}>
-              <h2 className="font-display text-2xl font-semibold">
+              <h2 className="text-xl font-bold tracking-tight">
                 {t("extras.wrappedTitle", { year: wrapped.data.year })}
               </h2>
               {wrappedEmpty ? (
@@ -187,7 +187,7 @@ function StudioPage() {
                     ))}
                   </div>
                   <div className={`${panelCls} mt-4`}>
-                    <h3 className="font-display text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h3>
+                    <h3 className="text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h3>
                     {wrapped.data.topHashtags.length ? (
                       <ul className="mt-3 flex flex-wrap gap-2">
                         {wrapped.data.topHashtags.map((entry: any) => (
@@ -195,7 +195,7 @@ function StudioPage() {
                             <Link
                               to="/tags/$tag"
                               params={{ tag: entry.tag }}
-                              className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
                             >
                               <Hash className="size-4 text-primary" aria-hidden="true" />
                               {entry.tag}
@@ -211,17 +211,17 @@ function StudioPage() {
                     )}
                     {wrapped.data.mostLikedPost && (
                       <div className="mt-5 border-t border-border pt-4">
-                        <h3 className="font-display text-lg font-semibold">{t("extras.wrappedMostLiked")}</h3>
+                        <h3 className="text-lg font-semibold">{t("extras.wrappedMostLiked")}</h3>
                         <Link
                           to="/posts/$postId"
                           params={{ postId: wrapped.data.mostLikedPost.id }}
-                          className="mt-2 block rounded-panel border border-border bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring"
+                          className="mt-2 block rounded-2xl border border-border bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           {wrapped.data.mostLikedPost.imageUrl && (
                             <img
                               src={wrapped.data.mostLikedPost.imageUrl}
                               alt=""
-                              className="mb-3 max-h-56 w-full rounded-control object-cover"
+                              className="mb-3 max-h-56 w-full rounded-xl object-cover"
                               loading="lazy"
                             />
                           )}

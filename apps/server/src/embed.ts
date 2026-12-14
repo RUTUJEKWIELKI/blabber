@@ -144,7 +144,7 @@ function metaTags(meta: Meta): string {
     `<title>${e(meta.title)}</title>`,
     `<meta name="description" content="${e(meta.description)}" />`,
     meta.noindex ? `<meta name="robots" content="noindex" />` : "",
-    `<meta name="theme-color" content="#175E4C" />`,
+    `<meta name="theme-color" content="#1D9BF0" />`,
     `<link rel="canonical" href="${e(meta.url)}" />`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
@@ -172,14 +172,14 @@ function metaTags(meta: Meta): string {
 
 const PAGE_CSS = `
   :root{color-scheme:light dark}
-  body{margin:0;min-height:100svh;display:grid;place-items:center;background:#F7F3EC;color:#1C2420;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;box-sizing:border-box}
-  @media (prefers-color-scheme:dark){body{background:#121613;color:#EDF2EE}}
+  body{margin:0;min-height:100svh;display:grid;place-items:center;background:#FFFFFF;color:#0F1419;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;box-sizing:border-box}
+  @media (prefers-color-scheme:dark){body{background:#000000;color:#E7E9EA}}
   main{max-width:34rem}
-  .wordmark{font-family:Palatino,Georgia,serif;font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
-  .wordmark i{color:#175E4C;font-style:normal}
-  @media (prefers-color-scheme:dark){.wordmark i{color:#7FC8A9}}
+  .wordmark{font-family:system-ui,sans-serif;font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+  .wordmark i{color:#1D9BF0;font-style:normal}
+  @media (prefers-color-scheme:dark){.wordmark i{color:#1D9BF0}}
   p{line-height:1.6;color:inherit;opacity:.82}
-  a.btn{display:inline-block;margin-top:8px;padding:12px 18px;border-radius:6px;background:#175E4C;color:#fff;text-decoration:none;font-weight:600}
+  a.btn{display:inline-block;margin-top:8px;padding:12px 18px;border-radius:6px;background:#1D9BF0;color:#fff;text-decoration:none;font-weight:600}
 `;
 
 export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string, language: SupportedLanguage = "en"): string {
@@ -251,16 +251,16 @@ export function renderOgSvg(input: { heading: string; subheading?: string; body?
   const e = escapeHtml;
   const bodyLines = input.body ? wrapText(input.body, 42, 4) : [];
   const bodySvg = bodyLines
-    .map((line, i) => `<text x="84" y="${300 + i * 58}" font-family="Palatino, Georgia, serif" font-size="44" fill="#1C2420">${e(line)}</text>`)
+    .map((line, i) => `<text x="84" y="${300 + i * 58}" font-family="system-ui, sans-serif" font-size="44" fill="#0F1419">${e(line)}</text>`)
     .join("\n  ");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${e(input.heading)}">
-  <rect width="1200" height="630" fill="#F7F3EC"/>
-  <rect x="0" y="0" width="14" height="630" fill="#175E4C"/>
-  <text x="84" y="118" font-family="Palatino, Georgia, serif" font-size="46" font-weight="700" fill="#1C2420">incommon<tspan fill="#175E4C">.</tspan></text>
-  <text x="84" y="196" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#1C2420">${e(truncate(input.heading, 48))}</text>
-  ${input.subheading ? `<text x="84" y="242" font-family="system-ui, sans-serif" font-size="27" fill="#52615A">${e(truncate(input.subheading, 60))}</text>` : ""}
+  <rect width="1200" height="630" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="14" height="630" fill="#1D9BF0"/>
+  <text x="84" y="118" font-family="system-ui, sans-serif" font-size="46" font-weight="700" fill="#0F1419">incommon<tspan fill="#1D9BF0">.</tspan></text>
+  <text x="84" y="196" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#0F1419">${e(truncate(input.heading, 48))}</text>
+  ${input.subheading ? `<text x="84" y="242" font-family="system-ui, sans-serif" font-size="27" fill="#5B6B7A">${e(truncate(input.subheading, 60))}</text>` : ""}
   ${bodySvg}
-  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#52615A">${e(translateServer(language, "tagline"))}</text>
+  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#5B6B7A">${e(translateServer(language, "tagline"))}</text>
 </svg>
 `;
 }
@@ -269,9 +269,9 @@ export function renderOgSvg(input: { heading: string; subheading?: string; body?
 
 function embedCss(theme: EmbedTheme): string {
   const dark = `
-    --bg:#171C19;--card:#1D2420;--ink:#EDF2EE;--muted:#A9B8AE;--line:#33413A;--accent:#7FC8A9;--accent-ink:#10231B;`;
+    --bg:#000000;--card:#16181C;--ink:#E7E9EA;--muted:#8B98A5;--line:#2F3336;--accent:#1D9BF0;--accent-ink:#FFFFFF;`;
   const light = `
-    --bg:#F7F3EC;--card:#FFFFFF;--ink:#1C2420;--muted:#52615A;--line:#DDD5C6;--accent:#175E4C;--accent-ink:#FFFFFF;`;
+    --bg:#FFFFFF;--card:#FFFFFF;--ink:#0F1419;--muted:#5B6B7A;--line:#E5E7EB;--accent:#1D9BF0;--accent-ink:#FFFFFF;`;
   const vars = theme === "dark" ? dark : theme === "light" ? light : `${light}
     @media (prefers-color-scheme:dark){:root{${dark}}}`;
   return `
@@ -289,7 +289,7 @@ function embedCss(theme: EmbedTheme): string {
   .content{margin:14px 0 0;font-size:1.0625rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
   .bio{margin:12px 0 0;line-height:1.6;overflow-wrap:anywhere}
   .foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:16px;align-items:center;color:var(--muted);font-size:.875rem}
-  .wordmark{margin-left:auto;font-family:Palatino,Georgia,serif;font-weight:700;color:var(--ink)}
+  .wordmark{margin-left:auto;font-family:system-ui,sans-serif;font-weight:700;color:var(--ink)}
   .wordmark i{color:var(--accent);font-style:normal}
   .stats{display:flex;gap:18px;flex-wrap:wrap}
   .stats b{color:var(--ink)}
@@ -936,5 +936,5 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       .send(FAVICON_SVG));
 }
 
-export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#F7F3EC"/><text x="14" y="44" font-family="Palatino, Georgia, serif" font-size="40" font-weight="700" fill="#1C2420">i<tspan fill="#175E4C">.</tspan></text></svg>
+export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#FFFFFF"/><text x="14" y="44" font-family="system-ui, sans-serif" font-size="40" font-weight="700" fill="#0F1419">i<tspan fill="#1D9BF0">.</tspan></text></svg>
 `;

@@ -138,15 +138,15 @@ function OnboardingPage() {
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 text-muted-foreground"
+          className="min-h-11 text-muted-foreground rounded-full font-semibold"
           onClick={() => finish("dismissed")}
         >
           {t("design.onboardingSkipAll")}
         </Button>
       </div>
 
-      <h1 className="v3-title mt-10">{t("design.onboardingTitle")}</h1>
-      <p className="v3-subtitle max-w-prose">{t("design.onboardingSubtitle")}</p>
+      <h1 className="mt-10 text-xl font-bold tracking-tight">{t("design.onboardingTitle")}</h1>
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("design.onboardingSubtitle")}</p>
 
       <div className="mt-8">
         <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
@@ -170,8 +170,8 @@ function OnboardingPage() {
         </div>
       </div>
 
-      <section aria-labelledby="onboarding-step-title" className="v3-enter mt-8 rounded-panel border border-border bg-card p-5 sm:p-7" key={step}>
-        <h2 id="onboarding-step-title" className="v3-section-title text-xl">
+      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-7" key={step}>
+        <h2 id="onboarding-step-title" className="text-xl font-bold tracking-tight">
           {stepTitles[step]}
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{stepBodies[step]}</p>
@@ -340,21 +340,21 @@ function OnboardingPage() {
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {step > 0 && (
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => goTo(step - 1)}>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => goTo(step - 1)}>
             {t("design.onboardingBack")}
           </Button>
         )}
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 text-muted-foreground"
+          className="min-h-11 text-muted-foreground rounded-full font-semibold"
           onClick={() => (step >= ONBOARDING_STEPS.length - 1 ? finish("dismissed") : goTo(step + 1))}
         >
           {t("design.onboardingSkip")}
         </Button>
         <Button
           type="button"
-          className="ml-auto min-h-11"
+          className="ml-auto min-h-11 rounded-full font-semibold"
           disabled={busy}
           onClick={() => void continueFromStep()}
         >

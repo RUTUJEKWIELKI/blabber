@@ -100,14 +100,14 @@ function AppealForm() {
             <textarea value={body} onChange={(e) => setBody(e.target.value)} required minLength={10} maxLength={4000} rows={4} className={inputCls} />
           </label>
         </div>
-        <Button type="submit" size="sm" className="mt-3 min-h-11" disabled={create.isPending}>
+        <Button type="submit" size="sm" className="mt-3 min-h-11 rounded-full font-semibold" disabled={create.isPending}>
           {t("admin.appealSubmit")}
         </Button>
       </form>
 
       {mine.data && (mine.data as unknown as any[]).length > 0 && (
         <section className={panelCls}>
-          <h2 className="font-display text-lg font-semibold tracking-tight">{t("admin.myAppeals")}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{t("admin.myAppeals")}</h2>
           <ul className="mt-3 space-y-3 text-sm">
             {(mine.data as unknown as any[]).map((appeal: any) => (
               <li key={appeal.id} className="border-b border-border pb-3 last:border-0">
@@ -134,14 +134,14 @@ function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("admin.title")}</h1>
+          <h1 className="text-xl font-bold tracking-tight">{t("admin.title")}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("admin.subtitle")}</p>
         </div>
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("nav.homeShort")}
         </Link>
@@ -155,7 +155,7 @@ function AdminPage() {
         ) : !me.data.isStaff ? (
           <div className="space-y-4">
             <section className={panelCls} role="alert">
-              <h2 className="font-display text-xl font-semibold tracking-tight">
+              <h2 className="text-xl font-semibold tracking-tight">
                 {me.data.suspended ? t("admin.suspendedTitle") : t("admin.deniedTitle")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -180,8 +180,8 @@ function AdminPage() {
                   onClick={() => setTab(item.id)}
                   className={
                     tab === item.id
-                      ? "inline-flex min-h-11 items-center rounded-control bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      : "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      ? "inline-flex min-h-11 items-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      : "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   }
                 >
                   {t(item.label)}

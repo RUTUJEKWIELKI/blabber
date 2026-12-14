@@ -148,7 +148,7 @@ function ParticipantTile({ tile, speakerId }: { tile: Tile; speakerId: string | 
   return (
     <figure
       className={cn(
-        "relative overflow-hidden rounded-panel border bg-card",
+        "relative overflow-hidden rounded-2xl border bg-card",
         tile.isSpeaking ? "border-primary" : "border-border",
       )}
     >
@@ -163,7 +163,7 @@ function ParticipantTile({ tile, speakerId }: { tile: Tile; speakerId: string | 
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center px-4 text-center">
-            <span className="font-display text-lg font-semibold text-muted-foreground">
+            <span className="text-lg font-semibold text-muted-foreground">
               {tile.name}
             </span>
           </div>
@@ -413,7 +413,7 @@ export function RoomStage({
     <label className="block text-sm font-medium">
       {label}
       <select
-        className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         value={value ?? ""}
         onChange={(event) => void switchDevice(kind, event.target.value)}
       >
@@ -467,27 +467,27 @@ export function RoomStage({
       <div className="mt-4 flex flex-wrap gap-2">
         {canPublish && (
           <>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => void toggleMic()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleMic()}>
               {micOn ? <MicOff className="size-4" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
               {micOn ? t("live.mute") : t("live.unmute")}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => void toggleCamera()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleCamera()}>
               {cameraOn ? <VideoOff className="size-4" aria-hidden="true" /> : <Video className="size-4" aria-hidden="true" />}
               {cameraOn ? t("live.cameraOff") : t("live.cameraOn")}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => void toggleShare()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleShare()}>
               <MonitorUp className="size-4" aria-hidden="true" />
               {sharing ? t("live.stopSharing") : t("live.shareScreen")}
             </Button>
           </>
         )}
-        <Button type="button" variant="destructive" className="min-h-11" onClick={onLeave}>
+        <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" onClick={onLeave}>
           <PhoneOff className="size-4" aria-hidden="true" />
           {t("live.leave")}
         </Button>
       </div>
 
-      <details className="mt-5 rounded-panel border border-border bg-card p-4">
+      <details className="mt-5 rounded-2xl border border-border bg-card shadow-sm p-4">
         <summary className="min-h-11 cursor-pointer text-sm font-semibold">{t("live.devices")}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {deviceSelect(t("live.microphone"), "audioinput", devices.microphones, prefs.microphoneId)}
@@ -519,7 +519,7 @@ export function RoomStage({
         <Button
           type="button"
           variant="outline"
-          className="mt-3 min-h-11"
+          className="mt-3 min-h-11 rounded-full font-semibold"
           onClick={() =>
             void onSavePrefs(prefs).then(
               () => toast.success(t("live.devicesSaved")),

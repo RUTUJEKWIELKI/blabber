@@ -101,7 +101,7 @@ export function MarkdownLite({ source }: { source: string }) {
     if (code !== null) {
       if (/^```/.test(line.trim())) {
         blocks.push(
-          <pre key={key++} className="overflow-x-auto rounded-control bg-muted p-3 font-mono text-sm leading-6">
+          <pre key={key++} className="overflow-x-auto rounded-xl bg-muted p-3 font-mono text-sm leading-6">
             {code.join("\n")}
           </pre>,
         );
@@ -122,10 +122,10 @@ export function MarkdownLite({ source }: { source: string }) {
       const level = heading[1]!.length;
       const cls =
         level === 1
-          ? "font-display text-2xl font-semibold tracking-tight"
+          ? "text-2xl font-semibold tracking-tight"
           : level === 2
-            ? "font-display text-xl font-semibold tracking-tight"
-            : "font-display text-lg font-semibold";
+            ? "text-xl font-semibold tracking-tight"
+            : "text-lg font-semibold";
       const content = renderInline(heading[2]!.trim(), `h${key}`);
       blocks.push(
         level === 1 ? (
@@ -167,7 +167,7 @@ export function MarkdownLite({ source }: { source: string }) {
   }
   if (code !== null) {
     blocks.push(
-      <pre key={key++} className="overflow-x-auto rounded-control bg-muted p-3 font-mono text-sm leading-6">
+      <pre key={key++} className="overflow-x-auto rounded-xl bg-muted p-3 font-mono text-sm leading-6">
         {code.join("\n")}
       </pre>,
     );

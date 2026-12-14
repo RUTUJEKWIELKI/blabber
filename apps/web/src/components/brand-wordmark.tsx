@@ -5,5 +5,5 @@ type BrandWordmarkProps = {
 };
 
 export function BrandWordmark({ className }: BrandWordmarkProps) {
-  return <span className={cn("brand-wordmark", className)}>incommon</span>;
+  return <span className={cn("brand-wordmark select-none", className)}>incommon</span>;
 }

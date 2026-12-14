@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { tokenizePostText } from "@/lib/post-text";
 
 const linkClass =
-  "font-medium break-words text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "break-words rounded-sm text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function RichText({ content }: { content: string }) {
   return (

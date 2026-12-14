@@ -11,9 +11,9 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const primaryCls =
-  "inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const ghostCls =
-  "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * Guided tour after sign-in (Etap Beta 7). Skippable, resumable: progress
@@ -57,7 +57,7 @@ export function BetaTour() {
   return (
     <aside
       aria-labelledby="beta7-tour-title"
-      className="fixed right-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-11rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-5 shadow-lg shadow-black/10 sm:bottom-24"
+      className="fixed right-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-11rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-5 shadow-black/10 sm:bottom-24"
     >
       <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {t("beta7.tourTitle")} ·{" "}
@@ -66,7 +66,7 @@ export function BetaTour() {
           total: formatNumber(TOUR_STEPS.length),
         })}
       </p>
-      <h2 id="beta7-tour-title" className="font-display mt-2 text-xl font-semibold tracking-tight">
+      <h2 id="beta7-tour-title" className="mt-2 text-xl font-semibold tracking-tight">
         {t(entry.titleKey)}
       </h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t(entry.bodyKey)}</p>

@@ -57,10 +57,10 @@ export function ChannelCatalog() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("chat.catalogSearch")}
           aria-label={t("chat.catalogSearch")}
-          className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="min-h-12 w-full rounded-2xl border border-control-border bg-card py-3 pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
         />
       </div>
-      <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
         {catalog.isPending ? (
           <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
             <Skeleton className="h-11 w-64" />
@@ -69,7 +69,7 @@ export function ChannelCatalog() {
         ) : catalog.isError ? (
           <div className="px-4 py-8 text-center">
             <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-            <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => void catalog.refetch()}>
+            <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void catalog.refetch()}>
               {t("common.tryAgain")}
             </Button>
           </div>
@@ -102,11 +102,11 @@ export function ChannelCatalog() {
                     <span className="block text-xs text-muted-foreground">{t("chat.subscribers", { count })}</span>
                   </span>
                   {isSubscribed ? (
-                    <Button type="button" variant="outline" className="min-h-11 shrink-0" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId: item.id })}>
+                    <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId: item.id })}>
                       {t("chat.unsubscribe")}
                     </Button>
                   ) : (
-                    <Button type="button" className="min-h-11 shrink-0" disabled={subscribe.isPending} onClick={() => subscribe.mutate({ conversationId: item.id })}>
+                    <Button type="button" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={subscribe.isPending} onClick={() => subscribe.mutate({ conversationId: item.id })}>
                       {t("chat.subscribe")}
                     </Button>
                   )}

@@ -25,10 +25,10 @@ function UserByUsernamePage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-6 sm:py-8">
+      <section className="py-4 sm:py-6">
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
@@ -36,18 +36,18 @@ function UserByUsernamePage() {
 
         <div className="mt-4">
           {profileQuery.isPending ? (
-            <div className="space-y-3 rounded-panel border border-border bg-card p-5 sm:p-6">
-              <Skeleton className="h-16 w-16 rounded-avatar" />
+            <div className="space-y-3 rounded-[16px] border border-border bg-card p-4 sm:p-5">
+              <Skeleton className="size-20 rounded-full" />
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-4 w-64" />
             </div>
           ) : profileQuery.isError ? (
-            <div className="rounded-panel border border-destructive/40 bg-destructive/5 px-4 py-6 text-center" role="alert">
+            <div className="rounded-[16px] border border-destructive/40 bg-destructive/5 px-4 py-6 text-center" role="alert">
               <h1 className="text-lg font-semibold text-foreground">{t("users.profileNotFound")}</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("users.noUsernameBody", { username })}
               </p>
-              <Button render={<Link to="/search" />} className="mt-4 min-h-11">
+              <Button render={<Link to="/search" />} className="mt-4 min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
                 {t("common.findPeople")}
               </Button>
             </div>

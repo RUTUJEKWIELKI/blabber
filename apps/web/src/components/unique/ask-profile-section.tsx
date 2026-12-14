@@ -39,7 +39,7 @@ export function AskProfileSection({
 
   return (
     <section aria-label={t("unique.askProfileTitle")} className="mt-5 border-t border-border pt-4">
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <MessageCircleQuestion className="size-5 text-primary" aria-hidden="true" />
         {t("unique.askProfileTitle")}
       </h2>
@@ -89,13 +89,13 @@ export function AskProfileSection({
               type="button"
               size="sm"
               variant={anonymous ? "default" : "outline"}
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               aria-pressed={anonymous}
               onClick={() => setAnonymous((v) => !v)}
             >
               {t("unique.askAnonymousToggle")}
             </Button>
-            <Button type="submit" size="sm" className="min-h-11" disabled={ask.isPending || question.trim().length < 3}>
+            <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={ask.isPending || question.trim().length < 3}>
               {t("unique.askSend")}
             </Button>
           </div>

@@ -27,14 +27,14 @@ function TagPage() {
   }));
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <Link to="/explore" className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"><ArrowLeft className="size-4" aria-hidden="true" /> {t("explore.title")}</Link>
+      <section className="py-4 sm:py-6">
+        <Link to="/explore" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><ArrowLeft className="size-4" aria-hidden="true" /> {t("explore.title")}</Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-1 font-display text-3xl font-semibold tracking-tight sm:text-4xl"><Hash className="size-7 text-primary" aria-hidden="true" />{tag}</h1>
-          <Button type="button" variant={following ? "outline" : "default"} className="min-h-11" aria-pressed={following} disabled={toggle.isPending} onClick={() => toggle.mutate({ tag })}>{following ? t("tags.followingHashtag") : t("tags.followHashtag")}</Button>
+          <h1 className="flex min-w-0 items-center gap-1 text-xl font-bold tracking-tight break-all"><Hash className="size-6 shrink-0 text-primary" aria-hidden="true" />{tag}</h1>
+          <Button type="button" variant={following ? "outline" : "default"} className={following ? "min-h-11 rounded-full border-border bg-transparent px-4 font-bold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" : "min-h-11 rounded-full border-transparent bg-foreground px-4 font-bold text-background hover:bg-foreground/90 hover:text-background"} aria-pressed={following} disabled={toggle.isPending} onClick={() => toggle.mutate({ tag })}>{following ? t("tags.followingHashtag") : t("tags.followHashtag")}</Button>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{t("tags.postsWith", { tag })}</p>
-        <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
+        <p className="mt-0.5 text-sm text-muted-foreground">{t("tags.postsWith", { tag })}</p>
+        <div className="mt-4">
           <PostFeed currentUserId={user.id} hashtag={tag} emptyTitle={t("tags.noPosts", { tag })} emptyDescription={t("tags.writeFirst")} />
         </div>
       </section>

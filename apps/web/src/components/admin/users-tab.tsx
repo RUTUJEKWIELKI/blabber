@@ -164,7 +164,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                       type="button"
                       size="sm"
                       variant={selectedId === user.id ? "default" : "outline"}
-                      className="min-h-11"
+                      className="min-h-11 rounded-full font-semibold"
                       onClick={() => setSelectedId(selectedId === user.id ? null : user.id)}
                     >
                       {t("admin.actionDetails")}

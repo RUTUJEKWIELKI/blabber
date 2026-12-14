@@ -32,7 +32,7 @@ function Toggle({
         type="button"
         size="sm"
         variant={checked ? "default" : "outline"}
-        className="min-h-11"
+        className="min-h-11 rounded-full font-semibold"
         aria-pressed={checked}
         onClick={() => onChange(!checked)}
       >
@@ -63,7 +63,7 @@ function Choice<T extends string>({
             type="button"
             size="sm"
             variant={value === option.value ? "default" : "outline"}
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
           >
@@ -139,7 +139,7 @@ export function QuietSettingsSection() {
   return (
     <div className="space-y-8">
       <section aria-label={t("unique.quietTitle")}>
-        <h3 className="font-display text-base font-semibold">{t("unique.quietTitle")}</h3>
+        <h3 className="text-base font-semibold">{t("unique.quietTitle")}</h3>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("unique.quietBody")}</p>
         {isQuietActive(quiet) && (
           <p className="mt-2 text-sm font-medium text-primary">{t("unique.quietActiveNote")}</p>
@@ -178,7 +178,7 @@ export function QuietSettingsSection() {
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               onClick={() => updateQuiet({ quietStartMin: null, quietEndMin: null })}
             >
               {t("unique.quietScheduleOff")}
@@ -195,7 +195,7 @@ export function QuietSettingsSection() {
               type="button"
               size="sm"
               variant={quiet.quietDailyLimitMin === limit ? "default" : "outline"}
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               aria-pressed={quiet.quietDailyLimitMin === limit}
               onClick={() => updateQuiet({ quietDailyLimitMin: limit })}
             >
@@ -207,14 +207,14 @@ export function QuietSettingsSection() {
           {t("unique.quietUsedToday", { count: usedMinutes })}
         </p>
         {quiet.quietDailyLimitMin !== null && usedMinutes >= quiet.quietDailyLimitMin && (
-          <p className="mt-2 rounded-control border border-border bg-accent px-3 py-2 text-sm font-medium" role="status">
+          <p className="mt-2 rounded-xl border border-border bg-accent px-3 py-2 text-sm font-medium" role="status">
             {t("unique.quietLimitReached")}
           </p>
         )}
       </section>
 
       <section aria-label={t("unique.askSettingsTitle")}>
-        <h3 className="font-display text-base font-semibold">{t("unique.askSettingsTitle")}</h3>
+        <h3 className="text-base font-semibold">{t("unique.askSettingsTitle")}</h3>
         <div className="mt-2">
           <Choice
             label={t("unique.askWho")}
@@ -236,7 +236,7 @@ export function QuietSettingsSection() {
       </section>
 
       <section aria-label={t("unique.cg2Visibility")}>
-        <h3 className="font-display text-base font-semibold">{t("unique.cg2Visibility")}</h3>
+        <h3 className="text-base font-semibold">{t("unique.cg2Visibility")}</h3>
         <div className="mt-2">
           <Choice
             label={t("unique.cg2Visibility")}

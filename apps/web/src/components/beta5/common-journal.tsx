@@ -73,7 +73,7 @@ export function CommonJournal() {
             sharedWith: sharedWith.split(",").map((s) => s.trim()).filter(Boolean),
           });
         }}>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <BookOpen className="size-5 text-primary" aria-hidden="true" /> {t("beta5.journalNew")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.journalTitleField")}
@@ -106,16 +106,16 @@ export function CommonJournal() {
           <input value={sharedWith} onChange={(e) => setSharedWith(e.target.value)} className={inputCls} />
         </label>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="submit" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {editingId ? t("common.save") : t("beta5.create")}
           </Button>
           {editingId && (
-            <Button type="button" variant="ghost" className="min-h-11"
+            <Button type="button" variant="ghost" className="min-h-11 rounded-full font-semibold"
               onClick={() => { setEditingId(null); setTitle(""); setBody(""); }}>
               {t("common.cancel")}
             </Button>
           )}
-          <Button type="button" variant="outline" className="min-h-11"
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
             disabled={exportQuery.isFetching}
             onClick={() => void exportQuery.refetch().then((result) => {
               if (result.data) downloadJson("incommon-journal.json", result.data);
@@ -127,15 +127,15 @@ export function CommonJournal() {
 
       <section className={panelCls} aria-label={t("beta5.journalCalendar")}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold">
+          <h2 className="text-lg font-semibold">
             {t("beta5.journalCalendar")} · {monthName}
           </h2>
           <div className="flex gap-1">
-            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11"
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
               aria-label={t("beta5.mediaPrev")} onClick={() => shiftMonth(-1)}>
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11"
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
               aria-label={t("beta5.mediaNext")} onClick={() => shiftMonth(1)}>
               <ChevronRight className="size-5" aria-hidden="true" />
             </Button>
@@ -175,7 +175,7 @@ export function CommonJournal() {
           ] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -188,7 +188,7 @@ export function CommonJournal() {
                 <li key={entry.id} className={panelCls}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-display text-lg font-semibold">{entry.title}</p>
+                      <p className="text-lg font-semibold">{entry.title}</p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {formatDate(entry.entryDate, language)}
                         {entry.mood ? ` · ${entry.mood}` : ""}
@@ -200,7 +200,7 @@ export function CommonJournal() {
                     </div>
                     {entry.author && !entry.mine && (
                       <Link to="/users/$userId" params={{ userId: entry.author.id }}
-                        className="flex shrink-0 items-center gap-2 rounded-control focus-visible:outline-2 focus-visible:outline-ring">
+                        className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                         <UserAvatar name={entry.author.name} image={entry.author.image} size="sm" />
                         <span className="text-sm font-medium">{entry.author.name}</span>
                       </Link>
@@ -209,7 +209,7 @@ export function CommonJournal() {
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{entry.body}</p>
                   {entry.mine && (
                     <div className="mt-3 flex gap-2">
-                      <Button type="button" size="sm" variant="outline" className="min-h-11"
+                      <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold"
                         onClick={() => {
                           setEditingId(entry.id);
                           setTitle(entry.title);
@@ -222,7 +222,7 @@ export function CommonJournal() {
                         }}>
                         {t("common.edit")}
                       </Button>
-                      <Button type="button" size="sm" variant="ghost" className="min-h-11 text-destructive"
+                      <Button type="button" size="sm" variant="ghost" className="min-h-11 text-destructive rounded-full font-semibold"
                         onClick={() => remove.mutate({ id: entry.id })}>
                         {t("common.delete")}
                       </Button>
@@ -271,7 +271,7 @@ export function CommonRewind() {
           {([["month", t("beta5.rewindMonth")], ["year", t("beta5.rewindYear")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={kind === id}
               onClick={() => setKind(id)}
-              className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -294,7 +294,7 @@ export function CommonRewind() {
       {rewind.isPending ? <LoadingLine /> : rewind.isError || !rewind.data ? <ErrorLine /> : (
         <>
           <section className={panelCls} aria-label={t("beta5.tabRewind")}>
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
               <History className="size-5 text-primary" aria-hidden="true" />
               {kind === "month" ? `${monthName(month)} ${year}` : year}
             </h2>
@@ -303,9 +303,9 @@ export function CommonRewind() {
             ) : (
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {stats.map(([label, value]) => (
-                  <div key={label} className="rounded-panel border border-border px-3 py-2">
+                  <div key={label} className="rounded-2xl border border-border px-3 py-2">
                     <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
+                    <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -313,14 +313,14 @@ export function CommonRewind() {
           </section>
 
           <section className={panelCls} aria-label={t("extras.wrappedTopHashtags")}>
-            <h2 className="font-display text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h2>
+            <h2 className="text-lg font-semibold">{t("extras.wrappedTopHashtags")}</h2>
             {rewind.data.topHashtags.length === 0
               ? <p className="mt-2 text-sm text-muted-foreground">{t("extras.wrappedNoHashtags")}</p>
               : <ul className="mt-2 flex flex-wrap gap-1">
                   {rewind.data.topHashtags.map(({ tag, count }) => (
                     <li key={tag}>
                       <Link to="/tags/$tag" params={{ tag }}
-                        className="inline-flex min-h-11 items-center rounded-control border border-border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                        className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
                         #{tag} <span className="ml-1 text-muted-foreground">{count}</span>
                       </Link>
                     </li>
@@ -330,7 +330,7 @@ export function CommonRewind() {
               <div className="mt-4 border-t border-border pt-3">
                 <h3 className="text-sm font-semibold">{t("extras.wrappedMostLiked")}</h3>
                 <Link to="/posts/$postId" params={{ postId: rewind.data.mostLikedPost.id }}
-                  className="mt-1 block rounded-control text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                  className="mt-1 block rounded-xl text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                   {rewind.data.mostLikedPost.content}
                 </Link>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -342,7 +342,7 @@ export function CommonRewind() {
 
           {kind === "year" && rewind.data.postsByMonth.length > 0 && (
             <section className={panelCls} aria-label={t("beta5.rewindByMonth")}>
-              <h2 className="font-display text-lg font-semibold">{t("beta5.rewindByMonth")}</h2>
+              <h2 className="text-lg font-semibold">{t("beta5.rewindByMonth")}</h2>
               <ul className="mt-3 space-y-2">
                 {rewind.data.postsByMonth.map(({ month: key, count }) => (
                   <li key={key} className="flex items-center gap-3 text-sm">

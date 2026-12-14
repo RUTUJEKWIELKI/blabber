@@ -94,7 +94,7 @@ function AskPage() {
         <PageHeader title={t("unique.askTitle")} subtitle={t("unique.askSubtitle")} />
         <UniqueNotifications />
 
-        <h2 className="mt-8 flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="mt-8 flex items-center gap-2 text-lg font-semibold">
           <MessageCircleQuestion className="size-5 text-primary" aria-hidden="true" />
           {t("unique.askInbox")}
         </h2>
@@ -137,7 +137,7 @@ function AskPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    className="min-h-11"
+                    className="min-h-11 rounded-full font-semibold"
                     disabled={answer.isPending || !(answers[item.id] ?? "").trim()}
                     onClick={() =>
                       answer.mutate({ askId: item.id, answer: (answers[item.id] ?? "").trim() })
@@ -148,7 +148,7 @@ function AskPage() {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11 text-destructive"
+                    className="min-h-11 text-destructive rounded-full font-semibold"
                     disabled={reject.isPending}
                     onClick={() => reject.mutate({ askId: item.id })}
                   >
@@ -169,7 +169,7 @@ function AskPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="mt-3 min-h-11"
+                  className="mt-3 min-h-11 rounded-full font-semibold"
                   disabled={hide.isPending}
                   onClick={() => hide.mutate({ askId: item.id, hidden: true })}
                 >
@@ -181,7 +181,7 @@ function AskPage() {
         )}
 
         <div className={`${panelCls} mt-8`}>
-          <h2 className="font-display text-lg font-semibold">{t("unique.askSomeone")}</h2>
+          <h2 className="text-lg font-semibold">{t("unique.askSomeone")}</h2>
           <form
             className="mt-3 space-y-3"
             onSubmit={(e) => {
@@ -220,7 +220,7 @@ function AskPage() {
                 type="button"
                 size="sm"
                 variant={anonymous ? "default" : "outline"}
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 aria-pressed={anonymous}
                 onClick={() => setAnonymous((v) => !v)}
               >
@@ -228,7 +228,7 @@ function AskPage() {
               </Button>
               <Button
                 type="submit"
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 disabled={ask.isPending || !target.length || question.trim().length < 3}
               >
                 {t("unique.askSend")}
@@ -237,7 +237,7 @@ function AskPage() {
           </form>
         </div>
 
-        <h2 className="mt-8 font-display text-lg font-semibold">{t("unique.askSent")}</h2>
+        <h2 className="mt-8 text-lg font-semibold">{t("unique.askSent")}</h2>
         {sent.isPending ? (
           <LoadingLine />
         ) : !sent.data?.length ? (
@@ -245,7 +245,7 @@ function AskPage() {
             <EmptyBox>{t("unique.askSentEmpty")}</EmptyBox>
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {sent.data.map((item) => (
               <li key={item.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

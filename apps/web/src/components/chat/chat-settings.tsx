@@ -35,7 +35,7 @@ const COLOR_SWATCH: Record<string, string> = {
 };
 
 const inputClass =
-  "min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring";
+  "min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring";
 const labelClass = "block text-sm font-medium text-foreground";
 const toggleRow = "flex min-h-11 items-center justify-between gap-3 text-sm";
 
@@ -175,7 +175,7 @@ export function ConversationSettings({
           <label className={labelClass} htmlFor="chat-nickname">{t("chat.nickname")}</label>
           <div className="mt-1 flex gap-2">
             <input id="chat-nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} className={inputClass} />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => mySettings.mutate({ conversationId: conversation.id, nickname: nickname.trim() || null })}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full font-semibold" onClick={() => mySettings.mutate({ conversationId: conversation.id, nickname: nickname.trim() || null })}>
               {t("common.save")}
             </Button>
           </div>
@@ -184,22 +184,22 @@ export function ConversationSettings({
           <label className={labelClass} htmlFor="chat-folder">{t("chat.folder")}</label>
           <div className="mt-1 flex gap-2">
             <input id="chat-folder" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={t("chat.folderPlaceholder")} className={inputClass} />
-            <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => mySettings.mutate({ conversationId: conversation.id, folder: folder.trim() || null })}>
+            <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full font-semibold" onClick={() => mySettings.mutate({ conversationId: conversation.id, folder: folder.trim() || null })}>
               {t("common.save")}
             </Button>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => mySettings.mutate({ conversationId: conversation.id, pinned: !conversation.pinned })}>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => mySettings.mutate({ conversationId: conversation.id, pinned: !conversation.pinned })}>
             {conversation.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
             {conversation.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
           </Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => mySettings.mutate({ conversationId: conversation.id, archived: !conversation.archived })}>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => mySettings.mutate({ conversationId: conversation.id, archived: !conversation.archived })}>
             {conversation.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
             {conversation.archived ? t("chat.unarchive") : t("chat.archive")}
           </Button>
           {conversation.muted ? (
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => mySettings.mutate({ conversationId: conversation.id, mutedUntil: null })}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => mySettings.mutate({ conversationId: conversation.id, mutedUntil: null })}>
               <Bell className="size-4" aria-hidden="true" /> {t("chat.unmute")}
             </Button>
           ) : (
@@ -212,7 +212,7 @@ export function ConversationSettings({
                   key={option.key}
                   type="button"
                   onClick={() => mySettings.mutate({ conversationId: conversation.id, mutedUntil: muteUntilIso(option.hours) })}
-                  className="min-h-11 cursor-pointer rounded-control border border-border px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-h-11 cursor-pointer rounded-xl border border-border px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {t(option.key as MessageKey)}
                 </button>
@@ -230,7 +230,7 @@ export function ConversationSettings({
                 aria-pressed={(conversation.wallpaper ?? "") === wallpaper}
                 aria-label={wallpaper || t("chat.wallpaperNone")}
                 onClick={() => mySettings.mutate({ conversationId: conversation.id, wallpaper: wallpaper || null })}
-                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.wallpaper ?? "") === wallpaper ? "border-primary" : "border-border"} ${wallpaperClass(wallpaper)}`}
+                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.wallpaper ?? "") === wallpaper ? "border-primary" : "border-border"} ${wallpaperClass(wallpaper)}`}
               >
                 {!wallpaper && t("chat.wallpaperNone")}
               </button>
@@ -247,7 +247,7 @@ export function ConversationSettings({
                 aria-pressed={(conversation.color ?? "") === color}
                 aria-label={color || t("chat.wallpaperNone")}
                 onClick={() => mySettings.mutate({ conversationId: conversation.id, color: color || null })}
-                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.color ?? "") === color ? "border-primary" : "border-border"}`}
+                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.color ?? "") === color ? "border-primary" : "border-border"}`}
               >
                 {color ? <span className={`size-5 rounded-full ${COLOR_SWATCH[color]}`} aria-hidden="true" /> : t("chat.wallpaperNone")}
               </button>
@@ -292,7 +292,7 @@ export function ConversationSettings({
                   type="button"
                   aria-pressed={(conversation.disappearingSeconds ?? 0) === option.seconds}
                   onClick={() => updateConversation.mutate({ conversationId: conversation.id, disappearingSeconds: option.seconds || null })}
-                  className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-accent" : "border-border text-muted-foreground"}`}
+                  className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-accent" : "border-border text-muted-foreground"}`}
                 >
                   {t(option.key as MessageKey)}
                 </button>
@@ -301,7 +301,7 @@ export function ConversationSettings({
           </div>
           <Button
             type="button"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             onClick={() =>
               updateConversation.mutate({
                 conversationId: conversation.id,
@@ -318,21 +318,21 @@ export function ConversationSettings({
 
       {conversation.type !== "dm" && (
         <section className="border-t border-border pt-4" aria-label={t("chat.inviteLink")}>
-          <h3 className="font-display text-base font-semibold">{t("chat.inviteLink")}</h3>
+          <h3 className="text-base font-semibold">{t("chat.inviteLink")}</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("chat.inviteHint")}</p>
           {inviteLink ? (
             <div className="mt-2 space-y-2">
-              <p className="rounded-control bg-muted px-3 py-2 font-mono text-xs break-all">{inviteLink}</p>
+              <p className="rounded-xl bg-muted px-3 py-2 font-mono text-xs break-all">{inviteLink}</p>
               <p className="text-sm text-muted-foreground">
                 {t("chat.inviteCode")}: <span className="font-mono font-semibold text-foreground">{inviteToken}</span>
               </p>
               <QrInvite link={inviteLink} />
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => void copyInvite()}>
+                <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void copyInvite()}>
                   <Copy className="size-4" aria-hidden="true" /> {t("chat.copyLink")}
                 </Button>
                 {isAdmin && (
-                  <Button type="button" variant="outline" className="min-h-11" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
+                  <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
                     <RefreshCw className="size-4" aria-hidden="true" /> {t("chat.newInvite")}
                   </Button>
                 )}
@@ -340,7 +340,7 @@ export function ConversationSettings({
             </div>
           ) : (
             isAdmin && (
-              <Button type="button" variant="outline" className="mt-2 min-h-11" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
+              <Button type="button" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={createInvite.isPending} onClick={() => createInvite.mutate({ conversationId: conversation.id })}>
                 {t("chat.newInvite")}
               </Button>
             )
@@ -350,16 +350,16 @@ export function ConversationSettings({
 
       {conversation.type === "channel" && statsQuery.data && (
         <section className="border-t border-border pt-4" aria-label={t("chat.channelStats")}>
-          <h3 className="font-display text-base font-semibold">{t("chat.channelStats")}</h3>
+          <h3 className="text-base font-semibold">{t("chat.channelStats")}</h3>
           <dl className="mt-2 grid grid-cols-3 gap-3 text-center">
             {[
               [t("chat.subscribers", { count: statsQuery.data.subscribers ?? statsQuery.data.members ?? conversation.participants.length }), ""],
               [t("chat.statsMessages"), String(statsQuery.data.messages ?? statsQuery.data.messageCount ?? 0)],
               [t("chat.statsViews"), String(statsQuery.data.views ?? statsQuery.data.viewCount ?? 0)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-panel border border-border px-2 py-3">
+              <div key={label} className="rounded-2xl border border-border px-2 py-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                {value && <dd className="mt-1 font-display text-lg font-semibold tabular-nums">{value}</dd>}
+                {value && <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>}
               </div>
             ))}
           </dl>
@@ -367,7 +367,7 @@ export function ConversationSettings({
       )}
 
       <section className="border-t border-border pt-4" aria-label={t("chat.members")}>
-        <h3 className="font-display text-base font-semibold">
+        <h3 className="text-base font-semibold">
           {t("chat.members")} · {t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length })}
         </h3>
         <ul className="mt-2 divide-y divide-border">
@@ -390,7 +390,7 @@ export function ConversationSettings({
                   <button
                     type="button"
                     onClick={() => setRole.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}
-                    className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                    className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {person.role === "admin" ? t("chat.makeMember") : t("chat.makeAdmin")}
                   </button>
@@ -398,7 +398,7 @@ export function ConversationSettings({
                     type="button"
                     aria-label={t("chat.removeMember")}
                     onClick={() => removeMember.mutate({ conversationId: conversation.id, userId: person.id })}
-                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </button>
@@ -429,7 +429,7 @@ export function ConversationSettings({
                       type="button"
                       aria-label={t("chat.addMembers")}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
-                      className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <UserPlus className="size-5" aria-hidden="true" />
                     </button>
@@ -445,15 +445,15 @@ export function ConversationSettings({
           {confirmLeave ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="w-full text-sm font-medium">{t("chat.leaveConfirm")}</p>
-              <Button type="button" variant="destructive" className="min-h-11" disabled={leave.isPending} onClick={() => leave.mutate({ conversationId: conversation.id })}>
+              <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" disabled={leave.isPending} onClick={() => leave.mutate({ conversationId: conversation.id })}>
                 {t("chat.leave")}
               </Button>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirmLeave(false)}>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setConfirmLeave(false)}>
                 {t("common.cancel")}
               </Button>
             </div>
           ) : (
-            <Button type="button" variant="outline" className="min-h-11 text-destructive" onClick={() => setConfirmLeave(true)}>
+            <Button type="button" variant="outline" className="min-h-11 text-destructive rounded-full font-semibold" onClick={() => setConfirmLeave(true)}>
               <LogOut className="size-4" aria-hidden="true" /> {t("chat.leave")}
             </Button>
           )}
@@ -490,7 +490,7 @@ export function ChatPrivacySettings() {
       <select
         value={value ?? "everyone"}
         onChange={(e) => update.mutate({ [field]: e.target.value })}
-        className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
+        className="min-h-11 rounded-xl border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
       >
         <option value="everyone">{t("chat.privacyEveryone")}</option>
         <option value="following">{t("chat.privacyFollowers")}</option>
@@ -515,7 +515,7 @@ export function ChatPrivacySettings() {
     return (
       <div className="px-4 py-6 text-center">
         <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-        <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>
+        <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>
       </div>
     );
 

@@ -46,33 +46,33 @@ function Lightbox({ items, index, onClose, onIndex }: {
       <div className="flex items-center justify-between gap-2 text-background">
         <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>
         <div className="flex gap-1">
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
             aria-label={t("beta5.mediaZoomOut")} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>
             <ZoomOut className="size-5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
             aria-label={t("beta5.mediaZoomIn")} onClick={() => setZoom((z) => Math.min(4, z + 0.25))}>
             <ZoomIn className="size-5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background"
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-background rounded-full font-semibold"
             aria-label={t("common.close")} onClick={onClose}>
             <X className="size-5" aria-hidden="true" />
           </Button>
         </div>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-2 overflow-auto">
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background"
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background rounded-full font-semibold"
           aria-label={t("beta5.mediaPrev")} disabled={index === 0}
           onClick={() => onIndex(index - 1)}>
           <ChevronLeft className="size-6" aria-hidden="true" />
         </Button>
         <img
           src={item.imageUrl} alt={item.imageAlt ?? ""}
-          className="max-h-full max-w-full rounded-panel object-contain transition-transform"
+          className="max-h-full max-w-full rounded-2xl object-contain transition-transform"
           style={{ transform: `scale(${zoom})` }}
           onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
         />
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background"
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-background rounded-full font-semibold"
           aria-label={t("beta5.mediaNext")} disabled={index >= items.length - 1}
           onClick={() => onIndex(index + 1)}>
           <ChevronRight className="size-6" aria-hidden="true" />
@@ -126,9 +126,9 @@ function PhotoEditor({ item }: { item: MediaItem }) {
     <div className="mt-3">
       {failed
         ? <p className="text-sm text-destructive" role="alert">{t("beta5.mediaEditorError")}</p>
-        : <canvas ref={canvasRef} className="max-h-96 w-full rounded-panel border border-border object-contain" />}
+        : <canvas ref={canvasRef} className="max-h-96 w-full rounded-2xl border border-border object-contain" />}
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <Button type="button" variant="outline" className="min-h-11"
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
           onClick={() => setRotation((r) => (r + 90) % 360)}>
           <RotateCw className="size-4" aria-hidden="true" /> {t("beta5.mediaRotate")}
         </Button>
@@ -140,7 +140,7 @@ function PhotoEditor({ item }: { item: MediaItem }) {
             <option value="4:5">{t("beta5.mediaCropPortrait")}</option>
           </select>
         </label>
-        <Button type="button" className="min-h-11" disabled={failed}
+        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={failed}
           onClick={() => {
             const canvas = canvasRef.current;
             if (!canvas) return;
@@ -193,19 +193,19 @@ function GalleryOrder({ item }: { item: MediaItem }) {
       <ul className="mt-2 flex flex-wrap gap-2">
         {order.map((url, index) => (
           <li key={url} className="w-24">
-            <img src={url} alt="" loading="lazy" className="aspect-square w-full rounded-panel object-cover" />
+            <img src={url} alt="" loading="lazy" className="aspect-square w-full rounded-2xl object-cover" />
             <div className="mt-1 flex gap-1">
-              <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1"
+              <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1 rounded-full font-semibold"
                 aria-label={`${t("beta5.mediaMoveLeft")} ${index + 1}`}
                 disabled={index === 0} onClick={() => move(index, -1)}>←</Button>
-              <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1"
+              <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1 rounded-full font-semibold"
                 aria-label={`${t("beta5.mediaMoveRight")} ${index + 1}`}
                 disabled={index === order.length - 1} onClick={() => move(index, 1)}>→</Button>
             </div>
           </li>
         ))}
       </ul>
-      <Button type="button" className="mt-2 min-h-11" disabled={reorder.isPending}
+      <Button type="button" className="mt-2 min-h-11 rounded-full font-semibold" disabled={reorder.isPending}
         onClick={() => reorder.mutate({ postId: item.id, urls: order })}>
         {t("common.save")}
       </Button>
@@ -258,7 +258,7 @@ export function MediaCenter() {
           {([["all", t("beta5.mediaAll")], ["mine", t("beta5.mediaMine")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -273,7 +273,7 @@ export function MediaCenter() {
                     className="block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
                     aria-label={item.imageAlt ?? item.content}>
                     <img src={item.imageUrl} alt={item.imageAlt ?? ""} loading="lazy"
-                      className="aspect-square w-full rounded-panel object-cover" />
+                      className="aspect-square w-full rounded-2xl object-cover" />
                   </button>
                   <p className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="truncate">{item.author.name}</span>
@@ -288,7 +288,7 @@ export function MediaCenter() {
           )}
         {selected && (
           <div className="mt-6 border-t border-border pt-4">
-            <h2 className="font-display text-lg font-semibold">{t("beta5.mediaEditor")}</h2>
+            <h2 className="text-lg font-semibold">{t("beta5.mediaEditor")}</h2>
             <PhotoEditor item={selected} />
             <GalleryOrder item={selected} />
           </div>
@@ -306,7 +306,7 @@ export function MediaCenter() {
             <input type="url" value={captionsUrl} onChange={(e) => setCaptionsUrl(e.target.value)}
               placeholder="https://…/captions.vtt" className={inputCls} />
           </label>
-          <Button type="submit" className="min-h-11" disabled={!videoUrl.trim()}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!videoUrl.trim()}>
             {t("beta5.mediaVideoLoad")}
           </Button>
         </form>
@@ -320,7 +320,7 @@ export function MediaCenter() {
               autoPlay={autoplay !== "never" && !dataSaver}
               muted={autoplay === "muted"}
               preload={dataSaver ? "none" : "metadata"}
-              className="w-full rounded-panel bg-foreground"
+              className="w-full rounded-2xl bg-foreground"
               onLoadedMetadata={(e) => { e.currentTarget.playbackRate = videoSpeed; }}
             >
               {captionsUrl.trim() && (
@@ -331,14 +331,14 @@ export function MediaCenter() {
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 {t("beta5.mediaVideoSpeed")}
                 <select value={videoSpeed} aria-label={t("beta5.mediaVideoSpeed")}
-                  className="min-h-11 rounded-control border border-control-border bg-card px-2"
+                  className="min-h-11 rounded-xl border border-control-border bg-card px-2"
                   onChange={(e) => setVideoSpeed(Number(e.target.value))}>
                   {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => (
                     <option key={speed} value={speed}>{speed}×</option>
                   ))}
                 </select>
               </label>
-              <Button type="button" variant="outline" className="min-h-11"
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
                 onClick={() => {
                   const video = videoRef.current as (HTMLVideoElement & {
                     requestPictureInPicture?: () => Promise<unknown>;
@@ -382,7 +382,7 @@ export function MediaCenter() {
           </label>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t("beta5.mediaDataSaverBody")}</p>
-        <Button type="submit" className="mt-3 min-h-11" disabled={savePrefs.isPending}>
+        <Button type="submit" className="mt-3 min-h-11 rounded-full font-semibold" disabled={savePrefs.isPending}>
           {savePrefs.isPending ? t("common.saving") : t("common.save")}
         </Button>
       </form>

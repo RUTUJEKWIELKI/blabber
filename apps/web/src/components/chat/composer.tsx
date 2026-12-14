@@ -225,7 +225,7 @@ export function ChatComposer({
   }
 
   const toolButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
 
   if (disabled) {
     return (
@@ -238,7 +238,7 @@ export function ChatComposer({
   return (
     <div className="border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {replyTo && (
-        <div className="mb-2 flex items-center gap-2 rounded-control bg-accent px-3 py-2 text-sm">
+        <div className="mb-2 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm">
           <span className="min-w-0 flex-1 truncate">
             <span className="font-semibold">{t("chat.replyingTo", { name: replyTo.sender.name })}</span>{" "}
             <span className="text-muted-foreground">{replyTo.content ?? t("chat.previewFile")}</span>
@@ -250,7 +250,7 @@ export function ChatComposer({
       )}
 
       {panel === "stickers" && (
-        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-3">
+        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-3">
           <StickerPicker
             onPick={(sticker) =>
               sendWithOptimistic(
@@ -295,13 +295,13 @@ export function ChatComposer({
       )}
 
       {panel === "poll" && (
-        <div className="mb-2 space-y-2 rounded-panel border border-border p-3">
+        <div className="mb-2 space-y-2 rounded-2xl border border-border p-3">
           <input
             value={pollQuestion}
             onChange={(event) => setPollQuestion(event.target.value)}
             placeholder={t("chat.pollQuestion")}
             aria-label={t("chat.pollQuestion")}
-            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
           {pollOptions.map((option, index) => (
             <input
@@ -312,16 +312,16 @@ export function ChatComposer({
               }
               placeholder={t("chat.pollOption", { number: index + 1 })}
               aria-label={t("chat.pollOption", { number: index + 1 })}
-              className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+              className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
             />
           ))}
           <div className="flex flex-wrap gap-2">
             {pollOptions.length < 6 && (
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => setPollOptions((o) => [...o, ""])}>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setPollOptions((o) => [...o, ""])}>
                 {t("chat.addOption")}
               </Button>
             )}
-            <Button type="button" className="min-h-11" disabled={send.isPending} onClick={submitPoll}>
+            <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={send.isPending} onClick={submitPoll}>
               {t("chat.createPoll")}
             </Button>
           </div>
@@ -329,13 +329,13 @@ export function ChatComposer({
       )}
 
       {panel === "schedule" && (
-        <label className="mb-2 flex flex-wrap items-center gap-2 rounded-panel border border-border p-3 text-sm">
+        <label className="mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3 text-sm">
           <span className="font-medium">{t("chat.scheduleAt")}</span>
           <input
             type="datetime-local"
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
-            className="min-h-11 min-w-0 rounded-control border border-control-border bg-background px-2 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 rounded-xl border border-control-border bg-background px-2 text-base outline-none focus-visible:border-ring"
           />
           {scheduledAt && (
             <button type="button" onClick={() => setScheduledAt("")} className={toolButton} aria-label={t("common.clear")}>
@@ -346,14 +346,14 @@ export function ChatComposer({
       )}
 
       {panel === "disappearing" && (
-        <div className="mb-2 flex flex-wrap items-center gap-1 rounded-panel border border-border p-2" role="group" aria-label={t("chat.disappearing")}>
+        <div className="mb-2 flex flex-wrap items-center gap-1 rounded-2xl border border-border p-2" role="group" aria-label={t("chat.disappearing")}>
           {DISAPPEARING_OPTIONS.map((option) => (
             <button
               key={option.seconds}
               type="button"
               aria-pressed={disappearing === option.seconds}
               onClick={() => setDisappearing(option.seconds)}
-              className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-accent text-foreground" : "border-border text-muted-foreground"}`}
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-accent text-foreground" : "border-border text-muted-foreground"}`}
             >
               {t(option.key as MessageKey)}
             </button>
@@ -362,7 +362,7 @@ export function ChatComposer({
       )}
 
       {attachment && (
-        <div className="mb-2 flex items-center gap-2 rounded-control bg-accent px-3 py-2 text-sm">
+        <div className="mb-2 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm">
           <Paperclip className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
           <button type="button" aria-label={t("chat.removeAttachment")} onClick={() => setAttachment(null)} className={toolButton}>
@@ -388,7 +388,7 @@ export function ChatComposer({
           >
             <X className="size-5" aria-hidden="true" />
           </button>
-          <Button type="button" className="min-h-11" aria-label={t("chat.stopRecording")} onClick={() => recorderRef.current?.stop()}>
+          <Button type="button" className="min-h-11 rounded-full font-semibold" aria-label={t("chat.stopRecording")} onClick={() => recorderRef.current?.stop()}>
             <Square className="size-4" aria-hidden="true" />
             {!compact && t("chat.send")}
           </Button>
@@ -458,12 +458,12 @@ export function ChatComposer({
             }}
             placeholder={t("chat.messagePlaceholder")}
             aria-label={t("chat.messagePlaceholder")}
-            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-panel border border-control-border bg-background px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring sm:order-none sm:w-auto sm:flex-1"
+            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-3xl border border-control-border bg-background px-4 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring sm:order-none sm:w-auto sm:flex-1"
           />
           {text.trim() || attachment ? (
             <Button
               type="button"
-              className="ml-auto min-h-11 min-w-11 sm:ml-0"
+              className="ml-auto min-h-11 min-w-11 sm:ml-0 rounded-full font-semibold"
               aria-label={t("chat.send")}
               disabled={send.isPending || uploading}
               onClick={() => void submit()}

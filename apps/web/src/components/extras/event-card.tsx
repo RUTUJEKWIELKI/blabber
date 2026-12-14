@@ -67,18 +67,18 @@ export function EventCard({
         <img
           src={event.imageUrl}
           alt={t("extras.eventImageAlt")}
-          className="mb-4 max-h-56 w-full rounded-control object-cover"
+          className="mb-4 max-h-56 w-full rounded-xl object-cover"
           loading="lazy"
         />
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <h3 className="min-w-0 flex-1 font-display text-lg font-semibold break-words">{event.title}</h3>
+        <h3 className="min-w-0 flex-1 text-lg font-semibold break-words">{event.title}</h3>
         {mine && (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+            className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
             aria-label={t("extras.eventDelete")}
             disabled={remove.isPending}
             onClick={() => remove.mutate({ eventId: event.id })}
@@ -129,7 +129,7 @@ export function EventCard({
             type="button"
             size="sm"
             variant={event.myRsvp === option.status ? "default" : "outline"}
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             aria-pressed={event.myRsvp === option.status}
             disabled={rsvp.isPending}
             onClick={() => rsvp.mutate({ eventId: event.id, status: option.status })}

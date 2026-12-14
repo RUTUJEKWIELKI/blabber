@@ -67,12 +67,12 @@ function MessageMedia({ message }: { message: ChatMessage }) {
   if (message.mediaType === "image" || message.mediaType === "gif" || message.mediaType === "sticker") {
     return (
       <a href={message.mediaUrl} target="_blank" rel="noreferrer noopener" className="block">
-        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="max-h-80 w-full rounded-panel object-cover" loading="lazy" />
+        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
       </a>
     );
   }
   if (message.mediaType === "video") {
-    return <video src={message.mediaUrl} controls preload="metadata" className="max-h-80 w-full rounded-panel" aria-label={t("chat.previewVideo")} />;
+    return <video src={message.mediaUrl} controls preload="metadata" className="max-h-80 w-full rounded-2xl" aria-label={t("chat.previewVideo")} />;
   }
   if (message.mediaType === "audio") {
     return <audio src={message.mediaUrl} controls preload="metadata" className="w-56 max-w-full" aria-label={t("chat.previewAudio")} />;
@@ -82,7 +82,7 @@ function MessageMedia({ message }: { message: ChatMessage }) {
       href={message.mediaUrl}
       target="_blank"
       rel="noreferrer noopener"
-      className="flex min-h-11 items-center gap-2 rounded-control bg-background/60 px-3 py-2 text-sm font-medium underline-offset-4 hover:underline"
+      className="flex min-h-11 items-center gap-2 rounded-xl bg-background/60 px-3 py-2 text-sm font-medium underline-offset-4 hover:underline"
     >
       <FileDown className="size-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{message.mediaName ?? t("chat.previewFile")}</span>
@@ -309,7 +309,7 @@ export function MessageThread({
     return (
       <div className="px-4 py-10 text-center">
         <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-        <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={() => void conversationQuery.refetch()}>
+        <Button type="button" variant="outline" className="mt-4 min-h-11 rounded-full font-semibold" onClick={() => void conversationQuery.refetch()}>
           {t("common.tryAgain")}
         </Button>
       </div>
@@ -327,7 +327,7 @@ export function MessageThread({
   );
   const lastMineId = [...messages].reverse().find((m) => m.mine && !m.deleted)?.id;
   const iconButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
 
   async function toggleFullscreen() {
     try {
@@ -369,7 +369,7 @@ export function MessageThread({
         )}
         <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
         <div className="min-w-28 flex-1 px-1">
-          <h2 className="truncate font-display text-base font-semibold" title={name}>{name}</h2>
+          <h2 className="truncate text-base font-semibold" title={name}>{name}</h2>
           <p className="truncate text-xs text-muted-foreground">
             {conversation.type === "dm"
               ? conversation.participants.find((p) => p.id !== myId)?.username
@@ -431,7 +431,7 @@ export function MessageThread({
             placeholder={t("chat.searchInConversation")}
             aria-label={t("chat.searchInConversation")}
             autoFocus
-            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
           <ul className="mt-2 max-h-[40dvh] divide-y divide-border overflow-y-auto overscroll-contain">
             {((searchResults.data?.items ?? searchResults.data ?? []) as ChatMessage[]).map((message) => (
@@ -464,7 +464,7 @@ export function MessageThread({
                 aria-pressed={galleryKind === kind}
                 onClick={() => setGalleryKind(kind)}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+                  "min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
                   galleryKind === kind ? "border-primary bg-accent" : "border-border text-muted-foreground",
                 )}
               >
@@ -480,10 +480,10 @@ export function MessageThread({
             <div className="mt-3 grid grid-cols-3 gap-2">
               {((galleryQuery.data?.items ?? galleryQuery.data) as ChatMessage[]).map((item) =>
                 item.mediaType === "video" ? (
-                  <video key={item.id} src={item.mediaUrl ?? undefined} controls preload="metadata" className="aspect-square w-full rounded-panel object-cover" />
+                  <video key={item.id} src={item.mediaUrl ?? undefined} controls preload="metadata" className="aspect-square w-full rounded-2xl object-cover" />
                 ) : (
                   <a key={item.id} href={item.mediaUrl ?? "#"} target="_blank" rel="noreferrer noopener">
-                    <img src={item.mediaUrl ?? ""} alt={item.mediaName ?? t("chat.previewPhoto")} className="aspect-square w-full rounded-panel object-cover" loading="lazy" />
+                    <img src={item.mediaUrl ?? ""} alt={item.mediaName ?? t("chat.previewPhoto")} className="aspect-square w-full rounded-2xl object-cover" loading="lazy" />
                   </a>
                 ),
               )}
@@ -523,7 +523,7 @@ export function MessageThread({
         >
           {messagesQuery.hasNextPage && (
             <div className="mb-3 text-center">
-              <Button type="button" variant="outline" className="min-h-11" disabled={messagesQuery.isFetchingNextPage} onClick={() => void messagesQuery.fetchNextPage()}>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={messagesQuery.isFetchingNextPage} onClick={() => void messagesQuery.fetchNextPage()}>
                 {t("chat.loadEarlier")}
               </Button>
             </div>
@@ -543,7 +543,7 @@ export function MessageThread({
                 <div key={`${group.dayKey}-${first.id}`}>
                   {showDay && (
                     <p className="my-4 text-center">
-                      <span className="rounded-control bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
+                      <span className="rounded-xl bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
                         {dayLabel(first.createdAt)}
                       </span>
                     </p>
@@ -568,7 +568,7 @@ export function MessageThread({
                           )}
                           <div
                             className={cn(
-                              "relative rounded-panel px-3 py-2 text-sm leading-6 break-words",
+                              "relative rounded-3xl px-4 py-2.5 text-[0.9375rem] leading-5 break-words",
                               message.deleted
                                 ? "border border-dashed border-border text-muted-foreground italic"
                                 : stickerText && !message.mediaUrl
@@ -582,7 +582,7 @@ export function MessageThread({
                               <p className="text-xs font-medium opacity-75">{t("chat.forwarded")}</p>
                             )}
                             {message.replyTo && !message.deleted && (
-                              <p className="mb-1 rounded-control bg-background/50 px-2 py-1 text-xs text-foreground">
+                              <p className="mb-1 rounded-xl bg-background/50 px-2 py-1 text-xs text-foreground">
                                 {message.replyTo.content ?? t("chat.previewFile")}
                               </p>
                             )}
@@ -601,7 +601,7 @@ export function MessageThread({
                                           type="button"
                                           aria-pressed={message.myVote === optionIndex}
                                           onClick={() => vote.mutate({ messageId: message.id, optionIndex })}
-                                          className="relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-control border border-current/30 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                                          className="relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-xl border border-current/30 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
                                         >
                                           <span
                                             aria-hidden="true"
@@ -698,7 +698,7 @@ export function MessageThread({
                                           );
                                           retrySend.mutate(message.payload);
                                         }}
-                                        className="min-h-11 cursor-pointer rounded-control px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                        className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                       >
                                         {t("etap1.retry")}
                                       </button>
@@ -720,10 +720,10 @@ export function MessageThread({
 
                           {!message.deleted && (
                             <div className="relative mt-0.5 flex flex-wrap gap-0.5">
-                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.react")}
                               </button>
-                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.reply")}
                               </button>
                               {conversation.type === "channel" && !message.localStatus && (
@@ -731,12 +731,12 @@ export function MessageThread({
                                   type="button"
                                   aria-expanded={commentsFor === message.id}
                                   onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
-                                  className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                                 >
                                   {t("etap1.comments")}
                                 </button>
                               )}
-                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.moreOptions")}
                               </button>
                               {reactFor === message.id && (
@@ -750,7 +750,7 @@ export function MessageThread({
                                 </div>
                               )}
                               {menuFor === message.id && (
-                                <div className={cn("absolute bottom-full z-10 w-52 rounded-panel border border-border bg-card p-1 shadow-lg", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
+                                <div className={cn("absolute bottom-full z-10 w-52 rounded-2xl border border-border bg-card shadow-sm p-1", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
                                   {[
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
@@ -767,7 +767,7 @@ export function MessageThread({
                                       type="button"
                                       role="menuitem"
                                       onClick={action as () => void}
-                                      className="flex min-h-11 w-full cursor-pointer items-center rounded-control px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                      className="flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                     >
                                       {label as string}
                                     </button>
@@ -791,25 +791,25 @@ export function MessageThread({
                                 aria-label={t("chat.editMessage")}
                                 rows={3}
                                 autoFocus
-                                className="w-full rounded-control border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring"
+                                className="w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring"
                               />
                               <div className="mt-1 flex gap-2">
-                                <Button type="button" className="min-h-11" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
+                                <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
                                   {t("common.save")}
                                 </Button>
-                                <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing(null)}>
+                                <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setEditing(null)}>
                                   {t("common.cancel")}
                                 </Button>
                               </div>
                             </div>
                           )}
                           {confirmDelete === message.id && (
-                            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-panel border border-destructive/40 bg-card p-3">
+                            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-2xl border border-destructive/40 bg-card p-3">
                               <p className="w-full text-sm font-medium">{t("chat.deleteConfirm")}</p>
-                              <Button type="button" variant="destructive" className="min-h-11" onClick={() => { deleteMessage.mutate({ messageId: message.id }); setConfirmDelete(null); }}>
+                              <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" onClick={() => { deleteMessage.mutate({ messageId: message.id }); setConfirmDelete(null); }}>
                                 {t("common.delete")}
                               </Button>
-                              <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirmDelete(null)}>
+                              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setConfirmDelete(null)}>
                                 {t("common.cancel")}
                               </Button>
                             </div>
@@ -835,11 +835,11 @@ export function MessageThread({
       {conversation.type === "channel" && !canPost && (
         <div className="border-t border-border px-4 py-3 text-center">
           {conversation.myRole ? (
-            <Button type="button" variant="outline" className="min-h-11" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId })}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ conversationId })}>
               {t("chat.unsubscribe")}
             </Button>
           ) : (
-            <Button type="button" className="min-h-11" disabled={subscribe.isPending} onClick={() => subscribe.mutate({ conversationId })}>
+            <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={subscribe.isPending} onClick={() => subscribe.mutate({ conversationId })}>
               {t("chat.subscribe")}
             </Button>
           )}
@@ -902,11 +902,11 @@ export function MessageThread({
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
-            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-4 shadow-lg"
+            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-semibold">{t("chat.forwardTo")}</h3>
+              <h3 className="text-lg font-semibold">{t("chat.forwardTo")}</h3>
               <button type="button" aria-label={t("common.close")} className={iconButton} onClick={() => setForwardFor(null)}>
                 <X className="size-5" aria-hidden="true" />
               </button>

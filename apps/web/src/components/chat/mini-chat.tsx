@@ -31,10 +31,10 @@ export function MiniChatHost({ myId }: { myId?: string }) {
   if (!conversationId) return null;
 
   const iconButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 hidden max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-panel border border-border bg-card shadow-xl md:flex">
+    <div className="fixed right-4 bottom-4 z-40 hidden max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:flex">
       <div
         className="flex items-center justify-end gap-0.5 border-b border-border px-1"
         onTouchStart={(event) => {

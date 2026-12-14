@@ -84,7 +84,7 @@ function LocalPage() {
               className={inputCls}
             />
           </label>
-          <Button type="submit" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {t("extras.localRegionSave")}
           </Button>
         </form>
@@ -99,8 +99,8 @@ function LocalPage() {
           ) : !posts.length ? (
             <EmptyBox>{t("extras.localFeedEmpty")}</EmptyBox>
           ) : (
-            <div className="overflow-hidden rounded-panel border border-border bg-card">
-              <div className="divide-y divide-border">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="space-y-3">
                 {posts.map((post) => (
                   <PostCard key={post.id} post={post} currentUserId={user.id} />
                 ))}
@@ -110,7 +110,7 @@ function LocalPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 rounded-full font-semibold"
                     disabled={feed.isFetchingNextPage}
                     onClick={() => void feed.fetchNextPage()}
                   >

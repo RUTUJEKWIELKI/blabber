@@ -93,7 +93,7 @@ function BoardDetail({
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.boardBack")}
       </button>
-      <h2 className="mt-2 font-display text-2xl font-semibold">{board.name}</h2>
+      <h2 className="mt-2 text-xl font-bold tracking-tight">{board.name}</h2>
       {board.description && <p className="mt-1 text-sm text-muted-foreground">{board.description}</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {t(board.kind === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")} ·{" "}
@@ -113,7 +113,7 @@ function BoardDetail({
           });
         }}
       >
-        <h3 className="font-display text-lg font-semibold">{t("extras.boardAddItem")}</h3>
+        <h3 className="text-lg font-semibold">{t("extras.boardAddItem")}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelCls}>
             {t("extras.boardItemImageUrl")}
@@ -134,7 +134,7 @@ function BoardDetail({
             className={`${inputCls} min-h-16 resize-none py-2`}
           />
         </label>
-        <Button type="submit" className="min-h-11" disabled={!canAdd || add.isPending}>
+        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!canAdd || add.isPending}>
           <Plus className="size-4" aria-hidden="true" /> {t("extras.boardAddItem")}
         </Button>
       </form>
@@ -145,7 +145,7 @@ function BoardDetail({
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {items.map((item) => (
-              <li key={item.id} className="relative overflow-hidden rounded-panel border border-border bg-card">
+              <li key={item.id} className="relative overflow-hidden rounded-2xl border border-border bg-card">
                 <button
                   type="button"
                   aria-label={t("extras.boardRemoveItem")}
@@ -246,7 +246,7 @@ function BoardsPage() {
                 });
               }}
             >
-              <h2 className="font-display text-lg font-semibold">{t("extras.boardCreate")}</h2>
+              <h2 className="text-lg font-semibold">{t("extras.boardCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.boardName")}
@@ -273,7 +273,7 @@ function BoardsPage() {
                   ))}
                 </div>
               </div>
-              <Button type="submit" className="min-h-11" disabled={!name.trim() || create.isPending}>
+              <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}>
                 <LayoutGrid className="size-4" aria-hidden="true" /> {t("extras.boardCreate")}
               </Button>
             </form>
@@ -305,7 +305,7 @@ function BoardsPage() {
                     <li key={board.id} className={panelCls}>
                       <div className="flex items-start gap-2">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-display text-lg font-semibold">{board.name}</span>
+                          <span className="block truncate text-lg font-semibold">{board.name}</span>
                           {board.description && (
                             <span className="block truncate text-sm text-muted-foreground">{board.description}</span>
                           )}
@@ -318,7 +318,7 @@ function BoardsPage() {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+                          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                           aria-label={t("extras.boardDelete")}
                           disabled={remove.isPending}
                           onClick={() => remove.mutate({ id: board.id })}
@@ -330,7 +330,7 @@ function BoardsPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="mt-3 min-h-11"
+                        className="mt-3 min-h-11 rounded-full font-semibold"
                         onClick={() => setOpenBoardId(board.id)}
                       >
                         {t("extras.open")}

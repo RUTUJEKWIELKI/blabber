@@ -71,7 +71,7 @@ function StatusPill({ status }: { status: ServiceStatus }) {
         : "border-border bg-muted text-muted-foreground";
   return (
     <span
-      className={`inline-flex items-center rounded-control border px-2 py-0.5 text-xs font-semibold ${cls}`}
+      className={`inline-flex items-center rounded-xl border px-2 py-0.5 text-xs font-semibold ${cls}`}
     >
       {label}
     </span>
@@ -157,7 +157,7 @@ export function AdminMonitoringTab() {
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
             >
@@ -328,7 +328,7 @@ export function AdminMonitoringTab() {
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               disabled={retryAll.isPending}
               onClick={() => retryAll.mutate({ limit: 100 })}
             >
@@ -379,7 +379,7 @@ export function AdminMonitoringTab() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           disabled={retryJob.isPending}
                           onClick={() => retryJob.mutate({ id: job.id })}
                         >

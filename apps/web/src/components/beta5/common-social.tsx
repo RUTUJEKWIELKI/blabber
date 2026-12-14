@@ -45,7 +45,7 @@ export function GoalsProgress() {
     <div>
       <GoalsSection />
       <section aria-label={t("beta5.goalProgress", { percent: 0 })} className="mt-8">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Target className="size-5 text-primary" aria-hidden="true" />
           {t("unique.goalsTitle")}
         </h2>
@@ -66,7 +66,7 @@ export function GoalsProgress() {
                   <p className="mt-1 text-sm">{t("beta5.goalProgress", { percent: goal.progress })}</p>
                   {goal.joined && (
                     <div className="mt-3">
-                      <Button type="button" size="sm" variant="outline" className="min-h-11"
+                      <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold"
                         aria-expanded={openGoal === goal.id}
                         onClick={() => {
                           setOpenGoal(openGoal === goal.id ? null : goal.id);
@@ -85,7 +85,7 @@ export function GoalsProgress() {
                             <input value={note} onChange={(e) => setNote(e.target.value)}
                               maxLength={280} className={inputCls} />
                           </label>
-                          <Button type="button" className="mt-2 min-h-11" disabled={checkin.isPending}
+                          <Button type="button" className="mt-2 min-h-11 rounded-full font-semibold" disabled={checkin.isPending}
                             onClick={() => checkin.mutate({
                               goalId: goal.id, progress,
                               ...(note.trim() ? { note: note.trim() } : {}),
@@ -177,7 +177,7 @@ export function CommonPolls() {
             ...(closesAt ? { closesAt: new Date(closesAt).toISOString() } : {}),
           });
         }}>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Vote className="size-5 text-primary" aria-hidden="true" /> {t("beta5.pollCreate")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.pollQuestion")}
@@ -206,7 +206,7 @@ export function CommonPolls() {
             {t("beta5.pollAnonymous")}
           </label>
         </div>
-        <Button type="submit" className="mt-3 min-h-11" disabled={create.isPending}>
+        <Button type="submit" className="mt-3 min-h-11 rounded-full font-semibold" disabled={create.isPending}>
           {t("beta5.create")}
         </Button>
       </form>
@@ -244,7 +244,7 @@ export function CommonPolls() {
                           <button type="button" disabled={poll.closed}
                             aria-pressed={selected}
                             onClick={() => toggleOption(poll.id, poll.mode, option.id)}
-                            className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}>
+                            className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${selected ? "border-primary bg-accent" : "border-border bg-card"}`}>
                             {poll.mode === "ranked" && selected && (
                               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                                 {rankIndex + 1}
@@ -262,7 +262,7 @@ export function CommonPolls() {
                   </ul>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {!poll.closed && (
-                      <Button type="button" className="min-h-11"
+                      <Button type="button" className="min-h-11 rounded-full font-semibold"
                         disabled={!ballot.length || vote.isPending}
                         onClick={() => vote.mutate({
                           pollId: poll.id,
@@ -275,7 +275,7 @@ export function CommonPolls() {
                       </Button>
                     )}
                     {poll.mine && (
-                      <Button type="button" variant="ghost" className="min-h-11 text-destructive"
+                      <Button type="button" variant="ghost" className="min-h-11 text-destructive rounded-full font-semibold"
                         onClick={() => remove.mutate({ pollId: poll.id })}>
                         {t("common.delete")}
                       </Button>
@@ -324,7 +324,7 @@ export function CommonMap() {
           e.preventDefault();
           save.mutate({ region: region.trim() || null, visible });
         }}>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <MapPin className="size-5 text-primary" aria-hidden="true" /> {t("beta5.mapRegion")}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.mapPrivacy")}</p>
@@ -338,7 +338,7 @@ export function CommonMap() {
               onChange={(e) => setVisible(e.target.checked)} className="size-4" />
             {t("beta5.mapVisible")}
           </label>
-          <Button type="submit" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {t("common.save")}
           </Button>
         </div>
@@ -357,7 +357,7 @@ export function CommonMap() {
                     onClick={() => setSelectedRegion(
                       selectedRegion === entry.region ? null : entry.region,
                     )}
-                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default">
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default">
                     <span className="w-40 shrink-0 truncate font-medium">
                       {entry.region || t("beta5.mapOtherRegion")}
                     </span>
@@ -380,7 +380,7 @@ export function CommonMap() {
                 {(people.data ?? []).map((person) => (
                   <li key={person.id}>
                     <Link to="/users/$userId" params={{ userId: person.id }}
-                      className="flex min-h-11 items-center gap-2 rounded-control focus-visible:outline-2 focus-visible:outline-ring">
+                      className="flex min-h-11 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                       <UserAvatar name={person.name} image={person.image} size="sm" />
                       <span className="text-sm font-medium">{person.name}</span>
                       {person.username && (
@@ -442,7 +442,7 @@ export function CommonChallenges() {
             endsAt: new Date(endsAt).toISOString(),
           });
         }}>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Trophy className="size-5 text-primary" aria-hidden="true" /> {t("beta5.challengeCreate")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.challengeTitleField")}
@@ -467,7 +467,7 @@ export function CommonChallenges() {
               onChange={(e) => setEndsAt(e.target.value)} className={inputCls} />
           </label>
         </div>
-        <Button type="submit" className="mt-3 min-h-11" disabled={create.isPending}>
+        <Button type="submit" className="mt-3 min-h-11 rounded-full font-semibold" disabled={create.isPending}>
           {t("beta5.create")}
         </Button>
       </form>
@@ -503,25 +503,25 @@ export function CommonChallenges() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {challenge.joined ? (
                     <>
-                      <Button type="button" className="min-h-11"
+                      <Button type="button" className="min-h-11 rounded-full font-semibold"
                         disabled={challenge.phase === "ended" || checkin.isPending}
                         onClick={() => checkin.mutate({ id: challenge.id, delta: 1 })}>
                         {t("beta5.challengeCheckin")}
                       </Button>
-                      <Button type="button" variant="outline" className="min-h-11"
+                      <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
                         onClick={() => join.mutate({ id: challenge.id, joined: false })}>
                         {t("beta5.challengeLeave")}
                       </Button>
                     </>
                   ) : (
-                    <Button type="button" className="min-h-11"
+                    <Button type="button" className="min-h-11 rounded-full font-semibold"
                       disabled={challenge.phase === "ended"}
                       onClick={() => join.mutate({ id: challenge.id, joined: true })}>
                       {t("beta5.challengeJoin")}
                     </Button>
                   )}
                   {challenge.mine && (
-                    <Button type="button" variant="ghost" className="min-h-11 text-destructive"
+                    <Button type="button" variant="ghost" className="min-h-11 text-destructive rounded-full font-semibold"
                       onClick={() => remove.mutate({ id: challenge.id })}>
                       {t("common.delete")}
                     </Button>

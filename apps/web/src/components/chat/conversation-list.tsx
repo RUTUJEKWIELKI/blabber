@@ -56,7 +56,7 @@ function MemberPicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("chat.searchPeople")}
-        className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+        className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
       />
       {selected.length > 0 && (
         <p className="mt-2 flex flex-wrap gap-1">
@@ -65,7 +65,7 @@ function MemberPicker({
               key={person.id}
               type="button"
               onClick={() => onToggle(person)}
-              className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-control bg-accent px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-xl bg-accent px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
             >
               <span className="truncate">{person.name}</span> <X className="size-3 shrink-0" aria-hidden="true" />
             </button>
@@ -144,12 +144,12 @@ function CreateDialog({
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-5 shadow-lg"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h3 className="font-display text-lg font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
-          <button type="button" aria-label={t("common.close")} onClick={onClose} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <h3 className="text-lg font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
+          <button type="button" aria-label={t("common.close")} onClick={onClose} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
@@ -158,11 +158,11 @@ function CreateDialog({
             <label className="block text-sm font-medium" htmlFor="chat-create-name">
               {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
             </label>
-            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring" />
+            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring" />
           </div>
           <div>
             <label className="block text-sm font-medium" htmlFor="chat-create-description">{t("chat.description")}</label>
-            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-control border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring" />
+            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring" />
           </div>
           {kind === "channel" ? (
             <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
@@ -182,10 +182,10 @@ function CreateDialog({
             />
           )}
           <div className="flex gap-2">
-            <Button type="button" className="min-h-11" disabled={create.isPending} onClick={submit}>
+            <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={create.isPending} onClick={submit}>
               {create.isPending ? t("chat.creating") : t("chat.create")}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onClose}>
               {t("common.cancel")}
             </Button>
           </div>
@@ -328,7 +328,7 @@ export function ConversationList({
       aria-pressed={folder === value}
       onClick={() => setFolder(value)}
       className={cn(
-        "min-h-11 shrink-0 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+        "min-h-11 shrink-0 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
         folder === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground",
       )}
     >
@@ -339,13 +339,13 @@ export function ConversationList({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap gap-2 px-1 pb-3">
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => setCreateKind("group")}>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateKind("group")}>
           <Users className="size-4" aria-hidden="true" /> {t("chat.newGroup")}
         </Button>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => setCreateKind("channel")}>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateKind("channel")}>
           <Radio className="size-4" aria-hidden="true" /> {t("chat.newChannel")}
         </Button>
-        <Button type="button" variant="ghost" className="min-h-11" aria-expanded={showInvite} onClick={() => setShowInvite((v) => !v)}>
+        <Button type="button" variant="ghost" className="min-h-11 rounded-full font-semibold" aria-expanded={showInvite} onClick={() => setShowInvite((v) => !v)}>
           <MessageSquarePlus className="size-4" aria-hidden="true" /> {t("chat.joinByInvite")}
         </Button>
       </div>
@@ -363,9 +363,9 @@ export function ConversationList({
             onChange={(e) => setInviteCode(e.target.value)}
             placeholder={t("chat.inviteCode")}
             aria-label={t("chat.inviteCode")}
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-card px-3 font-mono text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-card px-3 font-mono text-base outline-none focus-visible:border-ring"
           />
-          <Button type="submit" className="min-h-11 shrink-0" disabled={joinByInvite.isPending || !inviteCode.trim()}>
+          <Button type="submit" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={joinByInvite.isPending || !inviteCode.trim()}>
             {t("chat.join")}
           </Button>
         </form>
@@ -379,7 +379,7 @@ export function ConversationList({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("chat.searchPlaceholder")}
           aria-label={t("chat.searchPlaceholder")}
-          className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="min-h-12 w-full rounded-full border border-transparent bg-muted py-3 pr-4 pl-11 focus-visible:border-ring focus-visible:bg-card text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
         />
       </div>
 
@@ -391,7 +391,7 @@ export function ConversationList({
       </div>
 
       {query.trim().length >= 2 && searchHits.length > 0 && (
-        <section className="mb-3 rounded-panel border border-border bg-card" aria-label={t("chat.searchResults")}>
+        <section className="mb-3 rounded-2xl border border-border bg-card" aria-label={t("chat.searchResults")}>
           <h3 className="border-b border-border px-4 py-2 text-sm font-semibold">{t("chat.searchResults")}</h3>
           <ul className="divide-y divide-border">
             {searchHits.slice(0, 10).map((hit) => (
@@ -410,7 +410,7 @@ export function ConversationList({
         </section>
       )}
 
-      <div className="min-h-0 overflow-y-auto rounded-panel border border-border bg-card">
+      <div className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card">
         {folder === "requests" ? (
           requestsQuery.isPending ? (
             <MessagesSkeleton />
@@ -427,10 +427,10 @@ export function ConversationList({
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
                   </span>
                   <span className="ml-auto flex shrink-0 flex-wrap gap-1">
-                    <Button type="button" className="min-h-11" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
+                    <Button type="button" className="min-h-11 rounded-full font-semibold" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
                       {t("chat.accept")}
                     </Button>
-                    <Button type="button" variant="outline" className="min-h-11" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
+                    <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
                       {t("chat.decline")}
                     </Button>
                   </span>
@@ -443,7 +443,7 @@ export function ConversationList({
         ) : listQuery.isError ? (
           <div className="px-4 py-8 text-center">
             <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-            <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => void listQuery.refetch()}>
+            <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void listQuery.refetch()}>
               {t("common.tryAgain")}
             </Button>
           </div>
@@ -466,7 +466,7 @@ export function ConversationList({
                       params={{ conversationId: item.id }}
                       aria-current={activeId === item.id ? "page" : undefined}
                       aria-label={`${name}${unread ? `, ${t("chat.unread")}` : ""}`}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2 focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
                         <UserAvatar name={name || "?"} image={conversationImage(item, myId)} />
@@ -508,7 +508,7 @@ export function ConversationList({
                         aria-label={t("chat.miniChat")}
                         title={t("chat.miniChat")}
                         onClick={() => openMiniChat(item.id)}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         <SquareArrowOutUpRight className="size-4" aria-hidden="true" />
                       </button>
@@ -517,7 +517,7 @@ export function ConversationList({
                         aria-label={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         title={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         onClick={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         {item.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
                       </button>
@@ -540,7 +540,7 @@ export function ConversationList({
                             },
                           );
                         }}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
                       </button>

@@ -46,13 +46,13 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
   });
   const items = (results.data?.items ?? []) as GifItem[];
   return (
-    <div className="rounded-panel border border-border bg-card p-3">
+    <div className="rounded-2xl border border-border bg-card shadow-sm p-3">
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("etap1.gifSearch")}
         aria-label={t("etap1.gifSearch")}
-        className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+        className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
       />
       {results.isError ? (
         <p className="mt-2 text-sm text-destructive" role="alert">
@@ -71,7 +71,7 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
               key={gif.id}
               type="button"
               onClick={() => onPick(gif)}
-              className="cursor-pointer overflow-hidden rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+              className="cursor-pointer overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={gif.title || t("etap1.gif")}
             >
               <img src={gif.previewUrl} alt={gif.title} loading="lazy" className="aspect-square w-full object-cover" />
@@ -171,7 +171,7 @@ export function CustomStickerPacks({
   }
 
   const smallButton =
-    "flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+    "flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
     <div className="mt-3 border-t border-border pt-3">
@@ -223,7 +223,7 @@ export function CustomStickerPacks({
               )}
             </div>
             {shareLinks[pack.id] && (
-              <p className="mt-1 rounded-control bg-muted px-2 py-1 font-mono text-xs break-all">
+              <p className="mt-1 rounded-xl bg-muted px-2 py-1 font-mono text-xs break-all">
                 {t("etap1.packShareLink")}: {shareLinks[pack.id]}
               </p>
             )}
@@ -236,7 +236,7 @@ export function CustomStickerPacks({
                     <button
                       type="button"
                       onClick={() => onPick(sticker)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-control hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                       aria-label={sticker.emoji ?? t("etap1.stickerAlt")}
                     >
                       <img src={sticker.imageUrl} alt={sticker.emoji ?? t("etap1.stickerAlt")} loading="lazy" className="size-10 object-contain" />
@@ -266,12 +266,12 @@ export function CustomStickerPacks({
           onChange={(event) => setPackName(event.target.value)}
           placeholder={t("etap1.packName")}
           aria-label={t("etap1.packName")}
-          className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
         />
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 shrink-0"
+          className="min-h-11 shrink-0 rounded-full font-semibold"
           disabled={!packName.trim() || createPack.isPending}
           onClick={() => createPack.mutate({ name: packName.trim() })}
         >
@@ -324,7 +324,7 @@ export function ChannelComments({
     }),
   );
   return (
-    <div className="mt-2 rounded-panel border border-border bg-card p-3">
+    <div className="mt-2 rounded-2xl border border-border bg-card shadow-sm p-3">
       <p className="text-sm font-semibold">{t("etap1.comments")}</p>
       {commentsQuery.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
@@ -345,7 +345,7 @@ export function ChannelComments({
                   type="button"
                   aria-label={t("etap1.deleteComment")}
                   onClick={() => remove.mutate({ commentId: comment.id })}
-                  className="ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                 </button>
@@ -366,11 +366,11 @@ export function ChannelComments({
             }}
             placeholder={t("etap1.commentPlaceholder")}
             aria-label={t("etap1.commentPlaceholder")}
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
           <Button
             type="button"
-            className="min-h-11 shrink-0"
+            className="min-h-11 shrink-0 rounded-full font-semibold"
             disabled={!draft.trim() || add.isPending}
             onClick={() => add.mutate({ messageId, content: draft.trim() })}
           >
@@ -401,7 +401,7 @@ export function QrInvite({ link }: { link: string }) {
   return (
     <figure className="mt-3 flex items-center gap-3">
       <span
-        className="block size-36 shrink-0 rounded-panel bg-white p-2 text-black [&>svg]:size-full"
+        className="block size-36 shrink-0 rounded-2xl bg-white p-2 text-black [&>svg]:size-full"
         dangerouslySetInnerHTML={{ __html: svg }}
       />
       <figcaption className="text-sm text-muted-foreground">
@@ -506,7 +506,7 @@ export function PushSettings() {
 
   return (
     <section className="border-t border-border px-4 py-4" aria-label={t("etap1.pushTitle")}>
-      <h3 className="font-display text-base font-semibold">{t("etap1.pushTitle")}</h3>
+      <h3 className="text-base font-semibold">{t("etap1.pushTitle")}</h3>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("etap1.pushHint")}</p>
       {!supported ? (
         <p className="mt-2 text-sm text-muted-foreground">{t("etap1.pushUnsupported")}</p>
@@ -520,15 +520,15 @@ export function PushSettings() {
         <div className="mt-3 flex flex-wrap gap-2">
           {subscribed ? (
             <>
-              <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void disable()}>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void disable()}>
                 <BellOff className="size-4" aria-hidden="true" /> {t("etap1.pushDisable")}
               </Button>
-              <Button type="button" variant="outline" className="min-h-11" disabled={test.isPending} onClick={() => test.mutate()}>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={test.isPending} onClick={() => test.mutate()}>
                 {t("etap1.pushTest")}
               </Button>
             </>
           ) : (
-            <Button type="button" className="min-h-11" disabled={busy || subscribed === null} onClick={() => void enable()}>
+            <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={busy || subscribed === null} onClick={() => void enable()}>
               <Bell className="size-4" aria-hidden="true" /> {t("etap1.pushEnable")}
             </Button>
           )}
@@ -555,9 +555,9 @@ export function StickerPackShareBanner({ token }: { token: string }) {
   if (packQuery.isPending || packQuery.isError || !packQuery.data) return null;
   const pack = packQuery.data as StickerPack;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-panel border border-border bg-card p-4">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-sm p-4">
       <div className="min-w-0 flex-1">
-        <p className="font-display text-base font-semibold">{pack.name}</p>
+        <p className="text-base font-semibold">{pack.name}</p>
         <p className="text-sm text-muted-foreground">{t("etap1.stickerPacks")}</p>
         <span className="mt-2 flex gap-1">
           {pack.stickers.slice(0, 8).map((sticker) => (
@@ -573,7 +573,7 @@ export function StickerPackShareBanner({ token }: { token: string }) {
       </div>
       <Button
         type="button"
-        className="min-h-11"
+        className="min-h-11 rounded-full font-semibold"
         disabled={install.isPending}
         onClick={() => install.mutate({ token })}
       >

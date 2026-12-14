@@ -72,7 +72,7 @@ export function InterestPicker() {
       </div>
       <Button
         type="button"
-        className="mt-4 min-h-11"
+        className="mt-4 min-h-11 rounded-full font-semibold"
         disabled={!dirty || save.isPending}
         onClick={() => save.mutate({ slugs: current })}
       >

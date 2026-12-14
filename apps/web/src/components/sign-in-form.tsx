@@ -95,7 +95,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
     return (
       <div className="w-full">
         <div className="mb-7">
-          <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
+          <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
             {t("account.twoFactorVerifyTitle")}
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -111,18 +111,18 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
               id="two-factor-code"
               autoComplete="one-time-code"
               inputMode={useBackupCode ? "text" : "numeric"}
-              className="min-h-11 text-base"
+              className="min-h-11 text-base rounded-xl"
               value={twoFactorCode}
               onChange={(event) => setTwoFactorCode(event.target.value)}
             />
           </div>
-          <Button type="submit" size="lg" className="min-h-12 w-full text-base font-semibold" disabled={verifying || !twoFactorCode.trim()}>
+          <Button type="submit" size="lg" className="min-h-12 w-full text-base font-semibold rounded-full" disabled={verifying || !twoFactorCode.trim()}>
             {t("account.verify")}
           </Button>
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 w-full"
+            className="min-h-11 w-full rounded-full font-semibold"
             onClick={() => {
               setUseBackupCode((value) => !value);
               setTwoFactorCode("");
@@ -132,7 +132,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           </Button>
         </form>
         {errorMessage && (
-          <div className="mt-5 flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+          <div className="mt-5 flex gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
             <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <p>{tMessage(errorMessage)}</p>
           </div>
@@ -144,7 +144,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
   return (
     <div className="w-full">
       <div className="mb-7">
-        <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
+        <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
           {t("auth.welcomeBack")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -175,7 +175,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                     autoComplete="email"
                     inputMode="email"
                     placeholder="you@example.com"
-                    className="min-h-11 pl-11 text-base"
+                    className="min-h-11 pl-11 text-base rounded-xl"
                     aria-invalid={field.state.meta.errors.length > 0}
                     aria-describedby={field.state.meta.errors.length > 0 ? `${field.name}-error` : undefined}
                     value={field.state.value}
@@ -205,7 +205,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                     name={field.name}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    className="min-h-11 pl-11 pr-12 text-base"
+                    className="min-h-11 pl-11 pr-12 text-base rounded-xl"
                     aria-invalid={field.state.meta.errors.length > 0}
                     aria-describedby={field.state.meta.errors.length > 0 ? `${field.name}-error` : undefined}
                     value={field.state.value}
@@ -217,7 +217,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                     aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((visible) => !visible)}
-                    className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {showPassword ? (
                       <EyeOff className="size-4" aria-hidden="true" />
@@ -243,7 +243,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
             <Button
               type="submit"
               size="lg"
-              className="min-h-12 w-full text-base font-semibold shadow-sm"
+              className="min-h-12 w-full text-base font-semibold shadow-sm rounded-full"
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (
@@ -261,7 +261,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
 
       {errorMessage && (
         <div
-          className="mt-5 flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-5 flex gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
           role="alert"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -275,7 +275,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           <Link
             to="/register"
             search={{ returnTo }}
-            className="inline-flex min-h-11 items-center rounded-control px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("auth.signUpLink")}
           </Link>

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * Design v3 empty states: one quiet inline-SVG illustration in the v2
- * paper/ink/green line style (no external assets, no gradients), a
+ * Empty states: one quiet inline-SVG illustration in the token line
+ * style (accent stroke on a secondary sheet; no assets, no gradients), a
  * heading, one line of body copy and an optional action. Illustrations
  * are decorative; the text carries the meaning.
  */
@@ -21,7 +21,7 @@ function Illustration({ kind }: { kind: EmptyIllustration }) {
   return (
     <svg viewBox="0 0 96 72" className="h-18 w-24" aria-hidden="true" focusable="false">
       {/* Paper sheet shared by every variant. */}
-      <rect x="14" y="8" width="68" height="56" rx="4" fill="var(--card)" stroke={faint} strokeWidth="1.6" />
+      <rect x="14" y="8" width="68" height="56" rx="12" fill="var(--secondary)" stroke={faint} strokeWidth="1.6" />
       {kind === "feed" && (
         <>
           <circle cx="30" cy="26" r="6" {...common} />
@@ -79,11 +79,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-4 py-12 text-center sm:px-5">
+    <div className="flex flex-col items-center px-4 py-10 text-center">
       <Illustration kind={illustration} />
-      <h2 className="mt-4 text-base font-semibold text-foreground">{title}</h2>
+      <h2 className="mt-4 font-display text-xl font-extrabold text-foreground">{title}</h2>
       {body && (
-        <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{body}</p>
+        <p className="mt-2 max-w-sm text-[15px] leading-5 text-muted-foreground">{body}</p>
       )}
       {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

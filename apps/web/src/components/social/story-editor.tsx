@@ -139,7 +139,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
 
         <div
           ref={canvasRef}
-          className={`relative flex aspect-[4/5] max-h-[26rem] w-full touch-none items-center justify-center overflow-hidden rounded-panel ${
+          className={`relative flex aspect-[4/5] max-h-[26rem] w-full touch-none items-center justify-center overflow-hidden rounded-2xl ${
             mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[background] ?? STORY_BACKGROUND_CLASSES.green)
           }`}
           onPointerDown={(event) => {
@@ -167,7 +167,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           ) : mediaUrl ? (
             <img src={mediaUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <p className="p-6 text-center font-display text-2xl font-semibold break-words whitespace-pre-wrap">
+            <p className="p-6 text-center text-2xl font-semibold break-words whitespace-pre-wrap">
               {text || t("extras.storyTextPlaceholder")}
             </p>
           )}
@@ -208,14 +208,14 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                 aria-pressed={background === key}
                 aria-label={key}
                 onClick={() => setBackground(key)}
-                className={`h-11 w-14 cursor-pointer rounded-control border ${cls} ${background === key ? "border-primary ring-2 ring-ring" : "border-border"}`}
+                className={`h-11 w-14 cursor-pointer rounded-xl border ${cls} ${background === key ? "border-primary ring-2 ring-ring" : "border-border"}`}
               />
             ))}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border px-3 text-sm font-medium hover:bg-muted">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
             <ImagePlus className="size-4" aria-hidden="true" />
             {uploading ? t("upload.uploading") : t("extras.storyAddPhoto")}
             <input
@@ -230,7 +230,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
               }}
             />
           </label>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border px-3 text-sm font-medium hover:bg-muted">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
             <Video className="size-4" aria-hidden="true" />
             {t("social.storyAddVideo")}
             <input
@@ -246,35 +246,35 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             />
           </label>
           {mediaUrl && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
+            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
               {t("common.clear")}
             </Button>
           )}
         </div>
 
-        <fieldset className="rounded-panel border border-border p-3">
+        <fieldset className="rounded-2xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">{t("social.storyElements")}</legend>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => addElement({ id: nextId(), type: "text", text: t("social.storyTextElement"), x: 50, y: 30, size: 28 })}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "text", text: t("social.storyTextElement"), x: 50, y: 30, size: 28 })}>
               <Type className="size-4" aria-hidden="true" /> {t("social.storyAddText")}
             </Button>
-            <Button type="button" size="sm" variant={drawing ? "default" : "outline"} className="min-h-11" aria-pressed={drawing} onClick={() => setDrawing((v) => !v)}>
+            <Button type="button" size="sm" variant={drawing ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={drawing} onClick={() => setDrawing((v) => !v)}>
               <Pencil className="size-4" aria-hidden="true" /> {t("social.storyDraw")}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => addElement({ id: nextId(), type: "poll", question: t("social.storyPollQuestion"), options: [t("social.storyYes"), t("social.storyNo")], x: 50, y: 65 })}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "poll", question: t("social.storyPollQuestion"), options: [t("social.storyYes"), t("social.storyNo")], x: 50, y: 65 })}>
               {t("social.storyAddPoll")}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => addElement({ id: nextId(), type: "quiz", question: t("social.storyQuizQuestion"), options: ["", ""], correctIndex: 0, x: 50, y: 65 })}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "quiz", question: t("social.storyQuizQuestion"), options: ["", ""], correctIndex: 0, x: 50, y: 65 })}>
               {t("social.storyAddQuiz")}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => addElement({ id: nextId(), type: "question", prompt: t("social.storyQuestionPrompt"), x: 50, y: 65 })}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "question", prompt: t("social.storyQuestionPrompt"), x: 50, y: 65 })}>
               {t("social.storyAddQuestion")}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               onClick={() =>
                 addElement({
                   id: nextId(),
@@ -297,7 +297,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                   key={emoji}
                   type="button"
                   aria-label={emoji}
-                  className="min-h-11 min-w-11 cursor-pointer rounded-control text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-h-11 min-w-11 cursor-pointer rounded-full text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   onClick={() => addElement({ id: nextId(), type: "sticker", emoji, x: 50, y: 45, size: 44 })}
                 >
                   {emoji}
@@ -325,7 +325,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           {elements.length > 0 && (
             <ul className="mt-3 space-y-3">
               {elements.map((element) => (
-                <li key={element.id} className="rounded-control border border-border p-3">
+                <li key={element.id} className="rounded-xl border border-border p-3">
                   <ElementEditor element={element} onChange={(patch) => updateElement(element.id, patch)} onRemove={() => removeElement(element.id)} />
                 </li>
               ))}
@@ -376,7 +376,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           {coAuthors.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-2">
               {coAuthors.map((person) => (
-                <li key={person.id} className="inline-flex items-center gap-1 rounded-control bg-accent px-2 py-1 text-sm">
+                <li key={person.id} className="inline-flex items-center gap-1 rounded-xl bg-accent px-2 py-1 text-sm">
                   {person.name}
                   <button
                     type="button"
@@ -404,7 +404,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
 
         <Button
           type="button"
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           disabled={(!text.trim() && !mediaUrl && elements.length === 0) || uploading || create.isPending}
           onClick={() =>
             create.mutate({
@@ -452,7 +452,7 @@ function ElementEditor({
     <div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">{t(`social.storyElement.${element.type}` as never)}</span>
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground hover:text-destructive" aria-label={t("common.delete")} onClick={onRemove}>
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground hover:text-destructive rounded-full font-semibold" aria-label={t("common.delete")} onClick={onRemove}>
           {element.type === "drawing" ? <Eraser className="size-4" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}
         </Button>
       </div>
@@ -486,7 +486,7 @@ function ElementEditor({
             </div>
           ))}
           {element.options.length < 4 && (
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => onChange({ options: [...element.options, ""] })}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => onChange({ options: [...element.options, ""] })}>
               {t("composer.addOption")}
             </Button>
           )}

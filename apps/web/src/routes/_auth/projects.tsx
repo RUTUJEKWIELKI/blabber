@@ -120,7 +120,7 @@ function ProjectList() {
           type="button"
           size="sm"
           variant={lookingOnly ? "default" : "outline"}
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           aria-pressed={lookingOnly}
           onClick={() => setLookingOnly((v) => !v)}
         >
@@ -130,7 +130,7 @@ function ProjectList() {
           type="button"
           size="sm"
           variant={mineOnly ? "default" : "outline"}
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           aria-pressed={mineOnly}
           onClick={() => setMineOnly((v) => !v)}
         >
@@ -159,7 +159,7 @@ function ProjectList() {
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <FolderKanban className="size-5 text-primary" aria-hidden="true" />
-                  <span className="font-display text-lg font-semibold">{project.title}</span>
+                  <span className="text-lg font-semibold">{project.title}</span>
                   <span className="text-xs font-medium text-muted-foreground">
                     {t(STATUS_KEYS[project.status] ?? "unique.projectStatusOpen")}
                     {project.lookingFor && <> · {t("unique.projectLooking")}</>}
@@ -175,7 +175,7 @@ function ProjectList() {
                     {project.skills.map((s) => (
                       <span
                         key={s}
-                        className="rounded-control border border-border bg-muted px-2 py-0.5 text-xs font-medium"
+                        className="rounded-xl border border-border bg-muted px-2 py-0.5 text-xs font-medium"
                       >
                         {s}
                       </span>
@@ -206,7 +206,7 @@ function ProjectList() {
           });
         }}
       >
-        <h2 className="font-display text-lg font-semibold">{t("unique.projectCreate")}</h2>
+        <h2 className="text-lg font-semibold">{t("unique.projectCreate")}</h2>
         <label className={labelCls}>
           {t("unique.projectTitleLabel")}
           <input value={title} maxLength={120} required onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -225,14 +225,14 @@ function ProjectList() {
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant={isPublic ? "default" : "outline"} className="min-h-11" aria-pressed={isPublic} onClick={() => setIsPublic((v) => !v)}>
+          <Button type="button" size="sm" variant={isPublic ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={isPublic} onClick={() => setIsPublic((v) => !v)}>
             {t("unique.projectPublic")}
           </Button>
-          <Button type="button" size="sm" variant={lookingFor ? "default" : "outline"} className="min-h-11" aria-pressed={lookingFor} onClick={() => setLookingFor((v) => !v)}>
+          <Button type="button" size="sm" variant={lookingFor ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={lookingFor} onClick={() => setLookingFor((v) => !v)}>
             {t("unique.projectLooking")}
           </Button>
         </div>
-        <Button type="submit" className="min-h-11" disabled={create.isPending || title.trim().length < 3}>
+        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || title.trim().length < 3}>
           {t("unique.projectCreateBtn")}
         </Button>
       </form>
@@ -388,14 +388,14 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11"
+        className="min-h-11 rounded-full font-semibold"
         onClick={() => void routeNavigate({ search: {} })}
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("unique.projectBack")}
       </Button>
 
       <div className={`${panelCls} mt-4`}>
-        <h2 className="flex flex-wrap items-center gap-2 font-display text-2xl font-semibold">
+        <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight">
           <FolderKanban className="size-6 text-primary" aria-hidden="true" />
           {project.title}
         </h2>
@@ -410,7 +410,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         {project.skills.length > 0 && (
           <p className="mt-3 flex flex-wrap gap-1.5">
             {project.skills.map((s) => (
-              <span key={s} className="rounded-control border border-border bg-muted px-2 py-0.5 text-xs font-medium">
+              <span key={s} className="rounded-xl border border-border bg-muted px-2 py-0.5 text-xs font-medium">
                 {s}
               </span>
             ))}
@@ -424,7 +424,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               type="button"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               disabled={ensureChat.isPending}
               onClick={() => ensureChat.mutate({ projectId })}
             >
@@ -434,7 +434,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 disabled={leave.isPending}
                 onClick={() => leave.mutate({ projectId })}
               >
@@ -445,7 +445,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 text-destructive"
+                className="min-h-11 text-destructive rounded-full font-semibold"
                 disabled={deleteProject.isPending}
                 onClick={() => deleteProject.mutate({ projectId })}
               >
@@ -465,7 +465,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   size="sm"
                   variant={project.status === status ? "default" : "outline"}
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   aria-pressed={project.status === status}
                   onClick={() =>
                     updateProject.mutate({
@@ -481,7 +481,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                 type="button"
                 size="sm"
                 variant={project.lookingFor ? "default" : "outline"}
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 aria-pressed={project.lookingFor}
                 onClick={() => updateProject.mutate({ projectId, lookingFor: !project.lookingFor })}
               >
@@ -491,7 +491,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                 type="button"
                 size="sm"
                 variant={project.isPublic ? "default" : "outline"}
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 aria-pressed={project.isPublic}
                 onClick={() => updateProject.mutate({ projectId, isPublic: !project.isPublic })}
               >
@@ -520,7 +520,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   });
                 }}
               >
-                <h3 className="font-display text-base font-semibold">{t("unique.projectApply")}</h3>
+                <h3 className="text-base font-semibold">{t("unique.projectApply")}</h3>
                 <label className={labelCls}>
                   {t("unique.projectApplyMessage")}
                   <textarea value={applyMessage} maxLength={1000} rows={3} required onChange={(e) => setApplyMessage(e.target.value)} className={`${inputCls} py-2`} />
@@ -529,7 +529,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   {t("unique.projectApplySkills")}
                   <input value={applySkills} onChange={(e) => setApplySkills(e.target.value)} placeholder={t("unique.projectSkillsHint")} className={inputCls} />
                 </label>
-                <Button type="submit" className="min-h-11" disabled={apply.isPending || applyMessage.trim().length < 3}>
+                <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={apply.isPending || applyMessage.trim().length < 3}>
                   {t("unique.projectApplySend")}
                 </Button>
               </form>
@@ -541,7 +541,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       {project.canManage && project.applications.length > 0 && (
         <>
-          <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.projectApplications")}</h3>
+          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectApplications")}</h3>
           <ul className="mt-3 space-y-3">
             {project.applications.map((application) => (
               <li key={application.id} className={panelCls}>
@@ -552,10 +552,10 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                 )}
                 {application.status === "pending" ? (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" className="min-h-11" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, decision: "accepted" })}>
+                    <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, decision: "accepted" })}>
                       {t("unique.projectAccept")}
                     </Button>
-                    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, decision: "rejected" })}>
+                    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, decision: "rejected" })}>
                       {t("unique.projectReject")}
                     </Button>
                   </div>
@@ -572,8 +572,8 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.projectMembersTitle")}</h3>
-      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+      <h3 className="mt-8 text-lg font-semibold">{t("unique.projectMembersTitle")}</h3>
+      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {project.members.map((member) => (
           <li key={member.user?.id ?? member.role} className="flex flex-wrap items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">
@@ -588,7 +588,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={setRole.isPending}
                   onClick={() =>
                     setRole.mutate({
@@ -604,7 +604,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="min-h-11 text-destructive"
+                  className="min-h-11 text-destructive rounded-full font-semibold"
                   disabled={removeMember.isPending}
                   onClick={() => removeMember.mutate({ projectId, userId: member.user!.id })}
                 >
@@ -618,16 +618,16 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       {project.isMember && (
         <>
-          <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.projectBoard")}</h3>
+          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectBoard")}</h3>
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             {COLUMNS.map((column) => (
-              <div key={column.id} className="rounded-panel border border-border bg-card p-3">
+              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-sm p-3">
                 <h4 className="text-sm font-semibold">{t(column.label)}</h4>
                 <ul className="mt-2 space-y-2">
                   {project.tasks
                     .filter((task) => task.column === column.id)
                     .map((task) => (
-                      <li key={task.id} className="rounded-control border border-border bg-background p-3">
+                      <li key={task.id} className="rounded-xl border border-border bg-background p-3">
                         <p className="text-sm font-medium">{task.title}</p>
                         {task.description && (
                           <p className="mt-0.5 text-sm text-muted-foreground">{task.description}</p>
@@ -642,7 +642,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="min-h-11"
+                              className="min-h-11 rounded-full font-semibold"
                               disabled={updateTask.isPending}
                               onClick={() => updateTask.mutate({ taskId: task.id, column: target.id })}
                             >
@@ -653,7 +653,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="min-h-11 text-destructive"
+                            className="min-h-11 text-destructive rounded-full font-semibold"
                             disabled={deleteTask.isPending}
                             onClick={() => deleteTask.mutate({ taskId: task.id })}
                           >
@@ -705,22 +705,22 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                   ))}
               </select>
             </label>
-            <Button type="submit" className="min-h-11" disabled={createTask.isPending || !taskTitle.trim()}>
+            <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={createTask.isPending || !taskTitle.trim()}>
               {t("unique.projectTaskAdd")}
             </Button>
           </form>
 
-          <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.projectFiles")}</h3>
+          <h3 className="mt-8 text-lg font-semibold">{t("unique.projectFiles")}</h3>
           {!project.files.length ? (
             <div className="mt-3">
               <EmptyBox>{t("unique.projectFilesEmpty")}</EmptyBox>
             </div>
           ) : (
-            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
               {project.files.map((file) => (
                 <li key={file.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
                   {file.kind === "image" && (
-                    <img src={file.url} alt="" className="size-11 rounded-control border border-border object-cover" loading="lazy" />
+                    <img src={file.url} alt="" className="size-11 rounded-full border border-border object-cover" loading="lazy" />
                   )}
                   <a
                     href={file.url}
@@ -734,7 +734,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="min-h-11 text-destructive"
+                    className="min-h-11 text-destructive rounded-full font-semibold"
                     disabled={removeFile.isPending}
                     onClick={() => removeFile.mutate({ fileId: file.id })}
                   >
@@ -759,10 +759,10 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               {t("unique.projectFileUrl")}
               <input value={fileUrl} type="url" required onChange={(e) => setFileUrl(e.target.value)} placeholder="https://…" className={inputCls} />
             </label>
-            <Button type="submit" variant="outline" className="min-h-11" disabled={addFile.isPending || !fileName.trim() || !fileUrl.trim()}>
+            <Button type="submit" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={addFile.isPending || !fileName.trim() || !fileUrl.trim()}>
               {t("unique.projectFileAdd")}
             </Button>
-            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
               {t("unique.projectFileUpload")}
               <input
                 type="file"
@@ -776,7 +776,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.projectUpdates")}</h3>
+      <h3 className="mt-8 text-lg font-semibold">{t("unique.projectUpdates")}</h3>
       {!project.updates.length ? (
         <div className="mt-3">
           <EmptyBox>{t("unique.projectUpdatesEmpty")}</EmptyBox>
@@ -785,10 +785,10 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         <ul className="mt-3 space-y-3">
           {project.updates.map((update) => (
             <li key={update.id} className={panelCls}>
-              {update.title && <h4 className="font-display text-base font-semibold">{update.title}</h4>}
+              {update.title && <h4 className="text-base font-semibold">{update.title}</h4>}
               <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{update.body}</p>
               {update.mediaUrl && (
-                <img src={update.mediaUrl} alt="" className="mt-3 max-h-80 w-full rounded-control border border-border object-cover" loading="lazy" />
+                <img src={update.mediaUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl border border-border object-cover" loading="lazy" />
               )}
               {update.linkUrl && (
                 <p className="mt-2 text-sm">
@@ -817,7 +817,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             });
           }}
         >
-          <h4 className="font-display text-base font-semibold">{t("unique.projectUpdateAdd")}</h4>
+          <h4 className="text-base font-semibold">{t("unique.projectUpdateAdd")}</h4>
           <label className={labelCls}>
             {t("unique.projectUpdateTitle")}
             <input value={updateTitle} maxLength={160} onChange={(e) => setUpdateTitle(e.target.value)} className={inputCls} />
@@ -827,10 +827,10 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             <textarea value={updateBody} maxLength={4000} rows={3} required onChange={(e) => setUpdateBody(e.target.value)} className={`${inputCls} py-2`} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant={updatePublic ? "default" : "outline"} className="min-h-11" aria-pressed={updatePublic} onClick={() => setUpdatePublic((v) => !v)}>
+            <Button type="button" size="sm" variant={updatePublic ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={updatePublic} onClick={() => setUpdatePublic((v) => !v)}>
               {t("unique.projectUpdatePublic")}
             </Button>
-            <Button type="submit" className="min-h-11" disabled={postUpdate.isPending || !updateBody.trim()}>
+            <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={postUpdate.isPending || !updateBody.trim()}>
               {t("unique.projectUpdateSend")}
             </Button>
           </div>

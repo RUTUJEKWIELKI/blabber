@@ -76,9 +76,9 @@ export function UniqueNotifications() {
   const items = query.data?.items ?? [];
   if (!items.length) return null;
   return (
-    <div className="mt-6 rounded-panel border border-border bg-card p-4 sm:p-5">
+    <div className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Bell className="size-5 text-primary" aria-hidden="true" />
           {t("unique.notifTitle")}
           {(query.data?.unreadCount ?? 0) > 0 && (
@@ -90,7 +90,7 @@ export function UniqueNotifications() {
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             disabled={markRead.isPending}
             onClick={() => markRead.mutate()}
           >
@@ -163,7 +163,7 @@ export function UserPicker({
               <button
                 type="button"
                 onClick={() => onChange(selected.filter((p) => p.id !== person.id))}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-primary bg-accent px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-primary bg-accent px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 aria-pressed="true"
               >
                 <UserAvatar name={person.name} image={person.image} />
@@ -175,7 +175,7 @@ export function UserPicker({
         </ul>
       )}
       {query.trim().length >= 2 && candidates.length > 0 && (
-        <ul className="mt-2 divide-y divide-border rounded-panel border border-border bg-card">
+        <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
           {candidates.slice(0, 8).map((person) => (
             <li key={person.id}>
               <button

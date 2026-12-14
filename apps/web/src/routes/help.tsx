@@ -21,7 +21,7 @@ function HelpPage() {
 
   return (
     <PublicShell>
-      <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
         {t("beta7.helpTitle")}
       </h1>
       <p className="mt-3 max-w-prose leading-7 text-muted-foreground">{t("beta7.helpBody")}</p>
@@ -43,20 +43,20 @@ function HelpPage() {
       <nav aria-label={t("beta7.navHelp")} className="mt-8 flex flex-wrap gap-1">
         <Link
           to="/changelog"
-          className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("beta7.navChangelog")}
         </Link>
         <Link
           to="/status"
-          className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("nav.status")}
         </Link>
         {session ? (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onClick={() => {
               writeLocalTourState(window.localStorage, {
                 step: 0,

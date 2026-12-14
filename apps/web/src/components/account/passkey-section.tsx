@@ -23,7 +23,7 @@ type PasskeyRow = {
 };
 
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function passkeysSupported(): boolean {
   return (
@@ -90,9 +90,9 @@ export function PasskeySection() {
   return (
     <section
       aria-label={t("beta1.passkeyTitle")}
-      className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6"
+      className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
     >
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <Fingerprint className="size-5 text-primary" aria-hidden="true" />
         {t("beta1.passkeyTitle")}
       </h2>
@@ -127,7 +127,7 @@ export function PasskeySection() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 rounded-full font-semibold"
                     disabled={busy}
                     onClick={() => void remove(passkey.id)}
                   >
@@ -150,7 +150,7 @@ export function PasskeySection() {
             </label>
             <Button
               type="button"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               disabled={busy}
               onClick={() => void add()}
             >
@@ -186,7 +186,7 @@ export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 w-full"
+        className="min-h-11 w-full rounded-full font-semibold"
         disabled={busy}
         onClick={() => void signIn()}
       >

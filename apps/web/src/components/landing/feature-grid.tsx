@@ -5,7 +5,7 @@ export function FeatureGrid() {
   return (
     <section id="funkcje" aria-labelledby="funkcje-title" className="grid items-start gap-8 border-y border-border py-12 md:grid-cols-2 md:gap-16 md:py-20">
       <div>
-        <h2 id="funkcje-title" className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">{t("landing.feature1Title")}</h2>
+        <h2 id="funkcje-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{t("landing.feature1Title")}</h2>
         <h3 className="mt-6 text-lg font-semibold">{t("landing.feature1Heading")}</h3>
         <p className="mt-2 max-w-md leading-7 text-muted-foreground">
           {t("landing.feature1Body")}

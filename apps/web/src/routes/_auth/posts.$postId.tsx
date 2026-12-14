@@ -26,47 +26,47 @@ function PostPage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="py-6 sm:py-8">
+      <section className="py-4 sm:py-6">
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
         </Link>
 
         {postQuery.isPending ? (
-          <div className="mt-4 space-y-3 rounded-panel border border-border bg-card p-5">
-            <Skeleton className="h-11 w-11 rounded-avatar" />
+          <div className="mt-4 space-y-3 rounded-[14px] border border-border bg-card p-4">
+            <Skeleton className="size-10 rounded-full" />
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />
           </div>
         ) : postQuery.isError ? (
           <div
-            className="mt-4 rounded-panel border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
+            className="mt-4 rounded-[16px] border border-destructive/40 bg-destructive/5 px-4 py-6 text-center"
             role="alert"
           >
             <h1 className="text-lg font-semibold text-foreground">{t("postPage.notAvailable")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("postPage.notAvailableBody")}
             </p>
-            <Button render={<Link to="/home" />} className="mt-4 min-h-11">
+            <Button render={<Link to="/home" />} className="mt-4 min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
               {t("common.goHome")}
             </Button>
           </div>
         ) : (
           <>
-            <article className="mt-4 rounded-panel border border-border bg-card">
+            <div className="mt-4">
               <PostCard
                 post={postQuery.data.post}
                 currentUserId={user.id}
                 linkToPost={false}
               />
-            </article>
+            </div>
 
             <div className="mt-6">
-              <h2 className="font-display text-lg font-semibold">
+              <h2 className="text-lg font-bold tracking-tight">
                 {t("count.replies", { count: postQuery.data.post.replyCount })}
               </h2>
               <PostComposer
@@ -78,13 +78,13 @@ function PostPage() {
               />
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
+            <div className="mt-4">
               {postQuery.data.replies.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-muted-foreground sm:px-5">
+                <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("postPage.noReplies")}
                 </p>
               ) : (
-                <div className="divide-y divide-border">
+                <div className="space-y-3">
                   {(postQuery.data.replies as FeedPost[]).map((reply) => (
                     <PostCard
                       key={reply.id}

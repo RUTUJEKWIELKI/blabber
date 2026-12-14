@@ -53,7 +53,7 @@ export function OAuthButtons() {
             key={provider.id}
             type="button"
             variant="outline"
-            className="min-h-11 w-full"
+            className="min-h-11 w-full rounded-full font-semibold"
             disabled={busy !== null}
             onClick={() => void start(provider.id)}
           >

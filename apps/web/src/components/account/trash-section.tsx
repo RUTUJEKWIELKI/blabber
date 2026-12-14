@@ -37,14 +37,15 @@ export function TrashSection() {
     }),
   );
   const busy = restore.isPending || deleteForever.isPending;
-  const items = trash.data?.items ?? [];
+  type TrashItem = { id: string; content: string; purgeAt: string; hiddenByModeration?: boolean };
+  const items = (trash.data?.items ?? []) as TrashItem[];
 
   return (
     <section
       aria-label={t("beta1.trashTitle")}
-      className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6"
+      className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
     >
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
         <Trash2 className="size-5 text-primary" aria-hidden="true" />
         {t("beta1.trashTitle")}
       </h2>
@@ -68,7 +69,7 @@ export function TrashSection() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={busy}
                   onClick={() => restore.mutate({ id: item.id })}
                 >
@@ -78,7 +79,7 @@ export function TrashSection() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm(t("beta1.trashConfirmForever"))) {

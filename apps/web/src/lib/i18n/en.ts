@@ -486,7 +486,7 @@ export const en = {
   "settings.textSizeM": "M",
   "settings.textSizeL": "L",
   "settings.accent": "Accent color",
-  "settings.accentGreen": "Green",
+  "settings.accentGreen": "Blue",
   "settings.accentClay": "Clay",
   "settings.accentInk": "Ink",
   "settings.language": "Language",

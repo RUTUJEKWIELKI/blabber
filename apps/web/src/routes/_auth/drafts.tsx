@@ -26,21 +26,23 @@ function DraftsPage() {
   return (
     <SocialAppShell activePage="drafts">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("drafts.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("drafts.subtitle")}</p>
-        <h2 className="mt-8 flex items-center gap-2 font-display text-lg font-semibold"><FileText className="size-5 text-primary" aria-hidden="true" /> {t("drafts.local")}</h2>
-        {drafts.length === 0 ? <p className="mt-3 rounded-panel border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("drafts.none")}</p>
+        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
+          <h1 className="text-xl font-bold tracking-tight">{t("drafts.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("drafts.subtitle")}</p>
+        </div>
+        <h2 className="mt-8 flex items-center gap-2 text-lg font-semibold"><FileText className="size-5 text-primary" aria-hidden="true" /> {t("drafts.local")}</h2>
+        {drafts.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("drafts.none")}</p>
         : <ul className="mt-3 space-y-3">{drafts.map((draft) => (
-          <li key={draft.key} className="rounded-panel border border-border bg-card p-4">
+          <li key={draft.key} className="rounded-2xl border border-border bg-card shadow-sm p-4">
             <p className="text-sm leading-6 whitespace-pre-wrap break-words">{draft.content}</p>
             <p className="mt-2 text-xs text-muted-foreground">{draft.parentId ? t("drafts.replyDraft") : t("drafts.postDraft")}{draft.updatedAt ? ` · ${t("drafts.savedAt", { date: formatDateTime(draft.updatedAt, language) })}` : ""}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" size="sm" className="min-h-11" onClick={() => setEditing(editing?.key === draft.key ? null : draft)}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
-              <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); if (editing?.key === draft.key) setEditing(null); toast.success(t("drafts.deleted")); }}><Trash2 className="size-4" aria-hidden="true" /> {t("common.delete")}</Button>
+              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => setEditing(editing?.key === draft.key ? null : draft)}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
+              <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); if (editing?.key === draft.key) setEditing(null); toast.success(t("drafts.deleted")); }}><Trash2 className="size-4" aria-hidden="true" /> {t("common.delete")}</Button>
             </div>
             {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} className="mt-4" onPosted={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); setEditing(null); }} />}
           </li>))}</ul>}
-        <h2 className="mt-10 flex items-center gap-2 font-display text-lg font-semibold"><CalendarClock className="size-5 text-primary" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
+        <h2 className="mt-10 flex items-center gap-2 text-lg font-semibold"><CalendarClock className="size-5 text-primary" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("drafts.scheduledBody")}</p>
         <ScheduledActions userId={user.id} />
       </section>
@@ -50,7 +52,7 @@ function DraftsPage() {
 function ScheduledActions({ userId }: { userId: string }) {
   const { t } = useI18n();
   return (
-    <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+    <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
       <PostFeed currentUserId={userId} scheduledOnly emptyTitle={t("drafts.nothingScheduled")} emptyDescription={t("drafts.nothingScheduledBody")} />
     </div>
   );

@@ -15,7 +15,7 @@ function ChangelogPage() {
   const { t, language } = useI18n();
   return (
     <PublicShell>
-      <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
         {t("beta7.changelogTitle")}
       </h1>
       <p className="mt-3 max-w-prose leading-7 text-muted-foreground">{t("beta7.changelogBody")}</p>
@@ -29,7 +29,7 @@ function ChangelogPage() {
                 {formatDate(new Date(`${entry.date}T12:00:00Z`), language)}
               </time>
             </p>
-            <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight">{t(entry.titleKey)}</h2>
+            <h2 className="mt-2 text-xl font-bold tracking-tight">{t(entry.titleKey)}</h2>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-7 text-muted-foreground">
               {entry.itemKeys.map((key) => (
                 <li key={key}>{t(key)}</li>

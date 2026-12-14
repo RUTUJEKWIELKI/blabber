@@ -277,8 +277,8 @@ export function LivePage({ myId }: { myId?: string }) {
       <PageHeader title={t("live.title")} subtitle={t("live.subtitle")} />
 
       {status.isSuccess && !configured && (
-        <div className="mt-5 rounded-panel border border-border bg-card p-4" role="status">
-          <h2 className="font-display text-base font-semibold">{t("live.notConfiguredTitle")}</h2>
+        <div className="mt-5 rounded-2xl border border-border bg-card shadow-sm p-4" role="status">
+          <h2 className="text-base font-semibold">{t("live.notConfiguredTitle")}</h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
             {t("live.notConfiguredBody")}
           </p>
@@ -292,7 +292,7 @@ export function LivePage({ myId }: { myId?: string }) {
               <Radio className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-xl font-semibold">{active.title}</h2>
+              <h2 className="truncate text-xl font-semibold">{active.title}</h2>
               <p className="text-sm text-muted-foreground">
                 {t(active.kind === "broadcast" ? "live.kindBroadcast" : "live.kindLive")}
                 {" · "}
@@ -303,7 +303,7 @@ export function LivePage({ myId }: { myId?: string }) {
               <Button
                 type="button"
                 variant="destructive"
-                className="min-h-11 shrink-0"
+                className="min-h-11 shrink-0 rounded-full font-semibold"
                 onClick={() => void stopActive()}
               >
                 {active.kind === "broadcast" ? t("live.stopBroadcast") : t("live.endRoom")}
@@ -313,12 +313,12 @@ export function LivePage({ myId }: { myId?: string }) {
 
           {active.status === "waiting" && (
             <div className={`${panelCls} mt-4`} role="status">
-              <h3 className="font-display text-base font-semibold">{t("live.waitingTitle")}</h3>
+              <h3 className="text-base font-semibold">{t("live.waitingTitle")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{t("live.waitingBody")}</p>
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3 min-h-11 rounded-full font-semibold"
                 onClick={() => void leave()}
               >
                 {t("live.leave")}
@@ -328,12 +328,12 @@ export function LivePage({ myId }: { myId?: string }) {
 
           {active.status === "rejected" && (
             <div className={`${panelCls} mt-4`} role="alert">
-              <h3 className="font-display text-base font-semibold">{t("live.rejectedTitle")}</h3>
+              <h3 className="text-base font-semibold">{t("live.rejectedTitle")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{t("live.rejectedBody")}</p>
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3 min-h-11 rounded-full font-semibold"
                 onClick={() => void leave()}
               >
                 {t("live.leave")}
@@ -360,7 +360,7 @@ export function LivePage({ myId }: { myId?: string }) {
 
           {active.status === "approved" && !active.token && (
             <div className={`${panelCls} mt-4`} role="status">
-              <h3 className="font-display text-base font-semibold">
+              <h3 className="text-base font-semibold">
                 {t("live.notConfiguredTitle")}
               </h3>
               <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
@@ -369,7 +369,7 @@ export function LivePage({ myId }: { myId?: string }) {
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3 min-h-11 rounded-full font-semibold"
                 onClick={() => void leave()}
               >
                 {t("live.leave")}
@@ -399,7 +399,7 @@ export function LivePage({ myId }: { myId?: string }) {
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <section className={panelCls} aria-label={t("live.participants")}>
-              <h3 className="font-display text-base font-semibold">{t("live.participants")}</h3>
+              <h3 className="text-base font-semibold">{t("live.participants")}</h3>
               {participants.isPending ? (
                 <LoadingLine />
               ) : approvedRows.length === 0 ? (
@@ -428,7 +428,7 @@ export function LivePage({ myId }: { myId?: string }) {
                         <Button
                           type="button"
                           variant="outline"
-                          className="min-h-11 shrink-0"
+                          className="min-h-11 shrink-0 rounded-full font-semibold"
                           disabled={setRole.isPending}
                           onClick={() =>
                             setRole.mutate({
@@ -449,7 +449,7 @@ export function LivePage({ myId }: { myId?: string }) {
 
             {isHost && (
               <section className={panelCls} aria-label={t("live.waitingTitle")}>
-                <h3 className="font-display text-base font-semibold">{t("live.waitingRoom")}</h3>
+                <h3 className="text-base font-semibold">{t("live.waitingRoom")}</h3>
                 {waitingRows.length === 0 ? (
                   <p className="mt-2 text-sm text-muted-foreground">{t("live.waitingEmpty")}</p>
                 ) : (
@@ -462,7 +462,7 @@ export function LivePage({ myId }: { myId?: string }) {
                         </span>
                         <Button
                           type="button"
-                          className="min-h-11 shrink-0"
+                          className="min-h-11 shrink-0 rounded-full font-semibold"
                           disabled={decide.isPending}
                           onClick={() =>
                             decide.mutate({
@@ -477,7 +477,7 @@ export function LivePage({ myId }: { myId?: string }) {
                         <Button
                           type="button"
                           variant="outline"
-                          className="min-h-11 shrink-0"
+                          className="min-h-11 shrink-0 rounded-full font-semibold"
                           disabled={decide.isPending}
                           onClick={() =>
                             decide.mutate({
@@ -509,7 +509,7 @@ export function LivePage({ myId }: { myId?: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-3 min-h-11"
+                  className="mt-3 min-h-11 rounded-full font-semibold"
                   onClick={() => void rooms.refetch()}
                 >
                   {t("common.tryAgain")}
@@ -530,7 +530,7 @@ export function LivePage({ myId }: { myId?: string }) {
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <h2 className="truncate font-display text-base font-semibold">
+                        <h2 className="truncate text-base font-semibold">
                           {item.title}
                         </h2>
                         <p className="text-xs text-muted-foreground">
@@ -551,7 +551,7 @@ export function LivePage({ myId }: { myId?: string }) {
                       </div>
                       <Button
                         type="button"
-                        className="min-h-11 shrink-0"
+                        className="min-h-11 shrink-0 rounded-full font-semibold"
                         disabled={joining}
                         onClick={() =>
                           void join(
@@ -573,7 +573,7 @@ export function LivePage({ myId }: { myId?: string }) {
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <section className={panelCls} aria-label={t("live.createTitle")}>
-              <h2 className="font-display text-base font-semibold">{t("live.createTitle")}</h2>
+              <h2 className="text-base font-semibold">{t("live.createTitle")}</h2>
               <label className={`${labelCls} mt-3`}>
                 {t("live.roomTitleLabel")}
                 <input
@@ -608,7 +608,7 @@ export function LivePage({ myId }: { myId?: string }) {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={joining || !title.trim()}
                   onClick={() => void createRoom()}
                 >
@@ -617,7 +617,7 @@ export function LivePage({ myId }: { myId?: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={joining || !title.trim()}
                   onClick={() => void startBroadcast()}
                 >
@@ -627,7 +627,7 @@ export function LivePage({ myId }: { myId?: string }) {
             </section>
 
             <section className={panelCls} aria-label={t("live.groupCallTitle")}>
-              <h2 className="font-display text-base font-semibold">{t("live.groupCallTitle")}</h2>
+              <h2 className="text-base font-semibold">{t("live.groupCallTitle")}</h2>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 {t("live.groupCallBody")}
               </p>
@@ -642,7 +642,7 @@ export function LivePage({ myId }: { myId?: string }) {
               </label>
               <Button
                 type="button"
-                className="mt-3 min-h-11"
+                className="mt-3 min-h-11 rounded-full font-semibold"
                 disabled={joining || !conversationId.trim()}
                 onClick={() =>
                   void join(

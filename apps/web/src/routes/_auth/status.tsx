@@ -174,14 +174,14 @@ function StatusPage() {
     // shell highlights Profile. Add "status" to SocialPage and pass it here.
     <SocialAppShell activePage="status">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="text-xl font-bold tracking-tight">
           {t("nav.status")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("status.subtitle")}
         </p>
 
-        <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
           {state.phase === "loading" ? (
             <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
               {t("status.checking")}
@@ -212,19 +212,19 @@ function StatusPage() {
           <button
             type="button"
             onClick={() => void refresh()}
-            className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("status.refresh")}
           </button>
           <a
             href="/explore"
-            className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("nav.explore")}
           </a>
           <Link
             to="/search"
-            className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("nav.search")}
           </Link>

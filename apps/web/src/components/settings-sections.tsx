@@ -22,8 +22,8 @@ import { trpc } from "@/utils/trpc";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6">
-      <h2 className="font-display text-xl font-semibold">{title}</h2>
+    <section aria-label={title} className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
+      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
       {description && <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -35,7 +35,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
       <span className="text-sm font-medium">{label}</span>
       <span className="flex flex-wrap gap-1" role="group" aria-label={label}>
         {options.map((option) => (
-          <Button key={option.value} type="button" size="sm" variant={value === option.value ? "default" : "outline"} className="min-h-11" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</Button>
+          <Button key={option.value} type="button" size="sm" variant={value === option.value ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</Button>
         ))}
       </span>
     </div>
@@ -46,7 +46,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
       <span className="text-sm font-medium">{label}</span>
-      <Button type="button" size="sm" variant={checked ? "default" : "outline"} className="min-h-11" aria-pressed={checked} onClick={() => onChange(!checked)}>{checked ? t("common.on") : t("common.off")}</Button>
+      <Button type="button" size="sm" variant={checked ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={checked} onClick={() => onChange(!checked)}>{checked ? t("common.on") : t("common.off")}</Button>
     </div>
   );
 }
@@ -161,7 +161,7 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           <span className="text-sm font-medium">{t("upload.bannerImage")}</span>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <ImageUploadButton label={t("upload.uploadBanner")} uploading={uploading === "banner"} disabled={!profile || saving || uploading !== null} onFile={(file) => void handleUpload(file, "banner")} />
-            {bannerUrl && <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={saving || uploading !== null} onClick={() => setBannerUrl(null)}>{t("upload.removeBanner")}</Button>}
+            {bannerUrl && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saving || uploading !== null} onClick={() => setBannerUrl(null)}>{t("upload.removeBanner")}</Button>}
           </div>
           {bannerUrl && <p className="mt-2 text-xs text-muted-foreground">{t("upload.bannerOverridesStyle")}</p>}
           <span role="status" className="sr-only">{uploading ? t("upload.uploading") : ""}</span>
@@ -170,29 +170,29 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           <span className="text-sm font-medium">{t("settings.banner")}</span>
           <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("settings.bannerStyle")}>
             {Object.entries(BANNER_STYLES).map(([key, cls], index) => (
-              <button key={key} type="button" aria-pressed={bannerStyle === key} aria-label={t("settings.bannerN", { count: index + 1 })} onClick={() => setBannerStyle(key)} className={`h-11 cursor-pointer rounded-control border ${cls} ${bannerStyle === key ? "border-primary ring-2 ring-ring" : "border-border"}`} />
+              <button key={key} type="button" aria-pressed={bannerStyle === key} aria-label={t("settings.bannerN", { count: index + 1 })} onClick={() => setBannerStyle(key)} className={`h-11 cursor-pointer rounded-xl border ${cls} ${bannerStyle === key ? "border-primary ring-2 ring-ring" : "border-border"}`} />
             ))}
           </div>
         </div>
         <label className="block text-sm font-medium">{t("settings.statusText")}
-          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
         <fieldset><legend className="text-sm font-medium">{t("settings.profileLinks")}</legend>
           <div className="mt-2 space-y-2">
             {links.map((link, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr]">
-                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
-                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-control border border-control-border bg-background px-3 text-base" />
+                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-xl border border-control-border bg-background px-3 text-base" />
+                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-xl border border-control-border bg-background px-3 text-base" />
               </div>
             ))}
-            {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setLinks([...links, { label: "", url: "" }])}>{t("settings.addLink")}</Button>}
+            {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => setLinks([...links, { label: "", url: "" }])}>{t("settings.addLink")}</Button>}
           </div></fieldset>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
           <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
-        <Button type="button" className="min-h-11" disabled={saving || uploading !== null} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
+        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={saving || uploading !== null} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
         {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t("settings.livePreview")}</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
         <Profile3Settings user={user} />
       </div>
@@ -277,7 +277,7 @@ export function Profile3Settings({ user }: { user: any }) {
   return (
     <div className="space-y-4 border-t border-border pt-5">
       <div>
-        <h3 className="font-display text-lg font-semibold">{t("social.profile3Title")}</h3>
+        <h3 className="text-lg font-semibold">{t("social.profile3Title")}</h3>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("social.profile3Body")}</p>
       </div>
       <Choice
@@ -330,7 +330,7 @@ export function Profile3Settings({ user }: { user: any }) {
       />
       <Button
         type="button"
-        className="min-h-11"
+        className="min-h-11 rounded-full font-semibold"
         disabled={save.isPending}
         onClick={() =>
           save.mutate({
@@ -359,22 +359,22 @@ export function Profile3Settings({ user }: { user: any }) {
             {t("social.domainLabel")}
             <input value={domain} maxLength={253} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={inputCls} />
           </label>
-          <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
             {t("social.domainStart")}
           </Button>
           {(domainInfo || meta.data?.domainToken) && (
-            <Button type="button" size="sm" className="min-h-11" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
+            <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
               {domainVerify.isPending ? t("common.loading") : t("social.domainVerify")}
             </Button>
           )}
           {(meta.data?.pendingDomain || domainInfo) && (
-            <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground rounded-full font-semibold" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
               {t("common.delete")}
             </Button>
           )}
         </div>
         {(domainInfo || (meta.data?.domainToken && meta.data?.pendingDomain)) && (
-          <div className="space-y-2 rounded-panel border border-border bg-background p-3 text-sm">
+          <div className="space-y-2 rounded-2xl border border-border bg-background p-3 text-sm">
             <p>{t("social.domainInstructions")}</p>
             <p className="break-all">
               <span className="font-medium">{t("social.domainTxtRecord")}:</span>{" "}
@@ -416,20 +416,20 @@ export function SafetySection() {
             {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noPendingRequests")}</p> : (
               <ul className="mt-2 divide-y divide-border">{state.data.followRequests.map((person: any) => (
                 <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 text-sm break-words"><span className="font-semibold">{person.name}</span>{person.username && <span className="break-all text-muted-foreground"> @{person.username}</span>}</span>
-                  <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
-                  <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button></li>
+                  <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
+                  <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button></li>
               ))}</ul>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); saveWords.mutate({ words: words.split(",").map((w) => w.trim()).filter(Boolean) }); }}>
             <label className="block text-sm font-medium">{t("settings.mutedWords")}
-              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-            <Button type="submit" size="sm" className="mt-2 min-h-11" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
+              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+            <Button type="submit" size="sm" className="mt-2 min-h-11 rounded-full font-semibold" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
           </form>
           <div className="grid gap-6 sm:grid-cols-2">
             <div><h3 className="text-sm font-semibold">{t("settings.mutedPeople")}</h3>
-              {!state.data.muted.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyMuted")}</p> : <ul className="mt-2 space-y-1">{state.data.muted.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unmute.isPending} onClick={() => unmute.mutate({ userId: person.id })}>{t("profile.unmute")}</Button></li>)}</ul>}</div>
+              {!state.data.muted.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyMuted")}</p> : <ul className="mt-2 space-y-1">{state.data.muted.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unmute.isPending} onClick={() => unmute.mutate({ userId: person.id })}>{t("profile.unmute")}</Button></li>)}</ul>}</div>
             <div><h3 className="text-sm font-semibold">{t("settings.blockedPeople")}</h3>
-              {!state.data.blocked.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyBlocked")}</p> : <ul className="mt-2 space-y-1">{state.data.blocked.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={unblock.isPending} onClick={() => unblock.mutate({ userId: person.id })}>{t("profile.unblock")}</Button></li>)}</ul>}</div>
+              {!state.data.blocked.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyBlocked")}</p> : <ul className="mt-2 space-y-1">{state.data.blocked.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unblock.isPending} onClick={() => unblock.mutate({ userId: person.id })}>{t("profile.unblock")}</Button></li>)}</ul>}</div>
           </div>
         </div>
       )}
@@ -484,8 +484,8 @@ export function AccountSection() {
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
           </div>
           {sessions && (sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noSessions")}</p> : (
             <ul className="mt-2 divide-y divide-border">{sessions.map((session: any) => (
@@ -494,14 +494,14 @@ export function AccountSection() {
         </div>
         <form onSubmit={(e) => void changePassword(e)} className="space-y-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary" aria-hidden="true" /> {t("settings.changePassword")}</h3>
-          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base" /></label>
-          <Button type="submit" size="sm" className="min-h-11" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
+          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base" /></label>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
         </form>
         <div>
           <h3 className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportBody")}</p>
-          <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
+          <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
         </div>
       </div>
     </Section>
@@ -521,12 +521,12 @@ export function AuthorStatsSection() {
           {stats.data.map((day) => (
             <div key={day.date} className="flex min-w-0 flex-1 items-end justify-center gap-px" title={t("settings.statsDayLabel", { date: formatDate(day.date, language), posts: t("count.posts", { count: day.posts }), likes: t("count.likes", { count: day.likes }), followers: t("count.followers", { count: day.followers }) })}>
               <span className="w-1/3 bg-primary" style={{ height: `${Math.max(3, (day.posts / max) * 100)}%` }} />
-              <span className="w-1/3 bg-[#9A3B1E]" style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }} />
+              <span className="w-1/3 bg-primary/40" style={{ height: `${Math.max(3, (day.likes / max) * 100)}%` }} />
               <span className="w-1/3 bg-muted-foreground" style={{ height: `${Math.max(3, (day.followers / max) * 100)}%` }} />
             </div>
           ))}
         </div>
-        <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><span className="mr-1 inline-block size-2.5 bg-primary" />{t("profile.tabsPosts")}</span><span><span className="mr-1 inline-block size-2.5 bg-[#9A3B1E]" />{t("profile.tabsLikes")}</span><span><span className="mr-1 inline-block size-2.5 bg-muted-foreground" />{t("settings.statsNewFollowers")}</span></p>
+        <p className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span><span className="mr-1 inline-block size-2.5 bg-primary" />{t("profile.tabsPosts")}</span><span><span className="mr-1 inline-block size-2.5 bg-primary/40" />{t("profile.tabsLikes")}</span><span><span className="mr-1 inline-block size-2.5 bg-muted-foreground" />{t("settings.statsNewFollowers")}</span></p>
         <ul className="sr-only">{stats.data.map((day) => <li key={day.date}>{t("settings.statsDayLabel", { date: formatDate(day.date, language), posts: t("count.posts", { count: day.posts }), likes: t("count.likes", { count: day.likes }), followers: t("count.followers", { count: day.followers }) })}</li>)}</ul>
       </>}
     </Section>
@@ -558,12 +558,12 @@ export function DiscoverySection() {
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.localRegionLabel")}
             <input value={region} maxLength={80} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
-          <Button type="submit" size="sm" className="min-h-11" disabled={saveRegion.isPending}>{t("extras.localRegionSave")}</Button>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveRegion.isPending}>{t("extras.localRegionSave")}</Button>
         </form>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.musicStatusLabel")}
             <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
-          <Button type="submit" size="sm" className="min-h-11" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
         </form>
         <QuietSettingsSection />
       </div>

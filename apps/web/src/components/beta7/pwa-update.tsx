@@ -57,16 +57,16 @@ export function PwaUpdatePrompt() {
     <aside
       role="status"
       aria-labelledby="beta7-pwa-title"
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-4 shadow-lg shadow-black/10 sm:bottom-4"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-sm p-4 shadow-black/10 sm:bottom-4"
     >
-      <h2 id="beta7-pwa-title" className="font-display text-lg font-semibold tracking-tight">
+      <h2 id="beta7-pwa-title" className="text-lg font-semibold tracking-tight">
         {t("beta7.pwaUpdateTitle")}
       </h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta7.pwaUpdateBody")}</p>
       <div className="mt-3 flex flex-wrap gap-1">
         <button
           type="button"
-          className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={() => {
             reloading.current = true;
             waiting.postMessage({ type: "SKIP_WAITING" });
@@ -78,7 +78,7 @@ export function PwaUpdatePrompt() {
         </button>
         <button
           type="button"
-          className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={() => setDismissed(true)}
         >
           {t("beta7.pwaUpdateLater")}

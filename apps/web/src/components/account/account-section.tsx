@@ -20,7 +20,7 @@ import { trpc } from "@/utils/trpc";
 
 const SAVED_ACCOUNTS_KEY = "incommon.savedAccounts";
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type SavedAccount = { id: string; email: string; name: string; username: string | null };
 
@@ -68,7 +68,7 @@ function ChoiceRow<T extends string>({
             type="button"
             size="sm"
             variant={value === option.value ? "default" : "outline"}
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
           >
@@ -185,22 +185,22 @@ export function AccountSecuritySection({ user }: { user: any }) {
   ];
 
   return (
-    <section aria-label={t("account.title")} className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6">
-      <h2 className="font-display text-xl font-semibold">{t("account.title")}</h2>
+    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
+      <h2 className="text-xl font-semibold">{t("account.title")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("account.body")}</p>
       <div className="mt-4">
         {data?.migrationPending && (
-          <p role="status" className="mb-4 rounded-control border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          <p role="status" className="mb-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
             {t("account.migrationPending")}
           </p>
         )}
         {data && data.unseenNewDeviceLogins > 0 && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <span className="flex items-center gap-2">
               <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
               {t("account.newDeviceAlert")}
             </span>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => markSeen.mutate()}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => markSeen.mutate()}>
               {t("account.markSeen")}
             </Button>
           </div>
@@ -220,7 +220,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="mt-2 min-h-11"
+                className="mt-2 min-h-11 rounded-full font-semibold"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
@@ -260,7 +260,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             <Button
               type="button"
               size="sm"
-              className="mt-3 min-h-11"
+              className="mt-3 min-h-11 rounded-full font-semibold"
               disabled={busy || !password}
               onClick={() =>
                 void run(async () => {
@@ -279,7 +279,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               <p className="text-sm text-muted-foreground">{t("account.scanQr")}</p>
               {qr && (
                 <div
-                  className="w-44 rounded-control bg-white p-3 text-black"
+                  className="w-44 rounded-xl bg-white p-3 text-black"
                   dangerouslySetInnerHTML={{ __html: qr }}
                 />
               )}
@@ -296,7 +296,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               <Button
                 type="button"
                 size="sm"
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 disabled={busy || totpCode.trim().length < 6}
                 onClick={() =>
                   void run(async () => {
@@ -315,7 +315,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             </div>
           )}
           {backupCodes.length > 0 && (
-            <div className="mt-4 rounded-control border border-border bg-muted p-4">
+            <div className="mt-4 rounded-xl border border-border bg-muted p-4">
               <h4 className="text-sm font-semibold">{t("account.backupCodesTitle")}</h4>
               <p className="mt-1 text-sm text-muted-foreground">{t("account.backupCodesBody")}</p>
               <ul className="mt-2 grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-3">
@@ -327,7 +327,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="mt-3 min-h-11"
+                className="mt-3 min-h-11 rounded-full font-semibold"
                 onClick={() =>
                   void navigator.clipboard.writeText(backupCodes.join("\n")).then(() => toast.success(t("account.copied")))
                 }
@@ -341,7 +341,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               type="button"
               size="sm"
               variant="outline"
-              className="mt-3 min-h-11"
+              className="mt-3 min-h-11 rounded-full font-semibold"
               disabled={busy || !password}
               onClick={() =>
                 void run(async () => {
@@ -379,7 +379,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 rounded-full font-semibold"
                     disabled={revokeSession.isPending}
                     onClick={() => revokeSession.mutate({ id: session.id })}
                   >
@@ -413,7 +413,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -425,7 +425,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             >
               {t("account.multiTitle")}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" render={<Link to="/login" search={{ returnTo: undefined }} />}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" render={<Link to="/login" search={{ returnTo: undefined }} />}>
               {t("account.addAccount")}
             </Button>
           </div>
@@ -441,7 +441,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                     <Button
                       type="button"
                       size="sm"
-                      className="min-h-11"
+                      className="min-h-11 rounded-full font-semibold"
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {
@@ -534,7 +534,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               <Button
                 type="button"
                 size="sm"
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 disabled={cancelDeletion.isPending}
                 onClick={() => cancelDeletion.mutate()}
               >
@@ -569,7 +569,7 @@ function ExportButton() {
       type="button"
       size="sm"
       variant="outline"
-      className="min-h-11"
+      className="min-h-11 rounded-full font-semibold"
       disabled={exportQuery.isFetching}
       onClick={() =>
         void exportQuery.refetch().then((result) => {
@@ -610,7 +610,7 @@ function DeactivateButton({ navigate }: { navigate: ReturnType<typeof useNavigat
       type="button"
       size="sm"
       variant="outline"
-      className="mt-3 min-h-11"
+      className="mt-3 min-h-11 rounded-full font-semibold"
       disabled={deactivate.isPending}
       onClick={() => deactivate.mutate()}
     >
@@ -635,7 +635,7 @@ function RequestDeletionButton({ confirm }: { confirm: string }) {
       type="button"
       size="sm"
       variant="outline"
-      className="min-h-11"
+      className="min-h-11 rounded-full font-semibold"
       disabled={confirm !== "DELETE" || request.isPending}
       onClick={() => request.mutate({ confirm: "DELETE" })}
     >

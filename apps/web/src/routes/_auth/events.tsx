@@ -83,7 +83,7 @@ function EventsPage() {
             });
           }}
         >
-          <h2 className="font-display text-lg font-semibold">{t("extras.eventCreate")}</h2>
+          <h2 className="text-lg font-semibold">{t("extras.eventCreate")}</h2>
           <label className={labelCls}>
             {t("extras.eventTitleLabel")}
             <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -116,7 +116,7 @@ function EventsPage() {
               <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputCls} />
             </label>
           </div>
-          <Button type="submit" className="min-h-11" disabled={!title.trim() || !startsAt || create.isPending}>
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!title.trim() || !startsAt || create.isPending}>
             <CalendarPlus className="size-4" aria-hidden="true" /> {t("extras.eventCreate")}
           </Button>
         </form>

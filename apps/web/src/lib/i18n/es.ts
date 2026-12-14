@@ -488,7 +488,7 @@ export const es: Record<MessageKey, string> = {
   "settings.textSizeM": "M",
   "settings.textSizeL": "L",
   "settings.accent": "Color de acento",
-  "settings.accentGreen": "Verde",
+  "settings.accentGreen": "Azul",
   "settings.accentClay": "Arcilla",
   "settings.accentInk": "Tinta",
   "settings.language": "Idioma",

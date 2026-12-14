@@ -72,8 +72,10 @@ function MessagesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-6 sm:py-8">
-        <h1 className="v3-title">{t("chat.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
+        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
+          <h1 className="text-xl font-bold tracking-tight">{t("chat.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
+        </div>
         {stickerPack && (
           <div className="mt-4">
             <StickerPackShareBanner token={stickerPack} />
@@ -110,17 +112,17 @@ function MessagesPage() {
           {view === "catalog" && <ChannelCatalog />}
           {view === "live" && <LiveRooms myId={myId} />}
           {view === "favorites" && (
-            <div className="overflow-hidden rounded-panel border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <FavoritesPanel />
             </div>
           )}
           {view === "history" && (
-            <div className="overflow-hidden rounded-panel border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <CallHistory />
             </div>
           )}
           {view === "privacy" && (
-            <div className="overflow-hidden rounded-panel border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <ChatPrivacySettings />
             </div>
           )}

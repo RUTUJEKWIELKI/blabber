@@ -92,7 +92,7 @@ export function ErrorsTab() {
                   <td className={`${tdCls} max-w-md`}>
                     <span className="line-clamp-2">{item.message}</span>
                     {expandedId === item.id && item.stack && (
-                      <pre className="mt-2 max-h-64 overflow-auto rounded-control bg-muted p-3 font-mono text-xs whitespace-pre-wrap">
+                      <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs whitespace-pre-wrap">
                         {item.stack}
                       </pre>
                     )}

@@ -94,7 +94,7 @@ export function Profile3Sections({
           <>
             <Link
               to="/friends"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Users className="size-4" aria-hidden="true" /> {t("social.friendsTitle")}
             </Link>
@@ -102,7 +102,7 @@ export function Profile3Sections({
               type="button"
               size="sm"
               variant={previewAsOther ? "default" : "outline"}
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               aria-pressed={previewAsOther}
               onClick={() => setPreviewAsOther((v) => !v)}
             >
@@ -111,7 +111,7 @@ export function Profile3Sections({
           </>
         )}
         {profile.username && (
-          <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => setQrOpen(true)}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setQrOpen(true)}>
             <QrCode className="size-4" aria-hidden="true" /> {t("social.profileQr")}
           </Button>
         )}
@@ -124,7 +124,7 @@ export function Profile3Sections({
         )}
       </div>
       {previewAsOther && (
-        <p className="rounded-control bg-accent px-3 py-2 text-sm" role="status">
+        <p className="rounded-xl bg-accent px-3 py-2 text-sm" role="status">
           {t("social.previewAsOtherHint")}
         </p>
       )}
@@ -135,7 +135,7 @@ export function Profile3Sections({
             <li
               key={badge.slug}
               title={badge.description ?? undefined}
-              className="inline-flex items-center gap-1.5 rounded-control border border-border bg-background px-2.5 py-1 text-sm font-medium"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1 text-sm font-medium"
             >
               {badge.icon && <span aria-hidden="true">{badge.icon}</span>}
               {badge.name}
@@ -146,7 +146,7 @@ export function Profile3Sections({
 
       {data.aboutMe && (
         <section aria-label={t("social.aboutMe")}>
-          <h3 className="font-display text-base font-semibold">{t("social.aboutMe")}</h3>
+          <h3 className="text-base font-semibold">{t("social.aboutMe")}</h3>
           <p className="mt-1 max-w-prose text-sm leading-6 whitespace-pre-wrap break-words">{data.aboutMe}</p>
         </section>
       )}
@@ -160,13 +160,13 @@ export function Profile3Sections({
 
       {data.featuredMedia.length > 0 && (
         <section aria-label={t("social.featuredMedia")}>
-          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+          <h3 className="flex items-center gap-2 text-base font-semibold">
             <Sparkles className="size-4 text-primary" aria-hidden="true" /> {t("social.featuredMedia")}
           </h3>
           <ul className={`mt-2 grid gap-2 ${data.layout === "gallery" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
             {data.featuredMedia.map((url: string) => (
               <li key={url}>
-                <img src={url} alt="" className="aspect-square w-full rounded-control object-cover" loading="lazy" />
+                <img src={url} alt="" className="aspect-square w-full rounded-xl object-cover" loading="lazy" />
               </li>
             ))}
           </ul>
@@ -175,10 +175,10 @@ export function Profile3Sections({
 
       {data.interestsSection && data.interests.length > 0 && (
         <section aria-label={t("social.interestsSection")}>
-          <h3 className="font-display text-base font-semibold">{t("social.interestsSection")}</h3>
+          <h3 className="text-base font-semibold">{t("social.interestsSection")}</h3>
           <ul className="mt-2 flex flex-wrap gap-2">
             {data.interests.map((slug: string) => (
-              <li key={slug} className="rounded-control bg-accent px-2.5 py-1 text-sm font-medium">
+              <li key={slug} className="rounded-xl bg-accent px-2.5 py-1 text-sm font-medium">
                 {interestName(slug)}
               </li>
             ))}
@@ -188,7 +188,7 @@ export function Profile3Sections({
 
       {(highlights.data?.items.length ?? 0) > 0 && (
         <section aria-label={t("social.highlights")}>
-          <h3 className="font-display text-base font-semibold">{t("social.highlights")}</h3>
+          <h3 className="text-base font-semibold">{t("social.highlights")}</h3>
           <ul className="mt-2 flex flex-wrap gap-3">
             {highlights.data!.items.map((highlight: any) => (
               <li key={highlight.id}>
@@ -204,7 +204,7 @@ export function Profile3Sections({
                       className="size-14 rounded-avatar border-2 border-primary object-cover"
                     />
                   ) : (
-                    <span className="flex size-14 items-center justify-center rounded-avatar border-2 border-primary bg-accent font-display text-lg font-semibold">
+                    <span className="flex size-14 items-center justify-center rounded-avatar border-2 border-primary bg-accent text-lg font-semibold">
                       {highlight.title.slice(0, 1)}
                     </span>
                   )}
@@ -218,7 +218,7 @@ export function Profile3Sections({
 
       {data.guestbookEnabled && (
         <section aria-label={t("social.guestbook")}>
-          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+          <h3 className="flex items-center gap-2 text-base font-semibold">
             <BookOpen className="size-4 text-primary" aria-hidden="true" /> {t("social.guestbook")}
           </h3>
           {guestbook.length === 0 ? (
@@ -226,7 +226,7 @@ export function Profile3Sections({
           ) : (
             <ul className="mt-2 space-y-3">
               {guestbook.map((entry: any) => (
-                <li key={entry.id} className="rounded-panel border border-border bg-background p-3">
+                <li key={entry.id} className="rounded-2xl border border-border bg-background p-3">
                   <div className="flex items-center gap-2">
                     <UserAvatar name={entry.author!.name} image={entry.author!.image} size="sm" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{entry.author!.name}</span>
@@ -244,7 +244,7 @@ export function Profile3Sections({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="min-h-11"
+                        className="min-h-11 rounded-full font-semibold"
                         disabled={moderate.isPending}
                         onClick={() => moderate.mutate({ entryId: entry.id, action: entry.status === "hidden" ? "show" : "hide" })}
                       >
@@ -254,7 +254,7 @@ export function Profile3Sections({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="min-h-11 text-muted-foreground hover:text-destructive"
+                        className="min-h-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                         disabled={moderate.isPending}
                         onClick={() => moderate.mutate({ entryId: entry.id, action: "delete" })}
                       >
@@ -285,7 +285,7 @@ export function Profile3Sections({
                   className={`${inputCls} min-h-16 resize-none py-2`}
                 />
               </label>
-              <Button type="submit" size="sm" className="mt-2 min-h-11" disabled={!guestbookBody.trim() || sign.isPending}>
+              <Button type="submit" size="sm" className="mt-2 min-h-11 rounded-full font-semibold" disabled={!guestbookBody.trim() || sign.isPending}>
                 {t("social.guestbookSign")}
               </Button>
             </form>
@@ -297,7 +297,7 @@ export function Profile3Sections({
         <div className="space-y-3 text-center">
           {qr && (
             <div
-              className="mx-auto w-48 rounded-panel bg-white p-3 text-black [&>svg]:h-auto [&>svg]:w-full"
+              className="mx-auto w-48 rounded-2xl bg-white p-3 text-black [&>svg]:h-auto [&>svg]:w-full"
               // qrSvg output is generated locally from the profile URL only.
               dangerouslySetInnerHTML={{ __html: qr }}
             />
@@ -316,7 +316,7 @@ export function Profile3Sections({
           {(highlightOpen?.stories ?? []).map((story) => (
             <div
               key={story.id}
-              className={`relative flex aspect-[4/5] max-h-[24rem] w-full items-center justify-center overflow-hidden rounded-panel ${
+              className={`relative flex aspect-[4/5] max-h-[24rem] w-full items-center justify-center overflow-hidden rounded-2xl ${
                 story.mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[story.background ?? "green"] ?? STORY_BACKGROUND_CLASSES.green)
               }`}
             >
@@ -325,7 +325,7 @@ export function Profile3Sections({
               ) : story.mediaUrl ? (
                 <img src={story.mediaUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
               ) : (
-                <p className="p-6 text-center font-display text-2xl font-semibold break-words whitespace-pre-wrap">{story.text}</p>
+                <p className="p-6 text-center text-2xl font-semibold break-words whitespace-pre-wrap">{story.text}</p>
               )}
               <StoryElements story={story} />
             </div>

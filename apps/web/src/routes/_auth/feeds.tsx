@@ -59,8 +59,8 @@ function FeedPosts({ feedId, currentUserId }: { feedId: string; currentUserId: s
   const posts = query.data.pages.flatMap((page) => page.items) as unknown as FeedPost[];
   if (!posts.length) return <EmptyBox>{t("extras.feedNoPosts")}</EmptyBox>;
   return (
-    <div className="overflow-hidden rounded-panel border border-border bg-card">
-      <div className="divide-y divide-border">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="space-y-3">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} currentUserId={currentUserId} />
         ))}
@@ -70,7 +70,7 @@ function FeedPosts({ feedId, currentUserId }: { feedId: string; currentUserId: s
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >
@@ -102,7 +102,7 @@ function SharedFeed({ token, currentUserId }: { token: string; currentUserId: st
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.feedBack")}
       </Link>
-      <h2 className="mt-2 font-display text-2xl font-semibold">{feed.name}</h2>
+      <h2 className="mt-2 text-xl font-bold tracking-tight">{feed.name}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {t("extras.feedSharedBy", { name: feed.owner.name })}
       </p>
@@ -110,8 +110,8 @@ function SharedFeed({ token, currentUserId }: { token: string; currentUserId: st
         {!posts.length ? (
           <EmptyBox>{t("extras.feedNoPosts")}</EmptyBox>
         ) : (
-          <div className="overflow-hidden rounded-panel border border-border bg-card">
-            <div className="divide-y divide-border">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="space-y-3">
               {posts.map((post) => (
                 <PostCard key={post.id} post={post} currentUserId={currentUserId} />
               ))}
@@ -121,7 +121,7 @@ function SharedFeed({ token, currentUserId }: { token: string; currentUserId: st
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={query.isFetchingNextPage}
                   onClick={() => void query.fetchNextPage()}
                 >
@@ -209,7 +209,7 @@ function FeedsPage() {
                 });
               }}
             >
-              <h2 className="font-display text-lg font-semibold">{t("extras.feedCreate")}</h2>
+              <h2 className="text-lg font-semibold">{t("extras.feedCreate")}</h2>
               <label className={labelCls}>
                 {t("extras.feedName")}
                 <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={inputCls} />
@@ -232,7 +232,7 @@ function FeedsPage() {
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {authors.map((author) => (
                       <li key={author.id}>
-                        <span className="inline-flex min-h-11 items-center gap-1 rounded-control border border-primary bg-accent px-3 text-sm font-medium">
+                        <span className="inline-flex min-h-11 items-center gap-1 rounded-full border border-primary bg-accent px-3 text-sm font-medium">
                           {author.name}
                           <button
                             type="button"
@@ -256,7 +256,7 @@ function FeedsPage() {
                   />
                 </div>
               </div>
-              <Button type="submit" className="min-h-11" disabled={!canCreate || create.isPending}>
+              <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!canCreate || create.isPending}>
                 <Rss className="size-4" aria-hidden="true" /> {t("extras.feedCreate")}
               </Button>
             </form>
@@ -274,7 +274,7 @@ function FeedsPage() {
                     <li key={feed.id} className={panelCls}>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-display text-lg font-semibold">{feed.name}</span>
+                          <span className="block truncate text-lg font-semibold">{feed.name}</span>
                           <span className="block truncate text-sm text-muted-foreground">
                             {[
                               ...feed.hashtags.map((tag) => `#${tag}`),
@@ -286,7 +286,7 @@ function FeedsPage() {
                           type="button"
                           size="sm"
                           variant={openFeedId === feed.id ? "default" : "outline"}
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           aria-expanded={openFeedId === feed.id}
                           onClick={() => setOpenFeedId(openFeedId === feed.id ? null : feed.id)}
                         >
@@ -296,7 +296,7 @@ function FeedsPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           disabled={share.isPending}
                           onClick={() => share.mutate({ id: feed.id })}
                         >
@@ -306,7 +306,7 @@ function FeedsPage() {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+                          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                           aria-label={t("extras.feedDelete")}
                           disabled={remove.isPending}
                           onClick={() => remove.mutate({ id: feed.id })}

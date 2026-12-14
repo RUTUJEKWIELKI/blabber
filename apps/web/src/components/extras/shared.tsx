@@ -11,11 +11,11 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 export const inputCls =
-  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 export const labelCls = "block text-sm font-medium";
-export const panelCls = "rounded-panel border border-border bg-card p-4 sm:p-5";
+export const panelCls = "rounded-2xl border border-border bg-card shadow-sm p-4 sm:p-5";
 export const chipCls =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-control border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export type PersonUser = {
   id: string;
@@ -30,16 +30,16 @@ export type PersonUser = {
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <>
-      <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+    <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur">
+      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-    </>
+    </div>
   );
 }
 
 export function EmptyBox({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-panel border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+    <p className="rounded-2xl border border-border bg-card shadow-sm px-4 py-8 text-center text-sm text-muted-foreground">
       {children}
     </p>
   );
@@ -57,7 +57,7 @@ export function LoadingLine() {
 export function ErrorLine() {
   const { t } = useI18n();
   return (
-    <p className="rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+    <p className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
       {t("extras.loadError")}
     </p>
   );
@@ -100,7 +100,7 @@ export function MessageButton({ userId }: { userId: string }) {
       type="button"
       size="sm"
       variant="outline"
-      className="min-h-11 shrink-0"
+      className="min-h-11 shrink-0 rounded-full font-semibold"
       disabled={createDm.isPending}
       onClick={() => createDm.mutate({ userId })}
     >
@@ -186,7 +186,7 @@ export function UserSearchPicker({
         </span>
       </label>
       {query.trim().length >= 2 && (
-        <div className="mt-2 overflow-hidden rounded-panel border border-border">
+        <div className="mt-2 overflow-hidden rounded-2xl border border-border">
           {results.isPending ? (
             <LoadingLine />
           ) : !people.length ? (

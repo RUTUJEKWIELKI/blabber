@@ -4,7 +4,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { useI18n } from "@/lib/i18n";
 
 const linkClass =
-  "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-foreground underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-foreground underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function LandingFooter() {
   const { t } = useI18n();

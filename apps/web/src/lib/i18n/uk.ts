@@ -488,7 +488,7 @@ export const uk: Record<MessageKey, string> = {
   "settings.textSizeM": "M",
   "settings.textSizeL": "L",
   "settings.accent": "Колір акценту",
-  "settings.accentGreen": "Зелений",
+  "settings.accentGreen": "Синій",
   "settings.accentClay": "Глина",
   "settings.accentInk": "Чорнило",
   "settings.language": "Мова",

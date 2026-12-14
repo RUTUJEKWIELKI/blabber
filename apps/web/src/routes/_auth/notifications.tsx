@@ -70,7 +70,7 @@ function NotificationActions({ actor, showFollowBack }: {
         <Button
           type="button"
           size="sm"
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           disabled={follow.isPending}
           aria-label={t("follow.followName", { name: actor.name })}
           onClick={() => follow.mutate({ userId: actor.id })}
@@ -82,7 +82,7 @@ function NotificationActions({ actor, showFollowBack }: {
         type="button"
         variant="ghost"
         size="sm"
-        className="min-h-11 text-muted-foreground"
+        className="min-h-11 text-muted-foreground rounded-full font-semibold"
         disabled={createDm.isPending}
         aria-label={t("design.messagePerson", { name: actor.name })}
         onClick={() => createDm.mutate({ userId: actor.id })}
@@ -146,9 +146,9 @@ function NotificationsPage() {
   return (
     <SocialAppShell activePage="notifications">
       <section className="py-6 sm:py-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="v3-title">
+            <h1 className="text-xl font-bold tracking-tight">
               {t("notifications.title")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -158,7 +158,7 @@ function NotificationsPage() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             disabled={!hasUnread || markAllRead.isPending}
             onClick={() => markAllRead.mutate()}
           >
@@ -170,10 +170,10 @@ function NotificationsPage() {
 
         <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
           {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
-            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
+            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
-        <div className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
           {notificationsQuery.isPending ? (
             <MessagesSkeleton />
           ) : notificationsQuery.isError ? (
@@ -184,7 +184,7 @@ function NotificationsPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="mt-4 min-h-11"
+                className="mt-4 min-h-11 rounded-full font-semibold"
                 onClick={() => void notificationsQuery.refetch()}
               >
                 {t("common.tryAgain")}
@@ -198,7 +198,7 @@ function NotificationsPage() {
               action={
                 <Link
                   to="/explore"
-                  className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {t("design.emptyNotificationsAction")}
                 </Link>
@@ -249,7 +249,7 @@ function NotificationsPage() {
                         <div className="mt-1 flex flex-wrap gap-1">
                           <Link
                             {...target}
-                            className="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             onClick={() => {
                               if (unread) markRead.mutate({ id: item.id });
                             }}
@@ -265,7 +265,7 @@ function NotificationsPage() {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="min-h-11 text-muted-foreground"
+                              className="min-h-11 text-muted-foreground rounded-full font-semibold"
                               disabled={markRead.isPending}
                               onClick={() => markRead.mutate({ id: item.id })}
                             >
@@ -288,7 +288,7 @@ function NotificationsPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 disabled={notificationsQuery.isFetchingNextPage}
                 onClick={() => void notificationsQuery.fetchNextPage()}
               >

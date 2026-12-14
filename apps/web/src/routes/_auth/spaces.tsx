@@ -79,7 +79,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.spaceBack")}
       </button>
-      <h2 className="mt-2 font-display text-2xl font-semibold">{space.name}</h2>
+      <h2 className="mt-2 text-xl font-bold tracking-tight">{space.name}</h2>
       {space.description && <p className="mt-1 text-sm text-muted-foreground">{space.description}</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {t("extras.spaceOwner", { name: space.owner.name })} ·{" "}
@@ -88,7 +88,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       </p>
 
       {channels.length ? (
-        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {channels.map((channel) => (
             <li key={channel.id}>
               <Link
@@ -122,7 +122,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
 
       {space.mine && (
         <div className={`${panelCls} mt-6`}>
-          <h3 className="font-display text-lg font-semibold">{t("extras.spaceAddConversation")}</h3>
+          <h3 className="text-lg font-semibold">{t("extras.spaceAddConversation")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("extras.spaceChooseConversation")}</p>
           {conversations.isPending ? (
             <LoadingLine />
@@ -140,7 +140,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="min-h-11"
+                    className="min-h-11 rounded-full font-semibold"
                     disabled={add.isPending}
                     onClick={() => add.mutate({ spaceId, conversationId: item.id })}
                   >
@@ -192,7 +192,7 @@ function SpacesPage() {
                 create.mutate({ name: name.trim(), description: description.trim() || undefined });
               }}
             >
-              <h2 className="font-display text-lg font-semibold">{t("extras.spaceCreate")}</h2>
+              <h2 className="text-lg font-semibold">{t("extras.spaceCreate")}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelCls}>
                   {t("extras.spaceName")}
@@ -203,7 +203,7 @@ function SpacesPage() {
                   <input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
                 </label>
               </div>
-              <Button type="submit" className="min-h-11" disabled={!name.trim() || create.isPending}>
+              <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}>
                 <Orbit className="size-4" aria-hidden="true" /> {t("extras.spaceCreate")}
               </Button>
             </form>
@@ -219,7 +219,7 @@ function SpacesPage() {
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {(spaces.data.items as Space[]).map((space) => (
                     <li key={space.id} className={panelCls}>
-                      <span className="block truncate font-display text-lg font-semibold">{space.name}</span>
+                      <span className="block truncate text-lg font-semibold">{space.name}</span>
                       {space.description && (
                         <span className="block truncate text-sm text-muted-foreground">{space.description}</span>
                       )}
@@ -232,7 +232,7 @@ function SpacesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="mt-3 min-h-11"
+                        className="mt-3 min-h-11 rounded-full font-semibold"
                         onClick={() => setOpenSpaceId(space.id)}
                       >
                         {t("extras.open")}

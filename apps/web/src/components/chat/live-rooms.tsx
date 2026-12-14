@@ -85,13 +85,13 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
   const count = room.listeners ?? participants.length;
 
   return (
-    <article className="rounded-panel border border-border bg-card p-4">
+    <article className="rounded-2xl border border-border bg-card shadow-sm p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary">
           <Radio className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-display text-base font-semibold">{room.title}</h3>
+          <h3 className="truncate text-base font-semibold">{room.title}</h3>
           <p className="text-xs text-muted-foreground">
             {room.scheduledAt && new Date(room.scheduledAt) > new Date()
               ? t("chat.liveScheduledFor", { date: formatDateTime(room.scheduledAt, language) })
@@ -102,16 +102,16 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
           </p>
         </div>
         {!joined ? (
-          <Button type="button" className="min-h-11 shrink-0" disabled={join.isPending} onClick={() => join.mutate({ roomId: room.id })}>
+          <Button type="button" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={join.isPending} onClick={() => join.mutate({ roomId: room.id })}>
             {t("chat.liveJoin")}
           </Button>
         ) : (
           <span className="flex shrink-0 flex-wrap gap-1">
-            <Button type="button" variant="outline" className="min-h-11" disabled={leave.isPending} onClick={() => leave.mutate({ roomId: room.id })}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={leave.isPending} onClick={() => leave.mutate({ roomId: room.id })}>
               {t("chat.liveLeave")}
             </Button>
             {isHost && (
-              <Button type="button" variant="destructive" className="min-h-11" disabled={end.isPending} onClick={() => end.mutate({ roomId: room.id })}>
+              <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" disabled={end.isPending} onClick={() => end.mutate({ roomId: room.id })}>
                 {t("chat.liveEnd")}
               </Button>
             )}
@@ -121,7 +121,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
 
       {joined && (
         <div className="mt-4 space-y-4">
-          <p className="rounded-control bg-accent px-3 py-2 text-sm leading-6">{t("chat.liveAudioNote")}</p>
+          <p className="rounded-xl bg-accent px-3 py-2 text-sm leading-6">{t("chat.liveAudioNote")}</p>
 
           <ul className="divide-y divide-border" aria-label={t("chat.liveParticipants", { count })}>
             {participants.map((person) => (
@@ -148,7 +148,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
                         role: person.role === "speaker" ? "listener" : "speaker",
                       })
                     }
-                    className="min-h-11 shrink-0 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                    className="min-h-11 shrink-0 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {person.role === "speaker" ? t("chat.liveMakeListener") : t("chat.liveMakeSpeaker")}
                   </button>
@@ -161,7 +161,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
             <Button
               type="button"
               variant={myParticipant?.handRaised ? "default" : "outline"}
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               aria-pressed={Boolean(myParticipant?.handRaised)}
               onClick={() => setHand.mutate({ roomId: room.id, raised: !myParticipant?.handRaised })}
             >
@@ -175,7 +175,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
                   type="button"
                   aria-label={emoji}
                   onClick={() => react.mutate({ roomId: room.id, emoji })}
-                  className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-lg hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {emoji}
                 </button>
@@ -210,9 +210,9 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={t("chat.liveChatPlaceholder")}
                 aria-label={t("chat.liveChatPlaceholder")}
-                className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
               />
-              <Button type="submit" className="min-h-11 min-w-11" aria-label={t("chat.send")} disabled={!draft.trim() || sendChat.isPending}>
+              <Button type="submit" className="min-h-11 min-w-11 rounded-full font-semibold" aria-label={t("chat.send")} disabled={!draft.trim() || sendChat.isPending}>
                 <SendHorizontal className="size-5" aria-hidden="true" />
               </Button>
             </form>
@@ -250,7 +250,7 @@ export function LiveRooms({ myId }: { myId?: string }) {
   return (
     <div className="space-y-3">
       <form
-        className="rounded-panel border border-border bg-card p-4"
+        className="rounded-2xl border border-border bg-card shadow-sm p-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
@@ -267,7 +267,7 @@ export function LiveRooms({ myId }: { myId?: string }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t("chat.liveTitlePlaceholder")}
-          className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
         />
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
@@ -284,7 +284,7 @@ export function LiveRooms({ myId }: { myId?: string }) {
               value={scheduledAt}
               onChange={(e) => setScheduledAt(e.target.value)}
               aria-label={t("chat.liveSchedule")}
-              className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
+              className="min-h-11 rounded-xl border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
             />
           )}
           <Button type="submit" className={cn("min-h-11", "ml-auto")} disabled={!title.trim() || create.isPending}>
@@ -299,14 +299,14 @@ export function LiveRooms({ myId }: { myId?: string }) {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : roomsQuery.isError ? (
-        <div className="rounded-panel border border-border bg-card px-4 py-8 text-center">
+        <div className="rounded-2xl border border-border bg-card shadow-sm px-4 py-8 text-center">
           <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-          <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => void roomsQuery.refetch()}>
+          <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void roomsQuery.refetch()}>
             {t("common.tryAgain")}
           </Button>
         </div>
       ) : rooms.length === 0 ? (
-        <p className="rounded-panel border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl border border-border bg-card shadow-sm px-4 py-10 text-center text-sm text-muted-foreground">
           {t("chat.liveEmpty")}
         </p>
       ) : (

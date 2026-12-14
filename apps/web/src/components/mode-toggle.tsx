@@ -16,19 +16,19 @@ export function ModeToggle() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="icon" className="min-h-11 min-w-11" />}>
-        <Sun className="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-        <Moon className="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" />}>
+        <Sun className="size-5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+        <Moon className="absolute size-5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
         <span className="sr-only">{t("common.themeToggle")}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44 rounded-panel border border-border bg-popover p-1 shadow-sm">
-        <DropdownMenuItem className="min-h-11 cursor-pointer rounded-control px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setTheme("light")}>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onClick={() => setTheme("light")}>
           {t("common.themeLight")}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11 cursor-pointer rounded-control px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setTheme("dark")}>
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onClick={() => setTheme("dark")}>
           {t("common.themeDark")}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11 cursor-pointer rounded-control px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setTheme("system")}>
+        <DropdownMenuItem className="min-h-11 cursor-pointer" onClick={() => setTheme("system")}>
           {t("common.themeSystem")}
         </DropdownMenuItem>
       </DropdownMenuContent>

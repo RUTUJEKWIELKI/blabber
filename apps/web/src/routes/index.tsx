@@ -43,10 +43,10 @@ function LandingPage() {
   const { data: session, isPending } = authClient.useSession();
 
   return (
-    <div lang={language} className="min-h-svh bg-card text-foreground [font-family:Figtree,sans-serif] [&_section]:scroll-mt-20 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
+    <div lang={language} className="min-h-svh bg-background text-foreground [&_section]:scroll-mt-20 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
       <a
         href="#tresc"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-primary focus:px-4 focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground"
       >
         {t("nav.skipToContent")}
       </a>

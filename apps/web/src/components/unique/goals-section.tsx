@@ -56,7 +56,7 @@ export function GoalsSection() {
 
   return (
     <section aria-label={t("unique.goalsTitle")}>
-      <h2 className="mt-8 flex items-center gap-2 font-display text-lg font-semibold">
+      <h2 className="mt-8 flex items-center gap-2 text-lg font-semibold">
         <Target className="size-5 text-primary" aria-hidden="true" />
         {t("unique.goalsTitle")}
       </h2>
@@ -67,7 +67,7 @@ export function GoalsSection() {
           type="button"
           size="sm"
           variant={mineOnly ? "default" : "outline"}
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           aria-pressed={mineOnly}
           onClick={() => setMineOnly((v) => !v)}
         >
@@ -86,7 +86,7 @@ export function GoalsSection() {
           <EmptyBox>{t("unique.goalEmpty")}</EmptyBox>
         </div>
       ) : (
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {goals.data.map((goal) => (
             <li key={goal.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export function GoalsSection() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={leave.isPending}
                   onClick={() => leave.mutate({ goalId: goal.id })}
                 >
@@ -118,7 +118,7 @@ export function GoalsSection() {
                 <Button
                   type="button"
                   size="sm"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={join.isPending}
                   onClick={() => join.mutate({ goalId: goal.id })}
                 >
@@ -130,7 +130,7 @@ export function GoalsSection() {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="min-h-11 text-destructive"
+                  className="min-h-11 text-destructive rounded-full font-semibold"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate({ goalId: goal.id })}
                 >
@@ -155,7 +155,7 @@ export function GoalsSection() {
           });
         }}
       >
-        <h3 className="font-display text-base font-semibold">{t("unique.goalCreate")}</h3>
+        <h3 className="text-base font-semibold">{t("unique.goalCreate")}</h3>
         <label className={labelCls}>
           {t("unique.goalTitleLabel")}
           <input value={title} maxLength={120} required onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -181,7 +181,7 @@ export function GoalsSection() {
             <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className={inputCls} />
           </label>
         </div>
-        <Button type="submit" className="min-h-11" disabled={create.isPending || title.trim().length < 3}>
+        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || title.trim().length < 3}>
           {t("unique.goalCreateBtn")}
         </Button>
       </form>

@@ -6,27 +6,39 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * incommon design tokens — X-like reference, incommon identity.
+ * Light: white surfaces, #F7F8FA secondary, #F1F3F5 sidebar, ink
+ * #0F1419, one blue accent #1D9BF0, hairline borders, pill controls.
+ * Muted text is #5B6B7A (not #687684): 5.48:1 on white, 5.16:1 on
+ * secondary, 4.93:1 on sidebar, 4.92:1 on hover — AA for small text
+ * on every light surface (#687684 drops below 4.5:1 off white).
+ * --ring is the darker accent shade #1577B5 (4.84:1 on white) so the
+ * focus indicator stays clearly visible; --primary itself is the
+ * reference blue. White on #1D9BF0 is 3.0:1, so primary buttons use
+ * bold large-ish labels (see button.tsx / shell Post button).
+ */
 :root {
-  --background: #F7F3EC;
-  --foreground: #1C2420;
-  --card: #FFFDF8;
-  --card-foreground: #1C2420;
-  --popover: #FFFDF8;
-  --popover-foreground: #1C2420;
-  --primary: #175E4C;
+  --background: #FFFFFF;
+  --foreground: #0F1419;
+  --card: #FFFFFF;
+  --card-foreground: #0F1419;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F1419;
+  --primary: #1D9BF0;
   --primary-foreground: #FFFFFF;
-  --secondary: #EFE9DC;
-  --secondary-foreground: #1C2420;
-  --muted: #EFE9DC;
-  --muted-foreground: #59645D;
-  --accent: #E4EFE8;
-  --accent-foreground: #1C2420;
+  --secondary: #F7F8FA;
+  --secondary-foreground: #0F1419;
+  --muted: #EFF3F6;
+  --muted-foreground: #5B6B7A;
+  --accent: #EFF3F6;
+  --accent-foreground: #0F1419;
   --destructive: #B42318;
-  --border: #DDD5C6;
-  --input: #7A7F76;
-  --control-border: #7A7F76;
-  --ring: #175E4C;
-  --avatar-1: #175E4C;
+  --border: #E5E7EB;
+  --input: #7A8A99;
+  --control-border: #7A8A99;
+  --ring: #1577B5;
+  --avatar-1: #1577B5;
   --avatar-2: #8A4B12;
   --avatar-3: #6B3FA0;
   --avatar-4: #1D5C99;
@@ -38,38 +50,44 @@
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --radius: 0.625rem;
-  --sidebar: #FFFDF8;
-  --sidebar-foreground: #1C2420;
-  --sidebar-primary: #175E4C;
+  --radius: 0.75rem;
+  --sidebar: #F1F3F5;
+  --sidebar-foreground: #0F1419;
+  --sidebar-primary: #1D9BF0;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E4EFE8;
-  --sidebar-accent-foreground: #1C2420;
-  --sidebar-border: #DDD5C6;
-  --sidebar-ring: #175E4C;
+  --sidebar-accent: #E4E9ED;
+  --sidebar-accent-foreground: #0F1419;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #1577B5;
 }
 
+/*
+ * Dark: true-black page, #16181C raised surfaces (card/sidebar/
+ * secondary), #2F3336 hairlines, #E7E9EA text. Muted #8B98A5 is
+ * 7.13:1 on black and 6.04:1 on card (#71767B is only 3.88:1 on
+ * card, so it is not used for text). Hover sits one step above card.
+ */
 .dark {
-  --background: #121613;
-  --foreground: #EDF2EE;
-  --card: #1B211D;
-  --card-foreground: #EDF2EE;
-  --popover: #1B211D;
-  --popover-foreground: #EDF2EE;
-  --primary: #7FC8A9;
-  --primary-foreground: #0E241D;
-  --secondary: #232B26;
-  --secondary-foreground: #EDF2EE;
-  --muted: #232B26;
-  --muted-foreground: #B7C2B9;
-  --accent: #22352C;
-  --accent-foreground: #EDF2EE;
+  --background: #000000;
+  --foreground: #E7E9EA;
+  --card: #16181C;
+  --card-foreground: #E7E9EA;
+  --popover: #16181C;
+  --popover-foreground: #E7E9EA;
+  --primary: #1D9BF0;
+  --primary-foreground: #FFFFFF;
+  --secondary: #16181C;
+  --secondary-foreground: #E7E9EA;
+  --muted: #1D1F23;
+  --muted-foreground: #8B98A5;
+  --accent: #1D1F23;
+  --accent-foreground: #E7E9EA;
   --destructive: #F08A7A;
-  --border: #39423C;
-  --input: #8A948C;
-  --control-border: #8A948C;
-  --ring: #7FC8A9;
-  --avatar-1: #175E4C;
+  --border: #2F3336;
+  --input: #536471;
+  --control-border: #536471;
+  --ring: #1D9BF0;
+  --avatar-1: #1577B5;
   --avatar-2: #8A4B12;
   --avatar-3: #6B3FA0;
   --avatar-4: #1D5C99;
@@ -81,96 +99,125 @@
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: #1B211D;
-  --sidebar-foreground: #EDF2EE;
-  --sidebar-primary: #7FC8A9;
-  --sidebar-primary-foreground: #0E241D;
-  --sidebar-accent: #22352C;
-  --sidebar-accent-foreground: #EDF2EE;
-  --sidebar-border: #39423C;
-  --sidebar-ring: #7FC8A9;
+  --sidebar: #16181C;
+  --sidebar-foreground: #E7E9EA;
+  --sidebar-primary: #1D9BF0;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #202327;
+  --sidebar-accent-foreground: #E7E9EA;
+  --sidebar-border: #2F3336;
+  --sidebar-ring: #1D9BF0;
 }
 
-/* High contrast: stronger text and borders, same paper/ink character. */
-:root[data-contrast="high"] {
-  --foreground: #0E130F;
-  --card-foreground: #0E130F;
-  --popover-foreground: #0E130F;
-  --secondary-foreground: #0E130F;
-  --muted-foreground: #37413B;
-  --accent-foreground: #0E130F;
-  --border: #6E6450;
-  --input: #4A4F47;
-  --control-border: #4A4F47;
-  --sidebar-foreground: #0E130F;
-  --sidebar-accent-foreground: #0E130F;
-  --sidebar-border: #6E6450;
-}
-
-.dark[data-contrast="high"] {
-  --background: #0B0E0C;
-  --foreground: #FFFFFF;
-  --card: #151A17;
-  --card-foreground: #FFFFFF;
-  --popover: #151A17;
-  --popover-foreground: #FFFFFF;
-  --secondary-foreground: #FFFFFF;
-  --muted-foreground: #D6DED8;
-  --accent-foreground: #FFFFFF;
-  --border: #6B776E;
-  --input: #A9B4AC;
-  --control-border: #A9B4AC;
-  --sidebar: #151A17;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #6B776E;
-}
-
-/* Accent variants. Green is the default token set above; clay and ink
-   only swap primary/ring (and their sidebar twins + accent tint).
-   All pairs pass WCAG AA on paper, card and dark surfaces. */
+/*
+ * Accent variants (data-accent from preferences; the stored default
+ * name "green" is historical and intentionally has no block — it is
+ * the blue default token set above). Clay and ink only swap
+ * primary/ring (and their sidebar twins + accent tint). Pairs pass
+ * WCAG AA for text on their surfaces.
+ */
 :root[data-accent="clay"] {
-  --primary: #9A3B1E;
+  --primary: #B34700;
   --primary-foreground: #FFFFFF;
-  --ring: #9A3B1E;
-  --accent: #F3E2D8;
-  --sidebar-primary: #9A3B1E;
+  --ring: #B34700;
+  --accent: #FBEFE6;
+  --sidebar-primary: #B34700;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #F3E2D8;
-  --sidebar-ring: #9A3B1E;
+  --sidebar-ring: #B34700;
 }
 
 .dark[data-accent="clay"] {
-  --primary: #E8A07D;
+  --primary: #F59E6C;
   --primary-foreground: #2A1408;
-  --ring: #E8A07D;
-  --accent: #3A2620;
-  --sidebar-primary: #E8A07D;
+  --ring: #F59E6C;
+  --accent: #2A1D16;
+  --sidebar-primary: #F59E6C;
   --sidebar-primary-foreground: #2A1408;
-  --sidebar-accent: #3A2620;
-  --sidebar-ring: #E8A07D;
+  --sidebar-accent: #2A1D16;
+  --sidebar-ring: #F59E6C;
 }
 
 :root[data-accent="ink"] {
-  --primary: #1C2420;
+  --primary: #0F1419;
   --primary-foreground: #FFFFFF;
-  --ring: #1C2420;
-  --accent: #E8E4DA;
-  --sidebar-primary: #1C2420;
+  --ring: #0F1419;
+  --accent: #EFF3F6;
+  --sidebar-primary: #0F1419;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E8E4DA;
-  --sidebar-ring: #1C2420;
+  --sidebar-accent: #E4E9ED;
+  --sidebar-ring: #0F1419;
 }
 
 .dark[data-accent="ink"] {
-  --primary: #EDF2EE;
-  --primary-foreground: #121613;
-  --ring: #EDF2EE;
-  --accent: #262B28;
-  --sidebar-primary: #EDF2EE;
-  --sidebar-primary-foreground: #121613;
-  --sidebar-accent: #262B28;
-  --sidebar-ring: #EDF2EE;
+  --primary: #E7E9EA;
+  --primary-foreground: #000000;
+  --ring: #E7E9EA;
+  --accent: #1D1F23;
+  --sidebar-primary: #E7E9EA;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #202327;
+  --sidebar-ring: #E7E9EA;
+}
+
+/*
+ * High contrast (data-contrast="high"), declared after the accent
+ * variants so it wins when both preferences are set: near-black/white
+ * text, strong borders, and a primary dark/light enough for AA text.
+ */
+:root[data-contrast="high"] {
+  --foreground: #000000;
+  --card-foreground: #000000;
+  --popover-foreground: #000000;
+  --secondary: #EEF1F4;
+  --secondary-foreground: #000000;
+  --muted: #E4E9ED;
+  --muted-foreground: #3D4A56;
+  --accent: #E4E9ED;
+  --accent-foreground: #000000;
+  --primary: #0F6FA8;
+  --primary-foreground: #FFFFFF;
+  --ring: #0F6FA8;
+  --border: #8A9BA8;
+  --input: #3D4A56;
+  --control-border: #3D4A56;
+  --sidebar: #E8ECEF;
+  --sidebar-foreground: #000000;
+  --sidebar-primary: #0F6FA8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #D8DFE5;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: #8A9BA8;
+  --sidebar-ring: #0F6FA8;
+}
+
+.dark[data-contrast="high"] {
+  --background: #000000;
+  --foreground: #FFFFFF;
+  --card: #0A0A0A;
+  --card-foreground: #FFFFFF;
+  --popover: #0A0A0A;
+  --popover-foreground: #FFFFFF;
+  --secondary: #16181C;
+  --secondary-foreground: #FFFFFF;
+  --muted: #202327;
+  --muted-foreground: #C4CFD8;
+  --accent: #202327;
+  --accent-foreground: #FFFFFF;
+  --primary: #4DB8F5;
+  --primary-foreground: #000000;
+  --ring: #4DB8F5;
+  --border: #71767B;
+  --input: #8B98A5;
+  --control-border: #8B98A5;
+  --sidebar: #0A0A0A;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #4DB8F5;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #202327;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #71767B;
+  --sidebar-ring: #4DB8F5;
 }
 
 /* Text size preference scales the root font size (rem-based UI follows). */
@@ -183,11 +230,14 @@ html[data-text-size="l"] {
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  /* No serif display in the UI: headings are the same sans, weight 700/800. */
+  --font-display: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
   --spacing: 0.25rem;
-  --radius-control: 0.375rem;
-  --radius-panel: 0.625rem;
+  --radius-control: 0.75rem;
+  --radius-panel: 1rem;
   --radius-avatar: 50%;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -233,21 +283,21 @@ html[data-text-size="l"] {
 @layer components {
   .brand-wordmark {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
 
   .post-card {
-    padding-block: 1rem;
+    padding-block: 0.75rem;
   }
 
   [data-density="compact"] .post-card {
-    padding-block: 0.625rem;
+    padding-block: 0.5rem;
   }
 
   /* Already-read posts recede; hovering restores full strength. */
   .post-card[data-read="true"] {
-    opacity: 0.62;
+    opacity: 0.92;
   }
 
   .post-card[data-read="true"]:hover,
@@ -261,8 +311,8 @@ html[data-text-size="l"] {
   }
 
   ::selection {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: color-mix(in srgb, var(--primary) 30%, transparent);
+    color: var(--foreground);
   }
 
   .brand-wordmark::after {
@@ -283,9 +333,34 @@ html[data-text-size="l"] {
   }
   body {
     @apply font-sans bg-background text-foreground;
+    /* 15px UI base (rem, so the text-size preference still scales it). */
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
   html {
     @apply font-sans;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent) transparent;
+  }
+
+  /* Refined scrollbar: thin, quiet thumb, no track chrome. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
   }
 
   :where(

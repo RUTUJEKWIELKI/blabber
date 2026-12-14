@@ -53,9 +53,9 @@ export type Profile = {
 };
 export const BANNER_STYLES: Record<string, string> = {
   green: "bg-primary",
-  clay: "bg-[#9A3B1E]",
+  clay: "bg-destructive/80",
   ink: "bg-foreground",
-  paper: "bg-accent",
+  paper: "bg-muted",
   stripes: "bg-[repeating-linear-gradient(45deg,var(--primary)_0_12px,var(--accent)_12px_24px)]",
   dots: "bg-[radial-gradient(var(--primary)_1.5px,transparent_1.5px)] bg-[length:16px_16px] bg-accent",
 };
@@ -64,7 +64,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
     <span className="text-sm break-words text-muted-foreground">
-      <span className="font-semibold tabular-nums text-foreground">{formatNumber(value)}</span> {label}
+      <span className="font-bold tabular-nums text-foreground">{formatNumber(value)}</span> {label}
     </span>
   );
 }
@@ -88,8 +88,8 @@ function SafetyActions({ profile }: { profile: Profile }) {
   if (profile.isSelf) return null;
   return (
     <span className="inline-flex flex-wrap gap-2">
-      <button type="button" aria-pressed={muted} disabled={mute.isPending} onClick={() => mute.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{muted ? t("profile.unmute") : t("profile.mute")}</button>
-      <button type="button" aria-pressed={blocked} disabled={block.isPending} onClick={() => block.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring">{blocked ? t("profile.unblock") : t("profile.block")}</button>
+      <button type="button" aria-pressed={muted} disabled={mute.isPending} onClick={() => mute.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{muted ? t("profile.unmute") : t("profile.mute")}</button>
+      <button type="button" aria-pressed={blocked} disabled={block.isPending} onClick={() => block.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{blocked ? t("profile.unblock") : t("profile.block")}</button>
     </span>
   );
 }
@@ -114,7 +114,7 @@ function MessageButton({ profile }: { profile: Profile }) {
       type="button"
       disabled={createDm.isPending}
       onClick={() => createDm.mutate({ userId: profile.id })}
-      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
     >
       <MessageCircle className="size-4" aria-hidden="true" />
       {t("chat.messageAction")}
@@ -140,42 +140,29 @@ export function ProfileHeader({
   return (
     <section
       aria-label={t("common.profileOf", { name: profile.name })}
-      className="overflow-hidden rounded-panel border border-border bg-card p-5 sm:p-6"
+      className="overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground"
     >
       {profile.bannerUrl ? (
-        <img src={profile.bannerUrl} alt="" aria-hidden="true" className="-mx-5 -mt-5 mb-5 h-20 w-[calc(100%+2.5rem)] max-w-none object-cover sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]" />
+        <img src={profile.bannerUrl} alt="" aria-hidden="true" className="h-28 w-full object-cover sm:h-36" />
       ) : (
-        <div aria-hidden="true" className={`-mx-5 -mt-5 mb-5 h-20 sm:-mx-6 sm:-mt-6 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
+        <div aria-hidden="true" className={`h-28 w-full sm:h-36 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
       )}
-      <div className="flex min-w-0 flex-wrap items-start gap-4">
+      <div className="px-4 pb-5 sm:px-5">
+      <div className="flex min-w-0 flex-wrap items-start gap-3">
         <UserAvatar
           name={profile.name}
           image={profile.image}
           size="lg"
           label={t("common.initialsFor", { name: profile.name })}
+          className="relative -mt-10 size-20 shrink-0 text-2xl ring-4 ring-card sm:-mt-14 sm:size-28 sm:text-4xl"
         />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-2xl font-semibold tracking-tight wrap-break-word">{profile.name}</h2>
-          {profile.username && (
-            <p className="break-all text-sm text-muted-foreground">@{profile.username}</p>
-          )}
-          {profile.statusText && <p className="mt-1 inline-flex max-w-full rounded-control bg-accent px-2 py-1 text-sm font-medium break-words text-foreground">{profile.statusText}</p>}
-          {profile.musicStatus && <p className="mt-1 text-sm break-words text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
-          {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
-          {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
-          {profile.bio && (
-            <p className="mt-2 max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
-              <RichText content={profile.bio} />
-            </p>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-wrap gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 pt-3">
           {profile.username && (
             <button
               type="button"
               aria-label={t("profile.shareProfileOf", { name: profile.name })}
               onClick={() => setShareOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Share2 className="size-4" aria-hidden="true" />
               {t("common.share")}
@@ -189,8 +176,23 @@ export function ProfileHeader({
           <SafetyActions profile={profile} />
         </div>
       </div>
+      <div className="mt-2 min-w-0">
+        <h2 className="text-xl leading-tight font-bold tracking-tight wrap-break-word">{profile.name}</h2>
+        {profile.username && (
+          <p className="text-[15px] leading-5 break-all text-muted-foreground">@{profile.username}</p>
+        )}
+        {profile.statusText && <p className="mt-2 inline-flex max-w-full rounded-full bg-accent px-2.5 py-1 text-[13px] font-semibold break-words text-primary">{profile.statusText}</p>}
+        {profile.musicStatus && <p className="mt-1 text-sm break-words text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
+        {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
+        {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
+        {profile.bio && (
+          <p className="mt-2 max-w-prose text-[15px] leading-[1.4] break-words whitespace-pre-wrap text-foreground">
+            <RichText content={profile.bio} />
+          </p>
+        )}
+      </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         <Stat label={t("profile.statsPosts")} value={profile.postCount} />
         <Stat label={t("profile.statsFollowing")} value={profile.followingCount} />
         {profile.followerCount !== null && <Stat label={t("profile.statsFollowers")} value={profile.followerCount} />}
@@ -213,7 +215,7 @@ export function ProfileHeader({
               href={profile.website}
               target="_blank"
               rel="noreferrer"
-              className="inline-block max-w-full py-2.5 break-all font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 max-w-full items-center break-all rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Link2 className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
               {profile.website}
@@ -267,7 +269,7 @@ export function ProfileHeader({
           <Link
             to="/users/$userId"
             params={{ userId: profile.id }}
-            className="font-medium text-foreground underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("common.viewFullProfile")}
           </Link>
@@ -275,6 +277,7 @@ export function ProfileHeader({
       )}
       <Profile3Sections profile={profile} />
       <AskProfileSection userId={profile.id} isSelf={profile.isSelf} />
+      </div>
       {profile.username && (
         <ShareDialog
           open={shareOpen}

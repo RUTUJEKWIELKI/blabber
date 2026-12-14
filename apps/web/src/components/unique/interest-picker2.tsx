@@ -90,7 +90,7 @@ export function InterestPicker2() {
       </div>
       <Button
         type="button"
-        className="mt-4 min-h-11"
+        className="mt-4 min-h-11 rounded-full font-semibold"
         disabled={!dirty || save.isPending}
         onClick={() => save.mutate({ slugs: current })}
       >
@@ -133,7 +133,7 @@ export function InterestPicker2() {
               className={inputCls}
             />
           </label>
-          <Button type="submit" size="sm" className="min-h-11" disabled={addCustom.isPending || !customLabel.trim()}>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={addCustom.isPending || !customLabel.trim()}>
             {t("unique.cg2CustomAdd")}
           </Button>
         </form>

@@ -6,9 +6,9 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const inputCls =
-  "min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "min-h-11 w-full rounded-xl border border-control-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkCls =
-  "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * Landing closed-beta section (Etap Beta 7). When the server reports
@@ -37,7 +37,7 @@ export function BetaSection({ isSignedIn }: { isSignedIn: boolean }) {
       </p>
       <div className="mt-3 grid items-start gap-8 md:grid-cols-2 md:gap-16">
         <div>
-          <h2 id="beta-title" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h2 id="beta-title" className="text-xl font-bold tracking-tight">
             {t("beta7.landingTitle")}
           </h2>
           <p className="mt-3 max-w-md leading-7 text-muted-foreground">
@@ -55,7 +55,7 @@ export function BetaSection({ isSignedIn }: { isSignedIn: boolean }) {
 
         {inviteOnly && !isSignedIn ? (
           result === "joined" || result === "already" ? (
-            <p role="status" className="rounded-panel border border-border bg-muted/50 px-4 py-4 leading-7">
+            <p role="status" className="rounded-2xl border border-border bg-muted/50 px-4 py-4 leading-7">
               {t(result === "joined" ? "beta7.waitlistJoined" : "beta7.waitlistAlready")}
             </p>
           ) : (
@@ -103,7 +103,7 @@ export function BetaSection({ isSignedIn }: { isSignedIn: boolean }) {
               <button
                 type="submit"
                 disabled={join.isPending || !email.trim()}
-                className="inline-flex min-h-11 items-center rounded-control bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {t("beta7.waitlistJoin")}
               </button>

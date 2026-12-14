@@ -16,7 +16,7 @@ export const REACTION_EMOJIS = ["❤️", "😂", "👍", "🔥", "😮", "😢"
 export function StickerPicker({ onPick }: { onPick: (sticker: string) => void }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-panel border border-border bg-card p-3">
+    <div className="rounded-2xl border border-border bg-card shadow-sm p-3">
       <p className="text-xs font-medium text-muted-foreground">{t("chat.stickerHint")}</p>
       <div className="mt-2 grid grid-cols-8 gap-1" role="group" aria-label={t("chat.stickers")}>
         {STICKERS.map((sticker) => (
@@ -24,7 +24,7 @@ export function StickerPicker({ onPick }: { onPick: (sticker: string) => void })
             key={sticker}
             type="button"
             onClick={() => onPick(sticker)}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-control text-xl transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-xl transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           >
             {sticker}
           </button>
@@ -38,7 +38,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
   const { t } = useI18n();
   return (
     <div
-      className="flex gap-0.5 rounded-panel border border-border bg-card p-1 shadow-md"
+      className="flex gap-0.5 rounded-2xl border border-border bg-card shadow-sm p-1"
       role="group"
       aria-label={t("chat.react")}
     >
@@ -48,7 +48,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
           type="button"
           aria-label={emoji}
           onClick={() => onPick(emoji)}
-          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-lg transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {emoji}
         </button>

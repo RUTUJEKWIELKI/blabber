@@ -221,12 +221,12 @@ describe("public landing page", () => {
     renderLanding();
 
     const heading = await screen.findByRole("heading", { name: "Zacznij od własnego profilu." });
-    expect(heading.querySelector("span")).toHaveClass("text-primary-foreground");
+    expect(heading.querySelector("span")).toHaveClass("text-primary");
     const section = heading.closest("section");
     expect(section).not.toBeNull();
     const cta = within(section!).getByRole("link", { name: "Utwórz konto" });
     expect(cta).toHaveAttribute("href", "/register");
-    expect(cta).toHaveClass("bg-primary-foreground", "text-primary");
+    expect(cta).toHaveClass("bg-primary", "text-primary-foreground", "rounded-full");
     expect(within(section!).getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
   });
 

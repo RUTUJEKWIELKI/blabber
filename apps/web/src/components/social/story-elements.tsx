@@ -59,7 +59,7 @@ export function StoryElements({ story, interactive = true }: { story: SocialStor
           return (
             <p
               key={element.id}
-              className="absolute max-w-[85%] text-center font-display font-semibold break-words"
+              className="absolute max-w-[85%] text-center font-semibold break-words"
               style={{ ...style, fontSize: element.size }}
             >
               {element.text}
@@ -131,7 +131,7 @@ function InteractiveElement({
 
   if (element.type === "countdown") {
     return (
-      <div className="rounded-panel border border-border bg-card p-3 text-center text-card-foreground shadow-sm">
+      <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-center text-card-foreground">
         <p className="text-sm font-semibold">{element.label}</p>
         <CountdownText endsAt={element.endsAt} />
         {interactive && !story.mine && (
@@ -139,7 +139,7 @@ function InteractiveElement({
             type="button"
             size="sm"
             variant={value ? "default" : "outline"}
-            className="mt-2 min-h-11"
+            className="mt-2 min-h-11 rounded-full font-semibold"
             disabled={interact.isPending}
             onClick={() => interact.mutate({ storyId: story.id, elementId: element.id, kind: "countdown", value: "remind" })}
           >
@@ -152,7 +152,7 @@ function InteractiveElement({
 
   if (element.type === "question") {
     return (
-      <div className="rounded-panel border border-border bg-card p-3 text-card-foreground shadow-sm">
+      <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-card-foreground">
         <p className="text-sm font-semibold">{element.prompt}</p>
         {value ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("social.storyYourAnswer", { answer: value })}</p>
@@ -175,9 +175,9 @@ function InteractiveElement({
               maxLength={500}
               onChange={(event) => setAnswer(event.target.value)}
               placeholder={t("social.storyAnswerPlaceholder")}
-              className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-control-border bg-background px-3 text-base"
             />
-            <Button type="submit" size="sm" className="min-h-11" disabled={!answer.trim() || interact.isPending}>
+            <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={!answer.trim() || interact.isPending}>
               {t("social.storySendAnswer")}
             </Button>
           </form>
@@ -189,7 +189,7 @@ function InteractiveElement({
   // poll | quiz
   const showResults = value !== undefined || story.mine;
   return (
-    <div className="rounded-panel border border-border bg-card p-3 text-card-foreground shadow-sm">
+    <div className="rounded-2xl border border-border bg-card shadow-sm p-3 text-card-foreground">
       <p className="text-sm font-semibold">{element.question}</p>
       {!showResults && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       <div className="mt-2 space-y-2">
@@ -207,7 +207,7 @@ function InteractiveElement({
               onClick={() =>
                 interact.mutate({ storyId: story.id, elementId: element.id, kind: element.type, value: String(index) })
               }
-              className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-control border px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${
+              className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-xl border px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default ${
                 isMine ? "border-primary" : "border-border"
               } ${showResults && element.type === "quiz" && isCorrect ? "bg-primary/10" : ""}`}
             >
@@ -250,7 +250,7 @@ function CountdownText({ endsAt }: { endsAt: string }) {
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
   const minutes = Math.floor((diff % 3_600_000) / 60_000);
   return (
-    <p className="mt-1 font-display text-lg font-semibold tabular-nums">
+    <p className="mt-1 text-lg font-semibold tabular-nums">
       {days > 0
         ? t("social.storyCountdownDays", { days, hours })
         : t("social.storyCountdownHours", { hours, minutes })}

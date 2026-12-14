@@ -43,7 +43,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      { name: "theme-color", content: "#175E4C" },
+      { name: "theme-color", content: "#1D9BF0" },
     ],
     links: [
       {

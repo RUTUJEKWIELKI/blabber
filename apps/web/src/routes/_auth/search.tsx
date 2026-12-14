@@ -84,14 +84,14 @@ function SearchPage() {
 
   return (
     <SocialAppShell activePage="search">
-      <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("search.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <section className="py-4 sm:py-6">
+        <h1 className="text-xl font-bold tracking-tight">{t("search.title")}</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">
           {t("search.subtitle")}
         </p>
 
         <form
-          className="relative mt-6"
+          className="relative mt-4"
           onSubmit={(event) => {
             event.preventDefault();
             runSearch(term.trim());
@@ -108,14 +108,14 @@ function SearchPage() {
             onChange={(event) => setTerm(event.target.value)}
             placeholder={t("search.placeholder")}
             aria-label={t("search.placeholderShort")}
-            className="min-h-12 w-full rounded-panel border border-control-border bg-card py-3 pr-12 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="min-h-12 w-full rounded-full border border-border bg-muted/60 py-3 pr-12 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
           {term && (
             <button
               type="button"
               aria-label={t("search.clear")}
               onClick={() => runSearch("")}
-              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -123,23 +123,23 @@ function SearchPage() {
         </form>
 
         {hasQuery && (
-          <div className="mt-6 flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label={t("search.resultsLabel")}>
+          <div className="sticky top-0 z-20 mt-4 flex flex-wrap items-center gap-1 border-b border-border bg-background/80 backdrop-blur-md" role="tablist" aria-label={t("search.resultsLabel")}>
             {([["all",t("common.all")],["people",t("common.people")],["posts",t("profile.tabsPosts")],["hashtags",t("common.hashtags")]] as const).map(([id,label]) => (
-              <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>{label}</button>
+              <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 min-w-[5rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
             ))}
-            <label className="ml-auto flex items-center gap-2 pb-1 text-sm text-muted-foreground">{t("common.sort")}
-              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <label className="ml-auto flex items-center gap-2 py-1 text-sm text-muted-foreground">{t("common.sort")}
+              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 cursor-pointer rounded-full border border-border bg-card px-3 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
               </select></label>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
+        <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
         {!hasQuery ? (
-          <div className="mt-8 space-y-8">
+          <div className="mt-6 space-y-6">
             {recent.length > 0 && (
               <section aria-labelledby="recent-searches">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 id="recent-searches" className="flex items-center gap-2 font-display text-lg font-semibold">
+                  <h2 id="recent-searches" className="flex items-center gap-2 text-lg font-bold tracking-tight">
                     <History className="size-4 text-primary" aria-hidden="true" />
                     {t("search.recent")}
                   </h2>
@@ -147,7 +147,7 @@ function SearchPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-11 text-muted-foreground"
+                    className="min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
                     onClick={() => {
                       setRecent([]);
                       try {
@@ -166,7 +166,7 @@ function SearchPage() {
                       <button
                         type="button"
                         onClick={() => runSearch(item)}
-                        className="min-h-11 cursor-pointer rounded-control border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="min-h-11 cursor-pointer rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {item}
                       </button>
@@ -177,7 +177,7 @@ function SearchPage() {
             )}
 
             <section aria-labelledby="search-trending">
-              <h2 id="search-trending" className="font-display text-lg font-semibold">
+              <h2 id="search-trending" className="text-lg font-bold tracking-tight">
                 {t("search.trendingHashtags")}
               </h2>
               {trendingQuery.isPending ? (
@@ -185,21 +185,21 @@ function SearchPage() {
                   {t("shell.loadingHashtags")}
                 </p>
               ) : trendingQuery.isError || !trendingQuery.data?.length ? (
-                <p className="mt-3 rounded-panel border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                <p className="mt-3 rounded-[16px] border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("search.noHashtags")}
                 </p>
               ) : (
-                <ul className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+                <ul className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground">
                   {trendingQuery.data.map(({ tag, count }) => (
                     <li key={tag} className="border-b border-border last:border-b-0">
                       <button
                         type="button"
                         onClick={() => runSearch(`#${tag}`)}
-                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[15px] transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       >
                         <Hash className="size-4 text-primary" aria-hidden="true" />
-                        <span className="flex-1 font-medium text-foreground">{tag}</span>
-                        <span className="tabular-nums text-muted-foreground">
+                        <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
+                        <span className="text-[13px] tabular-nums text-muted-foreground">
                           {t("count.posts", { count })}
                         </span>
                       </button>
@@ -212,9 +212,9 @@ function SearchPage() {
         ) : (
           <>
             {(resultTab === "all" || resultTab === "people") && !hashtag && (
-              <div className="mt-8">
-                <h2 className="font-display text-lg font-semibold">{t("search.peopleTitle")}</h2>
-                <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+              <div className="mt-6">
+                <h2 className="text-lg font-bold tracking-tight">{t("search.peopleTitle")}</h2>
+                <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground">
                   {peopleQuery.isPending ? (
                     <div className="space-y-3 p-4" role="status" aria-label={t("search.searchingPeople")}>
                       <Skeleton className="h-11 w-56" />
@@ -231,15 +231,15 @@ function SearchPage() {
                   ) : (
                     <ul className="divide-y divide-border">
                       {(peopleQuery.data as unknown as PersonSummary[]).map((person) => (
-                        <li key={person.id} className="flex min-w-0 items-center gap-3 px-4 py-3">
+                        <li key={person.id} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
                           <Link
                             to="/users/$userId"
                             params={{ userId: person.id }}
-                            className="flex min-w-0 flex-1 items-center gap-3 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            <UserAvatar name={person.name} image={person.image} />
+                            <UserAvatar name={person.name} image={person.image} className="size-10 text-sm" />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-foreground">
+                              <span className="block truncate text-[15px] leading-5 font-bold text-foreground">
                                 {person.name}
                               </span>
                               {person.username && (
@@ -268,11 +268,11 @@ function SearchPage() {
               </div>
             )}
 
-            {(resultTab === "all" || resultTab === "posts" || resultTab === "hashtags") && <div className="mt-8">
-              <h2 className="font-display text-lg font-semibold">
+            {(resultTab === "all" || resultTab === "posts" || resultTab === "hashtags") && <div className="mt-6">
+              <h2 className="text-lg font-bold tracking-tight">
                 {hashtag ? t("search.postsWithTag", { tag: hashtag }) : t("profile.tabsPosts")}
               </h2>
-              <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+              <div className="mt-3">
                 <PostFeed
                   key={`${deferredTerm}-${sort}`}
                   currentUserId={user.id}

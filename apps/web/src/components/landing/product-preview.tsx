@@ -18,13 +18,13 @@ function Post({ author, text, isReply = false }: { author: string; text: string;
         <p className="mt-1 leading-6 wrap-anywhere">{text}</p>
         <button type="button" aria-label={isReply ? t("landing.demoLikeReply", { text: author }) : t("landing.demoLikePost")}
           aria-pressed={liked} onClick={() => setLiked(!liked)}
-          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground hover:text-primary active:bg-muted aria-pressed:text-primary">
+          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary active:bg-muted aria-pressed:text-primary">
           <Heart aria-hidden="true" size={17} fill={liked ? "currentColor" : "none"} />
           {liked ? t("landing.demoLiked") : t("landing.demoLike")}
         </button>
         <button type="button" aria-label={isReply ? t("landing.demoSaveReply", { text: author }) : t("landing.demoSavePost")}
           aria-pressed={saved} onClick={() => setSaved(!saved)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted-foreground hover:text-primary active:bg-muted aria-pressed:text-primary">
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary active:bg-muted aria-pressed:text-primary">
           <Bookmark aria-hidden="true" size={17} fill={saved ? "currentColor" : "none"} />
           {saved ? t("landing.demoSaved") : t("landing.demoSave")}
         </button>
@@ -38,8 +38,8 @@ export function ProductPreview() {
   const [draft, setDraft] = useState("");
   const [replies, setReplies] = useState<string[]>([]);
   return (
-    <figure id="podglad" aria-label={t("landing.previewLabel")} className="min-w-0 scroll-mt-20 rounded-panel bg-muted p-2 sm:p-5">
-      <div className="rounded-panel border border-border bg-card px-4 shadow-lg shadow-black/5 sm:px-6">
+    <figure id="podglad" aria-label={t("landing.previewLabel")} className="min-w-0 scroll-mt-20">
+      <div className="rounded-2xl border border-border bg-card shadow-sm px-4 sm:px-6">
         <figcaption className="border-b border-border py-4 font-semibold">{t("landing.previewTitle")}</figcaption>
         <div className="relative pt-5 before:absolute before:top-8 before:bottom-20 before:left-5 before:w-px before:bg-border">
           <Post author="Ola" text={t("landing.demoPost1")} />
@@ -57,10 +57,10 @@ export function ProductPreview() {
           <label htmlFor="demo-reply" className="text-sm font-semibold">{t("landing.demoYourReply")}</label>
           <input id="demo-reply" value={draft} maxLength={280} onChange={(event) => setDraft(event.target.value)}
             placeholder={t("landing.demoReplyPlaceholder")} aria-describedby="demo-note"
-            className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base placeholder:text-muted-foreground" />
+            className="mt-2 min-h-11 w-full rounded-full border border-input bg-card px-4 outline-none focus-visible:border-ring text-base placeholder:text-muted-foreground" />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p id="demo-note" className="max-w-40 text-sm text-muted-foreground">{t("landing.demoReplyNote")}</p>
-            <Button className="min-h-11" type="submit" size="lg" label={t("landing.demoReplyButton")} isDisabled={!draft.trim()} />
+            <Button className="min-h-11 rounded-full font-semibold" type="submit" size="lg" label={t("landing.demoReplyButton")} isDisabled={!draft.trim()} />
           </div>
         </form>
       </div>

@@ -37,7 +37,7 @@ function AnswerList({
   const { t } = useI18n();
   if (!answers.length) return <EmptyBox>{t("unique.dailyNoAnswers")}</EmptyBox>;
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
       {answers.map((answer) => (
         <li key={answer.id} className="px-4 py-3">
           <PersonLine user={answer.author} />
@@ -127,7 +127,7 @@ function DailyPage() {
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               onClick={() => void navigate({ search: {} })}
             >
               {t("unique.dailyBackToToday")}
@@ -149,11 +149,11 @@ function DailyPage() {
                         year: "numeric",
                       })}
                     </p>
-                    <h2 className="mt-1 font-display text-2xl font-semibold">
+                    <h2 className="mt-1 text-xl font-bold tracking-tight">
                       {archiveQuestion.data.question.text}
                     </h2>
                   </div>
-                  <h3 className="mt-6 font-display text-lg font-semibold">
+                  <h3 className="mt-6 text-lg font-semibold">
                     {t("unique.dailyAnswers")} ·{" "}
                     {t("unique.dailyArchiveAnswers", { count: archiveQuestion.data.answerCount })}
                   </h3>
@@ -174,7 +174,7 @@ function DailyPage() {
               </div>
             ) : !question ? (
               <div className={`${panelCls} mt-6`}>
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
                   <CalendarHeart className="size-5 text-primary" aria-hidden="true" />
                   {t("unique.dailyNoQuestion")}
                 </h2>
@@ -192,7 +192,7 @@ function DailyPage() {
                       year: "numeric",
                     })}
                   </p>
-                  <h2 className="mt-1 font-display text-2xl font-semibold">{question.text}</h2>
+                  <h2 className="mt-1 text-xl font-bold tracking-tight">{question.text}</h2>
                   <form
                     className="mt-4 space-y-3"
                     onSubmit={(e) => {
@@ -215,7 +215,7 @@ function DailyPage() {
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="submit"
-                        className="min-h-11"
+                        className="min-h-11 rounded-full font-semibold"
                         disabled={saveAnswer.isPending || !answer.trim()}
                       >
                         {t("unique.dailySaveAnswer")}
@@ -224,7 +224,7 @@ function DailyPage() {
                         <Button
                           type="button"
                           variant="ghost"
-                          className="min-h-11 text-destructive"
+                          className="min-h-11 text-destructive rounded-full font-semibold"
                           disabled={deleteAnswer.isPending}
                           onClick={() => deleteAnswer.mutate()}
                         >
@@ -235,7 +235,7 @@ function DailyPage() {
                   </form>
                 </div>
 
-                <h3 className="mt-8 font-display text-lg font-semibold">
+                <h3 className="mt-8 text-lg font-semibold">
                   {t("unique.dailySimilar")}
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">{t("unique.dailySimilarBody")}</p>
@@ -250,7 +250,7 @@ function DailyPage() {
                     <EmptyBox>{t("unique.dailySimilarEmpty")}</EmptyBox>
                   </div>
                 ) : (
-                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                     {similar.data.people.map((person, index) => (
                       <li key={person.author?.id ?? index} className="px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -268,7 +268,7 @@ function DailyPage() {
                   </ul>
                 )}
 
-                <h3 className="mt-8 font-display text-lg font-semibold">
+                <h3 className="mt-8 text-lg font-semibold">
                   {t("unique.dailyAnswers")} ·{" "}
                   {t("unique.dailyArchiveAnswers", { count: today.data?.answerCount ?? 0 })}
                 </h3>
@@ -278,7 +278,7 @@ function DailyPage() {
               </>
             )}
 
-            <h3 className="mt-8 font-display text-lg font-semibold">{t("unique.dailyArchive")}</h3>
+            <h3 className="mt-8 text-lg font-semibold">{t("unique.dailyArchive")}</h3>
             {archive.isPending ? (
               <LoadingLine />
             ) : !archive.data?.items.length ? (
@@ -286,7 +286,7 @@ function DailyPage() {
                 <EmptyBox>{t("unique.dailyArchiveEmpty")}</EmptyBox>
               </div>
             ) : (
-              <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+              <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                 {archive.data.items.map((item) => (
                   <li key={item.id}>
                     <button
@@ -313,7 +313,7 @@ function DailyPage() {
             )}
 
             <div className={`${panelCls} mt-8`}>
-              <h3 className="font-display text-lg font-semibold">{t("unique.dailyPropose")}</h3>
+              <h3 className="text-lg font-semibold">{t("unique.dailyPropose")}</h3>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 {t("unique.dailyProposeBody")}
               </p>
@@ -337,7 +337,7 @@ function DailyPage() {
                 </label>
                 <Button
                   type="submit"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   disabled={propose.isPending || proposal.trim().length < 8}
                 >
                   {t("unique.dailyProposeSend")}
@@ -366,7 +366,7 @@ function DailyPage() {
 
             {pendingProposals.length > 0 && (
               <div className={`${panelCls} mt-6`}>
-                <h3 className="font-display text-lg font-semibold">
+                <h3 className="text-lg font-semibold">
                   {t("unique.dailyModeration")}
                 </h3>
                 <ul className="mt-3 space-y-4">
@@ -378,7 +378,7 @@ function DailyPage() {
                         <Button
                           type="button"
                           size="sm"
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           disabled={review.isPending}
                           onClick={() =>
                             review.mutate({ proposalId: item.id, decision: "approved" })
@@ -390,7 +390,7 @@ function DailyPage() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           disabled={review.isPending}
                           onClick={() =>
                             review.mutate({ proposalId: item.id, decision: "rejected" })

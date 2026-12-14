@@ -296,7 +296,7 @@ export default function SignUpForm({
                 maxLength={options.maxLength}
                 inputMode={options.inputMode}
                 className={cn(
-                  "min-h-11 text-base",
+                  "min-h-11 rounded-xl text-base",
                   options.icon && "pl-11",
                   isPasswordField && "pr-12",
                 )}
@@ -312,7 +312,7 @@ export default function SignUpForm({
                   aria-label={isVisible ? t("common.hidePassword") : t("common.showPassword")}
                   aria-pressed={isVisible}
                   onClick={toggleVisibility}
-                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {isVisible ? (
                     <EyeOff className="size-4" aria-hidden="true" />
@@ -369,7 +369,7 @@ export default function SignUpForm({
   return (
     <div className="w-full">
       <div className="mb-7">
-        <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
+        <h1 className="text-[2rem] font-extrabold leading-tight tracking-tight">
           {t("auth.createTitle")}<span aria-hidden="true" className="text-primary">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -477,7 +477,7 @@ export default function SignUpForm({
           type="button"
           aria-expanded={showOptional}
           onClick={() => setShowOptional((open) => !open)}
-          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-control border border-dashed border-control-border bg-muted/50 px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-control-border bg-muted/50 px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <span className="flex min-h-11 items-center gap-2">
             <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -527,7 +527,7 @@ export default function SignUpForm({
                         <select
                           id={field.name}
                           name={field.name}
-                          className="min-h-11 w-full appearance-none rounded-[var(--radius-control)] border border-control-border bg-background px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
+                          className="min-h-11 w-full appearance-none rounded-xl border border-control-border bg-background px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
                           aria-invalid={hasErrors}
                           aria-describedby={hasErrors ? `${field.name}-error` : undefined}
                           value={field.state.value ?? ""}
@@ -652,7 +652,7 @@ export default function SignUpForm({
             <Button
               type="submit"
               size="lg"
-              className="min-h-12 w-full text-base font-semibold shadow-sm"
+              className="min-h-12 w-full text-base font-semibold shadow-sm rounded-full"
               disabled={!canSubmit || isSubmitting}
             >
               {isSubmitting ? (
@@ -670,7 +670,7 @@ export default function SignUpForm({
 
       {errorMessage && (
         <div
-          className="mt-5 flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-5 flex gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
           role="alert"
         >
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -684,7 +684,7 @@ export default function SignUpForm({
           <Link
             to="/login"
             search={{ returnTo }}
-            className="inline-flex min-h-11 items-center rounded-control px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("auth.signInLink")}
           </Link>

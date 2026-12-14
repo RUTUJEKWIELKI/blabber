@@ -89,7 +89,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
   return (
     <li className={panelCls}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <h3 className="flex items-center gap-2 text-lg font-semibold">
           {capsule.isOpen ? (
             <Hourglass className="size-5 text-primary" aria-hidden="true" />
           ) : (
@@ -119,7 +119,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
                   key={url}
                   src={url}
                   alt=""
-                  className="aspect-square w-full rounded-control border border-border object-cover"
+                  className="aspect-square w-full rounded-xl border border-border object-cover"
                   loading="lazy"
                 />
               ))}
@@ -133,7 +133,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
               type="button"
               size="sm"
               variant="outline"
-              className="mt-3 min-h-11"
+              className="mt-3 min-h-11 rounded-full font-semibold"
               disabled={markSeen.isPending}
               onClick={() => markSeen.mutate({ capsuleId: capsule.id })}
             >
@@ -152,7 +152,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
           type="button"
           size="sm"
           variant="ghost"
-          className="mt-2 min-h-11 text-destructive"
+          className="mt-2 min-h-11 text-destructive rounded-full font-semibold"
           disabled={remove.isPending}
           onClick={() => remove.mutate({ capsuleId: capsule.id })}
         >
@@ -275,7 +275,7 @@ function TimeCapsulePage() {
             });
           }}
         >
-          <h2 className="font-display text-lg font-semibold">{t("unique.capsuleCreate")}</h2>
+          <h2 className="text-lg font-semibold">{t("unique.capsuleCreate")}</h2>
           <label className={labelCls}>
             {t("unique.capsuleTitleLabel")}
             <input
@@ -312,7 +312,7 @@ function TimeCapsulePage() {
               type="button"
               size="sm"
               variant={toSelf ? "default" : "outline"}
-              className="mt-2 min-h-11"
+              className="mt-2 min-h-11 rounded-full font-semibold"
               aria-pressed={toSelf}
               onClick={() => setToSelf((v) => !v)}
             >
@@ -338,12 +338,12 @@ function TimeCapsulePage() {
                     key={url}
                     src={url}
                     alt=""
-                    className="aspect-square w-full rounded-control border border-border object-cover"
+                    className="aspect-square w-full rounded-xl border border-border object-cover"
                   />
                 ))}
               </div>
             )}
-            <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+            <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
               {t("unique.capsulePhotoAdd")}
               <input
                 type="file"
@@ -361,7 +361,7 @@ function TimeCapsulePage() {
                 type="button"
                 size="sm"
                 variant={recording ? "default" : "outline"}
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 aria-pressed={recording}
                 disabled={uploading}
                 onClick={() => void toggleRecording()}
@@ -380,7 +380,7 @@ function TimeCapsulePage() {
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="min-h-11 text-destructive"
+                    className="min-h-11 text-destructive rounded-full font-semibold"
                     onClick={() => setAudioUrl(null)}
                   >
                     {t("unique.capsuleAudioRemove")}
@@ -391,7 +391,7 @@ function TimeCapsulePage() {
           </div>
           <Button
             type="submit"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             disabled={
               create.isPending ||
               uploading ||
@@ -414,7 +414,7 @@ function TimeCapsulePage() {
           </div>
         ) : (
           <>
-            <h2 className="mt-8 font-display text-lg font-semibold">
+            <h2 className="mt-8 text-lg font-semibold">
               {t("unique.capsuleReceived")}
             </h2>
             {!capsules.data?.received.length ? (
@@ -428,7 +428,7 @@ function TimeCapsulePage() {
                 ))}
               </ul>
             )}
-            <h2 className="mt-8 font-display text-lg font-semibold">{t("unique.capsuleSent")}</h2>
+            <h2 className="mt-8 text-lg font-semibold">{t("unique.capsuleSent")}</h2>
             {!capsules.data?.sent.length ? (
               <div className="mt-3">
                 <EmptyBox>{t("unique.capsuleEmpty")}</EmptyBox>

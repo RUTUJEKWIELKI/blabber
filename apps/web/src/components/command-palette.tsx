@@ -36,7 +36,7 @@ type PaletteItem = CommandItem & {
 };
 
 /**
- * Command palette (Ctrl/Cmd+K, Design v3): pages, actions and people
+ * Command palette (Ctrl/Cmd+K): pages, actions and people
  * (via the existing user.search API). Full keyboard support —
  * ArrowUp/ArrowDown, Enter, Escape — with combobox/listbox semantics.
  * The admin destination only appears for staff (admin.me in the shell).
@@ -179,7 +179,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/40 p-4 pt-[min(10dvh,4rem)]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[min(10dvh,4rem)]"
       role="presentation"
       onClick={onClose}
     >
@@ -187,7 +187,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("design.commandPalette")}
-        className="v3-enter w-full max-w-xl overflow-hidden rounded-panel border border-border bg-popover shadow-xl"
+        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-[0_8px_30px_rgb(0_0_0/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.7)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">
@@ -216,7 +216,7 @@ export function CommandPalette({
             type="button"
             aria-label={t("common.close")}
             onClick={onClose}
-            className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -224,7 +224,7 @@ export function CommandPalette({
 
         <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[min(55dvh,32rem)] overflow-y-auto overscroll-contain p-2">
           {visible.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-muted-foreground" role="status">
+            <p className="px-3 py-8 text-center text-[15px] text-muted-foreground" role="status">
               {peopleQuery.isFetching ? t("design.commandSearching") : t("design.commandEmpty")}
             </p>
           ) : (
@@ -236,7 +236,7 @@ export function CommandPalette({
               return (
                 <div key={item.id}>
                   {showGroup && (
-                    <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <p className="px-3 pt-3 pb-1 text-[13px] font-bold text-muted-foreground">
                       {groupLabel(item.group)}
                     </p>
                   )}
@@ -247,18 +247,18 @@ export function CommandPalette({
                     aria-selected={active}
                     onMouseEnter={() => setSelected(index)}
                     onClick={() => item.run()}
-                    className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring ${
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-ring ${
                       active ? "bg-accent font-semibold text-foreground" : "text-foreground"
                     }`}
                   >
                     {item.avatar ? (
                       <UserAvatar name={item.avatar.name} image={item.avatar.image} size="sm" />
                     ) : (
-                      <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                      <Icon className="size-5 shrink-0 text-foreground" aria-hidden="true" />
                     )}
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.hint && (
-                      <span className="shrink-0 text-sm text-muted-foreground">{item.hint}</span>
+                      <span className="shrink-0 text-[15px] text-muted-foreground">{item.hint}</span>
                     )}
                   </button>
                 </div>
@@ -266,7 +266,7 @@ export function CommandPalette({
             })
           )}
         </div>
-        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+        <p className="border-t border-border px-4 py-2 text-[13px] text-muted-foreground">
           {t("design.commandHint")}
         </p>
       </div>

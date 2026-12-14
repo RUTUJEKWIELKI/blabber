@@ -38,7 +38,7 @@ export function UserAvatar({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-avatar font-semibold text-[var(--avatar-foreground)]",
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none text-[var(--avatar-foreground)]",
         !image && avatarTokenClasses[getAvatarToken(name) - 1],
         sizeClasses[size],
         className,

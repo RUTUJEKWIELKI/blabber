@@ -78,7 +78,7 @@ function FriendsPage() {
       <section className="py-6 sm:py-8">
         <PageHeader title={t("social.friendsTitle")} subtitle={t("social.friendsSubtitle")} />
 
-        <div className="mt-6 rounded-panel border border-border bg-card p-4 sm:p-5">
+        <div className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-4 sm:p-5">
           <UserSearchPicker
             label={t("social.addFriendTitle")}
             placeholder={t("social.searchPeople")}
@@ -99,16 +99,16 @@ function FriendsPage() {
           <>
             {data.incoming.length > 0 && (
               <section aria-label={t("social.incomingRequests")} className="mt-8">
-                <h2 className="font-display text-lg font-semibold">{t("social.incomingRequests")}</h2>
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                <h2 className="text-lg font-semibold">{t("social.incomingRequests")}</h2>
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                   {data.incoming.map((row: any) => (
                     <li key={row.user.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <PersonLink row={row} />
                       <span className="flex shrink-0 gap-2">
-                        <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: row.user.id, accept: true })}>
+                        <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: row.user.id, accept: true })}>
                           <Check className="size-4" aria-hidden="true" /> {t("social.acceptFriend")}
                         </Button>
-                        <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: row.user.id, accept: false })}>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: row.user.id, accept: false })}>
                           {t("social.declineFriend")}
                         </Button>
                       </span>
@@ -120,12 +120,12 @@ function FriendsPage() {
 
             {data.outgoing.length > 0 && (
               <section aria-label={t("social.outgoingRequests")} className="mt-8">
-                <h2 className="font-display text-lg font-semibold">{t("social.outgoingRequests")}</h2>
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                <h2 className="text-lg font-semibold">{t("social.outgoingRequests")}</h2>
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                   {data.outgoing.map((row: any) => (
                     <li key={row.user.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <PersonLink row={row} />
-                      <Button type="button" size="sm" variant="outline" className="min-h-11 shrink-0" disabled={remove.isPending} onClick={() => remove.mutate({ userId: row.user.id })}>
+                      <Button type="button" size="sm" variant="outline" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={remove.isPending} onClick={() => remove.mutate({ userId: row.user.id })}>
                         <X className="size-4" aria-hidden="true" /> {t("social.cancelRequest")}
                       </Button>
                     </li>
@@ -135,7 +135,7 @@ function FriendsPage() {
             )}
 
             <section aria-label={t("social.friendsTitle")} className="mt-8">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <Users className="size-5 text-primary" aria-hidden="true" />
                 {t("social.friendsCount", { count: data.friends.length })}
               </h2>
@@ -144,7 +144,7 @@ function FriendsPage() {
                   <EmptyBox>{t("social.noFriendsYet")}</EmptyBox>
                 </div>
               ) : (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                   {data.friends.map((row: any) => (
                     <li key={row.user.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-3">
@@ -154,7 +154,7 @@ function FriendsPage() {
                             type="button"
                             size="sm"
                             variant={row.closeFriend ? "default" : "outline"}
-                            className="min-h-11"
+                            className="min-h-11 rounded-full font-semibold"
                             aria-pressed={row.closeFriend}
                             disabled={close.isPending}
                             onClick={() => close.mutate({ userId: row.user.id, close: !row.closeFriend })}
@@ -162,14 +162,14 @@ function FriendsPage() {
                             <Star className={`size-4 ${row.closeFriend ? "fill-current" : ""}`} aria-hidden="true" />
                             {t("social.closeFriend")}
                           </Button>
-                          <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => setMemoriesFor(row)}>
+                          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setMemoriesFor(row)}>
                             <History className="size-4" aria-hidden="true" /> {t("social.memories")}
                           </Button>
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="min-h-11 text-muted-foreground"
+                            className="min-h-11 text-muted-foreground rounded-full font-semibold"
                             disabled={remove.isPending}
                             onClick={() => remove.mutate({ userId: row.user.id })}
                           >
@@ -192,10 +192,10 @@ function FriendsPage() {
 
             {anniversaries.length > 0 && (
               <section aria-label={t("social.anniversaries")} className="mt-8">
-                <h2 className="font-display text-lg font-semibold">{t("social.anniversaries")}</h2>
+                <h2 className="text-lg font-semibold">{t("social.anniversaries")}</h2>
                 <ul className="mt-3 space-y-2">
                   {anniversaries.map((row: any) => (
-                    <li key={row.user.id} className="rounded-panel border border-border bg-card px-4 py-3 text-sm">
+                    <li key={row.user.id} className="rounded-2xl border border-border bg-card shadow-sm px-4 py-3 text-sm">
                       {row.daysUntilAnniversary === 0
                         ? t("social.anniversaryToday", { name: row.user.name, count: row.years + 1 })
                         : t("social.anniversaryInDays", {
@@ -210,10 +210,10 @@ function FriendsPage() {
             )}
 
             <section aria-label={t("social.birthdays")} className="mt-8">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <Cake className="size-5 text-primary" aria-hidden="true" /> {t("social.birthdays")}
               </h2>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-card px-4 py-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card shadow-sm px-4 py-3">
                 <span className="text-sm">
                   <span className="font-medium">{t("social.birthdayReminders")}</span>
                   <span className="block text-muted-foreground">{t("social.birthdayRemindersHint")}</span>
@@ -222,7 +222,7 @@ function FriendsPage() {
                   type="button"
                   size="sm"
                   variant={data.birthdayReminders ? "default" : "outline"}
-                  className="min-h-11"
+                  className="min-h-11 rounded-full font-semibold"
                   aria-pressed={data.birthdayReminders}
                   disabled={birthdayPrefs.isPending}
                   onClick={() => birthdayPrefs.mutate({ enabled: !data.birthdayReminders })}
@@ -236,7 +236,7 @@ function FriendsPage() {
                 ) : (
                   <ul className="mt-3 space-y-2">
                     {data.upcomingBirthdays.map((row: any) => (
-                      <li key={row.userId} className="flex items-center gap-3 rounded-panel border border-border bg-card px-4 py-3 text-sm">
+                      <li key={row.userId} className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-sm px-4 py-3 text-sm">
                         <UserAvatar name={row.user.name} image={row.user.image} size="sm" />
                         <span className="min-w-0 flex-1">
                           {row.daysUntil === 0
@@ -251,7 +251,7 @@ function FriendsPage() {
             </section>
 
             <section aria-label={t("social.friendLists")} className="mt-8">
-              <h2 className="font-display text-lg font-semibold">{t("social.friendLists")}</h2>
+              <h2 className="text-lg font-semibold">{t("social.friendLists")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{t("social.friendListsHint")}</p>
               <form
                 className="mt-3 flex flex-wrap items-end gap-2"
@@ -264,7 +264,7 @@ function FriendsPage() {
                   {t("social.newListName")}
                   <input value={newListName} maxLength={60} onChange={(event) => setNewListName(event.target.value)} className={inputCls} />
                 </label>
-                <Button type="submit" className="min-h-11" disabled={!newListName.trim() || createList.isPending}>
+                <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!newListName.trim() || createList.isPending}>
                   <ListPlus className="size-4" aria-hidden="true" /> {t("social.createList")}
                 </Button>
               </form>
@@ -273,15 +273,15 @@ function FriendsPage() {
               ) : (
                 <ul className="mt-4 space-y-3">
                   {data.lists.map((list: any) => (
-                    <li key={list.id} className="rounded-panel border border-border bg-card p-4">
+                    <li key={list.id} className="rounded-2xl border border-border bg-card shadow-sm p-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="min-w-0 flex-1 truncate font-display text-base font-semibold">{list.name}</h3>
+                        <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{list.name}</h3>
                         <span className="text-xs text-muted-foreground">{t("social.listMembersCount", { count: list.members.length })}</span>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-h-11"
+                          className="min-h-11 rounded-full font-semibold"
                           aria-expanded={editingList === list.id}
                           onClick={() => setEditingList(editingList === list.id ? null : list.id)}
                         >
@@ -291,7 +291,7 @@ function FriendsPage() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="min-h-11 text-muted-foreground hover:text-destructive"
+                          className="min-h-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                           disabled={deleteList.isPending}
                           onClick={() => deleteList.mutate({ listId: list.id })}
                         >
@@ -389,7 +389,7 @@ function ListMembersEditor({
           ))}
         </ul>
       )}
-      <Button type="button" size="sm" className="mt-3 min-h-11" disabled={saving} onClick={() => onSave(name, selected)}>
+      <Button type="button" size="sm" className="mt-3 min-h-11 rounded-full font-semibold" disabled={saving} onClick={() => onSave(name, selected)}>
         {t("common.save")}
       </Button>
     </div>
@@ -415,12 +415,12 @@ function MemoriesDialog({ friend, onClose }: { friend: FriendRow | null; onClose
       ) : (
         <ul className="space-y-3">
           {query.data.items.map((post: any) => (
-            <li key={post.id} className="rounded-panel border border-border p-3">
+            <li key={post.id} className="rounded-2xl border border-border p-3">
               <p className="text-xs text-muted-foreground">
                 {post.author.name} · {formatDateTime(post.createdAt, language)}
               </p>
               <p className="mt-1 text-sm leading-6 whitespace-pre-wrap break-words">{post.content}</p>
-              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 max-h-64 w-full rounded-control object-cover" loading="lazy" decoding="async" />}
+              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 max-h-64 w-full rounded-xl object-cover" loading="lazy" decoding="async" />}
               <Link
                 to="/posts/$postId"
                 params={{ postId: post.id }}

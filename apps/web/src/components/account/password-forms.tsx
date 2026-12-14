@@ -9,13 +9,13 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const inputCls =
-  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 min-h-11 w-full rounded-xl border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function Shell({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <section className="mx-auto w-full max-w-md rounded-panel border border-border bg-card p-5 sm:p-6">
-      <h1 className="font-display text-2xl font-semibold">{title}</h1>
+    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6">
+      <h1 className="text-xl font-bold tracking-tight">{title}</h1>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
       {children}
       <p className="mt-4 text-sm">
@@ -54,7 +54,7 @@ export function ForgotPasswordForm() {
   return (
     <Shell title={t("account.forgotTitle")} body={t("account.forgotBody")}>
       {providers.data && !providers.data.smtpConfigured && (
-        <p role="status" className="mt-3 rounded-control border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p role="status" className="mt-3 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
           {t("account.smtpOff")}
         </p>
       )}
@@ -75,7 +75,7 @@ export function ForgotPasswordForm() {
               className={inputCls}
             />
           </label>
-          <Button type="submit" className="min-h-11 w-full" disabled={busy || !email.trim()}>
+          <Button type="submit" className="min-h-11 w-full rounded-full font-semibold" disabled={busy || !email.trim()}>
             {t("account.sendResetLink")}
           </Button>
         </form>
@@ -126,7 +126,7 @@ export function ResetPasswordForm({ token }: { token?: string }) {
               className={inputCls}
             />
           </label>
-          <Button type="submit" className="min-h-11 w-full" disabled={busy || password.length < 8}>
+          <Button type="submit" className="min-h-11 w-full rounded-full font-semibold" disabled={busy || password.length < 8}>
             {t("account.resetButton")}
           </Button>
         </form>

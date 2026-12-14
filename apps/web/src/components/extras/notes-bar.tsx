@@ -35,7 +35,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
 
   return (
     <section aria-label={t("extras.notesTitle")} className={`${panelCls} mt-4`}>
-      <h2 className="font-display text-lg font-semibold">{t("extras.notesTitle")}</h2>
+      <h2 className="text-lg font-semibold">{t("extras.notesTitle")}</h2>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -54,7 +54,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
             className={inputCls}
           />
         </label>
-        <Button type="submit" size="sm" className="min-h-11" disabled={setNote.isPending}>
+        <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={setNote.isPending}>
           {t("extras.setNote")}
         </Button>
         {myNote && (
@@ -62,7 +62,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full font-semibold"
             disabled={setNote.isPending}
             onClick={() => setNote.mutate({ text: undefined })}
           >
@@ -74,7 +74,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
         <ul className="mt-4 flex gap-4 overflow-x-auto overscroll-x-contain pb-1">
           {items.map((item) => (
             <li key={item.user.id} className="w-36 shrink-0">
-              <p className="rounded-panel bg-muted px-3 py-2 text-sm leading-5 break-words">{item.text}</p>
+              <p className="rounded-2xl bg-muted px-3 py-2 text-sm leading-5 break-words">{item.text}</p>
               <Link
                 to="/users/$userId"
                 params={{ userId: item.user.id }}

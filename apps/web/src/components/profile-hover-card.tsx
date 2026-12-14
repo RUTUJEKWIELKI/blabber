@@ -70,7 +70,7 @@ export function ProfileHoverCard({
         <span
           role="group"
           aria-label={t("design.hoverProfile", { name })}
-          className={`v3-enter absolute top-full z-30 mt-2 block w-72 max-w-[calc(100vw-2rem)] rounded-panel border border-border bg-popover p-4 text-left shadow-lg ${
+          className={`v3-enter absolute top-full z-30 mt-2 block w-72 max-w-[calc(100vw-2rem)] rounded-[16px] border border-border bg-popover p-4 text-left text-popover-foreground shadow-xl ${
             align === "end" ? "right-0" : "left-0"
           }`}
         >
@@ -86,7 +86,7 @@ export function ProfileHoverCard({
                   <Link
                     to="/users/$userId"
                     params={{ userId: profile.id }}
-                    className="block truncate font-display text-lg font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="block truncate rounded-sm text-[15px] leading-5 font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {profile.name}
                   </Link>
@@ -105,7 +105,7 @@ export function ProfileHoverCard({
                 )}
               </span>
               {profile.bio && (
-                <span className="mt-3 line-clamp-3 block text-sm leading-6 text-foreground">
+                <span className="mt-3 line-clamp-3 block text-[15px] leading-[1.4] text-foreground">
                   {profile.bio}
                 </span>
               )}

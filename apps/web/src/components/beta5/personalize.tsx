@@ -89,15 +89,15 @@ export function Personalize() {
       }}
     >
       <section className={panelCls} aria-label={t("beta5.persTheme")}>
-        <h2 className="font-display text-lg font-semibold">{t("beta5.persTheme")}</h2>
+        <h2 className="text-lg font-semibold">{t("beta5.persTheme")}</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={labelCls}>{t("beta5.persPrimary")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persPrimary")}
-                value={prefs.theme.primary ?? "#175e4c"}
+                value={prefs.theme.primary ?? "#1d9bf0"}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, primary: e.target.value } }))}
-                className="min-h-11 w-14 cursor-pointer rounded-control border border-control-border bg-card" />
-              <input value={prefs.theme.primary ?? ""} placeholder="#175e4c"
+                className="min-h-11 w-14 cursor-pointer rounded-xl border border-control-border bg-card" />
+              <input value={prefs.theme.primary ?? ""} placeholder="#1d9bf0"
                 aria-label={t("beta5.persPrimary")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, primary: e.target.value || undefined },
@@ -107,10 +107,10 @@ export function Personalize() {
           <label className={labelCls}>{t("beta5.persBackground")}
             <span className="mt-1 flex items-center gap-2">
               <input type="color" aria-label={t("beta5.persBackground")}
-                value={prefs.theme.background ?? "#f7f5ef"}
+                value={prefs.theme.background ?? "#ffffff"}
                 onChange={(e) => setPrefs((p) => ({ ...p, theme: { ...p.theme, background: e.target.value } }))}
-                className="min-h-11 w-14 cursor-pointer rounded-control border border-control-border bg-card" />
-              <input value={prefs.theme.background ?? ""} placeholder="#f7f5ef"
+                className="min-h-11 w-14 cursor-pointer rounded-xl border border-control-border bg-card" />
+              <input value={prefs.theme.background ?? ""} placeholder="#ffffff"
                 aria-label={t("beta5.persBackground")} className={inputCls}
                 onChange={(e) => setPrefs((p) => ({
                   ...p, theme: { ...p.theme, background: e.target.value || undefined },
@@ -155,9 +155,9 @@ export function Personalize() {
       </section>
 
       <section className={panelCls} aria-label={t("beta5.persSidebar")}>
-        <h2 className="font-display text-lg font-semibold">{t("beta5.persSidebar")}</h2>
+        <h2 className="text-lg font-semibold">{t("beta5.persSidebar")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.persSidebarBody")}</p>
-        <ul className="mt-3 divide-y divide-border rounded-panel border border-border">
+        <ul className="mt-3 divide-y divide-border rounded-2xl border border-border">
           {order.map((module, index) => (
             <li key={module} className="flex items-center gap-2 px-3 py-1">
               <label className="flex min-h-11 flex-1 items-center gap-2 text-sm">
@@ -174,10 +174,10 @@ export function Personalize() {
                   }))} />
                 {t(moduleLabelKey(module))}
               </label>
-              <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11"
+              <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
                 aria-label={`${t("beta5.mediaMoveLeft")} ${t(moduleLabelKey(module))}`}
                 disabled={index === 0} onClick={() => moveModule(module, -1)}>↑</Button>
-              <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11"
+              <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full font-semibold"
                 aria-label={`${t("beta5.mediaMoveRight")} ${t(moduleLabelKey(module))}`}
                 disabled={index === order.length - 1} onClick={() => moveModule(module, 1)}>↓</Button>
             </li>
@@ -186,7 +186,7 @@ export function Personalize() {
       </section>
 
       <section className={panelCls} aria-label={t("beta5.persShortcuts")}>
-        <h2 className="font-display text-lg font-semibold">{t("beta5.persShortcuts")}</h2>
+        <h2 className="text-lg font-semibold">{t("beta5.persShortcuts")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.persShortcutHint")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {SHORTCUT_ACTIONS.map((action) => (
@@ -207,14 +207,14 @@ export function Personalize() {
       </section>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11" disabled={save.isPending}>
+        <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
           {save.isPending ? t("common.saving") : t("common.save")}
         </Button>
-        <Button type="button" variant="outline" className="min-h-11"
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
           onClick={() => downloadJson("incommon-personalization.json", prefs)}>
           <Download className="size-4" aria-hidden="true" /> {t("beta5.persExport")}
         </Button>
-        <Button type="button" variant="outline" className="min-h-11"
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
           onClick={() => fileRef.current?.click()}>
           <Upload className="size-4" aria-hidden="true" /> {t("beta5.persImport")}
         </Button>

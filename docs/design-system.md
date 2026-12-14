@@ -1,112 +1,107 @@
-# System designu incommon — v2 (2026-12-13)
+# System designu incommon — redesign 2026-12-14
 
-> Status: wdrożony w mega update z 2026-12-13. Ewolucja tożsamości, nie rebrand:
-> wordmark `incommon` z kropką zostaje, zmienia się paleta i typografia nagłówków.
+> Status: wdrożony na podstawie referencji wizualnej właściciela (jasny,
+> kompaktowy układ platformy społecznościowej: lewy sidebar, centralna
+> kolumna, prawy rail). Bez kopiowania brandingu X/Twittera; tożsamość
+> incommon (wordmark z kropką) zostaje. Poprzedni kierunek „ciepły papier /
+> zieleń / serif” (v2/v3) został zastąpiony w całości.
 
 ## Kierunek
 
-**Design Read:** spokojny mikroblog redakcyjny. Ciepły papier, atramentowa zieleń
-i jeden mocny akcent — głęboka zieleń „wspólnego gruntu” (in common). Bez gradientów,
-bez glassmorphism, bez dekoracyjnych animacji. Hierarchię robi typografia i rytm,
-nie kolor.
+Czyste białe i bardzo jasnoszare powierzchnie, cienkie obramowania, promienie
+8–16 px, skrajnie subtelne cienie, kompaktowa typografia sans, jeden niebieski
+akcent. Bez gradientów, bez glassmorphism, bez dekoracyjnych animacji.
+Hierarchię robią wagi fontu i rytm odstępów (siatka 4/8 px).
 
-- Nagłówki i wordmark: `--font-display` — systemowy serif
-  (`Iowan Old Style`, Palatino, Georgia). Zero pobierania fontów z sieci.
-- Tekst i UI: Inter Variable (`--font-sans`).
-- Composer pisze się serifem w rozmiarze 18 px — wpis ma wyglądać jak tekst,
-  nie jak pole formularza.
+- Font: Inter Variable / Inter / system sans (`--font-sans` i `--font-display`
+  to ten sam stos; serif usunięty z UI). Zero pobierania fontów z sieci.
+- Baza tekstu: 15 px / 1.4; nagłówki stron 20 px / 800; nazwa autora 15 px / 700;
+  liczniki 13 px; nawigacja 17 px.
+- Przyciski główne: pill (pełne zaokrąglenie), bold. Follow: czarny pill,
+  Following: outline pill. Inputy: pill lub radius 12, focus w akcencie.
+- Przejścia 150–250 ms, `prefers-reduced-motion` respektowane.
 
 ## Tokeny kolorów
 
 Zdefiniowane w `packages/ui/src/styles/globals.css` (`:root` i `.dark`),
-udostępnione Tailwindowi przez `@theme inline`.
+udostępnione Tailwindowi przez `@theme inline`. Komponenty używają wyłącznie
+klas tokenów (`bg-card`, `text-muted-foreground`, `border-border`,
+`bg-primary` itd.), nie hexów.
 
 | Rola | Jasny | Ciemny |
 | --- | --- | --- |
-| Tło strony (`background`) | Ciepły papier `#F7F3EC` | `#121613` |
-| Powierzchnia (`card`) | `#FFFDF8` | `#1B211D` |
-| Tekst (`foreground`) | Atrament `#1C2420` | `#EDF2EE` |
-| Tekst pomocniczy (`muted-foreground`) | `#59645D` | `#B7C2B9` |
-| Akcent (`primary`) | Głęboka zieleń `#175E4C` | `#7FC8A9` |
-| Tekst na akcencie (`primary-foreground`) | `#FFFFFF` | `#0E241D` |
-| Separator (`border`) | `#DDD5C6` | `#39423C` |
-| Obrys kontrolki (`control-border`) | `#7A7F76` | `#8A948C` |
+| Tło strony (`background`) | `#FFFFFF` | `#000000` |
+| Powierzchnia wtórna (`secondary`) | `#F7F8FA` | `#16181C` |
+| Sidebar (`sidebar`) | `#F1F3F5` | `#16181C` |
+| Karta (`card`) | `#FFFFFF` | `#16181C` |
+| Tekst (`foreground`) | `#0F1419` | `#E7E9EA` |
+| Tekst pomocniczy (`muted-foreground`) | `#5B6B7A` | `#8B98A5` |
+| Akcent (`primary`) | `#1D9BF0` | `#1D9BF0` |
+| Hover / wyciszenie (`muted`, `accent`) | `#EFF3F6` | `#1D1F23` / `#202327` |
+| Separator (`border`) | `#E5E7EB` | `#2F3336` |
+| Pierścień focus (`ring`) | `#1577B5` | `#1D9BF0` |
 | Błąd (`destructive`) | `#B42318` | `#F08A7A` |
-| Powierzchnia wyciszona (`muted`) | `#EFE9DC` | `#232B26` |
-| Aktywna nawigacja (`accent`) | `#E4EFE8` | `#22352C` |
 
-Awatary bez zdjęcia dostają deterministyczny kolor z hasha nazwy
-(`getAvatarToken`, tokeny `--avatar-1` … `--avatar-6`, tekst `--avatar-foreground`).
-Ta sama osoba ma zawsze ten sam kolor w obu motywach.
+Uwagi kontrastu: `muted-foreground` przyciemniono względem referencyjnego
+`#687684`, żeby mały tekst spełniał AA także na tle secondary/sidebar/hover
+(≥4.9:1). Biały tekst na akcencie `#1D9BF0` ma 3.0:1 — przyciski primary
+używają bold 15–17 px; to świadoma konsekwencja koloru referencji.
+Wariant wysokiego kontrastu (`data-contrast="high"`) wzmacnia tekst,
+obramowania i akcent pod AA.
 
-### Kontrast (policzony metodą względnej luminancji WCAG)
+Promienie: `--radius` 0.75rem, `--radius-control` 0.75rem,
+`--radius-panel` 1rem, `--radius-avatar` 50%. Karty postów 14 px, karty
+rail/modale 16 px, media 14 px.
 
-| Para | Jasny | Ciemny |
-| --- | ---: | ---: |
-| Tekst na tle strony | 14.36:1 | 16.12:1 |
-| Tekst na karcie | 15.62:1 | 14.46:1 |
-| Tekst pomocniczy na tle | 5.57:1 | 9.94:1 |
-| Tekst pomocniczy na karcie | 6.07:1 | 8.92:1 |
-| Akcent na tle strony | 6.92:1 | 9.34:1 |
-| Tekst na akcencie | 7.66:1 | 8.33:1 |
-| Błąd na tle strony | 5.94:1 | 7.50:1 |
-| Błąd na karcie | 6.47:1 | 6.73:1 |
-| Obrys kontrolki na karcie | 4.03:1 | 5.22:1 |
-| Inicjały awatara (biały na tokenach 1–6) | 6.78–7.66:1 | 6.78–7.66:1 |
+Personalizacja działa dalej: `data-accent` (historyczna nazwa `green` =
+niebieski default, etykieta „Niebieski”; `clay`/`ink` warianty), `data-density`,
+`data-contrast`, `data-text-size`, `data-reduce-motion`, własne kolory
+z personalizacji nadpisują tokeny inline.
 
-Test `apps/web/src/test/design-system.test.ts` pilnuje wartości tokenów
-i kontrastów tekstu, akcentu oraz błędu w obu motywach.
+## Układ
 
-## Kształty, rytm, gęstość
+Desktop (≥1280 px): siatka sidebar 272 px / kolumna centralna 640 px
+z obramowaniem bocznym / prawy rail 350 px, całość max 79 rem, wyśrodkowana,
+strona wypełnia viewport.
 
-- `--radius-control: 0.375rem` (przyciski, pola, nawigacja),
-  `--radius-panel: 0.625rem` (panele, karty feedu), `--radius-avatar: 50%`.
-  Mniejsze promienie niż w v1 — interfejs ma być redakcyjny, nie „aplikacyjny”.
-- Cienie tylko funkcyjne: dialog skrótów, podgląd na landingu. Karty są płaskie,
-  oddzielone obrysem.
-- Gęstość feedu: `data-density="comfortable|compact"` na `<html>`, klasa
-  `.post-card` zmienia padding pionowy posta (1rem / 0.625rem). Wybór w
-  Settings → Appearance, zapisywany w `localStorage` (`incommon:feed-density`).
-- Cele dotykowe min. 44 px (`min-h-11`), focus widoczny (`outline-ring`),
-  `prefers-reduced-motion` skraca przejścia i wyłącza reveal na landingu.
+- **Lewy sidebar**: tło `sidebar`, logo incommon, nawigacja ikony outline
+  26 px + etykiety 17 px, aktywny stan jasny zaokrąglony pill + extrabold,
+  badge powiadomień/wiadomości, duży przycisk Post pill 52 px w akcencie
+  (focus composera), na dole profil zalogowanego użytkownika.
+- **Kolumna centralna**: zakładki feedu na górze (For you / Following,
+  aktywna z podkreśleniem w akcencie, sticky, półprzezroczyste tło z blur),
+  composer jako karta, posty jako białe karty z borderem i odstępem.
+- **Prawy rail**: wyszukiwarka pill, karty „Who to follow” i trendy
+  (prawdziwe sugestie i hashtagi), białe, radius 16, border, wiersze z hover.
 
-## Układ aplikacji
+Tablet (768–1279 px): sidebar ikonowy 72 px (przycisk Post jako kółko),
+rail węższy lub ukryty zależnie od szerokości. Mobile (<768 px): dolna
+nawigacja z blur, treść na pełną szerokość, brak poziomego scrolla, cele
+dotykowe ≥44 px dla głównych akcji.
 
-- Nawigacja: Home, Search, Notifications (badge nieprzeczytanych, polling 60 s),
-  Bookmarks, Profile — z ikonami lucide. Aktywna pozycja: tło `accent`,
-  pogrubienie i 2 px kreska akcentu z lewej (nie tylko kolor).
-  Na telefonie dolny pasek z 5 pozycjami, od `md` wąska kolumna ikon,
-  od `lg` pełne etykiety.
-- Prawy rail (od `xl`): prawdziwe dane z API — trending hashtagi z 7 dni
-  (`post.trendingHashtags`) i sugestie ludzi (`user.suggestions`) z przyciskiem
-  Follow. Puste stany mówią wprost, że danych nie ma.
-- Feed: zakładki For you / Following, sort Latest / Top, przycisk Refresh,
-  infinite scroll (IntersectionObserver) z przyciskiem „Load more posts”
-  jako fallbackiem.
-- Post: rich text (linki, #hashtag → `/search?q=%23tag`, @wzmianka →
-  `/users/by-username/$username`), akcje Like / Reply / Save / Copy link,
-  dla własnych: Edit (inline), Pin, Delete. Znaczniki `Pinned` i `Edited`.
-  Like i bookmark aktualizują się optymistycznie, z cofnięciem przy błędzie.
-- Composer: szkic w `localStorage` (osobny dla posta i każdej odpowiedzi),
-  pierścień licznika znaków, Ctrl+Enter publikuje.
-- Profil: zakładki Posts / Replies / Likes (+ Bookmarks na własnym),
-  przypięty post nad zakładkami, listy Followers / Following z paginacją
-  offsetową i przyciskiem Follow.
-- Skróty klawiaturowe: `n` fokus composera na Home, `/` Search, `?` pomoc,
-  `Esc` zamyka pomoc. Nie działają podczas pisania w polach.
+## Komponenty
 
-## Trasy
+- **Post**: awatar 40 px, nazwa bold, `@handle · czas` w muted, treść
+  15 px/1.4, media radius 14 z borderem, akcje outline kompaktowe
+  (odpowiedź/cytat/udostępnij hover w akcencie, like czerwony, repost zielony),
+  liczniki 13 px tabular.
+- **Composer**: karta radius 16, awatar, placeholder muted, rząd ikon akcji
+  w akcencie, licznik z pierścieniem, przycisk Post pill (disabled jaśniejszy).
+- **Profil**: banner, awatar nachodzący na banner z ringiem karty, akcje
+  outline pill, zakładki z podkreśleniem w akcencie.
+- **Czat**: bąbelki radius 24 (własne w akcencie, cudze `muted`), composer
+  pill, lista rozmów z separatorami i hover.
+- **Formularze/auth**: wyśrodkowana karta radius 16, inputy radius 12/pill,
+  submit pill. **Admin/settings**: sekcje kartami, tabele kompaktowe
+  z nagłówkiem `muted` i hover wierszy. **Landing**: biały, sans extrabold,
+  CTA pill w akcencie, spójny z aplikacją.
+- Modale/dropdowny: radius 16, border, subtelny cień, backdrop `black/50`.
+  Skeletony radius 8, empty states z ikoną w kółku secondary.
 
-Publiczne: `/` (landing PL), `/login`, `/register`.
-Zalogowane: `/home`, `/search` (`?q=`, w tym `#hashtag`), `/notifications`,
-`/bookmarks`, `/profile`, `/settings`, `/posts/$postId`, `/users/$userId`,
-`/users/by-username/$username`.
+## Weryfikacja
 
-## Zasady
-
-1. Treść ważniejsza niż dekoracja; jeden główny punkt skupienia na ekranie.
-2. Zieleń oznacza akcję albo aktywny stan, nie ozdabia wszystkiego.
-3. Puste stany mówią prawdę — żadnych przykładowych wpisów udających aktywność
-   (wyjątek: oznaczony podgląd na landingu, działający tylko lokalnie).
-4. Landing po polsku, aplikacja po angielsku.
-5. Zmiany wizualne nie zmieniają przepływów auth.
+Test tokenów: `apps/web/src/test/design-system.test.ts` (paleta, promienie,
+kontrasty). Audyt hardcoded: `node scripts/check-i18n.mjs`. Zgodność
+pikselowa z referencją wymaga żywego renderu — do sprawdzenia ręcznie:
+home, profil, wiadomości, powiadomienia, explore, settings, admin, auth,
+landing w motywie jasnym i ciemnym oraz na 360/768/1280 px.

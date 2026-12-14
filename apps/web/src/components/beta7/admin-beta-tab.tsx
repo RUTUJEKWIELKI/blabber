@@ -9,9 +9,9 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 const primaryCls =
-  "inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const ghostCls =
-  "inline-flex min-h-11 items-center rounded-control border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-full border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** Admin Beta tab (Etap Beta 7): invites, waitlist, feedback triage. */
 export function AdminBetaTab() {
@@ -75,7 +75,7 @@ export function AdminBetaTab() {
   return (
     <div className="space-y-5">
       <section className={panelCls}>
-        <h2 className="font-display text-xl font-semibold tracking-tight">{t("beta7.adminTitle")}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t("beta7.adminTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground" role="status">
           {t(stats.data?.inviteOnly ? "beta7.adminInviteOnlyOn" : "beta7.adminInviteOnlyOff")}
         </p>
@@ -92,7 +92,7 @@ export function AdminBetaTab() {
       </section>
 
       <section className={panelCls}>
-        <h2 className="font-display text-xl font-semibold tracking-tight">
+        <h2 className="text-xl font-semibold tracking-tight">
           {t("beta7.adminCreateInvite")}
         </h2>
         <form
@@ -181,7 +181,7 @@ export function AdminBetaTab() {
       </section>
 
       <section className={panelCls}>
-        <h2 className="font-display text-xl font-semibold tracking-tight">{t("beta7.adminWaitlist")}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t("beta7.adminWaitlist")}</h2>
         {waitlist.data && waitlist.data.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">{t("beta7.adminWaitlistEmpty")}</p>
         ) : (
@@ -224,7 +224,7 @@ export function AdminBetaTab() {
       </section>
 
       <section className={panelCls}>
-        <h2 className="font-display text-xl font-semibold tracking-tight">{t("beta7.adminFeedback")}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t("beta7.adminFeedback")}</h2>
         {feedback.data && feedback.data.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">{t("beta7.adminFeedbackEmpty")}</p>
         ) : (

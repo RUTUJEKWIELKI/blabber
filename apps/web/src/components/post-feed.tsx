@@ -118,13 +118,13 @@ export function PostFeed({
     return (
       <div className={className}>
         <div className="px-4 py-8 text-center sm:px-5">
-          <p className="rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          <p className="rounded-[14px] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
             {t("feed.loadError")}
           </p>
           <Button
             type="button"
             variant="outline"
-            className="mt-4 min-h-11"
+            className="mt-4 min-h-11 rounded-full border-border bg-card px-5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
             onClick={() => void feedQuery.refetch()}
             disabled={feedQuery.isRefetching}
           >
@@ -154,17 +154,17 @@ export function PostFeed({
     <div className={className}>
       {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
         <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-center border-b border-border bg-accent px-4 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+          className="mb-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-accent px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {t("count.newPosts", { count: newQuery.data!.count })}
         </button>
       )}
       {quiet.prefs.quietDailyLimitMin !== null &&
         quietUsedMinutes >= quiet.prefs.quietDailyLimitMin && (
-          <p className="border-b border-border bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
+          <p className="mb-3 rounded-[14px] border border-border bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
             {t("unique.quietLimitReached")}
           </p>
         )}
-      <div className="divide-y divide-border">
+      <div className="space-y-3">
         {posts.map((post) => (
           // content-visibility lets the browser skip layout/paint for
           // off-screen cards in long infinite feeds (cheap virtualization
@@ -179,11 +179,11 @@ export function PostFeed({
       </div>
       <div ref={sentinelRef} aria-hidden="true" />
       {feedQuery.hasNextPage && (
-        <div className="border-t border-border px-4 py-4 text-center sm:px-5">
+        <div className="px-4 py-4 text-center sm:px-5">
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 rounded-full border-border bg-card px-5 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
             disabled={feedQuery.isFetchingNextPage}
             onClick={() => void feedQuery.fetchNextPage()}
           >

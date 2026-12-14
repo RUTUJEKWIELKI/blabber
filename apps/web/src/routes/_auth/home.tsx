@@ -56,19 +56,18 @@ function HomePage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="py-6 sm:py-8">
-        <h1 className="v3-title">{t("home.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <section className="py-4 sm:py-6">
+        <h1 className="text-xl font-bold tracking-tight">{t("home.title")}</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">
           {t("home.subtitle")}
         </p>
 
         <StoriesBar currentUser={user} />
         <NotesBar currentUser={user} />
 
-        <PostComposer currentUser={user} className="mt-6" />
 
         <div
-          className="mt-6 flex flex-wrap items-center gap-1 border-b border-border"
+          className="sticky top-0 z-20 mt-4 flex flex-wrap items-center gap-1 border-b border-border bg-background/80 backdrop-blur-md"
           role="tablist"
           aria-label={t("home.feedLabel")}
         >
@@ -81,18 +80,18 @@ function HomePage() {
               aria-selected={tab === id}
               aria-controls="feed-panel"
               onClick={() => setTab(id)}
-              className={`min-h-11 cursor-pointer rounded-t-control px-3 text-sm font-medium transition-colors sm:px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+              className={`min-h-11 min-w-[7rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                 tab === id
                   ? "border-b-2 border-primary text-foreground"
-                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
+                  : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               }`}
             >
               {t(label as MessageKey)}
             </button>
           ))}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 pb-1">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 py-1">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
-            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 max-w-36 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 max-w-36 cursor-pointer rounded-full border border-border bg-card px-3 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </select>
             {!quietNoRecs && (<>
@@ -103,7 +102,7 @@ function HomePage() {
               id="feed-sort"
               value={sort}
               onChange={(event) => setSort(event.target.value as "latest" | "top")}
-              className="min-h-11 max-w-36 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-11 max-w-36 cursor-pointer rounded-full border border-border bg-card px-3 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
@@ -113,7 +112,7 @@ function HomePage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-11 min-w-11 gap-1.5 text-muted-foreground"
+              className="min-h-11 min-w-11 gap-1.5 rounded-full font-semibold text-muted-foreground hover:bg-primary/10 hover:text-primary"
               aria-label={t("home.refresh")}
               disabled={refreshing}
               onClick={() => void refreshFeed()}
@@ -124,12 +123,14 @@ function HomePage() {
           </div>
         </div>
 
+        <PostComposer currentUser={user} className="mt-4" />
+
         <div
           id="feed-panel"
           role="tabpanel"
           aria-labelledby={`feed-tab-${tab}`}
           aria-label={t("design.feedSwipe")}
-          className="rounded-b-panel border border-t-0 border-border bg-card"
+          className="mt-4"
           onTouchStart={(event) => {
             const touch = event.touches[0];
             touchStart.current = touch
@@ -152,7 +153,7 @@ function HomePage() {
           }}
         >
           {quiet.active && (
-            <p className="border-b border-border bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
+            <p className="mb-3 rounded-[14px] border border-border bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
               {t("unique.quietActiveNote")}
             </p>
           )}
@@ -170,7 +171,7 @@ function HomePage() {
                   {t("home.followingQuietBody")}{" "}
                   <Link
                     to="/search"
-                    className="font-medium text-foreground underline-offset-4 hover:underline"
+                    className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {t("home.findPeopleToFollow")}
                   </Link>

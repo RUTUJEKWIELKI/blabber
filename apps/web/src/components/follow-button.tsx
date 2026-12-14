@@ -32,7 +32,11 @@ export function FollowButton({
       type="button"
       variant={isFollowing || requested ? "outline" : "default"}
       size="sm"
-      className="min-h-11 shrink-0"
+      className={
+        isFollowing || requested
+          ? "min-h-11 shrink-0 rounded-full border-border bg-transparent px-4 text-sm font-bold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
+          : "min-h-11 shrink-0 rounded-full border-transparent bg-foreground px-4 text-sm font-bold text-background hover:bg-foreground/90 hover:text-background"
+      }
       aria-pressed={isFollowing || requested}
       aria-label={requested ? t("follow.cancelRequestName", { name }) : isFollowing ? t("follow.unfollowName", { name }) : t("follow.followName", { name })}
       disabled={mutation.isPending}

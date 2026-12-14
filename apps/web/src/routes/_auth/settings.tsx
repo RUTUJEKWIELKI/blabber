@@ -192,16 +192,16 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="sticky top-0 z-20 -mx-1 bg-background/85 px-1 py-3 backdrop-blur flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("settingsPage.title")}</h1>
+            <h1 className="text-xl font-bold tracking-tight">{t("settingsPage.title")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("settingsPage.subtitle")}
             </p>
           </div>
           <Link
             to="/profile"
-            className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("settingsPage.backToProfile")}
           </Link>
@@ -209,7 +209,7 @@ function SettingsPage() {
 
         <form
           noValidate
-          className="mt-6 space-y-5 rounded-panel border border-border bg-card p-5 sm:p-6"
+          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -286,7 +286,7 @@ function SettingsPage() {
                     <select
                       id="settings-gender"
                       name="gender"
-                      className="min-h-11 w-full rounded-[var(--radius-control)] border border-control-border bg-background px-3 py-2 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="min-h-11 w-full rounded-xl border border-control-border bg-background px-3 py-2 text-base outline-none transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       aria-invalid={hasErrors}
                       value={String(field.state.value ?? "")}
                       onBlur={field.handleBlur}
@@ -313,7 +313,7 @@ function SettingsPage() {
 
           {updateProfile.isError && (
             <div
-              className="flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="flex gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
               role="alert"
             >
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -326,7 +326,7 @@ function SettingsPage() {
               {(isSubmitting) => (
                 <Button
                   type="submit"
-                  className="min-h-11 px-5"
+                  className="min-h-11 px-5 rounded-full font-semibold"
                   disabled={isSubmitting || updateProfile.isPending}
                 >
                   {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
@@ -336,7 +336,7 @@ function SettingsPage() {
             <Button
               render={<Link to="/profile" />}
               variant="ghost"
-              className="min-h-11"
+              className="min-h-11 rounded-full font-semibold"
               type="button"
             >
               {t("common.cancel")}
@@ -346,9 +346,9 @@ function SettingsPage() {
 
         <section
           aria-labelledby="appearance-title"
-          className="mt-6 rounded-panel border border-border bg-card p-5 sm:p-6"
+          className="mt-6 rounded-2xl border border-border bg-card shadow-sm p-5 sm:p-6"
         >
-          <h2 id="appearance-title" className="font-display text-xl font-semibold">
+          <h2 id="appearance-title" className="text-xl font-semibold">
             {t("settingsPage.appearance")}
           </h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -365,7 +365,7 @@ function SettingsPage() {
                 key={option.value}
                 type="button"
                 variant={density === option.value ? "default" : "outline"}
-                className="min-h-11"
+                className="min-h-11 rounded-full font-semibold"
                 aria-pressed={density === option.value}
                 onClick={() => {
                   setDensity(option.value);

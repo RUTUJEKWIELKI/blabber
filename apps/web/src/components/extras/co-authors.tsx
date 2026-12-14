@@ -124,7 +124,7 @@ export function CoAuthorRespondSection() {
   );
   return (
     <section className={`${panelCls} mt-8`} aria-label={t("extras.coAuthorRespondTitle")}>
-      <h2 className="font-display text-lg font-semibold">{t("extras.coAuthorRespondTitle")}</h2>
+      <h2 className="text-lg font-semibold">{t("extras.coAuthorRespondTitle")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.coAuthorRespondBody")}</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className={`${labelCls} min-w-48 flex-1`}>
@@ -134,7 +134,7 @@ export function CoAuthorRespondSection() {
         <Button
           type="button"
           size="sm"
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           disabled={!postId.trim() || respond.isPending}
           onClick={() => respond.mutate({ postId: postId.trim(), accept: true })}
         >
@@ -144,7 +144,7 @@ export function CoAuthorRespondSection() {
           type="button"
           size="sm"
           variant="outline"
-          className="min-h-11"
+          className="min-h-11 rounded-full font-semibold"
           disabled={!postId.trim() || respond.isPending}
           onClick={() => respond.mutate({ postId: postId.trim(), accept: false })}
         >

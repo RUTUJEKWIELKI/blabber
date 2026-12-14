@@ -90,11 +90,11 @@ export function BadgesTab() {
           </label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="submit" size="sm" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {t("common.save")}
           </Button>
           {editingId && (
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={resetForm}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={resetForm}>
               {t("common.cancel")}
             </Button>
           )}
@@ -158,7 +158,7 @@ export function BadgesTab() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="min-h-11"
+                        className="min-h-11 rounded-full font-semibold"
                         onClick={() => {
                           setEditingId(badge.id);
                           setSlug(badge.slug);
@@ -271,11 +271,11 @@ export function AnnouncementsTab() {
           </label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="submit" size="sm" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {t("common.save")}
           </Button>
           {editingId && (
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={resetForm}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={resetForm}>
               {t("common.cancel")}
             </Button>
           )}
@@ -315,7 +315,7 @@ export function AnnouncementsTab() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="min-h-11"
+                      className="min-h-11 rounded-full font-semibold"
                       onClick={() => {
                         setEditingId(item.id);
                         setTitle(item.title);
@@ -392,11 +392,11 @@ export function QuestionsTab() {
           </label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="submit" size="sm" className="min-h-11" disabled={save.isPending}>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
             {t("common.save")}
           </Button>
           {editingId && (
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={resetForm}>
+            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={resetForm}>
               {t("common.cancel")}
             </Button>
           )}
@@ -431,7 +431,7 @@ export function QuestionsTab() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="min-h-11"
+                      className="min-h-11 rounded-full font-semibold"
                       onClick={() => {
                         setEditingId(item.id);
                         setText(item.text);
@@ -531,7 +531,7 @@ export function FlagsTab() {
           </label>
         </div>
         <div className="mt-3">
-          <Button type="submit" size="sm" className="min-h-11" disabled={setFlag.isPending}>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={setFlag.isPending}>
             {t("common.save")}
           </Button>
         </div>

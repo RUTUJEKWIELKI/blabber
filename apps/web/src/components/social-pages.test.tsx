@@ -138,7 +138,7 @@ describe("protected social pages", () => {
     renderAt("/profile");
 
     expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
-    expect(screen.getByText("Alex")).toBeInTheDocument();
+    expect(screen.getAllByText("Alex").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Initials for Alex" })).toHaveTextContent("A");
     expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
       "href",
