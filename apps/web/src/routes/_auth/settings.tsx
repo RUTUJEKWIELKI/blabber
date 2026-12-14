@@ -13,6 +13,9 @@ import z from "zod";
 import { AccountSecuritySection } from "@/components/account/account-section";
 import { PasskeySection } from "@/components/account/passkey-section";
 import { TrashSection } from "@/components/account/trash-section";
+import { useFullscreen } from "@/components/fullscreen-overlay";
+import { RichText } from "@/components/rich-text";
+import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
@@ -87,6 +90,59 @@ const settingsSchema = z.object({
 });
 
 type FormValues = z.infer<typeof settingsSchema>;
+
+/** Bio editor with the shared formatting toolbar and a live preview. */
+function BioEditor({
+  value,
+  onChange,
+  onBlur,
+  disabled,
+  hasErrors,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  disabled: boolean;
+  hasErrors: boolean;
+}) {
+  const { t } = useI18n();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editor = useRichTextEditor({ value, onChange, textareaRef });
+  const fullscreen = useFullscreen<HTMLDivElement>();
+  return (
+    <div
+      ref={fullscreen.ref}
+      className={`${fullscreen.className} ${fullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : ""}`}
+    >
+      <RichTextToolbar
+        editor={editor}
+        disabled={disabled}
+        className="-ml-2"
+        fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+      />
+      <Textarea
+        id="settings-bio"
+        name="bio"
+        ref={textareaRef}
+        className="min-h-24 px-3 py-2 text-base placeholder:italic placeholder:opacity-60"
+        placeholder={t("auth.bioPlaceholder")}
+        maxLength={160}
+        disabled={disabled}
+        aria-invalid={hasErrors}
+        aria-describedby={hasErrors ? "settings-bio-error" : undefined}
+        value={value}
+        onBlur={onBlur}
+        onChange={(event) => editor.onValueChange(event.target.value)}
+        onKeyDown={(event) => editor.handleKeyDown(event)}
+      />
+      {value.trim() && (
+        <div className="mt-2 rounded-[12px] bg-muted/50 px-3 py-2 text-[15px] leading-[1.45]" aria-label={t("social.preview")}>
+          <RichText content={value} mode="inline" />
+        </div>
+      )}
+    </div>
+  );
+}
 
 function SettingsPage() {
   const { t, tMessage, tError, formatNumber } = useI18n();
@@ -231,7 +287,7 @@ function SettingsPage() {
 
         <form
           noValidate
-          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6"
+          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -265,18 +321,12 @@ function SettingsPage() {
               return (
                 <div className="space-y-2">
                   <Label htmlFor="settings-bio">{t("common.bio")}</Label>
-                  <Textarea
-                    id="settings-bio"
-                    name="bio"
-                    className="min-h-24 px-3 py-2 text-base placeholder:italic placeholder:opacity-60"
-                    placeholder={t("auth.bioPlaceholder")}
-                    maxLength={160}
-                    disabled={!profileLoaded}
-                    aria-invalid={hasErrors}
-                    aria-describedby={hasErrors ? "settings-bio-error" : undefined}
+                  <BioEditor
                     value={String(field.state.value ?? "")}
+                    onChange={(value) => field.handleChange(value)}
                     onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
+                    disabled={!profileLoaded}
+                    hasErrors={hasErrors}
                   />
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm text-muted-foreground">{t("auth.bioHint")}</p>
@@ -392,7 +442,7 @@ function SettingsPage() {
 
         <section
           aria-labelledby="appearance-title"
-          className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6"
+          className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
         >
           <h2 id="appearance-title" className="text-xl font-semibold">
             {t("settingsPage.appearance")}

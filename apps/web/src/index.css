@@ -78,7 +78,7 @@
     --color-text-secondary: var(--text-secondary);
     --color-icon-primary: var(--text-primary);
     --color-icon-secondary: var(--text-secondary);
-    --color-icon-accent: var(--primary);
+    --color-icon-accent: var(--primary-text);
     --color-border: var(--border);
     --color-border-emphasized: var(--border);
     --color-border-control: var(--control-border);
@@ -128,6 +128,16 @@
     overflow-wrap: break-word;
   }
 
+  /* Sticky page headers/tab bars must not cover anchor targets or
+     keyboard-focused elements scrolled into view. */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
+  [data-post-card] {
+    scroll-margin-block: 5rem;
+  }
+
   :where(h1, h2, h3) {
     hyphens: auto;
   }
@@ -158,24 +168,52 @@
    * with ink text (all >= 8:1 on the dark card). !important is required
    * to win over the inline custom property.
    */
+  /* Light theme: the inline --primary is a dark hex that already
+     passes AA as text; --primary-text/--ring must follow it instead
+     of staying the global blue. */
+  [data-conversation-color="clay"] {
+    --primary-text: #9a3b1e;
+    --ring: #9a3b1e;
+  }
+  [data-conversation-color="ink"] {
+    --primary-text: #26221c;
+    --ring: #26221c;
+  }
+  [data-conversation-color="plum"] {
+    --primary-text: #6b2d5b;
+    --ring: #6b2d5b;
+  }
+  [data-conversation-color="ochre"] {
+    --primary-text: #8a5f0b;
+    --ring: #8a5f0b;
+  }
+
   .dark [data-conversation-color="clay"] {
     --primary: #e8a07d !important;
     --primary-foreground: #2a1408 !important;
+    --primary-text: #e8a07d !important;
+    --ring: #e8a07d !important;
   }
 
   .dark [data-conversation-color="ink"] {
     --primary: #e7e9ea !important;
     --primary-foreground: #101828 !important;
+    --primary-text: #e7e9ea !important;
+    --ring: #e7e9ea !important;
   }
 
   .dark [data-conversation-color="plum"] {
     --primary: #d8a7c8 !important;
     --primary-foreground: #2a1224 !important;
+    --primary-text: #d8a7c8 !important;
+    --ring: #d8a7c8 !important;
   }
 
   .dark [data-conversation-color="ochre"] {
     --primary: #e3b34d !important;
     --primary-foreground: #2a1e05 !important;
+    --primary-text: #e3b34d !important;
+    --ring: #e3b34d !important;
   }
 
   /*

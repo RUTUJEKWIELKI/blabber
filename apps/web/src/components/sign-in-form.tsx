@@ -145,7 +145,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
     <div className="w-full">
       <div className="mb-7">
         <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em]">
-          {t("auth.welcomeBack")}<span aria-hidden="true" className="text-primary">.</span>
+          {t("auth.welcomeBack")}<span aria-hidden="true" className="text-primary-text">.</span>
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {t("auth.signInBody")}
@@ -275,7 +275,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
           <Link
             to="/register"
             search={{ returnTo }}
-            className="inline-flex min-h-11 items-center rounded-xl px-1 font-semibold text-primary underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-xl px-1 font-semibold text-primary-text underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("auth.signUpLink")}
           </Link>

@@ -11,6 +11,7 @@ import { localMinute, minuteToTime, timeToMinute } from "@/lib/beta5";
 import { formatDate, formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
+import { RichText } from "@/components/rich-text";
 
 type Item = {
   id: string; type: string;
@@ -85,7 +86,7 @@ export function NotificationCenter() {
               {extra ? ` · ${extra}` : ""}
             </span>
           </p>
-          {item.post && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{item.post.content}</p>}
+          {item.post && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground"><RichText content={item.post.content} mode="snippet" /></p>}
           <div className="mt-1 flex flex-wrap gap-1">
             {item.post && (
               <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
@@ -145,12 +146,12 @@ export function NotificationCenter() {
   return (
     <section aria-label={t("beta5.notifCenter")} className={`mt-6 ${panelCls}`}>
       <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-        <BellRing className="size-5 text-primary" aria-hidden="true" />
+        <BellRing className="size-5 text-primary-text" aria-hidden="true" />
         {t("beta5.notifCenter")}
       </h2>
       {data.quietActive && (
         <p className="mt-2 flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm" role="status">
-          <Moon className="size-4 text-primary" aria-hidden="true" /> {t("beta5.notifQuietActive")}
+          <Moon className="size-4 text-primary-text" aria-hidden="true" /> {t("beta5.notifQuietActive")}
         </p>
       )}
       {data.digest && !data.digest.readAt && (
@@ -187,7 +188,7 @@ export function NotificationCenter() {
         ] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
+            className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
             {label}
           </button>
         ))}

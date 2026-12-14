@@ -4,6 +4,9 @@ import { Bell, BellOff, Copy, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useFullscreen } from "@/components/fullscreen-overlay";
+import { RichText } from "@/components/rich-text";
+import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { useI18n } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
 import { trpcClient } from "@/utils/trpc";
@@ -46,7 +49,7 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
   });
   const items = (results.data?.items ?? []) as GifItem[];
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
+    <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -307,6 +310,9 @@ export function ChannelComments({
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
+  const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const commentEditor = useRichTextEditor({ value: draft, onChange: setDraft, textareaRef: commentTextareaRef });
+  const commentFullscreen = useFullscreen<HTMLDivElement>();
   const commentsQuery = useQuery(etap1.channelComments.queryOptions({ messageId }));
   const comments = (commentsQuery.data?.items ?? []) as ChannelComment[];
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [["etap1"]] });
@@ -326,7 +332,7 @@ export function ChannelComments({
     }),
   );
   return (
-    <div className="mt-2 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
+    <div className="mt-2 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
       <p className="text-sm font-semibold">{t("etap1.comments")}</p>
       {commentsQuery.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
@@ -347,7 +353,7 @@ export function ChannelComments({
             <li key={comment.id} className="text-sm">
               <span className="font-semibold">{comment.author.name}</span>{" "}
               <span className={comment.deleted ? "text-muted-foreground italic" : ""}>
-                {comment.deleted ? t("chat.deletedMessage") : comment.content}
+                {comment.deleted ? t("chat.deletedMessage") : <RichText content={comment.content ?? ""} mode="inline" />}
               </span>
               {(comment.mine || canModerate) && !comment.deleted && (
                 <button
@@ -365,19 +371,32 @@ export function ChannelComments({
         </ul>
       )}
       {canComment ? (
-        <div className="mt-3 flex gap-2">
-          <input
+        <div
+          ref={commentFullscreen.ref}
+          className={`mt-3 ${commentFullscreen.className} ${commentFullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : ""}`}
+        >
+          <RichTextToolbar
+            editor={commentEditor}
+            className="-ml-2"
+            fullscreen={{ isFullscreen: commentFullscreen.isFullscreen, onToggle: () => void commentFullscreen.toggle() }}
+          />
+          <div className="mt-1 flex gap-2">
+          <textarea
+            ref={commentTextareaRef}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            rows={1}
+            onChange={(event) => commentEditor.onValueChange(event.target.value)}
             maxLength={2000}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && draft.trim() && !add.isPending) {
+              if (commentEditor.handleKeyDown(event)) return;
+              if (event.key === "Enter" && !event.shiftKey && draft.trim() && !add.isPending) {
+                event.preventDefault();
                 add.mutate({ messageId, content: draft.trim() });
               }
             }}
             placeholder={t("etap1.commentPlaceholder")}
             aria-label={t("etap1.commentPlaceholder")}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            className="min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-border bg-card px-3 py-2.5 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           <Button
             type="button"
@@ -387,6 +406,7 @@ export function ChannelComments({
           >
             {t("etap1.addComment")}
           </Button>
+          </div>
         </div>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">{t("etap1.subscribeToComment")}</p>
@@ -566,7 +586,7 @@ export function StickerPackShareBanner({ token }: { token: string }) {
   if (packQuery.isPending || packQuery.isError || !packQuery.data) return null;
   const pack = packQuery.data as StickerPack;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold">{pack.name}</p>
         <p className="text-sm text-muted-foreground">{t("etap1.stickerPacks")}</p>

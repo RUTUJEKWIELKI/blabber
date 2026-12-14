@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FollowButton } from "@/components/follow-button";
 import { PostCard } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
+import { RichText } from "@/components/rich-text";
 import { PeopleSkeleton } from "@/components/skeletons";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
@@ -77,7 +78,7 @@ export function ProfileTabs({
         </div>
       )}
 
-      <div className="sticky top-0 z-20 flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-[0_2px_6px_rgba(16,24,40,0.035)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("profile.contentLabel")}>
+      <div className="sticky top-0 z-20 flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("profile.contentLabel")}>
         {tabs.map(({ id, label }) => (
           <button
             key={id}
@@ -108,7 +109,7 @@ export function ProfileTabs({
               }}
               className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm font-medium whitespace-nowrap capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                 effectivePeopleList === list
-                  ? "border-primary/40 bg-accent text-primary"
+                  ? "border-primary/40 bg-accent text-primary-text"
                   : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
@@ -119,7 +120,7 @@ export function ProfileTabs({
       </div>
 
       {effectivePeopleList && (
-        <section aria-label={effectivePeopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+        <section aria-label={effectivePeopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card)">
           <h3 className="px-4 pt-4 pb-1 text-[15px] font-semibold capitalize sm:px-5">
             {effectivePeopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
           </h3>
@@ -154,7 +155,7 @@ export function ProfileTabs({
                           <span className="block truncate text-sm text-muted-foreground">@{person.username}</span>
                         )}
                         {person.bio && (
-                          <span className="mt-0.5 block truncate text-sm text-muted-foreground">{person.bio}</span>
+                          <span className="mt-0.5 block truncate text-sm text-muted-foreground"><RichText content={person.bio} mode="snippet" /></span>
                         )}
                       </span>
                     </Link>
@@ -169,7 +170,7 @@ export function ProfileTabs({
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 rounded-full border-border bg-card px-5 font-medium text-primary hover:bg-primary/10 hover:text-primary"
+                    className="min-h-11 rounded-full border-border bg-card px-5 font-medium text-primary-text hover:bg-primary/10 hover:text-primary-text"
                     onClick={() => setPeopleOffset(peopleQuery.data.nextOffset ?? 0)}
                   >
                     {t("profile.showMorePeople")}
@@ -178,7 +179,7 @@ export function ProfileTabs({
               )}
               {peopleOffset > 0 && (
                 <div className="px-4 py-3 text-center">
-                  <Button type="button" variant="ghost" className="min-h-11 rounded-full px-4 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPeopleOffset(0)}>
+                  <Button type="button" variant="ghost" className="min-h-11 rounded-full px-4 font-medium text-primary-text hover:bg-primary/10 hover:text-primary-text" onClick={() => setPeopleOffset(0)}>
                     {t("profile.backToStart")}
                   </Button>
                 </div>

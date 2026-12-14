@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { FollowButton } from "@/components/follow-button";
+import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
@@ -13,7 +14,7 @@ import { trpc } from "@/utils/trpc";
 export const inputCls =
   "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 export const labelCls = "block text-sm font-medium";
-export const panelCls = "rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5";
+export const panelCls = "rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:p-5";
 export const chipCls =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -39,7 +40,7 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle: strin
 
 export function EmptyBox({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-8 text-center text-sm text-muted-foreground">
+    <p className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center text-sm text-muted-foreground">
       {children}
     </p>
   );
@@ -78,7 +79,7 @@ export function SharedLine({ shared }: { shared?: string[] }) {
   const interestName = useInterestName();
   if (!shared?.length) return null;
   return (
-    <span className="block text-xs font-medium text-primary">
+    <span className="block text-xs font-medium text-primary-text">
       {t("extras.cgShared", { list: shared.map(interestName).join(", ") })}
     </span>
   );
@@ -133,7 +134,7 @@ export function PersonRow({
           {user.username && (
             <span className="block truncate text-sm text-muted-foreground">@{user.username}</span>
           )}
-          {user.bio && <span className="block truncate text-sm text-muted-foreground">{user.bio}</span>}
+          {user.bio && <span className="block truncate text-sm text-muted-foreground"><RichText content={user.bio} mode="snippet" /></span>}
           <SharedLine shared={shared} />
           <span className="block text-xs text-muted-foreground">
             {t("count.followers", { count: user.followerCount ?? 0 })}

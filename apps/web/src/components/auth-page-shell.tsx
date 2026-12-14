@@ -28,9 +28,9 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
         <div className="w-full max-w-md">
           <p className="mb-6 text-center text-xl font-semibold leading-7 tracking-[-0.01em]">
             {t("auth.shellTitle")}
-            <span className="text-primary">.</span>
+            <span className="text-primary-text">.</span>
           </p>
-          <div className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-6 duration-200 motion-reduce:animate-none sm:p-8">
+          <div className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-6 duration-200 motion-reduce:animate-none sm:p-8">
             {children}
           </div>
           <ul className="mt-6 grid gap-2">

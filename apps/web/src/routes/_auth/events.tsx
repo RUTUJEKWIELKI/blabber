@@ -128,7 +128,7 @@ function EventsPage() {
               type="button"
               aria-pressed={scope === item.id}
               onClick={() => setScope(item.id)}
-              className={`${chipCls} ${scope === item.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+              className={`${chipCls} ${scope === item.id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
             >
               {t(item.label)}
             </button>

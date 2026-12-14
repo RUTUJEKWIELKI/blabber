@@ -110,7 +110,7 @@ function ProfilePage() {
               }
             />
           ) : (
-            <div className="rounded-[16px] border border-border bg-card px-4 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:px-5" role="status" aria-label={t("design.loadingProfile")}>
+            <div className="rounded-[16px] border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) sm:px-5" role="status" aria-label={t("design.loadingProfile")}>
               <ProfileSkeleton />
             </div>
           )}

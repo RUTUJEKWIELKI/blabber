@@ -65,7 +65,7 @@ function StatusPill({ status }: { status: ServiceStatus }) {
         : t("monitoring.statusNotConfigured");
   const cls =
     status === "ok"
-      ? "border-primary/40 bg-primary/10 text-primary"
+      ? "border-primary/40 bg-primary/10 text-primary-text"
       : status === "degraded"
         ? "border-destructive/40 bg-destructive/5 text-destructive"
         : "border-border bg-muted text-muted-foreground";
@@ -599,7 +599,7 @@ export function AdminMonitoringTab() {
                     <span
                       className={
                         entry.set
-                          ? "text-xs font-semibold text-primary"
+                          ? "text-xs font-semibold text-primary-text"
                           : "text-xs text-muted-foreground"
                       }
                     >

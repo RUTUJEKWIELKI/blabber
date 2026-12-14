@@ -8,6 +8,8 @@
  * email, date of birth, gender or phone number. See docs/embeds.md.
  */
 
+import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
+
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
 import { checkServices, overallStatus } from "./health-services";
 import {
@@ -537,11 +539,11 @@ ${items}
 
 function rssItems(posts: FeedPost[], web: string, server: string, language: SupportedLanguage): RssItem[] {
   return posts.map((post) => ({
-    title: truncate(post.content, 100) || translateServer(language, "postBy", { name: post.author.name }),
+    title: plainTextSnippet(post.content, 100) || translateServer(language, "postBy", { name: post.author.name }),
     link: `${web}/posts/${encodeURIComponent(post.id)}`,
     guid: `${server}/s/posts/${encodeURIComponent(post.id)}`,
     pubDate: post.createdAt,
-    description: post.content,
+    description: richTextToPlainText(post.content),
     author: post.author.username ? `${post.author.name} (@${post.author.username})` : post.author.name,
   }));
 }
@@ -647,7 +649,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const body = renderRss({
       title: `${user.name} (@${user.username}) · ${SITE_NAME}`,
       link: `${web}/users/${encodeURIComponent(user.id)}`,
-      description: user.bio ? truncate(user.bio, 300) : translateServer(language, "postsBy", { name: user.name }),
+      description: user.bio ? plainTextSnippet(user.bio, 300) : translateServer(language, "postsBy", { name: user.name }),
       selfUrl: `${server}/rss/users/${encodeURIComponent(user.username)}.xml`,
       items: rssItems(posts, web, server, language),
       language,
@@ -671,7 +673,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
       }),
       at,
     );
-    const posts = candidates.filter((post) => parseHashtags(post.content).includes(tag)).slice(0, 50);
+    const posts = candidates.filter((post) => parseHashtags(richTextToPlainText(post.content)).includes(tag)).slice(0, 50);
     const body = renderRss({
       title: `#${tag} · ${SITE_NAME}`,
       link: `${web}/tags/${encodeURIComponent(tag)}`,
@@ -706,7 +708,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
       {
         version: "https://jsonfeed.org/version/1.1",
         title: `${user.name} (@${user.username}) · ${SITE_NAME}`,
-        description: user.bio ? truncate(user.bio, 300) : undefined,
+        description: user.bio ? plainTextSnippet(user.bio, 300) : undefined,
         home_page_url: `${web}/users/${encodeURIComponent(user.id)}`,
         feed_url: `${server}/feed/users/${encodeURIComponent(user.username)}.json`,
         language,
@@ -720,11 +722,11 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         items: posts.map((post) => ({
           id: `${server}/s/posts/${encodeURIComponent(post.id)}`,
           url: `${web}/posts/${encodeURIComponent(post.id)}`,
-          content_text: post.content,
+          content_text: richTextToPlainText(post.content),
           date_published: post.createdAt.toISOString(),
           ...(post.updatedAt ? { date_modified: post.updatedAt.toISOString() } : {}),
           authors: [{ name: post.author.name, url: profileShare }],
-          tags: parseHashtags(post.content),
+          tags: parseHashtags(richTextToPlainText(post.content)),
         })),
       },
       PUBLIC_CACHE,

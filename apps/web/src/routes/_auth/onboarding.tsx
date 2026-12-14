@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
+import { RichText } from "@/components/rich-text";
 import { EmptyState } from "@/components/empty-state";
 import { chipCls, inputCls, labelCls, useInterestName } from "@/components/extras/shared";
 import { FollowButton } from "@/components/follow-button";
@@ -133,7 +134,7 @@ function OnboardingPage() {
   ];
 
   const choiceCls = (active: boolean) =>
-    `${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
+    `${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-12">
@@ -176,7 +177,7 @@ function OnboardingPage() {
         </div>
       </div>
 
-      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-7" key={step}>
+      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-7" key={step}>
         <h2 id="onboarding-step-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
           {stepTitles[step]}
         </h2>
@@ -265,7 +266,7 @@ function OnboardingPage() {
                       )}
                       {person.bio && (
                         <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">
-                          {person.bio}
+                          <RichText content={person.bio} mode="snippet" />
                         </span>
                       )}
                     </span>

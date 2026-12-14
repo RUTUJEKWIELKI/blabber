@@ -33,8 +33,8 @@ export function HowItWorks() {
         </h2>
         <ol className="mt-8 grid gap-4 md:grid-cols-3">
           {STEPS.map((step) => (
-            <li key={step.number} className={`rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 ${step.className}`}>
-              <p className="text-[17px] leading-6 font-semibold text-primary">{step.number}</p>
+            <li key={step.number} className={`rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 ${step.className}`}>
+              <p className="text-[17px] leading-6 font-semibold text-primary-text">{step.number}</p>
               <h3 className="mt-2.5 text-[17px] font-semibold">{t(step.title as MessageKey)}</h3>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{t(step.description as MessageKey)}</p>
             </li>

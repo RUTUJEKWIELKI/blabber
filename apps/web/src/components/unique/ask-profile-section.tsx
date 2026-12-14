@@ -41,9 +41,9 @@ export function AskProfileSection({
   );
 
   return (
-    <section aria-label={t("unique.askProfileTitle")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+    <section aria-label={t("unique.askProfileTitle")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) p-4 sm:p-5">
       <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-        <MessageCircleQuestion className="size-[18px] text-primary" aria-hidden="true" />
+        <MessageCircleQuestion className="size-[18px] text-primary-text" aria-hidden="true" />
         {t("unique.askProfileTitle")}
       </h2>
 
@@ -107,7 +107,7 @@ export function AskProfileSection({
 
       {isSelf && !previewAsOther && (
         <p className="mt-3 text-sm">
-          <Link to="/ask" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/ask" className="font-medium text-primary-text underline-offset-4 hover:underline">
             {t("unique.askInbox")}
           </Link>
         </p>

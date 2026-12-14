@@ -24,9 +24,11 @@ export function formatRelativeTime(
 
   const formatter = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
 
-  if (absolute < hour) return formatter.format(Math.round(diff / minute), "minute");
-  if (absolute < day) return formatter.format(Math.round(diff / hour), "hour");
-  if (absolute < 7 * day) return formatter.format(Math.round(diff / day), "day");
+  // Truncate toward zero: rounding showed "60 minutes ago" at 59.6m
+  // and "24 hours ago" at 23.6h, and aged posts early (1.9m -> 2m).
+  if (absolute < hour) return formatter.format(Math.trunc(diff / minute), "minute");
+  if (absolute < day) return formatter.format(Math.trunc(diff / hour), "hour");
+  if (absolute < 7 * day) return formatter.format(Math.trunc(diff / day), "day");
 
   return new Date(timestamp).toLocaleDateString(language, {
     day: "numeric",

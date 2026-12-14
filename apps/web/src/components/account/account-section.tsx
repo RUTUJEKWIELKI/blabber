@@ -188,7 +188,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
   ];
 
   return (
-    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
+    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
       <h2 className="text-xl font-semibold">{t("account.title")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("account.body")}</p>
       <div className="mt-4">
@@ -209,7 +209,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           </div>
         )}
 
-        <Block title={t("account.emailTitle")} icon={<MailCheck className="size-4 text-primary" aria-hidden="true" />}>
+        <Block title={t("account.emailTitle")} icon={<MailCheck className="size-4 text-primary-text" aria-hidden="true" />}>
           <p className="text-sm">
             <span className="font-medium">{data?.email ?? user?.email}</span>{" "}
             <span className="text-muted-foreground">
@@ -245,7 +245,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("account.twoFactorTitle")} body={t("account.twoFactorBody")} icon={<KeyRound className="size-4 text-primary" aria-hidden="true" />}>
+        <Block title={t("account.twoFactorTitle")} body={t("account.twoFactorBody")} icon={<KeyRound className="size-4 text-primary-text" aria-hidden="true" />}>
           <p className="text-sm text-muted-foreground">
             {data?.twoFactorEnabled ? t("common.on") : t("common.off")}
           </p>
@@ -331,9 +331,15 @@ export function AccountSecuritySection({ user }: { user: any }) {
                 size="sm"
                 variant="outline"
                 className="mt-3 min-h-11 rounded-full font-semibold"
-                onClick={() =>
-                  void navigator.clipboard.writeText(backupCodes.join("\n")).then(() => toast.success(t("account.copied")))
-                }
+                onClick={() => {
+                  // Clipboard can reject (permission, insecure
+                  // context); backup codes are shown only once, so
+                  // a silent failure here loses them.
+                  void navigator.clipboard
+                    .writeText(backupCodes.join("\n"))
+                    .then(() => toast.success(t("account.copied")))
+                    .catch(() => toast.error(t("account.copyFailed")));
+                }}
               >
                 {t("account.copyBackupCodes")}
               </Button>
@@ -366,7 +372,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             a stale "not available on this server" block used to sit
             here next to a working Add form. */}
 
-        <Block title={t("account.sessionsTitle")} body={t("account.sessionsBody")} icon={<MonitorSmartphone className="size-4 text-primary" aria-hidden="true" />}>
+        <Block title={t("account.sessionsTitle")} body={t("account.sessionsBody")} icon={<MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" />}>
           <ul className="divide-y divide-border">
             {((sessions.data ?? []) as any[]).map((session: any) => (
               <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
@@ -410,7 +416,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("account.multiTitle")} body={t("account.multiBody")} icon={<Users className="size-4 text-primary" aria-hidden="true" />}>
+        <Block title={t("account.multiTitle")} body={t("account.multiBody")} icon={<Users className="size-4 text-primary-text" aria-hidden="true" />}>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

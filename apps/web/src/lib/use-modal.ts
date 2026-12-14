@@ -1,3 +1,4 @@
+import { registerOverlay } from "@blabber/ui/components/overlay";
 import { useEffect, useRef } from "react";
 
 const FOCUSABLE =
@@ -37,12 +38,19 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
       (focusables()[0] ?? node)?.focus?.();
     }
 
+    // Escape goes through the shared overlay stack so it closes only
+    // the topmost surface (a menu/popover above this dialog first,
+    // this dialog before a popover below it). Backdrop clicks are
+    // handled by each dialog's own markup, hence closeOnOutside off.
+    const { unregister } = registerOverlay({
+      element: () => ref.current,
+      anchor: () => null,
+      onClose: () => onCloseRef.current(),
+      closeOnEscape: true,
+      closeOnOutside: false,
+    });
+
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
       if (event.key !== "Tab" || !node) return;
       const items = focusables();
       if (!items.length) return;
@@ -59,6 +67,7 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
     }
     document.addEventListener("keydown", onKey);
     return () => {
+      unregister();
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
       if (previous && document.contains(previous)) previous.focus?.();

@@ -23,7 +23,7 @@ import { trpc } from "@/utils/trpc";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
+    <section aria-label={title} className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
       <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
       {description && <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>}
       <div className="mt-4">{children}</div>
@@ -404,7 +404,7 @@ export function Profile3Settings({ user }: { user: any }) {
         <h4 className="text-sm font-semibold">{t("social.domainTitle")}</h4>
         <p className="text-sm leading-6 text-muted-foreground">{t("social.domainBody")}</p>
         {meta.data?.domainVerified && meta.data.domain ? (
-          <p className="text-sm font-medium text-primary">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
+          <p className="text-sm font-medium text-primary-text">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
         ) : null}
         <div className="flex flex-wrap items-end gap-2">
           <label className={`${labelCls} min-w-[min(14rem,100%)] flex-1`}>
@@ -469,7 +469,7 @@ export function SafetySection() {
       {state.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingSafety")}</p> : state.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadSafety")}</p> : (
         <div className="space-y-6">
           <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary" aria-hidden="true" /> {t("settings.followRequests")}</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.followRequests")}</h3>
             {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noPendingRequests")}</p> : (
               <ul className="mt-2 divide-y divide-border">{state.data.followRequests.map((person: any) => (
                 <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 text-sm break-words"><span className="font-semibold">{person.name}</span>{person.username && <span className="break-all text-muted-foreground"> @{person.username}</span>}</span>
@@ -539,7 +539,7 @@ export function AccountSection() {
     <Section title={t("settings.accountTitle")} description={t("settings.accountBody")}>
       <div className="space-y-6">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
             <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
@@ -550,7 +550,7 @@ export function AccountSection() {
             ))}</ul>))}
         </div>
         <form onSubmit={(e) => void changePassword(e)} className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary" aria-hidden="true" /> {t("settings.changePassword")}</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.changePassword")}</h3>
           <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>

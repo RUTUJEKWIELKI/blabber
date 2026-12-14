@@ -499,7 +499,7 @@ export function RoomStage({
         </Button>
       </div>
 
-      <details className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
+      <details className="mt-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
         <summary className="min-h-11 cursor-pointer text-sm font-semibold">{t("live.devices")}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {deviceSelect(t("live.microphone"), "audioinput", devices.microphones, prefs.microphoneId)}

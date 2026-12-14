@@ -74,6 +74,8 @@ export type EmbedOptions = {
   serverOrigin: string;
 };
 
+import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
+
 import {
   formatServerDate,
   formatServerNumber,
@@ -337,7 +339,7 @@ function quotedHtml(quoted: PublicQuotedPost, web: string): string {
   const quotedUrl = `${web}/posts/${encodeURIComponent(quoted.id)}`;
   return `<blockquote class="quote">
         <div class="qhead"><a class="name" href="${escapeHtml(quotedUrl)}" target="_blank" rel="noopener">${escapeHtml(quoted.author.name)}</a>${quoted.author.username ? ` <span class="handle">${escapeHtml(handle(quoted.author.username))}</span>` : ""}</div>
-        <p class="qcontent">${richTextHtml(quoted.content, web)}</p>
+        <p class="qcontent">${richTextHtml(richTextToPlainText(quoted.content), web)}</p>
       </blockquote>`;
 }
 
@@ -346,7 +348,7 @@ function pollHtml(poll: PublicPoll, language: SupportedLanguage): string {
   const options = poll.options
     .map((option) => {
       const pct = total > 0 ? Math.round((option.votes / total) * 100) : 0;
-      return `<div class="poll-option"><span class="poll-bar" style="width:${pct}%"></span><span class="poll-row"><span>${escapeHtml(option.label)}</span><span class="poll-pct">${formatServerNumber(language, pct)}% · ${formatServerNumber(language, option.votes)}</span></span></div>`;
+      return `<div class="poll-option"><span class="poll-bar" style="width:${pct}%"></span><span class="poll-row"><span>${escapeHtml(richTextToPlainText(option.label))}</span><span class="poll-pct">${formatServerNumber(language, pct)}% · ${formatServerNumber(language, option.votes)}</span></span></div>`;
     })
     .join("\n        ");
   const ends = poll.endsAt
@@ -376,7 +378,7 @@ export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; the
           <div class="handle">${escapeHtml(handle(post.author.username))}${post.author.username ? " · " : ""}<time datetime="${post.createdAt.toISOString()}">${escapeHtml(date)}</time>${post.editedAt ? ` · ${escapeHtml(translateServer(language, "edited"))}` : ""}</div>
         </div>
       </div>
-      <p class="content">${richTextHtml(post.content, web)}</p>
+      <p class="content">${richTextHtml(richTextToPlainText(post.content), web)}</p>
       ${post.quotedPost ? quotedHtml(post.quotedPost, web) : ""}
       ${post.poll && post.poll.options.length > 0 ? pollHtml(post.poll, language) : ""}
       <div class="foot">
@@ -402,7 +404,7 @@ export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: strin
           <div class="handle">${escapeHtml(handle(profile.username))}</div>
         </div>
       </div>
-      ${profile.bio ? `<p class="bio">${richTextHtml(profile.bio, web)}</p>` : ""}
+      ${profile.bio ? `<p class="bio">${richTextHtml(richTextToPlainText(profile.bio), web)}</p>` : ""}
       ${location ? `<p class="meta">${escapeHtml(location)}</p>` : ""}
       ${isHttpUrl(profile.website) ? `<p class="meta"><a href="${escapeHtml(profile.website)}" target="_blank" rel="noreferrer noopener">${escapeHtml(profile.website)}</a></p>` : ""}
       <div class="foot">
@@ -768,7 +770,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     return html(reply, renderSharePage(
       {
         title,
-        description: truncate(post.content, 200),
+        description: plainTextSnippet(post.content, 200),
         url: shareUrl,
         image,
         imageType: image.endsWith(".svg") ? "image/svg+xml" : undefined,
@@ -778,7 +780,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
       },
       `${web}/posts/${encodeURIComponent(post.id)}`,
-      truncate(post.content, 280),
+      plainTextSnippet(post.content, 280),
       language,
     ));
   });
@@ -790,7 +792,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
     const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
     const description = profile.bio
-      ? truncate(profile.bio, 200)
+      ? plainTextSnippet(profile.bio, 200)
       : translateServer(language, "profileStats", {
           name: profile.name,
           handle: `@${profile.username}`,
@@ -848,7 +850,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       .send(renderOgSvg({
         heading: post.author.name,
         subheading: handle(post.author.username),
-        body: post.content,
+        body: richTextToPlainText(post.content),
       }, language));
   });
 
@@ -862,7 +864,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
-        body: profile.bio ?? [translateServer(language, "posts", { count: profile.postCount }), profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount })].filter(Boolean).join(" · "),
+        body: profile.bio ? richTextToPlainText(profile.bio) : [translateServer(language, "posts", { count: profile.postCount }), profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount })].filter(Boolean).join(" · "),
       }, language));
   });
 

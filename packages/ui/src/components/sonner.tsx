@@ -31,12 +31,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius-panel)",
+          zIndex: "var(--layer-toast)",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
           toast:
-            "cn-toast rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_8px_24px_rgba(16,24,40,0.08)]",
+            "cn-toast rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover)",
           title: "text-sm font-semibold",
           description: "text-[13px] leading-5 text-muted-foreground",
           actionButton: "rounded-full bg-primary font-semibold text-primary-foreground",

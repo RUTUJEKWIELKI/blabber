@@ -14,7 +14,7 @@ export function LandingCta({ isSignedIn }: { isSignedIn: boolean }) {
             id="cta-title"
             className="max-w-[20ch] text-2xl font-semibold leading-[1.15] tracking-[-0.01em] sm:text-[28px]"
           >
-            {t("landing.ctaTitle")}<span className="text-primary">.</span>
+            {t("landing.ctaTitle")}<span className="text-primary-text">.</span>
           </h2>
           <div className="flex flex-wrap items-center gap-3">
             <Link

@@ -129,7 +129,7 @@ function CommonGround2Row({ person }: { person: Ground2Person }) {
         )}
         <SharedLine shared={person.shared} />
         {person.sharedCustom.length > 0 && (
-          <span className="block text-xs font-medium text-primary">
+          <span className="block text-xs font-medium text-primary-text">
             {t("unique.cg2SharedCustom", { list: person.sharedCustom.join(", ") })}
           </span>
         )}
@@ -146,7 +146,7 @@ function CommonGround2Row({ person }: { person: Ground2Person }) {
           </span>
         )}
       </span>
-      <span className="text-sm font-semibold text-primary">{person.score}%</span>
+      <span className="text-sm font-semibold text-primary-text">{person.score}%</span>
       <MessageButton userId={person.user.id} />
     </li>
   );
@@ -197,7 +197,7 @@ function CommonGroundPage() {
             <>
               <SectionTitle>{t("extras.cgPeople")}</SectionTitle>
               {data.people.length ? (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   {data.people.map((person) => (
                     <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />
                   ))}
@@ -211,7 +211,7 @@ function CommonGroundPage() {
               <SectionTitle>{t("extras.cgGroups")}</SectionTitle>
               {data.groups.length ? (
                 <>
-                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                     {data.groups.map((group) => (
                       <GroupRow key={group.conversationId} group={group} />
                     ))}
@@ -241,7 +241,7 @@ function CommonGroundPage() {
 
               <SectionTitle>{t("extras.cgDiscussions")}</SectionTitle>
               {data.discussions.length ? (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   {data.discussions.map((discussion) => (
                     <li key={discussion.tag}>
                       <Link
@@ -249,7 +249,7 @@ function CommonGroundPage() {
                         params={{ tag: discussion.tag }}
                         className="flex min-h-11 items-center gap-2 px-4 py-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       >
-                        <Hash className="size-4 text-primary" aria-hidden="true" />
+                        <Hash className="size-4 text-primary-text" aria-hidden="true" />
                         <span className="flex-1 truncate font-medium">{discussion.tag}</span>
                         <span className="tabular-nums text-muted-foreground">
                           {t("count.posts", { count: discussion.postCount })}
@@ -282,7 +282,7 @@ function CommonGroundPage() {
             <EmptyBox>{t("extras.cgNoPeople")}</EmptyBox>
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
             {ground2.data.people.map((person) => (
               <CommonGround2Row key={person.user.id} person={person} />
             ))}
@@ -300,7 +300,7 @@ function CommonGroundPage() {
             <ErrorLine />
           </div>
         ) : discover.data?.people.length ? (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
             {(discover.data.people as Array<{ user: PersonUser; shared: string[]; score: number }>).map(
               (person) => (
                 <PersonRow key={person.user.id} user={person.user} shared={person.shared} score={person.score} />

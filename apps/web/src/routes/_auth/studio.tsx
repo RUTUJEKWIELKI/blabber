@@ -16,6 +16,7 @@ import { formatDate } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
+import { RichText } from "@/components/rich-text";
 
 export const Route = createFileRoute("/_auth/studio")({
   component: StudioPage,
@@ -147,7 +148,7 @@ function StudioPage() {
 
               <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("extras.studioTopPosts")}</h2>
               {stats.data.topPosts.length ? (
-                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   <div className="space-y-3">
                     {(stats.data.topPosts as unknown as FeedPost[]).map((post) => (
                       <PostCard key={post.id} post={post} currentUserId={user.id} />
@@ -197,7 +198,7 @@ function StudioPage() {
                               params={{ tag: entry.tag }}
                               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
                             >
-                              <Hash className="size-4 text-primary" aria-hidden="true" />
+                              <Hash className="size-4 text-primary-text" aria-hidden="true" />
                               {entry.tag}
                               <span className="tabular-nums text-muted-foreground">
                                 {t("count.posts", { count: entry.count })}
@@ -221,12 +222,12 @@ function StudioPage() {
                             <img
                               src={wrapped.data.mostLikedPost.imageUrl}
                               alt=""
-                              className="mb-3 max-h-56 w-full rounded-xl object-cover"
+                              className="mb-3 aspect-[16/10] max-h-56 w-full rounded-xl object-cover"
                               loading="lazy"
                             />
                           )}
                           <p className="text-sm leading-6 break-words whitespace-pre-wrap">
-                            {wrapped.data.mostLikedPost.content}
+                            <RichText content={wrapped.data.mostLikedPost.content} mode="snippet" />
                           </p>
                           <p className="mt-2 text-xs text-muted-foreground">
                             {t("count.likes", { count: wrapped.data.mostLikedPost.likeCount })} ·{" "}

@@ -145,13 +145,13 @@ function BoardDetail({
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {items.map((item) => (
-              <li key={item.id} className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+              <li key={item.id} className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                 <button
                   type="button"
                   aria-label={t("extras.boardRemoveItem")}
                   disabled={removeItem.isPending}
                   onClick={() => removeItem.mutate({ itemId: item.id })}
-                  className="absolute top-2 right-2 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full bg-card/90 text-muted-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                  className="absolute top-2 right-2 z-10 flex size-11 cursor-pointer items-center justify-center rounded-full bg-card/90 text-muted-foreground shadow-(--shadow-card) hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -163,7 +163,7 @@ function BoardDetail({
                   <img
                     src={item.imageUrl}
                     alt={item.note ?? t("extras.boardImageAlt")}
-                    className="max-h-72 w-full object-cover"
+                    className="aspect-[16/10] max-h-72 w-full object-cover"
                     loading="lazy"
                   />
                 ) : null}
@@ -266,7 +266,7 @@ function BoardsPage() {
                       type="button"
                       aria-pressed={newKind === value}
                       onClick={() => setNewKind(value)}
-                      className={`${chipCls} ${newKind === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                      className={`${chipCls} ${newKind === value ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
                     >
                       {t(value === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")}
                     </button>
@@ -285,7 +285,7 @@ function BoardsPage() {
                   type="button"
                   aria-pressed={kind === filter.id}
                   onClick={() => setKind(filter.id)}
-                  className={`${chipCls} ${kind === filter.id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                  className={`${chipCls} ${kind === filter.id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
                 >
                   {t(filter.label)}
                 </button>

@@ -78,7 +78,7 @@ export function msUntilAutoThemeBoundary(
 }
 
 const THEME_VARS = [
-  "--primary", "--primary-hover", "--primary-foreground", "--ring",
+  "--primary", "--primary-hover", "--primary-foreground", "--primary-text", "--ring",
   "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring",
   "--background", "--radius",
 ] as const;
@@ -119,19 +119,26 @@ export function applyPersonalization(
   const preset = accentPresetForHex(prefs.theme.primary);
   if (preset) {
     root.dataset.accent = preset;
-    for (const property of THEME_VARS.slice(0, 7)) root.style.removeProperty(property);
+    for (const property of THEME_VARS.slice(0, 8)) root.style.removeProperty(property);
   } else if (prefs.theme.primary && HEX.test(prefs.theme.primary)) {
     const primary = prefs.theme.primary;
     const foreground = accentForeground(primary);
     root.style.setProperty("--primary", primary);
     root.style.setProperty("--primary-hover", `color-mix(in srgb, ${primary} 88%, black)`);
     root.style.setProperty("--primary-foreground", foreground);
+    // Text variant follows the custom hue in both themes: darkened
+    // on light surfaces, lightened on dark ones (color-scheme is set
+    // by the theme tokens, so light-dark() tracks the toggle).
+    root.style.setProperty(
+      "--primary-text",
+      `light-dark(color-mix(in srgb, ${primary} 70%, black), color-mix(in srgb, ${primary} 75%, white))`,
+    );
     root.style.setProperty("--ring", primary);
     root.style.setProperty("--sidebar-primary", primary);
     root.style.setProperty("--sidebar-primary-foreground", foreground);
     root.style.setProperty("--sidebar-ring", primary);
   } else {
-    for (const property of THEME_VARS.slice(0, 7)) root.style.removeProperty(property);
+    for (const property of THEME_VARS.slice(0, 8)) root.style.removeProperty(property);
   }
   if (prefs.theme.background && HEX.test(prefs.theme.background)) {
     root.style.setProperty("--background", prefs.theme.background);

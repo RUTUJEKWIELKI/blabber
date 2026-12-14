@@ -11,7 +11,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
  * Design: white cards, hairline borders, compact sans headings, one accent. All copy goes through i18n.
  */
 
-export const panelCls = "rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5";
+export const panelCls = "rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:p-5";
 export const inputCls =
   "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 export const labelCls = "block text-sm font-medium";
@@ -67,7 +67,7 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3">
+    <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-3">
       <p className="text-xs font-semibold tracking-wide break-words text-muted-foreground uppercase">{label}</p>
       <p className="mt-1 text-[22px] leading-7 font-semibold break-all tabular-nums">{value}</p>
     </div>
@@ -76,7 +76,7 @@ export function Stat({ label, value }: { label: string; value: string }) {
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]" tabIndex={0}>
+    <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card shadow-(--shadow-card)" tabIndex={0}>
       <table className="w-full min-w-[40rem] border-collapse [&_tbody_tr]:border-b [&_tbody_tr]:border-border [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/50">{children}</table>
     </div>
   );

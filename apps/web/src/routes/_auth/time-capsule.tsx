@@ -91,7 +91,7 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
           {capsule.isOpen ? (
-            <Hourglass className="size-5 text-primary" aria-hidden="true" />
+            <Hourglass className="size-5 text-primary-text" aria-hidden="true" />
           ) : (
             <Lock className="size-5 text-muted-foreground" aria-hidden="true" />
           )}
@@ -114,9 +114,9 @@ function CapsuleCard({ capsule }: { capsule: CapsuleItem }) {
           <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{capsule.body}</p>
           {capsule.mediaUrls.length > 0 && (
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {capsule.mediaUrls.map((url) => (
+              {capsule.mediaUrls.map((url, index) => (
                 <img
-                  key={url}
+                  key={`${url}-${index}`}
                   src={url}
                   alt=""
                   className="aspect-square w-full rounded-xl border border-border object-cover"
@@ -333,9 +333,9 @@ function TimeCapsulePage() {
             <span className="block text-sm font-medium">{t("unique.capsulePhotos")}</span>
             {mediaUrls.length > 0 && (
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {mediaUrls.map((url) => (
+                {mediaUrls.map((url, index) => (
                   <img
-                    key={url}
+                    key={`${url}-${index}`}
                     src={url}
                     alt=""
                     className="aspect-square w-full rounded-xl border border-border object-cover"

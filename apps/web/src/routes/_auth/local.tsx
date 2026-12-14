@@ -61,7 +61,7 @@ function LocalPage() {
       <section className="py-6 sm:py-8">
         <PageHeader title={t("extras.localTitle")} subtitle={t("extras.localSubtitle")} />
         {currentRegion && (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-text">
             <MapPin className="size-4" aria-hidden="true" />
             {t("extras.localRegionIs", { region: currentRegion })}
           </p>
@@ -99,7 +99,7 @@ function LocalPage() {
           ) : !posts.length ? (
             <EmptyBox>{t("extras.localFeedEmpty")}</EmptyBox>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
               <div className="space-y-3">
                 {posts.map((post) => (
                   <PostCard key={post.id} post={post} currentUserId={user.id} />

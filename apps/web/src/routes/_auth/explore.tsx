@@ -43,7 +43,7 @@ function ExplorePage() {
   return (
     <SocialAppShell activePage="explore">
       <section className="py-4 sm:py-6">
-        <h1 className="flex items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]"><Compass className="size-6 text-primary" aria-hidden="true" /> {t("explore.title")}</h1>
+        <h1 className="flex items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]"><Compass className="size-6 text-primary-text" aria-hidden="true" /> {t("explore.title")}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{t("explore.subtitle")}</p>
 
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("extras.exploreTitle")}</h2>
@@ -61,8 +61,8 @@ function ExplorePage() {
             { to: "/time-capsule", label: "unique.navCapsule", icon: Hourglass },
             { to: "/ask", label: "unique.navAsk", icon: MessageCircleQuestion },
           ] as const).map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3 text-[15px] font-semibold break-words transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" /> {t(label)}
+            <Link key={to} to={to} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-[16px] border border-border bg-card shadow-(--shadow-card) px-4 py-3 text-[15px] font-semibold break-words transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <Icon className="size-5 shrink-0 text-primary-text" aria-hidden="true" /> {t(label)}
             </Link>
           ))}
         </nav>
@@ -70,7 +70,7 @@ function ExplorePage() {
         {!quietNoRecs && (<>
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("extras.discoverTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
-        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
+        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
           {discover.isPending ? <div className="px-4 py-4"><PeopleSkeleton /></div>
           : discover.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !discover.data?.people.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("extras.discoverEmpty")}</p>
@@ -80,19 +80,19 @@ function ExplorePage() {
         </div>
 
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("explore.trendingHashtags")}</h2>
-        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
+        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
           {trending.isPending ? <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("shell.loadingHashtags")}</p>
           : trending.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !trending.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noHashtags")}</p>
           : <ul className="divide-y divide-border">{trending.data.map(({ tag, count }) => (
             <li key={tag} className="flex items-center gap-2 px-4 py-2 transition-colors hover:bg-muted/50">
-              <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] text-[15px] focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 shrink-0 text-primary" aria-hidden="true" /><span className="min-w-0 flex-1 truncate font-semibold" title={tag}>{tag}</span><span className="text-[13px] tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
+              <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] text-[15px] focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 shrink-0 text-primary-text" aria-hidden="true" /><span className="min-w-0 flex-1 truncate font-semibold" title={tag}>{tag}</span><span className="text-[13px] tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
               <Button type="button" size="sm" variant={followedTags.has(tag) ? "outline" : "default"} className={followedTags.has(tag) ? "min-h-11 rounded-full border-border bg-card px-4 font-semibold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" : "min-h-11 rounded-full px-4 font-semibold"} aria-pressed={followedTags.has(tag)} disabled={toggleTag.isPending} onClick={() => toggleTag.mutate({ tag })}>{followedTags.has(tag) ? t("follow.following") : t("follow.follow")}</Button>
             </li>))}</ul>}
         </div>
 
         <h2 className="mt-6 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("explore.trendingPeople")}</h2>
-        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
+        <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
           {people.isPending ? <div className="px-4 py-4"><PeopleSkeleton /></div>
           : people.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !people.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noTrendingPeople")}</p>

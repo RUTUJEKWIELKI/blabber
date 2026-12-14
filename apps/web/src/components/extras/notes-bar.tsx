@@ -34,7 +34,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
   );
 
   return (
-    <section aria-label={t("extras.notesTitle")} className="mt-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+    <section aria-label={t("extras.notesTitle")} className="mt-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 shadow-(--shadow-card)">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {

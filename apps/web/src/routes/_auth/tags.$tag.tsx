@@ -30,7 +30,7 @@ function TagPage() {
       <section className="py-4 sm:py-6">
         <Link to="/explore" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><ArrowLeft className="size-4" aria-hidden="true" /> {t("explore.title")}</Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex min-w-0 items-center gap-1 text-[21px] leading-7 font-[650] tracking-[-0.01em] break-all"><Hash className="size-6 shrink-0 text-primary" aria-hidden="true" />{tag}</h1>
+          <h1 className="flex min-w-0 items-center gap-1 text-[21px] leading-7 font-[650] tracking-[-0.01em] break-all"><Hash className="size-6 shrink-0 text-primary-text" aria-hidden="true" />{tag}</h1>
           <Button type="button" variant={following ? "outline" : "default"} className={following ? "min-h-11 rounded-full border-border bg-card px-4 font-semibold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" : "min-h-11 rounded-full px-4 font-semibold"} aria-pressed={following} disabled={toggle.isPending} onClick={() => toggle.mutate({ tag })}>{following ? t("tags.followingHashtag") : t("tags.followHashtag")}</Button>
         </div>
         <p className="mt-0.5 text-sm text-muted-foreground">{t("tags.postsWith", { tag })}</p>

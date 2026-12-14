@@ -67,7 +67,7 @@ function HomePage() {
 
 
         <div
-          className="sticky top-0 z-20 mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-[0_2px_6px_rgba(16,24,40,0.035)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="sticky top-0 z-20 mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label={t("home.feedLabel")}
         >
@@ -112,7 +112,7 @@ function HomePage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-10 min-w-10 gap-1.5 rounded-[10px] font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              className="min-h-10 min-w-10 gap-1.5 rounded-[10px] font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary-text"
               aria-label={t("home.refresh")}
               disabled={refreshing}
               onClick={() => void refreshFeed()}
@@ -171,7 +171,7 @@ function HomePage() {
                   {t("home.followingQuietBody")}{" "}
                   <Link
                     to="/search"
-                    className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {t("home.findPeopleToFollow")}
                   </Link>

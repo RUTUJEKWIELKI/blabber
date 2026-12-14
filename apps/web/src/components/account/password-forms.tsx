@@ -14,7 +14,7 @@ const inputCls =
 function Shell({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6">
+    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
       <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
       {children}

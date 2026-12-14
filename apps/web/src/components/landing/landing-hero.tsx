@@ -15,7 +15,7 @@ export function LandingHero({ isSignedIn, isPending }: LandingHeroProps) {
     <div className="mx-auto grid max-w-xl grid-cols-1 gap-10 py-12 sm:py-16 lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-16 lg:py-24">
       <section>
         <h1 className="text-[clamp(2.25rem,7vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.02em]">
-          {t("landing.heroTitle1")} <br />{t("landing.heroTitle2")} <br />{t("landing.heroTitle3")}<span className="text-primary">.</span>
+          {t("landing.heroTitle1")} <br />{t("landing.heroTitle2")} <br />{t("landing.heroTitle3")}<span className="text-primary-text">.</span>
         </h1>
         <p className="mt-5 max-w-md text-[15px] leading-6 text-muted-foreground sm:text-base sm:leading-7">
           {t("landing.heroBody")}

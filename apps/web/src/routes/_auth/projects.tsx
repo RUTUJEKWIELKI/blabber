@@ -159,7 +159,7 @@ function ProjectList() {
                 className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="flex flex-wrap items-center gap-2">
-                  <FolderKanban className="size-5 text-primary" aria-hidden="true" />
+                  <FolderKanban className="size-5 text-primary-text" aria-hidden="true" />
                   <span className="text-[17px] leading-6 font-semibold">{project.title}</span>
                   <span className="text-xs font-medium text-muted-foreground">
                     {t(STATUS_KEYS[project.status] ?? "unique.projectStatusOpen")}
@@ -397,7 +397,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       <div className={`${panelCls} mt-4`}>
         <h2 className="flex flex-wrap items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">
-          <FolderKanban className="size-6 text-primary" aria-hidden="true" />
+          <FolderKanban className="size-6 text-primary-text" aria-hidden="true" />
           {project.title}
         </h2>
         <p className="mt-1 text-xs font-medium text-muted-foreground">
@@ -574,7 +574,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
       )}
 
       <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectMembersTitle")}</h3>
-      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
         {project.members.map((member) => (
           <li key={member.user?.id ?? member.role} className="flex flex-wrap items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">
@@ -622,7 +622,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
           <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectBoard")}</h3>
           <div className="mt-3 grid gap-3 md:grid-cols-3">
             {COLUMNS.map((column) => (
-              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
+              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
                 <h4 className="text-sm font-semibold">{t(column.label)}</h4>
                 <ul className="mt-2 space-y-2">
                   {project.tasks
@@ -717,7 +717,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               <EmptyBox>{t("unique.projectFilesEmpty")}</EmptyBox>
             </div>
           ) : (
-            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
               {project.files.map((file) => (
                 <li key={file.id} className="flex flex-wrap items-center gap-3 px-4 py-2">
                   {file.kind === "image" && (
@@ -727,7 +727,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                     href={file.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="min-h-11 min-w-0 flex-1 content-center truncate text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="min-h-11 min-w-0 flex-1 content-center truncate text-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {file.name}
                   </a>
@@ -789,11 +789,11 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               {update.title && <h4 className="text-base font-semibold">{update.title}</h4>}
               <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{update.body}</p>
               {update.mediaUrl && (
-                <img src={update.mediaUrl} alt="" className="mt-3 max-h-80 w-full rounded-xl border border-border object-cover" loading="lazy" />
+                <img src={update.mediaUrl} alt="" className="mt-3 aspect-[16/10] max-h-80 w-full rounded-xl border border-border object-cover" loading="lazy" />
               )}
               {update.linkUrl && (
                 <p className="mt-2 text-sm">
-                  <a href={update.linkUrl} target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">
+                  <a href={update.linkUrl} target="_blank" rel="noreferrer" className="font-medium text-primary-text underline-offset-4 hover:underline">
                     {update.linkUrl}
                   </a>
                 </p>

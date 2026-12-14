@@ -88,7 +88,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       </p>
 
       {channels.length ? (
-        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {channels.map((channel) => (
             <li key={channel.id}>
               <Link

@@ -217,6 +217,7 @@ export function setAccent(accent: AccentPreference) {
     "--primary",
     "--primary-hover",
     "--primary-foreground",
+    "--primary-text",
     "--ring",
     "--sidebar-primary",
     "--sidebar-primary-foreground",

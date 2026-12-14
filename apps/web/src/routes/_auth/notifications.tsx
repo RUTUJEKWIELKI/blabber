@@ -16,6 +16,7 @@ import { formatRelativeTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
+import { RichText } from "@/components/rich-text";
 
 export const Route = createFileRoute("/_auth/notifications")({
   component: NotificationsPage,
@@ -170,10 +171,10 @@ function NotificationsPage() {
 
         <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
           {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
-            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
+            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {notificationsQuery.isPending ? (
             <MessagesSkeleton />
           ) : notificationsQuery.isError ? (
@@ -226,7 +227,7 @@ function NotificationsPage() {
                       </Link>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm leading-6 text-foreground">
-                          <Icon className="mr-1.5 inline size-4 align-[-2px] text-primary" aria-hidden="true" />
+                          <Icon className="mr-1.5 inline size-4 align-[-2px] text-primary-text" aria-hidden="true" />
                           <Link
                             to="/users/$userId"
                             params={{ userId: item.actor.id }}
@@ -243,13 +244,13 @@ function NotificationsPage() {
                         </p>
                         {item.post && (
                           <p className="mt-0.5 line-clamp-2 text-sm leading-6 break-words text-muted-foreground">
-                            {item.post.content}
+                            <RichText content={item.post.content} mode="snippet" />
                           </p>
                         )}
                         <div className="mt-1 flex flex-wrap gap-1">
                           <Link
                             {...target}
-                            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             onClick={() => {
                               if (unread) markRead.mutate({ id: item.id });
                             }}

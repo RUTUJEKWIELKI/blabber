@@ -81,7 +81,7 @@ function BubbleContent({ className, render, ...props }: useRender.ComponentProps
 }
 
 const bubbleReactionsVariants = cva(
-  "absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[13px] shadow-[0_2px_6px_rgba(16,24,40,0.035)] has-[button]:p-0",
+  "absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[13px] shadow-(--shadow-card) has-[button]:p-0",
   {
     variants: {
       side: {

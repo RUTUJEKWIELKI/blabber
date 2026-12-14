@@ -1,4 +1,5 @@
 import { cn } from "@blabber/ui/lib/utils";
+import { useState } from "react";
 
 import { getAvatarToken, getProfileInitials } from "@/lib/user";
 
@@ -32,6 +33,10 @@ export function UserAvatar({
   className?: string;
   label?: string;
 }) {
+  // A dead image URL must fall back to initials, not a broken-image
+  // glyph in an empty circle. Keyed by src so a new image retries.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(image) && failedSrc !== image;
   return (
     <span
       role={label ? "img" : undefined}
@@ -39,13 +44,20 @@ export function UserAvatar({
       aria-hidden={label ? undefined : true}
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold select-none text-[var(--avatar-foreground)]",
-        !image && avatarTokenClasses[getAvatarToken(name) - 1],
+        !showImage && avatarTokenClasses[getAvatarToken(name) - 1],
         sizeClasses[size],
         className,
       )}
     >
-      {image ? (
-        <img src={image} alt="" className="size-full object-cover" loading="lazy" decoding="async" />
+      {showImage ? (
+        <img
+          src={image ?? undefined}
+          alt=""
+          className="size-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSrc(image ?? null)}
+        />
       ) : (
         getProfileInitials(name)
       )}

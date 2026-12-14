@@ -43,10 +43,10 @@ export function TrashSection() {
   return (
     <section
       aria-label={t("beta1.trashTitle")}
-      className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5 sm:p-6"
+      className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
     >
       <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-        <Trash2 className="size-5 text-primary" aria-hidden="true" />
+        <Trash2 className="size-5 text-primary-text" aria-hidden="true" />
         {t("beta1.trashTitle")}
       </h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta1.trashBody")}</p>

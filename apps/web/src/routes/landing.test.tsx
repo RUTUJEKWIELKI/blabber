@@ -141,7 +141,7 @@ describe("public landing page", () => {
     renderLanding();
 
     const heading = await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." });
-    expect(heading.querySelector("span")).toHaveClass("text-primary");
+    expect(heading.querySelector("span")).toHaveClass("text-primary-text");
     expect(screen.getByText(/spokojny mikroblog/)).toBeInTheDocument();
     const preview = screen.getByLabelText("Podgląd aplikacji incommon");
     expect(within(preview).getByText("Przykładowa rozmowa")).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe("public landing page", () => {
     renderLanding();
 
     const heading = await screen.findByRole("heading", { name: "Zacznij od własnego profilu." });
-    expect(heading.querySelector("span")).toHaveClass("text-primary");
+    expect(heading.querySelector("span")).toHaveClass("text-primary-text");
     const section = heading.closest("section");
     expect(section).not.toBeNull();
     const cta = within(section!).getByRole("link", { name: "Utwórz konto" });

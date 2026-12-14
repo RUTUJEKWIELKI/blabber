@@ -41,7 +41,7 @@ function UserProfilePage() {
 
         <div className="mt-3">
           {profileQuery.isPending ? (
-            <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 sm:px-5">
+            <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) px-4 sm:px-5">
               <ProfileSkeleton />
             </div>
           ) : profileQuery.isError ? (

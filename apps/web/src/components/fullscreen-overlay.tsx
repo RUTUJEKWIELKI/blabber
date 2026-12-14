@@ -24,7 +24,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type FullscreenMode = "off" | "overlay" | "native";
 
 /** Classes that make the element cover the whole viewport. */
-export const FULLSCREEN_CLASS = "fixed inset-0 z-[60] h-dvh w-full";
+export const FULLSCREEN_CLASS = "fixed inset-0 z-(--layer-fullscreen) h-dvh w-full";
 
 export function useFullscreen<T extends HTMLElement = HTMLDivElement>() {
   const ref = useRef<T | null>(null);

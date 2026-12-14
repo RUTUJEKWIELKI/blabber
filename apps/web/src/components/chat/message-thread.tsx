@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { AnchoredOverlay, OverlayPortal } from "@blabber/ui/components/overlay";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,10 +12,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
+import { RichText } from "@/components/rich-text";
+import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
 import {
   canPostInConversation, conversationTimeKind, formatClockTime, groupMessages, isEmojiOnly,
-  isModeratorRole, linkifySegments, mergeMessages, normalizePollOptions, pollPercent,
+  isModeratorRole, mergeMessages, normalizePollOptions, pollPercent,
 } from "@/lib/chat-ui";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -41,25 +44,54 @@ const ACCENT_HEX: Record<string, string> = {
   ochre: "#8A5F0B",
 };
 
-function MessageText({ text }: { text: string }) {
+function MessageText({ text, mine }: { text: string; mine?: boolean }) {
+  return <RichText content={text} tone={mine ? "inherit" : "default"} />;
+}
+
+/** Inline message editor: original syntax, toolbar, undo/redo, fullscreen. */
+function MessageEditForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (content: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [content, setContent] = useState(initial);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
+  const fullscreen = useFullscreen<HTMLDivElement>();
   return (
-    <>
-      {linkifySegments(text).map((segment, index) =>
-        segment.type === "link" ? (
-          <a
-            key={index}
-            href={segment.href}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="font-medium break-all underline underline-offset-2"
-          >
-            {segment.value}
-          </a>
-        ) : (
-          <span key={index}>{segment.value}</span>
-        ),
-      )}
-    </>
+    <div
+      ref={fullscreen.ref}
+      className={`mt-1 w-64 max-w-full ${fullscreen.className} ${fullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : ""}`}
+    >
+      <textarea
+        ref={textareaRef}
+        value={content}
+        onChange={(event) => editor.onValueChange(event.target.value)}
+        onKeyDown={(event) => editor.handleKeyDown(event)}
+        aria-label={t("chat.editMessage")}
+        rows={3}
+        autoFocus
+        className="w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+      />
+      <RichTextToolbar
+        editor={editor}
+        className="-ml-2 mt-1"
+        fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+      />
+      <div className="mt-1 flex gap-2">
+        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={!content.trim()} onClick={() => onSave(content.trim())}>
+          {t("common.save")}
+        </Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -69,12 +101,12 @@ function MessageMedia({ message }: { message: ChatMessage }) {
   if (message.mediaType === "image" || message.mediaType === "gif" || message.mediaType === "sticker") {
     return (
       <a href={message.mediaUrl} target="_blank" rel="noreferrer noopener" className="block">
-        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="aspect-[4/3] max-h-80 w-72 max-w-full rounded-2xl object-cover" loading="lazy" decoding="async" />
       </a>
     );
   }
   if (message.mediaType === "video") {
-    return <video src={message.mediaUrl} controls preload="metadata" className="max-h-80 w-full rounded-2xl" aria-label={t("chat.previewVideo")} />;
+    return <video src={message.mediaUrl} controls preload="metadata" className="aspect-video max-h-80 w-80 max-w-full rounded-2xl bg-muted" aria-label={t("chat.previewVideo")} />;
   }
   if (message.mediaType === "audio") {
     return <audio src={message.mediaUrl} controls preload="metadata" className="w-56 max-w-full" aria-label={t("chat.previewAudio")} />;
@@ -109,6 +141,11 @@ export function MessageThread({
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [reactFor, setReactFor] = useState<string | null>(null);
+  // Anchor elements for the portalled message menu / reaction picker
+  // (absolute positioning inside the scrollable thread clipped them
+  // at the top of the viewport and under sticky bars).
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [reactAnchor, setReactAnchor] = useState<HTMLElement | null>(null);
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [forwardFor, setForwardFor] = useState<string | null>(null);
@@ -305,7 +342,7 @@ export function MessageThread({
           <Link
             to="/messages"
             aria-label={t("chat.backToList")}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
@@ -347,7 +384,7 @@ export function MessageThread({
   );
   const lastMineId = [...messages].reverse().find((m) => m.mine && !m.deleted)?.id;
   const iconButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
 
   const dayLabel = (iso: string) => {
     const info = conversationTimeKind(iso);
@@ -427,8 +464,8 @@ export function MessageThread({
       )}
       {pinned.length > 0 && (
         <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
-          <Pin className="size-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="min-w-0 truncate">{pinned[pinned.length - 1]?.content ?? t("chat.previewFile")}</span>
+          <Pin className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+          <span className="min-w-0 truncate">{pinned[pinned.length - 1]?.content ? <RichText content={pinned[pinned.length - 1]!.content!} mode="snippet" /> : t("chat.previewFile")}</span>
         </p>
       )}
       {conversation.type === "group" && !compact && (
@@ -450,7 +487,7 @@ export function MessageThread({
               <li key={message.id} className="py-2 text-sm">
                 <span className="font-semibold">{message.sender?.name}</span>{" "}
                 <span className="text-muted-foreground">{formatDateTime(message.createdAt, language)}</span>
-                <span className="block break-words">{message.content}</span>
+                <span className="block break-words">{message.content ? <RichText content={message.content} mode="snippet" /> : null}</span>
               </li>
             ))}
           </ul>
@@ -477,7 +514,7 @@ export function MessageThread({
                 onClick={() => setGalleryKind(kind)}
                 className={cn(
                   "min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-                  galleryKind === kind ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground",
+                  galleryKind === kind ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border text-muted-foreground",
                 )}
               >
                 {label}
@@ -595,7 +632,7 @@ export function MessageThread({
                         )}
                         <div className={cn("min-w-0 max-w-[85%] sm:max-w-[75%]", mine && "flex flex-col items-end")}>
                           {!mine && conversation.type !== "dm" && index === 0 && (
-                            <p className="mb-0.5 px-1 text-xs font-semibold text-primary">{message.sender.name}</p>
+                            <p className="mb-0.5 px-1 text-xs font-semibold text-primary-text">{message.sender.name}</p>
                           )}
                           <div
                             className={cn(
@@ -610,11 +647,11 @@ export function MessageThread({
                             )}
                           >
                             {message.forwarded && !message.deleted && (
-                              <p className="text-xs font-medium opacity-75">{t("chat.forwarded")}</p>
+                              <p className="text-xs font-medium">{t("chat.forwarded")}</p>
                             )}
                             {message.replyTo && !message.deleted && (
-                              <p className="mb-1 rounded-xl bg-card/70 px-2 py-1 text-xs text-foreground">
-                                {message.replyTo.content ?? t("chat.previewFile")}
+                              <p className="mb-1 line-clamp-2 rounded-xl bg-card/70 px-2 py-1 text-xs break-words text-foreground">
+                                {message.replyTo.content ? <RichText content={message.replyTo.content} mode="snippet" /> : t("chat.previewFile")}
                               </p>
                             )}
                             {message.deleted ? (
@@ -640,25 +677,23 @@ export function MessageThread({
                                             style={{ width: `${pollPercent(option.votes, totalVotes)}%` }}
                                           />
                                           <span className="relative flex justify-between gap-3">
-                                            <span>{option.text}</span>
-                                            <span className="tabular-nums">{pollPercent(option.votes, totalVotes)}%</span>
+                                            <span className="min-w-0 break-words">{option.text}</span>
+                                            <span className="shrink-0 tabular-nums">{pollPercent(option.votes, totalVotes)}%</span>
                                           </span>
                                         </button>
                                       ))}
                                     </div>
-                                    <p className="mt-1 text-xs opacity-75">{t("chat.votes", { count: totalVotes })}</p>
+                                    <p className="mt-1 text-xs">{t("chat.votes", { count: totalVotes })}</p>
                                   </div>
                                 ) : stickerText ? (
                                   <span>{stickerText}</span>
                                 ) : message.content ? (
-                                  <p className="whitespace-pre-wrap">
-                                    <MessageText text={message.content} />
-                                  </p>
+                                  <MessageText text={message.content} mine={mine} />
                                 ) : null}
                               </>
                             )}
                             {!message.deleted && (
-                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] opacity-75", mine && "justify-end")}>
+                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem]", mine ? "justify-end" : "text-muted-foreground")}>
                                 <time dateTime={message.createdAt} title={formatDateTime(message.createdAt, language)}>
                                   {formatClockTime(message.createdAt, language)}
                                 </time>
@@ -686,7 +721,7 @@ export function MessageThread({
                                   onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
                                   className={cn(
                                     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
-                                    reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card",
+                                    reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card",
                                   )}
                                 >
                                   {reaction.emoji} <span className="tabular-nums">{reaction.count}</span>
@@ -729,7 +764,7 @@ export function MessageThread({
                                           );
                                           retrySend.mutate(message.payload);
                                         }}
-                                        className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                        className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                       >
                                         {t("etap1.retry")}
                                       </button>
@@ -742,7 +777,7 @@ export function MessageThread({
 
                           {mine && message.id === lastMineId && readers.length > 0 && (
                             <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
-                              <CheckCheck className="size-3.5 text-primary" aria-hidden="true" />
+                              <CheckCheck className="size-3.5 text-primary-text" aria-hidden="true" />
                               {conversation.type === "dm"
                                 ? t("chat.seen")
                                 : t("chat.seenBy", { names: readers.map((r) => r.nickname || r.name).join(", ") })}
@@ -751,7 +786,7 @@ export function MessageThread({
 
                           {!message.deleted && (
                             <div className="relative mt-0.5 flex flex-wrap gap-0.5">
-                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" aria-haspopup="true" aria-expanded={reactFor === message.id} onClick={(event) => { setReactAnchor(event.currentTarget); setReactFor(reactFor === message.id ? null : message.id); }} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.react")}
                               </button>
                               <button type="button" onClick={() => setReplyTo(message)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
@@ -767,21 +802,37 @@ export function MessageThread({
                                   {t("etap1.comments")}
                                 </button>
                               )}
-                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" aria-haspopup="menu" aria-expanded={menuFor === message.id} onClick={(event) => { setMenuAnchor(event.currentTarget); setMenuFor(menuFor === message.id ? null : message.id); }} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.moreOptions")}
                               </button>
-                              {reactFor === message.id && (
-                                <div className="absolute bottom-full left-0 z-10">
-                                  <ReactionPicker
-                                    onPick={(emoji) => {
-                                      setReactFor(null);
-                                      react.mutate({ messageId: message.id, emoji });
-                                    }}
-                                  />
-                                </div>
-                              )}
-                              {menuFor === message.id && (
-                                <div className={cn("absolute bottom-full z-10 w-52 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-1", mine ? "right-0" : "left-0")} role="menu" aria-label={t("chat.messageActions")}>
+                              <AnchoredOverlay
+                                open={reactFor === message.id}
+                                onClose={() => setReactFor(null)}
+                                anchor={reactAnchor}
+                                side="top"
+                                align={mine ? "end" : "start"}
+                                role="group"
+                                aria-label={t("chat.react")}
+                                autoFocus
+                              >
+                                <ReactionPicker
+                                  onPick={(emoji) => {
+                                    setReactFor(null);
+                                    react.mutate({ messageId: message.id, emoji });
+                                  }}
+                                />
+                              </AnchoredOverlay>
+                              <AnchoredOverlay
+                                open={menuFor === message.id}
+                                onClose={() => setMenuFor(null)}
+                                anchor={menuAnchor}
+                                side="top"
+                                align={mine ? "end" : "start"}
+                                role="menu"
+                                aria-label={t("chat.messageActions")}
+                                autoFocus
+                                className="w-52 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-1"
+                              >
                                   {[
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
@@ -799,14 +850,14 @@ export function MessageThread({
                                       key={label as string}
                                       type="button"
                                       role="menuitem"
-                                      onClick={action as () => void}
+                                      data-overlay-item=""
+                                      onClick={() => { setMenuFor(null); (action as () => void)(); }}
                                       className="flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                     >
                                       {label as string}
                                     </button>
                                   ))}
-                                </div>
-                              )}
+                              </AnchoredOverlay>
                             </div>
                           )}
 
@@ -818,24 +869,11 @@ export function MessageThread({
                             />
                           )}
                           {editing?.id === message.id && (
-                            <div className="mt-1 w-64 max-w-full">
-                              <textarea
-                                value={editing.content}
-                                onChange={(e) => setEditing({ id: message.id, content: e.target.value })}
-                                aria-label={t("chat.editMessage")}
-                                rows={3}
-                                autoFocus
-                                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
-                              />
-                              <div className="mt-1 flex gap-2">
-                                <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
-                                  {t("common.save")}
-                                </Button>
-                                <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setEditing(null)}>
-                                  {t("common.cancel")}
-                                </Button>
-                              </div>
-                            </div>
+                            <MessageEditForm
+                              initial={editing.content}
+                              onSave={(content) => { editMessage.mutate({ messageId: message.id, content }); setEditing(null); }}
+                              onCancel={() => setEditing(null)}
+                            />
                           )}
                           {confirmDelete === message.id && (
                             <div className="mt-1 flex flex-wrap items-center gap-2 rounded-2xl border border-destructive/40 bg-card p-3">
@@ -932,13 +970,14 @@ export function MessageThread({
       />
 
       {forwardFor && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
+        <OverlayPortal>
+        <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
           <div
             ref={forwardModalRef}
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
-            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-4"
+            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -969,6 +1008,7 @@ export function MessageThread({
             </ul>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
   );

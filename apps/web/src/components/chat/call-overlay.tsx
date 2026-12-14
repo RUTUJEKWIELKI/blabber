@@ -361,12 +361,12 @@ export function CallHost({ myId }: { myId?: string }) {
   return (
     <div
       ref={fullscreen.ref}
-      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${fullscreen.isFullscreen ? "h-dvh w-full bg-black p-0" : ""}`}
+      className={`fixed inset-0 z-(--layer-call) flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${fullscreen.isFullscreen ? "h-dvh w-full bg-black p-0" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={t("chat.incomingCall")}
     >
-      <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center bg-card p-5" : "w-full max-w-lg rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5"}>
+      <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center bg-card p-5" : "w-full max-w-lg rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"}>
         <div className="relative overflow-hidden rounded-2xl bg-muted">
           <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
           {call.kind === "audio" && (

@@ -9,6 +9,7 @@ import { optionalStringParam } from "@/lib/search-params";
 import { parseSearchInput, searchRequestKey } from "@/lib/search-query";
 
 import { FollowButton } from "@/components/follow-button";
+import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
 import { Search2 } from "@/components/beta5/search2";
 import SocialAppShell from "@/components/social-app-shell";
@@ -127,7 +128,7 @@ function SearchPage() {
               type="button"
               aria-label={t("search.clear")}
               onClick={() => runSearch("")}
-              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -145,21 +146,21 @@ function SearchPage() {
               </select></label>
           </div>
         )}
-        <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
+        <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
         {!hasQuery ? (
           <div className="mt-6 space-y-6">
             {recent.length > 0 && (
               <section aria-labelledby="recent-searches">
                 <div className="flex items-center justify-between gap-3">
                   <h2 id="recent-searches" className="flex items-center gap-2 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
-                    <History className="size-4 text-primary" aria-hidden="true" />
+                    <History className="size-4 text-primary-text" aria-hidden="true" />
                     {t("search.recent")}
                   </h2>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-11 rounded-full px-3 font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+                    className="min-h-11 rounded-full px-3 font-semibold text-primary-text hover:bg-primary/10 hover:text-primary-text"
                     onClick={() => {
                       setRecent([]);
                       try {
@@ -197,11 +198,11 @@ function SearchPage() {
                   {t("shell.loadingHashtags")}
                 </p>
               ) : trendingQuery.isError || !trendingQuery.data?.length ? (
-                <p className="mt-3 rounded-[16px] border border-dashed border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-8 text-center text-sm text-muted-foreground">
+                <p className="mt-3 rounded-[16px] border border-dashed border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("search.noHashtags")}
                 </p>
               ) : (
-                <ul className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
+                <ul className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
                   {trendingQuery.data.map(({ tag, count }) => (
                     <li key={tag} className="border-b border-border last:border-b-0">
                       <button
@@ -209,7 +210,7 @@ function SearchPage() {
                         onClick={() => runSearch(`#${tag}`)}
                         className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[15px] transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       >
-                        <Hash className="size-4 text-primary" aria-hidden="true" />
+                        <Hash className="size-4 text-primary-text" aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
                         <span className="text-[13px] tabular-nums text-muted-foreground">
                           {t("count.posts", { count })}
@@ -226,7 +227,7 @@ function SearchPage() {
             {(resultTab === "all" || resultTab === "people") && !hashtag && (
               <div className="mt-6">
                 <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("search.peopleTitle")}</h2>
-                <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] text-card-foreground">
+                <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
                   {peopleQuery.isPending ? (
                     <div className="space-y-3 p-4" role="status" aria-label={t("search.searchingPeople")}>
                       <Skeleton className="h-11 w-56" />
@@ -261,7 +262,7 @@ function SearchPage() {
                               )}
                               {person.bio && (
                                 <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-                                  {person.bio}
+                                  <RichText content={person.bio} mode="snippet" />
                                 </span>
                               )}
                             </span>

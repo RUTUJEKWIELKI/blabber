@@ -34,7 +34,7 @@ export function MiniChatHost({ myId }: { myId?: string }) {
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 hidden max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] md:flex">
+    <div className="fixed right-4 bottom-4 z-(--layer-floating) hidden max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) md:flex">
       <div
         className="flex items-center justify-end gap-0.5 border-b border-border px-1"
         onTouchStart={(event) => {

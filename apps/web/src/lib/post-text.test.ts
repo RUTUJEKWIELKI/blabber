@@ -28,6 +28,11 @@ describe("post text parsing", () => {
     expect(tokens[1]).toMatchObject({ href: "https://example.com/a" });
   });
 
+  it("ignores hashtags and mentions inside code and URLs", () => {
+    expect(parseHashtags("`#code` #real https://example.com/#frag")).toEqual(["real"]);
+    expect(parseMentions("`@codeuser` @realuser")).toEqual(["realuser"]);
+  });
+
   it("assigns a stable avatar token per name", () => {
     expect(getAvatarToken("Ola Kowalska")).toBe(getAvatarToken("ola kowalska"));
     expect(getAvatarToken("Ola Kowalska")).toBeGreaterThanOrEqual(1);

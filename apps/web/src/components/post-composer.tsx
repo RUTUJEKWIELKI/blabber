@@ -1,12 +1,15 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
+import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, CalendarClock, ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
+import { useFullscreen } from "@/components/fullscreen-overlay";
+import { RichText } from "@/components/rich-text";
+import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { useI18n } from "@/lib/i18n";
 import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
@@ -121,6 +124,7 @@ export function PostComposer({
   const friendLists = friendsOverview.data?.lists ?? [];
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const richEditor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
   const firstUrl = useMemo(() => content.match(/https?:\/\/[^\s<>"]+/)?.[0]?.replace(/[),.!?;:]+$/, "") ?? "", [content]);
   useEffect(() => {
     if (!firstUrl) { setLinkPreview(null); return; }
@@ -160,6 +164,7 @@ export function PostComposer({
   const createPost = useMutation(
     trpc.post.create.mutationOptions({
       onSuccess: async (post) => {
+        richEditor.resetHistory();
         setContent("");
         setImageUrl("");
         setImageAlt("");
@@ -190,6 +195,7 @@ export function PostComposer({
   );
 
   const resetEditor = async () => {
+    richEditor.resetHistory();
     setContent("");
     setArticleTitle("");
     setGallery([]);
@@ -338,7 +344,7 @@ export function PostComposer({
   function applySuggestion(item: { insert: string }) {
     const caret = textareaRef.current?.selectionStart ?? content.length;
     const before = content.slice(0, caret).replace(/[@#][\p{L}\p{N}_]{1,30}$/u, item.insert);
-    setContent(before + content.slice(caret));
+    richEditor.onValueChange(before + content.slice(caret));
     setSuggestions([]);
     textareaRef.current?.focus();
   }
@@ -346,7 +352,7 @@ export function PostComposer({
     <form
       ref={fullscreen.ref}
       className={cn(
-        "rounded-[14px] border border-border bg-card p-3.5 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] transition-shadow duration-150 focus-within:shadow-[0_4px_14px_rgba(16,24,40,0.06)] sm:p-4",
+        "rounded-[14px] border border-border bg-card p-3.5 text-card-foreground shadow-(--shadow-card) transition-shadow duration-150 focus-within:shadow-(--shadow-popover) sm:p-4",
         fullscreen.className,
         fullscreen.isFullscreen && "overflow-y-auto overscroll-contain rounded-none border-0 p-4 sm:p-6",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
@@ -400,7 +406,7 @@ export function PostComposer({
             ref={textareaRef}
             aria-autocomplete="list"
             aria-expanded={suggestions.length > 0}
-            onChange={(event) => { setContent(event.target.value); void updateSuggestions(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
+            onChange={(event) => { richEditor.onValueChange(event.target.value); void updateSuggestions(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
             onPaste={(event) => {
               if (parentId) return;
               const file = [...event.clipboardData.items]
@@ -411,6 +417,7 @@ export function PostComposer({
               void handleImageFile(file);
             }}
             onKeyDown={(event) => {
+              if (richEditor.handleKeyDown(event)) return;
               if (suggestions.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();
                 setSuggestionIndex((i) => (i + (event.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length);
@@ -427,14 +434,58 @@ export function PostComposer({
             aria-invalid={Boolean(error)}
           />
 
+          {expanded && (
+            <div className="-ml-2 mt-1 flex items-center gap-1">
+              <RichTextToolbar
+                editor={richEditor}
+                className="min-w-0 flex-1"
+                fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+              />
+              {(parentId || quotedPost) && (
+                <button
+                  type="button"
+                  aria-pressed={showPreview}
+                  onClick={() => setShowPreview((v) => !v)}
+                  className={cn(
+                    "min-h-11 shrink-0 cursor-pointer rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                    showPreview ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {t("social.preview")}
+                </button>
+              )}
+            </div>
+          )}
+          {(parentId || quotedPost) && showPreview && content.trim() && (
+            <div className="mt-2 rounded-[14px] bg-muted/50 p-3.5 text-[15px] leading-[1.45] font-normal" aria-label={t("social.preview")}>
+              <RichText content={content} />
+            </div>
+          )}
+
           {quotedPost && <QuotedPost post={quotedPost} />}
-          {suggestions.length > 0 && (
-            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          {/* Portalled + anchored to the textarea: suggestions flip
+              above the composer near the viewport bottom instead of
+              pushing layout or clipping inside fullscreen/scroll
+              containers. Focus stays in the textarea (arrow keys are
+              handled there); outside click / Escape dismiss. */}
+          <AnchoredOverlay
+            open={suggestions.length > 0}
+            onClose={() => setSuggestions([])}
+            anchor={textareaRef}
+            side="bottom"
+            align="start"
+            matchAnchorWidth
+            role="listbox"
+            aria-label={t("composer.suggestions")}
+            restoreFocus={false}
+            className="rounded-[14px] border border-border bg-popover text-popover-foreground shadow-(--shadow-popover)"
+          >
+            <ul>
               {suggestions.map((item, index) => (
                 <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer truncate px-3 text-left text-[15px] transition-colors hover:bg-muted/60 ${index === suggestionIndex ? "bg-accent font-medium" : ""}`} title={item.label}>{item.label}</button></li>
               ))}
             </ul>
-          )}
+          </AnchoredOverlay>
           {linkLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
           {linkPreview && (
             <div className="mt-3 flex gap-3 rounded-[14px] bg-background p-3">
@@ -455,7 +506,7 @@ export function PostComposer({
                       onClick={() => setMode(value)}
                       className={cn(
                         "min-h-10 cursor-pointer rounded-[8px] px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                        mode === value ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgba(16,24,40,0.08)]" : "font-medium text-muted-foreground hover:text-foreground",
+                        mode === value ? "bg-card font-semibold text-foreground shadow-(--shadow-card)" : "font-medium text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {t(`social.mode.${value}` as never)}
@@ -468,7 +519,7 @@ export function PostComposer({
                   onClick={() => setShowPreview((v) => !v)}
                   className={cn(
                     "min-h-10 cursor-pointer rounded-[8px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                    showPreview ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    showPreview ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   {t("social.preview")}
@@ -486,7 +537,7 @@ export function PostComposer({
                   <input value={articleTitle} maxLength={140} onChange={(e) => setArticleTitle(e.target.value)} placeholder={t("social.articleTitlePlaceholder")} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
                 </label>
               )}
-              {mode === "article" && <p className="text-xs text-muted-foreground">{t("social.markdownHint")}</p>}
+              {mode === "article" && <p className="text-xs text-muted-foreground">{t("format.hint")}</p>}
               {showPreview && content.trim() && (
                 <div className="rounded-[14px] bg-card p-3.5" aria-label={t("social.preview")}>
                   {mode === "article" ? (
@@ -499,12 +550,12 @@ export function PostComposer({
                       {threadParts.map((part, index) => (
                         <li key={index} className="rounded-[12px] bg-card p-3 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">
                           <span className="mb-1 block text-xs font-medium text-muted-foreground">{index + 1}/{threadParts.length}</span>
-                          {part}
+                          <RichText content={part} />
                         </li>
                       ))}
                     </ol>
                   ) : (
-                    <p className="text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">{content}</p>
+                    <div className="text-[15px] leading-[1.45] font-normal break-words"><RichText content={content} /></div>
                   )}
                 </div>
               )}
@@ -567,7 +618,7 @@ export function PostComposer({
               )}
               {mode === "post" && (
                 <label className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium">
-                  <CalendarClock className="size-[18px] text-primary" aria-hidden="true" /> {t("composer.schedule")}
+                  <CalendarClock className="size-[18px] text-primary-text" aria-hidden="true" /> {t("composer.schedule")}
                   <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-[10px] border border-border bg-card px-3 text-base font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
                 </label>
               )}
@@ -581,7 +632,7 @@ export function PostComposer({
                   <label key={index} className="block text-sm">{t("composer.optionN", { count: index + 1 })}
                     <input value={option} maxLength={80} onChange={(e) => setPollOptions(pollOptions.map((o, i) => i === index ? e.target.value : o))} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
                 ))}
-                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-[10px] border-primary/30 bg-transparent px-3.5 font-medium text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
+                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-[10px] border-primary/30 bg-transparent px-3.5 font-medium text-primary-text hover:bg-primary/10 hover:text-primary-text" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
               </div>}
               {showImage && <div className="space-y-2 rounded-[12px] bg-muted/50 p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -590,7 +641,7 @@ export function PostComposer({
                 </div>
                 <p className="text-xs text-muted-foreground">{t("upload.dropHint")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-primary/30 bg-card px-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-primary/30 bg-card px-3.5 text-sm font-medium text-primary-text transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
                     {t("social.galleryAdd")}
                     <input
                       type="file"
@@ -646,29 +697,28 @@ export function PostComposer({
             </div>
           )}
           {schedule && mode === "post" && !optionsOpen && (
-            <p className="mt-2 text-[13px] font-medium text-primary">
+            <p className="mt-2 text-[13px] font-medium text-primary-text">
               {t("post.scheduledFor", { date: formatDateTime(schedule, language) })}
             </p>
           )}
           <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
             {!parentId && mode === "post" && (
-              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary" : "text-primary hover:bg-primary/10")}>
+              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <BarChart3 className="size-[19px]" aria-hidden="true" />
               </button>
             )}
             {!parentId && (
-              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary" : "text-primary hover:bg-primary/10")}>
+              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <ImagePlus className="size-[19px]" aria-hidden="true" />
               </button>
             )}
             {!parentId && (
-              <button type="button" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+              <button type="button" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 <SlidersHorizontal className="size-[18px]" aria-hidden="true" />
                 {t("composer.options")}
                 {optionsActive && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />}
               </button>
             )}
-              <FullscreenToggleButton isFullscreen={fullscreen.isFullscreen} onToggle={fullscreen.toggle} enterLabel={t("chat.fullscreen")} exitLabel={t("chat.exitFullscreen")} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring" />
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pl-2">
             <p id={`${fieldId}-hint`} className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground">
               <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">

@@ -4,7 +4,7 @@ import { Cake, CalendarDays, Link2, Lock, MapPin, MessageCircle, Share2, Users }
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { trpc } from "@/utils/trpc";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { FollowButton } from "@/components/follow-button";
@@ -54,8 +54,8 @@ export type Profile = {
 };
 export const BANNER_STYLES: Record<string, string> = {
   green: "bg-[linear-gradient(120deg,var(--accent),var(--muted)_55%,color-mix(in_oklab,var(--primary)_24%,var(--card)))]",
-  clay: "bg-destructive/80",
-  ink: "bg-foreground",
+  clay: "bg-[#9A3B1E]",
+  ink: "bg-[#26221C]",
   paper: "bg-muted",
   stripes: "bg-[repeating-linear-gradient(45deg,var(--primary)_0_12px,var(--accent)_12px_24px)]",
   dots: "bg-[radial-gradient(var(--primary)_1.5px,transparent_1.5px)] bg-[length:16px_16px] bg-accent",
@@ -147,6 +147,7 @@ export function ProfileHeader({
 }) {
   const isOwner = profile.isSelf || previewAsOther;
   const { t, language } = useI18n();
+  const navigate = useNavigate();
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
   // Stored values can bypass tRPC validation via Better Auth
   // additionalFields; only http(s) may become a clickable href.
@@ -156,13 +157,14 @@ export function ProfileHeader({
     return url ? [{ label: link.label, url }] : [];
   });
   const [shareOpen, setShareOpen] = useState(false);
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <section
       aria-label={t("common.profileOf", { name: profile.name })}
       className="space-y-3"
     >
-      <div className="overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+      <div className="overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card)">
       {profile.bannerUrl ? (
         <img src={profile.bannerUrl} alt="" aria-hidden="true" className="h-28 w-full rounded-t-[16px] object-cover sm:h-36" />
       ) : (
@@ -180,9 +182,12 @@ export function ProfileHeader({
         <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 pt-3">
           {profile.username && (
             <button
+              ref={shareButtonRef}
               type="button"
               aria-label={t("profile.shareProfileOf", { name: profile.name })}
-              onClick={() => setShareOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={shareOpen}
+              onClick={() => setShareOpen((value) => !value)}
               className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Share2 className="size-4" aria-hidden="true" />
@@ -204,14 +209,14 @@ export function ProfileHeader({
         {profile.username && (
           <p className="text-sm leading-5 break-all text-muted-foreground">@{profile.username}</p>
         )}
-        {profile.statusText && <p className="mt-2 inline-flex max-w-full rounded-full bg-accent px-2.5 py-1 text-[13px] font-medium break-words text-primary">{profile.statusText}</p>}
+        {profile.statusText && <p className="mt-2 inline-flex max-w-full rounded-full bg-accent px-2.5 py-1 text-[13px] font-medium break-words text-primary-text">{profile.statusText}</p>}
         {profile.musicStatus && <p className="mt-1 text-sm break-words text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
         {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
         {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
         {profile.bio && (
-          <p className="mt-2 max-w-prose text-[15px] leading-[1.45] font-normal break-words whitespace-pre-wrap text-foreground">
+          <div className="mt-2 max-w-prose text-[15px] leading-[1.45] font-normal break-words text-foreground">
             <RichText content={profile.bio} />
-          </p>
+          </div>
         )}
       </div>
 
@@ -238,7 +243,7 @@ export function ProfileHeader({
               href={websiteUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-11 max-w-full items-center break-all rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 max-w-full items-center break-all rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Link2 className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
               {websiteUrl}
@@ -250,7 +255,7 @@ export function ProfileHeader({
       {profileLinks.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {profileLinks.slice(0, 3).map((link) => (
-            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-1 font-medium break-all text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5 shrink-0" aria-hidden="true" />{link.label}</a></li>
+            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-1 font-medium break-all text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5 shrink-0" aria-hidden="true" />{link.label}</a></li>
           ))}
         </ul>
       )}
@@ -300,7 +305,7 @@ export function ProfileHeader({
           <Link
             to="/users/$userId"
             params={{ userId: profile.id }}
-            className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t("common.viewFullProfile")}
           </Link>
@@ -321,9 +326,16 @@ export function ProfileHeader({
           onClose={() => setShareOpen(false)}
           heading={t("profile.shareProfile")}
           text={profile.bio ?? t("common.onIncommon", { name: `${profile.name} (@${profile.username})` })}
-          shareUrl={profileShareUrl(profile.username)}
+          shareUrl={
+            profile.isPrivate
+              ? `${window.location.origin}/users/${encodeURIComponent(profile.id)}`
+              : profileShareUrl(profile.username)
+          }
           username={profile.username}
           embedUrl={(theme) => profileEmbedUrl(profile.username!, theme)}
+          anchorRef={shareButtonRef}
+          isPublic={!profile.isPrivate}
+          onShareViaMessage={() => void navigate({ to: "/messages" })}
         />
       )}
     </section>

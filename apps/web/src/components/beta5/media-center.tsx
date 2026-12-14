@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -42,7 +43,8 @@ function Lightbox({ items, index, onClose, onIndex }: {
   const dialogRef = useModal(Boolean(item), onClose);
   if (!item) return null;
   return (
-    <div ref={dialogRef} className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
+    <OverlayPortal>
+    <div ref={dialogRef} className="fixed inset-0 z-(--layer-overlay) flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
       aria-label={item.imageAlt ?? t("beta5.mediaTitle")}>
       <div className="flex items-center justify-between gap-2 text-white">
         <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>
@@ -81,6 +83,7 @@ function Lightbox({ items, index, onClose, onIndex }: {
       </div>
       <p className="mx-auto line-clamp-2 max-w-2xl text-center text-sm break-words text-white">{item.content}</p>
     </div>
+    </OverlayPortal>
   );
 }
 
@@ -193,7 +196,7 @@ function GalleryOrder({ item }: { item: MediaItem }) {
       <h3 className="text-sm font-semibold">{t("beta5.mediaReorder")}</h3>
       <ul className="mt-2 flex flex-wrap gap-2">
         {order.map((url, index) => (
-          <li key={url} className="w-24">
+          <li key={`${url}-${index}`} className="w-24">
             <img src={url} alt="" loading="lazy" className="aspect-square w-full rounded-2xl object-cover" />
             <div className="mt-1 flex gap-1">
               <Button type="button" size="sm" variant="outline" className="min-h-11 flex-1 rounded-full font-semibold"
@@ -259,7 +262,7 @@ export function MediaCenter() {
           {([["all", t("beta5.mediaAll")], ["mine", t("beta5.mediaMine")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -279,7 +282,7 @@ export function MediaCenter() {
                   <p className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="truncate">{item.author.name}</span>
                     <Link to="/posts/$postId" params={{ postId: item.id }}
-                      className="inline-flex min-h-11 shrink-0 items-center font-medium text-primary underline-offset-4 hover:underline">
+                      className="inline-flex min-h-11 shrink-0 items-center font-medium text-primary-text underline-offset-4 hover:underline">
                       {t("beta5.mediaOpenPost")}
                     </Link>
                   </p>

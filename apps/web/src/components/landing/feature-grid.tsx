@@ -10,7 +10,7 @@ export function FeatureGrid() {
         <p className="mt-2 max-w-md text-[15px] leading-6 text-muted-foreground">
           {t("landing.feature1Body")}
         </p>
-        <a href="#podglad" className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline">{t("landing.feature1Link")}</a>
+        <a href="#podglad" className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary-text underline-offset-4 hover:underline">{t("landing.feature1Link")}</a>
       </div>
       <div className="divide-y divide-border [&_p]:mt-2 [&_p]:leading-6 [&_p]:text-muted-foreground [&_h3]:text-[17px] [&_h3]:font-semibold">
         <div className="pb-5">

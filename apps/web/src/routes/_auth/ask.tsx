@@ -96,7 +96,7 @@ function AskPage() {
         <UniqueNotifications />
 
         <h2 className="mt-8 flex items-center gap-2 text-[17px] leading-6 font-semibold">
-          <MessageCircleQuestion className="size-5 text-primary" aria-hidden="true" />
+          <MessageCircleQuestion className="size-5 text-primary-text" aria-hidden="true" />
           {t("unique.askInbox")}
         </h2>
         {inbox.isPending ? (
@@ -266,7 +266,7 @@ function AskPage() {
             <EmptyBox>{t("unique.askSentEmpty")}</EmptyBox>
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
             {sent.data.map((item) => (
               <li key={item.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

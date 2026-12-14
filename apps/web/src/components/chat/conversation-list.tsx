@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -22,6 +23,8 @@ import { MessagesSkeleton } from "@/components/skeletons";
 import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 
+import { RichText } from "@/components/rich-text";
+import { richTextSnippet } from "@/lib/rich-text/parser";
 import {
   chat, conversationImage, conversationName, openMiniChat, useChatEvents,
   type ChatMessage, type ConversationSummary,
@@ -98,7 +101,7 @@ function MemberPicker({
                   <span className="block truncate text-sm font-medium">{person.name}</span>
                   {person.username && <span className="block truncate text-xs text-muted-foreground">@{person.username}</span>}
                 </span>
-                {isSelected && <Check className="size-5 text-primary" aria-hidden="true" />}
+                {isSelected && <Check className="size-5 text-primary-text" aria-hidden="true" />}
               </button>
             </li>
           );
@@ -151,8 +154,9 @@ function CreateDialog({
   }
 
   return (
+    <OverlayPortal>
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
+      className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
       role="presentation"
       onClick={onClose}
     >
@@ -161,7 +165,7 @@ function CreateDialog({
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); submit(); }}
       >
@@ -210,6 +214,7 @@ function CreateDialog({
         </div>
       </form>
     </div>
+    </OverlayPortal>
   );
 }
 
@@ -317,7 +322,7 @@ export function ConversationList({
     const kind = previewKind(item.lastMessage);
     const text =
       kind === "text"
-        ? item.lastMessage?.content ?? ""
+        ? richTextSnippet(item.lastMessage?.content ?? "", { spoilerPlaceholder: t("format.spoilerHidden") })
         : kind === "photo"
           ? t("chat.previewPhoto")
           : kind === "video"
@@ -347,7 +352,7 @@ export function ConversationList({
       onClick={() => setFolder(value)}
       className={cn(
         "min-h-11 shrink-0 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-        folder === value ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground",
+        folder === value ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground",
       )}
     >
       {label}
@@ -409,7 +414,7 @@ export function ConversationList({
       </div>
 
       {query.trim().length >= 2 && searchHits.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]" aria-label={t("chat.searchResults")}>
+        <section className="mb-3 rounded-2xl border border-border bg-card shadow-(--shadow-card)" aria-label={t("chat.searchResults")}>
           <h3 className="border-b border-border px-4 py-2 text-sm font-semibold">{t("chat.searchResults")}</h3>
           <ul className="divide-y divide-border">
             {searchHits.slice(0, 10).map((hit) => (
@@ -420,7 +425,7 @@ export function ConversationList({
                   className="block px-4 py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <span className="font-semibold">{hit.sender?.name}</span>
-                  <span className="block truncate text-muted-foreground">{hit.content}</span>
+                  <span className="block truncate text-muted-foreground">{hit.content ? <RichText content={hit.content} mode="snippet" /> : null}</span>
                 </Link>
               </li>
             ))}
@@ -428,7 +433,7 @@ export function ConversationList({
         </section>
       )}
 
-      <div className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+      <div className="min-h-0 overflow-y-auto rounded-2xl border border-border bg-card shadow-(--shadow-card)">
         {folder === "requests" ? (
           requestsQuery.isPending ? (
             <MessagesSkeleton />
@@ -502,9 +507,9 @@ export function ConversationList({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
                           <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-semibold")} title={name}>{name}</span>
-                          {item.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-label={t("chat.pinnedConversation")} />}
+                          {item.pinned && <Pin className="size-3.5 shrink-0 text-primary-text" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
-                          <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary" : "text-muted-foreground")}>
+                          <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary-text" : "text-muted-foreground")}>
                             {timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
                           </time>
                         </span>
@@ -526,7 +531,7 @@ export function ConversationList({
                         aria-label={t("chat.miniChat")}
                         title={t("chat.miniChat")}
                         onClick={() => openMiniChat(item.id)}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                       >
                         <SquareArrowOutUpRight className="size-4" aria-hidden="true" />
                       </button>
@@ -535,7 +540,7 @@ export function ConversationList({
                         aria-label={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         title={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         onClick={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                       >
                         {item.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
                       </button>
@@ -558,7 +563,7 @@ export function ConversationList({
                             },
                           );
                         }}
-                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                       >
                         {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
                       </button>

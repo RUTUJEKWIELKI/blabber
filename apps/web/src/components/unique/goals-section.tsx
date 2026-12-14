@@ -57,7 +57,7 @@ export function GoalsSection() {
   return (
     <section aria-label={t("unique.goalsTitle")}>
       <h2 className="mt-8 flex items-center gap-2 text-[17px] leading-6 font-semibold">
-        <Target className="size-5 text-primary" aria-hidden="true" />
+        <Target className="size-5 text-primary-text" aria-hidden="true" />
         {t("unique.goalsTitle")}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("unique.goalsBody")}</p>
@@ -86,7 +86,7 @@ export function GoalsSection() {
           <EmptyBox>{t("unique.goalEmpty")}</EmptyBox>
         </div>
       ) : (
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {goals.data.map((goal) => (
             <li key={goal.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">

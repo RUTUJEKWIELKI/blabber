@@ -11,11 +11,14 @@ import { highlightSegments } from "@/lib/beta5";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
+import { richTextToPlainText } from "@/lib/rich-text/parser";
 
 function Highlighted({ text, query }: { text: string; query: string }) {
+  const { t } = useI18n();
+  const safeText = richTextToPlainText(text, { spoilerPlaceholder: t("format.spoilerHidden") });
   return (
     <>
-      {highlightSegments(text, query).map((segment, i) =>
+      {highlightSegments(safeText, query).map((segment, i) =>
         segment.hit
           ? <mark key={i} className="rounded-sm bg-accent px-0.5 text-foreground">{segment.text}</mark>
           : <span key={i}>{segment.text}</span>,
@@ -171,7 +174,7 @@ export function Search2({ query, onRunSearch }: {
             {kinds.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={kind === id}
                 onClick={() => setKind(id)}
-                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
+                className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
                 {label}
               </button>
             ))}
@@ -198,7 +201,7 @@ export function Search2({ query, onRunSearch }: {
                   {t("beta5.searchDidYouMean")}{" "}
                   {results.data.didYouMean.map((candidate) => (
                     <button key={candidate} type="button" onClick={() => onRunSearch(candidate)}
-                      className="mr-2 min-h-11 cursor-pointer font-semibold text-primary underline-offset-4 hover:underline">
+                      className="mr-2 min-h-11 cursor-pointer font-semibold text-primary-text underline-offset-4 hover:underline">
                       {candidate}
                     </button>
                   ))}
@@ -222,7 +225,7 @@ export function Search2({ query, onRunSearch }: {
               {(kind === "all" || kind === "people") && (
                 <section aria-label={t("search.peopleTitle")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Users className="size-4 text-primary" aria-hidden="true" /> {t("search.peopleTitle")}
+                    <Users className="size-4 text-primary-text" aria-hidden="true" /> {t("search.peopleTitle")}
                   </h3>
                   {results.data.people.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
@@ -245,7 +248,7 @@ export function Search2({ query, onRunSearch }: {
               {(kind === "all" || kind === "communities") && (
                 <section aria-label={t("beta5.searchCommunities")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Users className="size-4 text-primary" aria-hidden="true" /> {t("beta5.searchCommunities")}
+                    <Users className="size-4 text-primary-text" aria-hidden="true" /> {t("beta5.searchCommunities")}
                   </h3>
                   {results.data.communities.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
@@ -262,7 +265,7 @@ export function Search2({ query, onRunSearch }: {
               {(kind === "all" || kind === "channels") && (
                 <section aria-label={t("beta5.searchChannels")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Radio className="size-4 text-primary" aria-hidden="true" /> {t("beta5.searchChannels")}
+                    <Radio className="size-4 text-primary-text" aria-hidden="true" /> {t("beta5.searchChannels")}
                   </h3>
                   {results.data.channels.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
@@ -282,7 +285,7 @@ export function Search2({ query, onRunSearch }: {
               {(kind === "all" || kind === "events") && (
                 <section aria-label={t("beta5.searchEvents")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <CalendarDays className="size-4 text-primary" aria-hidden="true" /> {t("beta5.searchEvents")}
+                    <CalendarDays className="size-4 text-primary-text" aria-hidden="true" /> {t("beta5.searchEvents")}
                   </h3>
                   {results.data.events.length === 0
                     ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
@@ -345,7 +348,7 @@ export function Search2({ query, onRunSearch }: {
               {results.data.hashtags.length > 0 && (
                 <section aria-label={t("common.hashtags")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Hash className="size-4 text-primary" aria-hidden="true" /> {t("common.hashtags")}
+                    <Hash className="size-4 text-primary-text" aria-hidden="true" /> {t("common.hashtags")}
                   </h3>
                   <ul className="mt-1 flex flex-wrap gap-1">
                     {results.data.hashtags.map(({ tag, count }) => (

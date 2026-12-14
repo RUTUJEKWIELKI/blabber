@@ -13,6 +13,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
+import { RichText } from "@/components/rich-text";
 
 export const Route = createFileRoute("/_auth/friends")({
   component: FriendsPage,
@@ -78,7 +79,7 @@ function FriendsPage() {
       <section className="py-6 sm:py-8">
         <PageHeader title={t("social.friendsTitle")} subtitle={t("social.friendsSubtitle")} />
 
-        <div className="mt-6 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+        <div className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:p-5">
           <UserSearchPicker
             label={t("social.addFriendTitle")}
             placeholder={t("social.searchPeople")}
@@ -100,7 +101,7 @@ function FriendsPage() {
             {data.incoming.length > 0 && (
               <section aria-label={t("social.incomingRequests")} className="mt-8">
                 <h2 className="text-[17px] leading-6 font-semibold">{t("social.incomingRequests")}</h2>
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   {data.incoming.map((row: any) => (
                     <li key={row.user.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <PersonLink row={row} />
@@ -121,7 +122,7 @@ function FriendsPage() {
             {data.outgoing.length > 0 && (
               <section aria-label={t("social.outgoingRequests")} className="mt-8">
                 <h2 className="text-[17px] leading-6 font-semibold">{t("social.outgoingRequests")}</h2>
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   {data.outgoing.map((row: any) => (
                     <li key={row.user.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <PersonLink row={row} />
@@ -136,7 +137,7 @@ function FriendsPage() {
 
             <section aria-label={t("social.friendsTitle")} className="mt-8">
               <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-                <Users className="size-5 text-primary" aria-hidden="true" />
+                <Users className="size-5 text-primary-text" aria-hidden="true" />
                 {t("social.friendsCount", { count: data.friends.length })}
               </h2>
               {data.friends.length === 0 ? (
@@ -144,7 +145,7 @@ function FriendsPage() {
                   <EmptyBox>{t("social.noFriendsYet")}</EmptyBox>
                 </div>
               ) : (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                   {data.friends.map((row: any) => (
                     <li key={row.user.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-3">
@@ -195,7 +196,7 @@ function FriendsPage() {
                 <h2 className="text-[17px] leading-6 font-semibold">{t("social.anniversaries")}</h2>
                 <ul className="mt-3 space-y-2">
                   {anniversaries.map((row: any) => (
-                    <li key={row.user.id} className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3 text-sm">
+                    <li key={row.user.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-3 text-sm">
                       {row.daysUntilAnniversary === 0
                         ? t("social.anniversaryToday", { name: row.user.name, count: row.years + 1 })
                         : t("social.anniversaryInDays", {
@@ -211,9 +212,9 @@ function FriendsPage() {
 
             <section aria-label={t("social.birthdays")} className="mt-8">
               <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-                <Cake className="size-5 text-primary" aria-hidden="true" /> {t("social.birthdays")}
+                <Cake className="size-5 text-primary-text" aria-hidden="true" /> {t("social.birthdays")}
               </h2>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-3">
                 <span className="text-sm">
                   <span className="font-medium">{t("social.birthdayReminders")}</span>
                   <span className="block text-muted-foreground">{t("social.birthdayRemindersHint")}</span>
@@ -236,7 +237,7 @@ function FriendsPage() {
                 ) : (
                   <ul className="mt-3 space-y-2">
                     {data.upcomingBirthdays.map((row: any) => (
-                      <li key={row.userId} className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-3 text-sm">
+                      <li key={row.userId} className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-3 text-sm">
                         <UserAvatar name={row.user.name} image={row.user.image} size="sm" />
                         <span className="min-w-0 flex-1">
                           {row.daysUntil === 0
@@ -273,7 +274,7 @@ function FriendsPage() {
               ) : (
                 <ul className="mt-4 space-y-3">
                   {data.lists.map((list: any) => (
-                    <li key={list.id} className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
+                    <li key={list.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{list.name}</h3>
                         <span className="text-xs text-muted-foreground">{t("social.listMembersCount", { count: list.members.length })}</span>
@@ -426,12 +427,12 @@ function MemoriesDialog({ friend, onClose }: { friend: FriendRow | null; onClose
               <p className="text-xs text-muted-foreground">
                 {post.author.name} · {formatDateTime(post.createdAt, language)}
               </p>
-              <p className="mt-1 text-sm leading-6 whitespace-pre-wrap break-words">{post.content}</p>
-              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 max-h-64 w-full rounded-xl object-cover" loading="lazy" decoding="async" />}
+              <div className="mt-1 text-sm leading-6 break-words"><RichText content={post.content} /></div>
+              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 aspect-[16/10] max-h-64 w-full rounded-xl object-cover" loading="lazy" decoding="async" />}
               <Link
                 to="/posts/$postId"
                 params={{ postId: post.id }}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary-text underline-offset-4 hover:underline"
               >
                 {t("common.openPost")}
               </Link>

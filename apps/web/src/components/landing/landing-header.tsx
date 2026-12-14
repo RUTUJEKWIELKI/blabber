@@ -22,7 +22,7 @@ export function LandingHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-(--layer-nav) border-b border-border bg-card/90 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-1 px-3 sm:px-8">
         <Link
           to="/"

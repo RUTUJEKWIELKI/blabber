@@ -156,6 +156,14 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
 function AstryxTheme({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme();
 
+  // Browser chrome follows the chosen theme, not a fixed brand blue:
+  // a blue bar above a graphite dark UI (or a light bar above it)
+  // reads as a rendering bug. Values mirror --background tokens.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = resolvedTheme === "dark" ? "#15181D" : "#F7F8FA";
+  }, [resolvedTheme]);
+
   return (
     <Theme
       theme={themes[defaultThemeSlug]}

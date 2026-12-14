@@ -189,7 +189,7 @@ export function QuietSettingsSection() {
         <h3 className="text-base font-semibold">{t("unique.quietTitle")}</h3>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("unique.quietBody")}</p>
         {isQuietActive(quiet) && (
-          <p className="mt-2 text-sm font-medium text-primary">{t("unique.quietActiveNote")}</p>
+          <p className="mt-2 text-sm font-medium text-primary-text">{t("unique.quietActiveNote")}</p>
         )}
         <div className="mt-2">
           <Toggle label={t("unique.quietEnable")} checked={quiet.quietEnabled} disabled={save.isPending} onChange={(v) => updateQuiet({ quietEnabled: v })} />

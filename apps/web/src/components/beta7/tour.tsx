@@ -57,7 +57,7 @@ export function BetaTour() {
   return (
     <aside
       aria-labelledby="beta7-tour-title"
-      className="fixed right-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-11rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_16px_40px_rgba(16,24,40,0.14)] p-5 sm:bottom-24"
+      className="fixed right-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-(--layer-floating) max-h-[calc(100dvh-11rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5 sm:bottom-24"
     >
       <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {t("beta7.tourTitle")} ·{" "}

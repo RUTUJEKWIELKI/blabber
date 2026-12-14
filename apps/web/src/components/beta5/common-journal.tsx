@@ -11,6 +11,7 @@ import { calendarGrid, downloadJson, journalDayCounts } from "@/lib/beta5";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
+import { RichText } from "@/components/rich-text";
 
 type Scope = "mine" | "shared" | "public";
 type Visibility = "private" | "followers" | "public";
@@ -74,7 +75,7 @@ export function CommonJournal() {
           });
         }}>
         <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-          <BookOpen className="size-5 text-primary" aria-hidden="true" /> {t("beta5.journalNew")}
+          <BookOpen className="size-5 text-primary-text" aria-hidden="true" /> {t("beta5.journalNew")}
         </h2>
         <label className={`${labelCls} mt-3`}>{t("beta5.journalTitleField")}
           <input value={title} onChange={(e) => setTitle(e.target.value)}
@@ -175,7 +176,7 @@ export function CommonJournal() {
           ] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={scope === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -271,7 +272,7 @@ export function CommonRewind() {
           {([["month", t("beta5.rewindMonth")], ["year", t("beta5.rewindYear")]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={kind === id}
               onClick={() => setKind(id)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${kind === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
           ))}
@@ -295,7 +296,7 @@ export function CommonRewind() {
         <>
           <section className={panelCls} aria-label={t("beta5.tabRewind")}>
             <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-              <History className="size-5 text-primary" aria-hidden="true" />
+              <History className="size-5 text-primary-text" aria-hidden="true" />
               {kind === "month" ? `${monthName(month)} ${year}` : year}
             </h2>
             {rewind.data.posts === 0 && rewind.data.activeDays === 0 ? (
@@ -331,7 +332,7 @@ export function CommonRewind() {
                 <h3 className="text-sm font-semibold">{t("extras.wrappedMostLiked")}</h3>
                 <Link to="/posts/$postId" params={{ postId: rewind.data.mostLikedPost.id }}
                   className="mt-1 block rounded-xl text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-                  {rewind.data.mostLikedPost.content}
+                  <RichText content={rewind.data.mostLikedPost.content} mode="snippet" />
                 </Link>
                 <p className="mt-1 text-xs text-muted-foreground">
                   ♥ {rewind.data.mostLikedPost.likeCount}

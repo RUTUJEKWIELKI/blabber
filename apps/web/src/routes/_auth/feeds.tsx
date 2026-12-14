@@ -60,7 +60,7 @@ function FeedPosts({ feedId, currentUserId }: { feedId: string; currentUserId: s
   const posts = query.data.pages.flatMap((page) => page.items) as unknown as FeedPost[];
   if (!posts.length) return <EmptyBox>{t("extras.feedNoPosts")}</EmptyBox>;
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
       <div className="space-y-3">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} currentUserId={currentUserId} />
@@ -111,7 +111,7 @@ function SharedFeed({ token, currentUserId }: { token: string; currentUserId: st
         {!posts.length ? (
           <EmptyBox>{t("extras.feedNoPosts")}</EmptyBox>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
             <div className="space-y-3">
               {posts.map((post) => (
                 <PostCard key={post.id} post={post} currentUserId={currentUserId} />
@@ -233,7 +233,7 @@ function FeedsPage() {
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {authors.map((author) => (
                       <li key={author.id}>
-                        <span className="inline-flex min-h-11 items-center gap-1 rounded-full border border-primary bg-primary/10 font-semibold text-primary px-3 text-sm font-medium">
+                        <span className="inline-flex min-h-11 items-center gap-1 rounded-full border border-primary bg-primary/10 font-semibold text-primary-text px-3 text-sm font-medium">
                           {author.name}
                           <button
                             type="button"

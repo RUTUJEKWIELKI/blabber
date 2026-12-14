@@ -38,7 +38,7 @@ function AnswerList({
   const { t } = useI18n();
   if (!answers.length) return <EmptyBox>{t("unique.dailyNoAnswers")}</EmptyBox>;
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
       {answers.map((answer) => (
         <li key={answer.id} className="px-4 py-3">
           <PersonLine user={answer.author} />
@@ -176,7 +176,7 @@ function DailyPage() {
             ) : !question ? (
               <div className={`${panelCls} mt-6`}>
                 <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
-                  <CalendarHeart className="size-5 text-primary" aria-hidden="true" />
+                  <CalendarHeart className="size-5 text-primary-text" aria-hidden="true" />
                   {t("unique.dailyNoQuestion")}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -251,12 +251,12 @@ function DailyPage() {
                     <EmptyBox>{t("unique.dailySimilarEmpty")}</EmptyBox>
                   </div>
                 ) : (
-                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+                  <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                     {similar.data.people.map((person, index) => (
                       <li key={person.author?.id ?? index} className="px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <PersonLine user={person.author} />
-                          <span className="text-sm font-semibold text-primary">
+                          <span className="text-sm font-semibold text-primary-text">
                             {t("unique.dailyScore", { score: person.score })}
                           </span>
                         </div>
@@ -287,7 +287,7 @@ function DailyPage() {
                 <EmptyBox>{t("unique.dailyArchiveEmpty")}</EmptyBox>
               </div>
             ) : (
-              <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+              <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
                 {archive.data.items.map((item) => (
                   <li key={item.id}>
                     <button

@@ -1,9 +1,13 @@
 import { Button } from "@blabber/ui/components/button";
+import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, CalendarClock, Mic, Paperclip, SendHorizontal, Square, Sticker, Timer, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useFullscreen } from "@/components/fullscreen-overlay";
+import { RichText } from "@/components/rich-text";
+import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { chatDraftKey, DISAPPEARING_OPTIONS, formatDuration } from "@/lib/chat-ui";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
@@ -65,6 +69,7 @@ export function ChatComposer({
     } catch { /* drafts are a convenience */ }
   }, [text, draftKey]);
   const [panel, setPanel] = useState<Panel>("none");
+  const rootRef = useRef<HTMLDivElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
@@ -136,6 +141,11 @@ export function ChatComposer({
     },
     [],
   );
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const fullscreen = useFullscreen<HTMLDivElement>();
+  const richEditor = useRichTextEditor({ value: text, onChange: onTextChange, textareaRef });
 
   function onTextChange(value: string) {
     setText(value);
@@ -254,7 +264,7 @@ export function ChatComposer({
   }
 
   const toolButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
+    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
 
   if (disabled) {
     return (
@@ -264,13 +274,42 @@ export function ChatComposer({
     );
   }
 
+  // Picker panels are portalled overlays anchored above the whole
+  // composer: they no longer shrink the thread, clip inside its
+  // scroll container, or paint under sticky bars. Clicks inside the
+  // composer (typing, toolbar toggles) do not dismiss them; outside
+  // click and Escape do.
+  const panelOverlay = (name: Panel, label: string, children: ReactNode) => (
+    <AnchoredOverlay
+      open={panel === name}
+      onClose={() => setPanel("none")}
+      anchor={rootRef}
+      side="top"
+      align="start"
+      offset={8}
+      matchAnchorWidth
+      role="dialog"
+      aria-label={label}
+      restoreFocus={false}
+      className="rounded-2xl"
+    >
+      {children}
+    </AnchoredOverlay>
+  );
+
   return (
-    <div className="border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div
+      ref={(element) => {
+        rootRef.current = element;
+        fullscreen.ref.current = element;
+      }}
+      className={`border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto" : ""}`}
+    >
       {replyTo && (
         <div className="mb-2 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm">
           <span className="min-w-0 flex-1 truncate">
             <span className="font-semibold">{t("chat.replyingTo", { name: replyTo.sender.name })}</span>{" "}
-            <span className="text-muted-foreground">{replyTo.content ?? t("chat.previewFile")}</span>
+            <span className="text-muted-foreground">{replyTo.content ? <RichText content={replyTo.content} mode="snippet" /> : t("chat.previewFile")}</span>
           </span>
           <button type="button" aria-label={t("chat.cancelReply")} onClick={onClearReply} className={toolButton}>
             <X className="size-4" aria-hidden="true" />
@@ -278,8 +317,8 @@ export function ChatComposer({
         </div>
       )}
 
-      {panel === "stickers" && (
-        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3">
+      {panelOverlay("stickers", t("chat.stickers"),
+        <div className="rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-3">
           <StickerPicker
             onPick={(sticker) =>
               sendWithOptimistic(
@@ -301,11 +340,11 @@ export function ChatComposer({
               )
             }
           />
-        </div>
+        </div>,
       )}
 
-      {panel === "gif" && gifConfigured && (
-        <div className="mb-2">
+      {gifConfigured && panelOverlay("gif", t("etap1.gif"),
+        <div>
           <GifPicker
             onPick={(gif) =>
               sendWithOptimistic(
@@ -320,11 +359,11 @@ export function ChatComposer({
               )
             }
           />
-        </div>
+        </div>,
       )}
 
-      {panel === "poll" && (
-        <div className="mb-2 space-y-2 rounded-2xl border border-border p-3">
+      {panelOverlay("poll", t("chat.poll"),
+        <div className="space-y-2 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-3">
           <input
             value={pollQuestion}
             onChange={(event) => setPollQuestion(event.target.value)}
@@ -356,11 +395,11 @@ export function ChatComposer({
               {t("chat.createPoll")}
             </Button>
           </div>
-        </div>
+        </div>,
       )}
 
-      {panel === "schedule" && (
-        <label className="mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3 text-sm">
+      {panelOverlay("schedule", t("chat.schedule"),
+        <label className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-3 text-sm">
           <span className="font-medium">{t("chat.scheduleAt")}</span>
           <input
             type="datetime-local"
@@ -373,23 +412,23 @@ export function ChatComposer({
               <X className="size-4" aria-hidden="true" />
             </button>
           )}
-        </label>
+        </label>,
       )}
 
-      {panel === "disappearing" && (
-        <div className="mb-2 flex flex-wrap items-center gap-1 rounded-2xl border border-border p-2" role="group" aria-label={t("chat.disappearing")}>
+      {panelOverlay("disappearing", t("chat.disappearing"),
+        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-2" role="group" aria-label={t("chat.disappearing")}>
           {DISAPPEARING_OPTIONS.map((option) => (
             <button
               key={option.seconds}
               type="button"
               aria-pressed={disappearing === option.seconds}
               onClick={() => setDisappearing(option.seconds)}
-              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground"}`}
+              className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${disappearing === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border text-muted-foreground"}`}
             >
               {t(option.key as MessageKey)}
             </button>
           ))}
-        </div>
+        </div>,
       )}
 
       {attachment && (
@@ -425,6 +464,14 @@ export function ChatComposer({
           </Button>
         </div>
       ) : (
+        <>
+        {(editorFocused || text.length > 0 || fullscreen.isFullscreen) && (
+          <RichTextToolbar
+            editor={richEditor}
+            className="-ml-2 mb-1"
+            fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+          />
+        )}
         <div className="flex flex-wrap items-end gap-1">
           <input
             ref={fileRef}
@@ -474,10 +521,14 @@ export function ChatComposer({
             </>
           )}
           <textarea
+            ref={textareaRef}
             value={text}
             rows={1}
-            onChange={(event) => onTextChange(event.target.value)}
+            onFocus={() => setEditorFocused(true)}
+            onBlur={() => setEditorFocused(false)}
+            onChange={(event) => richEditor.onValueChange(event.target.value)}
             onKeyDown={(event) => {
+              if (richEditor.handleKeyDown(event)) return;
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 void submit();
@@ -508,6 +559,7 @@ export function ChatComposer({
             </button>
           )}
         </div>
+        </>
       )}
       {uploading && (
         <p className="mt-1 px-2 text-xs text-muted-foreground" role="status">

@@ -295,7 +295,7 @@ export function ConversationSettings({
                   type="button"
                   aria-pressed={(conversation.disappearingSeconds ?? 0) === option.seconds}
                   onClick={() => updateConversation.mutate({ conversationId: conversation.id, disappearingSeconds: option.seconds || null })}
-                  className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border text-muted-foreground"}`}
+                  className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${(conversation.disappearingSeconds ?? 0) === option.seconds ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border text-muted-foreground"}`}
                 >
                   {t(option.key as MessageKey)}
                 </button>
@@ -438,7 +438,7 @@ export function ConversationSettings({
                       aria-label={t("chat.addMembers")}
                       disabled={addMembers.isPending}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
-                      className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <UserPlus className="size-5" aria-hidden="true" />
                     </button>

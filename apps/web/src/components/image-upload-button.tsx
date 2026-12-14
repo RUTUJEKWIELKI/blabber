@@ -31,7 +31,7 @@ export function ImageUploadButton({
       aria-busy={uploading || undefined}
       className={cn(
         buttonVariants({ variant: "outline", size: "sm" }),
-        "min-h-11 cursor-pointer rounded-full border-primary/30 bg-transparent px-4 font-semibold text-primary hover:bg-primary/10 hover:text-primary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
+        "min-h-11 cursor-pointer rounded-full border-primary/30 bg-transparent px-4 font-semibold text-primary-text hover:bg-primary/10 hover:text-primary-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
         className,
       )}
     >

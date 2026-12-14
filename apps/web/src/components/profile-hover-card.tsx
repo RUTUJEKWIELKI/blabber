@@ -1,8 +1,10 @@
+import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FollowButton } from "@/components/follow-button";
+import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
@@ -31,6 +33,7 @@ export function ProfileHoverCard({
   const { t, language } = useI18n();
   const [open, setOpen] = useState(false);
   const timers = useRef<number[]>([]);
+  const anchorRef = useRef<HTMLSpanElement>(null);
 
   const profileQuery = useQuery({
     ...trpc.user.profile.queryOptions({ userId }),
@@ -52,6 +55,7 @@ export function ProfileHoverCard({
 
   return (
     <span
+      ref={anchorRef}
       className="relative inline-flex min-w-0"
       onMouseEnter={() => schedule(() => setOpen(true), OPEN_DELAY_MS)}
       onMouseLeave={() => schedule(() => setOpen(false), CLOSE_DELAY_MS)}
@@ -66,14 +70,23 @@ export function ProfileHoverCard({
       }}
     >
       {children}
-      {open && (
-        <span
-          role="group"
-          aria-label={t("design.hoverProfile", { name })}
-          className={`v3-enter absolute top-full z-30 mt-2 block w-72 max-w-[calc(100vw-2rem)] rounded-[16px] border border-border bg-popover p-4 text-left text-popover-foreground shadow-[0_8px_24px_rgba(16,24,40,0.10)] ${
-            align === "end" ? "right-0" : "left-0"
-          }`}
-        >
+      {/* Portalled + anchored: an absolutely-positioned card inside a
+          post card was clipped by its paint containment and painted
+          under later posts. Flip/shift keep it in the viewport. */}
+      <AnchoredOverlay
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={anchorRef}
+        side="bottom"
+        align={align}
+        offset={8}
+        role="group"
+        aria-label={t("design.hoverProfile", { name })}
+        restoreFocus={false}
+        onMouseEnter={() => schedule(() => setOpen(true), 0)}
+        onMouseLeave={() => schedule(() => setOpen(false), CLOSE_DELAY_MS)}
+        className="v3-enter block w-72 rounded-[16px] border border-border bg-popover p-4 text-left text-popover-foreground shadow-(--shadow-popover)"
+      >
           {profileQuery.isPending || !profile ? (
             <span className="block text-sm text-muted-foreground" role="status">
               {t("design.loadingProfile")}
@@ -106,7 +119,7 @@ export function ProfileHoverCard({
               </span>
               {profile.bio && (
                 <span className="mt-3 line-clamp-3 block text-[15px] leading-[1.45] font-normal text-foreground">
-                  {profile.bio}
+                  <RichText content={profile.bio} mode="snippet" />
                 </span>
               )}
               <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -116,8 +129,7 @@ export function ProfileHoverCard({
               </span>
             </>
           )}
-        </span>
-      )}
+      </AnchoredOverlay>
     </span>
   );
 }

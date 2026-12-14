@@ -20,6 +20,7 @@ import {
 } from "../lib/chat";
 import { enqueueJob } from "../lib/jobs";
 import { publish, type RealtimeEvent } from "../lib/realtime";
+import { plainTextSnippet } from "../lib/text";
 import { createPresignedDownloadUrls, extractUploadKey, isSafeUploadKey } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
@@ -1003,7 +1004,7 @@ export const chatRouter = router({
             payload: {
               userIds: pushIds,
               title: sender?.name ?? "incommon",
-              body: (input.content ?? "").slice(0, 120) || "…",
+              body: plainTextSnippet(input.content ?? "", 120) || "…",
               url: `/messages/${input.conversationId}`,
               tag: `conversation:${input.conversationId}`,
             },

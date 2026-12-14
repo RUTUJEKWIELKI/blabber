@@ -18,13 +18,13 @@ function Post({ author, text, isReply = false }: { author: string; text: string;
         <p className="mt-1 leading-6 wrap-anywhere">{text}</p>
         <button type="button" aria-label={isReply ? t("landing.demoLikeReply", { text: author }) : t("landing.demoLikePost")}
           aria-pressed={liked} onClick={() => setLiked(!liked)}
-          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary active:bg-muted aria-pressed:text-primary">
+          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary-text active:bg-muted aria-pressed:text-primary-text">
           <Heart aria-hidden="true" size={17} fill={liked ? "currentColor" : "none"} />
           {liked ? t("landing.demoLiked") : t("landing.demoLike")}
         </button>
         <button type="button" aria-label={isReply ? t("landing.demoSaveReply", { text: author }) : t("landing.demoSavePost")}
           aria-pressed={saved} onClick={() => setSaved(!saved)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary active:bg-muted aria-pressed:text-primary">
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary-text active:bg-muted aria-pressed:text-primary-text">
           <Bookmark aria-hidden="true" size={17} fill={saved ? "currentColor" : "none"} />
           {saved ? t("landing.demoSaved") : t("landing.demoSave")}
         </button>
@@ -39,7 +39,7 @@ export function ProductPreview() {
   const [replies, setReplies] = useState<string[]>([]);
   return (
     <figure id="podglad" aria-label={t("landing.previewLabel")} className="min-w-0 scroll-mt-20">
-      <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 sm:px-6">
+      <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 sm:px-6">
         <figcaption className="border-b border-border py-4 font-semibold">{t("landing.previewTitle")}</figcaption>
         <div className="relative pt-5 before:absolute before:top-8 before:bottom-20 before:left-5 before:w-px before:bg-border">
           <Post author="Ola" text={t("landing.demoPost1")} />

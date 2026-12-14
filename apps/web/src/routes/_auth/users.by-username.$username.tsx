@@ -40,7 +40,7 @@ function UserByUsernamePage() {
 
         <div className="mt-3">
           {profileQuery.isPending ? (
-            <div className="space-y-3 rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4 sm:p-5">
+            <div className="space-y-3 rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) p-4 sm:p-5">
               <Skeleton className="size-20 rounded-full" />
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-4 w-64" />

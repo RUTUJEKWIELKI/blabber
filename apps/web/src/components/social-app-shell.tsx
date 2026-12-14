@@ -1,4 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
+import { OverlayPortal } from "@blabber/ui/components/overlay";
+import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
@@ -157,7 +159,7 @@ function RightRail() {
               </p>
               <Link
                 to="/search"
-                className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {t("design.findPeopleAction")}
               </Link>
@@ -215,9 +217,11 @@ export default function SocialAppShell({
   // because nothing is hand-passed by route components any more.
   const activePage = navPageForPath(location.pathname);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsRef = useModal(shortcutsOpen, () => setShortcutsOpen(false));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mobileMoreRef = useModal(mobileMoreOpen, () => setMobileMoreOpen(false));
   // A "More" destination must show its active item, not hide it
   // behind a collapsed section (e.g. /personalize, /live).
   const activeInMore = moreDestinations.some((d) => d.page === activePage)
@@ -361,6 +365,13 @@ export default function SocialAppShell({
     }
   });
   const { t, language: lang } = useI18n();
+  // CSS reduced-motion rules cannot stop JS smooth scrolling; check
+  // both the OS setting and the in-app preference (data attribute).
+  const scrollBehavior = (): ScrollBehavior =>
+    document.documentElement.dataset.reduceMotion === "true" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
   function focusComposer() {
     const composer = document.querySelector<HTMLTextAreaElement>("[data-post-composer]");
     if (composer) {
@@ -418,7 +429,7 @@ export default function SocialAppShell({
         if (composer) {
           event.preventDefault();
           composer.focus();
-          composer.scrollIntoView({ block: "center", behavior: "smooth" });
+          composer.scrollIntoView({ block: "center", behavior: scrollBehavior() });
         }
       } else if (event.key === "Escape") {
         setShortcutsOpen(false);
@@ -431,8 +442,8 @@ export default function SocialAppShell({
         event.preventDefault();
         const current = cards.findIndex((card) => card === document.activeElement || card.contains(document.activeElement));
         const next = event.key.toLowerCase() === "j" ? Math.min(current + 1, cards.length - 1) : Math.max(current - 1, 0);
-        cards[next < 0 ? 0 : next]?.focus();
-        cards[next < 0 ? 0 : next]?.scrollIntoView({ block: "center", behavior: "smooth" });
+        cards[next < 0 ? 0 : next]?.focus({ preventScroll: true });
+        cards[next < 0 ? 0 : next]?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -458,9 +469,9 @@ export default function SocialAppShell({
 
   return (
     <>
-    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
     <div className="min-h-dvh w-full bg-background md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)_clamp(300px,23vw,420px)] xl:gap-7">
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-4 lg:py-4">
+      <div className="fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-4 lg:py-4">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
@@ -495,7 +506,7 @@ export default function SocialAppShell({
                   {showBadge && (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-2 -right-3 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold tabular-nums text-primary-foreground"
+                      className="absolute -top-1.5 -right-2 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold tabular-nums text-primary-foreground"
                     >
                       {badgeCount > 99 ? "99+" : badgeCount}
                     </span>
@@ -620,7 +631,7 @@ export default function SocialAppShell({
       </div>
 
       <div className="min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-10 lg:px-2 xl:px-0">
-        <header className="sticky top-0 z-20 -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
+        <header className="sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <Link
             to="/"
             className="inline-flex min-h-11 items-center rounded-full px-2 text-xl text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
@@ -651,12 +662,14 @@ export default function SocialAppShell({
       <RightRail />
 
       {mobileMoreOpen && (
+        <OverlayPortal>
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+          className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
           role="presentation"
           onClick={() => setMobileMoreOpen(false)}
         >
           <div
+            ref={mobileMoreRef}
             role="dialog"
             aria-modal="true"
             aria-label={t("design.moreNavigation")}
@@ -689,15 +702,18 @@ export default function SocialAppShell({
             </nav>
           </div>
         </div>
+        </OverlayPortal>
       )}
 
       {shortcutsOpen && (
+        <OverlayPortal>
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
+          className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
           role="presentation"
           onClick={() => setShortcutsOpen(false)}
         >
           <div
+            ref={shortcutsRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
@@ -742,6 +758,7 @@ export default function SocialAppShell({
             </dl>
           </div>
         </div>
+        </OverlayPortal>
       )}
     </div>
     {paletteOpen && (

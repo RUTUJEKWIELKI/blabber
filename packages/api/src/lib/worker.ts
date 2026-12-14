@@ -7,6 +7,7 @@ import { readVapidConfig, sendPush, type PushSender, type VapidConfig } from "./
 import { publish } from "./realtime";
 import { trashPurgeCutoff } from "./post-visibility";
 import { deleteObject, extractUploadKey, isSafeUploadKey } from "./s3";
+import { plainTextSnippet } from "./text";
 
 /**
  * Background execution for Etap 1: scheduled publication (messages +
@@ -90,7 +91,7 @@ async function publishOneMessage(db: Db, message: Db, now: Date, log: WorkerLog)
       payload: {
         userIds: recipientIds,
         title: message.sender?.name ?? "incommon",
-        body: (message.content ?? "").slice(0, 120) || "…",
+        body: plainTextSnippet(message.content ?? "", 120) || "…",
         url: `/messages/${message.conversationId}`,
         tag: `conversation:${message.conversationId}`,
       },
@@ -444,7 +445,7 @@ export async function openDueCapsules(
       payload: {
         userIds: audience,
         title: "incommon",
-        body: capsule.title ? `Time capsule opened: ${capsule.title}` : "A time capsule opened",
+        body: plainTextSnippet(capsule.title ? `Time capsule opened: ${capsule.title}` : "A time capsule opened"),
         url: "/time-capsule",
         tag: `capsule:${capsule.id}`,
       },
@@ -517,7 +518,7 @@ export async function notifyDueCountdowns(
       payload: {
         userIds: [row.userId],
         title: "incommon",
-        body: label ? `Countdown ended: ${label}` : "A story countdown ended",
+        body: plainTextSnippet(label ? `Countdown ended: ${label}` : "A story countdown ended"),
         url: "/home",
         tag: `countdown:${row.storyId}:${row.elementId}`,
       },
@@ -626,7 +627,7 @@ export async function runPushSend(
       subscription,
       {
         title: payload.title ?? "incommon",
-        body: payload.body ?? "",
+        body: plainTextSnippet(payload.body ?? ""),
         url: payload.url,
         tag: payload.tag,
       },

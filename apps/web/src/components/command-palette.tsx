@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Bell,
@@ -178,8 +179,9 @@ export function CommandPalette({
   let lastGroup: PaletteItem["group"] | null = null;
 
   return (
+    <OverlayPortal>
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[min(10dvh,4rem)]"
+      className="fixed inset-0 z-(--layer-overlay) flex items-start justify-center bg-black/40 p-4 pt-[min(10dvh,4rem)]"
       role="presentation"
       onClick={onClose}
     >
@@ -188,7 +190,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("design.commandPalette")}
-        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-[0_16px_40px_rgba(16,24,40,0.14)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
+        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-(--shadow-dialog)"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">
@@ -272,5 +274,6 @@ export function CommandPalette({
         </p>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

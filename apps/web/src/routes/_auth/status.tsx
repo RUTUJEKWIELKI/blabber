@@ -181,7 +181,7 @@ function StatusPage() {
           {t("status.subtitle")}
         </p>
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {state.phase === "loading" ? (
             <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
               {t("status.checking")}

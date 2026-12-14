@@ -67,7 +67,7 @@ export function EventCard({
         <img
           src={event.imageUrl}
           alt={t("extras.eventImageAlt")}
-          className="mb-4 max-h-56 w-full rounded-xl object-cover"
+          className="mb-4 aspect-[16/10] max-h-56 w-full rounded-xl object-cover"
           loading="lazy"
         />
       )}
@@ -90,7 +90,7 @@ export function EventCard({
       <SharedLine shared={shared} />
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+          <CalendarDays className="size-4 text-primary-text" aria-hidden="true" />
           <time dateTime={event.startsAt}>{formatDateTime(event.startsAt, language)}</time>
           {event.endsAt && (
             <>
@@ -101,7 +101,7 @@ export function EventCard({
         </span>
         {event.location && (
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-4 text-primary" aria-hidden="true" /> {event.location}
+            <MapPin className="size-4 text-primary-text" aria-hidden="true" /> {event.location}
           </span>
         )}
       </p>

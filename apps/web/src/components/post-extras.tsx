@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Eye, Flag, History, Repeat2, X } from "lucide-react";
@@ -21,9 +22,12 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
   const { t } = useI18n();
   const ref = useFocusTrap(open, onClose);
   if (!open) return null;
+  // Portal: dialogs opened from a post card must escape its
+  // content-visibility paint containment (see overlay system docs).
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-[0_12px_32px_rgba(16,24,40,0.12)]" onClick={(e) => e.stopPropagation()}>
+    <OverlayPortal>
+    <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-(--shadow-dialog)" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
           <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
@@ -31,6 +35,7 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
         <div className="mt-4">{children}</div>
       </div>
     </div>
+    </OverlayPortal>
   );
 }
 
@@ -38,9 +43,9 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
   const { language } = useI18n();
   return (
     <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-2.5 block rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      <p className="text-[15px] leading-5"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
-      <p className="mt-0.5 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words"><RichText content={post.content} /></p>
-      {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" />}
+      <p className="text-[15px] leading-5 break-words"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></p>
+      <div className="mt-0.5 text-[15px] leading-[1.45] font-normal break-words"><RichText content={post.content} interactive={false} /></div>
+      {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 aspect-[16/10] max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
     </Link>
   );
 }
@@ -62,8 +67,8 @@ export function PollView({ post }: { post: FeedPost }) {
           <button key={option.id} type="button" disabled={ended || vote.isPending} aria-pressed={post.poll?.myOptionId === option.id}
             onClick={() => vote.mutate({ postId: post.id, optionId: option.id })}
             className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-[12px] border px-3 text-left text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${formatNumber(option.percent)}%` }} />
-            <span className="relative flex justify-between gap-3"><span className={post.poll?.myOptionId === option.id ? "font-semibold" : ""}>{option.label}</span><span className="text-[13px] tabular-nums text-muted-foreground">{formatNumber(option.percent)}%</span></span>
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${Math.min(100, Math.max(0, option.percent))}%` }} />
+            <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatNumber(option.percent)}%</span></span>
           </button>
         ))}
       </div>
@@ -73,7 +78,7 @@ export function PollView({ post }: { post: FeedPost }) {
 
 export function PostMedia({ post }: { post: FeedPost }) {
   return (<>
-    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2.5 max-h-[28rem] w-full rounded-[12px] border border-border object-cover" loading="lazy" />}
+    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2.5 aspect-[16/10] max-h-[28rem] w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
     {post.linkUrl && (
       <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-2.5 flex gap-3 rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {post.linkImage && <img src={post.linkImage} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" loading="lazy" />}
@@ -105,7 +110,7 @@ export function EditHistoryDialog({ post, open, onClose }: { post: FeedPost; ope
   return <SimpleDialog open={open} title={t("post.editHistory")} onClose={onClose}>
     {query.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("extras.loadingHistory")}</p>
     : !query.data?.length ? <p className="text-sm text-muted-foreground">{t("extras.noPreviousVersions")}</p>
-    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-[13px] text-muted-foreground">{formatDateTime(row.createdAt, language)}</p><p className="mt-1 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">{row.content}</p></li>)}</ol>}
+    : <ol className="space-y-4">{(query.data as unknown as any[]).map((row: any) => <li key={row.id} className="border-l-2 border-border pl-3"><p className="text-[13px] text-muted-foreground">{formatDateTime(row.createdAt, language)}</p><div className="mt-1 text-[15px] leading-[1.45] font-normal break-words"><RichText content={row.content} /></div></li>)}</ol>}
   </SimpleDialog>;
 }
 

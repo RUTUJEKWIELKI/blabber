@@ -291,8 +291,8 @@ export function LivePage({ myId }: { myId?: string }) {
       )}
 
       {(liveUnavailable || liveStatusFailed) && (
-        <div className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5" role="status">
-          <span className="flex size-11 items-center justify-center rounded-avatar bg-accent text-primary">
+        <div className="mt-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5" role="status">
+          <span className="flex size-11 items-center justify-center rounded-avatar bg-accent text-primary-text">
             <Radio className="size-5" aria-hidden="true" />
           </span>
           <h2 className="mt-3 text-base font-semibold">
@@ -325,7 +325,7 @@ export function LivePage({ myId }: { myId?: string }) {
       {active ? (
         <div className="mt-6">
           <div className="flex flex-wrap items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary-text">
               <Radio className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
@@ -569,7 +569,7 @@ export function LivePage({ myId }: { myId?: string }) {
                 {items.map((item) => (
                   <li key={`${item.kind}-${item.id}`} className={panelCls}>
                     <div className="flex flex-wrap items-start gap-3">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary-text">
                         {item.kind === "broadcast" ? (
                           <Radio className="size-5" aria-hidden="true" />
                         ) : (

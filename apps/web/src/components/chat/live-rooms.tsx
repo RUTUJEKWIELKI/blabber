@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
 import { chat, useChatEvents } from "./chat-api";
+import { RichText } from "@/components/rich-text";
 
 type LiveParticipant = {
   id: string;
@@ -85,9 +86,9 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
   const count = room.listeners ?? participants.length;
 
   return (
-    <article className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
+    <article className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary-text">
           <Radio className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
@@ -137,7 +138,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
                     {person.handRaised ? ` · ${t("chat.liveHandRaised")}` : ""}
                   </span>
                 </span>
-                {person.handRaised && <Hand className="size-5 shrink-0 text-primary" aria-label={t("chat.liveHandRaised")} />}
+                {person.handRaised && <Hand className="size-5 shrink-0 text-primary-text" aria-label={t("chat.liveHandRaised")} />}
                 {isHost && person.id !== myId && (
                   <button
                     type="button"
@@ -192,7 +193,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
                     <UserAvatar name={sender?.name ?? "?"} image={sender?.image} size="sm" />
                     <span className="min-w-0">
                       <span className="font-semibold">{sender?.name}</span>{" "}
-                      <span className="break-words">{message.content}</span>
+                      <span className="break-words"><RichText content={message.content} mode="inline" /></span>
                     </span>
                   </li>
                 );
@@ -250,7 +251,7 @@ export function LiveRooms({ myId }: { myId?: string }) {
   return (
     <div className="space-y-3">
       <form
-        className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4"
+        className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
@@ -299,14 +300,14 @@ export function LiveRooms({ myId }: { myId?: string }) {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : roomsQuery.isError ? (
-        <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-8 text-center">
+        <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center">
           <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
           <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void roomsQuery.refetch()}>
             {t("common.tryAgain")}
           </Button>
         </div>
       ) : rooms.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-10 text-center text-sm text-muted-foreground">
           {t("chat.liveEmpty")}
         </p>
       ) : (

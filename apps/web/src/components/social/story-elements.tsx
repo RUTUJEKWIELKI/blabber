@@ -131,7 +131,7 @@ function InteractiveElement({
 
   if (element.type === "countdown") {
     return (
-      <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-center text-card-foreground">
+      <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3 text-center text-card-foreground">
         <p className="text-sm font-semibold">{element.label}</p>
         <CountdownText endsAt={element.endsAt} />
         {interactive && !story.mine && (
@@ -152,7 +152,7 @@ function InteractiveElement({
 
   if (element.type === "question") {
     return (
-      <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-card-foreground">
+      <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3 text-card-foreground">
         <p className="text-sm font-semibold">{element.prompt}</p>
         {value ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("social.storyYourAnswer", { answer: value })}</p>
@@ -189,7 +189,7 @@ function InteractiveElement({
   // poll | quiz
   const showResults = value !== undefined || story.mine;
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-3 text-card-foreground">
+    <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3 text-card-foreground">
       <p className="text-sm font-semibold">{element.question}</p>
       {!showResults && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       <div className="mt-2 space-y-2">

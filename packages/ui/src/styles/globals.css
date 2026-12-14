@@ -19,6 +19,24 @@
  * labels; --ring uses the darker #0788DB (3.78:1 on white).
  */
 :root {
+  /*
+   * Overlay layer scale — the only z-index values floating surfaces
+   * may use (mirrored in packages/ui/src/lib/overlay.ts, documented
+   * in docs/overlay-system.md). Anchored/modal overlays start at
+   * --layer-overlay and add stack depth, so nested overlays paint
+   * above their parent. Never invent a bigger number locally:
+   * clipping/stacking bugs are fixed by portalling, not by z-index.
+   */
+  --layer-sticky: 20;
+  --layer-nav: 30;
+  --layer-floating: 40;
+  --layer-fullscreen: 45;
+  --layer-call: 48;
+  --layer-overlay: 50;
+  --layer-popover: 60;
+  --layer-tooltip: 70;
+  --layer-toast: 90;
+  color-scheme: light;
   --background: #F7F8FA;
   --foreground: #101828;
   --surface: #FFFFFF;
@@ -32,6 +50,10 @@
   --primary: #149BF3;
   --primary-hover: #0788DB;
   --primary-foreground: #FFFFFF;
+  /* Text/icon variant of the accent: #149BF3 as 13-15px text on white
+     is 2.99:1 (below AA); this darker blue is 5.39:1 on white and
+     4.84:1 on the muted surface. Solid primary fills keep #149BF3. */
+  --primary-text: #0B6FAE;
   --secondary: #F0F3F7;
   --secondary-foreground: #101828;
   --muted: #F0F3F7;
@@ -39,12 +61,15 @@
   --accent: #F0F3F7;
   --accent-foreground: #101828;
   --destructive: #B42318;
+  --destructive-foreground: #FFFFFF;
   --border: #E8EAED;
   --border-light: #F0F1F3;
   --input: #667085;
   --control-border: #667085;
   --ring: #0788DB;
   --shadow-card: 0 2px 6px rgb(16 24 40 / 0.035);
+  --shadow-popover: 0 8px 24px rgb(16 24 40 / 0.10);
+  --shadow-dialog: 0 16px 40px rgb(16 24 40 / 0.14);
   --avatar-1: #0B6FAE;
   --avatar-2: #8A4B12;
   --avatar-3: #6B3FA0;
@@ -76,6 +101,7 @@
  * lighten to #38AFF7 for visibility on graphite.
  */
 .dark {
+  color-scheme: dark;
   --background: #15181D;
   --foreground: #F2F4F7;
   --surface: #1D2128;
@@ -89,6 +115,7 @@
   --primary: #149BF3;
   --primary-hover: #38AFF7;
   --primary-foreground: #FFFFFF;
+  --primary-text: #38AFF7;
   --secondary: #242A33;
   --secondary-foreground: #F2F4F7;
   --muted: #242A33;
@@ -96,12 +123,18 @@
   --accent: #242A33;
   --accent-foreground: #F2F4F7;
   --destructive: #F08A7A;
+  /* Salmon destructive is a text colour on graphite (6.63:1); white
+     text on it as a solid fill is only 2.44:1, so solid fills take
+     ink text instead. */
+  --destructive-foreground: #2A0E08;
   --border: #2B313B;
   --border-light: #232933;
   --input: #A6B0BE;
   --control-border: #A6B0BE;
   --ring: #38AFF7;
   --shadow-card: 0 2px 6px rgb(0 0 0 / 0.28);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-dialog: 0 16px 40px rgb(0 0 0 / 0.55);
   --avatar-1: #0B6FAE;
   --avatar-2: #8A4B12;
   --avatar-3: #6B3FA0;
@@ -135,6 +168,7 @@
   --primary: #149BF3;
   --primary-hover: #0788DB;
   --primary-foreground: #FFFFFF;
+  --primary-text: #0B6FAE;
   --ring: #0788DB;
   --sidebar-primary: #149BF3;
   --sidebar-primary-foreground: #FFFFFF;
@@ -145,6 +179,7 @@
   --primary: #149BF3;
   --primary-hover: #38AFF7;
   --primary-foreground: #FFFFFF;
+  --primary-text: #38AFF7;
   --ring: #38AFF7;
   --sidebar-primary: #149BF3;
   --sidebar-primary-foreground: #FFFFFF;
@@ -154,6 +189,7 @@
   --primary: #B34700;
   --primary-hover: #9A3D00;
   --primary-foreground: #FFFFFF;
+  --primary-text: #B34700;
   --ring: #B34700;
   --accent: #FBEFE6;
   --sidebar-primary: #B34700;
@@ -166,6 +202,7 @@
   --primary: #F59E6C;
   --primary-hover: #FDBA8C;
   --primary-foreground: #2A1408;
+  --primary-text: #F59E6C;
   --ring: #F59E6C;
   --accent: #2A1D16;
   --sidebar-primary: #F59E6C;
@@ -178,6 +215,7 @@
   --primary: #101828;
   --primary-hover: #1D2939;
   --primary-foreground: #FFFFFF;
+  --primary-text: #101828;
   --ring: #101828;
   --accent: #F0F3F7;
   --sidebar-primary: #101828;
@@ -190,6 +228,7 @@
   --primary: #F2F4F7;
   --primary-hover: #D0D5DD;
   --primary-foreground: #101828;
+  --primary-text: #F2F4F7;
   --ring: #F2F4F7;
   --accent: #242A33;
   --sidebar-primary: #F2F4F7;
@@ -204,6 +243,7 @@
  * text, strong borders, and a primary dark/light enough for AA text.
  */
 :root[data-contrast="high"] {
+  --primary-text: #0B6FAE;
   --foreground: #000000;
   --card-foreground: #000000;
   --popover-foreground: #000000;
@@ -231,6 +271,7 @@
 }
 
 .dark[data-contrast="high"] {
+  --primary-text: #4DB8F5;
   --background: #101216;
   --foreground: #FFFFFF;
   --card: #171B21;
@@ -310,6 +351,8 @@ html[data-text-size="l"] {
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -461,6 +504,29 @@ html[data-text-size="l"] {
 
   :where(button:disabled, [aria-disabled="true"]) {
     cursor: not-allowed;
+  }
+
+  /* Placeholder text is real text: keep it at full opacity in the
+     muted token colour (UA defaults fade it below AA, especially
+     Firefox's 0.54). Utilities can still override the colour. */
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  :where(input, textarea) {
+    caret-color: var(--foreground);
+  }
+
+  /* Autofill must follow the theme: without this, Chrome paints its
+     pale autofill surface inside dark inputs. */
+  :where(input, textarea, select):-webkit-autofill,
+  :where(input, textarea, select):-webkit-autofill:hover,
+  :where(input, textarea, select):-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    box-shadow: inset 0 0 0 1000px var(--card);
+    transition: background-color 9999s ease-out;
   }
 }
 
