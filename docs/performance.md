@@ -118,3 +118,65 @@ Record the real medians/scores here after running; do not estimate.
   unit tests, not `EXPLAIN ANALYZE`. The migration is not applied.
 - CSS (482 kB) and the `mode-toggle` chunk (125 kB) remain the
   largest known leftovers; see `docs/audit-beta.md`.
+
+## Request flood: session, SSE, polling (2026-12-14)
+
+Symptoms from dev logs: `get-session` called repeatedly, `/events`
+reconnect spam, tRPC batches taking 1–3 s. Root causes found by
+grep/code reading (counts below are call sites, not timings):
+
+- `SocialAppShell` is mounted per route (33 files), not once in the
+  layout, and the `_auth` `beforeLoad` ran uncached on every
+  navigation (plus intent preloads). Each navigation therefore paid
+  ≥2 `get-session` requests (beforeLoad + shell effect), on top of
+  better-auth's `useSession` atom (6 call sites, ~1 s mount dedupe,
+  refetch on every window-focus return).
+- The shared EventSource already existed, but a subscriber mounting
+  during the reconnect backoff called `ensureSource()` directly and
+  bypassed the timer — every navigation retried a failing `/events`
+  immediately.
+- 16 `refetchInterval` sites polled unconditionally (6× 5 s, 2×
+  15 s), even while SSE was delivering the same changes; chat event
+  handlers and the composer invalidated **all** active queries
+  (59 unscoped `invalidateQueries()` sites), so one message
+  refetched shell/feed/everything in one batch.
+
+Fixes:
+
+- `lib/session-cache.ts`: one deduped, TTL-cached (60 s, never past
+  session expiry) session read for imperative callers
+  (`getSessionCached`); signed-out/error results are not cached;
+  invalidation is wired to better-auth's `$sessionSignal`
+  (sign-in/out, update-user, revoke, …) and the `useSession` atom
+  seeds the cache. `refetchOnWindowFocus` is off for the atom.
+  Direct `authClient.getSession()` call sites: 4 → 0 (only the
+  cache fetches).
+- `lib/realtime.ts`: the SSE lifecycle as a testable hub — one
+  connection for all 5 `useChatEvents` subscribers, backoff
+  (1 s → 30 s, jitter) that remounts cannot bypass, no connect
+  attempts while the tab is hidden (deferred to visibility), 5 s
+  close grace for navigation/StrictMode remounts, duplicate-id and
+  stale-source guards, `resync` dispatch after reconnect.
+- Polling is now fallback-only: 9 sites use
+  `pollIntervalMs(connected, fast, slow)` (5–15 s while SSE is down,
+  15–60 s safety net while it is up); the duplicate
+  `listConversations({})` interval in the "all" folder is off;
+  channel catalog 30 s → 60 s. Interval refetches never run in a
+  hidden tab (`refetchIntervalInBackground: false`, explicit).
+  Intentionally unchanged: call signal polling (1.5 s, only during
+  a call), live-page participants (5 s while in a session), admin
+  auto-refresh (opt-in), notification unread + feed new-since
+  (60 s, no SSE coverage).
+- Chat event/mutation invalidations are scoped to
+  `[["chat"]]`/`[["etap1"]]` (unscoped sites 59 → 52; the rest are
+  user-action mutation handlers outside this pass).
+- Global `staleTime` 30 s → 60 s; shell unread queries use
+  `refetchOnMount: false` (interval + SSE keep them fresh), so
+  route remounts reuse the cache instead of refetching.
+
+Regression tests: `lib/session-cache.test.ts` (dedupe, TTL, expiry,
+no-cache-on-signed-out, invalidate/force races, seed) and
+`lib/realtime.test.ts` (single connection across remounts, backoff
+not bypassed by remounts, hidden-tab deferral, resync, dedupe).
+Not verified live against a running server/browser in this pass;
+request counts above are from grep, and no timings are claimed.

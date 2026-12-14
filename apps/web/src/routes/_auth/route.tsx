@@ -4,7 +4,7 @@ import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-ro
 import { useEffect, useRef, useState } from "react";
 
 import SocialAppShell from "@/components/social-app-shell";
-import { authClient } from "@/lib/auth-client";
+import { getSessionCached } from "@/lib/auth-client";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
@@ -15,7 +15,9 @@ export const Route = createFileRoute("/_auth")({
   pendingComponent: AuthPendingComponent,
   errorComponent: AuthRouteError,
   beforeLoad: async ({ location }) => {
-    const session = await authClient.getSession();
+    // Cached/deduped: beforeLoad runs on every navigation (and
+    // intent preload), which used to mean a get-session per click.
+    const session = await getSessionCached();
     if (session.error) {
       throw session.error;
     }

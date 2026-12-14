@@ -433,3 +433,21 @@ export async function probeLiveKit(
     return { status: "degraded", latencyMs: null };
   }
 }
+
+/**
+ * One overview section, degraded instead of fatal: optional services
+ * (Redis, S3, SMTP, LiveKit, backup dir, ...) and best-effort DB
+ * aggregates must never fail the whole monitoring.overview response —
+ * the admin needs the page most when something is down. Sections
+ * already catch their expected failures; this is the last line for
+ * unexpected ones (a malformed row, a client constructor throwing).
+ * Authorization/DB-identity failures happen before sections run and
+ * still surface as real errors.
+ */
+export async function degradedSection<T>(section: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await section;
+  } catch {
+    return fallback;
+  }
+}

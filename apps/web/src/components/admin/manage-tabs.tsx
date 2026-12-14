@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -247,11 +248,11 @@ export function AnnouncementsTab() {
           </label>
           <label className={labelCls}>
             {t("admin.colLevel")}
-            <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className={inputCls}>
+            <Select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className={inputCls}>
               <option value="info">{t("admin.levelInfo")}</option>
               <option value="warning">{t("admin.levelWarning")}</option>
               <option value="critical">{t("admin.levelCritical")}</option>
-            </select>
+            </Select>
           </label>
           <label className={`${labelCls} sm:col-span-2`}>
             {t("admin.announcementBody")}

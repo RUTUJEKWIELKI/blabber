@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Target, Trophy, Vote } from "lucide-react";
@@ -190,11 +191,11 @@ export function CommonPolls() {
         </label>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={labelCls}>{t("beta5.pollMode")}
-            <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} className={inputCls}>
+            <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} className={inputCls}>
               <option value="single">{t("beta5.pollSingle")}</option>
               <option value="multi">{t("beta5.pollMulti")}</option>
               <option value="ranked">{t("beta5.pollRanked")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("beta5.pollCloses")}
             <input type="datetime-local" value={closesAt}

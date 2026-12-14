@@ -14,6 +14,7 @@ import { enqueueEmail } from "@blabber/api/lib/email";
 import { createPrismaClient } from "@blabber/db";
 
 import { ENV } from "./env.server";
+import { translateServer } from "./i18n";
 
 export const db = createPrismaClient(ENV);
 
@@ -98,11 +99,18 @@ async function onSessionCreated(session: {
   if (!user?.email) return;
   // In-app notice = unseen LoginEvent in account settings; this email is
   // the second channel and only goes out with real SMTP configured.
+  // Copy lives in the server dictionary (newDevice* keys, all six
+  // languages); there is no stored per-user language yet, so the mail
+  // still goes out in English until one exists.
   const mail = {
     to: user.email as string,
-    subject: "New sign-in to your incommon account",
+    subject: translateServer("en", "newDeviceSubject"),
     kind: "new-device",
-    text: `Hi ${user.name},\n\nYour incommon account was just signed in from a device we have not seen before.\nDevice: ${session.userAgent ?? "unknown"}\nIP: ${session.ipAddress ?? "unknown"}\n\nIf this was not you, change your password and revoke other sessions in Settings.`,
+    text: translateServer("en", "newDeviceBody", {
+      name: user.name as string,
+      device: session.userAgent ?? translateServer("en", "newDeviceUnknown"),
+      ip: session.ipAddress ?? translateServer("en", "newDeviceUnknown"),
+    }),
   };
   // Queued with retry (RC1); direct send only if the queue write fails.
   await enqueueEmail(db as never, mail).catch(() =>

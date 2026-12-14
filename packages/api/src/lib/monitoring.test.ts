@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   ApiMetricsRegistry,
   configStatus,
+  degradedSection,
   envPresence,
   parseDeployHistory,
   percentile,
@@ -147,5 +148,15 @@ describe("truncateText", () => {
     assert.equal(truncateText("x".repeat(300))?.length, 201);
     assert.equal(truncateText(null), null);
     assert.equal(truncateText(42), null);
+  });
+});
+
+describe("degradedSection", () => {
+  it("passes through a healthy section and degrades a failing one", async () => {
+    assert.equal(await degradedSection(Promise.resolve(42), 0), 42);
+    assert.equal(
+      await degradedSection(Promise.reject(new Error("redis down")), "unavailable"),
+      "unavailable",
+    );
   });
 });

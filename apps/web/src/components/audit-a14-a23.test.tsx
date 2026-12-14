@@ -23,6 +23,7 @@ vi.mock("@/lib/auth-client", () => ({
     getSession: authMocks.getSession,
     signOut: authMocks.signOut,
   },
+  getSessionCached: (...args: unknown[]) => authMocks.getSession(...args),
 }));
 
 function makeSession() {

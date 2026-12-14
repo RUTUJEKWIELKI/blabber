@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { HeadBucketCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { HeadBucketCommand } from "@aws-sdk/client-s3";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -10,6 +10,7 @@ import { can, effectiveRole, writeAudit } from "../lib/admin";
 import {
   apiMetrics,
   configStatus,
+  degradedSection,
   envPresence,
   isSet,
   parseDeployHistory,
@@ -24,7 +25,7 @@ import {
   type ServiceStatus,
 } from "../lib/monitoring";
 import { subscriberCount } from "../lib/realtime";
-import { getS3Client, isS3Configured, readS3Config } from "../lib/s3";
+import { getS3Client, isS3Configured, listS3BucketUsage, readS3Config } from "../lib/s3";
 
 /**
  * Admin monitoring (RC1, docs/rc1-seed-monitoring.md). Real data only:
@@ -105,53 +106,21 @@ async function smtpStatus(env: Record<string, string | undefined>): Promise<Prob
 }
 
 async function storageSection(ctx: Ctx) {
-  const [postImages, messageMedia, storyMedia, userMedia] = await Promise.all([
-    db(ctx).post.count({ where: { imageUrl: { not: null }, deletedAt: null } }),
-    db(ctx).message.count({ where: { mediaUrl: { not: null }, deletedAt: null } }),
-    db(ctx).story.count({ where: { mediaUrl: { not: null } } }),
-    db(ctx).user.aggregate({ _count: { image: true, bannerUrl: true } }),
-  ]).catch(() => [0, 0, 0, { _count: { image: 0, bannerUrl: 0 } }] as const);
+  const config = readS3Config();
+  const configured = isS3Configured(config);
+  // Counts and the (60s-cached, shared with the dashboard) bucket
+  // listing in parallel; each side degrades on its own.
+  const [[postImages, messageMedia, storyMedia, userMedia], usage] = await Promise.all([
+    Promise.all([
+      db(ctx).post.count({ where: { imageUrl: { not: null }, deletedAt: null } }),
+      db(ctx).message.count({ where: { mediaUrl: { not: null }, deletedAt: null } }),
+      db(ctx).story.count({ where: { mediaUrl: { not: null } } }),
+      db(ctx).user.aggregate({ _count: { image: true, bannerUrl: true } }),
+    ]).catch(() => [0, 0, 0, { _count: { image: 0, bannerUrl: 0 } }] as const),
+    configured ? listS3BucketUsage(config).catch(() => null) : Promise.resolve(null),
+  ]);
   const avatars = (userMedia as any)._count.image as number;
   const banners = (userMedia as any)._count.bannerUrl as number;
-
-  const config = readS3Config();
-  let s3: {
-    configured: boolean;
-    bucket: string;
-    objects: number | null;
-    bytes: number | null;
-    truncated: boolean;
-  } = { configured: false, bucket: config.bucket, objects: null, bytes: null, truncated: false };
-  if (isS3Configured(config)) {
-    s3.configured = true;
-    try {
-      const client = getS3Client(config);
-      let objects = 0;
-      let bytes = 0;
-      let token: string | undefined;
-      // Cap the listing (5k objects) so a huge bucket cannot stall the page.
-      for (let page = 0; page < 5; page++) {
-        const out = await withTimeout(
-          client.send(
-            new ListObjectsV2Command({ Bucket: config.bucket, ContinuationToken: token, MaxKeys: 1000 }),
-          ),
-          5000,
-        );
-        for (const item of out.Contents ?? []) {
-          objects++;
-          bytes += item.Size ?? 0;
-        }
-        if (!out.IsTruncated) break;
-        token = out.NextContinuationToken;
-        if (page === 4) s3.truncated = true;
-      }
-      s3.objects = objects;
-      s3.bytes = bytes;
-    } catch {
-      s3.objects = null;
-      s3.bytes = null;
-    }
-  }
   return {
     postImages,
     messageMedia,
@@ -159,7 +128,13 @@ async function storageSection(ctx: Ctx) {
     avatars,
     banners,
     mediaObjects: postImages + messageMedia + storyMedia + avatars + banners,
-    s3,
+    s3: {
+      configured,
+      bucket: config.bucket,
+      objects: usage?.objects ?? null,
+      bytes: usage?.bytes ?? null,
+      truncated: usage?.truncated ?? false,
+    },
   };
 }
 
@@ -367,34 +342,84 @@ export const monitoringRouter = router({
     const env = process.env;
     const now = new Date();
 
+    // Every section degrades independently (degradedSection): a dead or
+    // unconfigured optional service is reported in the payload with a
+    // 200, never as a failed overview. Only requireSystemView above
+    // (auth/authorization, i.e. a real critical failure) can error.
+    const probeDown: ProbeResult = { status: "degraded", latencyMs: null };
     const [database, redis, storageProbe, smtp, livekit, storage, jobs, errors, migrations, backups, deploys, sessions] =
       await Promise.all([
-        probeDatabase(ctx as Ctx),
-        probeRedis(env),
-        probeStorage(),
-        smtpStatus(env),
-        probeLiveKit(env),
-        storageSection(ctx as Ctx),
-        jobsSection(ctx as Ctx),
-        errorsSection(ctx as Ctx),
-        migrationsSection(ctx as Ctx),
-        backupsSection(env),
-        deploysSection(env),
-        (async () => {
-          try {
-            const [active, byUser] = await Promise.all([
-              db(ctx).session.count({ where: { expiresAt: { gt: now } } }),
-              db(ctx).session.groupBy({
-                by: ["userId"],
-                where: { expiresAt: { gt: now } },
-                _count: { _all: true },
-              }),
-            ]);
-            return { available: true, activeSessions: active, activeUsers: byUser.length };
-          } catch {
-            return { available: false, activeSessions: 0, activeUsers: 0 };
-          }
-        })(),
+        degradedSection(probeDatabase(ctx as Ctx), probeDown),
+        degradedSection(probeRedis(env), probeDown),
+        degradedSection(probeStorage(), { ...probeDown, bucket: "" }),
+        degradedSection(smtpStatus(env), probeDown),
+        degradedSection(probeLiveKit(env), probeDown),
+        degradedSection(storageSection(ctx as Ctx), {
+          postImages: 0,
+          messageMedia: 0,
+          storyMedia: 0,
+          avatars: 0,
+          banners: 0,
+          mediaObjects: 0,
+          s3: { configured: false, bucket: "", objects: null, bytes: null, truncated: false },
+        }),
+        degradedSection(jobsSection(ctx as Ctx), {
+          available: false,
+          byStatus: {} as Record<string, number>,
+          failedRecent: [] as Array<{
+            id: string; type: string; attempts: number; maxAttempts: number;
+            lastError: string | null; updatedAt: string;
+          }>,
+          oldestDuePendingAt: null,
+          nextPendingAt: null,
+        }),
+        degradedSection(errorsSection(ctx as Ctx), {
+          available: false,
+          last24h: 0,
+          last7d: 0,
+          bySource: {} as Record<string, number>,
+          topMessages: [] as Array<{ message: string; count: number }>,
+          recent: [] as Array<{
+            id: string; source: string; message: string; path: string | null; createdAt: string;
+          }>,
+        }),
+        degradedSection(migrationsSection(ctx as Ctx), {
+          available: false,
+          total: 0,
+          applied: 0,
+          unfinished: 0,
+          rolledBack: 0,
+          latest: null,
+          items: [] as ReturnType<typeof shapeMigrations>["items"],
+        }),
+        degradedSection(backupsSection(env), {
+          configured: false,
+          readable: false,
+          items: [] as ReturnType<typeof shapeBackups>,
+        }),
+        degradedSection(deploysSection(env), {
+          configured: false,
+          readable: false,
+          items: [] as ReturnType<typeof parseDeployHistory>,
+        }),
+        degradedSection(
+          (async () => {
+            try {
+              const [active, byUser] = await Promise.all([
+                db(ctx).session.count({ where: { expiresAt: { gt: now } } }),
+                db(ctx).session.groupBy({
+                  by: ["userId"],
+                  where: { expiresAt: { gt: now } },
+                  _count: { _all: true },
+                }),
+              ]);
+              return { available: true, activeSessions: active, activeUsers: byUser.length };
+            } catch {
+              return { available: false, activeSessions: 0, activeUsers: 0 };
+            }
+          })(),
+          { available: false, activeSessions: 0, activeUsers: 0 },
+        ),
       ]);
 
     const services: Array<{ id: string; status: ServiceStatus; latencyMs: number | null }> = [

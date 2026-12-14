@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -18,21 +19,27 @@ export function useFocusTrap(open: boolean, onClose: () => void) {
   return useModal(open, onClose);
 }
 
-export function SimpleDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+export function SimpleDialog({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const { t } = useI18n();
   const ref = useFocusTrap(open, onClose);
   if (!open) return null;
   // Portal: dialogs opened from a post card must escape its
   // content-visibility paint containment (see overlay system docs).
+  // The panel is a flex column capped by the viewport: the header
+  // (title + close) and the optional footer (primary actions) are
+  // always visible, only the body between them scrolls. Previously
+  // the whole panel scrolled at 85dvh, so on shorter screens the
+  // bottom actions were cut off below the fold with a scrollbar.
   return (
     <OverlayPortal>
     <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-card p-5 text-card-foreground shadow-(--shadow-dialog)" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[14px] border border-border bg-card text-card-foreground shadow-(--shadow-dialog) sm:max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3">
           <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em]">{title}</h2>
-          <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon-sm" className="-mt-2 -mr-2 min-h-11 min-w-11 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
         </div>
-        <div className="mt-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-border px-5 py-3">{footer}</div> : null}
       </div>
     </div>
     </OverlayPortal>
@@ -136,9 +143,9 @@ export function ReportDialog({ post, open, onClose }: { post: FeedPost; open: bo
   return <SimpleDialog open={open} title={t("post.reportPost")} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); if (!mutation.isPending) mutation.mutate({ id: post.id, reason, details: details || undefined }); }} className="space-y-4">
       <label className="block text-sm font-medium">{t("extras.reason")}
-        <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <Select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {([["Spam", "extras.reasonSpam"], ["Harassment", "extras.reasonHarassment"], ["Hate speech", "extras.reasonHate"], ["Misinformation", "extras.reasonMisinformation"], ["Other", "extras.reasonOther"]] as const).map(([value, label]) => <option key={value} value={value}>{t(label as MessageKey)}</option>)}
-        </select></label>
+        </Select></label>
       <label className="block text-sm font-medium">{t("extras.detailsOptional")}
         <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-[12px] border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
       <p className="flex gap-2 text-sm text-muted-foreground"><Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t("extras.reportNote")}</p>

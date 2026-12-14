@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
+import { Select } from "@blabber/ui/components/select";
 import { MessageSquareText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -73,10 +74,10 @@ export function FeedbackDialog() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="beta7-feedback-title"
-            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card shadow-(--shadow-dialog) p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5"
+            className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-panel border border-border bg-card shadow-(--shadow-dialog) sm:rounded-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3">
               <div>
                 <h2 id="beta7-feedback-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
                   {t("beta7.feedbackTitle")}
@@ -94,7 +95,7 @@ export function FeedbackDialog() {
             </div>
 
             <form
-              className="mt-4 space-y-4"
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5"
               onSubmit={(event) => {
                 event.preventDefault();
                 submit.mutate({
@@ -106,7 +107,7 @@ export function FeedbackDialog() {
             >
               <label className="block text-sm font-semibold">
                 {t("beta7.feedbackCategory")}
-                <select
+                <Select
                   value={category}
                   onChange={(event) => setCategory(event.target.value as typeof category)}
                   className={inputCls}
@@ -116,7 +117,7 @@ export function FeedbackDialog() {
                       {t(item.labelKey as MessageKey)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm font-semibold">
                 {t("beta7.feedbackMessage")}

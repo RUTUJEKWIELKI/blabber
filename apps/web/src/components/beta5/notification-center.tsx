@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BellRing, History, Moon, VolumeX } from "lucide-react";
@@ -9,9 +10,31 @@ import { EmptyBox, ErrorLine, inputCls, labelCls, LoadingLine, panelCls } from "
 import { UserAvatar } from "@/components/user-avatar";
 import { localMinute, minuteToTime, timeToMinute } from "@/lib/beta5";
 import { formatDate, formatRelativeTime } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import { RichText } from "@/components/rich-text";
+
+/** Notification type (API enum) -> dictionary verb / group label. */
+const TYPE_VERB: Record<string, MessageKey> = {
+  LIKE: "notifications.likedPost",
+  REPLY: "notifications.repliedPost",
+  FOLLOW: "notifications.startedFollowing",
+  MENTION: "notifications.mentionedYou",
+  QUOTE: "notifications.quotedPost",
+  REPOST: "notifications.repostedPost",
+  FOLLOW_REQUEST: "notifications.requestedFollow",
+  FOLLOW_ACCEPTED: "notifications.acceptedFollow",
+};
+const TYPE_LABEL: Record<string, MessageKey> = {
+  LIKE: "notifications.filterLikes",
+  REPLY: "notifications.filterReplies",
+  FOLLOW: "notifications.filterFollows",
+  MENTION: "notifications.filterMentions",
+  QUOTE: "notifications.filterQuotes",
+  REPOST: "notifications.filterReposts",
+  FOLLOW_REQUEST: "notifications.filterRequests",
+  FOLLOW_ACCEPTED: "notifications.filterAccepted",
+};
 
 type Item = {
   id: string; type: string;
@@ -83,7 +106,7 @@ export function NotificationCenter() {
               {item.actor.name}
             </Link>{" "}
             <span className="text-muted-foreground">
-              {item.type} · {formatRelativeTime(item.createdAt, language)}
+              {t(TYPE_VERB[item.type] ?? "notifications.title")} · {formatRelativeTime(item.createdAt, language)}
               {extra ? ` · ${extra}` : ""}
             </span>
           </p>
@@ -97,9 +120,9 @@ export function NotificationCenter() {
             )}
             <label className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
               {t("beta5.notifSnooze")}
-              <select
+              <Select
                 aria-label={t("beta5.notifSnooze")}
-                className="min-h-11 rounded-xl border border-border bg-card px-2 text-sm text-foreground"
+                className="min-h-11 w-auto rounded-xl border border-border bg-card px-2 text-sm text-foreground"
                 defaultValue=""
                 onChange={(e) => { if (e.target.value) snooze.mutate({ id: item.id, hours: Number(e.target.value) }); }}
               >
@@ -107,7 +130,7 @@ export function NotificationCenter() {
                 <option value="1">{t("beta5.notifSnooze1h")}</option>
                 <option value="8">{t("beta5.notifSnooze8h")}</option>
                 <option value="24">{t("beta5.notifSnooze1d")}</option>
-              </select>
+              </Select>
             </label>
             {item.threadKey && (
               <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
@@ -200,9 +223,9 @@ export function NotificationCenter() {
           data.groups.length === 0 ? <EmptyBox>{t("beta5.notifGrouped")}</EmptyBox> : (
             <div className="space-y-4">
               {data.groups.map((group) => (
-                <section key={group.key} aria-label={`${group.type} ${group.day}`}>
+                <section key={group.key} aria-label={`${t(TYPE_LABEL[group.type] ?? "notifications.title")} ${group.day}`}>
                   <h3 className="text-sm font-semibold">
-                    {group.type} · {formatDate(`${group.day}T12:00:00Z`, language)}{" "}
+                    {t(TYPE_LABEL[group.type] ?? "notifications.title")} · {formatDate(`${group.day}T12:00:00Z`, language)}{" "}
                     <span className="font-normal text-muted-foreground">
                       {t("beta5.notifCount", { count: group.count })}
                     </span>
@@ -292,11 +315,11 @@ export function NotificationCenter() {
             {t("beta5.notifWeeklyDigest")}
           </label>
           <label className={labelCls}>{t("beta5.notifDigestDay")}
-            <select value={digestDay} onChange={(e) => setDigestDay(Number(e.target.value))} className={inputCls}>
+            <Select value={digestDay} onChange={(e) => setDigestDay(Number(e.target.value))} className={inputCls}>
               {[0, 1, 2, 3, 4, 5, 6].map((day) => (
                 <option key={day} value={day}>{weekday(day)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={groupByType} onChange={(e) => setGroupByType(e.target.checked)} className="size-4 accent-primary" />

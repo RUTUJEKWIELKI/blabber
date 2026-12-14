@@ -196,6 +196,12 @@ test("maintenance routing: health, auth and admin tRPC stay up, rest blocked", (
   assert.equal(maintenanceAllowsPath("/api/auth/sign-in/email"), true);
   assert.equal(maintenanceAllowsPath("/trpc/admin.me"), true);
   assert.equal(maintenanceAllowsPath("/trpc/admin.me,admin.dashboard"), true);
+  // Regression: the monitoring tab is its own namespace; blocking it made
+  // monitoring.overview 503 during maintenance while admin.* worked.
+  assert.equal(maintenanceAllowsPath("/trpc/monitoring.overview"), true);
+  assert.equal(maintenanceAllowsPath("/trpc/admin.dashboard,monitoring.overview"), true);
+  assert.equal(maintenanceAllowsPath("/trpc/monitoring.overview,post.feed"), false);
+  assert.equal(shouldBlockForMaintenance("/trpc/monitoring.overview", true), false);
   assert.equal(maintenanceAllowsPath("/trpc/post.feed"), false);
   assert.equal(maintenanceAllowsPath("/trpc/admin.me,post.feed"), false);
   assert.equal(maintenanceAllowsPath("/s/posts/abc"), false);

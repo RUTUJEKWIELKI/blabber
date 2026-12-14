@@ -1,4 +1,3 @@
-import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -25,13 +24,12 @@ import { readSmtpConfig } from "@blabber/auth";
 
 import { readLiveKitConfig } from "../lib/livekit";
 import { readVapidConfig } from "../lib/push";
-import { breakerSnapshots, getBreaker, withTimeout } from "../lib/resilience";
+import { breakerSnapshots, withTimeout } from "../lib/resilience";
 import {
   checkS3Health,
-  getS3Client,
+  listS3BucketUsage,
   isS3Configured,
   readS3Config,
-  S3_OPERATION_TIMEOUT_MS,
 } from "../lib/s3";
 
 /**
@@ -174,57 +172,37 @@ async function activityRows(ctx: Ctx, since: Date) {
 }
 
 async function storageStats(ctx: Ctx) {
-  // Beta 1: one aggregate for both user media columns instead of two
-  // counts; the rest are single-table counts (already index-friendly).
-  const [postImages, messageMedia, storyMedia, userMedia] = await Promise.all([
+  const config = readS3Config();
+  const configured = isS3Configured(config);
+  // DB counts and the (60s-cached) bucket listing run in parallel;
+  // they used to be sequential, so a remote bucket added its full
+  // listing latency on top of the counts. Listing failure degrades
+  // to "configured, size unknown", never a failed dashboard.
+  const [postImages, messageMedia, storyMedia, userMedia, usage] = await Promise.all([
     db(ctx).post.count({ where: { imageUrl: { not: null }, deletedAt: null } }),
     db(ctx).message.count({ where: { mediaUrl: { not: null }, deletedAt: null } }),
     db(ctx).story.count({ where: { mediaUrl: { not: null } } }),
+    // One aggregate for both user media columns instead of two counts.
     db(ctx).user.aggregate({ _count: { image: true, bannerUrl: true } }),
+    configured ? listS3BucketUsage(config).catch(() => null) : Promise.resolve(null),
   ]);
   const avatars = userMedia._count.image;
   const banners = userMedia._count.bannerUrl;
-  const mediaObjects = postImages + messageMedia + storyMedia + avatars + banners;
-  let s3: { configured: boolean; bucket: string; objects: number | null; bytes: number | null; truncated: boolean } = {
-    configured: false, bucket: readS3Config().bucket, objects: null, bytes: null, truncated: false,
+  return {
+    postImages,
+    messageMedia,
+    storyMedia,
+    avatars,
+    banners,
+    mediaObjects: postImages + messageMedia + storyMedia + avatars + banners,
+    s3: {
+      configured,
+      bucket: config.bucket,
+      objects: usage?.objects ?? null,
+      bytes: usage?.bytes ?? null,
+      truncated: usage?.truncated ?? false,
+    },
   };
-  const config = readS3Config();
-  if (isS3Configured(config)) {
-    s3.configured = true;
-    try {
-      const client = getS3Client(config);
-      let objects = 0;
-      let bytes = 0;
-      let token: string | undefined;
-      // Cap the listing so a huge bucket cannot stall the dashboard.
-      for (let page = 0; page < 5; page++) {
-        const out = await getBreaker("s3", { failureThreshold: 3, resetMs: 60_000 }).run(() =>
-          withTimeout(
-            client.send(
-              new ListObjectsV2Command({ Bucket: config.bucket, ContinuationToken: token, MaxKeys: 1000 }),
-              { abortSignal: AbortSignal.timeout(S3_OPERATION_TIMEOUT_MS) },
-            ),
-            S3_OPERATION_TIMEOUT_MS,
-            "s3 list",
-          ),
-        );
-        for (const item of out.Contents ?? []) {
-          objects++;
-          bytes += item.Size ?? 0;
-        }
-        if (!out.IsTruncated) break;
-        token = out.NextContinuationToken;
-        if (page === 4) s3.truncated = true;
-      }
-      s3.objects = objects;
-      s3.bytes = bytes;
-    } catch {
-      // Configured but unreachable: report configured with unknown size.
-      s3.objects = null;
-      s3.bytes = null;
-    }
-  }
-  return { postImages, messageMedia, storyMedia, avatars, banners, mediaObjects, s3 };
 }
 
 export const adminRouter = router({
@@ -253,27 +231,31 @@ export const adminRouter = router({
     const now = new Date();
     const since30 = new Date(now.getTime() - 30 * 24 * 3600_000);
     const since56 = new Date(now.getTime() - 56 * 24 * 3600_000);
-    const [users, posts, messages, reports, conversations, stories, events, openReportCount, openAppeals, suspended, hiddenPosts, trashedPosts] =
-      await Promise.all([
-        db(ctx).user.count(),
-        db(ctx).post.count(),
-        db(ctx).message.count(),
-        db(ctx).report.count(),
-        db(ctx).conversation.count(),
-        db(ctx).story.count({ where: { expiresAt: { gt: now } } }),
-        db(ctx).event.count({ where: { startsAt: { gte: now } } }),
-        // Beta 1: open = report without a review row, counted in SQL via
-        // the new relation instead of loading every report/review id.
-        db(ctx).report.count({ where: { review: { is: null } } }).catch(() => 0),
-        db(ctx).appeal.count({ where: { status: "open" } }).catch(() => 0),
-        db(ctx).user.count({ where: { suspendedUntil: { gt: now } } }),
-        db(ctx).postModeration.count().catch(() => 0),
-        db(ctx).post.count({ where: { deletedAt: { not: null } } }).catch(() => 0),
-      ]);
-
-    // Beta 1: fetch the 56-day activity window once and derive the
-    // 30-day subset in memory (previously two full scans of 3 tables).
-    const [cohortActivity, cohortUsers, newUserRows, newPostRows, storage] = await Promise.all([
+    // One parallel wave: counts, the 56-day activity window (the
+    // 30-day subset is derived in memory below; previously two full
+    // scans of 3 tables), cohort/new rows and storage are all
+    // independent. They used to run as two sequential Promise.all
+    // waves, so the endpoint paid two full DB round-trip latencies
+    // (plus the S3 listing inside storageStats) back to back.
+    const [
+      users, posts, messages, reports, conversations, stories, events,
+      openReportCount, openAppeals, suspended, hiddenPosts, trashedPosts,
+      cohortActivity, cohortUsers, newUserRows, newPostRows, storage,
+    ] = await Promise.all([
+      db(ctx).user.count(),
+      db(ctx).post.count(),
+      db(ctx).message.count(),
+      db(ctx).report.count(),
+      db(ctx).conversation.count(),
+      db(ctx).story.count({ where: { expiresAt: { gt: now } } }),
+      db(ctx).event.count({ where: { startsAt: { gte: now } } }),
+      // Beta 1: open = report without a review row, counted in SQL via
+      // the new relation instead of loading every report/review id.
+      db(ctx).report.count({ where: { review: { is: null } } }).catch(() => 0),
+      db(ctx).appeal.count({ where: { status: "open" } }).catch(() => 0),
+      db(ctx).user.count({ where: { suspendedUntil: { gt: now } } }),
+      db(ctx).postModeration.count().catch(() => 0),
+      db(ctx).post.count({ where: { deletedAt: { not: null } } }).catch(() => 0),
       activityRows(ctx as Ctx, since56),
       db(ctx).user.findMany({ where: { createdAt: { gte: since56 } }, select: { id: true, createdAt: true } }),
       db(ctx).user.findMany({
@@ -312,31 +294,45 @@ export const adminRouter = router({
 
   system: protectedProcedure.query(async ({ ctx }) => {
     await requirePermission(ctx as Ctx, "system.view");
-    const started = Date.now();
-    let database: "ok" | "error" = "error";
-    try {
-      await db(ctx).$queryRaw`SELECT 1`;
-      database = "ok";
-    } catch { /* reported below */ }
-    const dbLatencyMs = Date.now() - started;
-
-    // Job queue table belongs to a later stage; probe defensively.
-    let jobs: { present: boolean; total: number | null; byStatus: Record<string, number> | null } = {
-      present: false, total: null, byStatus: null,
-    };
-    try {
-      const jobModel = db(ctx).job ?? db(ctx).jobQueue ?? db(ctx).backgroundJob;
-      if (jobModel?.count) {
-        jobs.present = true;
-        jobs.total = await jobModel.count();
-        try {
-          const grouped = await jobModel.groupBy({ by: ["status"], _count: { _all: true } });
-          jobs.byStatus = Object.fromEntries(grouped.map((g: any) => [String(g.status), g._count._all]));
-        } catch { jobs.byStatus = null; }
+    // DB probe, job counts and the maintenance flag are independent;
+    // they used to run sequentially (4 round trips back to back).
+    // dbLatencyMs still measures only the SELECT 1 probe.
+    const probeDatabase = async (): Promise<{ database: "ok" | "error"; dbLatencyMs: number }> => {
+      const started = Date.now();
+      try {
+        await db(ctx).$queryRaw`SELECT 1`;
+        return { database: "ok", dbLatencyMs: Date.now() - started };
+      } catch {
+        return { database: "error", dbLatencyMs: Date.now() - started };
       }
-    } catch { /* no queue yet */ }
-
-    const maintenance = await getFlag(db(ctx), MAINTENANCE_FLAG_KEY);
+    };
+    // Job queue table belongs to a later stage; probe defensively.
+    const probeJobs = async (): Promise<{
+      present: boolean;
+      total: number | null;
+      byStatus: Record<string, number> | null;
+    }> => {
+      const jobModel = db(ctx).job ?? db(ctx).jobQueue ?? db(ctx).backgroundJob;
+      if (!jobModel?.count) return { present: false, total: null, byStatus: null };
+      const [total, grouped] = await Promise.all([
+        jobModel.count().catch(() => null),
+        jobModel
+          .groupBy({ by: ["status"], _count: { _all: true } })
+          .catch(() => null),
+      ]);
+      return {
+        present: true,
+        total,
+        byStatus: grouped
+          ? Object.fromEntries(grouped.map((g: any) => [String(g.status), g._count._all]))
+          : null,
+      };
+    };
+    const [{ database, dbLatencyMs }, jobs, maintenance] = await Promise.all([
+      probeDatabase(),
+      probeJobs(),
+      getFlag(db(ctx), MAINTENANCE_FLAG_KEY),
+    ]);
     const s3Config = readS3Config();
     return {
       version: process.env.APP_VERSION ?? "0.2.0",

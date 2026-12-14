@@ -76,7 +76,11 @@ moderator nie ruszy konta admina. Każda mutacja zapisuje `AdminAuditLog`
   (`packages/api/src/lib/admin.ts`).
 - **Tryb konserwacji**: flaga `maintenance` (+ opcjonalny komunikat).
   Middleware `apps/server/src/maintenance.ts` zwraca 503 poza `/health`,
-  `/api/auth/*` i namespace `admin.*` w tRPC. Auth zostaje otwarty celowo:
+  `/api/auth/*` i namespace'ami panelu admina w tRPC (`admin.*` oraz
+  `monitoring.*` — zakładka monitoringu; bez tego `monitoring.overview`
+  zwracał 503 przez cały tryb konserwacji, mimo że reszta panelu
+  działała; autoryzacja `system.view` nadal obowiązuje per procedura).
+  Auth zostaje otwarty celowo:
   inaczej admin z wygasłą sesją nie mógłby się zalogować, żeby konserwację
   wyłączyć. Cache flagi 10 s per instancja.
 - **Błędy**: `ErrorLog` zasilany z tRPC `onError` (tylko błędy serwera)

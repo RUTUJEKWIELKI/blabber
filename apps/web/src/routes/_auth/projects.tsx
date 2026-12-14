@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, FolderKanban, MessageCircle } from "lucide-react";
@@ -687,17 +688,17 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             </label>
             <label className={labelCls}>
               {t("unique.projectBoard")}
-              <select value={taskColumn} onChange={(e) => setTaskColumn(e.target.value as typeof taskColumn)} className={inputCls}>
+              <Select value={taskColumn} onChange={(e) => setTaskColumn(e.target.value as typeof taskColumn)} className={inputCls}>
                 {COLUMNS.map((column) => (
                   <option key={column.id} value={column.id}>
                     {t(column.label)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className={labelCls}>
               {t("unique.projectTaskAssign")}
-              <select value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} className={inputCls}>
+              <Select value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} className={inputCls}>
                 <option value="">{t("unique.projectTaskUnassigned")}</option>
                 {project.members
                   .filter((m) => m.user)
@@ -706,7 +707,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                       {m.user!.name}
                     </option>
                   ))}
-              </select>
+              </Select>
             </label>
             <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={createTask.isPending || !taskTitle.trim()}>
               {t("unique.projectTaskAdd")}

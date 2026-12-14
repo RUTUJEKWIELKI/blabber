@@ -92,10 +92,15 @@ which can become the fullscreen element.
 - Dialogs/modals (post extras, forward, create group/channel,
   stories viewer, command palette, feedback, media lightbox, shell
   mobile-more/shortcuts): `OverlayPortal` + layer scale.
-- Native `<select>` and date/time inputs (settings dropdowns,
-  privacy selectors, schedule pickers) keep the browser's own
-  top-layer popup — it cannot be clipped by ancestors. Their
-  surrounding panels are anchored overlays where they float.
+- Selects use the custom `Select` (`packages/ui/src/components/
+  select.tsx`) on `AnchoredOverlay`: the native dropdown ignored
+  the app theme (light list in dark mode) and painted outside the
+  layer scale. It portals like every overlay, registers in the
+  stack (above the modal it was opened from, Escape closes only
+  the list), follows light/dark via popover tokens, and supports
+  arrows/Home/End/typeahead. No native `<select>` remains in the
+  app UI (guarded by `layers-select.test.tsx`). Date/time inputs
+  keep the browser's own picker.
 
 ## Rules for new overlays
 
@@ -107,3 +112,13 @@ which can become the fullscreen element.
    navigation; `data-overlay-autofocus` picks the initial focus.
 4. Anchored width must fit `100vw − 20px`; long content scrolls
    inside the capped `maxHeight`, never the page.
+
+5. Sticky in-page bars use `z-(--layer-sticky)` (never a numeric
+   `z-20`): they always paint below nav, floating chrome and every
+   modal/overlay.
+6. Modal panels are flex columns capped at
+   `max-h-[calc(100dvh-2rem)]` (`sm:max-h-[92dvh]`): header and
+   footer actions stay visible, only the body region scrolls
+   (`min-h-0 flex-1 overflow-y-auto`). `SimpleDialog` takes a
+   `footer` for primary actions (e.g. story editor: add
+   photo/video + publish).

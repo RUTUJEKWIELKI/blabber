@@ -15,9 +15,9 @@ const CommandPalette = lazy(() =>
 import { ProfileHoverCard } from "@/components/profile-hover-card";
 import { PeopleSkeleton } from "@/components/skeletons";
 import { CallHost } from "@/components/chat/call-overlay";
-import { chat, useChatEvents } from "@/components/chat/chat-api";
+import { chat, pollIntervalMs, useChatEvents, useRealtimeConnected } from "@/components/chat/chat-api";
 import { MiniChatHost } from "@/components/chat/mini-chat";
-import { authClient } from "@/lib/auth-client";
+import { getSessionCached } from "@/lib/auth-client";
 import { FollowButton } from "@/components/follow-button";
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
@@ -152,7 +152,7 @@ function RightRail() {
             aria-controls="rail-search-suggestions"
             role="combobox"
             aria-autocomplete="list"
-            className="min-h-11 w-full rounded-[10px] border border-transparent bg-muted pr-3.5 pl-10 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            className="min-h-11 w-full rounded-[10px] border border-transparent bg-muted pr-3.5 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {railSuggestionsOpen && railSuggestions.length > 0 && (
             <ul
@@ -381,14 +381,21 @@ export default function SocialAppShell({
     } catch { return; }
     void navigate({ to: `/${target}` as never, replace: true });
   }, [personalization, location.pathname, navigate]);
+  const realtimeConnected = useRealtimeConnected();
   const unreadQuery = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
     refetchInterval: 60_000,
+    // Shell remounts per route: reuse the cached count, the interval
+    // (and SSE for chat) keeps it fresh instead of a fetch per mount.
+    refetchOnMount: false,
   });
   const unreadCount = unreadQuery.data?.count ?? 0;
   const chatUnreadQuery = useQuery({
     ...chat.unreadCount.queryOptions(),
-    refetchInterval: 15_000,
+    // SSE message/read events refetch this immediately; polling is
+    // the fallback for a dead stream only.
+    refetchInterval: pollIntervalMs(realtimeConnected, 15_000, 60_000),
+    refetchOnMount: false,
   });
   const chatUnreadCount = chatUnreadQuery.data?.count ?? 0;
   const [me, setMe] = useState<
@@ -397,7 +404,9 @@ export default function SocialAppShell({
   const myId = me?.id;
   useEffect(() => {
     let cancelled = false;
-    void authClient.getSession().then((session) => {
+    // Shell remounts per route; the shared cache makes this free
+    // after the first navigation instead of a fetch per mount.
+    void getSessionCached().then((session) => {
       if (!cancelled && session.data?.user) setMe(session.data.user);
     });
     return () => {
@@ -429,7 +438,7 @@ export default function SocialAppShell({
     }
   }, [myId, quietPrefsQuery.data]);
   useChatEvents((event) => {
-    if (event.type === "message" || event.type === "read") {
+    if (event.type === "message" || event.type === "read" || event.type === "resync") {
       void chatUnreadQuery.refetch();
     }
   });
@@ -800,10 +809,10 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover p-5 shadow-(--shadow-card) sm:p-6"
+            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[14px] border border-border bg-popover shadow-(--shadow-card)"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6">
               <h2 id="shortcuts-title" className="text-lg font-semibold">
                 {t("nav.shortcuts")}
               </h2>
@@ -818,7 +827,7 @@ export default function SocialAppShell({
                 <X className="size-4" aria-hidden="true" />
               </Button>
             </div>
-            <dl className="mt-4 divide-y divide-border-light text-sm">
+            <dl className="min-h-0 flex-1 divide-y divide-border-light overflow-y-auto overscroll-contain px-5 pb-5 text-sm sm:px-6">
               {[
                 ["n", t("shortcut.writePost")],
                 ["/", t("shortcut.goSearch")],

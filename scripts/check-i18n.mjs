@@ -1,59 +1,272 @@
 #!/usr/bin/env node
 /**
- * Hardcoded-text audit for i18n.
+ * i18n audit: dictionary parity, used keys and hardcoded user copy.
  *
- * Scans the web app, UI package and server sources (plus the static
- * HTML entry points) for natural-language string literals and JSX text
- * that bypass the dictionaries. Dictionaries themselves, tests and the
- * generated route tree are excluded. Anything user-visible must go
- * through `translate`/`useI18n` (web) or `translateServer` (server);
- * see docs/i18n.md.
+ * Fails (exit 1) when any of these is true:
+ *  1. A web dictionary (pl/en/de/es/fr/uk) or the server dictionary is
+ *     missing a key, has an extra/duplicate/empty key, or its {params}
+ *     differ from the English base.
+ *  2. Code uses a key that does not exist in the base dictionary:
+ *     t("…") / translate(…, "…") / label-style properties / Record values /
+ *     return-or-ternary key literals, and translateServer(…, "…") plus
+ *     `error: "errorX"` codes on the server. Dynamic keys
+ *     t(`prefix.${value}`) must be registered in DYNAMIC_KEYS below with
+ *     every expansion the UI can produce; each expansion must exist.
+ *     Interest slugs are read from packages/api so a new slug without
+ *     interest.<slug> translations fails here, not in the UI as a raw key.
+ *  3. Hardcoded user-visible text outside the dictionaries: multi-word
+ *     string literals (double, single or template, incl. text around
+ *     ${…} and inside HTML templates), JSX text (also single words and
+ *     standalone JSX text lines), literal placeholder/title/aria-label/
+ *     alt/label attributes and label-style object properties, literal
+ *     toast/alert/confirm copy, `?? "Word"` fallbacks and ternary copy in
+ *     .tsx, and raw enum fields rendered as JSX children
+ *     ({item.type}, {appeal.status}, …) or inside aria-label templates.
+ *  4. Static surfaces drift: offline.html must carry the same keys in all
+ *     six languages; index.html / manifest.webmanifest English defaults
+ *     must match the en dictionary meta strings they mirror.
  *
- * Exit code 0 = clean outside the documented allowlist below.
+ * The only exceptions are the documented allowlists below (brand/proper
+ * names, API enum values whose labels are translated, technical values,
+ * format examples, developer log lines). Keep them short and justified.
+ *
+ * Usage: node scripts/check-i18n.mjs [--root <dir>]   (--root is for tests)
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const ROOTS = ["apps/web/src", "packages/ui/src", "apps/server/src"];
+const args = process.argv.slice(2);
+const rootFlag = args.indexOf("--root");
+const root =
+  rootFlag >= 0 && args[rootFlag + 1]
+    ? args[rootFlag + 1]
+    : fileURLToPath(new URL("..", import.meta.url));
 
-/**
- * Exact string values that are not user copy, with the reason each is
- * allowed. Keep this list short and justified.
- */
+const LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"];
+const ROOTS = ["apps/web/src", "packages/ui/src", "apps/server/src"];
+const findings = [];
+const fail = (where, message) => {
+  const finding = `${where}: ${message}`;
+  if (!findings.includes(finding)) findings.push(finding);
+};
+
+/** Exact string values that are not user copy, with the reason. */
 const ALLOWLIST = new Map([
-  // API enum values sent to / stored by the backend; only their labels
-  // are translated (see docs/i18n.md).
+  ["incommon", "brand name"],
+  ["Facebook", "service name in share dialog"],
+  ["Telegram", "service name in share dialog"],
+  ["WhatsApp", "service name in share dialog"],
+  ["LinkedIn", "service name in share dialog"],
+  ["Discord", "service name in share dialog"],
+  ["X", "service name in share dialog"],
+  ["Ola", "demo author name on the landing page"],
+  ["Jan", "demo author name on the landing page"],
+  ["Polski", "language name in its own language"],
+  ["English", "language name in its own language"],
+  ["Deutsch", "language name in its own language"],
+  ["Español", "language name in its own language"],
+  ["Français", "language name in its own language"],
+  ["Українська", "language name in its own language"],
+  ["Edge", "browser name"],
+  ["Opera", "browser name"],
+  ["Firefox", "browser name"],
+  ["Chrome", "browser name"],
+  ["Safari", "browser name"],
+  ["Android", "OS name"],
+  ["Windows", "OS name"],
+  ["Linux", "OS name"],
+  ["macOS", "OS name"],
+  ["iOS", "OS name"],
+  ["Esc", "keyboard key name"],
+  ["Ctrl K", "keyboard shortcut"],
+  ["Ctrl + Enter", "keyboard shortcut"],
+  ["Ctrl + K", "keyboard shortcut"],
+  // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],
-  // HTML / framework directives and attributes.
+  ["Female", "gender enum value"],
+  ["Male", "gender enum value"],
+  ["Non-binary", "gender enum value"],
+  ["Spam", "report-reason enum value"],
+  ["Harassment", "report-reason enum value"],
+  ["Misinformation", "report-reason enum value"],
+  ["Other", "enum value (gender / report reason)"],
+  // HTML / framework directives, attributes and technical values.
   ["noreferrer noopener", "rel attribute"],
   ["use client", "React directive"],
   ["use strict", "JS directive in embed.js source"],
   ["light dark", "color-scheme value"],
   ["Segoe UI", "font family name in embed CSS"],
+  ["trpc", "error-source technical value (admin filter)"],
+  ["http", "error-source technical value (admin filter)"],
+  ["server", "error-source technical value (admin filter)"],
+  // Format examples shown as placeholders; syntax, not copy.
+  ["https://…", "URL format example"],
+  ["https://…/captions.vtt", "URL format example"],
+  ["https://example.com", "URL format example"],
+  ["https://example.com/photo.jpg", "URL format example"],
+  ["example.com", "domain format example"],
+  ["you@example.com", "email format example"],
+  ["+48 123 456 789", "phone format example"],
+  ["#149BF3", "hex colour format example"],
+  ["#F7F8FA", "hex colour format example"],
+  ["BETA-XXXXX-XXXXX", "invite-code format example"],
   // Developer-facing only, never rendered.
   ["Root element not found", "thrown when #app is missing (developer error)"],
   ["Authentication Error:", "server log line"],
   ["db health timeout", "internal error, mapped to health status enum"],
   ["Server running on port 3000", "server log line"],
+  ["livekit probe", "server log/health probe label"],
+  ["Error in tRPC handler on path ' ':", "server log line"],
 ]);
 
-// Tailwind utility classes and other technical multi-word values.
+/**
+ * Raw enum-ish fields that may be rendered verbatim because they are
+ * technical identifiers or free text written by a person, keyed by the
+ * exact JSX expression. Anything else must go through the dictionary.
+ */
+const RAW_FIELD_ALLOWLIST = new Map([
+  ["job.type", "background-job type identifier (admin monitoring, mono)"],
+  ["item.action", "audit-log action identifier (admin, mono)"],
+  ["item.source", "error source identifier: trpc/http/server (admin)"],
+  ["item.targetType", "audit-log target identifier (admin, mono)"],
+  ["warning.reason", "free text written by the moderator who warned"],
+]);
+
+/**
+ * Dynamic key prefixes t(`prefix.${value}`) and every expansion the UI
+ * can produce. A new dynamic prefix must be registered here.
+ */
+const DYNAMIC_KEYS = new Map([
+  ["social.visibilityBadge.", ["friends", "closeFriends", "list", "onlyMe"]],
+  ["social.mode.", ["post", "thread", "article"]],
+  ["social.storyElement.", ["text", "sticker", "drawing", "poll", "quiz", "question", "countdown"]],
+  ["interest.", null], // expansions read from packages/api slug catalogs
+]);
+
 const TECHNICAL =
   /(^|\s)(cn-|hidden|block|flex|grid|sr-only|absolute|relative|truncate|toaster|group)(\s|$)|[-:[\]/]|\b(px|py|text|bg|border|rounded|font|items|justify|gap|size|inset|overflow|whitespace|max-w|min-h|w-full|leading|tracking|shadow|opacity|translate|scale|rotate|transition|duration|ease|dark|hover|focus-visible|data)-/;
 
-function isSkipped(path) {
-  return (
-    path.includes(".test.") ||
-    path.includes("/lib/i18n/") ||
-    path.endsWith("apps/server/src/i18n.ts") ||
-    path.includes("routeTree.gen")
-  );
+function read(rel) {
+  const path = join(root, rel);
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+/** Blank out comments, preserving length and line numbers. */
+function stripComments(source) {
+  const out = source.split("");
+  let i = 0;
+  let state = null;
+  let templateDepth = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1] ?? "";
+    if (state === "line") {
+      if (ch === "\n") state = null;
+      else out[i] = " ";
+      i += 1;
+    } else if (state === "block") {
+      if (ch === "*" && next === "/") {
+        out[i] = out[i + 1] = " ";
+        i += 2;
+        state = null;
+      } else {
+        if (ch !== "\n") out[i] = " ";
+        i += 1;
+      }
+    } else if (state === "'" || state === '"') {
+      if (ch === "\\") i += 2;
+      else {
+        if (ch === state || ch === "\n") state = null;
+        i += 1;
+      }
+    } else if (state === "`") {
+      if (ch === "\\") i += 2;
+      else if (ch === "$" && next === "{") {
+        templateDepth += 1;
+        i += 2;
+      } else if (ch === "}" && templateDepth > 0) {
+        templateDepth -= 1;
+        i += 1;
+      } else {
+        if (ch === "`" && templateDepth === 0) state = null;
+        i += 1;
+      }
+    } else if (ch === "/" && next === "/") {
+      state = "line";
+      out[i] = out[i + 1] = " ";
+      i += 2;
+    } else if (ch === "/" && next === "*") {
+      state = "block";
+      out[i] = out[i + 1] = " ";
+      i += 2;
+    } else {
+      if (ch === "'" || ch === '"' || ch === "`") state = ch;
+      i += 1;
+    }
+  }
+  return out.join("");
+}
+
+function parseDictionary(source, where) {
+  const entries = new Map();
+  for (const match of source.matchAll(/"([^"]+)":\s*"((?:[^"\\]|\\.)*)"/g)) {
+    const [, key, raw] = match;
+    if (entries.has(key)) fail(where, `duplicate key "${key}"`);
+    let value = raw;
+    try {
+      value = JSON.parse(`"${raw}"`);
+    } catch {
+      /* keep raw */
+    }
+    entries.set(key, value);
+  }
+  return entries;
+}
+
+const paramsOf = (value) =>
+  [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+
+function checkParity(dictionaries, where) {
+  const base = dictionaries.get("en");
+  if (!base || base.size === 0) {
+    fail(where, "English base dictionary is missing or empty");
+    return base ?? new Map();
+  }
+  for (const language of LANGUAGES) {
+    const dict = dictionaries.get(language);
+    if (!dict) {
+      fail(where, `missing ${language} dictionary`);
+      continue;
+    }
+    for (const key of base.keys()) {
+      if (!dict.has(key)) fail(where, `${language} is missing key "${key}"`);
+    }
+    for (const key of dict.keys()) {
+      if (!base.has(key)) fail(where, `${language} has extra key "${key}"`);
+    }
+    for (const [key, value] of dict) {
+      if (!value.trim()) fail(where, `${language} key "${key}" is empty`);
+      if (base.has(key) && paramsOf(value) !== paramsOf(base.get(key))) {
+        fail(where, `${language} key "${key}" has different {params} than en`);
+      }
+    }
+  }
+  for (const key of base.keys()) {
+    if (!key.endsWith(".one")) continue;
+    const stem = key.slice(0, -".one".length);
+    for (const form of ["one", "few", "many", "other"]) {
+      if (!base.has(`${stem}.${form}`)) {
+        fail(where, `plural base "${stem}" is missing ".${form}"`);
+      }
+    }
+  }
+  return base;
 }
 
 function* walk(dir) {
+  if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) yield* walk(path);
@@ -61,49 +274,344 @@ function* walk(dir) {
   }
 }
 
-const findings = [];
+const isSkipped = (rel) =>
+  rel.includes(".test.") ||
+  rel.includes("/lib/i18n/") ||
+  rel.endsWith("apps/server/src/i18n.ts") ||
+  rel.includes("routeTree.gen");
+
+/* 1. Dictionary parity (web + server) */
+
+const webDicts = new Map();
+for (const language of LANGUAGES) {
+  const rel = `apps/web/src/lib/i18n/${language}.ts`;
+  const source = read(rel);
+  if (source === null) fail(rel, "dictionary file is missing");
+  else webDicts.set(language, parseDictionary(source, rel));
+}
+const webBase = checkParity(webDicts, "apps/web/src/lib/i18n");
+const webNamespaces = new Set([...webBase.keys()].map((k) => k.split(".")[0]));
+const pluralBases = new Set(
+  [...webBase.keys()].filter((k) => k.endsWith(".one")).map((k) => k.slice(0, -4)),
+);
+const webKeyExists = (key) => webBase.has(key) || pluralBases.has(key);
+
+const serverDicts = new Map();
+{
+  const rel = "apps/server/src/i18n.ts";
+  const source = read(rel);
+  if (source === null) {
+    fail(rel, "server dictionary file is missing");
+  } else {
+    const markers = [
+      ["en", source.indexOf("const en = {")],
+      ...LANGUAGES.filter((l) => l !== "en").map((l) => [l, source.indexOf(`\n  ${l}: {`)]),
+    ].filter(([, at]) => at >= 0);
+    markers.sort((a, b) => a[1] - b[1]);
+    markers.forEach(([language, at], index) => {
+      const end = markers[index + 1]?.[1] ?? source.length;
+      serverDicts.set(language, parseDictionary(source.slice(at, end), rel));
+    });
+    for (const language of LANGUAGES) {
+      if (!serverDicts.has(language)) fail(rel, `missing ${language} dictionary`);
+    }
+  }
+}
+const serverBase = checkParity(serverDicts, "apps/server/src/i18n.ts");
+const serverPluralBases = new Set(
+  [...serverBase.keys()].filter((k) => k.endsWith(".one")).map((k) => k.slice(0, -4)),
+);
+const serverKeyExists = (key) => serverBase.has(key) || serverPluralBases.has(key);
+
+{
+  const slugs = [];
+  for (const [rel, name] of [
+    ["packages/api/src/lib/extras.ts", "INTEREST_SLUGS"],
+    ["packages/api/src/lib/unique.ts", "EXTRA_INTEREST_SLUGS"],
+  ]) {
+    const source = read(rel);
+    if (!source) continue;
+    const block = new RegExp(`${name}\\s*=\\s*\\[([\\s\\S]*?)\\]`).exec(source)?.[1] ?? "";
+    slugs.push(...[...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  }
+  if (slugs.length > 0) DYNAMIC_KEYS.set("interest.", slugs);
+  for (const [prefix, expansions] of DYNAMIC_KEYS) {
+    if (!expansions) continue;
+    for (const expansion of expansions) {
+      if (!webKeyExists(`${prefix}${expansion}`)) {
+        fail("dynamic keys", `missing key "${prefix}${expansion}" in web dictionaries`);
+      }
+    }
+  }
+}
+
+/* 2 + 3. Used keys and hardcoded copy */
+
+const KEY_LIKE = /^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$/;
+const LABEL_PROPS =
+  "label|labelKey|title|titleKey|desc|description|heading|verb|key|successKey|messageKey|emptyKey|hintKey";
+const COPY_PROPS =
+  "label|title|description|heading|message|subject|placeholder|ariaLabel|alt|hint|emptyText|confirmLabel|cancelLabel|aria-label";
+const COPY_ATTRS = "placeholder|title|aria-label|aria-description|alt|label";
+const RAW_FIELDS =
+  "type|status|kind|role|reason|action|source|level|category|visibility|gender|targetType";
+const WORDS = /[A-Za-zÀ-ž]{2,}(?:\s+[A-Za-zÀ-ž]{2,})+/;
+const SINGLE_WORD = /^[A-ZÀ-Ž][a-zà-ž]+(?:-[A-Za-zÀ-ž]+)?[.!?…]?$/;
+
+function checkUsedKey(rel, line, key, kind) {
+  if (!webKeyExists(key)) {
+    fail(`${rel}:${line}`, `${kind} uses missing key "${key}" (not in en dictionary)`);
+  }
+}
+
+function checkCopy(rel, line, value, kind) {
+  const trimmed = value.trim();
+  if (!trimmed || ALLOWLIST.has(trimmed)) return;
+  if (KEY_LIKE.test(trimmed) && webNamespaces.has(trimmed.split(".")[0])) return;
+  if (/^(https?:\/\/|www\.|#|\+?\d|[\w.+-]+@)/.test(trimmed)) return;
+  if (trimmed.includes("${") || /^[A-Z0-9_]+$/.test(trimmed)) return; // interpolation / error code
+  // Class lists in title/description slots; a hyphenated sentence is copy.
+  if (TECHNICAL.test(trimmed) && !/[A-ZÀ-Ž][a-zà-ž]+ [a-zà-ž]+ [a-zà-ž]+/.test(trimmed)) return;
+  if (!/[A-Za-zÀ-ž]{2,}/.test(trimmed)) return;
+  fail(`${rel}:${line}`, `hardcoded ${kind} ${JSON.stringify(trimmed)}`);
+}
 
 for (const dir of ROOTS) {
   for (const file of walk(join(root, dir))) {
     const rel = relative(root, file);
     if (isSkipped(rel)) continue;
-    const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const isServer = rel.startsWith("apps/server/");
+    const isTsx = rel.endsWith(".tsx");
+    const source = stripComments(readFileSync(file, "utf8"));
+
     source.split("\n").forEach((line, index) => {
-      const trimmed = line.trim();
-      if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
-      const code = line.replace(/\/\/.*$/, "");
-      // Natural-language string literals (two or more words).
-      for (const match of code.matchAll(/"([^"\\]{3,})"|`([^`\\]{3,})`/g)) {
-        const value = match[1] ?? match[2] ?? "";
-        if (!/[A-Za-zÀ-ž]{2,} [A-Za-zÀ-ž]{2,}/.test(value)) continue;
-        if (value.includes("<") || value.includes("${") || value.includes("://")) continue;
-        if (/=>|\(\)|;|\{|\}|=/.test(value)) continue; // code fragments from quote pairing
-        if (ALLOWLIST.has(value) || TECHNICAL.test(value)) continue;
-        findings.push(`${rel}:${index + 1}: string ${JSON.stringify(value)}`);
+      const at = index + 1;
+
+      for (const m of line.matchAll(/\bt\(\s*"([^"]+)"/g)) {
+        checkUsedKey(rel, at, m[1], "t()");
       }
-      // JSX text nodes: >Some words<
-      for (const match of code.matchAll(/>\s*([A-ZÀ-Ž][^<{]{2,}?)\s*</g)) {
-        const value = (match[1] ?? "").trim();
-        if (!/[A-Za-zÀ-ž]{2,} [A-Za-zÀ-ž]{2,}/.test(value)) continue;
-        if (value === "incommon") continue;
-        findings.push(`${rel}:${index + 1}: JSX text ${JSON.stringify(value)}`);
+      for (const m of line.matchAll(/\btranslate\(\s*[^,()]+,\s*"([^"]+)"/g)) {
+        checkUsedKey(rel, at, m[1], "translate()");
+      }
+      for (const m of line.matchAll(new RegExp(`\\b(?:${LABEL_PROPS})\\s*[:=]\\s*"([^"]+)"`, "g"))) {
+        if (KEY_LIKE.test(m[1]) && webNamespaces.has(m[1].split(".")[0])) {
+          checkUsedKey(rel, at, m[1], "label property");
+        }
+      }
+      for (const m of line.matchAll(/"[^"]+"\s*:\s*"([a-z][\w]*(?:\.[\w]+)+)"/g)) {
+        if (webNamespaces.has(m[1].split(".")[0])) checkUsedKey(rel, at, m[1], "record value");
+      }
+      for (const m of line.matchAll(/\[\s*"[^"]+"\s*,\s*"([a-z][\w]*(?:\.[\w]+)+)"/g)) {
+        if (webNamespaces.has(m[1].split(".")[0])) checkUsedKey(rel, at, m[1], "tuple label");
+      }
+      for (const m of line.matchAll(/(?:\breturn\s+|\?\s*|:\s*)"([a-z][\w]*(?:\.[\w]+)+)"/g)) {
+        const before = line.slice(0, m.index);
+        if (/\b(?:permission|id|value|field|type|kind|status)\s*:?\s*$/.test(before)) continue;
+        if (webNamespaces.has(m[1].split(".")[0])) checkUsedKey(rel, at, m[1], "key literal");
+      }
+      for (const m of line.matchAll(/\bt\(\s*`([a-z][\w.]*\.)\$\{/g)) {
+        if (!DYNAMIC_KEYS.has(m[1])) {
+          fail(
+            `${rel}:${at}`,
+            `dynamic key prefix "${m[1]}" is not registered in DYNAMIC_KEYS (scripts/check-i18n.mjs)`,
+          );
+        }
+      }
+      if (isServer) {
+        for (const m of line.matchAll(/\btranslateServer\(\s*[^,()]+,\s*"([^"]+)"/g)) {
+          if (!serverKeyExists(m[1])) {
+            fail(`${rel}:${at}`, `translateServer() uses missing server key "${m[1]}"`);
+          }
+        }
+        for (const m of line.matchAll(/\berror:\s*"(error[A-Z]\w*)"/g)) {
+          if (!serverKeyExists(m[1])) {
+            fail(`${rel}:${at}`, `error code "${m[1]}" has no server dictionary entry`);
+          }
+        }
+      }
+
+      for (const m of line.matchAll(
+        new RegExp(`\\b(?:${COPY_ATTRS})\\s*=\\s*(?:"([^"]+)"|\\{\\s*"([^"]+)"\\s*\\})`, "g"),
+      )) {
+        checkCopy(rel, at, m[1] ?? m[2] ?? "", "attribute");
+      }
+      for (const m of line.matchAll(new RegExp(`\\b(?:${COPY_PROPS})\\s*:\\s*"([^"]+)"`, "g"))) {
+        checkCopy(rel, at, m[1], "property");
+      }
+      for (const m of line.matchAll(
+        /\b(?:toast\.(?:success|error|info|warning)|alert|confirm)\(\s*"([^"]+)"/g,
+      )) {
+        checkCopy(rel, at, m[1], "toast/dialog");
+      }
+
+      for (const m of line.matchAll(/"((?:[^"\\]|\\.){3,})"|'((?:[^'\\]|\\.){3,})'|`((?:[^`\\]|\\.){3,})`/g)) {
+        let value = m[1] ?? m[2] ?? m[3] ?? "";
+        if (m[3] !== undefined) {
+          value = value
+            .replace(/\$\{[^}]*\}/g, " ")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/\b(?:class|className|style)="[^"]*"/g, " ");
+        }
+        if (!WORDS.test(value)) continue;
+        if (value.includes("<") || value.includes("://")) continue;
+        if (/=>|\(\)|;|\{|\}|=/.test(value)) continue;
+        if (ALLOWLIST.has(value.trim())) continue;
+        // A hyphen alone does not make a sentence technical ("New sign-in…").
+        if (TECHNICAL.test(value) && !/[A-ZÀ-Ž][a-zà-ž]+ [a-zà-ž]+ [a-zà-ž]+/.test(value)) continue;
+        fail(`${rel}:${at}`, `hardcoded string ${JSON.stringify(value.trim())}`);
+      }
+      for (const m of line.matchAll(/>([A-Za-zÀ-ž][^<>{}$]{1,}?)</g)) {
+        if (line.includes("`") || line.includes('"<') || line.includes("'<")) {
+          checkCopy(rel, at, m[1], "HTML text");
+        }
+      }
+      for (const m of line.matchAll(/\b(?:aria-label|title|alt|placeholder)="([A-Za-zÀ-ž][^"$]{1,}?)"/g)) {
+        if (line.includes("`")) checkCopy(rel, at, m[1], "HTML attribute");
+      }
+
+      if (isTsx) {
+        for (const m of line.matchAll(/>\s*([^<>{}]+?)\s*</g)) {
+          const value = m[1].trim();
+          // Only after a real tag/expression close, not Promise<void> etc.
+          if (!/(?:<[^>]*|\})\s*$/.test(line.slice(0, m.index))) continue;
+          if (!/^[A-Za-zÀ-ž][A-Za-zÀ-ž0-9 ,.'’!?…:;\-–—/+]*$/.test(value)) continue;
+          if (ALLOWLIST.has(value)) continue;
+          if (WORDS.test(value) || SINGLE_WORD.test(value)) {
+            fail(`${rel}:${at}`, `hardcoded JSX text ${JSON.stringify(value)}`);
+          }
+        }
+        const trimmed = line.trim();
+        if (
+          /^[A-ZÀ-Ž][a-zà-ž]+(?: [a-zà-ž]+)*[.!?…]?$/.test(trimmed) &&
+          !ALLOWLIST.has(trimmed)
+        ) {
+          fail(`${rel}:${at}`, `hardcoded JSX text line ${JSON.stringify(trimmed)}`);
+        }
+        for (const m of line.matchAll(/\{\s*"([A-Za-zÀ-ž][^"]{1,80})"\s*\}/g)) {
+          if (WORDS.test(m[1]) || SINGLE_WORD.test(m[1].trim())) {
+            checkCopy(rel, at, m[1], "JSX expression");
+          }
+        }
+        for (const m of line.matchAll(/(?:\?\?|\|\|)\s*"([A-ZÀ-Ž][^"]{1,60})"/g)) {
+          checkCopy(rel, at, m[1], "fallback");
+        }
+        for (const m of line.matchAll(/\?\s*"([A-ZÀ-Ž][^"]{1,60})"\s*:\s*"([A-ZÀ-Ž][^"]{1,60})"/g)) {
+          checkCopy(rel, at, m[1], "ternary");
+          checkCopy(rel, at, m[2], "ternary");
+        }
+        for (const m of line.matchAll(
+          new RegExp(`\\{\\s*([a-zA-Z_$][\\w$]*(?:\\.[\\w$]+)*\\.(${RAW_FIELDS}))\\s*\\}`, "g"),
+        )) {
+          const expr = m[1];
+          const before = line.slice(0, m.index);
+          const after = line.slice(m.index + m[0].length);
+          const asChild =
+            />\s*$/.test(before) ||
+            /^\s*(?:<|·|\})/.test(after) ||
+            /\}\s*$/.test(before) ||
+            line.trim() === m[0].trim();
+          if (!asChild) continue;
+          if (RAW_FIELD_ALLOWLIST.has(expr)) continue;
+          fail(`${rel}:${at}`, `raw enum field {${expr}} rendered without a dictionary label`);
+        }
+        for (const m of line.matchAll(
+          new RegExp(
+            `\\b(?:aria-label|title|alt)=\\{\\s*\`[^\\\`]*\\$\\{\\s*([\\w$.]+\\.(${RAW_FIELDS}))\\s*\\}`,
+            "g",
+          ),
+        )) {
+          if (RAW_FIELD_ALLOWLIST.has(m[1])) continue;
+          fail(
+            `${rel}:${at}`,
+            `raw enum field \${${m[1]}} in aria-label/title without a dictionary label`,
+          );
+        }
       }
     });
   }
 }
 
-// Static HTML: offline page must carry all six languages; index.html
-// meta is the English default that the runtime provider localizes.
-const offline = readFileSync(join(root, "apps/web/public/offline.html"), "utf8");
-for (const language of ["pl", "en", "de", "es", "fr", "uk"]) {
-  if (!offline.includes(`"${language}"`)) {
-    findings.push(`apps/web/public/offline.html: missing ${language} messages`);
+/* 4. Static surfaces */
+
+{
+  const rel = "apps/web/public/offline.html";
+  const offline = read(rel);
+  if (offline === null) {
+    fail(rel, "offline page is missing");
+  } else {
+    const json = /var MESSAGES = (\{[\s\S]*?\});/.exec(offline)?.[1];
+    let messages = null;
+    try {
+      messages = json ? JSON.parse(json) : null;
+    } catch {
+      messages = null;
+    }
+    if (!messages) {
+      fail(rel, "could not parse the inline MESSAGES dictionary");
+    } else {
+      const baseKeys = Object.keys(messages.en ?? {}).sort();
+      for (const language of LANGUAGES) {
+        const dict = messages[language];
+        if (!dict) {
+          fail(rel, `missing ${language} messages`);
+          continue;
+        }
+        if (JSON.stringify(Object.keys(dict).sort()) !== JSON.stringify(baseKeys)) {
+          fail(rel, `${language} message keys differ from en`);
+        }
+        for (const [key, value] of Object.entries(dict)) {
+          if (!String(value).trim()) fail(rel, `${language} key "${key}" is empty`);
+        }
+      }
+      const heading = /id="offline-heading">([^<]+)</.exec(offline)?.[1];
+      if (heading && messages.en && heading !== messages.en["offline.heading"]) {
+        fail(rel, "static heading differs from en offline.heading");
+      }
+      const retry = /id="offline-retry"[^>]*>([^<]+)</.exec(offline)?.[1];
+      if (retry && messages.en && retry !== messages.en["common.tryAgain"]) {
+        fail(rel, "static retry label differs from en common.tryAgain");
+      }
+    }
+  }
+}
+
+{
+  const indexHtml = read("apps/web/index.html");
+  if (indexHtml !== null && webBase.size > 0) {
+    const title = /<title>([^<]+)<\/title>/.exec(indexHtml)?.[1];
+    if (title && title !== webBase.get("meta.title")) {
+      fail("apps/web/index.html", "<title> differs from en meta.title");
+    }
+    for (const m of indexHtml.matchAll(
+      /<meta\s+(?:name|property)="(?:description|og:description|twitter:description)"\s+content="([^"]+)"/g,
+    )) {
+      if (m[1] !== webBase.get("meta.description")) {
+        fail("apps/web/index.html", "meta description differs from en meta.description");
+      }
+    }
+  }
+  const manifestRaw = read("apps/web/public/manifest.webmanifest");
+  if (manifestRaw !== null && webBase.size > 0) {
+    try {
+      const manifest = JSON.parse(manifestRaw);
+      if (manifest.description !== webBase.get("meta.description")) {
+        fail(
+          "apps/web/public/manifest.webmanifest",
+          "description differs from en meta.description",
+        );
+      }
+    } catch {
+      fail("apps/web/public/manifest.webmanifest", "manifest is not valid JSON");
+    }
   }
 }
 
 if (findings.length > 0) {
-  console.error(`check-i18n: ${findings.length} hardcoded string(s) outside the allowlist:`);
+  console.error(`check-i18n: ${findings.length} problem(s):`);
   for (const finding of findings) console.error(`  ${finding}`);
   process.exit(1);
 }
-console.log("check-i18n: clean (0 hardcoded strings outside the allowlist)");
+console.log(
+  `check-i18n: clean (${webBase.size} web keys + ${serverBase.size} server keys, ` +
+    `${LANGUAGES.length} languages, 0 missing keys, 0 hardcoded strings outside the allowlist)`,
+);

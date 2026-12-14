@@ -5,7 +5,6 @@ import { toast } from "sonner";
 
 import {
   EmptyLine,
-  ErrorLine,
   LoadingLine,
   SectionTitle,
   Stat,
@@ -18,6 +17,11 @@ import {
 } from "@/components/admin/shared";
 import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import {
+  monitoringRefetchInterval,
+  monitoringRetryDelay,
+  monitoringShouldRetry,
+} from "@/lib/monitoring-polling";
 import { trpc } from "@/utils/trpc";
 
 /**
@@ -93,7 +97,19 @@ export function AdminMonitoringTab() {
   const [autoRefresh, setAutoRefresh] = useState(false);
   const query = useQuery({
     ...trpc.monitoring.overview.queryOptions(),
-    refetchInterval: autoRefresh ? 30_000 : false,
+    // Backoff instead of hammering a failing endpoint (lib/monitoring-polling):
+    // two retries at 5s/10s, then stop; auto-refresh doubles its interval
+    // after errors (cap 5 min) and window focus does not refetch an
+    // errored query. Manual refresh below always works.
+    retry: monitoringShouldRetry,
+    retryDelay: monitoringRetryDelay,
+    refetchInterval: (q) =>
+      monitoringRefetchInterval(
+        autoRefresh,
+        q.state.fetchFailureCount,
+        q.state.status === "error",
+      ),
+    refetchOnWindowFocus: (q) => q.state.status !== "error",
   });
   const retryJob = useMutation(
     trpc.monitoring.retryJob.mutationOptions({
@@ -115,7 +131,29 @@ export function AdminMonitoringTab() {
   );
 
   if (query.isPending) return <LoadingLine />;
-  if (query.isError || !query.data) return <ErrorLine />;
+  if (!query.data) {
+    return (
+      <section className={panelCls}>
+        <SectionTitle>{t("monitoring.title")}</SectionTitle>
+        <p className="mt-2 text-sm font-medium text-destructive">
+          {t("monitoring.loadFailed")}
+        </p>
+        <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+          {t("monitoring.loadFailedHint")}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-3 min-h-11 rounded-full font-semibold"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          {t("monitoring.refresh")}
+        </Button>
+      </section>
+    );
+  }
   const data = query.data;
   const percent = new Intl.NumberFormat(language, {
     style: "percent",
@@ -127,6 +165,11 @@ export function AdminMonitoringTab() {
 
   return (
     <div className="space-y-6">
+      {query.isError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t("monitoring.refreshFailed")}
+        </p>
+      )}
       <section className={panelCls}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

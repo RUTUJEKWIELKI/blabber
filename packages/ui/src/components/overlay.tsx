@@ -556,13 +556,16 @@ export function ModalOverlay({
           tabIndex={-1}
           onKeyDown={onKeyDown}
           className={cn(
-            "max-h-[92dvh] w-full overflow-y-auto overscroll-contain outline-none",
+            // Flex column capped by the viewport: only the content
+            // region below scrolls, the panel itself never grows
+            // past the screen or pushes actions below the fold.
+            "flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden outline-none sm:max-h-[92dvh]",
             sheet &&
               "rounded-t-(--radius-dialog) pb-[calc(1rem+var(--safe-bottom))] sm:rounded-(--radius-dialog) sm:pb-0",
             className,
           )}
         >
-          {children}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         </div>
       </div>
     </OverlayPortal>

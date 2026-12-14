@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, ChevronLeft, ChevronRight, Download, History } from "lucide-react";
@@ -95,12 +96,12 @@ export function CommonJournal() {
               maxLength={40} className={inputCls} />
           </label>
           <label className={labelCls}>{t("beta5.journalVisibility")}
-            <select value={visibility}
+            <Select value={visibility}
               onChange={(e) => setVisibility(e.target.value as Visibility)} className={inputCls}>
               <option value="private">{t("beta5.journalPrivate")}</option>
               <option value="followers">{t("beta5.journalFollowers")}</option>
               <option value="public">{t("beta5.journalPublic")}</option>
-            </select>
+            </Select>
           </label>
         </div>
         <label className={`${labelCls} mt-3`}>{t("beta5.journalSharedWith")}
@@ -283,11 +284,11 @@ export function CommonRewind() {
         </label>
         {kind === "month" && (
           <label className={labelCls}>{t("beta5.rewindMonth")}
-            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={inputCls}>
+            <Select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={inputCls}>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((value) => (
                 <option key={value} value={value}>{monthName(value)}</option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>

@@ -366,7 +366,7 @@ export function CallHost({ myId }: { myId?: string }) {
       aria-modal="true"
       aria-label={t("chat.incomingCall")}
     >
-      <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center bg-card p-5" : "w-full max-w-lg rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"}>
+      <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center overflow-y-auto overscroll-contain bg-card p-5" : "max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"}>
         <div className="relative overflow-hidden rounded-2xl bg-muted">
           <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
           {call.kind === "audio" && (
@@ -389,7 +389,7 @@ export function CallHost({ myId }: { myId?: string }) {
         <p className="mt-1 text-center text-sm text-muted-foreground" role="status">
           {statusText}
         </p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="sticky bottom-0 mt-5 flex flex-wrap items-center justify-center gap-2 bg-card py-2">
           {call.phase === "incoming" ? (
             <>
               <Button type="button" className="min-h-12 rounded-full px-5" onClick={() => void accept()}>

@@ -18,6 +18,7 @@ import {
   type ServerMessageKey,
   type SupportedLanguage,
 } from "./i18n";
+import { replyAlreadySent } from "./maintenance";
 
 export const SERVER_VERSION = "0.1.0";
 const SITE_NAME = "incommon";
@@ -551,6 +552,7 @@ function rssItems(posts: FeedPost[], web: string, server: string, language: Supp
 /* ---------- registration ---------- */
 
 function sendJson(reply: Reply, status: number, body: unknown, cache = "no-store") {
+  if (replyAlreadySent(reply)) return reply;
   return reply
     .status(status)
     .header("content-type", "application/json; charset=utf-8")
@@ -559,6 +561,7 @@ function sendJson(reply: Reply, status: number, body: unknown, cache = "no-store
 }
 
 function sendText(reply: Reply, status: number, contentType: string, body: string, cache: string) {
+  if (replyAlreadySent(reply)) return reply;
   return reply.status(status).header("content-type", contentType).header("cache-control", cache).send(body);
 }
 

@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsdown",
     "check-types": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "varlock run --path ../../.env.local -- tsx watch src/index.ts",
     "start": "varlock run --path ../../.env.local -- node dist/index.mjs",

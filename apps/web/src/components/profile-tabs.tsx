@@ -78,7 +78,7 @@ export function ProfileTabs({
         </div>
       )}
 
-      <div className="sticky top-0 z-20 flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("profile.contentLabel")}>
+      <div className="sticky top-0 z-(--layer-sticky) flex items-center gap-1 overflow-x-auto rounded-[16px] border border-border bg-card px-2 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t("profile.contentLabel")}>
         {tabs.map(({ id, label }) => (
           <button
             key={id}

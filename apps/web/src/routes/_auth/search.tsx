@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -142,7 +143,7 @@ function SearchPage() {
         </form>
 
         {hasQuery && (
-          <div className="sticky top-12 z-20 mt-4 border-b border-border bg-background/90 backdrop-blur-sm lg:top-0">
+          <div className="sticky top-12 z-(--layer-sticky) mt-4 border-b border-border bg-background/90 backdrop-blur-sm lg:top-0">
             <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("search.resultsLabel")}>
               {([["all",t("common.all")],["people",t("common.people")],["posts",t("profile.tabsPosts")],["hashtags",t("common.hashtags")],["communities",t("beta5.searchCommunities")],["channels",t("beta5.searchChannels")],["events",t("beta5.searchEvents")],["media",t("beta5.searchMedia")]] as const).map(([id,label]) => (
                 <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 min-w-[5rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
@@ -150,9 +151,9 @@ function SearchPage() {
             </div>
             <div className="flex flex-wrap items-end gap-x-4 gap-y-1 py-2">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("common.sort")}
-                <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
+                <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 w-auto max-w-40 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
                   <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
-                </select></label>
+                </Select></label>
               <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("beta5.searchFrom")}
                 <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
               </label>

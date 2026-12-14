@@ -31,7 +31,7 @@ export type PersonUser = {
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+    <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
       <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
     </div>
@@ -182,7 +182,7 @@ export function UserSearchPicker({
             maxLength={60}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={placeholder}
-            className={`${inputCls} pl-9`}
+            className={`${inputCls} pl-10`}
           />
         </span>
       </label>

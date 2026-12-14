@@ -28,7 +28,8 @@ import { trpc } from "@/utils/trpc";
 import { RichText } from "@/components/rich-text";
 import { richTextSnippet } from "@/lib/rich-text/parser";
 import {
-  chat, conversationImage, conversationName, openMiniChat, useChatEvents,
+  chat, conversationImage, conversationName, openMiniChat, pollIntervalMs, useChatEvents,
+  useRealtimeConnected,
   type ChatMessage, type ConversationSummary,
 } from "./chat-api";
 
@@ -167,17 +168,17 @@ function CreateDialog({
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) sm:max-h-[92dvh]"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); submit(); }}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
           <h3 className="text-[17px] leading-6 font-semibold">{kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}</h3>
           <button type="button" aria-label={t("common.close")} onClick={onClose} className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 pb-5">
           <div>
             <label className="block text-sm font-medium" htmlFor="chat-create-name">
               {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
@@ -205,14 +206,14 @@ function CreateDialog({
               }
             />
           )}
-          <div className="flex gap-2">
-            <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || !name.trim()}>
-              {create.isPending ? t("chat.creating") : t("chat.create")}
-            </Button>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-          </div>
+        </div>
+        <div className="flex shrink-0 gap-2 border-t border-border px-5 py-3">
+          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || !name.trim()}>
+            {create.isPending ? t("chat.creating") : t("chat.create")}
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
         </div>
       </form>
     </div>
@@ -245,19 +246,22 @@ export function ConversationList({
       : folder !== "all" && folder !== "requests"
         ? { folder }
         : {};
+  const realtimeConnected = useRealtimeConnected();
   const listQuery = useQuery({
     ...chat.listConversations.queryOptions(listInput),
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
     enabled: folder !== "requests",
   });
   const allQuery = useQuery({
     ...chat.listConversations.queryOptions({}),
-    refetchInterval: 30_000,
+    // Same query key as listQuery in the "all" folder: a second
+    // interval would just double-trigger the same fetch.
+    refetchInterval: folder === "all" ? false : pollIntervalMs(realtimeConnected, 30_000, 60_000),
   });
   const requestsQuery = useQuery({
     ...chat.listRequests.queryOptions(),
     enabled: folder === "requests",
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 30_000),
   });
   const globalSearch = useQuery({
     ...chat.searchMessages.queryOptions({ query: query.trim() }),
@@ -265,13 +269,13 @@ export function ConversationList({
   });
 
   useChatEvents((event) => {
-    if (["message", "read", "reaction", "live"].includes(event.type)) {
-      void queryClient.invalidateQueries();
+    if (["message", "read", "reaction", "live", "resync"].includes(event.type)) {
+      void queryClient.invalidateQueries({ queryKey: [["chat"]] });
     }
   });
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries();
+    await queryClient.invalidateQueries({ queryKey: [["chat"]] });
   };
   const mySettings = useMutation(
     chat.updateMySettings.mutationOptions({

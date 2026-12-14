@@ -14,6 +14,8 @@ import {
   isSafeUploadKey,
   createRateLimiter,
   isS3Configured,
+  listS3BucketUsage,
+  resetS3BucketUsageCacheForTests,
   readS3Config,
   UploadError,
   validateUpload,
@@ -363,4 +365,41 @@ test("sticker purpose is image-only with a 2 MiB cap", async () => {
     ),
     (error: unknown) => error instanceof UploadError && error.code === "TOO_LARGE",
   );
+});
+
+test("listS3BucketUsage pages, caches for the TTL and does not cache failures", async () => {
+  resetS3BucketUsageCacheForTests();
+  let calls = 0;
+  const listPage = async (token: string | undefined) => {
+    calls++;
+    return token === undefined
+      ? { Contents: [{ Size: 10 }, { Size: 5 }], IsTruncated: true, NextContinuationToken: "p2" }
+      : { Contents: [{ Size: 7 }], IsTruncated: false };
+  };
+  const usage = await listS3BucketUsage(configured, { now: 1_000, listPage });
+  assert.deepEqual(usage, { objects: 3, bytes: 22, truncated: false });
+  assert.equal(calls, 2);
+  // Within the TTL: served from cache, no new listing.
+  assert.deepEqual(await listS3BucketUsage(configured, { now: 30_000, listPage }), usage);
+  assert.equal(calls, 2);
+  // After the TTL: lists again. (Cache timestamp is real Date.now() on
+  // store, so jump far past it.)
+  await listS3BucketUsage(configured, { now: Date.now() + 61_000, listPage });
+  assert.equal(calls, 4);
+
+  resetS3BucketUsageCacheForTests();
+  let failures = 0;
+  const flaky = async () => {
+    failures++;
+    if (failures === 1) throw new Error("s3 down");
+    return { Contents: [{ Size: 1 }], IsTruncated: false };
+  };
+  await assert.rejects(listS3BucketUsage(configured, { listPage: flaky }), /s3 down/);
+  // Failure was not cached: the next call retries and succeeds.
+  assert.deepEqual(await listS3BucketUsage(configured, { listPage: flaky }), {
+    objects: 1,
+    bytes: 1,
+    truncated: false,
+  });
+  resetS3BucketUsageCacheForTests();
 });

@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Bell, BellOff, Copy, LogOut, Pin, PinOff, RefreshCw, Trash2, UserPlus } from "lucide-react";
@@ -496,7 +497,7 @@ export function ChatPrivacySettings() {
   const audienceSelect = (label: string, value: string | undefined, field: keyof Privacy) => (
     <label className={toggleRow}>
       <span className="font-medium">{label}</span>
-      <select
+      <Select
         value={value ?? "everyone"}
         onChange={(e) => update.mutate({ [field]: e.target.value })}
         className="min-h-11 rounded-xl border border-border bg-card px-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
@@ -504,7 +505,7 @@ export function ChatPrivacySettings() {
         <option value="everyone">{t("chat.privacyEveryone")}</option>
         <option value="following">{t("chat.privacyFollowers")}</option>
         <option value="nobody">{t("chat.privacyNobody")}</option>
-      </select>
+      </Select>
     </label>
   );
   const toggle = (label: string, value: boolean | undefined, field: keyof Privacy) => (

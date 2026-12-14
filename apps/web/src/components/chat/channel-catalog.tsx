@@ -17,7 +17,7 @@ export function ChannelCatalog() {
   const [query, setQuery] = useState("");
   const catalog = useQuery({
     ...chat.channelCatalog.queryOptions(query.trim() ? { query: query.trim() } : {}),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
   const invalidate = async () => {
     await queryClient.invalidateQueries();

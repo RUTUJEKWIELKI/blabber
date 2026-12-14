@@ -9,7 +9,7 @@ import { QuietSettingsSection } from "@/components/unique/quiet-settings";
 import { inputCls, labelCls } from "@/components/extras/shared";
 import { BANNER_STYLES, ProfileHeader, type Profile } from "@/components/profile-header";
 import { UserAvatar } from "@/components/user-avatar";
-import { authClient } from "@/lib/auth-client";
+import { authClient, getSessionCached } from "@/lib/auth-client";
 import { uploadErrorKey, uploadImage, type UploadPurpose } from "@/lib/upload";
 import {
   accentPresetForHex, getAccent, getContrast, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
@@ -181,7 +181,7 @@ export function ProfileExtrasSection({ user }: { user: any }) {
       try {
         const result: any = await authClient.updateUser({ image: avatarUrl });
         if (result?.error) throw new Error(result.error.message);
-        await authClient.getSession();
+        await getSessionCached({ force: true });
       } catch {
         toast.error(t("upload.avatarSaveFailed"));
         await queryClient.invalidateQueries();

@@ -13,6 +13,7 @@ const authMocks = vi.hoisted(() => ({ useSession: vi.fn(), getSession: vi.fn() }
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: authMocks.useSession, getSession: authMocks.getSession },
+  getSessionCached: (...args: unknown[]) => authMocks.getSession(...args),
 }));
 
 function renderLanding() {

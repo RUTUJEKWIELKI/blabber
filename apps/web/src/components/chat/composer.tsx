@@ -85,8 +85,9 @@ export function ChatComposer({
   const lastTypingRef = useRef(0);
 
   const invalidate = async () => {
+    // Chat scope only: the previous second, unscoped invalidation
+    // refetched every active query in the app after each send.
     await queryClient.invalidateQueries({ queryKey: [["chat"]] }).catch(() => undefined);
-    await queryClient.invalidateQueries();
   };
 
   const send = useMutation(

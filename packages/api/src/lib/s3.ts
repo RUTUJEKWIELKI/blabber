@@ -4,6 +4,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -254,6 +255,92 @@ export function getS3Client(config: S3Config): S3Client {
     cachedClient = { cacheKey, client: createS3Client(config) };
   }
   return cachedClient.client;
+}
+
+export type S3BucketUsage = { objects: number; bytes: number; truncated: boolean };
+
+/** One ListObjectsV2 page, injectable for tests. */
+export type S3ListPage = (continuationToken: string | undefined) => Promise<{
+  Contents?: Array<{ Size?: number }>;
+  IsTruncated?: boolean;
+  NextContinuationToken?: string;
+}>;
+
+/**
+ * Bucket usage for the admin dashboard / monitoring tab, cached 60s
+ * per bucket+endpoint. Listing is up to 5 sequential pages against a
+ * remote bucket and dominated both endpoints (~1.7s) on every load;
+ * object counts do not need to be fresher than a minute, and the two
+ * tabs now share one listing instead of each paying for its own.
+ * Failures are not cached (the next load retries), and concurrent
+ * callers share the in-flight listing.
+ */
+const bucketUsageCache = new Map<
+  string,
+  { at: number; usage?: S3BucketUsage; pending?: Promise<S3BucketUsage> }
+>();
+export const S3_BUCKET_USAGE_TTL_MS = 60_000;
+
+export async function listS3BucketUsage(
+  config: S3Config,
+  options: { now?: number; ttlMs?: number; listPage?: S3ListPage } = {},
+): Promise<S3BucketUsage> {
+  const key = `${config.endpoint ?? ""}|${config.bucket}`;
+  const now = options.now ?? Date.now();
+  const ttlMs = options.ttlMs ?? S3_BUCKET_USAGE_TTL_MS;
+  const cached = bucketUsageCache.get(key);
+  if (cached?.usage && now - cached.at < ttlMs) return cached.usage;
+  if (cached?.pending) return cached.pending;
+
+  const listPage: S3ListPage =
+    options.listPage ??
+    ((continuationToken) =>
+      getBreaker("s3", { failureThreshold: 3, resetMs: 60_000 }).run(() =>
+        withTimeout(
+          getS3Client(config).send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              ContinuationToken: continuationToken,
+              MaxKeys: 1000,
+            }),
+            { abortSignal: AbortSignal.timeout(S3_OPERATION_TIMEOUT_MS) },
+          ),
+          S3_OPERATION_TIMEOUT_MS,
+          "s3 list",
+        ),
+      ));
+  const pending = (async (): Promise<S3BucketUsage> => {
+    let objects = 0;
+    let bytes = 0;
+    let truncated = false;
+    let token: string | undefined;
+    // Cap the listing (5k objects) so a huge bucket cannot stall the page.
+    for (let page = 0; page < 5; page++) {
+      const out = await listPage(token);
+      for (const item of out.Contents ?? []) {
+        objects++;
+        bytes += item.Size ?? 0;
+      }
+      if (!out.IsTruncated) break;
+      token = out.NextContinuationToken;
+      if (page === 4) truncated = true;
+    }
+    return { objects, bytes, truncated };
+  })();
+  bucketUsageCache.set(key, { at: now, pending });
+  try {
+    const usage = await pending;
+    bucketUsageCache.set(key, { at: Date.now(), usage });
+    return usage;
+  } catch (error) {
+    bucketUsageCache.delete(key);
+    throw error;
+  }
+}
+
+/** Test hook: forget cached bucket usage. */
+export function resetS3BucketUsageCacheForTests(): void {
+  bucketUsageCache.clear();
 }
 
 /** Injectable signer so tests can capture the command instead of signing. */

@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -83,7 +84,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
         </label>
         <label className={labelCls}>
           {t("admin.colRole")}
-          <select
+          <Select
             value={role}
             onChange={(e) => {
               setRole(e.target.value as RoleFilter);
@@ -95,7 +96,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
             <option value="user">{t("admin.roleUser")}</option>
             <option value="moderator">{t("admin.roleModerator")}</option>
             <option value="admin">{t("admin.roleAdmin")}</option>
-          </select>
+          </Select>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input
@@ -208,7 +209,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                 {hasPermission(permissions, "users.role") && (
                   <label className={labelCls}>
                     {t("admin.colRole")}
-                    <select
+                    <Select
                       value={detail.data.user.storedRole}
                       disabled={busy}
                       onChange={(e) =>
@@ -222,7 +223,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                       <option value="user">{t("admin.roleUser")}</option>
                       <option value="moderator">{t("admin.roleModerator")}</option>
                       <option value="admin">{t("admin.roleAdmin")}</option>
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {hasPermission(permissions, "users.verify") && (

@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -137,12 +138,12 @@ function PhotoEditor({ item }: { item: MediaItem }) {
           <RotateCw className="size-4" aria-hidden="true" /> {t("beta5.mediaRotate")}
         </Button>
         <label className={labelCls}>{t("beta5.mediaCrop")}
-          <select value={crop} onChange={(e) => setCrop(e.target.value as CropRatio)} className={inputCls}>
+          <Select value={crop} onChange={(e) => setCrop(e.target.value as CropRatio)} className={inputCls}>
             <option value="free">{t("beta5.mediaCropFree")}</option>
             <option value="1:1">{t("beta5.mediaCropSquare")}</option>
             <option value="16:9">{t("beta5.mediaCropWide")}</option>
             <option value="4:5">{t("beta5.mediaCropPortrait")}</option>
-          </select>
+          </Select>
         </label>
         <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={failed}
           onClick={() => {
@@ -334,13 +335,13 @@ export function MediaCenter() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 {t("beta5.mediaVideoSpeed")}
-                <select value={videoSpeed} aria-label={t("beta5.mediaVideoSpeed")}
-                  className="min-h-11 rounded-xl border border-border bg-card px-2"
+                <Select value={videoSpeed} aria-label={t("beta5.mediaVideoSpeed")}
+                  className="min-h-11 w-auto rounded-xl border border-border bg-card px-2"
                   onChange={(e) => setVideoSpeed(Number(e.target.value))}>
                   {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => (
                     <option key={speed} value={speed}>{speed}×</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
                 onClick={() => {
@@ -363,18 +364,18 @@ export function MediaCenter() {
         }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelCls}>{t("beta5.mediaAutoplay")}
-            <select value={autoplay} onChange={(e) => setAutoplay(e.target.value as typeof autoplay)} className={inputCls}>
+            <Select value={autoplay} onChange={(e) => setAutoplay(e.target.value as typeof autoplay)} className={inputCls}>
               <option value="never">{t("beta5.mediaAutoplayNever")}</option>
               <option value="muted">{t("beta5.mediaAutoplayMuted")}</option>
               <option value="always">{t("beta5.mediaAutoplayAlways")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("beta5.mediaVideoSpeed")}
-            <select value={videoSpeed} onChange={(e) => setVideoSpeed(Number(e.target.value))} className={inputCls}>
+            <Select value={videoSpeed} onChange={(e) => setVideoSpeed(Number(e.target.value))} className={inputCls}>
               {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => (
                 <option key={speed} value={speed}>{speed}×</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} className="size-4 accent-primary" />

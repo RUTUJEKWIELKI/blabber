@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -281,7 +282,7 @@ function OnboardingPage() {
             <div className="space-y-6">
               <label className={labelCls}>
                 {t("settings.language")}
-                <select
+                <Select
                   value={language}
                   onChange={(event) => {
                     const next = event.target.value as LanguagePreference;
@@ -295,7 +296,7 @@ function OnboardingPage() {
                       {LANGUAGE_NAMES[value]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <div>
                 <p className="text-sm font-medium">{t("design.onboardingTheme")}</p>

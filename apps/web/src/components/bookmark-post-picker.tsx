@@ -116,7 +116,7 @@ export function BookmarkPostPicker({
             maxLength={100}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(bookmarkedOnly ? "bookmarks.pickPostSearch" : "ia.pickPostSearch")}
-            className="min-h-11 w-full rounded-xl border border-border bg-card pr-3 pl-9 text-base"
+            className="min-h-11 w-full rounded-xl border border-border bg-card pr-3 pl-10 text-base"
           />
         </span>
       </label>

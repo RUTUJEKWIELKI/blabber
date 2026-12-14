@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -200,12 +201,12 @@ export function Personalize() {
           </label>
         </div>
         <label className={`${labelCls} mt-4 max-w-xs`}>{t("beta5.persDefaultPage")}
-          <select value={prefs.defaultPage} className={inputCls}
+          <Select value={prefs.defaultPage} className={inputCls}
             onChange={(e) => setPrefs((p) => ({ ...p, defaultPage: e.target.value }))}>
             {DEFAULT_PAGES.map((page) => (
               <option key={page} value={page}>{t(moduleLabelKey(page))}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </section>
 

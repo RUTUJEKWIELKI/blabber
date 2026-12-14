@@ -29,6 +29,23 @@ type MaintenanceDb = {
 
 const maintenanceCache = new FlagCache(10_000);
 
+/** Test hook: the flag cache is module-level, so tests must reset it. */
+export function resetMaintenanceCacheForTests(): void {
+  maintenanceCache.invalidate();
+}
+
+/**
+ * True once a response is on the wire. Sending again after that throws
+ * ERR_HTTP_HEADERS_SENT / "Reply was already sent" and turns an
+ * already-answered request into a 500 — e.g. when a handler throws
+ * *during* reply.send() (varlock's leak scanner does exactly that when
+ * a body contains a sensitive env value) and Fastify then routes the
+ * error here. The first response wins; never send a second one.
+ */
+export function replyAlreadySent(reply: any): boolean {
+  return Boolean(reply?.sent || reply?.raw?.headersSent || reply?.raw?.writableEnded);
+}
+
 export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.addHook("onRequest", async (request: any, reply: any) => {
     const pathname = String(request.url ?? "/").split("?")[0] ?? "/";
@@ -37,6 +54,7 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
       return row ? { enabled: row.enabled, value: row.value ?? null } : null;
     });
     if (!shouldBlockForMaintenance(pathname, flag.enabled)) return;
+    if (replyAlreadySent(reply)) return;
     const value = flag.value as { message?: unknown } | null;
     const message = typeof value?.message === "string" ? value.message : null;
     reply
@@ -56,6 +74,8 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
         path: String(request.url ?? "").split("?")[0] || null,
       });
     }
+    // Handler already answered (then threw): the first response stands.
+    if (replyAlreadySent(reply)) return;
     // 5xx details stay in ErrorLog; the client only gets the error name.
     reply.status(statusCode).send({
       statusCode,

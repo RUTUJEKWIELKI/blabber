@@ -83,6 +83,7 @@ import {
   translateServer,
   type SupportedLanguage,
 } from "./i18n";
+import { replyAlreadySent } from "./maintenance";
 
 const SITE_NAME = "incommon";
 
@@ -710,6 +711,9 @@ export type Reply = {
   status: (code: number) => Reply;
   header: (name: string, value: string) => Reply;
   send: (body: string) => unknown;
+  /** Fastify sets this once send() ran; a second send throws. */
+  sent?: boolean;
+  raw?: { headersSent?: boolean; writableEnded?: boolean };
 };
 export type Request = {
   params: Record<string, string>;
@@ -719,6 +723,7 @@ export type Request = {
 export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
 function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
+  if (replyAlreadySent(reply)) return reply;
   return reply
     .status(status)
     .header("content-type", "text/html; charset=utf-8")
@@ -727,6 +732,7 @@ function html(reply: Reply, body: string, status = 200, cache = "public, max-age
 }
 
 function embedHeaders(reply: Reply) {
+  if (replyAlreadySent(reply)) return reply;
   return reply
     .header("content-security-policy", "frame-ancestors *")
     .header("x-content-type-options", "nosniff");

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Select } from "@blabber/ui/components/select";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -44,7 +45,7 @@ export function ErrorsTab() {
       <div className="flex flex-wrap items-end gap-3">
         <label className={labelCls}>
           {t("admin.colSource")}
-          <select
+          <Select
             value={source}
             onChange={(e) => {
               setSource(e.target.value as typeof source);
@@ -56,7 +57,7 @@ export function ErrorsTab() {
             <option value="trpc">trpc</option>
             <option value="http">http</option>
             <option value="server">server</option>
-          </select>
+          </Select>
         </label>
         <ConfirmButton
           label={t("admin.errorsClear")}

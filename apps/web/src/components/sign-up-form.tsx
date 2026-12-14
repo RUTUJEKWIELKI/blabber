@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
 import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
@@ -544,10 +545,10 @@ export default function SignUpForm({
                     <div className="space-y-2">
                       <Label htmlFor={field.name}>{optionalLabel(t("common.gender"), t("common.optional"))}</Label>
                       <div className="relative">
-                        <select
+                        <Select
                           id={field.name}
                           name={field.name}
-                          className="min-h-11 w-full appearance-none rounded-xl border border-border bg-card px-3 py-2 pr-11 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
+                          className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted aria-invalid:border-destructive"
                           aria-invalid={hasErrors}
                           aria-describedby={hasErrors ? `${field.name}-error` : undefined}
                           value={field.state.value ?? ""}
@@ -562,11 +563,7 @@ export default function SignUpForm({
                               {t(GENDER_LABEL_KEYS[gender])}
                             </option>
                           ))}
-                        </select>
-                        <ChevronDown
-                          className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                          aria-hidden="true"
-                        />
+                        </Select>
                       </div>
                       {hasErrors && (
                         <p id={`${field.name}-error`} className="text-sm text-destructive" role="alert">

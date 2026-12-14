@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Select } from "@blabber/ui/components/select";
 import { useState } from "react";
 
 import { formatDate } from "@/lib/format";
@@ -21,6 +22,24 @@ import {
 } from "./shared";
 
 const LIMIT = 30;
+
+/** Stored report-reason enum values -> dictionary labels (extras.reason*). */
+const REPORT_REASON_KEYS: Record<string, MessageKey> = {
+  Spam: "extras.reasonSpam",
+  Harassment: "extras.reasonHarassment",
+  "Hate speech": "extras.reasonHate",
+  Misinformation: "extras.reasonMisinformation",
+  Other: "extras.reasonOther",
+};
+
+/** Enforcement action enum values -> dictionary labels (admin.enforce*). */
+const REPORT_ACTION_KEYS: Record<string, MessageKey> = {
+  none: "admin.enforceNone",
+  delete_post: "admin.enforceDeletePost",
+  hide_post: "admin.enforceHidePost",
+  warn_author: "admin.enforceWarnAuthor",
+  suspend_author: "admin.enforceSuspendAuthor",
+};
 
 export function PostsTab() {
   const { t, formatNumber, language } = useI18n();
@@ -151,12 +170,12 @@ export function CommunitiesTab() {
     <div className="space-y-4">
       <label className={labelCls}>
         {t("admin.colKind")}
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={inputCls}>
+        <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={inputCls}>
           <option value="all">{t("admin.filterAll")}</option>
           <option value="group">{t("admin.communityGroup")}</option>
           <option value="channel">{t("admin.communityChannel")}</option>
           <option value="space">{t("admin.communitySpace")}</option>
-        </select>
+        </Select>
       </label>
       {list.isPending ? (
         <LoadingLine />
@@ -236,7 +255,7 @@ export function ReportsTab() {
     <div className="space-y-4">
       <label className={labelCls}>
         {t("admin.colStatus")}
-        <select
+        <Select
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as typeof status);
@@ -248,7 +267,7 @@ export function ReportsTab() {
           <option value="dismissed">{t("admin.statusDismissed")}</option>
           <option value="actioned">{t("admin.statusActioned")}</option>
           <option value="all">{t("admin.filterAll")}</option>
-        </select>
+        </Select>
       </label>
       {list.isPending ? (
         <LoadingLine />
@@ -272,7 +291,7 @@ export function ReportsTab() {
               {list.data.items.map((report: any) => (
                 <tr key={report.id} className="border-b border-border last:border-0">
                   <td className={tdCls}>
-                    <span className="font-semibold">{report.reason}</span>
+                    <span className="font-semibold">{REPORT_REASON_KEYS[report.reason] ? t(REPORT_REASON_KEYS[report.reason]!) : report.reason}</span>
                     {report.details && <span className="block max-w-xs text-xs text-muted-foreground">{report.details}</span>}
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {formatDate(report.createdAt, language)}
@@ -296,7 +315,7 @@ export function ReportsTab() {
                   <td className={tdCls}>
                     {t(statusKey(report.status))}
                     {report.action !== "none" && (
-                      <span className="block text-xs text-muted-foreground">{report.action}</span>
+                      <span className="block text-xs text-muted-foreground">{REPORT_ACTION_KEYS[report.action] ? t(REPORT_ACTION_KEYS[report.action]!) : report.action}</span>
                     )}
                     {report.reviewNote && (
                       <span className="block max-w-xs text-xs text-muted-foreground">{report.reviewNote}</span>
@@ -306,7 +325,7 @@ export function ReportsTab() {
                     <span className="flex min-w-56 flex-col gap-2">
                       <label className="text-xs font-medium">
                         {t("admin.enforcement")}
-                        <select
+                        <Select
                           value={enforcement[report.id] ?? "none"}
                           onChange={(e) =>
                             setEnforcement((prev) => ({ ...prev, [report.id]: e.target.value as Enforcement }))
@@ -318,7 +337,7 @@ export function ReportsTab() {
                           <option value="hide_post">{t("admin.enforceHidePost")}</option>
                           <option value="warn_author">{t("admin.enforceWarnAuthor")}</option>
                           <option value="suspend_author">{t("admin.enforceSuspendAuthor")}</option>
-                        </select>
+                        </Select>
                       </label>
                       <input
                         value={notes[report.id] ?? ""}
@@ -392,7 +411,7 @@ export function AppealsTab({ permissions }: { permissions: AdminPermissions }) {
       <div className="flex flex-wrap items-end gap-3">
         <label className={labelCls}>
           {t("admin.colStatus")}
-          <select
+          <Select
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as typeof status);
@@ -404,7 +423,7 @@ export function AppealsTab({ permissions }: { permissions: AdminPermissions }) {
             <option value="accepted">{t("admin.statusAccepted")}</option>
             <option value="rejected">{t("admin.statusRejected")}</option>
             <option value="all">{t("admin.filterAll")}</option>
-          </select>
+          </Select>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={lift} onChange={(e) => setLift(e.target.checked)} className="size-4 accent-primary" />

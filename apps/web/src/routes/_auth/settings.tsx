@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
 import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
@@ -18,7 +19,7 @@ import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
-import { authClient } from "@/lib/auth-client";
+import { getSessionCached } from "@/lib/auth-client";
 import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
 import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } from "@/lib/profile-form";
 import { isHttpUrl } from "@/lib/safe-url";
@@ -187,7 +188,7 @@ function SettingsPage() {
         // the rest of the app shows the saved values immediately,
         // then invalidate everything else that embeds them.
         queryClient.setQueryData(trpc.user.profile.queryKey({ userId: user.id }), saved);
-        await authClient.getSession();
+        await getSessionCached({ force: true });
         await queryClient.invalidateQueries();
         await router.invalidate();
         await navigate({ to: "/profile" });
@@ -296,7 +297,7 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 pt-3 backdrop-blur-sm">
+        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 pt-3 backdrop-blur-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("settingsPage.title")}</h1>
@@ -443,7 +444,7 @@ function SettingsPage() {
                 return (
                   <div className="space-y-2">
                     <Label htmlFor="settings-gender">{t("common.gender")}</Label>
-                    <select
+                    <Select
                       id="settings-gender"
                       name="gender"
                       className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:opacity-60"
@@ -460,7 +461,7 @@ function SettingsPage() {
                           {t(GENDER_LABEL_KEYS[gender])}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     {hasErrors && (
                       <p id="settings-gender-error" className="text-sm text-destructive" role="alert">
                         {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}

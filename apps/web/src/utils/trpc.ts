@@ -23,11 +23,14 @@ function getServerUrl(url: string) {
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Consistent freshness window: navigating back within 30 s reuses
-      // cached data instead of refetching every list; mutations and
-      // realtime events invalidate explicitly where freshness matters.
-      // Polling queries set their own refetchInterval on top of this.
-      staleTime: 30_000,
+      // Consistent freshness window: navigating back within 60 s reuses
+      // cached data instead of refetching every list (the shell and
+      // most pages remount per route); mutations and realtime events
+      // invalidate explicitly where freshness matters. Polling
+      // queries set their own refetchInterval on top of this, and
+      // interval refetches never run in a hidden tab.
+      staleTime: 60_000,
+      refetchIntervalInBackground: false,
       gcTime: 5 * 60_000,
       // Deterministic 4xx answers fail at once instead of being
       // retried 3x; only network/5xx failures retry (twice).

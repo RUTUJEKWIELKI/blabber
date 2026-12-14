@@ -3,11 +3,11 @@ import type {
   UseMutationOptions,
   UseQueryOptions,
 } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { ENV } from "@/env";
 import { mediaKindForType } from "@/lib/chat-ui";
-import { reconnectDelayMs } from "@/lib/chat-sync";
+import { createRealtimeHub, pollIntervalMs } from "@/lib/realtime";
 import { trpc, trpcClient } from "@/utils/trpc";
 
 /**
@@ -178,15 +178,9 @@ export async function uploadChatFile(
 
 /* ------------------------------------------------------------------ */
 /* Realtime: one shared EventSource for the whole app.                 */
+/* Lifecycle (dedupe, backoff, hidden-tab deferral, close grace)     */
+/* lives in lib/realtime.ts and is unit-tested there.                  */
 /* ------------------------------------------------------------------ */
-
-type Listener = (event: ChatEvent) => void;
-const listeners = new Set<Listener>();
-let source: EventSource | null = null;
-let reconnectAttempt = 0;
-let reconnectTimer: number | null = null;
-let closeTimer: number | null = null;
-const seenEventIds = new Set<string>();
 
 const EVENT_TYPES = [
   "message",
@@ -204,97 +198,30 @@ const EVENT_TYPES = [
   "post-published",
 ];
 
-function dispatchEvent(event: ChatEvent) {
-  const id = typeof event.id === "string" ? event.id : null;
-  if (id) {
-    if (seenEventIds.has(id)) return;
-    seenEventIds.add(id);
-    if (seenEventIds.size > 1000) {
-      const oldest = seenEventIds.values().next().value;
-      if (oldest) seenEventIds.delete(oldest);
-    }
-  }
-  for (const listener of listeners) listener(event);
-}
+const realtimeHub = createRealtimeHub({
+  url: `${(ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "")}/events`,
+  eventTypes: EVENT_TYPES,
+});
 
-function ensureSource() {
-  if (closeTimer !== null && typeof window !== "undefined") {
-    window.clearTimeout(closeTimer);
-    closeTimer = null;
-  }
-  if (source || typeof window === "undefined" || typeof EventSource === "undefined") return;
-  const base = (ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "");
-  try {
-    source = new EventSource(`${base}/events`, { withCredentials: true });
-  } catch {
-    source = null;
-    scheduleReconnect();
-    return;
-  }
-  const dispatch = (raw: MessageEvent) => {
-    try {
-      const event = JSON.parse(raw.data) as ChatEvent;
-      if (event && typeof event.type === "string") dispatchEvent(event);
-    } catch {
-      // Non-JSON keepalive frames are ignored; polling covers gaps.
-    }
-  };
-  source.onmessage = dispatch;
-  for (const type of EVENT_TYPES) {
-    source.addEventListener(type, dispatch as EventListener);
-  }
-  source.onopen = () => {
-    const wasReconnect = reconnectAttempt > 0;
-    reconnectAttempt = 0;
-    // After a drop, events may have been missed: listeners refetch.
-    if (wasReconnect) dispatchEvent({ type: "resync" });
-  };
-  source.onerror = () => {
-    // Own reconnect with exponential backoff (EventSource's built-in
-    // retry has no backoff control and no resync signal).
-    source?.close();
-    source = null;
-    scheduleReconnect();
-  };
-}
+export { pollIntervalMs };
 
-function scheduleReconnect() {
-  if (reconnectTimer !== null || listeners.size === 0 || typeof window === "undefined") return;
-  const delay = reconnectDelayMs(reconnectAttempt);
-  reconnectAttempt += 1;
-  reconnectTimer = window.setTimeout(() => {
-    reconnectTimer = null;
-    ensureSource();
-  }, delay);
+/** True while the shared SSE stream is open; polling slows down then. */
+export function useRealtimeConnected(): boolean {
+  return useSyncExternalStore(
+    realtimeHub.subscribeState,
+    realtimeHub.isConnected,
+    () => false,
+  );
 }
 
 /** Subscribes to realtime chat events (SSE), with polling as fallback. */
 export function useChatEvents(handler: (event: ChatEvent) => void) {
   const ref = useRef(handler);
   ref.current = handler;
-  useEffect(() => {
-    ensureSource();
-    const listener: Listener = (event) => ref.current(event);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-      // Last listener gone (e.g. logout): stop reconnecting forever.
-      // Grace period covers remounts during navigation.
-      if (listeners.size === 0 && typeof window !== "undefined" && closeTimer === null) {
-        closeTimer = window.setTimeout(() => {
-          closeTimer = null;
-          if (listeners.size > 0) return;
-          source?.close();
-          source = null;
-          if (reconnectTimer !== null) {
-            window.clearTimeout(reconnectTimer);
-            reconnectTimer = null;
-          }
-          reconnectAttempt = 0;
-        }, 5000);
-      }
-    };
-  }, []);
+  useEffect(
+    () => realtimeHub.subscribe((event) => ref.current(event as ChatEvent)),
+    [],
+  );
 }
 
 /* ------------------------------------------------------------------ */

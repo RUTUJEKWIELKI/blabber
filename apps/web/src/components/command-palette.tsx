@@ -261,10 +261,10 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("design.commandPalette")}
-        className="v3-enter w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-popover shadow-(--shadow-dialog)"
+        className="v3-enter flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-(--shadow-dialog)"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-border px-4">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border px-4">
           <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -296,7 +296,7 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[min(55dvh,32rem)] overflow-y-auto overscroll-contain p-2">
+        <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[min(55dvh,32rem)] min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {visible.length === 0 ? (
             <p className="px-3 py-8 text-center text-[15px] text-muted-foreground" role="status">
               {peopleQuery.isFetching
@@ -342,7 +342,7 @@ export function CommandPalette({
             ))
           )}
         </div>
-        <p className="border-t border-border px-4 py-2 text-[13px] text-muted-foreground">
+        <p className="shrink-0 border-t border-border px-4 py-2 text-[13px] text-muted-foreground">
           {t("design.commandHint")}
         </p>
       </div>

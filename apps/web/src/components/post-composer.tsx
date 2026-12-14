@@ -1,5 +1,6 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -612,40 +613,40 @@ export function PostComposer({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-medium">
                       {t("social.visibility")}
-                      <select value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      <Select value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         <option value="public">{t("social.visibilityPublic")}</option>
                         <option value="friends">{t("social.visibilityFriends")}</option>
                         <option value="closeFriends">{t("social.visibilityCloseFriends")}</option>
                         <option value="list">{t("social.visibilityList")}</option>
                         <option value="onlyMe">{t("social.visibilityOnlyMe")}</option>
-                      </select>
+                      </Select>
                     </label>
                     {visibility === "list" && (
                       <label className="block text-sm font-medium">
                         {t("social.visibilityPickList")}
-                        <select value={friendsListId} onChange={(e) => setFriendsListId(e.target.value)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        <Select value={friendsListId} onChange={(e) => setFriendsListId(e.target.value)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                           <option value="">{t("social.visibilityPickList")}</option>
                           {friendLists.map((list: any) => (
                             <option key={list.id} value={list.id}>{list.name}</option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                     )}
                     <label className="block text-sm font-medium">
                       {t("social.replyPolicy")}
-                      <select value={replyPolicy} onChange={(e) => setReplyPolicy(e.target.value as typeof replyPolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      <Select value={replyPolicy} onChange={(e) => setReplyPolicy(e.target.value as typeof replyPolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         <option value="everyone">{t("social.policyEveryone")}</option>
                         <option value="following">{t("social.policyFollowing")}</option>
                         <option value="friends">{t("social.policyFriends")}</option>
                         <option value="nobody">{t("social.policyNobody")}</option>
-                      </select>
+                      </Select>
                     </label>
                     <label className="block text-sm font-medium">
                       {t("social.quotePolicy")}
-                      <select value={quotePolicy} onChange={(e) => setQuotePolicy(e.target.value as typeof quotePolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      <Select value={quotePolicy} onChange={(e) => setQuotePolicy(e.target.value as typeof quotePolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                         <option value="everyone">{t("social.policyEveryone")}</option>
                         <option value="nobody">{t("social.policyNobody")}</option>
-                      </select>
+                      </Select>
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">

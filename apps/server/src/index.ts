@@ -16,7 +16,7 @@ import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
-import { logTrpcError, registerMaintenance } from "./maintenance";
+import { logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
 import { auth, db, prepareBetaSignup, releaseBetaSignup } from "./services";
@@ -120,6 +120,9 @@ fastify.route({
     } catch (error) {
       await releaseBetaSignup(betaReservationId);
       fastify.log.error({ err: error }, "Authentication Error:");
+      // send() above may have thrown after the response went out;
+      // a second send would only add ERR_HTTP_HEADERS_SENT noise.
+      if (replyAlreadySent(reply)) return;
       reply.status(500).send({
         error: translateServer(
           negotiateLanguage({ acceptLanguage: request.headers["accept-language"] }),

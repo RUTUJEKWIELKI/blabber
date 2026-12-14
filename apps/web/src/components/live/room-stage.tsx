@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { cn } from "@blabber/ui/lib/utils";
 import {
   ConnectionQuality,
@@ -414,7 +415,7 @@ export function RoomStage({
   ) => (
     <label className="block text-sm font-medium">
       {label}
-      <select
+      <Select
         className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none"
         value={value ?? ""}
         onChange={(event) => void switchDevice(kind, event.target.value)}
@@ -427,7 +428,7 @@ export function RoomStage({
               : option.label}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 

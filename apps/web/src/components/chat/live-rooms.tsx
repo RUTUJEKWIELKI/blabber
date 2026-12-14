@@ -10,7 +10,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
-import { chat, useChatEvents } from "./chat-api";
+import { chat, pollIntervalMs, useChatEvents, useRealtimeConnected } from "./chat-api";
 import { RichText } from "@/components/rich-text";
 
 type LiveParticipant = {
@@ -46,17 +46,20 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
   const joined = Boolean(room.myRole);
   const isHost = room.myRole === "host" || room.host?.id === myId;
 
+  const realtimeConnected = useRealtimeConnected();
   const liveChat = useQuery({
     ...chat.liveChat.queryOptions({ roomId: room.id }),
     enabled: joined,
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 15_000),
   });
   useChatEvents((event) => {
-    if (event.type === "live") void queryClient.invalidateQueries();
+    if (event.type === "live" || event.type === "resync") {
+      void queryClient.invalidateQueries({ queryKey: [["chat"]] });
+    }
   });
 
   const invalidate = async () => {
-    await queryClient.invalidateQueries();
+    await queryClient.invalidateQueries({ queryKey: [["chat"]] });
   };
   const options = {
     onSuccess: invalidate,
@@ -232,9 +235,10 @@ export function LiveRooms({ myId }: { myId?: string }) {
   const [scheduledAt, setScheduledAt] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
 
+  const realtimeConnected = useRealtimeConnected();
   const roomsQuery = useQuery({
     ...chat.listLiveRooms.queryOptions(),
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 30_000),
   });
   const create = useMutation(
     chat.createLiveRoom.mutationOptions({

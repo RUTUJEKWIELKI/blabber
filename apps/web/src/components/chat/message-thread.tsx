@@ -26,7 +26,8 @@ import { useModal } from "@/lib/use-modal";
 import { estimateMessageHeight, messageStatus, reconcileMessages, windowRange } from "@/lib/chat-sync";
 
 import {
-  chat, conversationImage, conversationName, etap1, startCall, useChatEvents,
+  chat, conversationImage, conversationName, etap1, pollIntervalMs, startCall, useChatEvents,
+  useRealtimeConnected,
   type ChatMessage, type ConversationDetail,
 } from "./chat-api";
 import type { OptimisticSend } from "./composer";
@@ -160,9 +161,12 @@ export function MessageThread({
   const scrollRef = useRef<HTMLDivElement>(null);
   const typingTimers = useRef(new Map<string, number>());
 
+  // SSE events invalidate these queries as they happen; polling is
+  // only the fallback for a dead stream (slow safety net otherwise).
+  const realtimeConnected = useRealtimeConnected();
   const conversationQuery = useQuery({
     ...chat.getConversation.queryOptions({ conversationId }),
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
   });
   const conversation = conversationQuery.data as ConversationDetail | undefined;
 
@@ -171,7 +175,7 @@ export function MessageThread({
       { conversationId },
       { getNextPageParam: (lastPage: { nextCursor?: string | null }) => lastPage.nextCursor ?? undefined },
     ),
-    refetchInterval: 5000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
   });
   const messages = useMemo<(ChatMessage & { senderId: string })[]>(
     () =>
@@ -206,7 +210,7 @@ export function MessageThread({
   const pinned = messages.filter((message) => message.pinnedAt && !message.deleted);
   const syncQuery = useQuery({
     ...etap1.syncState.queryOptions({ conversationId }),
-    refetchInterval: 15000,
+    refetchInterval: pollIntervalMs(realtimeConnected, 15_000, 60_000),
   });
   const syncItems = (syncQuery.data?.items ?? []) as {
     userId: string;
@@ -223,7 +227,7 @@ export function MessageThread({
         setOptimistic((rows) =>
           rows.filter((row) => row.clientMessageId !== variables.clientMessageId),
         );
-        await queryClient.invalidateQueries();
+        await queryClient.invalidateQueries({ queryKey: [["chat"]] });
       },
       onError: (_error: unknown, variables: { clientMessageId?: string }) => {
         setOptimistic((rows) =>
@@ -237,8 +241,11 @@ export function MessageThread({
     }),
   );
 
+  // Scoped: a chat event/mutation must not refetch every active
+  // query in the app (shell, feed, …) — that was the tRPC batch flood.
   const invalidate = async () => {
-    await queryClient.invalidateQueries();
+    await queryClient.invalidateQueries({ queryKey: [["chat"]] });
+    await queryClient.invalidateQueries({ queryKey: [["etap1"]] });
   };
   const mutationOptions = (success?: string) => ({
     onSuccess: async () => {
@@ -538,7 +545,7 @@ export function MessageThread({
               )}
             </div>
           ) : (
-            <ul className="mt-2 divide-y divide-border">
+            <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain px-4 pb-4">
               {((galleryQuery.data?.items ?? galleryQuery.data) as (ChatMessage & { url?: string })[]).map((item) => (
                 <li key={item.id}>
                   <a
@@ -977,10 +984,10 @@ export function MessageThread({
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
-            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-4"
+            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) sm:max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex shrink-0 items-center justify-between px-4 pt-4 pb-2">
               <h3 className="text-[17px] leading-6 font-semibold">{t("chat.forwardTo")}</h3>
               <button type="button" aria-label={t("common.close")} className={iconButton} onClick={() => setForwardFor(null)}>
                 <X className="size-5" aria-hidden="true" />

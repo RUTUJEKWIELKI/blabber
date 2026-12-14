@@ -351,9 +351,17 @@ export async function getFlag(
 
 /**
  * Paths that stay reachable during maintenance: health checks, the admin
- * tRPC namespace (so staff can turn maintenance off) and auth (so staff
- * with an expired session can still sign in to reach the panel — without
- * this, maintenance would lock everyone out until env/DB intervention).
+ * panel tRPC namespaces (so staff can turn maintenance off and still see
+ * service state) and auth (so staff with an expired session can still
+ * sign in to reach the panel — without this, maintenance would lock
+ * everyone out until env/DB intervention).
+ *
+ * The panel is two namespaces: "admin.*" and "monitoring.*" (the
+ * monitoring tab; every procedure there is admin-only via "system.view").
+ * Allowlisting only "admin.*" made monitoring.overview answer 503 for
+ * the whole maintenance window while admin.dashboard/system worked —
+ * the tab then retried against a wall. Both stay up; authorization is
+ * still enforced per procedure.
  */
 export function maintenanceAllowsPath(pathname: string): boolean {
   if (pathname === "/health" || pathname === "/") return true;
@@ -361,7 +369,10 @@ export function maintenanceAllowsPath(pathname: string): boolean {
   if (pathname === "/trpc" || pathname.startsWith("/trpc/")) {
     // tRPC batch URLs look like /trpc/admin.me,admin.dashboard?batch=1
     const procedures = pathname.slice("/trpc/".length).split(",");
-    return procedures.length > 0 && procedures.every((p) => p.startsWith("admin."));
+    return (
+      procedures.length > 0 &&
+      procedures.every((p) => p.startsWith("admin.") || p.startsWith("monitoring."))
+    );
   }
   return false;
 }

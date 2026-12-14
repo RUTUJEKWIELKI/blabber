@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -53,6 +54,13 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "monitoring", label: "monitoring.tab", permission: "system.view" },
 ];
 
+/** Appeal status enum values -> dictionary labels (admin.status*). */
+const APPEAL_STATUS_KEYS: Record<string, MessageKey> = {
+  open: "admin.statusOpen",
+  accepted: "admin.statusAccepted",
+  rejected: "admin.statusRejected",
+};
+
 function AppealForm() {
   const { t, tError, language } = useI18n();
   const invalidate = useAdminInvalidate();
@@ -84,12 +92,12 @@ function AppealForm() {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelCls}>
             {t("admin.colKind")}
-            <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={inputCls}>
+            <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={inputCls}>
               <option value="suspension">{t("admin.appealKindSuspension")}</option>
               <option value="warning">{t("admin.appealKindWarning")}</option>
               <option value="post_removal">{t("admin.appealKindPostRemoval")}</option>
               <option value="other">{t("admin.appealKindOther")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>
             {t("admin.appealSubject")}
@@ -115,7 +123,7 @@ function AppealForm() {
                 <span className="block text-xs text-muted-foreground tabular-nums">
                   {formatDateTime(appeal.createdAt, language)}
                   {" · "}
-                  {appeal.status}
+                  {APPEAL_STATUS_KEYS[appeal.status] ? t(APPEAL_STATUS_KEYS[appeal.status]!) : appeal.status}
                 </span>
                 {appeal.reviewNote && <span className="mt-1 block text-muted-foreground">{appeal.reviewNote}</span>}
               </li>
@@ -134,7 +142,7 @@ function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-start justify-between gap-3">
+      <header className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("admin.title")}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("admin.subtitle")}</p>

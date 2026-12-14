@@ -21,6 +21,7 @@ vi.mock("@/lib/auth-client", () => ({
     signIn: { email: authMocks.signInEmail },
     signUp: { email: authMocks.signUpEmail },
   },
+  getSessionCached: (...args: unknown[]) => authMocks.getSession(...args),
 }));
 
 function renderAt(path: string) {
@@ -55,7 +56,8 @@ async function fillOptionalProfileFields(user: ReturnType<typeof userEvent.setup
   await openOptionalProfileDetails(user);
   await user.type(await screen.findByLabelText(/Username \(optional\)/), "Alex_Example");
   fireEvent.change(screen.getByLabelText(/Date of birth \(optional\)/), { target: { value: "1990-05-17" } });
-  await user.selectOptions(screen.getByLabelText(/Gender \(optional\)/), "Female");
+  await user.click(screen.getByLabelText(/Gender \(optional\)/));
+  await user.click(await screen.findByRole("option", { name: "Female" }));
   await user.type(screen.getByLabelText(/Phone number \(optional\)/), "+48 123 456 789");
   await user.type(screen.getByLabelText(/Country \(optional\)/), " Poland ");
   await user.type(screen.getByLabelText(/City \(optional\)/), "Warsaw");

@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Eye, Plus, Send, Trash2, X } from "lucide-react";
@@ -162,10 +163,10 @@ function StoryViewer({
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog)"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) sm:max-h-[92dvh]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex gap-1 px-4 pt-4" aria-hidden="true">
+        <div className="flex shrink-0 gap-1 px-4 pt-4" aria-hidden="true">
           {group.stories.map((item, index) => (
             <span
               key={item.id}
@@ -176,7 +177,7 @@ function StoryViewer({
         <p className="sr-only" role="status">
           {t("extras.storyProgress", { current: storyIndex + 1, total: group.stories.length })}
         </p>
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex shrink-0 items-center gap-3 px-4 py-3">
           <UserAvatar name={group.user.name} image={group.user.image} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{group.user.name}</span>
@@ -233,6 +234,7 @@ function StoryViewer({
             <X className="size-4" aria-hidden="true" />
           </Button>
         </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
           className={`relative flex min-h-80 items-center justify-center overflow-hidden ${
             story.mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[story.background ?? "green"] ?? STORY_BACKGROUND_CLASSES.green)
@@ -302,7 +304,7 @@ function StoryViewer({
           <div className="space-y-3 px-4 py-3">
             <label className={labelCls}>
               {t("social.storyAudience")}
-              <select
+              <Select
                 value={story.audience}
                 disabled={setAudience.isPending}
                 onChange={(event) =>
@@ -317,7 +319,7 @@ function StoryViewer({
                 <option value="everyone">{t("social.audienceEveryone")}</option>
                 <option value="closeFriends">{t("social.audienceCloseFriends")}</option>
                 <option value="custom">{t("social.audienceCustom")}</option>
-              </select>
+              </Select>
             </label>
             <form
               className="flex flex-wrap items-end gap-2"
@@ -379,7 +381,8 @@ function StoryViewer({
           </div>
         )}
 
-        <div className="flex items-center justify-between px-2 py-2">
+        </div>
+        <div className="flex shrink-0 items-center justify-between border-t border-border px-2 py-2">
           <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold" onClick={previous}>
             <ChevronLeft className="size-4" aria-hidden="true" /> {t("extras.storyPrevious")}
           </Button>

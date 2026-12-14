@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Target } from "lucide-react";
 import { useState } from "react";
@@ -167,14 +168,14 @@ export function GoalsSection() {
         <div className="flex flex-wrap gap-3">
           <label className={`${labelCls} min-w-44 flex-1`}>
             {t("unique.goalInterestLabel")}
-            <select value={interestSlug} onChange={(e) => setInterestSlug(e.target.value)} className={inputCls}>
+            <Select value={interestSlug} onChange={(e) => setInterestSlug(e.target.value)} className={inputCls}>
               <option value="">{t("unique.goalNoInterest")}</option>
               {(catalog.data?.all ?? []).map((slug) => (
                 <option key={slug} value={slug}>
                   {interestName(slug)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={`${labelCls} min-w-44 flex-1`}>
             {t("unique.goalTargetLabel")}

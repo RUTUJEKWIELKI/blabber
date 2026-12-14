@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
@@ -67,7 +68,7 @@ function HomePage() {
 
 
         <div
-          className="sticky top-0 z-20 mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="sticky top-0 z-(--layer-sticky) mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label={t("home.feedLabel")}
         >
@@ -91,22 +92,22 @@ function HomePage() {
           ))}
           <div className="ml-auto flex shrink-0 items-center justify-end gap-1 py-1 pl-2">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
-            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-10 max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
-            </select>
+            </Select>
             {!quietNoRecs && (<>
             <label htmlFor="feed-sort" className="sr-only">
               {t("home.sortPosts")}
             </label>
-            <select
+            <Select
               id="feed-sort"
               value={sort}
               onChange={(event) => setSort(event.target.value as "latest" | "top")}
-              className="min-h-10 max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
-            </select>
+            </Select>
             </>)}
             <Button
               type="button"

@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eraser, ImagePlus, Pencil, Trash2, Type, Video } from "lucide-react";
 import { useRef, useState } from "react";
@@ -133,13 +134,71 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
   const removeElement = (id: string) => setElements((rows) => rows.filter((row) => row.id !== id));
 
   return (
-    <SimpleDialog open={open} title={t("extras.addStory")} onClose={onClose}>
+    <SimpleDialog open={open} title={t("extras.addStory")} onClose={onClose} footer={(
+      <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
+            <ImagePlus className="size-4" aria-hidden="true" />
+            {uploading ? t("upload.uploading") : t("extras.storyAddPhoto")}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              className="sr-only"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleFile(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
+            <Video className="size-4" aria-hidden="true" />
+            {t("social.storyAddVideo")}
+            <input
+              type="file"
+              accept="video/mp4,video/webm"
+              className="sr-only"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleFile(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {mediaUrl && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
+                {t("common.clear")}
+              </Button>
+            )}
+        <span className="flex-1" />
+        <Button
+          type="button"
+          className="min-h-11 shrink-0 rounded-full px-5 font-semibold"
+          disabled={(!text.trim() && !mediaUrl && elements.length === 0) || uploading || create.isPending}
+          onClick={() =>
+            create.mutate({
+              mediaUrl: mediaUrl ?? undefined,
+              text: text.trim() || undefined,
+              background: mediaUrl ? undefined : background,
+              mediaType,
+              audience,
+              customAudienceIds: audience === "custom" ? customIds : undefined,
+              coAuthorIds: coAuthors.map((person) => person.id),
+              elements: elements as unknown as Array<Record<string, unknown>>,
+            })
+          }
+        >
+          {create.isPending ? t("common.saving") : t("extras.storyPublish")}
+        </Button>
+      </div>
+    )}>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("extras.storyHint")}</p>
 
         <div
           ref={canvasRef}
-          className={`relative flex aspect-[4/5] max-h-[26rem] w-full touch-none items-center justify-center overflow-hidden rounded-2xl ${
+          className={`relative mx-auto flex aspect-[4/5] max-h-[40dvh] w-full max-w-[20rem] touch-none items-center justify-center overflow-hidden rounded-2xl ${
             mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[background] ?? STORY_BACKGROUND_CLASSES.green)
           }`}
           onPointerDown={(event) => {
@@ -214,43 +273,6 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
-            <ImagePlus className="size-4" aria-hidden="true" />
-            {uploading ? t("upload.uploading") : t("extras.storyAddPhoto")}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-              className="sr-only"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleFile(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
-            <Video className="size-4" aria-hidden="true" />
-            {t("social.storyAddVideo")}
-            <input
-              type="file"
-              accept="video/mp4,video/webm"
-              className="sr-only"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void handleFile(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          {mediaUrl && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
-              {t("common.clear")}
-            </Button>
-          )}
-        </div>
 
         <fieldset className="rounded-2xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">{t("social.storyElements")}</legend>
@@ -335,11 +357,11 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
 
         <label className={labelCls}>
           {t("social.storyAudience")}
-          <select value={audience} onChange={(event) => setAudience(event.target.value as typeof audience)} className={inputCls}>
+          <Select value={audience} onChange={(event) => setAudience(event.target.value as typeof audience)} className={inputCls}>
             <option value="everyone">{t("social.audienceEveryone")}</option>
             <option value="closeFriends">{t("social.audienceCloseFriends")}</option>
             <option value="custom">{t("social.audienceCustom")}</option>
-          </select>
+          </Select>
         </label>
         {audience === "custom" && (
           <fieldset>
@@ -402,25 +424,6 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           )}
         </div>
 
-        <Button
-          type="button"
-          className="min-h-11 rounded-full font-semibold"
-          disabled={(!text.trim() && !mediaUrl && elements.length === 0) || uploading || create.isPending}
-          onClick={() =>
-            create.mutate({
-              mediaUrl: mediaUrl ?? undefined,
-              text: text.trim() || undefined,
-              background: mediaUrl ? undefined : background,
-              mediaType,
-              audience,
-              customAudienceIds: audience === "custom" ? customIds : undefined,
-              coAuthorIds: coAuthors.map((person) => person.id),
-              elements: elements as unknown as Array<Record<string, unknown>>,
-            })
-          }
-        >
-          {create.isPending ? t("common.saving") : t("extras.storyPublish")}
-        </Button>
       </div>
     </SimpleDialog>
   );

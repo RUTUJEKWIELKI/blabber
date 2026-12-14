@@ -82,7 +82,7 @@ function BookmarksPage() {
   return (
     <SocialAppShell activePage="bookmarks">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-20 -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
           <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("bookmarks.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("bookmarks.subtitle")}</p>
         </div>
