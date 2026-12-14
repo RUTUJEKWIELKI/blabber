@@ -4,6 +4,7 @@
 // config that @blabber/api reads directly. See docs/uploads.md.
 import "dotenv/config";
 
+import { parseOrigins } from "@blabber/auth";
 import { closeSharedRedisClient } from "@blabber/api/lib/rate-limit";
 import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
@@ -24,9 +25,7 @@ import { startWorker } from "./worker";
 // CORS_ORIGIN may hold several comma-separated origins. Outside
 // production, any localhost/127.0.0.1 origin is also allowed so the
 // dev web app works whatever port Vite picks (3001 by default).
-const configuredOrigins = ENV.CORS_ORIGIN.split(",")
-  .map((value) => value.trim().replace(/\/$/, ""))
-  .filter(Boolean);
+const configuredOrigins = parseOrigins(ENV.CORS_ORIGIN);
 
 function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
@@ -53,6 +52,10 @@ const baseCorsConfig = {
 
 const fastify = Fastify({
   logger: true,
+  // tRPC batches procedure names into the URL path
+  // (/trpc/a.b,c.d,e.f?batch=1), which exceeds Fastify's default
+  // 100-char param limit and returns 414 without CORS headers.
+  routerOptions: { maxParamLength: 8192 },
 });
 
 fastify.register(fastifyCors, baseCorsConfig);
@@ -140,7 +143,7 @@ fastify.register(fastifyTRPCPlugin, {
 // CORS_ORIGIN is the web origin, BETTER_AUTH_URL is this server's public origin.
 registerEmbedRoutes(fastify as never, {
   db: db as never,
-  webOrigin: ENV.CORS_ORIGIN,
+  webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
   serverOrigin: ENV.BETTER_AUTH_URL,
 });
 
@@ -148,7 +151,7 @@ registerEmbedRoutes(fastify as never, {
 // explore/tag share pages, health. Same origins as the embed routes.
 registerPlatformRoutes(fastify as never, {
   db: db as never,
-  webOrigin: ENV.CORS_ORIGIN,
+  webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
   serverOrigin: ENV.BETTER_AUTH_URL,
 });
 

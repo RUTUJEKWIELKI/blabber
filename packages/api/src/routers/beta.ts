@@ -367,7 +367,7 @@ export const betaRouter = router({
       });
       if (input.status === "invited" && inviteCode) {
         const smtp = readSmtpConfig(process.env);
-        const origin = (process.env.CORS_ORIGIN ?? "").replace(/\/+$/, "");
+        const origin = (process.env.CORS_ORIGIN ?? "").split(",")[0]?.trim().replace(/\/+$/, "") ?? "";
         if (smtp) {
           const mail = {
             to: entry.email as string,

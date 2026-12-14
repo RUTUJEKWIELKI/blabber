@@ -68,6 +68,29 @@ export type AuthHooks = {
 };
 
 /**
+ * CORS_ORIGIN may hold several comma-separated web origins (the server
+ * CORS layer accepts all of them). Every other consumer must parse the
+ * list too: `new URL("https://a.example,https://b.example")` throws and
+ * would take the whole server down at boot. The first entry is the
+ * canonical web origin (cookie attributes, links in mail, embeds).
+ * Entries are normalized to bare origins, so a trailing slash in env
+ * cannot silently break origin matching.
+ */
+export function parseOrigins(value: string): string[] {
+  const origins: string[] = [];
+  for (const entry of value.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const origin = new URL(trimmed).origin;
+    if (!origins.includes(origin)) origins.push(origin);
+  }
+  if (origins.length === 0) {
+    throw new Error("CORS_ORIGIN must contain at least one origin");
+  }
+  return origins;
+}
+
+/**
  * Passkey relying-party config (Beta 1). rpID defaults to the hostname
  * of BETTER_AUTH_URL and both the API and web origins are accepted.
  * WebAuthn requires rpID to be a registrable suffix of the origin the
@@ -83,7 +106,7 @@ export function passkeyRpConfig(env: AuthConfig): {
   origin: string[];
 } {
   const baseUrl = new URL(env.BETTER_AUTH_URL);
-  const origins = [...new Set([baseUrl.origin, new URL(env.CORS_ORIGIN).origin])];
+  const origins = [...new Set([baseUrl.origin, ...parseOrigins(env.CORS_ORIGIN)])];
   return {
     rpID: env.PASSKEY_RP_ID?.trim() || baseUrl.hostname,
     rpName: env.PASSKEY_RP_NAME?.trim() || "incommon",
@@ -93,7 +116,7 @@ export function passkeyRpConfig(env: AuthConfig): {
 
 function resolveCookieAttributes(env: AuthConfig) {
   const baseUrl = new URL(env.BETTER_AUTH_URL);
-  const corsOrigin = new URL(env.CORS_ORIGIN);
+  const corsOrigin = new URL(parseOrigins(env.CORS_ORIGIN)[0]!); // parseOrigins guarantees non-empty
   const isHttps = baseUrl.protocol === "https:";
   const sameSite = baseUrl.hostname === corsOrigin.hostname ? "lax" : "none";
 
@@ -144,7 +167,7 @@ export function createAuth(
     database: prismaAdapter(database, {
       provider: "postgresql",
     }),
-    trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
+    trustedOrigins: [...parseOrigins(env.CORS_ORIGIN), ...desktopOrigins],
     socialProviders: socialProviders(env),
     emailAndPassword: {
       enabled: true,
