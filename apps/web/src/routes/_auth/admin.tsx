@@ -18,6 +18,7 @@ import {
 } from "@/components/admin/shared";
 import { AuditTab, ErrorsTab } from "@/components/admin/system-tabs";
 import { UsersTab } from "@/components/admin/users-tab";
+import { AdminMonitoringTab } from "@/components/admin-monitoring";
 import { AdminBetaTab } from "@/components/beta7/admin-beta-tab";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_auth/admin")({
 
 type TabId =
   | "dashboard" | "users" | "posts" | "communities" | "reports" | "appeals"
-  | "badges" | "announcements" | "questions" | "flags" | "errors" | "audit" | "beta";
+  | "badges" | "announcements" | "questions" | "flags" | "errors" | "audit" | "beta" | "monitoring";
 
 const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "dashboard", label: "admin.tabDashboard", permission: "dashboard.view" },
@@ -48,6 +49,8 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "audit", label: "admin.tabAudit", permission: "audit.view" },
   // Beta management is admin-only server-side; flags.manage is admin-only too.
   { id: "beta", label: "beta7.adminTab", permission: "flags.manage" },
+  // Monitoring is admin-only server-side ("system.view" is admin-only).
+  { id: "monitoring", label: "monitoring.tab", permission: "system.view" },
 ];
 
 function AppealForm() {
@@ -199,6 +202,7 @@ function AdminPage() {
               {tab === "errors" && <ErrorsTab />}
               {tab === "audit" && <AuditTab />}
               {tab === "beta" && <AdminBetaTab />}
+              {tab === "monitoring" && <AdminMonitoringTab />}
             </div>
           </>
         )}

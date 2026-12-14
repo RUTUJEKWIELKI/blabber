@@ -115,11 +115,11 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-panel border border-border bg-card p-5 shadow-xl sm:rounded-panel sm:p-6"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-panel sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="font-display text-xl font-semibold tracking-tight">{heading}</h2>
+          <h2 className="min-w-0 font-display text-xl font-semibold tracking-tight break-words">{heading}</h2>
           <Button
             ref={closeRef}
             type="button"
@@ -136,7 +136,7 @@ export function ShareDialog({ open, onClose, heading, text, shareUrl, postId, us
         <div className="mt-4 border-l-[3px] border-primary bg-muted px-4 py-3">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">incommon</p>
           <p className="mt-1 line-clamp-3 text-sm leading-6 break-words">{text}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">{shareUrl}</p>
+          <p className="mt-1 truncate text-xs text-muted-foreground" title={shareUrl}>{shareUrl}</p>
         </div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
           {t("share.previewNote")}

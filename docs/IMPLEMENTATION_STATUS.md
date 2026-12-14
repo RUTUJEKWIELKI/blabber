@@ -147,3 +147,15 @@ Nowe migracje Beta: 20261213000000_baseline_initial,
 20261216040000_perf_indexes, 20261216050000_beta_daily,
 20261216070000_beta_launch, 20261216100000_beta1_passkeys_soft_delete
 (łącznie z wcześniejszymi 10 — wszystkie do zastosowania przed betą).
+
+## Beta RC1 (po b752e33 + 6667809)
+
+Raport: `docs/RC1_REPORT.md`. Lokalna weryfikacja bez GitHub Actions
+(`pnpm verify:all`, `beta:check`, compose testowy z Mailpit), atomowe
+zaproszenia z rezerwacjami, rate limity Redis, kolejka e-maili, S3 doctor,
+circuit breakery, scheduler lease + graceful shutdown, seed demo
+(50/500/1020, tylko local/test), scenariusze Playwright A–H (204 testy,
+niewykonane), statyczny audyt wizualny, deploy jednym poleceniem z Caddy,
+monitoring admina, `docs/START-HERE.md`. Testy: web 164/164, API 190/190,
+build OK, audyt i18n czysty. Status całości 🟡 — brak weryfikacji e2e
+na żywej infrastrukturze; Lighthouse niezmierzony; E2EE 🔴 (osobny projekt).

@@ -809,8 +809,13 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   fastify.get("/health", async (_req: Request, reply: Reply) => {
     const services = await checkServices(db as never, process.env, fetchFn);
     const status = overallStatus(services);
+    // DB down is the one hard failure: 503 + machine-readable code +
+    // Retry-After, so monitors/load balancers can tell "database gone"
+    // from a degraded optional service (200, status:"degraded").
+    if (services.database !== "ok") reply.header("retry-after", "10");
     return sendJson(reply, services.database === "ok" ? 200 : 503, {
       status,
+      ...(services.database === "ok" ? {} : { code: "DB_UNAVAILABLE" }),
       version,
       uptime: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
       db: services.database,

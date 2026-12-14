@@ -130,8 +130,8 @@ function OnboardingPage() {
     `${chipCls} ${active ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
 
   return (
-    <main className="mx-auto min-h-svh w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="flex items-center justify-between gap-4">
+    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-12">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <span className="text-2xl text-foreground">
           <BrandWordmark />
         </span>

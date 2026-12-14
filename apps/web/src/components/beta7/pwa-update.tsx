@@ -57,7 +57,7 @@ export function PwaUpdatePrompt() {
     <aside
       role="status"
       aria-labelledby="beta7-pwa-title"
-      className="fixed bottom-4 left-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-panel border border-border bg-card p-4 shadow-lg shadow-black/10"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-4 shadow-lg shadow-black/10 sm:bottom-4"
     >
       <h2 id="beta7-pwa-title" className="font-display text-lg font-semibold tracking-tight">
         {t("beta7.pwaUpdateTitle")}

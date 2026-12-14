@@ -236,7 +236,7 @@ export function ChatComposer({
   }
 
   return (
-    <div className="border-t border-border bg-card px-3 py-3">
+    <div className="border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {replyTo && (
         <div className="mb-2 flex items-center gap-2 rounded-control bg-accent px-3 py-2 text-sm">
           <span className="min-w-0 flex-1 truncate">
@@ -250,7 +250,7 @@ export function ChatComposer({
       )}
 
       {panel === "stickers" && (
-        <div className="mb-2 max-h-[60svh] overflow-y-auto rounded-panel border border-border bg-card p-3">
+        <div className="mb-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-3">
           <StickerPicker
             onPick={(sticker) =>
               sendWithOptimistic(
@@ -301,7 +301,7 @@ export function ChatComposer({
             onChange={(event) => setPollQuestion(event.target.value)}
             placeholder={t("chat.pollQuestion")}
             aria-label={t("chat.pollQuestion")}
-            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
           {pollOptions.map((option, index) => (
             <input
@@ -312,7 +312,7 @@ export function ChatComposer({
               }
               placeholder={t("chat.pollOption", { number: index + 1 })}
               aria-label={t("chat.pollOption", { number: index + 1 })}
-              className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+              className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
             />
           ))}
           <div className="flex flex-wrap gap-2">
@@ -335,7 +335,7 @@ export function ChatComposer({
             type="datetime-local"
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
-            className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 rounded-control border border-control-border bg-background px-2 text-base outline-none focus-visible:border-ring"
           />
           {scheduledAt && (
             <button type="button" onClick={() => setScheduledAt("")} className={toolButton} aria-label={t("common.clear")}>
@@ -394,7 +394,7 @@ export function ChatComposer({
           </Button>
         </div>
       ) : (
-        <div className="flex items-end gap-1">
+        <div className="flex flex-wrap items-end gap-1">
           <input
             ref={fileRef}
             type="file"
@@ -458,12 +458,12 @@ export function ChatComposer({
             }}
             placeholder={t("chat.messagePlaceholder")}
             aria-label={t("chat.messagePlaceholder")}
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-panel border border-control-border bg-background px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-panel border border-control-border bg-background px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring sm:order-none sm:w-auto sm:flex-1"
           />
           {text.trim() || attachment ? (
             <Button
               type="button"
-              className="min-h-11 min-w-11"
+              className="ml-auto min-h-11 min-w-11 sm:ml-0"
               aria-label={t("chat.send")}
               disabled={send.isPending || uploading}
               onClick={() => void submit()}
@@ -471,7 +471,7 @@ export function ChatComposer({
               <SendHorizontal className="size-5" aria-hidden="true" />
             </Button>
           ) : (
-            <button type="button" aria-label={t("chat.recordVoice")} className={toolButton} disabled={uploading} onClick={() => void startRecording()}>
+            <button type="button" aria-label={t("chat.recordVoice")} className={`${toolButton} ml-auto sm:ml-0`} disabled={uploading} onClick={() => void startRecording()}>
               <Mic className="size-5" aria-hidden="true" />
             </button>
           )}

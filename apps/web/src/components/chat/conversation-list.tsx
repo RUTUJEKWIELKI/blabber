@@ -56,7 +56,7 @@ function MemberPicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("chat.searchPeople")}
-        className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+        className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
       />
       {selected.length > 0 && (
         <p className="mt-2 flex flex-wrap gap-1">
@@ -65,9 +65,9 @@ function MemberPicker({
               key={person.id}
               type="button"
               onClick={() => onToggle(person)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-control bg-accent px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-control bg-accent px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {person.name} <X className="size-3" aria-hidden="true" />
+              <span className="truncate">{person.name}</span> <X className="size-3 shrink-0" aria-hidden="true" />
             </button>
           ))}
         </p>
@@ -139,12 +139,12 @@ function CreateDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 sm:items-center" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={kind === "group" ? t("chat.newGroup") : t("chat.newChannel")}
-        className="max-h-[85svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-lg"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -158,11 +158,11 @@ function CreateDialog({
             <label className="block text-sm font-medium" htmlFor="chat-create-name">
               {kind === "group" ? t("chat.groupName") : t("chat.channelName")}
             </label>
-            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring" />
+            <input id="chat-create-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring" />
           </div>
           <div>
             <label className="block text-sm font-medium" htmlFor="chat-create-description">{t("chat.description")}</label>
-            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-control border border-control-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring" />
+            <textarea id="chat-create-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.descriptionPlaceholder")} rows={2} className="mt-1 w-full rounded-control border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring" />
           </div>
           {kind === "channel" ? (
             <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
@@ -363,7 +363,7 @@ export function ConversationList({
             onChange={(e) => setInviteCode(e.target.value)}
             placeholder={t("chat.inviteCode")}
             aria-label={t("chat.inviteCode")}
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-card px-3 font-mono text-sm outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-card px-3 font-mono text-base outline-none focus-visible:border-ring"
           />
           <Button type="submit" className="min-h-11 shrink-0" disabled={joinByInvite.isPending || !inviteCode.trim()}>
             {t("chat.join")}
@@ -383,7 +383,7 @@ export function ConversationList({
         />
       </div>
 
-      <div className="flex gap-1 overflow-x-auto px-1 py-3" role="group" aria-label={t("chat.foldersLabel")}>
+      <div className="flex gap-1 overflow-x-auto overscroll-x-contain px-1 py-3" role="group" aria-label={t("chat.foldersLabel")}>
         {chip("all", t("chat.folderAll"))}
         {chip("requests", t("chat.folderRequests"))}
         {chip("archived", t("chat.folderArchived"))}
@@ -419,14 +419,14 @@ export function ConversationList({
           ) : (
             <ul className="divide-y divide-border">
               {requests.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <UserAvatar name={conversationName(item, myId) || "?"} image={conversationImage(item, myId)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{conversationName(item, myId)}</span>
                     <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
                   </span>
-                  <span className="flex shrink-0 gap-1">
+                  <span className="ml-auto flex shrink-0 flex-wrap gap-1">
                     <Button type="button" className="min-h-11" onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
                       {t("chat.accept")}
                     </Button>
@@ -483,7 +483,7 @@ export function ConversationList({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")}>{name}</span>
+                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")} title={name}>{name}</span>
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
                           <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-bold text-primary" : "text-muted-foreground")}>
@@ -502,13 +502,13 @@ export function ConversationList({
                         </span>
                       </span>
                     </Link>
-                    <span className="hidden shrink-0 flex-col md:flex">
+                    <span className="hidden shrink-0 md:flex">
                       <button
                         type="button"
                         aria-label={t("chat.miniChat")}
                         title={t("chat.miniChat")}
                         onClick={() => openMiniChat(item.id)}
-                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         <SquareArrowOutUpRight className="size-4" aria-hidden="true" />
                       </button>
@@ -517,7 +517,7 @@ export function ConversationList({
                         aria-label={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         title={item.pinned ? t("chat.unpinConversation") : t("chat.pinConversation")}
                         onClick={() => mySettings.mutate({ conversationId: item.id, pinned: !item.pinned })}
-                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         {item.pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
                       </button>
@@ -540,7 +540,7 @@ export function ConversationList({
                             },
                           );
                         }}
-                        className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring lg:opacity-0 lg:group-hover:opacity-100"
                       >
                         {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
                       </button>

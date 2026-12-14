@@ -16,6 +16,9 @@ export const JOB_TYPES = [
   "capsule-open",
   "story-countdown",
   "trash-purge",
+  // RC1: queued transactional email + beta invite/reservation expiry.
+  "email",
+  "beta-expire",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

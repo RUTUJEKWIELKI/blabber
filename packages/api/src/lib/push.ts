@@ -1,5 +1,7 @@
 import { sendNotification } from "web-push";
 
+import { withTimeout } from "./resilience";
+
 /**
  * Web Push (Etap 1) via the `web-push` library (VAPID JWT ES256 +
  * aes128gcm payload encryption). Fully optional: without VAPID_* env the
@@ -47,6 +49,7 @@ const defaultSender: PushSender = (subscription, payload, config) =>
         privateKey: config.privateKey,
       },
       TTL: 24 * 60 * 60,
+      timeout: 10_000,
     },
   );
 
@@ -62,7 +65,11 @@ export async function sendPush(
   const config = deps?.config === undefined ? readVapidConfig() : deps.config;
   if (!config) return { ok: false, gone: false, error: "push not configured" };
   try {
-    await (deps?.send ?? defaultSender)(subscription, JSON.stringify(payload), config);
+    await withTimeout(
+      (deps?.send ?? defaultSender)(subscription, JSON.stringify(payload), config),
+      15_000,
+      "push send",
+    );
     return { ok: true };
   } catch (error) {
     const statusCode =

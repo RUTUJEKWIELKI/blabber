@@ -36,7 +36,7 @@ const ACCENT_HEX: Record<string, string> = {
   clay: "#9A3B1E",
   ink: "#26221C",
   plum: "#6B2D5B",
-  ochre: "#B07D10",
+  ochre: "#8A5F0B",
 };
 
 function MessageText({ text }: { text: string }) {
@@ -299,7 +299,7 @@ export function MessageThread({
   if (conversationQuery.isPending) {
     return (
       <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
-        <Skeleton className="h-11 w-48" />
+        <Skeleton className="h-11 w-48 max-w-full" />
         <Skeleton className="h-16 w-3/4" />
         <Skeleton className="ml-auto h-16 w-2/3" />
       </div>
@@ -353,22 +353,23 @@ export function MessageThread({
   return (
     <div
       ref={rootRef}
-      className={cn("flex min-h-0 flex-col bg-card", isFullscreen && "fixed inset-0 z-40 h-svh")}
+      className={cn("flex min-h-0 flex-col bg-card", isFullscreen && "fixed inset-0 z-40 h-dvh")}
+      data-conversation-color={conversation.color && ACCENT_HEX[conversation.color] ? conversation.color : undefined}
       style={
         conversation.color && ACCENT_HEX[conversation.color]
-          ? ({ "--primary": ACCENT_HEX[conversation.color] } as React.CSSProperties)
+          ? ({ "--primary": ACCENT_HEX[conversation.color], "--primary-foreground": "#FFFFFF" } as React.CSSProperties)
           : undefined
       }
     >
-      <header className="flex items-center gap-1 border-b border-border px-2 py-2">
+      <header className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-2">
         {showBack && (
           <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "md:hidden")}>
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
         )}
         <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
-        <div className="min-w-0 flex-1 px-1">
-          <h2 className="truncate font-display text-base font-semibold">{name}</h2>
+        <div className="min-w-28 flex-1 px-1">
+          <h2 className="truncate font-display text-base font-semibold" title={name}>{name}</h2>
           <p className="truncate text-xs text-muted-foreground">
             {conversation.type === "dm"
               ? conversation.participants.find((p) => p.id !== myId)?.username
@@ -430,9 +431,9 @@ export function MessageThread({
             placeholder={t("chat.searchInConversation")}
             aria-label={t("chat.searchInConversation")}
             autoFocus
-            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+            className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
-          <ul className="mt-2 divide-y divide-border">
+          <ul className="mt-2 max-h-[40dvh] divide-y divide-border overflow-y-auto overscroll-contain">
             {((searchResults.data?.items ?? searchResults.data ?? []) as ChatMessage[]).map((message) => (
               <li key={message.id} className="py-2 text-sm">
                 <span className="font-semibold">{message.sender?.name}</span>{" "}
@@ -591,7 +592,7 @@ export function MessageThread({
                               <>
                                 <MessageMedia message={message} />
                                 {message.poll ? (
-                                  <div className="min-w-56">
+                                  <div className="w-56 max-w-[calc(100vw-7rem)]">
                                     <p className="font-semibold">{message.poll.question}</p>
                                     <div className="mt-2 space-y-1.5">
                                       {options.map((option, optionIndex) => (
@@ -653,7 +654,7 @@ export function MessageThread({
                                   aria-pressed={reaction.mine}
                                   onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
                                   className={cn(
-                                    "flex min-h-8 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring",
+                                    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
                                     reaction.mine ? "border-primary bg-accent font-semibold" : "border-border bg-card",
                                   )}
                                 >
@@ -697,7 +698,7 @@ export function MessageThread({
                                           );
                                           retrySend.mutate(message.payload);
                                         }}
-                                        className="min-h-8 cursor-pointer rounded-control px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                        className="min-h-11 cursor-pointer rounded-control px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                       >
                                         {t("etap1.retry")}
                                       </button>
@@ -718,11 +719,11 @@ export function MessageThread({
                           )}
 
                           {!message.deleted && (
-                            <div className="relative mt-0.5 flex gap-0.5">
-                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                            <div className="relative mt-0.5 flex flex-wrap gap-0.5">
+                              <button type="button" onClick={() => setReactFor(reactFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.react")}
                               </button>
-                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.reply")}
                               </button>
                               {conversation.type === "channel" && !message.localStatus && (
@@ -730,12 +731,12 @@ export function MessageThread({
                                   type="button"
                                   aria-expanded={commentsFor === message.id}
                                   onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
-                                  className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                                 >
                                   {t("etap1.comments")}
                                 </button>
                               )}
-                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                              <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-11 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.moreOptions")}
                               </button>
                               {reactFor === message.id && (
@@ -790,7 +791,7 @@ export function MessageThread({
                                 aria-label={t("chat.editMessage")}
                                 rows={3}
                                 autoFocus
-                                className="w-full rounded-control border border-control-border bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                                className="w-full rounded-control border border-control-border bg-background px-3 py-2 text-base outline-none focus-visible:border-ring"
                               />
                               <div className="mt-1 flex gap-2">
                                 <Button type="button" className="min-h-11" disabled={!editing.content.trim()} onClick={() => { editMessage.mutate({ messageId: message.id, content: editing.content.trim() }); setEditing(null); }}>
@@ -896,12 +897,12 @@ export function MessageThread({
       />
 
       {forwardFor && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-label={t("chat.forwardTo")}
-            className="max-h-[80svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card p-4 shadow-lg"
+            className="max-h-[80dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-4 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

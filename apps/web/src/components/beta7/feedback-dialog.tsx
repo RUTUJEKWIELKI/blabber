@@ -53,7 +53,7 @@ export function FeedbackDialog() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-20 z-40 inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-card px-3 text-sm font-semibold shadow-lg shadow-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-control border border-border bg-card px-3 text-sm font-semibold shadow-lg shadow-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:bottom-6"
       >
         <MessageSquareText aria-hidden="true" size={17} />
         {t("beta7.feedbackOpen")}
@@ -68,7 +68,7 @@ export function FeedbackDialog() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="beta7-feedback-title"
-            className="w-full max-w-lg rounded-t-panel border border-border bg-card p-5 sm:rounded-panel"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-panel sm:pb-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

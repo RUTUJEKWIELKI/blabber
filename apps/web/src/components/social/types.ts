@@ -57,7 +57,7 @@ export const STORY_BACKGROUND_CLASSES: Record<string, string> = {
   clay: "bg-[#9A3B1E] text-white",
   ink: "bg-foreground text-background",
   paper: "bg-accent text-foreground",
-  ochre: "bg-[#C98A1B] text-white",
+  ochre: "bg-[#8A5F0B] text-white",
   slate: "bg-[#31506B] text-white",
 };
 

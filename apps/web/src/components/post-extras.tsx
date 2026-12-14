@@ -40,8 +40,8 @@ export function SimpleDialog({ open, title, onClose, children }: { open: boolean
   const ref = useFocusTrap(open, onClose);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-foreground/40 p-4 sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85svh] w-full max-w-lg overflow-y-auto rounded-panel border border-border bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="font-display text-xl font-semibold">{title}</h2>
           <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>

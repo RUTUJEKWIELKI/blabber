@@ -86,6 +86,72 @@
 
 @layer base {
   /*
+   * RC1 visual audit guards. overflow-x: clip (not hidden) stops page-level
+   * horizontal scroll from long German compounds / fixed-width children
+   * without creating a scroll container, so sticky rails keep working.
+   * overflow-wrap is inherited: long words wrap instead of overflowing
+   * cards; headings additionally hyphenate (lang is set on shell/landing/
+   * auth roots). Form controls never exceed their column (datetime-local
+   * has a large intrinsic width on some engines).
+   */
+  body {
+    overflow-x: clip;
+    overflow-wrap: break-word;
+  }
+
+  :where(h1, h2, h3) {
+    hyphens: auto;
+  }
+
+  :where(input, select, textarea) {
+    max-width: 100%;
+  }
+
+  /*
+   * Read posts recede, but the v2 opacity (0.62 in packages/ui, plus an
+   * opacity-70 utility that also defeated the hover restore) dropped
+   * muted text to ~3:1 on paper. 0.92 keeps muted-foreground >= 4.5:1
+   * in light theme while still reading as "already seen"; hover and
+   * focus-within restore full strength.
+   */
+  .post-card[data-read="true"] {
+    opacity: 0.92;
+  }
+
+  .post-card[data-read="true"]:hover,
+  .post-card[data-read="true"]:focus-within {
+    opacity: 1;
+  }
+
+  /*
+   * Conversation accent colours are set inline as --primary (dark hexes
+   * chosen for the light theme). In dark theme those hexes on the dark
+   * card were 1.2-2.6:1 and near-black primary-foreground on them was
+   * unreadable, so dark theme swaps in light variants of the same hues
+   * with ink text (all >= 8:1 on the dark card). !important is required
+   * to win over the inline custom property.
+   */
+  .dark [data-conversation-color="clay"] {
+    --primary: #e8a07d !important;
+    --primary-foreground: #2a1408 !important;
+  }
+
+  .dark [data-conversation-color="ink"] {
+    --primary: #edf2ee !important;
+    --primary-foreground: #121613 !important;
+  }
+
+  .dark [data-conversation-color="plum"] {
+    --primary: #d8a7c8 !important;
+    --primary-foreground: #2a1224 !important;
+  }
+
+  .dark [data-conversation-color="ochre"] {
+    --primary: #e3b34d !important;
+    --primary-foreground: #2a1e05 !important;
+  }
+
+  /*
    * WCAG 2.2 AA focus fallback: anything focusable that does not set its
    * own focus-visible outline still gets a visible 2px ring in the
    * accent colour (contrast-checked against paper/card in v2 tokens).

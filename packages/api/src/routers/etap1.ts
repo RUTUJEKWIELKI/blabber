@@ -112,11 +112,8 @@ export const etap1Router = router({
   gifSearch: protectedProcedure
     .input(z.object({ query: z.string().trim().min(1).max(100) }))
     .query(async ({ input }) => {
-      try {
-        return await searchGifs(input.query);
-      } catch {
-        throw new TRPCError({ code: "BAD_GATEWAY", message: "GIF search is unavailable" });
-      }
+      // searchGifs degrades to an empty result on provider failure.
+      return searchGifs(input.query);
     }),
 
   /* ---------------- Sticker packs ---------------- */

@@ -179,7 +179,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/40 p-4 pt-[10svh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/40 p-4 pt-[min(10dvh,4rem)]"
       role="presentation"
       onClick={onClose}
     >
@@ -222,7 +222,7 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[55svh] overflow-y-auto p-2">
+        <div id="command-palette-list" role="listbox" aria-label={t("design.commandPalette")} className="max-h-[min(55dvh,32rem)] overflow-y-auto overscroll-contain p-2">
           {visible.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground" role="status">
               {peopleQuery.isFetching ? t("design.commandSearching") : t("design.commandEmpty")}

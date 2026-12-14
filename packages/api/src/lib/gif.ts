@@ -1,3 +1,5 @@
+import { fetchWithTimeout, getBreaker } from "./resilience";
+
 /**
  * GIF search proxy (Etap 1): Tenor (TENOR_API_KEY) preferred, Giphy
  * (GIPHY_API_KEY) fallback. Keys stay server-side; without either key the
@@ -76,21 +78,41 @@ export function gifSearchUrl(config: GifConfig, query: string, limit: number): s
   return `https://api.giphy.com/v1/gifs/search?q=${q}&api_key=${encodeURIComponent(config.apiKey)}&limit=${limit}&rating=pg-13`;
 }
 
+export const GIF_TIMEOUT_MS = 5_000;
+
+/**
+ * Search GIFs. RC1 degradation: a slow/dead provider (timeout, 5xx,
+ * open circuit) returns an empty result with degraded:true instead of
+ * throwing a 502 into the chat UI — the picker just shows no results
+ * until the provider recovers.
+ */
 export async function searchGifs(
   query: string,
-  deps?: { config?: GifConfig | null; fetchFn?: typeof fetch; limit?: number },
-): Promise<{ configured: boolean; provider?: GifProvider; items: GifResult[] }> {
+  deps?: { config?: GifConfig | null; fetchFn?: typeof fetch; limit?: number; timeoutMs?: number },
+): Promise<{ configured: boolean; provider?: GifProvider; items: GifResult[]; degraded?: boolean }> {
   const config = deps?.config === undefined ? readGifConfig() : deps.config;
   if (!config) return { configured: false, items: [] };
   const limit = Math.min(Math.max(deps?.limit ?? 24, 1), 50);
-  const response = await (deps?.fetchFn ?? fetch)(gifSearchUrl(config, query, limit), {
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok) throw new Error(`GIF provider returned ${response.status}`);
-  const body: unknown = await response.json();
-  return {
-    configured: true,
-    provider: config.provider,
-    items: config.provider === "tenor" ? parseTenorResults(body) : parseGiphyResults(body),
-  };
+  try {
+    const body = await getBreaker(`gif:${config.provider}`, {
+      failureThreshold: 3,
+      resetMs: 60_000,
+    }).run(async () => {
+      const response = await fetchWithTimeout(
+        deps?.fetchFn ?? fetch,
+        gifSearchUrl(config, query, limit),
+        { headers: { accept: "application/json" } },
+        deps?.timeoutMs ?? GIF_TIMEOUT_MS,
+      );
+      if (!response.ok) throw new Error(`GIF provider returned ${response.status}`);
+      return (await response.json()) as unknown;
+    });
+    return {
+      configured: true,
+      provider: config.provider,
+      items: config.provider === "tenor" ? parseTenorResults(body) : parseGiphyResults(body),
+    };
+  } catch {
+    return { configured: true, provider: config.provider, items: [], degraded: true };
+  }
 }

@@ -355,7 +355,7 @@ export function Profile3Settings({ user }: { user: any }) {
           <p className="text-sm font-medium text-primary">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
         ) : null}
         <div className="flex flex-wrap items-end gap-2">
-          <label className={`${labelCls} min-w-56 flex-1`}>
+          <label className={`${labelCls} min-w-[min(14rem,100%)] flex-1`}>
             {t("social.domainLabel")}
             <input value={domain} maxLength={253} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={inputCls} />
           </label>
@@ -415,7 +415,7 @@ export function SafetySection() {
             <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary" aria-hidden="true" /> {t("settings.followRequests")}</h3>
             {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noPendingRequests")}</p> : (
               <ul className="mt-2 divide-y divide-border">{state.data.followRequests.map((person: any) => (
-                <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 text-sm"><span className="font-semibold">{person.name}</span>{person.username && <span className="text-muted-foreground"> @{person.username}</span>}</span>
+                <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 flex-1 text-sm break-words"><span className="font-semibold">{person.name}</span>{person.username && <span className="break-all text-muted-foreground"> @{person.username}</span>}</span>
                   <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
                   <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button></li>
               ))}</ul>)}
@@ -556,12 +556,12 @@ export function DiscoverySection() {
           <div className="mt-3"><InterestPicker /></div>
         </div>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
-          <label className={`${labelCls} min-w-48 flex-1`}>{t("extras.localRegionLabel")}
+          <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.localRegionLabel")}
             <input value={region} maxLength={80} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11" disabled={saveRegion.isPending}>{t("extras.localRegionSave")}</Button>
         </form>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
-          <label className={`${labelCls} min-w-48 flex-1`}>{t("extras.musicStatusLabel")}
+          <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.musicStatusLabel")}
             <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
         </form>

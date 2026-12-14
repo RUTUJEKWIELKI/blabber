@@ -10,7 +10,6 @@ import {
   FEEDBACK_MAX_LENGTH,
   FEEDBACK_MIN_LENGTH,
   FEEDBACK_STATUSES,
-  RateLimiter,
   WAITLIST_STATUSES,
   checkInvite,
   cleanFeedbackMessage,
@@ -24,6 +23,8 @@ import {
   remainingUses,
   sanitizeClientError,
 } from "../lib/beta";
+import { enqueueEmail } from "../lib/email";
+import { createSharedRateLimiter } from "../lib/rate-limit";
 
 /**
  * Closed beta API (Etap Beta 7, docs/beta-readiness.md): public config /
@@ -50,10 +51,13 @@ async function requireAdmin(ctx: { session: { user: { id: string } }; db: unknow
   return me as { id: string; email: string | null };
 }
 
-const waitlistLimiter = new RateLimiter(5, 60 * 60_000);
-const feedbackLimiter = new RateLimiter(10, 60 * 60_000);
-const clientErrorLimiter = new RateLimiter(3, 10 * 60_000);
-const inviteCheckLimiter = new RateLimiter(30, 10 * 60_000);
+// RC1: counted in Redis when REDIS_URL is set (one budget across
+// instances), in-memory fallback while Redis is down. allow() never
+// throws, so a Redis outage cannot fail these endpoints.
+const waitlistLimiter = createSharedRateLimiter({ name: "beta-waitlist", limit: 5, windowMs: 60 * 60_000 });
+const feedbackLimiter = createSharedRateLimiter({ name: "beta-feedback", limit: 10, windowMs: 60 * 60_000 });
+const clientErrorLimiter = createSharedRateLimiter({ name: "beta-client-error", limit: 3, windowMs: 10 * 60_000 });
+const inviteCheckLimiter = createSharedRateLimiter({ name: "beta-invite-check", limit: 30, windowMs: 10 * 60_000 });
 
 function tooMany(): never {
   throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests" });
@@ -87,7 +91,7 @@ export const betaRouter = router({
   validateInvite: publicProcedure
     .input(z.object({ code: z.string().trim().min(1).max(40) }))
     .query(async ({ ctx, input }) => {
-      if (!inviteCheckLimiter.allow(input.code.toUpperCase())) tooMany();
+      if (!(await inviteCheckLimiter.allow(input.code.toUpperCase()))) tooMany();
       try {
         return await checkInvite(db(ctx), input.code);
       } catch {
@@ -105,7 +109,7 @@ export const betaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const email = normalizeEmail(input.email);
-      if (!waitlistLimiter.allow(email)) tooMany();
+      if (!(await waitlistLimiter.allow(email))) tooMany();
       const existing = await db(ctx).betaWaitlist.findUnique({ where: { email } });
       if (existing) return { ok: true, already: true, status: existing.status as string };
       await db(ctx).betaWaitlist.create({
@@ -156,7 +160,7 @@ export const betaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (!feedbackLimiter.allow(ctx.session.user.id)) tooMany();
+      if (!(await feedbackLimiter.allow(ctx.session.user.id))) tooMany();
       const row = await db(ctx).feedback.create({
         data: {
           userId: ctx.session.user.id,
@@ -227,7 +231,7 @@ export const betaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (!clientErrorLimiter.allow(clientErrorKey(input))) return { ok: true, dropped: true };
+      if (!(await clientErrorLimiter.allow(clientErrorKey(input)))) return { ok: true, dropped: true };
       const clean = sanitizeClientError(input);
       await db(ctx)
         .errorLog.create({
@@ -335,7 +339,8 @@ export const betaRouter = router({
   /**
    * Move a waitlist entry. "invited" mints a single-use code (14 days),
    * stores it on the entry and emails it when SMTP is configured;
-   * `emailed` in the result says honestly whether mail went out.
+   * `emailed` says whether mail went out or was queued for delivery
+   * with retry (RC1); `emailQueued` distinguishes the two.
    */
   adminSetWaitlistStatus: protectedProcedure
     .input(z.object({ id: z.string().min(1), status: z.enum(WAITLIST_STATUSES) }))
@@ -346,6 +351,7 @@ export const betaRouter = router({
 
       let inviteCode: string | null = entry.inviteCode ?? null;
       let emailed = false;
+      let emailQueued = false;
       if (input.status === "invited" && !inviteCode) {
         const invite = await createInvite(db(ctx), {
           label: `waitlist:${entry.email}`,
@@ -363,24 +369,37 @@ export const betaRouter = router({
         const smtp = readSmtpConfig(process.env);
         const origin = (process.env.CORS_ORIGIN ?? "").replace(/\/+$/, "");
         if (smtp) {
+          const mail = {
+            to: entry.email as string,
+            subject: "Your incommon beta invite",
+            kind: "beta-invite",
+            text: [
+              "Hi,",
+              "",
+              "You are invited to the incommon closed beta.",
+              `Invite code: ${inviteCode}`,
+              origin ? `Create your account: ${origin}/register?invite=${inviteCode}` : "",
+              "The code works once and expires in 14 days.",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          };
+          // RC1: queue with retry instead of SMTP inside the mutation.
+          // `emailed` keeps its meaning for the panel (mail is on its
+          // way); emailQueued distinguishes queued from sent inline.
           try {
-            await sendMail(smtp, {
-              to: entry.email,
-              subject: "Your incommon beta invite",
-              text: [
-                "Hi,",
-                "",
-                "You are invited to the incommon closed beta.",
-                `Invite code: ${inviteCode}`,
-                origin ? `Create your account: ${origin}/register?invite=${inviteCode}` : "",
-                "The code works once and expires in 14 days.",
-              ]
-                .filter(Boolean)
-                .join("\n"),
+            await enqueueEmail(db(ctx), mail, {
+              dedupeKey: `beta-invite-mail:${entry.id}:${inviteCode}`,
             });
             emailed = true;
-          } catch (error) {
-            console.error("[beta] waitlist invite mail failed", error);
+            emailQueued = true;
+          } catch {
+            try {
+              await sendMail(smtp, mail);
+              emailed = true;
+            } catch (error) {
+              console.error("[beta] waitlist invite mail failed", error);
+            }
           }
         }
       }
@@ -389,9 +408,9 @@ export const betaRouter = router({
         action: "beta.waitlist.status",
         targetType: "beta_waitlist",
         targetId: input.id,
-        details: { status: input.status, emailed },
+        details: { status: input.status, emailed, emailQueued },
       });
-      return { ...row, emailed };
+      return { ...row, emailed, emailQueued };
     }),
 
   adminListFeedback: protectedProcedure

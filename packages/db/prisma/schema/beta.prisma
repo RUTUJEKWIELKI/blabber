@@ -16,12 +16,16 @@ model BetaInvite {
   usedCount   Int                    @default(0)
   expiresAt   DateTime?
   revokedAt   DateTime?
+  // RC1: stamped by the scheduler sweep once expiresAt passes.
+  expiredAt   DateTime?
   createdById String?
   redemptions BetaInviteRedemption[]
+  reservations BetaInviteReservation[]
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
 
   @@index([createdAt])
+  @@index([expiresAt, expiredAt])
   @@map("beta_invite")
 }
 
@@ -84,4 +88,28 @@ model BetaTourState {
   updatedAt   DateTime  @updatedAt
 
   @@map("beta_tour_state")
+}
+
+// RC1 signup reservation: one use of an invite claimed atomically BEFORE
+// Better Auth creates the account (the two cannot share a transaction).
+// status: claimed | redeemed | released | expired. Abandoned claims are
+// expired by the scheduler sweep and their use returned. The migration
+// adds a partial unique index (one 'claimed' row per email) that Prisma
+// cannot express — apply migrations, do not rely on db:push alone.
+model BetaInviteReservation {
+  id         String     @id @default(cuid())
+  inviteId   String
+  invite     BetaInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  email      String
+  status     String     @default("claimed")
+  userId     String?
+  expiresAt  DateTime
+  resolvedAt DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([email, status])
+  @@index([status, expiresAt])
+  @@index([inviteId, createdAt])
+  @@map("beta_invite_reservation")
 }

@@ -679,9 +679,11 @@ export const socialRouter = router({
       }
       try {
         const result = await translateText(post.content, input.target);
-        return { configured: true as const, translated: result.translated, detectedLanguage: result.detectedLanguage };
+        return { configured: true as const, translated: result.translated, detectedLanguage: result.detectedLanguage, degraded: false };
       } catch {
-        throw new TRPCError({ code: "BAD_GATEWAY", message: "Translation failed, try again later" });
+        // RC1 degradation: LibreTranslate down/slow is not a 502 — the
+        // post stays readable untranslated (web already handles null).
+        return { configured: true as const, translated: null, detectedLanguage: null, degraded: true };
       }
     }),
 

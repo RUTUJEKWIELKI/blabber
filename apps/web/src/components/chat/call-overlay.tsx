@@ -352,7 +352,7 @@ export function CallHost({ myId }: { myId?: string }) {
     "flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-foreground/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true" aria-label={t("chat.incomingCall")}>
       <div className="w-full max-w-lg rounded-panel border border-border bg-card p-5 shadow-lg">
         <div className="relative overflow-hidden rounded-panel bg-muted">
           <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
@@ -367,12 +367,12 @@ export function CallHost({ myId }: { myId?: string }) {
               autoPlay
               playsInline
               muted
-              className="absolute right-3 bottom-3 aspect-video w-28 rounded-control border border-border object-cover"
+              className="absolute right-3 bottom-3 aspect-video w-24 max-w-[40%] rounded-control border border-border object-cover sm:w-28"
               aria-label={t("common.you")}
             />
           )}
         </div>
-        <h2 className="mt-4 text-center font-display text-xl font-semibold">{call.name}</h2>
+        <h2 className="mt-4 text-center font-display text-xl font-semibold break-words">{call.name}</h2>
         <p className="mt-1 text-center text-sm text-muted-foreground" role="status">
           {statusText}
         </p>

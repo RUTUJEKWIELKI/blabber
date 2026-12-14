@@ -263,13 +263,13 @@ export const PostCard = memo(function PostCard({
       data-post-card={post.id}
       data-read={read || undefined}
       tabIndex={-1}
-      className={cn("post-card flex min-w-0 gap-3 px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5", read && "opacity-70", className)}
+      className={cn("post-card flex min-w-0 flex-wrap gap-3 px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5", className)}
       aria-labelledby={`post-${post.id}-author`}
     >
       <Link
         to="/users/$userId"
         params={{ userId: post.author.id }}
-        className="mt-0.5 h-fit rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-0.5 h-fit shrink-0 rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         aria-label={t("common.viewProfile", { name: post.author.name })}
       >
         <UserAvatar name={post.author.name} image={post.author.image} />
@@ -525,7 +525,7 @@ export const PostCard = memo(function PostCard({
             </Button>
           )}
           {!hideStats && (<span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground" aria-label={t("count.views", { count: post.viewCount ?? 0 })}><Eye className="size-4" aria-hidden="true" /><span className="tabular-nums">{post.viewCount ?? 0}</span></span>)}
-          <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.whoLiked")} onClick={() => setLikersOpen(true)}>{t("post.likers")}</Button>
+          <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.whoLiked")} onClick={() => setLikersOpen(true)}><span className="hidden sm:inline">{t("post.likers")}</span><Users className="size-4 sm:hidden" aria-hidden="true" /></Button>
           {post.editedAt && <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.editHistory")} onClick={() => setHistoryOpen(true)}><History className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("post.history")}</span></Button>}
           {post.editedAt && <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} onClick={() => setDiffOpen(true)}>{t("social.editDiff")}</Button>}
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("extras.coAuthorsTitle")} onClick={() => setCoAuthorsOpen(true)}>
@@ -612,8 +612,8 @@ export const PostCard = memo(function PostCard({
           )}
         </div>
       </div>
-      {hidden && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-control bg-muted px-3 py-2 text-sm text-muted-foreground"><span>{t("post.hidden")}</span><Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={unhideMutation.isPending} onClick={() => unhideMutation.mutate({ id: post.id })}>{t("post.undo")}</Button></div>}
-      {quoting && <div className="mt-3"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
+      {hidden && <div className="flex basis-full flex-wrap items-center gap-3 rounded-control bg-muted px-3 py-2 text-sm text-muted-foreground"><span>{t("post.hidden")}</span><Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={unhideMutation.isPending} onClick={() => unhideMutation.mutate({ id: post.id })}>{t("post.undo")}</Button></div>}
+      {quoting && <div className="min-w-0 basis-full"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
       <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
       <EditDiffDialog postId={post.id} open={diffOpen} onClose={() => setDiffOpen(false)} />

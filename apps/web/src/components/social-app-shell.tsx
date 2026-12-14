@@ -75,15 +75,15 @@ function RightRail() {
 
   return (
     <aside className="hidden border-l border-border px-6 py-8 xl:col-start-3 xl:row-start-1 xl:block">
-      <div className="sticky top-8 space-y-10">
+      <div className="sticky top-8 max-h-[calc(100dvh-4rem)] space-y-10 overflow-y-auto overscroll-contain pr-1">
         <section aria-labelledby="rail-trending">
           <h2 id="rail-trending" className="font-display text-lg font-semibold">
             {t("nav.trending")}
           </h2>
           {trendingQuery.isPending ? (
-            <p className="mt-3 text-sm text-muted-foreground" role="status">
-              {t("shell.loadingHashtags")}
-            </p>
+            <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
+              <PeopleSkeleton />
+            </div>
           ) : trendingQuery.isError || !trendingQuery.data?.length ? (
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
               {t("shell.noHashtags")}
@@ -318,7 +318,7 @@ export default function SocialAppShell({
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
     <div className="mx-auto min-h-svh w-full max-w-360 md:grid md:grid-cols-[5rem_minmax(0,1fr)] md:justify-center lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,42rem)_19rem]">
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-svh md:flex-col md:border-r md:border-t-0 md:bg-transparent md:px-3 md:py-7 lg:px-4">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card px-[max(0.5rem,env(safe-area-inset-left))] pt-2 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-r md:border-t-0 md:bg-transparent md:px-3 md:py-7 lg:px-4">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
@@ -341,7 +341,7 @@ export default function SocialAppShell({
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
-                  "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control px-2 text-[0.6875rem] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted md:flex-row md:justify-center md:gap-3 md:px-3 md:text-sm lg:justify-start",
+                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control px-1 text-[0.6875rem] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted md:flex-row md:justify-center md:gap-3 md:px-3 md:text-sm lg:justify-start",
                   mobileHidden && "hidden md:flex",
                   active
                     ? "bg-accent font-semibold text-foreground shadow-[inset_2px_0_0_var(--primary)]"
@@ -377,7 +377,7 @@ export default function SocialAppShell({
                 });
               }
             }}
-            className="v3-press flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control bg-primary px-2 text-[0.625rem] font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+            className="v3-press flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
           >
             <PenLine className="size-5 shrink-0" aria-hidden="true" />
             <span className="max-w-full truncate">{t("design.newPost")}</span>
@@ -453,7 +453,7 @@ export default function SocialAppShell({
         </button>
       </div>
 
-      <div className="min-w-0 px-4 pb-24 sm:px-7 md:col-start-2 md:row-start-1 md:w-full md:max-w-2xl md:justify-self-center md:px-6 md:pb-10 lg:px-8">
+      <div className="min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-7 md:col-start-2 md:row-start-1 md:w-full md:max-w-2xl md:justify-self-center md:px-6 md:pb-10 lg:px-8">
         <header className="flex min-h-16 items-center justify-between border-b border-border">
           <Link
             to="/"
@@ -486,7 +486,7 @@ export default function SocialAppShell({
 
       {shortcutsOpen && (
         <div
-          className="fixed inset-0 z-20 flex items-end justify-center bg-foreground/40 p-4 sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
           role="presentation"
           onClick={() => setShortcutsOpen(false)}
         >
@@ -494,7 +494,7 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
-            className="w-full max-w-md rounded-panel border border-border bg-card p-5 shadow-lg sm:p-6"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card p-5 shadow-lg sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -529,7 +529,7 @@ export default function SocialAppShell({
                       {key}
                     </kbd>
                   </dt>
-                  <dd className="text-right text-muted-foreground">{description}</dd>
+                  <dd className="min-w-0 text-right break-words text-muted-foreground">{description}</dd>
                 </div>
               ))}
             </dl>

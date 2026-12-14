@@ -41,7 +41,7 @@ function Lightbox({ items, index, onClose, onIndex }: {
   }, [index, items.length, onClose, onIndex]);
   if (!item) return null;
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-foreground/90 p-4" role="dialog" aria-modal="true"
+    <div className="fixed inset-0 z-50 flex flex-col bg-foreground/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
       aria-label={item.imageAlt ?? t("beta5.mediaTitle")}>
       <div className="flex items-center justify-between gap-2 text-background">
         <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>
@@ -78,7 +78,7 @@ function Lightbox({ items, index, onClose, onIndex }: {
           <ChevronRight className="size-6" aria-hidden="true" />
         </Button>
       </div>
-      <p className="mx-auto max-w-2xl truncate text-center text-sm text-background">{item.content}</p>
+      <p className="mx-auto line-clamp-2 max-w-2xl text-center text-sm break-words text-background">{item.content}</p>
     </div>
   );
 }

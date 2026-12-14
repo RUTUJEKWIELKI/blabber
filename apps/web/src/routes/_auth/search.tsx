@@ -128,7 +128,7 @@ function SearchPage() {
               <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>{label}</button>
             ))}
             <label className="ml-auto flex items-center gap-2 pb-1 text-sm text-muted-foreground">{t("common.sort")}
-              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground">
+              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 max-w-40 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
               </select></label>
           </div>

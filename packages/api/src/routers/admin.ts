@@ -21,7 +21,18 @@ import {
   type Permission,
   type Role,
 } from "../lib/admin";
-import { getS3Client, isS3Configured, readS3Config } from "../lib/s3";
+import { readSmtpConfig } from "@blabber/auth";
+
+import { readLiveKitConfig } from "../lib/livekit";
+import { readVapidConfig } from "../lib/push";
+import { breakerSnapshots, getBreaker, withTimeout } from "../lib/resilience";
+import {
+  checkS3Health,
+  getS3Client,
+  isS3Configured,
+  readS3Config,
+  S3_OPERATION_TIMEOUT_MS,
+} from "../lib/s3";
 
 /**
  * Admin panel API (Etap 6, docs/admin.md). Every staff procedure goes
@@ -187,8 +198,15 @@ async function storageStats(ctx: Ctx) {
       let token: string | undefined;
       // Cap the listing so a huge bucket cannot stall the dashboard.
       for (let page = 0; page < 5; page++) {
-        const out = await client.send(
-          new ListObjectsV2Command({ Bucket: config.bucket, ContinuationToken: token, MaxKeys: 1000 }),
+        const out = await getBreaker("s3", { failureThreshold: 3, resetMs: 60_000 }).run(() =>
+          withTimeout(
+            client.send(
+              new ListObjectsV2Command({ Bucket: config.bucket, ContinuationToken: token, MaxKeys: 1000 }),
+              { abortSignal: AbortSignal.timeout(S3_OPERATION_TIMEOUT_MS) },
+            ),
+            S3_OPERATION_TIMEOUT_MS,
+            "s3 list",
+          ),
         );
         for (const item of out.Contents ?? []) {
           objects++;
@@ -331,6 +349,60 @@ export const adminRouter = router({
       s3Bucket: s3Config.bucket,
       maintenance: maintenance.enabled,
       jobs,
+      timestamp: new Date().toISOString(),
+    };
+  }),
+
+  /**
+   * RC1 doctor: one admin view of every optional dependency — database,
+   * job queue (by status + failed email/push), S3 bucket probe (signed
+   * HeadBucket + presign; write probe only with S3_HEALTHCHECK_WRITE),
+   * Redis/SMTP/VAPID/LiveKit configuration and circuit-breaker states.
+   * Enums and counts only, never env values or credentials.
+   */
+  doctor: protectedProcedure.query(async ({ ctx }) => {
+    await requirePermission(ctx as Ctx, "system.view");
+    const started = Date.now();
+    let database: "ok" | "error" = "error";
+    try {
+      await withTimeout(db(ctx).$queryRaw`SELECT 1`, 2_000, "db probe");
+      database = "ok";
+    } catch { /* reported below */ }
+
+    let jobs: {
+      present: boolean;
+      byStatus: Record<string, number> | null;
+      failedEmail: number | null;
+      failedPush: number | null;
+      oldestPendingAt: string | null;
+    } = { present: false, byStatus: null, failedEmail: null, failedPush: null, oldestPendingAt: null };
+    try {
+      const jobModel = db(ctx).job;
+      if (jobModel?.groupBy) {
+        jobs.present = true;
+        const grouped = await jobModel.groupBy({ by: ["status"], _count: { _all: true } });
+        jobs.byStatus = Object.fromEntries(grouped.map((g: any) => [String(g.status), g._count._all]));
+        jobs.failedEmail = await jobModel.count({ where: { type: "email", status: "failed" } }).catch(() => null);
+        jobs.failedPush = await jobModel.count({ where: { type: "push-send", status: "failed" } }).catch(() => null);
+        const oldest = await jobModel
+          .findFirst({ where: { status: "pending" }, orderBy: { runAt: "asc" }, select: { runAt: true } })
+          .catch(() => null);
+        jobs.oldestPendingAt = oldest?.runAt ? new Date(oldest.runAt).toISOString() : null;
+      }
+    } catch { /* queue table not migrated yet */ }
+
+    const storage = await checkS3Health();
+    return {
+      database,
+      dbLatencyMs: Date.now() - started,
+      jobs,
+      storage,
+      redisConfigured: Boolean(process.env.REDIS_URL),
+      smtpConfigured: Boolean(readSmtpConfig(process.env)),
+      pushConfigured: Boolean(readVapidConfig()),
+      livekitConfigured: readLiveKitConfig().configured,
+      betaInviteOnly: process.env.BETA_INVITE_ONLY === "true",
+      breakers: breakerSnapshots(),
       timestamp: new Date().toISOString(),
     };
   }),

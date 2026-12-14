@@ -141,12 +141,12 @@ function StoryViewer({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/60 p-4" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="presentation" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
-        className="max-h-[92svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card shadow-lg"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel border border-border bg-card shadow-lg"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex gap-1 px-4 pt-4" aria-hidden="true">
@@ -223,12 +223,12 @@ function StoryViewer({
           }`}
         >
           {story.mediaUrl && story.mediaType === "video" ? (
-            <video src={story.mediaUrl} className="max-h-[60svh] w-full object-cover" controls autoPlay playsInline />
+            <video src={story.mediaUrl} className="max-h-[60dvh] w-full object-cover" controls autoPlay playsInline />
           ) : story.mediaUrl ? (
             <img
               src={story.mediaUrl}
               alt={t("extras.storyPhotoAlt", { name: group.user.name })}
-              className="max-h-[60svh] w-full object-cover"
+              className="max-h-[60dvh] w-full object-cover"
             />
           ) : (
             <p className="p-6 text-center font-display text-2xl font-semibold break-words whitespace-pre-wrap">
@@ -315,7 +315,7 @@ function StoryViewer({
                 addToHighlight.mutate({ storyId: story.id, highlightId: highlight.id });
               }}
             >
-              <label className={`${labelCls} min-w-48 flex-1`}>
+              <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>
                 {t("social.storyAddToHighlight")}
                 <input
                   value={highlightTitle}
@@ -473,7 +473,7 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
     <section aria-label={t("extras.storiesTitle")} className="mt-6">
       <h2 className="sr-only">{t("extras.storiesTitle")}</h2>
       <CoAuthorInvites />
-      <ul className="flex gap-4 overflow-x-auto pb-2">
+      <ul className="flex gap-4 overflow-x-auto overscroll-x-contain pb-2">
         <li className="flex w-16 shrink-0 flex-col items-center gap-1">
           <span className="relative">
             <button
@@ -492,9 +492,11 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
               type="button"
               aria-label={t("extras.addStory")}
               onClick={() => setAdding(true)}
-              className="absolute -right-1 -bottom-1 flex size-6 cursor-pointer items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="absolute -right-3 -bottom-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <Plus className="size-3.5" aria-hidden="true" />
+              <span className="flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary">
+                <Plus className="size-3.5" aria-hidden="true" />
+              </span>
             </button>
           </span>
           <span className="w-full truncate text-center text-xs text-muted-foreground">{t("extras.yourStory")}</span>
@@ -521,7 +523,7 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
                   <UserAvatar name={group.user.name} image={group.user.image} size="lg" />
                 </span>
               </button>
-              <span className="w-full truncate text-center text-xs text-muted-foreground">{group.user.name}</span>
+              <span className="w-full truncate text-center text-xs text-muted-foreground" title={group.user.name}>{group.user.name}</span>
             </li>
           );
         })}

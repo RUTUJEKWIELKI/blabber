@@ -1,13 +1,16 @@
 import { createAuth, deliverAuthMail, type AuthConfig } from "@blabber/auth";
 import { deviceKey, isNewDevice } from "@blabber/api/lib/account";
 import {
-  checkInvite,
+  claimInviteForSignup,
+  findActiveReservation,
+  finalizeInviteReservation,
   isBetaInviteOnly,
   normalizeEmail,
   normalizeInviteCode,
-  redeemInvite,
+  releaseInviteReservation,
   type InviteState,
 } from "@blabber/api/lib/beta";
+import { enqueueEmail } from "@blabber/api/lib/email";
 import { createPrismaClient } from "@blabber/db";
 
 import { ENV } from "./env.server";
@@ -95,35 +98,43 @@ async function onSessionCreated(session: {
   if (!user?.email) return;
   // In-app notice = unseen LoginEvent in account settings; this email is
   // the second channel and only goes out with real SMTP configured.
-  await deliverAuthMail(authConfig as unknown as Record<string, string | undefined>, {
-    to: user.email,
+  const mail = {
+    to: user.email as string,
     subject: "New sign-in to your incommon account",
+    kind: "new-device",
     text: `Hi ${user.name},\n\nYour incommon account was just signed in from a device we have not seen before.\nDevice: ${session.userAgent ?? "unknown"}\nIP: ${session.ipAddress ?? "unknown"}\n\nIf this was not you, change your password and revoke other sessions in Settings.`,
-  }).catch((error) => console.error("[auth] new-device mail failed", error));
+  };
+  // Queued with retry (RC1); direct send only if the queue write fails.
+  await enqueueEmail(db as never, mail).catch(() =>
+    deliverAuthMail(authConfig as unknown as Record<string, string | undefined>, mail).catch(
+      (error) => console.error("[auth] new-device mail failed", error),
+    ),
+  );
 }
 
 /**
- * Closed beta gate (Etap Beta 7, docs/beta-readiness.md).
+ * Closed beta gate (Etap Beta 7, RC1 claim-before-create).
  *
- * With BETA_INVITE_ONLY=true, registration requires a valid invite code:
- * the auth route (apps/server/src/index.ts) calls prepareBetaSignup()
- * before delegating an email sign-up, which validates the code and parks a
- * short-lived approval keyed by email. The Better Auth user-create hook
- * then only lets approved emails through — which also blocks first-time
- * OAuth sign-ups (no approval can exist for them), while existing accounts
- * sign in normally. After creation the code is redeemed (use claimed,
- * Beta Tester badge awarded, waitlist entry marked joined).
- * With the flag off, a supplied code is still redeemed for the badge.
- * Approvals are in-memory per instance; sign-up is a single request, so
- * this never spans instances in practice.
+ * With BETA_INVITE_ONLY=true, registration requires a valid invite
+ * code: the auth route (apps/server/src/index.ts) calls
+ * prepareBetaSignup() before delegating an email sign-up, which
+ * atomically CLAIMS one use and parks it in a durable reservation
+ * (beta_invite_reservation, 15-minute TTL). The Better Auth
+ * user-create hook then only lets emails holding a live reservation
+ * through — which also blocks first-time OAuth sign-ups (no reservation
+ * can exist for them), while existing accounts sign in normally. After
+ * creation the reservation is finalized into a redemption (no second
+ * claim). If sign-up fails, the route releases the reservation; if it
+ * is abandoned, the scheduler sweep expires it and returns the use.
+ * Two signups racing for the last use: exactly one claim wins, the
+ * other is refused BEFORE any account exists. With the flag off, a
+ * supplied code is still claimed/finalized for the badge, but a bad or
+ * exhausted code never blocks registration.
  */
-const pendingBetaSignups = new Map<string, { code: string; expiresAt: number }>();
-const BETA_APPROVAL_TTL_MS = 10 * 60_000;
-
 export async function prepareBetaSignup(
   email: string,
   code: string | null | undefined,
-): Promise<{ ok: boolean; state: InviteState | "not_required" }> {
+): Promise<{ ok: boolean; state: InviteState | "not_required"; reservationId?: string }> {
   const normalizedEmail = normalizeEmail(email);
   const normalizedCode = normalizeInviteCode(code);
   if (!normalizedCode) {
@@ -131,58 +142,69 @@ export async function prepareBetaSignup(
       ? { ok: false, state: "not_found" }
       : { ok: true, state: "not_required" };
   }
-  const { state, valid } = await checkInvite(db as never, normalizedCode).catch(() => ({
-    state: "not_found" as InviteState,
-    valid: false,
-  }));
-  if (!valid) {
-    // In open mode a bad code must not block registration; it just earns
-    // no badge. In invite-only mode it blocks.
-    return isBetaInviteOnly() ? { ok: false, state } : { ok: true, state };
+  try {
+    const claim = await claimInviteForSignup(db as never, {
+      code: normalizedCode,
+      email: normalizedEmail,
+    });
+    if (!claim.ok) {
+      return isBetaInviteOnly() ? { ok: false, state: claim.state } : { ok: true, state: claim.state };
+    }
+    return { ok: true, state: "active", reservationId: claim.reservationId };
+  } catch (error) {
+    // Reservation table not migrated yet / DB error: invite-only fails
+    // CLOSED (no uninvited accounts), open mode proceeds without badge.
+    console.error("[beta] invite claim failed", error);
+    return isBetaInviteOnly()
+      ? { ok: false, state: "not_found" }
+      : { ok: true, state: "not_found" };
   }
-  pendingBetaSignups.set(normalizedEmail, {
-    code: normalizedCode,
-    expiresAt: Date.now() + BETA_APPROVAL_TTL_MS,
-  });
-  return { ok: true, state };
 }
 
-function consumeBetaApproval(email: string): string | null {
-  const key = normalizeEmail(email);
-  const pending = pendingBetaSignups.get(key);
-  if (!pending) return null;
-  pendingBetaSignups.delete(key);
-  return pending.expiresAt > Date.now() ? pending.code : null;
+/** Release a claim whose sign-up did not create an account. */
+export async function releaseBetaSignup(reservationId: string | undefined): Promise<void> {
+  if (!reservationId) return;
+  await releaseInviteReservation(db as never, reservationId).catch((error) =>
+    console.error("[beta] invite reservation release failed", error),
+  );
 }
 
 async function onUserCreateBefore(user: { email: string }): Promise<void> {
   if (!isBetaInviteOnly()) return;
-  const pending = pendingBetaSignups.get(normalizeEmail(user.email));
-  if (pending && pending.expiresAt > Date.now()) return;
+  const reservation = await findActiveReservation(db as never, user.email).catch(() => null);
+  if (reservation) return;
   throw new Error("BETA_INVITE_REQUIRED");
 }
 
 async function onUserCreated(user: { id: string; email: string }): Promise<void> {
-  const code = consumeBetaApproval(user.email);
-  if (!code) return;
-  const result = await redeemInvite(db as never, {
-    code,
-    userId: user.id,
+  const result = await finalizeInviteReservation(db as never, {
     email: user.email,
+    userId: user.id,
   }).catch((error) => {
-    console.error("[beta] invite redemption after signup failed", error);
+    console.error("[beta] invite finalize after signup failed", error);
     return null;
   });
-  if (result && !result.ok) {
-    // Lost a race for the last use between validation and creation: the
-    // account exists but earns no badge. Logged for the operator; see
-    // docs/beta-readiness.md limitations.
-    console.error("[beta] invite no longer redeemable after signup", result.state);
+  if (result && !result.ok && isBetaInviteOnly()) {
+    // Should be unreachable (the claim precedes creation); log loudly
+    // for the operator if the reservation expired mid-signup.
+    console.error("[beta] invite reservation not finalizable after signup", result.state);
   }
+}
+
+/** Queue auth mail for the worker; false => caller sends directly. */
+async function enqueueAuthMail(mail: {
+  to: string;
+  subject: string;
+  text: string;
+  kind: "auth-verify" | "auth-reset";
+}): Promise<boolean> {
+  await enqueueEmail(db as never, mail);
+  return true;
 }
 
 export const auth = createAuth(authConfig, db, [], {
   onSessionCreated,
   onUserCreateBefore,
   onUserCreated,
+  enqueueMail: enqueueAuthMail,
 });

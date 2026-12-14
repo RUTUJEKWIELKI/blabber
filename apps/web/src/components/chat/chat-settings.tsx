@@ -31,7 +31,7 @@ const COLOR_SWATCH: Record<string, string> = {
   clay: "bg-[#9A3B1E]",
   ink: "bg-foreground",
   plum: "bg-[#6B2D5B]",
-  ochre: "bg-[#B07D10]",
+  ochre: "bg-[#8A5F0B]",
 };
 
 const inputClass =

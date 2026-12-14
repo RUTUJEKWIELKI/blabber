@@ -1,7 +1,16 @@
 import { randomUUID } from "node:crypto";
 
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+import { createSharedRateLimiter } from "./rate-limit";
+import { fetchWithTimeout, getBreaker, withTimeout } from "./resilience";
 
 /**
  * Image uploads to any S3-compatible bucket (AWS S3, MinIO, Cloudflare R2,
@@ -22,6 +31,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 export const UPLOAD_URL_EXPIRES_IN = 300;
 /** How long a presigned download (GET) URL stays valid, in seconds. */
 export const DOWNLOAD_URL_EXPIRES_IN = 3600;
+/** Deadline for one S3 network operation (head/delete/list/health). */
+export const S3_OPERATION_TIMEOUT_MS = 10_000;
 /** Default per-image size cap when S3_UPLOAD_MAX_MB is unset/invalid. */
 export const DEFAULT_UPLOAD_MAX_MB = 8;
 /** Presigned uploads allowed per user per window (in-memory, per instance). */
@@ -162,10 +173,25 @@ export function validateUpload(
  * prefix (no `../`, no slashes); the uuid makes keys unguessable and
  * collision-free, which is also why objects can be cached immutably.
  */
-export function buildUploadKey(userId: string, ext: string, uuid: string = randomUUID()): string {
+export function buildUploadKey(
+  userId: string,
+  ext: string,
+  uuid: string = randomUUID(),
+  purpose?: UploadPurpose,
+): string {
   const safeUserId = userId.replace(/[^A-Za-z0-9_-]/g, "-");
   const safeExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return `uploads/${safeUserId}/${uuid}.${safeExt}`;
+  // RC1: chat attachments live under private/ so a bucket policy can
+  // deny anonymous reads for exactly that prefix while post/avatar
+  // media stays public. Reads go through presigned GETs only; the
+  // publicUrl returned for a chat upload must never be stored/shared.
+  const prefix = purpose === "chat" ? "private/uploads" : "uploads";
+  return `${prefix}/${safeUserId}/${uuid}.${safeExt}`;
+}
+
+/** True for keys that must only ever be read via a presigned GET. */
+export function isPrivateUploadKey(key: string | null | undefined): boolean {
+  return typeof key === "string" && key.startsWith("private/uploads/");
 }
 
 /**
@@ -306,7 +332,7 @@ export async function createPresignedDownloadUrl(options: {
 export function isSafeUploadKey(key: string | null | undefined): key is string {
   return (
     typeof key === "string" &&
-    /^uploads\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.[a-z0-9]+$/.test(key)
+    /^(?:private\/)?uploads\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.[a-z0-9]+$/.test(key)
   );
 }
 
@@ -323,11 +349,13 @@ export function extractUploadKey(url: string | null | undefined): string | null 
   } catch {
     return null;
   }
-  const marker = "/uploads/";
-  const index = pathname.indexOf(marker);
-  if (index === -1) return null;
-  const key = decodeURIComponent(pathname.slice(index + 1));
-  return isSafeUploadKey(key) ? key : null;
+  for (const marker of ["/private/uploads/", "/uploads/"]) {
+    const index = pathname.indexOf(marker);
+    if (index === -1) continue;
+    const key = decodeURIComponent(pathname.slice(index + 1));
+    if (isSafeUploadKey(key)) return key;
+  }
+  return null;
 }
 
 /** Injectable deleter so tests can capture the command instead of calling S3. */
@@ -347,8 +375,20 @@ export async function deleteObject(options: {
   const config = options.config ?? readS3Config();
   if (!isSafeUploadKey(options.key) || !isS3Configured(config)) return false;
   const command = new DeleteObjectCommand({ Bucket: config.bucket, Key: options.key });
-  const send: ObjectDeleter = options.send ?? ((client, cmd) => client.send(cmd));
-  await send(options.client ?? getS3Client(config), command);
+  const client = options.client ?? getS3Client(config);
+  if (options.send) {
+    await options.send(client, command);
+    return true;
+  }
+  // Bounded + circuit-broken: a dead bucket fails the GC job fast so it
+  // retries with backoff instead of hanging the worker tick.
+  await getBreaker("s3", { failureThreshold: 3, resetMs: 60_000 }).run(() =>
+    withTimeout(
+      client.send(command, { abortSignal: AbortSignal.timeout(S3_OPERATION_TIMEOUT_MS) }),
+      S3_OPERATION_TIMEOUT_MS,
+      "s3 delete",
+    ),
+  );
   return true;
 }
 
@@ -387,15 +427,14 @@ export async function createPresignedDownloadUrls(
 }
 
 export type RateLimiter = {
-  /** Record a hit for `key`; returns false when the window is exhausted. */
-  check: (key: string) => boolean;
+  /** Record a hit for `key`; false when the window is exhausted. */
+  check: (key: string) => boolean | Promise<boolean>;
 };
 
 /**
- * Sliding-window rate limiter. In-memory and per server instance: with
- * several instances the effective limit multiplies, and it resets on
- * restart. Good enough as upload abuse friction; move to Redis/DB if the
- * deployment grows.
+ * Sliding-window rate limiter, in-memory per instance. Kept for tests
+ * and as the fallback shape; production uploads use the Redis-shared
+ * limiter below (RC1, lib/rate-limit.ts).
  */
 export function createRateLimiter(options?: {
   limit?: number;
@@ -422,8 +461,19 @@ export function createRateLimiter(options?: {
   };
 }
 
-/** Shared limiter for presigned uploads (30 per user per 10 minutes). */
-export const uploadRateLimiter = createRateLimiter();
+/**
+ * Shared limiter for presigned uploads (30 per user per 10 minutes):
+ * counted in Redis when REDIS_URL is set (same budget on every
+ * instance), in-memory fallback while Redis is down/unconfigured.
+ */
+const sharedUploadLimiter = createSharedRateLimiter({
+  name: "upload",
+  limit: UPLOAD_RATE_LIMIT,
+  windowMs: UPLOAD_RATE_WINDOW_MS,
+});
+export const uploadRateLimiter: RateLimiter = {
+  check: (key) => sharedUploadLimiter.allow(key),
+};
 
 export type UploadErrorCode = "NOT_CONFIGURED" | "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" | "RATE_LIMITED";
 
@@ -462,11 +512,11 @@ export async function createImageUpload(
   const validation = validateUpload(input, maxBytesForPurpose(input.purpose, config.maxBytes));
   if (!validation.ok) throw new UploadError(validation.code);
 
-  if (!(deps?.rateLimiter ?? uploadRateLimiter).check(input.userId)) {
+  if (!(await (deps?.rateLimiter ?? uploadRateLimiter).check(input.userId))) {
     throw new UploadError("RATE_LIMITED");
   }
 
-  const key = buildUploadKey(input.userId, validation.ext);
+  const key = buildUploadKey(input.userId, validation.ext, undefined, input.purpose);
   const uploadUrl = await createPresignedUploadUrl({
     config,
     key,
@@ -483,4 +533,156 @@ export async function createImageUpload(
     key,
     expiresIn: UPLOAD_URL_EXPIRES_IN,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Bucket health / doctor (RC1)                                        */
+/* ------------------------------------------------------------------ */
+
+export type S3Health = {
+  configured: boolean;
+  status: "ok" | "error" | "not_configured";
+  bucket: string;
+  /** Signed HeadBucket with the configured credentials. */
+  headBucket: "ok" | "error" | "skipped";
+  /** Local presign of a GET URL parses and carries a signature. */
+  presign: "ok" | "error" | "skipped";
+  /** PUT+DELETE of a healthcheck object; only when explicitly enabled. */
+  writeTest: "ok" | "error" | "skipped";
+  /**
+   * Whether the private/ prefix answers anonymous reads: "exposed" is a
+   * misconfiguration (private chat attachments would be public),
+   * "private" is correct, "unknown" when the write probe did not run.
+   */
+  privatePrefix: "private" | "exposed" | "unknown";
+  latencyMs: number | null;
+  errorCode: string | null;
+};
+
+type S3Sender = (client: S3Client, command: unknown) => Promise<unknown>;
+
+const defaultS3Send: S3Sender = (client, command) =>
+  client.send(command as never, { abortSignal: AbortSignal.timeout(S3_OPERATION_TIMEOUT_MS) });
+
+/**
+ * Doctor probe for the bucket. Read-only by default: signed HeadBucket
+ * (proves endpoint + credentials + bucket, unlike the old anonymous
+ * HEAD) and a local presign sanity check. The write probe
+ * (PUT/DELETE `private/healthcheck/<uuid>.txt`, then an anonymous HEAD
+ * of its public URL) runs only with S3_HEALTHCHECK_WRITE=true or
+ * `write: true`, and always cleans its object up. Never throws.
+ */
+export async function checkS3Health(
+  deps: {
+    config?: S3Config;
+    env?: Record<string, string | undefined>;
+    client?: S3Client;
+    send?: S3Sender;
+    sign?: PresignSigner;
+    fetchFn?: typeof fetch;
+    write?: boolean;
+  } = {},
+): Promise<S3Health> {
+  const config = deps.config ?? readS3Config(deps.env);
+  const health: S3Health = {
+    configured: isS3Configured(config),
+    status: "not_configured",
+    bucket: config.bucket,
+    headBucket: "skipped",
+    presign: "skipped",
+    writeTest: "skipped",
+    privatePrefix: "unknown",
+    latencyMs: null,
+    errorCode: null,
+  };
+  if (!health.configured) return health;
+  const client = deps.client ?? getS3Client(config);
+  const send = deps.send ?? defaultS3Send;
+  const started = Date.now();
+  const fail = (error: unknown) => {
+    health.status = "error";
+    const code = (error as { name?: string; code?: string })?.name ?? (error as { code?: string })?.code;
+    health.errorCode = typeof code === "string" ? code.slice(0, 80) : "S3_ERROR";
+  };
+
+  try {
+    await getBreaker("s3", { failureThreshold: 3, resetMs: 60_000 }).run(() =>
+      withTimeout(send(client, new HeadBucketCommand({ Bucket: config.bucket })), S3_OPERATION_TIMEOUT_MS, "s3 head bucket"),
+    );
+    health.headBucket = "ok";
+  } catch (error) {
+    health.headBucket = "error";
+    fail(error);
+    health.latencyMs = Date.now() - started;
+    return health;
+  }
+
+  try {
+    const url = await createPresignedDownloadUrl({
+      config,
+      key: "private/healthcheck/probe.txt",
+      client,
+      sign: deps.sign,
+      expiresIn: 60,
+    });
+    const parsed = new URL(url);
+    const signed =
+      parsed.searchParams.has("X-Amz-Signature") || parsed.searchParams.has("Signature");
+    health.presign = signed ? "ok" : "error";
+    if (!signed) fail(new Error("presign produced an unsigned URL"));
+  } catch (error) {
+    health.presign = "error";
+    fail(error);
+  }
+
+  const writeEnabled =
+    deps.write ?? (deps.env ?? process.env).S3_HEALTHCHECK_WRITE?.trim().toLowerCase() === "true";
+  if (writeEnabled && health.presign === "ok") {
+    const key = `private/healthcheck/${randomUUID()}.txt`;
+    try {
+      await withTimeout(
+        send(
+          client,
+          new PutObjectCommand({
+            Bucket: config.bucket,
+            Key: key,
+            Body: "incommon healthcheck",
+            ContentType: "text/plain",
+          }),
+        ),
+        S3_OPERATION_TIMEOUT_MS,
+        "s3 healthcheck put",
+      );
+      health.writeTest = "ok";
+      // Anonymous read of a private/ object must NOT succeed.
+      try {
+        const response = await fetchWithTimeout(
+          deps.fetchFn ?? fetch,
+          buildPublicUrl(config, key),
+          { method: "HEAD" },
+          5_000,
+        );
+        health.privatePrefix = response.status === 200 ? "exposed" : "private";
+        if (health.privatePrefix === "exposed") {
+          health.status = "error";
+          health.errorCode = "PRIVATE_PREFIX_PUBLIC_READ";
+        }
+      } catch {
+        health.privatePrefix = "unknown";
+      }
+    } catch (error) {
+      health.writeTest = "error";
+      fail(error);
+    } finally {
+      await withTimeout(
+        send(client, new DeleteObjectCommand({ Bucket: config.bucket, Key: key })),
+        S3_OPERATION_TIMEOUT_MS,
+        "s3 healthcheck delete",
+      ).catch(() => undefined);
+    }
+  }
+
+  health.latencyMs = Date.now() - started;
+  if (health.status !== "error") health.status = "ok";
+  return health;
 }

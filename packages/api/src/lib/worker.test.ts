@@ -22,9 +22,22 @@ function fakeJobDb(jobs: Record<string, unknown>[]) {
     job: {
       findMany: async () => jobs.filter((job) => job.status === "pending").map((job) => ({ ...job })),
       updateMany: async ({ where, data }: never) => {
-        const job = jobs.find((row) => row.id === (where as { id: string }).id);
-        if (!job || job.status !== "pending") return { count: 0 };
-        Object.assign(job, data, { attempts: (job.attempts as number) + 1 });
+        const w = where as { id: string; status?: string; lockedBy?: string };
+        const d = data as Record<string, unknown>;
+        const job = jobs.find((row) => row.id === w.id);
+        if (!job) return { count: 0 };
+        // Fenced completion/failure write (RC1 lease).
+        if (w.status === "running") {
+          if (job.status !== "running" || job.lockedBy !== w.lockedBy) return { count: 0 };
+          Object.assign(job, d);
+          return { count: 1 };
+        }
+        // Claim: only a pending (or stale-running) job can be taken.
+        if (job.status !== "pending" && job.status !== "running") return { count: 0 };
+        if (job.status === "running" && d.status === "running") return { count: 0 };
+        Object.assign(job, d, {
+          attempts: (job.attempts as number) + (d.attempts ? 1 : 0),
+        });
         return { count: 1 };
       },
       update: async ({ where, data }: never) => {
@@ -53,7 +66,7 @@ test("runJobsOnce claims, runs and completes a job", async () => {
     },
   ];
   const result = await runJobsOnce(fakeJobDb(jobs), { now, log: silent });
-  assert.deepEqual(result, { claimed: 1, done: 1, retried: 0, failed: 0 });
+  assert.deepEqual(result, { claimed: 1, done: 1, retried: 0, failed: 0, leaseLost: 0 });
   assert.equal(jobs[0]!.status, "done");
   assert.equal(jobs[0]!.attempts, 1);
 });

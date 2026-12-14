@@ -31,3 +31,9 @@ Challenges/Rewind, zaproszenia bety/waitlist/feedback/changelog/help/tour/
 status/backup. Statusy: docs/IMPLEMENTATION_STATUS.md.
 Następny krok: pierwszy przebieg CI na GitHubie, migracje na czystej bazie,
 E2E i Lighthouse na żywym środowisku — dopiero potem zamknięta beta.
+
+## Beta RC1
+Stabilizacja i lokalna weryfikacja ukończone w kodzie (`docs/RC1_REPORT.md`).
+Następny krok: `pnpm verify:all` z Dockerem, migracje od pustej bazy,
+scenariusze E2E A–H, backup+restore, staging HTTPS. Potem RC2 (poprawki
+wizualne/wydajnościowe z żywego renderu) i Beta 1.0 dla 10–20 testerów.

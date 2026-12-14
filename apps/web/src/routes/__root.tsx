@@ -75,7 +75,7 @@ function RootComponent() {
             <AnnouncementBanner />
             <Outlet />
             <Beta7Chrome />
-            <Toaster richColors closeButton />
+            <Toaster richColors closeButton mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))", left: "1rem", right: "1rem" }} />
           </I18nProvider>
         </AstryxTheme>
       </ThemeProvider>

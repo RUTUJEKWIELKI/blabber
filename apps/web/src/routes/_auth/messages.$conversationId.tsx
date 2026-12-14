@@ -20,10 +20,10 @@ function ConversationPage() {
     <SocialAppShell activePage="messages">
       <section className="py-4 sm:py-6">
         <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <div className="hidden max-h-[calc(100svh-8rem)] lg:block">
+          <div className="hidden max-h-[calc(100dvh-8rem)] min-w-0 overflow-y-auto overscroll-contain lg:block">
             <ConversationList activeId={conversationId} myId={myId} />
           </div>
-          <div className="flex h-[calc(100svh-11rem)] min-h-[28rem] flex-col overflow-hidden rounded-panel border border-border bg-card md:h-[calc(100svh-9rem)]">
+          <div className="flex h-[calc(100dvh-11rem)] min-h-0 flex-col overflow-hidden rounded-panel border border-border bg-card sm:min-h-[28rem] md:h-[calc(100dvh-9rem)]">
             <MessageThread conversationId={conversationId} myId={myId} showBack />
           </div>
         </div>

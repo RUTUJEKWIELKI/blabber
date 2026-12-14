@@ -9,6 +9,7 @@ import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
+import { FeedSkeleton, PeopleSkeleton } from "@/components/skeletons";
 import { useQuiet } from "@/components/unique/quiet";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
@@ -60,7 +61,7 @@ function ExplorePage() {
             { to: "/time-capsule", label: "unique.navCapsule", icon: Hourglass },
             { to: "/ask", label: "unique.navAsk", icon: MessageCircleQuestion },
           ] as const).map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="flex min-h-11 items-center gap-2.5 rounded-panel border border-border bg-card px-4 py-3 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Link key={to} to={to} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-panel border border-border bg-card px-4 py-3 text-sm font-semibold break-words transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" /> {t(label)}
             </Link>
           ))}
@@ -70,7 +71,7 @@ function ExplorePage() {
         <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.discoverTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
         <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
-          {discover.isPending ? <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("extras.loadingPeople")}</p>
+          {discover.isPending ? <div className="px-4 py-4"><PeopleSkeleton /></div>
           : discover.isError ? <p className="px-4 py-6 text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !discover.data?.people.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("extras.discoverEmpty")}</p>
           : <ul className="divide-y divide-border">{(discover.data.people as Array<{ user: PersonUser; shared: string[]; score: number }>).map((person) => (
@@ -84,14 +85,14 @@ function ExplorePage() {
           : !trending.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noHashtags")}</p>
           : <ul className="divide-y divide-border">{trending.data.map(({ tag, count }) => (
             <li key={tag} className="flex items-center gap-2 px-4 py-2">
-              <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 text-primary" aria-hidden="true" /><span className="flex-1 truncate font-medium">{tag}</span><span className="tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
+              <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 text-primary" aria-hidden="true" /><span className="min-w-0 flex-1 truncate font-medium" title={tag}>{tag}</span><span className="tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
               <Button type="button" size="sm" variant={followedTags.has(tag) ? "outline" : "default"} className="min-h-11" aria-pressed={followedTags.has(tag)} disabled={toggleTag.isPending} onClick={() => toggleTag.mutate({ tag })}>{followedTags.has(tag) ? t("follow.following") : t("follow.follow")}</Button>
             </li>))}</ul>}
         </div>
 
         <h2 className="mt-8 font-display text-lg font-semibold">{t("explore.trendingPeople")}</h2>
         <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
-          {people.isPending ? <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("extras.loadingPeople")}</p>
+          {people.isPending ? <div className="px-4 py-4"><PeopleSkeleton /></div>
           : !people.data?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("explore.noTrendingPeople")}</p>
           : <ul className="divide-y divide-border">{(people.data as unknown as any[]).map((person: any) => (
             <li key={person.id} className="flex items-center gap-3 px-4 py-3">
@@ -108,7 +109,7 @@ function ExplorePage() {
         </div>
         <div className="overflow-hidden rounded-b-panel border border-t-0 border-border bg-card">
           {effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
-          : topWeek.isPending ? <p className="px-4 py-8 text-sm text-muted-foreground" role="status">{t("explore.loadingTop")}</p>
+          : topWeek.isPending ? <FeedSkeleton />
           : !topWeek.data?.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("explore.noPostsWeek")}</p>
           : <div className="divide-y divide-border">{(topWeek.data as unknown as FeedPost[]).map((post) => <PostCard key={post.id} post={post} currentUserId={user.id} />)}</div>}
         </div>

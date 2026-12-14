@@ -53,6 +53,18 @@ export type AuthHooks = {
   onUserCreateBefore?: (user: { email: string; name?: string }) => Promise<void>;
   /** Fired after a user row is created; failures are logged, never fatal. */
   onUserCreated?: (user: { id: string; email: string }) => Promise<void>;
+  /**
+   * RC1: queue transactional mail (verification/reset) for delivery by
+   * the job worker with retry, instead of SMTP inside the request.
+   * Return true when queued; false/throw falls back to direct delivery
+   * so auth mail is never silently dropped (e.g. queue not migrated).
+   */
+  enqueueMail?: (mail: {
+    to: string;
+    subject: string;
+    text: string;
+    kind: "auth-verify" | "auth-reset";
+  }) => Promise<boolean>;
 };
 
 /**
@@ -113,6 +125,21 @@ export function createAuth(
   hooks: AuthHooks = {},
 ) {
   const mailEnv = env as unknown as Record<string, string | undefined>;
+  const deliver = async (mail: {
+    to: string;
+    subject: string;
+    text: string;
+    kind: "auth-verify" | "auth-reset";
+  }) => {
+    if (hooks.enqueueMail) {
+      try {
+        if (await hooks.enqueueMail(mail)) return;
+      } catch (error) {
+        console.error("[auth] mail enqueue failed, sending directly", error);
+      }
+    }
+    await deliverAuthMail(mailEnv, mail);
+  };
   return betterAuth({
     database: prismaAdapter(database, {
       provider: "postgresql",
@@ -127,7 +154,8 @@ export function createAuth(
       requireEmailVerification: false,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
-        await deliverAuthMail(mailEnv, {
+        await deliver({
+          kind: "auth-reset",
           to: user.email,
           subject: "Reset your incommon password",
           text: `Hi ${user.name},\n\nReset your password with this link (valid for 1 hour):\n${url}\n\nIf you did not ask for this, ignore this email.`,
@@ -138,7 +166,8 @@ export function createAuth(
       sendOnSignUp: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
-        await deliverAuthMail(mailEnv, {
+        await deliver({
+          kind: "auth-verify",
           to: user.email,
           subject: "Verify your incommon email",
           text: `Hi ${user.name},\n\nVerify your email address with this link (valid for 1 hour):\n${url}\n\nIf you did not create an incommon account, ignore this email.`,

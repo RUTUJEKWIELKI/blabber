@@ -10,6 +10,9 @@
 import { connect as netConnect } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
+import { retryWithBackoff } from "@blabber/api/lib/resilience";
+import { checkS3Health } from "@blabber/api/lib/s3";
+
 export type ServiceStatus = "ok" | "error" | "not_configured";
 
 export type ServiceHealth = {
@@ -37,7 +40,12 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function checkDatabase(db: HealthDb): Promise<ServiceStatus> {
   if (!db.$queryRaw) return "error";
   try {
-    await withTimeout(db.$queryRaw`SELECT 1`, 2000);
+    // One retry absorbs a transient pool blip; a real outage still
+    // answers error (and /health 503) within ~4s.
+    await retryWithBackoff(() => withTimeout(db.$queryRaw!`SELECT 1`, 2000), {
+      attempts: 2,
+      baseMs: 150,
+    });
     return "ok";
   } catch {
     return "error";
@@ -90,26 +98,27 @@ export function checkRedis(
 }
 
 /**
- * S3-compatible storage reachability: HEAD the bucket endpoint.
- * Any HTTP answer below 500 (including 403 for private buckets) proves
- * the service is reachable; credentials are never sent.
+ * Storage probe (RC1): signed HeadBucket + presign check via
+ * @blabber/api/lib/s3 — proves endpoint, credentials and bucket, not
+ * just that something answers HTTP. Cached for 30s so health polling
+ * cannot hammer the bucket; the write probe stays admin-doctor-only.
  */
+let storageCache: { at: number; status: ServiceStatus } | null = null;
+
 export async function checkStorage(
   env: Record<string, string | undefined> = process.env,
-  fetchFn: typeof fetch = fetch,
+  _fetchFn: typeof fetch = fetch,
 ): Promise<ServiceStatus> {
-  const bucket = env.S3_BUCKET?.trim();
-  if (!bucket) return "not_configured";
-  const endpoint = (env.S3_ENDPOINT?.trim() || "https://s3.amazonaws.com").replace(/\/+$/, "");
-  try {
-    const response = await withTimeout(
-      fetchFn(`${endpoint}/${encodeURIComponent(bucket)}`, { method: "HEAD" }),
-      3000,
-    );
-    return response.status < 500 ? "ok" : "error";
-  } catch {
-    return "error";
-  }
+  const now = Date.now();
+  if (storageCache && now - storageCache.at < 30_000) return storageCache.status;
+  const health = await checkS3Health({ env, write: false }).catch(() => null);
+  const status: ServiceStatus = !health
+    ? "error"
+    : health.status === "not_configured"
+      ? "not_configured"
+      : health.status;
+  storageCache = { at: now, status };
+  return status;
 }
 
 export async function checkJobs(

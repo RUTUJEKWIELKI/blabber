@@ -44,7 +44,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
         }}
       >
         <UserAvatar name={currentUser.name} image={currentUser.image} size="sm" />
-        <label className="min-w-48 flex-1 text-sm font-medium">
+        <label className="min-w-[min(12rem,100%)] flex-1 text-sm font-medium">
           {t("extras.yourNote")}
           <input
             value={draft}
@@ -71,7 +71,7 @@ export function NotesBar({ currentUser }: { currentUser: { id: string; name: str
         )}
       </form>
       {items.length ? (
-        <ul className="mt-4 flex gap-4 overflow-x-auto pb-1">
+        <ul className="mt-4 flex gap-4 overflow-x-auto overscroll-x-contain pb-1">
           {items.map((item) => (
             <li key={item.user.id} className="w-36 shrink-0">
               <p className="rounded-panel bg-muted px-3 py-2 text-sm leading-5 break-words">{item.text}</p>

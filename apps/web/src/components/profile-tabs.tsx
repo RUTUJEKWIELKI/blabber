@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FollowButton } from "@/components/follow-button";
 import { PostCard } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
+import { PeopleSkeleton } from "@/components/skeletons";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
@@ -71,7 +72,7 @@ export function ProfileTabs({
             aria-selected={tab === id}
             aria-controls="profile-panel"
             onClick={() => setTab(id)}
-            className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+            className={`min-h-11 cursor-pointer rounded-t-control px-3 text-sm font-medium transition-colors sm:px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
               tab === id
                 ? "border-b-2 border-primary text-foreground"
                 : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
@@ -80,7 +81,7 @@ export function ProfileTabs({
             {label}
           </button>
         ))}
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex flex-wrap gap-1">
           {(["followers", "following"] as const).map((list) => (
             <button
               key={list}
@@ -104,9 +105,9 @@ export function ProfileTabs({
             {peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
           </h3>
           {peopleQuery.isPending ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
-              {t("extras.loadingPeople")}
-            </p>
+            <div className="px-4 py-4 sm:px-5">
+              <PeopleSkeleton />
+            </div>
           ) : peopleQuery.isError ? (
             <p className="px-4 py-6 text-sm text-destructive" role="alert">
               {t("profile.couldNotLoadList")}

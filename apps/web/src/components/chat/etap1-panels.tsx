@@ -52,7 +52,7 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("etap1.gifSearch")}
         aria-label={t("etap1.gifSearch")}
-        className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+        className="min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
       />
       {results.isError ? (
         <p className="mt-2 text-sm text-destructive" role="alert">
@@ -246,9 +246,11 @@ export function CustomStickerPacks({
                         type="button"
                         aria-label={t("etap1.removeSticker")}
                         onClick={() => removeSticker.mutate({ stickerId: sticker.id })}
-                        className="absolute -top-1 -right-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-card text-muted-foreground shadow focus-visible:outline-2 focus-visible:outline-ring"
+                        className="absolute -top-3 -right-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
                       >
-                        <X className="size-3.5" aria-hidden="true" />
+                        <span className="flex size-6 items-center justify-center rounded-full bg-card shadow">
+                          <X className="size-3.5" aria-hidden="true" />
+                        </span>
                       </button>
                     )}
                   </span>
@@ -264,7 +266,7 @@ export function CustomStickerPacks({
           onChange={(event) => setPackName(event.target.value)}
           placeholder={t("etap1.packName")}
           aria-label={t("etap1.packName")}
-          className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+          className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
         />
         <Button
           type="button"
@@ -343,7 +345,7 @@ export function ChannelComments({
                   type="button"
                   aria-label={t("etap1.deleteComment")}
                   onClick={() => remove.mutate({ commentId: comment.id })}
-                  className="ml-2 inline-flex min-h-8 cursor-pointer items-center rounded-control px-1 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                 </button>
@@ -364,7 +366,7 @@ export function ChannelComments({
             }}
             placeholder={t("etap1.commentPlaceholder")}
             aria-label={t("etap1.commentPlaceholder")}
-            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-sm outline-none focus-visible:border-ring"
+            className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base outline-none focus-visible:border-ring"
           />
           <Button
             type="button"

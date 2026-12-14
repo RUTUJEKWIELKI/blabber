@@ -98,7 +98,12 @@ export function createRedisBus(options: {
   const log = options.log ?? ((message, error) => console.error(message, error ?? ""));
   const clientOptions = {
     lazyConnect: true,
-    maxRetriesPerRequest: 3,
+    // RC1: never queue commands behind a dead Redis — publish fails
+    // fast and the instance degrades to local delivery + polling.
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+    connectTimeout: 1_000,
+    commandTimeout: 1_000,
     retryStrategy: (times: number) => Math.min(times * 500, 10_000),
   } as const;
   const publisher = new Redis(options.url, clientOptions);

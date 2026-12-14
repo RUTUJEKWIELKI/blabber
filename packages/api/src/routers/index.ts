@@ -7,6 +7,7 @@ import { chatRouter } from "./chat";
 import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
 import { liveRouter } from "./live";
+import { monitoringRouter } from "./monitoring";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
 import { safetyRouter } from "./safety";
@@ -32,5 +33,6 @@ export const appRouter = router({
   account: accountRouter,
   beta: betaRouter,
   beta5: beta5Router,
+  monitoring: monitoringRouter,
 });
 export type AppRouter = typeof appRouter;

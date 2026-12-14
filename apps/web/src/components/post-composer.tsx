@@ -391,9 +391,9 @@ export function PostComposer({
 
           {quotedPost && <QuotedPost post={quotedPost} />}
           {suggestions.length > 0 && (
-            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 overflow-hidden rounded-control border border-border bg-card">
+            <ul role="listbox" aria-label={t("composer.suggestions")} className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-control border border-border bg-card">
               {suggestions.map((item, index) => (
-                <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer px-3 text-left text-sm ${index === suggestionIndex ? "bg-accent font-semibold" : ""}`}>{item.label}</button></li>
+                <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer truncate px-3 text-left text-sm ${index === suggestionIndex ? "bg-accent font-semibold" : ""}`} title={item.label}>{item.label}</button></li>
               ))}
             </ul>
           )}
@@ -401,7 +401,7 @@ export function PostComposer({
           {linkPreview && (
             <div className="mt-3 flex gap-3 rounded-panel border border-border bg-background p-3">
               {linkPreview.image && <img src={linkPreview.image} alt="" className="size-16 shrink-0 rounded-control object-cover" />}
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{linkPreview.title || linkPreview.url}</p>{linkPreview.description && <p className="line-clamp-2 text-sm text-muted-foreground">{linkPreview.description}</p>}<p className="truncate text-xs text-muted-foreground">{linkPreview.siteName || linkPreview.url}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold" title={linkPreview.title || linkPreview.url}>{linkPreview.title || linkPreview.url}</p>{linkPreview.description && <p className="line-clamp-2 text-sm break-words text-muted-foreground">{linkPreview.description}</p>}<p className="truncate text-xs text-muted-foreground" title={linkPreview.siteName || linkPreview.url}>{linkPreview.siteName || linkPreview.url}</p></div>
               <button type="button" aria-label={t("composer.removePreview")} className="min-h-11 min-w-11 cursor-pointer text-muted-foreground" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
             </div>
           )}
@@ -478,7 +478,7 @@ export function PostComposer({
                   <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} className="size-5" />
                   {t("social.spoiler")}
                 </label>
-                <label className="min-w-56 flex-1 text-sm font-medium">
+                <label className="min-w-[min(14rem,100%)] flex-1 text-sm font-medium">
                   {t("social.contentWarning")}
                   <input value={contentWarning} maxLength={120} onChange={(e) => setContentWarning(e.target.value)} placeholder={t("social.contentWarningPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" />
                 </label>
@@ -487,7 +487,7 @@ export function PostComposer({
                 <div className="rounded-panel border border-border bg-card p-3" aria-label={t("social.preview")}>
                   {mode === "article" ? (
                     <>
-                      {articleTitle.trim() && <h3 className="mb-2 font-display text-2xl font-semibold tracking-tight">{articleTitle.trim()}</h3>}
+                      {articleTitle.trim() && <h3 className="mb-2 font-display text-2xl font-semibold tracking-tight break-words">{articleTitle.trim()}</h3>}
                       <MarkdownLite source={content} />
                     </>
                   ) : mode === "thread" ? (
@@ -511,8 +511,8 @@ export function PostComposer({
               <div className="flex flex-wrap gap-1">
                 {mode === "post" && <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showPoll} onClick={() => setShowPoll((v) => !v)}><BarChart3 className="size-4" aria-hidden="true" /> {t("composer.poll")}</Button>}
                 <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-pressed={showImage} onClick={() => setShowImage((v) => !v)}><ImagePlus className="size-4" aria-hidden="true" /> {t("composer.image")}</Button>
-                {mode === "post" && <label className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-muted-foreground"><CalendarClock className="size-4" aria-hidden="true" /> {t("composer.schedule")}
-                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 rounded-control border border-control-border bg-background px-2 text-sm text-foreground" />
+                {mode === "post" && <label className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-control px-2 text-sm text-muted-foreground"><CalendarClock className="size-4" aria-hidden="true" /> {t("composer.schedule")}
+                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-control border border-control-border bg-background px-2 text-base text-foreground" />
                 </label>}
               </div>
               {showPoll && <div className="space-y-2 rounded-panel border border-border bg-background p-3">
@@ -559,7 +559,7 @@ export function PostComposer({
                   <span className="text-xs text-muted-foreground">{t("social.galleryHint", { count: gallery.length })}</span>
                 </div>
                 {gallery.length > 0 && (
-                  <ul className="grid grid-cols-4 gap-2">
+                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {gallery.map((url) => (
                       <li key={url} className="relative">
                         <img src={url} alt="" className="aspect-square w-full rounded-control object-cover" />

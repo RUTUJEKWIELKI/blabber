@@ -63,7 +63,7 @@ export const BANNER_STYLES: Record<string, string> = {
 function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
-    <span className="text-sm text-muted-foreground">
+    <span className="text-sm break-words text-muted-foreground">
       <span className="font-semibold tabular-nums text-foreground">{formatNumber(value)}</span> {label}
     </span>
   );
@@ -159,8 +159,8 @@ export function ProfileHeader({
           {profile.username && (
             <p className="break-all text-sm text-muted-foreground">@{profile.username}</p>
           )}
-          {profile.statusText && <p className="mt-1 inline-flex rounded-control bg-accent px-2 py-1 text-sm font-medium text-foreground">{profile.statusText}</p>}
-          {profile.musicStatus && <p className="mt-1 text-sm text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
+          {profile.statusText && <p className="mt-1 inline-flex max-w-full rounded-control bg-accent px-2 py-1 text-sm font-medium break-words text-foreground">{profile.statusText}</p>}
+          {profile.musicStatus && <p className="mt-1 text-sm break-words text-muted-foreground">{t("extras.musicStatusLabel")}: {profile.musicStatus}</p>}
           {profile.region && <p className="mt-1 text-sm text-muted-foreground">{t("extras.localRegionIs", { region: profile.region })}</p>}
           {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><Lock className="size-3.5" aria-hidden="true" /> {t("common.privateAccount")}</p>}
           {profile.bio && (
@@ -169,7 +169,7 @@ export function ProfileHeader({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2">
           {profile.username && (
             <button
               type="button"
@@ -213,7 +213,7 @@ export function ProfileHeader({
               href={profile.website}
               target="_blank"
               rel="noreferrer"
-              className="break-all font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-block max-w-full py-2.5 break-all font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Link2 className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
               {profile.website}
@@ -225,7 +225,7 @@ export function ProfileHeader({
       {Boolean(profile.profileLinks?.length) && (
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {profile.profileLinks!.slice(0, 3).map((link) => (
-            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5" aria-hidden="true" />{link.label}</a></li>
+            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-1 font-medium break-all text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5 shrink-0" aria-hidden="true" />{link.label}</a></li>
           ))}
         </ul>
       )}

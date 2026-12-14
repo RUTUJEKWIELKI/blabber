@@ -11,6 +11,8 @@
 
 import { invisiblePostIds, isPostVisible } from "./post-visibility";
 
+import { fetchWithTimeout, getBreaker, withTimeout } from "./resilience";
+
 export type PostVisibility = "public" | "friends" | "closeFriends" | "list" | "onlyMe";
 export type ReplyPolicy = "everyone" | "following" | "friends" | "nobody";
 export type QuotePolicy = "everyone" | "nobody";
@@ -530,7 +532,7 @@ export async function verifyDomainToken(
     });
   for (const name of [domain, `_incommon-verify.${domain}`]) {
     try {
-      const records = await resolveTxt(name);
+      const records = await withTimeout(resolveTxt(name), 5_000, "dns txt");
       if (records.some((chunks) => chunks.join("").trim() === expected)) {
         return { verified: true, method: "dns" };
       }
@@ -545,7 +547,7 @@ export async function verifyDomainToken(
         const dns = await import("node:dns/promises");
         return dns.lookup(name, { all: true });
       });
-    const addresses = await lookupAll(domain);
+    const addresses = await withTimeout(lookupAll(domain), 5_000, "dns lookup");
     if (!addresses.length || addresses.some((row) => isPrivateIp(row.address))) {
       return { verified: false, method: null };
     }
@@ -583,23 +585,33 @@ export async function translateText(
 ): Promise<{ translated: string; detectedLanguage: string | null }> {
   const base = env.LIBRETRANSLATE_URL?.trim().replace(/\/$/, "");
   if (!base) throw new Error("LibreTranslate is not configured");
-  const response = await fetchFn(`${base}/translate`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      q: text.slice(0, 5000),
-      source: "auto",
-      target,
-      format: "text",
-      ...(env.LIBRETRANSLATE_API_KEY ? { api_key: env.LIBRETRANSLATE_API_KEY } : {}),
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`LibreTranslate responded ${response.status}`);
-  const data = (await response.json()) as {
-    translatedText?: string;
-    detectedLanguage?: { language?: string } | string;
-  };
+  // RC1: bounded + circuit-broken; the router degrades to
+  // translated:null instead of a 502 when this throws.
+  const data = await getBreaker("libretranslate", { failureThreshold: 3, resetMs: 60_000 }).run(
+    async () => {
+      const response = await fetchWithTimeout(
+        fetchFn,
+        `${base}/translate`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            q: text.slice(0, 5000),
+            source: "auto",
+            target,
+            format: "text",
+            ...(env.LIBRETRANSLATE_API_KEY ? { api_key: env.LIBRETRANSLATE_API_KEY } : {}),
+          }),
+        },
+        10_000,
+      );
+      if (!response.ok) throw new Error(`LibreTranslate responded ${response.status}`);
+      return (await response.json()) as {
+        translatedText?: string;
+        detectedLanguage?: { language?: string } | string;
+      };
+    },
+  );
   if (!data.translatedText) throw new Error("LibreTranslate returned no translation");
   const detected =
     typeof data.detectedLanguage === "string"

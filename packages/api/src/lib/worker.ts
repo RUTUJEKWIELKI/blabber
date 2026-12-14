@@ -1,7 +1,9 @@
 import { deletionDue } from "./account";
+import { expireBetaInvites } from "./beta";
 import { runSearchAlerts, runWeeklyDigests } from "./beta5";
-import { enqueueJob, jobFailureOutcome, JOB_LOCK_TIMEOUT_MS } from "./jobs";
-import { readVapidConfig, sendPush } from "./push";
+import { runEmailJob, scrubEmailPayload, type EmailSendFn } from "./email";
+import { enqueueJob, jobBackoffMs, jobFailureOutcome, JOB_LOCK_TIMEOUT_MS } from "./jobs";
+import { readVapidConfig, sendPush, type PushSender, type VapidConfig } from "./push";
 import { publish } from "./realtime";
 import { trashPurgeCutoff } from "./post-visibility";
 import { deleteObject, extractUploadKey, isSafeUploadKey } from "./s3";
@@ -575,40 +577,105 @@ export async function purgeTrashedPosts(
 /* Push                                                                */
 /* ------------------------------------------------------------------ */
 
+export const PUSH_MAX_ATTEMPTS = 5;
+
+export type PushJobPayload = {
+  userIds?: string[];
+  /** RC1 targeted retry: only these subscriptions are re-attempted. */
+  subscriptionIds?: string[];
+  pushAttempt?: number;
+  title?: string;
+  body?: string;
+  url?: string;
+  tag?: string;
+};
+
+/**
+ * Deliver a push job. Dead subscriptions (404/410) are deleted;
+ * transient failures are re-queued as a new push-send job addressed to
+ * ONLY the failed subscriptions (backoff, capped at PUSH_MAX_ATTEMPTS),
+ * so a partial failure never re-notifies people who already got it —
+ * the pre-RC1 code silently dropped partial failures. If the retry
+ * enqueue itself fails, the error propagates and the job queue retries
+ * the whole job (possible duplicates, but nothing is lost).
+ */
 export async function runPushSend(
   db: Db,
-  payload: { userIds?: string[]; title?: string; body?: string; url?: string; tag?: string },
+  payload: PushJobPayload,
   log: WorkerLog = defaultLog,
-): Promise<{ sent: number; gone: number; failed: number }> {
+  deps: { config?: VapidConfig | null; send?: PushSender; now?: Date } = {},
+): Promise<{ sent: number; gone: number; failed: number; retryQueued: boolean }> {
   const userIds = [...new Set(payload.userIds ?? [])];
-  if (!userIds.length) return { sent: 0, gone: 0, failed: 0 };
-  if (!readVapidConfig()) {
+  if (!userIds.length) return { sent: 0, gone: 0, failed: 0, retryQueued: false };
+  const config = deps.config === undefined ? readVapidConfig() : deps.config;
+  if (!config) {
     log("push-send skipped: VAPID not configured", { userIds: userIds.length });
-    return { sent: 0, gone: 0, failed: 0 };
+    return { sent: 0, gone: 0, failed: 0, retryQueued: false };
   }
   const subscriptions = await db.pushSubscription.findMany({
-    where: { userId: { in: userIds } },
+    where: {
+      userId: { in: userIds },
+      ...(payload.subscriptionIds?.length ? { id: { in: payload.subscriptionIds } } : {}),
+    },
   });
   let sent = 0;
   let gone = 0;
-  let failed = 0;
+  const failedIds: string[] = [];
   for (const subscription of subscriptions) {
-    const result = await sendPush(subscription, {
-      title: payload.title ?? "incommon",
-      body: payload.body ?? "",
-      url: payload.url,
-      tag: payload.tag,
-    });
+    const result = await sendPush(
+      subscription,
+      {
+        title: payload.title ?? "incommon",
+        body: payload.body ?? "",
+        url: payload.url,
+        tag: payload.tag,
+      },
+      { config, send: deps.send },
+    );
     if (result.ok) sent += 1;
     else if (result.gone) {
       gone += 1;
       await db.pushSubscription.delete({ where: { id: subscription.id } }).catch(() => undefined);
-    } else failed += 1;
+    } else failedIds.push(subscription.id);
   }
-  log("push-send", { sent, gone, failed });
-  // Retry the job only when nothing got through (transient provider error).
-  if (failed > 0 && sent === 0 && gone === 0) throw new Error("all push sends failed");
-  return { sent, gone, failed };
+  const failed = failedIds.length;
+  const attempt = payload.pushAttempt ?? 1;
+  let retryQueued = false;
+  if (failed > 0 && attempt < PUSH_MAX_ATTEMPTS) {
+    const now = deps.now ?? new Date();
+    await enqueueJob(db, {
+      type: "push-send",
+      runAt: new Date(now.getTime() + jobBackoffMs(attempt)),
+      maxAttempts: PUSH_MAX_ATTEMPTS,
+      payload: {
+        userIds,
+        subscriptionIds: failedIds,
+        pushAttempt: attempt + 1,
+        title: payload.title,
+        body: payload.body,
+        url: payload.url,
+        tag: payload.tag,
+      },
+    });
+    retryQueued = true;
+  } else if (failed > 0) {
+    log("push-send giving up after max attempts", { failed, attempt });
+  }
+  log("push-send", { sent, gone, failed, retryQueued });
+  return { sent, gone, failed, retryQueued };
+}
+
+/** RC1 scheduler sweep: beta reservations + invites expiry (lib/beta). */
+export async function runBetaExpire(
+  db: Db,
+  now: Date = new Date(),
+  log: WorkerLog = defaultLog,
+): Promise<{ reservationsExpired: number; invitesExpired: number; waitlistReset: number }> {
+  const result = await expireBetaInvites(db, now);
+  if (result.reservationsExpired || result.invitesExpired || result.waitlistReset) {
+    log("beta-expire", result);
+  }
+  return result;
 }
 
 /* ------------------------------------------------------------------ */
@@ -650,7 +717,24 @@ export async function runAccountDeletions(
   return { deleted };
 }
 
-async function runJobHandler(db: Db, job: Db, now: Date, log: WorkerLog): Promise<void> {
+export type JobHandlerDeps = {
+  emailSend?: EmailSendFn;
+  emailEnv?: Record<string, string | undefined>;
+  pushSend?: PushSender;
+  pushConfig?: VapidConfig | null;
+  /** Test seam: replace a handler by job type. */
+  handlers?: Record<string, (db: Db, job: Db) => Promise<void>>;
+};
+
+async function runJobHandler(
+  db: Db,
+  job: Db,
+  now: Date,
+  log: WorkerLog,
+  deps: JobHandlerDeps = {},
+): Promise<void> {
+  const override = deps.handlers?.[job.type as string];
+  if (override) return override(db, job);
   const payload = (job.payload ?? {}) as Record<string, unknown>;
   switch (job.type) {
     case "cleanup-expired":
@@ -660,7 +744,19 @@ async function runJobHandler(db: Db, job: Db, now: Date, log: WorkerLog): Promis
       await deleteUnreferencedObject(db, String(payload.key ?? ""), log);
       return;
     case "push-send":
-      await runPushSend(db, payload as never, log);
+      await runPushSend(db, payload as never, log, {
+        send: deps.pushSend,
+        config: deps.pushConfig,
+        now,
+      });
+      return;
+    case "email": {
+      const result = await runEmailJob(payload, { send: deps.emailSend, env: deps.emailEnv });
+      log("email-send", { sent: result.sent, skipped: result.skipped });
+      return;
+    }
+    case "beta-expire":
+      await runBetaExpire(db, now, log);
       return;
     case "publish-message": {
       const message = await db.message.findUnique({
@@ -696,21 +792,45 @@ async function runJobHandler(db: Db, job: Db, now: Date, log: WorkerLog): Promis
   }
 }
 
+/**
+ * Drain claimable jobs once. Multi-instance + restart safety (RC1):
+ * - claim is one conditional updateMany (pending-and-due, or running
+ *   with a stale/absent lease), so two instances racing the same job
+ *   produce exactly one winner;
+ * - the lease (lockedAt/lockedBy) is renewed by heartbeat while the
+ *   handler runs, so a long job is not stolen, while a crashed
+ *   worker's job becomes claimable after the lease timeout;
+ * - completion/failure writes are fenced on lockedBy: a worker that
+ *   lost its lease cannot overwrite the new owner's outcome;
+ * - terminal email jobs have their payload scrubbed (no reset links
+ *   left sitting in the job table).
+ */
 export async function runJobsOnce(
   db: Db,
-  options?: { workerId?: string; limit?: number; now?: Date; log?: WorkerLog },
-): Promise<{ claimed: number; done: number; retried: number; failed: number }> {
+  options?: {
+    workerId?: string;
+    limit?: number;
+    now?: Date;
+    log?: WorkerLog;
+    leaseMs?: number;
+    deps?: JobHandlerDeps;
+  },
+): Promise<{ claimed: number; done: number; retried: number; failed: number; leaseLost: number }> {
   const now = options?.now ?? new Date();
   const log = options?.log ?? defaultLog;
   const limit = options?.limit ?? 20;
-  const staleBefore = new Date(now.getTime() - JOB_LOCK_TIMEOUT_MS);
+  const workerId = options?.workerId ?? "worker";
+  const leaseMs = options?.leaseMs ?? JOB_LOCK_TIMEOUT_MS;
+  const staleBefore = new Date(now.getTime() - leaseMs);
+  const claimable = {
+    OR: [
+      { status: "pending", runAt: { lte: now } },
+      { status: "running", lockedAt: { lte: staleBefore } },
+      { status: "running", lockedAt: null },
+    ],
+  };
   const candidates = await db.job.findMany({
-    where: {
-      OR: [
-        { status: "pending", runAt: { lte: now } },
-        { status: "running", lockedAt: { lte: staleBefore } },
-      ],
-    },
+    where: claimable,
     orderBy: { runAt: "asc" },
     take: limit,
   });
@@ -718,90 +838,134 @@ export async function runJobsOnce(
   let done = 0;
   let retried = 0;
   let failed = 0;
+  let leaseLost = 0;
   for (const job of candidates) {
     if (job.attempts >= job.maxAttempts) {
-      await db.job.updateMany({
-        where: { id: job.id, status: { in: ["pending", "running"] } },
-        data: { status: "failed", finishedAt: now, lastError: "attempts exhausted" },
+      const exhausted = await db.job.updateMany({
+        where: { id: job.id, ...claimable },
+        data: {
+          status: "failed",
+          finishedAt: now,
+          lastError: "attempts exhausted",
+          lockedAt: null,
+          lockedBy: null,
+          ...(job.type === "email" ? { payload: scrubEmailPayload(job.payload) } : {}),
+        },
       });
-      failed += 1;
+      if (exhausted.count === 1) failed += 1;
       continue;
     }
     const claim = await db.job.updateMany({
-      where: {
-        id: job.id,
-        OR: [
-          { status: "pending", runAt: { lte: now } },
-          { status: "running", lockedAt: { lte: staleBefore } },
-        ],
-      },
+      where: { id: job.id, ...claimable },
       data: {
         status: "running",
         lockedAt: now,
-        lockedBy: options?.workerId ?? "worker",
+        lockedBy: workerId,
         attempts: { increment: 1 },
       },
     });
     if (claim.count === 0) continue; // another instance won
     claimed += 1;
-    try {
-      await runJobHandler(db, job, now, log);
-      await db.job.update({
-        where: { id: job.id },
-        data: { status: "done", finishedAt: now, lastError: null, lockedAt: null },
+
+    const heartbeat = setInterval(() => {
+      void db.job
+        .updateMany({
+          where: { id: job.id, status: "running", lockedBy: workerId },
+          data: { lockedAt: new Date() },
+        })
+        .catch(() => undefined);
+    }, Math.max(1_000, Math.floor(leaseMs / 3)));
+    heartbeat.unref?.();
+
+    const finish = async (data: Record<string, unknown>): Promise<boolean> => {
+      const written = await db.job.updateMany({
+        where: { id: job.id, status: "running", lockedBy: workerId },
+        data: { ...data, lockedAt: null, lockedBy: null },
       });
-      done += 1;
+      return written.count === 1;
+    };
+
+    try {
+      await runJobHandler(db, job, now, log, options?.deps);
+      const ok = await finish({
+        status: "done",
+        finishedAt: now,
+        lastError: null,
+        ...(job.type === "email" ? { payload: scrubEmailPayload(job.payload) } : {}),
+      });
+      if (ok) done += 1;
+      else {
+        leaseLost += 1;
+        log("job lease lost before completion write", { jobId: job.id, type: job.type });
+      }
     } catch (error) {
       const outcome = jobFailureOutcome(job, error, now);
-      await db.job.update({
-        where: { id: job.id },
-        data: { ...outcome, lockedAt: null },
-      });
-      if (outcome.status === "failed") failed += 1;
+      const ok = await finish({
+        ...outcome,
+        ...(job.type === "email" && outcome.status === "failed"
+          ? { payload: scrubEmailPayload(job.payload) }
+          : {}),
+      }).catch(() => false);
+      if (!ok) {
+        leaseLost += 1;
+        log("job lease lost before failure write", { jobId: job.id, type: job.type });
+      } else if (outcome.status === "failed") failed += 1;
       else retried += 1;
       log("job failed", { jobId: job.id, type: job.type, outcome: outcome.status });
+    } finally {
+      clearInterval(heartbeat);
     }
   }
-  return { claimed, done, retried, failed };
+  return { claimed, done, retried, failed, leaseLost };
 }
 
 /**
- * One scheduler+queue tick: publish what's due, enqueue periodic cleanup
- * (deduped per 10-minute bucket), then drain the job queue.
+ * One scheduler+queue tick: publish what's due, enqueue periodic sweeps
+ * (deduped per bucket), then drain the job queue. Each step is isolated:
+ * one failing sweep (or a DB blip in one table) logs and the rest of the
+ * tick still runs; the next tick retries whatever was missed.
  */
 export async function workerTick(
   db: Db,
-  options?: { workerId?: string; now?: Date; log?: WorkerLog },
+  options?: { workerId?: string; now?: Date; log?: WorkerLog; deps?: JobHandlerDeps },
 ): Promise<{ messages: number; posts: number; jobs: Awaited<ReturnType<typeof runJobsOnce>> }> {
   const now = options?.now ?? new Date();
   const log = options?.log ?? defaultLog;
-  const messages = await publishDueMessages(db, now, log);
-  const posts = await publishDuePosts(db, now, log);
+  const step = async <T>(name: string, work: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      log(`tick step failed: ${name}`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return fallback;
+    }
+  };
+  const messages = await step("publish-messages", () => publishDueMessages(db, now, log), 0);
+  const posts = await step("publish-posts", () => publishDuePosts(db, now, log), 0);
   // Beta 1: capsules/countdowns are time-sensitive, run them inline;
   // the trash purge is a periodic sweep via the job queue.
-  await openDueCapsules(db, now, log).catch(() => 0);
-  await notifyDueCountdowns(db, now, log).catch(() => 0);
-  await enqueueJob(db, {
-    type: "trash-purge",
-    dedupeKey: `trash-purge:${Math.floor(now.getTime() / 3_600_000)}`,
-  }).catch(() => undefined);
-  const bucket = Math.floor(now.getTime() / (10 * 60_000));
-  await enqueueJob(db, {
-    type: "cleanup-expired",
-    dedupeKey: `cleanup-expired:${bucket}`,
-  }).catch(() => undefined);
-  await enqueueJob(db, {
-    type: "weekly-digest",
-    dedupeKey: `weekly-digest:${Math.floor(now.getTime() / 3_600_000)}`,
-  }).catch(() => undefined);
-  await enqueueJob(db, {
-    type: "search-alerts",
-    dedupeKey: `search-alerts:${Math.floor(now.getTime() / 3_600_000)}`,
-  }).catch(() => undefined);
-  await enqueueJob(db, {
-    type: "account-delete",
-    dedupeKey: `account-delete-sweep:${Math.floor(now.getTime() / 3_600_000)}`,
-  }).catch(() => undefined);
-  const jobs = await runJobsOnce(db, { workerId: options?.workerId, now, log });
+  await step("capsules", () => openDueCapsules(db, now, log), 0);
+  await step("countdowns", () => notifyDueCountdowns(db, now, log), 0);
+  const hour = Math.floor(now.getTime() / 3_600_000);
+  const tenMinutes = Math.floor(now.getTime() / (10 * 60_000));
+  for (const [type, dedupeKey] of [
+    ["trash-purge", `trash-purge:${hour}`],
+    ["cleanup-expired", `cleanup-expired:${tenMinutes}`],
+    ["weekly-digest", `weekly-digest:${hour}`],
+    ["search-alerts", `search-alerts:${hour}`],
+    ["account-delete", `account-delete-sweep:${hour}`],
+    // RC1: reservation/invite expiry is time-sensitive (15m claim TTL),
+    // so it rides the 10-minute bucket, not the hourly one.
+    ["beta-expire", `beta-expire:${tenMinutes}`],
+  ] as const) {
+    await enqueueJob(db, { type, dedupeKey }).catch(() => undefined);
+  }
+  const jobs = await runJobsOnce(db, {
+    workerId: options?.workerId,
+    now,
+    log,
+    deps: options?.deps,
+  });
   return { messages, posts, jobs };
 }

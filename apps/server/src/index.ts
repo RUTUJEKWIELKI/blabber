@@ -4,6 +4,8 @@
 // config that @blabber/api reads directly. See docs/uploads.md.
 import "dotenv/config";
 
+import { closeSharedRedisClient } from "@blabber/api/lib/rate-limit";
+import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
@@ -16,7 +18,7 @@ import { negotiateLanguage, translateServer } from "./i18n";
 import { logTrpcError, registerMaintenance } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
-import { auth, db, prepareBetaSignup } from "./services";
+import { auth, db, prepareBetaSignup, releaseBetaSignup } from "./services";
 import { startWorker } from "./worker";
 
 const baseCorsConfig = {
@@ -40,6 +42,7 @@ fastify.route({
   method: ["GET", "POST"],
   url: "/api/auth/*",
   async handler(request, reply) {
+    let betaReservationId: string | undefined;
     try {
       const url = new URL(request.url, `http://${request.headers.host}`);
       const headers = new Headers();
@@ -68,6 +71,7 @@ fastify.route({
             inviteState: prepared.state,
           });
         }
+        betaReservationId = prepared.reservationId;
         body = rest;
       }
       const req = new Request(url.toString(), {
@@ -76,10 +80,16 @@ fastify.route({
         body: body ? JSON.stringify(body) : undefined,
       });
       const response = await auth.handler(req);
+      if (betaReservationId && response.status >= 400) {
+        // Sign-up did not create the account: return the claimed use
+        // immediately instead of waiting for the reservation TTL.
+        await releaseBetaSignup(betaReservationId);
+      }
       reply.status(response.status);
       response.headers.forEach((value, key) => reply.header(key, value));
       reply.send(response.body ? await response.text() : null);
     } catch (error) {
+      await releaseBetaSignup(betaReservationId);
       fastify.log.error({ err: error }, "Authentication Error:");
       reply.status(500).send({
         error: translateServer(
@@ -121,7 +131,7 @@ registerPlatformRoutes(fastify as never, {
 });
 
 // Chat realtime stream (SSE, session-cookie auth).
-registerRealtimeRoutes(fastify);
+const realtime = registerRealtimeRoutes(fastify);
 
 fastify.get("/", async () => {
   return "OK";
@@ -130,8 +140,49 @@ fastify.get("/", async () => {
 // Etap 1 background worker: scheduled publication, cleanup, job queue
 // (push/s3-delete). Multi-instance safe; WORKER_DISABLED=true opts out.
 const worker = startWorker(db as never);
+
+/**
+ * Graceful shutdown (RC1): stop accepting requests, end SSE streams
+ * (hijacked sockets block fastify.close), let the active worker tick
+ * finish within the budget, then close Redis and the DB pool. A second
+ * signal forces exit. Jobs still running past the budget keep their DB
+ * lease and are reclaimed by another instance — never double-run.
+ */
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) {
+    console.error(`[shutdown] second ${signal}, forcing exit`);
+    process.exit(1);
+  }
+  shuttingDown = true;
+  const budgetMs = Number(process.env.SHUTDOWN_TIMEOUT_MS) > 0
+    ? Number(process.env.SHUTDOWN_TIMEOUT_MS)
+    : 20_000;
+  console.log(`[shutdown] ${signal}: draining (budget ${budgetMs}ms)`);
+  const force = setTimeout(() => {
+    console.error("[shutdown] budget exceeded, forcing exit");
+    process.exit(1);
+  }, budgetMs + 5_000);
+  force.unref?.();
+  try {
+    realtime.closeAll();
+    await Promise.race([
+      fastify.close(),
+      new Promise((resolve) => setTimeout(resolve, budgetMs).unref?.()),
+    ]);
+    await worker.stop(budgetMs);
+    await closeRealtimeRedis().catch(() => undefined);
+    await closeSharedRedisClient().catch(() => undefined);
+    await (db as { $disconnect?: () => Promise<void> }).$disconnect?.().catch(() => undefined);
+    console.log("[shutdown] clean");
+    process.exit(0);
+  } catch (error) {
+    console.error("[shutdown] failed", error);
+    process.exit(1);
+  }
+}
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => worker.stop());
+  process.on(signal, () => void shutdown(signal));
 }
 
 fastify.listen({ port: 3000, host: "0.0.0.0" }, (err) => {

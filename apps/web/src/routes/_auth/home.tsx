@@ -68,7 +68,7 @@ function HomePage() {
         <PostComposer currentUser={user} className="mt-6" />
 
         <div
-          className="mt-6 flex items-center gap-1 border-b border-border"
+          className="mt-6 flex flex-wrap items-center gap-1 border-b border-border"
           role="tablist"
           aria-label={t("home.feedLabel")}
         >
@@ -81,7 +81,7 @@ function HomePage() {
               aria-selected={tab === id}
               aria-controls="feed-panel"
               onClick={() => setTab(id)}
-              className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+              className={`min-h-11 cursor-pointer rounded-t-control px-3 text-sm font-medium transition-colors sm:px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                 tab === id
                   ? "border-b-2 border-primary text-foreground"
                   : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"
@@ -90,9 +90,9 @@ function HomePage() {
               {t(label as MessageKey)}
             </button>
           ))}
-          <div className="ml-auto flex items-center gap-1 pb-1">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 pb-1">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
-            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 max-w-36 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </select>
             {!quietNoRecs && (<>
@@ -103,7 +103,7 @@ function HomePage() {
               id="feed-sort"
               value={sort}
               onChange={(event) => setSort(event.target.value as "latest" | "top")}
-              className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-11 max-w-36 rounded-control border border-control-border bg-card px-2 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
@@ -113,12 +113,13 @@ function HomePage() {
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-11 gap-1.5 text-muted-foreground"
+              className="min-h-11 min-w-11 gap-1.5 text-muted-foreground"
+              aria-label={t("home.refresh")}
               disabled={refreshing}
               onClick={() => void refreshFeed()}
             >
               <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-              {refreshing ? t("home.refreshing") : t("home.refresh")}
+              <span className="hidden sm:inline">{refreshing ? t("home.refreshing") : t("home.refresh")}</span>
             </Button>
           </div>
         </div>

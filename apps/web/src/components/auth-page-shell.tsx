@@ -39,9 +39,9 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
   return (
     <main
       lang={language}
-      className="grid min-h-svh w-full bg-background lg:grid-cols-[minmax(0,1.08fr)_minmax(26rem,1fr)]"
+      className="grid min-h-dvh w-full bg-background lg:grid-cols-[minmax(0,1.08fr)_minmax(26rem,1fr)]"
     >
-      <aside className="dark relative flex flex-col justify-between overflow-hidden bg-background px-5 py-7 text-foreground sm:px-8 lg:min-h-svh lg:px-12 lg:py-12 xl:px-16">
+      <aside className="dark relative flex flex-col justify-between overflow-hidden bg-background px-5 py-5 text-foreground sm:px-8 lg:min-h-dvh lg:px-12 lg:py-12 xl:px-16">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-4 left-0 select-none text-[6.5rem] font-bold leading-none tracking-tight text-foreground/5 lg:text-[10rem]"
@@ -55,7 +55,7 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
             >
             <BrandWordmark />
           </p>
-          <p className="mt-4 max-w-md font-display text-[1.65rem] font-semibold leading-[1.12] tracking-tight lg:mt-14 lg:text-5xl lg:leading-[1.08]">
+          <p className="mt-3 max-w-md font-display text-[1.35rem] font-semibold leading-[1.15] tracking-tight sm:text-[1.65rem] lg:mt-14 lg:text-5xl lg:leading-[1.08]">
             {t("auth.shellTitle")}<span className="text-primary">.</span>
           </p>
           <p className="mt-5 hidden max-w-md text-base leading-7 text-muted-foreground lg:block">
@@ -80,7 +80,7 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-col px-5 py-6 sm:px-8 lg:py-10">
+      <section className="flex min-w-0 flex-col px-5 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 lg:py-10">
         <header className="flex min-h-11 items-center justify-between">
           <Link
             to="/"
@@ -95,7 +95,7 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
 
         <div className="flex flex-1 items-center justify-center py-8 lg:py-10">
           <div className="w-full max-w-md">
-            <div className="animate-in fade-in-0 slide-in-from-bottom-4 rounded-panel border border-border bg-card p-5 shadow-sm duration-500 sm:p-8">
+            <div className="animate-in fade-in-0 slide-in-from-bottom-4 rounded-panel border border-border bg-card p-5 shadow-sm duration-500 motion-reduce:animate-none sm:p-8">
               {children}
             </div>
             <p className="mt-6 text-center text-xs text-muted-foreground">

@@ -28,8 +28,19 @@
     "lighthouse": "node scripts/lighthouse.mjs",
     "test:web": "pnpm --filter web test",
     "test:api": "pnpm --filter @blabber/api test",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "audit:migrations": "node scripts/audit-migrations.mjs"
+    "test:e2e": "node scripts/test-e2e.mjs",
+    "audit:migrations": "node scripts/audit-migrations.mjs",
+    "setup:local": "node scripts/setup-local.mjs",
+    "dev:full": "node scripts/dev-full.mjs",
+    "verify:all": "node scripts/verify-all.mjs",
+    "test:integration": "node scripts/test-integration.mjs",
+    "test:load": "node scripts/test-load.mjs",
+    "test:accessibility": "node scripts/test-accessibility.mjs",
+    "beta:check": "node scripts/beta-check.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "env:check": "node scripts/env-check.mjs --production",
+    "healthcheck": "node scripts/healthcheck.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.20",

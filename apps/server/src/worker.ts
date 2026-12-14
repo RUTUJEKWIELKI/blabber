@@ -13,7 +13,11 @@ import { workerTick } from "@blabber/api/lib/worker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
-export type WorkerHandle = { stop: () => void; tickNow: () => Promise<void> };
+export type WorkerHandle = {
+  /** Stop scheduling; resolves when the active tick finishes or times out. */
+  stop: (timeoutMs?: number) => Promise<void>;
+  tickNow: () => Promise<void>;
+};
 
 export function startWorker(
   db: Db,
@@ -22,26 +26,30 @@ export function startWorker(
   const log = options?.log ?? ((message: string) => console.log(message));
   if (process.env.WORKER_DISABLED === "true") {
     log("worker:disabled");
-    return { stop: () => undefined, tickNow: async () => undefined };
+    return { stop: async () => undefined, tickNow: async () => undefined };
   }
   const intervalMs =
     options?.intervalMs ??
     (Number(process.env.WORKER_INTERVAL_MS) > 0 ? Number(process.env.WORKER_INTERVAL_MS) : 15_000);
   const workerId = `server-${randomUUID()}`;
-  let running = false;
+  let activeTick: Promise<void> | null = null;
   let stopped = false;
 
   const tickNow = async () => {
-    if (running || stopped) return;
-    running = true;
+    if (activeTick || stopped) return;
+    activeTick = (async () => {
+      try {
+        await workerTick(db, { workerId });
+      } catch (error) {
+        // A missing job/message_meta table (migration pending) or a DB blip
+        // must never take the HTTP server down; next tick retries.
+        log(`worker:tick-failed ${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
     try {
-      await workerTick(db, { workerId });
-    } catch (error) {
-      // A missing job/message_meta table (migration pending) or a DB blip
-      // must never take the HTTP server down; next tick retries.
-      log(`worker:tick-failed ${error instanceof Error ? error.message : String(error)}`);
+      await activeTick;
     } finally {
-      running = false;
+      activeTick = null;
     }
   };
 
@@ -51,9 +59,17 @@ export function startWorker(
   log(`worker:started ${workerId} ${intervalMs}ms`);
   return {
     tickNow,
-    stop: () => {
+    stop: async (timeoutMs = 15_000) => {
       stopped = true;
       clearInterval(timer);
+      if (!activeTick) return;
+      // Let the active tick (and its claimed jobs) finish; jobs that
+      // outlive the timeout keep their DB lease and are reclaimed by
+      // another instance after it expires — never double-run.
+      await Promise.race([
+        activeTick,
+        new Promise((resolve) => setTimeout(resolve, timeoutMs).unref?.()),
+      ]);
     },
   };
 }

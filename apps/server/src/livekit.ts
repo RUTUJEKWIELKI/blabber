@@ -3,6 +3,7 @@ import {
   readTurnConfig,
   verifyLiveKitToken,
 } from "@blabber/api/lib/livekit";
+import { getBreaker } from "@blabber/api/lib/resilience";
 
 /**
  * Server-side LiveKit/TURN wiring helpers (Etap 2).
@@ -56,8 +57,11 @@ export async function probeLiveKit(
     return false;
   }
   try {
-    const response = await fetch(httpUrl, { signal: AbortSignal.timeout(timeoutMs) });
-    return response.status < 500;
+    return await getBreaker("livekit", { failureThreshold: 3, resetMs: 60_000 }).run(async () => {
+      const response = await fetch(httpUrl, { signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status >= 500) throw new Error(`livekit probe ${response.status}`);
+      return true;
+    });
   } catch {
     return false;
   }

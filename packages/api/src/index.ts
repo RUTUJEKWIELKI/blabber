@@ -2,12 +2,17 @@ import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
 import { suspensionBlocksPath, suspensionCache } from "./lib/admin";
+import { metricsMiddleware } from "./lib/monitoring";
 
 export const t = initTRPC.context<Context>().create();
 
 export const router = t.router;
 
-export const publicProcedure = t.procedure;
+// RC1 monitoring: time every procedure into the in-memory registry the
+// admin monitoring tab reads (lib/monitoring.ts). Recording never
+// throws and adds no I/O. On protectedProcedure it sits after the
+// auth/suspension check below, so it measures handler time.
+export const publicProcedure = t.procedure.use(metricsMiddleware());
 
 export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) => {
   if (!ctx.session) {
@@ -43,4 +48,4 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) =>
       session: ctx.session,
     },
   });
-});
+}).use(metricsMiddleware());

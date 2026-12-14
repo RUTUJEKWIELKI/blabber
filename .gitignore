@@ -77,3 +77,4 @@ apps/web/landing-dark.png
 tmp
 temp
 .neon
+!.env.production.example
