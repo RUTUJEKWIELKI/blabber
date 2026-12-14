@@ -301,6 +301,15 @@ export function MessageThread({
   if (conversationQuery.isPending) {
     return (
       <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+        {showBack && (
+          <Link
+            to="/messages"
+            aria-label={t("chat.backToList")}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </Link>
+        )}
         <Skeleton className="h-11 w-48 max-w-full" />
         <Skeleton className="h-16 w-3/4" />
         <Skeleton className="ml-auto h-16 w-2/3" />
@@ -311,9 +320,16 @@ export function MessageThread({
     return (
       <div className="px-4 py-10 text-center">
         <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-        <Button type="button" variant="outline" className="mt-4 min-h-11 rounded-full font-semibold" onClick={() => void conversationQuery.refetch()}>
-          {t("common.tryAgain")}
-        </Button>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void conversationQuery.refetch()}>
+            {t("common.tryAgain")}
+          </Button>
+          {showBack && (
+            <Button type="button" variant="ghost" className="min-h-11 rounded-full font-semibold lg:hidden" render={<Link to="/messages" />}>
+              {t("chat.backToList")}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
@@ -352,8 +368,10 @@ export function MessageThread({
       }
     >
       <header className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-2">
+        {/* The list column only exists at lg+, so back must stay
+            available below lg (tablet included), not just on phones. */}
         {showBack && (
-          <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "md:hidden")}>
+          <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "lg:hidden")}>
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
         )}
@@ -522,8 +540,27 @@ export function MessageThread({
               </Button>
             </div>
           )}
+          {messagesQuery.isError && mergedMessages.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-center">
+              <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void messagesQuery.refetch()}>
+                {t("common.tryAgain")}
+              </Button>
+            </div>
+          )}
           {messagesQuery.isPending ? (
-            <p className="text-sm text-muted-foreground" role="status">{t("chat.loading")}</p>
+            <div className="space-y-3" role="status" aria-label={t("chat.loading")}>
+              <Skeleton className="h-16 w-3/4" />
+              <Skeleton className="ml-auto h-16 w-2/3" />
+              <Skeleton className="h-12 w-1/2" />
+            </div>
+          ) : messagesQuery.isError && mergedMessages.length === 0 ? (
+            <div className="py-10 text-center">
+              <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+              <Button type="button" variant="outline" className="mt-4 min-h-11 rounded-full font-semibold" onClick={() => void messagesQuery.refetch()}>
+                {t("common.tryAgain")}
+              </Button>
+            </div>
           ) : mergedMessages.length === 0 ? (
             <p className="mx-auto max-w-sm py-10 text-center text-sm leading-6 text-muted-foreground">{t("chat.emptyThread")}</p>
           ) : (
@@ -843,6 +880,7 @@ export function MessageThread({
         </div>
       )}
       <ChatComposer
+        key={conversationId}
         conversationId={conversationId}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}

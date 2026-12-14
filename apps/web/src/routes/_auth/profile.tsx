@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader, type Profile } from "@/components/profile-header";
+import { ProfileSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
 import { authClient } from "@/lib/auth-client";
 import { translate, useI18n } from "@/lib/i18n";
@@ -23,8 +24,13 @@ function ProfilePage() {
   const user = session.data!.user;
   const [signOutError, setSignOutError] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [previewAsOther, setPreviewAsOther] = useState(false);
 
-  const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
+  // Preview is a different server representation (privacy-filtered,
+  // isSelf false), not the owner DTO with fields hidden client-side.
+  const profileQuery = useQuery(
+    trpc.user.profile.queryOptions({ userId: user.id, previewAsOther: previewAsOther || undefined }),
+  );
 
   function safeIso(value: string | Date | null | undefined) {
     if (!value) return null;
@@ -53,7 +59,11 @@ function ProfilePage() {
     isFollowing: false,
   };
 
-  const profile = profileQuery.data ?? fallbackProfile;
+  // The session fallback carries the owner's email/private fields, so
+  // it may only stand in for the owner view — never in preview, where
+  // showing it while the preview query loads would flash exactly the
+  // private data the preview exists to hide.
+  const profile = profileQuery.data ?? (previewAsOther ? null : fallbackProfile);
 
   async function signOut() {
     setSignOutError(false);
@@ -84,15 +94,37 @@ function ProfilePage() {
         </p>
 
         <div className="mt-3">
-          <ProfileHeader
-            profile={profile}
-            showPrivateDetails
-            action={
-              <Button render={<Link to="/settings" />} variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium text-foreground hover:bg-muted">
-                {t("profilePage.editProfile")}
-              </Button>
-            }
-          />
+          {profile ? (
+            <ProfileHeader
+              key={previewAsOther ? "preview" : "owner"}
+              profile={profile}
+              showPrivateDetails={!previewAsOther}
+              previewAsOther={previewAsOther}
+              onPreviewAsOtherChange={setPreviewAsOther}
+              action={
+                previewAsOther ? undefined : (
+                  <Button render={<Link to="/settings" />} variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium text-foreground hover:bg-muted">
+                    {t("profilePage.editProfile")}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <div className="rounded-[16px] border border-border bg-card px-4 text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:px-5" role="status" aria-label={t("design.loadingProfile")}>
+              <ProfileSkeleton />
+            </div>
+          )}
+          {previewAsOther && !profile && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed
+              className="mt-3 min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted"
+              onClick={() => setPreviewAsOther(false)}
+            >
+              {t("social.previewAsOther")}
+            </Button>
+          )}
           {profileQuery.isError && (
             <div
               className="mt-3 rounded-[14px] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
@@ -111,8 +143,18 @@ function ProfilePage() {
           )}
         </div>
 
-        <ProfileTabs profileId={user.id} profileName={profile.name} currentUserId={user.id} isSelf />
+        {profile && (
+          <ProfileTabs
+            profileId={user.id}
+            profileName={profile.name}
+            currentUserId={user.id}
+            isSelf={!previewAsOther}
+            followersVisible={profile.followerCount !== null}
+            previewAsOther={previewAsOther}
+          />
+        )}
 
+        {!previewAsOther && (
         <div className="mt-6">
           {signOutError && (
             <p
@@ -132,6 +174,7 @@ function ProfilePage() {
             {isSigningOut ? t("profilePage.signingOut") : t("profilePage.signOut")}
           </Button>
         </div>
+        )}
       </section>
     </SocialAppShell>
   );

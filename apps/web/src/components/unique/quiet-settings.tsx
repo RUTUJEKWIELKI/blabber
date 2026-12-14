@@ -8,8 +8,9 @@ import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 import {
-  DEFAULT_QUIET_PREFS,
   isQuietActive,
+  quietPrefsFromServer,
+  quietSubOptionsDisabled,
   setQuietPrefs,
   useQuietUsedMinutes,
   type QuietPrefs,
@@ -19,21 +20,24 @@ function Toggle({
   label,
   checked,
   onChange,
+  disabled = false,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
-      <span className="text-sm font-medium">{label}</span>
+      <span className={disabled ? "text-sm font-medium text-muted-foreground" : "text-sm font-medium"}>{label}</span>
       <Button
         type="button"
         size="sm"
         variant={checked ? "default" : "outline"}
         className="min-h-11 rounded-full font-semibold"
         aria-pressed={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
       >
         {checked ? t("common.on") : t("common.off")}
@@ -47,11 +51,13 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: T;
   options: Array<{ value: T; label: string }>;
   onChange: (v: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
@@ -65,6 +71,7 @@ function Choice<T extends string>({
             variant={value === option.value ? "default" : "outline"}
             className="min-h-11 rounded-full font-semibold"
             aria-pressed={value === option.value}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
           >
             {option.label}
@@ -100,43 +107,81 @@ export function QuietSettingsSection() {
   const usedMinutes = useQuietUsedMinutes();
   const [draft, setDraft] = useState<QuietPrefs | null>(null);
 
+  // Hydrate once from the server copy. Until then no toggles are
+  // rendered at all: showing defaults (master Off, sub-options On)
+  // while loading was exactly the contradictory state from the audit.
   useEffect(() => {
     if (prefsQuery.data && draft === null) {
-      const prefs: QuietPrefs = {
-        quietEnabled: prefsQuery.data.quietEnabled,
-        quietHideStats: prefsQuery.data.quietHideStats,
-        quietNoRecommendations: prefsQuery.data.quietNoRecommendations,
-        quietChronological: prefsQuery.data.quietChronological,
-        quietNoInfiniteScroll: prefsQuery.data.quietNoInfiniteScroll,
-        quietStartMin: prefsQuery.data.quietStartMin,
-        quietEndMin: prefsQuery.data.quietEndMin,
-        quietDailyLimitMin: prefsQuery.data.quietDailyLimitMin,
-      };
+      const prefs = quietPrefsFromServer(prefsQuery.data);
       setDraft(prefs);
       setQuietPrefs(prefs);
     }
   }, [prefsQuery.data, draft]);
 
-  const save = useMutation(
-    trpc.unique.setPrefs.mutationOptions({
+  const save = useMutation(trpc.unique.setPrefs.mutationOptions({}));
+
+  const quiet = draft;
+  const updateQuiet = (patch: Partial<QuietPrefs>) => {
+    if (!quiet || save.isPending) return;
+    const previous = quiet;
+    const next = { ...quiet, ...patch };
+    setDraft(next);
+    setQuietPrefs(next);
+    save.mutate(patch, {
+      onSuccess: async () => {
+        toast.success(t("unique.quietSaved"));
+        await invalidate();
+      },
+      onError: (error) => {
+        // A failed save must not look saved: roll the draft and the
+        // local mirror back to the last server-confirmed values.
+        setDraft(previous);
+        setQuietPrefs(previous);
+        toast.error(tError(error));
+      },
+    });
+  };
+  const saveOther = (patch: Parameters<typeof save.mutate>[0]) => {
+    if (save.isPending) return;
+    save.mutate(patch, {
       onSuccess: async () => {
         toast.success(t("unique.quietSaved"));
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
-    }),
-  );
-
-  const quiet = draft ?? DEFAULT_QUIET_PREFS;
-  const loaded = draft !== null;
-  const updateQuiet = (patch: Partial<QuietPrefs>) => {
-    if (!loaded) return;
-    const next = { ...quiet, ...patch };
-    setDraft(next);
-    setQuietPrefs(next);
-    save.mutate(patch);
+    });
   };
   const prefs = prefsQuery.data;
+
+  if (!quiet || !prefs) {
+    return (
+      <section aria-label={t("unique.quietTitle")}>
+        <h3 className="text-base font-semibold">{t("unique.quietTitle")}</h3>
+        {prefsQuery.isError ? (
+          <div role="alert" className="mt-2">
+            <p className="text-sm leading-6 text-muted-foreground">
+              {t("unique.quietLoadFailed")}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-3 min-h-11 rounded-full font-semibold"
+              disabled={prefsQuery.isFetching}
+              onClick={() => void prefsQuery.refetch()}
+            >
+              {t("common.tryAgain")}
+            </Button>
+          </div>
+        ) : (
+          <p role="status" className="mt-2 text-sm text-muted-foreground">
+            {t("common.loading")}
+          </p>
+        )}
+      </section>
+    );
+  }
+  const subDisabled = quietSubOptionsDisabled(quiet) || save.isPending;
 
   return (
     <div className="space-y-8">
@@ -147,11 +192,16 @@ export function QuietSettingsSection() {
           <p className="mt-2 text-sm font-medium text-primary">{t("unique.quietActiveNote")}</p>
         )}
         <div className="mt-2">
-          <Toggle label={t("unique.quietEnable")} checked={quiet.quietEnabled} onChange={(v) => updateQuiet({ quietEnabled: v })} />
-          <Toggle label={t("unique.quietHideStats")} checked={quiet.quietHideStats} onChange={(v) => updateQuiet({ quietHideStats: v })} />
-          <Toggle label={t("unique.quietNoRecommendations")} checked={quiet.quietNoRecommendations} onChange={(v) => updateQuiet({ quietNoRecommendations: v })} />
-          <Toggle label={t("unique.quietChronological")} checked={quiet.quietChronological} onChange={(v) => updateQuiet({ quietChronological: v })} />
-          <Toggle label={t("unique.quietNoInfinite")} checked={quiet.quietNoInfiniteScroll} onChange={(v) => updateQuiet({ quietNoInfiniteScroll: v })} />
+          <Toggle label={t("unique.quietEnable")} checked={quiet.quietEnabled} disabled={save.isPending} onChange={(v) => updateQuiet({ quietEnabled: v })} />
+          <Toggle label={t("unique.quietHideStats")} checked={quiet.quietHideStats} disabled={subDisabled} onChange={(v) => updateQuiet({ quietHideStats: v })} />
+          <Toggle label={t("unique.quietNoRecommendations")} checked={quiet.quietNoRecommendations} disabled={subDisabled} onChange={(v) => updateQuiet({ quietNoRecommendations: v })} />
+          <Toggle label={t("unique.quietChronological")} checked={quiet.quietChronological} disabled={subDisabled} onChange={(v) => updateQuiet({ quietChronological: v })} />
+          <Toggle label={t("unique.quietNoInfinite")} checked={quiet.quietNoInfiniteScroll} disabled={subDisabled} onChange={(v) => updateQuiet({ quietNoInfiniteScroll: v })} />
+          {quietSubOptionsDisabled(quiet) && (
+            <p className="py-3 text-sm leading-6 text-muted-foreground">
+              {t("unique.quietInactiveNote")}
+            </p>
+          )}
         </div>
 
         <h4 className="mt-5 text-sm font-semibold">{t("unique.quietSchedule")}</h4>
@@ -162,6 +212,7 @@ export function QuietSettingsSection() {
             <input
               type="time"
               value={toTimeValue(quiet.quietStartMin)}
+              disabled={save.isPending}
               onChange={(e) => updateQuiet({ quietStartMin: fromTimeValue(e.target.value) })}
               className={`${inputCls} w-36`}
             />
@@ -171,6 +222,7 @@ export function QuietSettingsSection() {
             <input
               type="time"
               value={toTimeValue(quiet.quietEndMin)}
+              disabled={save.isPending}
               onChange={(e) => updateQuiet({ quietEndMin: fromTimeValue(e.target.value) })}
               className={`${inputCls} w-36`}
             />
@@ -181,6 +233,7 @@ export function QuietSettingsSection() {
               size="sm"
               variant="outline"
               className="min-h-11 rounded-full font-semibold"
+              disabled={save.isPending}
               onClick={() => updateQuiet({ quietStartMin: null, quietEndMin: null })}
             >
               {t("unique.quietScheduleOff")}
@@ -199,6 +252,7 @@ export function QuietSettingsSection() {
               variant={quiet.quietDailyLimitMin === limit ? "default" : "outline"}
               className="min-h-11 rounded-full font-semibold"
               aria-pressed={quiet.quietDailyLimitMin === limit}
+              disabled={save.isPending}
               onClick={() => updateQuiet({ quietDailyLimitMin: limit })}
             >
               {limit === null ? t("unique.quietLimitNone") : t("unique.quietLimitMinutes", { count: limit })}
@@ -220,19 +274,21 @@ export function QuietSettingsSection() {
         <div className="mt-2">
           <Choice
             label={t("unique.askWho")}
-            value={(prefs?.askWho ?? "everyone") as "everyone" | "following" | "friends" | "nobody"}
+            value={prefs.askWho as "everyone" | "following" | "friends" | "nobody"}
             options={[
               { value: "everyone", label: t("unique.askWhoEveryone") },
               { value: "following", label: t("unique.askWhoFollowing") },
               { value: "friends", label: t("unique.askWhoFriends") },
               { value: "nobody", label: t("unique.askWhoNobody") },
             ]}
-            onChange={(askWho) => { if (prefs) save.mutate({ askWho }); }}
+            disabled={save.isPending}
+            onChange={(askWho) => saveOther({ askWho })}
           />
           <Toggle
             label={t("unique.askAllowAnonymous")}
-            checked={prefs?.askAllowAnonymous ?? true}
-            onChange={(askAllowAnonymous) => { if (prefs) save.mutate({ askAllowAnonymous }); }}
+            checked={prefs.askAllowAnonymous}
+            disabled={save.isPending}
+            onChange={(askAllowAnonymous) => saveOther({ askAllowAnonymous })}
           />
         </div>
       </section>
@@ -242,18 +298,20 @@ export function QuietSettingsSection() {
         <div className="mt-2">
           <Choice
             label={t("unique.cg2Visibility")}
-            value={(prefs?.interestsVisibility ?? "everyone") as "everyone" | "followers" | "nobody"}
+            value={prefs.interestsVisibility as "everyone" | "followers" | "nobody"}
             options={[
               { value: "everyone", label: t("unique.cg2VisibilityEveryone") },
               { value: "followers", label: t("unique.cg2VisibilityFollowers") },
               { value: "nobody", label: t("unique.cg2VisibilityNobody") },
             ]}
-            onChange={(interestsVisibility) => { if (prefs) save.mutate({ interestsVisibility }); }}
+            disabled={save.isPending}
+            onChange={(interestsVisibility) => saveOther({ interestsVisibility })}
           />
           <Toggle
             label={t("unique.cg2HideFromMatches")}
-            checked={prefs?.hideFromMatches ?? false}
-            onChange={(hideFromMatches) => { if (prefs) save.mutate({ hideFromMatches }); }}
+            checked={prefs.hideFromMatches}
+            disabled={save.isPending}
+            onChange={(hideFromMatches) => saveOther({ hideFromMatches })}
           />
         </div>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("unique.cg2HideBody")}</p>

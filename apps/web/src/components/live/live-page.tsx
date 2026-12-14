@@ -1,5 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Hand, Radio, Video } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -263,6 +264,13 @@ export function LivePage({ myId }: { myId?: string }) {
   }, []);
 
   const configured = status.data?.configured ?? false;
+  // Live is only offered when the server says media is available.
+  // While that is unknown, failed to load, or unavailable, the page
+  // shows one honest state with actions instead of create/join
+  // forms that could only fail. Diagnostics stay server-side/admin;
+  // no configuration details are shown to users.
+  const liveUnavailable = !active && status.isSuccess && !configured;
+  const liveStatusFailed = !active && status.isError;
   const items = (rooms.data?.items ?? []) as RoomItem[];
   const isHost =
     active !== null &&
@@ -276,12 +284,41 @@ export function LivePage({ myId }: { myId?: string }) {
     <section className="py-6 sm:py-8">
       <PageHeader title={t("live.title")} subtitle={t("live.subtitle")} />
 
-      {status.isSuccess && !configured && (
-        <div className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4" role="status">
-          <h2 className="text-base font-semibold">{t("live.notConfiguredTitle")}</h2>
+      {!active && status.isPending && (
+        <div className="mt-6">
+          <LoadingLine />
+        </div>
+      )}
+
+      {(liveUnavailable || liveStatusFailed) && (
+        <div className="mt-5 rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-5" role="status">
+          <span className="flex size-11 items-center justify-center rounded-avatar bg-accent text-primary">
+            <Radio className="size-5" aria-hidden="true" />
+          </span>
+          <h2 className="mt-3 text-base font-semibold">
+            {liveStatusFailed ? t("live.loadFailed") : t("live.notConfiguredTitle")}
+          </h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
             {t("live.notConfiguredBody")}
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              className="min-h-11 rounded-full font-semibold"
+              disabled={status.isFetching}
+              onClick={() => void status.refetch()}
+            >
+              {t("common.tryAgain")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 rounded-full font-semibold"
+              render={<Link to="/messages" />}
+            >
+              {t("live.unavailableAction")}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -366,14 +403,24 @@ export function LivePage({ myId }: { myId?: string }) {
               <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
                 {t("live.notConfiguredBody")}
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-3 min-h-11 rounded-full font-semibold"
-                onClick={() => void leave()}
-              >
-                {t("live.leave")}
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 rounded-full font-semibold"
+                  onClick={() => void leave()}
+                >
+                  {t("live.leave")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 rounded-full font-semibold"
+                  render={<Link to="/messages" />}
+                >
+                  {t("live.unavailableAction")}
+                </Button>
+              </div>
             </div>
           )}
 
@@ -497,7 +544,7 @@ export function LivePage({ myId }: { myId?: string }) {
             )}
           </div>
         </div>
-      ) : (
+      ) : status.isSuccess && configured ? (
         <>
           <div className="mt-6">
             {rooms.isPending ? (
@@ -656,7 +703,7 @@ export function LivePage({ myId }: { myId?: string }) {
             </section>
           </div>
         </>
-      )}
+      ) : null}
     </section>
   );
 }

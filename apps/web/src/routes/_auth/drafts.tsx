@@ -4,7 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarClock, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { PostComposer, deleteLocalDraft, listLocalDrafts, type LocalDraft } from "@/components/post-composer";
+import { PostComposer } from "@/components/post-composer";
+import { deleteLocalDraft, listLocalDrafts, type LocalDraft } from "@/lib/drafts";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime } from "@/lib/format";
@@ -21,7 +22,10 @@ function DraftsPage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
-  const [drafts, setDrafts] = useState<LocalDraft[]>(() => listLocalDrafts());
+  // Listing is a pure read: opening /drafts never rewrites a draft or
+  // its updatedAt (A04). Scoped to this account plus legacy drafts.
+  const [drafts, setDrafts] = useState<LocalDraft[]>(() => listLocalDrafts(window.localStorage, user.id));
+  const refresh = () => setDrafts(listLocalDrafts(window.localStorage, user.id));
   const [editing, setEditing] = useState<LocalDraft | null>(null);
   return (
     <SocialAppShell activePage="drafts">
@@ -34,13 +38,13 @@ function DraftsPage() {
         {drafts.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("drafts.none")}</p>
         : <ul className="mt-3 space-y-3">{drafts.map((draft) => (
           <li key={draft.key} className="rounded-2xl border border-border bg-card shadow-[0_2px_6px_rgba(16,24,40,0.035)] p-4">
-            <p className="text-sm leading-6 whitespace-pre-wrap break-words">{draft.content}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{draft.parentId ? t("drafts.replyDraft") : t("drafts.postDraft")}{draft.updatedAt ? ` · ${t("drafts.savedAt", { date: formatDateTime(draft.updatedAt, language) })}` : ""}</p>
+            {draft.content && <p className="text-sm leading-6 whitespace-pre-wrap break-words">{draft.content}</p>}
+            <p className="mt-2 text-xs text-muted-foreground">{draft.parentId ? t("drafts.replyDraft") : t("drafts.postDraft")}{draft.options.imageUrl || draft.options.gallery?.length ? ` · ${t("composer.image")}` : ""}{draft.options.showPoll ? ` · ${t("composer.poll")}` : ""}{draft.duplicateCount > 1 ? ` · ${t("drafts.duplicates", { count: draft.duplicateCount })}` : ""}{draft.updatedAt ? ` · ${t("drafts.savedAt", { date: formatDateTime(draft.updatedAt, language) })}` : ""}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => setEditing(editing?.key === draft.key ? null : draft)}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
-              <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); if (editing?.key === draft.key) setEditing(null); toast.success(t("drafts.deleted")); }}><Trash2 className="size-4" aria-hidden="true" /> {t("common.delete")}</Button>
+              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setEditing(editing?.key === draft.key ? null : draft); refresh(); }}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
+              <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => { for (const key of draft.duplicateKeys) deleteLocalDraft(window.localStorage, key); refresh(); if (editing?.key === draft.key) setEditing(null); toast.success(t("drafts.deleted")); }}><Trash2 className="size-4" aria-hidden="true" /> {t("common.delete")}</Button>
             </div>
-            {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} className="mt-4" onPosted={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); setEditing(null); }} />}
+            {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} initialOptions={draft.options} draftKey={draft.key} className="mt-4" onPosted={() => { for (const key of draft.duplicateKeys) deleteLocalDraft(window.localStorage, key); refresh(); setEditing(null); }} />}
           </li>))}</ul>}
         <h2 className="mt-10 flex items-center gap-2 text-[17px] leading-6 font-semibold"><CalendarClock className="size-5 text-primary" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("drafts.scheduledBody")}</p>

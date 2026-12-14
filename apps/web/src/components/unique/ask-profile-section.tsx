@@ -17,9 +17,12 @@ import { trpc } from "@/utils/trpc";
 export function AskProfileSection({
   userId,
   isSelf,
+  previewAsOther = false,
 }: {
   userId: string;
   isSelf: boolean;
+  /** Owner preview: neither the ask form nor the owner inbox link. */
+  previewAsOther?: boolean;
 }) {
   const { t, tError } = useI18n();
   const invalidate = useInvalidate();
@@ -64,7 +67,7 @@ export function AskProfileSection({
         </ul>
       )}
 
-      {!isSelf && (
+      {!isSelf && !previewAsOther && (
         <form
           className="mt-4 space-y-3"
           onSubmit={(e) => {
@@ -102,7 +105,7 @@ export function AskProfileSection({
         </form>
       )}
 
-      {isSelf && (
+      {isSelf && !previewAsOther && (
         <p className="mt-3 text-sm">
           <Link to="/ask" className="font-medium text-primary underline-offset-4 hover:underline">
             {t("unique.askInbox")}

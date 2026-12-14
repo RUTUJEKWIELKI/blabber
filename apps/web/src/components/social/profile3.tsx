@@ -33,21 +33,40 @@ const THEME_CLASSES: Record<string, string> = {
  */
 export function Profile3Sections({
   profile,
+  isOwner = profile.isSelf,
+  previewAsOther: controlledPreview,
+  onPreviewAsOtherChange,
 }: {
   profile: { id: string; name: string; username: string | null; isSelf: boolean };
+  /** True owner even in preview, where the server DTO has isSelf false. */
+  isOwner?: boolean;
+  previewAsOther?: boolean;
+  onPreviewAsOtherChange?: (preview: boolean) => void;
 }) {
   const { t, tError, language } = useI18n();
   const interestName = useInterestName();
   const queryClient = useQueryClient();
-  const [previewAsOther, setPreviewAsOther] = useState(false);
+  const [internalPreview, setInternalPreview] = useState(false);
+  const previewAsOther = controlledPreview ?? internalPreview;
+  const setPreviewAsOther = (next: boolean | ((value: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(previewAsOther) : next;
+    if (controlledPreview === undefined) setInternalPreview(value);
+    onPreviewAsOtherChange?.(value);
+  };
   const [qrOpen, setQrOpen] = useState(false);
   const [guestbookBody, setGuestbookBody] = useState("");
   const [highlightOpen, setHighlightOpen] = useState<{ title: string; stories: SocialStory[] } | null>(null);
 
-  const meta = useQuery(trpc.social.profileMeta.queryOptions({ userId: profile.id }));
-  const highlights = useQuery(trpc.social.listHighlights.queryOptions({ userId: profile.id }));
+  // In preview the server returns the stranger representation of the
+  // meta too (no hidden guestbook entries, no domain token).
+  const meta = useQuery(
+    trpc.social.profileMeta.queryOptions({ userId: profile.id, previewAsOther: previewAsOther || undefined }),
+  );
+  const highlights = useQuery(
+    trpc.social.listHighlights.queryOptions({ userId: profile.id, previewAsOther: previewAsOther || undefined }),
+  );
   const data = meta.data;
-  const ownerView = profile.isSelf && !previewAsOther;
+  const ownerView = isOwner && !previewAsOther;
 
   const invalidate = async () => {
     await queryClient.invalidateQueries();
@@ -84,7 +103,19 @@ export function Profile3Sections({
     return (
       <div className="rounded-[16px] border border-border bg-card p-4 shadow-[0_2px_6px_rgba(16,24,40,0.035)] sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
-          {!profile.isSelf && <FriendButton userId={profile.id} name={profile.name} />}
+          {!isOwner && <FriendButton userId={profile.id} name={profile.name} />}
+          {isOwner && (
+            <Button
+              type="button"
+              size="sm"
+              variant={previewAsOther ? "default" : "outline"}
+              className="min-h-11 rounded-full font-medium"
+              aria-pressed={previewAsOther}
+              onClick={() => setPreviewAsOther((v) => !v)}
+            >
+              <Eye className="size-4" aria-hidden="true" /> {t("social.previewAsOther")}
+            </Button>
+          )}
           {meta.isError && (
             <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           )}
@@ -101,15 +132,17 @@ export function Profile3Sections({
       )}
 
       <div className="rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)] flex flex-wrap items-center gap-2 p-4 sm:p-5">
-        {!profile.isSelf && <FriendButton userId={profile.id} name={profile.name} />}
-        {profile.isSelf && (
+        {!isOwner && <FriendButton userId={profile.id} name={profile.name} />}
+        {isOwner && (
           <>
-            <Link
-              to="/friends"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <Users className="size-4" aria-hidden="true" /> {t("social.friendsTitle")}
-            </Link>
+            {ownerView && (
+              <Link
+                to="/friends"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Users className="size-4" aria-hidden="true" /> {t("social.friendsTitle")}
+              </Link>
+            )}
             <Button
               type="button"
               size="sm"
@@ -278,7 +311,7 @@ export function Profile3Sections({
               ))}
             </ul>
           )}
-          {!profile.isSelf && (
+          {!isOwner && (
             <form
               className="mt-3"
               onSubmit={(event) => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { PREFERENCES_EVENT } from "@/lib/preferences";
+import { getAccountScope, PREFERENCES_EVENT } from "@/lib/preferences";
 
 /**
  * Quiet Mode client state (Etap 4, docs/unique.md).
@@ -62,21 +62,71 @@ export function parseQuietPrefs(raw: string | null): QuietPrefs {
   }
 }
 
-export function getQuietPrefs(): QuietPrefs {
+/**
+ * The mirror is account-bound: it is stored with its owner's id and
+ * only read back for that same account, so switching accounts never
+ * applies the previous account's Quiet settings (counters included).
+ * Legacy unowned mirrors are ignored; the shell re-syncs from the
+ * server on mount.
+ */
+export function parseQuietMirror(
+  raw: string | null,
+  ownerId: string | null,
+): QuietPrefs {
+  if (!raw || !ownerId) return { ...DEFAULT_QUIET_PREFS };
   try {
-    return parseQuietPrefs(window.localStorage.getItem(PREFS_KEY));
+    const parsed = JSON.parse(raw) as { ownerId?: unknown; prefs?: unknown };
+    if (parsed.ownerId !== ownerId || !parsed.prefs) return { ...DEFAULT_QUIET_PREFS };
+    return parseQuietPrefs(JSON.stringify(parsed.prefs));
   } catch {
     return { ...DEFAULT_QUIET_PREFS };
   }
 }
 
-export function setQuietPrefs(prefs: QuietPrefs) {
+export function getQuietPrefs(ownerId: string | null = getAccountScope()): QuietPrefs {
   try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    return parseQuietMirror(window.localStorage.getItem(PREFS_KEY), ownerId);
+  } catch {
+    return { ...DEFAULT_QUIET_PREFS };
+  }
+}
+
+export function setQuietPrefs(
+  prefs: QuietPrefs,
+  ownerId: string | null = getAccountScope(),
+) {
+  try {
+    if (!ownerId) return;
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify({ ownerId, prefs }));
     window.dispatchEvent(new CustomEvent(PREFERENCES_EVENT, { detail: { key: PREFS_KEY } }));
   } catch {
     // Storage unavailable; server copy still holds the preference.
   }
+}
+
+/** Quiet fields as returned by unique.prefs (server copy). */
+export function quietPrefsFromServer(data: QuietPrefs): QuietPrefs {
+  return {
+    quietEnabled: data.quietEnabled,
+    quietHideStats: data.quietHideStats,
+    quietNoRecommendations: data.quietNoRecommendations,
+    quietChronological: data.quietChronological,
+    quietNoInfiniteScroll: data.quietNoInfiniteScroll,
+    quietStartMin: data.quietStartMin,
+    quietEndMin: data.quietEndMin,
+    quietDailyLimitMin: data.quietDailyLimitMin,
+  };
+}
+
+/**
+ * Sub-options (hide counters, no recommendations, ...) only take
+ * effect while Quiet is active: master on, or a schedule that will
+ * turn it on. With neither, they are disabled in settings instead
+ * of showing "On" while counters stay visible.
+ */
+export function quietSubOptionsDisabled(prefs: QuietPrefs): boolean {
+  const scheduleSet = prefs.quietStartMin !== null && prefs.quietEndMin !== null;
+  return !prefs.quietEnabled && !scheduleSet;
 }
 
 /** Mirror of the API-side window check (overnight wrap included). */

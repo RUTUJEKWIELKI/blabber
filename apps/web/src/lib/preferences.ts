@@ -188,9 +188,42 @@ export function getAccent(): AccentPreference {
   return parseAccent(read(KEYS.accent));
 }
 
+/** Preset accent hexes (light-theme primary; CSS owns dark variants). */
+export const ACCENT_PRESET_HEX: Record<AccentPreference, string> = {
+  blue: "#149bf3",
+  clay: "#b34700",
+  ink: "#101828",
+};
+
+/** Preset matching a synced personalization hex, if any. */
+export function accentPresetForHex(hex: string | undefined | null): AccentPreference | null {
+  if (!hex) return null;
+  const normalized = hex.trim().toLowerCase();
+  for (const [preset, value] of Object.entries(ACCENT_PRESET_HEX)) {
+    if (value === normalized) return preset as AccentPreference;
+  }
+  return null;
+}
+
 export function setAccent(accent: AccentPreference) {
   write(KEYS.accent, accent);
-  document.documentElement.dataset.accent = accent;
+  const root = document.documentElement;
+  root.dataset.accent = accent;
+  // A preset choice must win over a previously applied custom
+  // personalization accent (inline custom properties beat the
+  // data-accent stylesheet rules), otherwise Settings shows the
+  // preset while buttons keep the custom colour.
+  for (const property of [
+    "--primary",
+    "--primary-hover",
+    "--primary-foreground",
+    "--ring",
+    "--sidebar-primary",
+    "--sidebar-primary-foreground",
+    "--sidebar-ring",
+  ]) {
+    root.style.removeProperty(property);
+  }
 }
 
 // --- Language ---
@@ -309,7 +342,8 @@ export const THEME_REDESIGN_VERSION = "2026-12-light-blue-v1";
 const THEME_REDESIGN_KEY = "incommon:theme-redesign-version";
 const PERSONALIZATION_SUPPRESSION_KEY = "incommon:theme-redesign-personalization";
 
-type StorageLike = Pick<Storage, "getItem" | "setItem">;
+type StorageLike = Pick<Storage, "getItem" | "setItem"> &
+  Partial<Pick<Storage, "removeItem" | "key" | "length">>;
 
 function defaultStorage(): StorageLike | null {
   try {
@@ -388,4 +422,91 @@ export function applyStoredPreferences() {
   root.dataset.reduceMotion = String(getReduceMotion());
   root.dataset.accent = getAccent();
   root.lang = getLanguage();
+}
+
+// --- Account scope: server-synced preferences must not leak across accounts ---
+
+const ACCOUNT_SCOPE_KEY = "incommon:account-scope";
+/** localStorage mirrors of account-bound state, cleared on account change. */
+const ACCOUNT_BOUND_KEYS = [
+  "incommon:quiet-prefs",
+  "incommon:quiet-usage",
+  KEYS.readPosts,
+  KEYS.feedTab,
+] as const;
+
+export function getAccountScope(storage: StorageLike | null = defaultStorage()): string | null {
+  try {
+    return storage?.getItem(ACCOUNT_SCOPE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Record which account the local mirrors belong to. Device-level
+ * preferences (language, theme, accent preset, density, ...) are
+ * deliberately kept; account-bound mirrors (quiet prefs/usage, read
+ * posts, feed tab, scroll positions) are cleared when the signed-in
+ * account changes so one account's settings never apply to another.
+ * Returns "changed" only when a different account was recorded before.
+ */
+export function syncAccountScope(
+  userId: string,
+  storage: StorageLike | null = defaultStorage(),
+): "first" | "unchanged" | "changed" {
+  if (!storage || !userId) return "unchanged";
+  try {
+    const previous = storage.getItem(ACCOUNT_SCOPE_KEY);
+    if (previous === userId) return "unchanged";
+    storage.setItem(ACCOUNT_SCOPE_KEY, userId);
+    if (!previous) return "first";
+    for (const key of ACCOUNT_BOUND_KEYS) storage.removeItem?.(key);
+    if (storage.key && typeof storage.length === "number") {
+      const scrollKeys: string[] = [];
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (key?.startsWith(KEYS.scrollPrefix)) scrollKeys.push(key);
+      }
+      for (const key of scrollKeys) storage.removeItem?.(key);
+    }
+    try {
+      window.dispatchEvent(
+        new CustomEvent(PREFERENCES_EVENT, { detail: { key: ACCOUNT_SCOPE_KEY } }),
+      );
+    } catch {
+      // Non-browser environment; nothing to notify.
+    }
+    return "changed";
+  } catch {
+    return "unchanged";
+  }
+}
+
+/** True while pre-redesign synced theme values are held back (see above). */
+export function isPersonalizationThemeSuppressed(
+  fingerprint: string,
+  storage: StorageLike | null = defaultStorage(),
+): boolean {
+  try {
+    const suppressed = storage?.getItem(PERSONALIZATION_SUPPRESSION_KEY);
+    return suppressed === "pending" || suppressed === fingerprint;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The user explicitly saved in Personalize: whatever is shown there
+ * is now the chosen value, so the redesign suppression ends and the
+ * saved accent/auto-theme apply as displayed.
+ */
+export function markPersonalizationThemeApplied(
+  storage: StorageLike | null = defaultStorage(),
+) {
+  try {
+    storage?.setItem(PERSONALIZATION_SUPPRESSION_KEY, "");
+  } catch {
+    // Storage unavailable; suppression simply stays for this device.
+  }
 }

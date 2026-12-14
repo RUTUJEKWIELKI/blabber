@@ -10,9 +10,10 @@ import { PeopleSkeleton } from "@/components/skeletons";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
+import { profileTabIds, type ProfileTabId } from "@/lib/profile-form";
 import { trpc } from "@/utils/trpc";
 
-type ProfileTab = "posts" | "replies" | "likes" | "bookmarks" | "reposts";
+type ProfileTab = ProfileTabId;
 type PeopleList = "followers" | "following";
 
 export function ProfileTabs({
@@ -20,16 +21,26 @@ export function ProfileTabs({
   profileName,
   currentUserId,
   isSelf,
+  followersVisible = true,
+  previewAsOther = false,
 }: {
   profileId: string;
   profileName: string;
   currentUserId: string;
   isSelf: boolean;
+  /** False when the owner's followers visibility hides the list. */
+  followersVisible?: boolean;
+  previewAsOther?: boolean;
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<ProfileTab>("posts");
   const [peopleList, setPeopleList] = useState<PeopleList | null>(null);
   const [peopleOffset, setPeopleOffset] = useState(0);
+  // Toggling into preview while bookmarks/followers are open must not
+  // leave a private panel (or a blank one) behind.
+  const effectiveTab: ProfileTab = tab === "bookmarks" && !isSelf ? "posts" : tab;
+  const effectivePeopleList: PeopleList | null =
+    peopleList === "followers" && !followersVisible ? null : peopleList;
 
   const pinnedQuery = useQuery(
     trpc.post.list.queryOptions({ limit: 1, authorId: profileId, pinnedOnly: true }),
@@ -37,26 +48,30 @@ export function ProfileTabs({
   const pinnedPost = pinnedQuery.data?.items[0];
 
   const followersQuery = useQuery({
-    ...trpc.user.followers.queryOptions({ userId: profileId, limit: 20, offset: peopleOffset }),
-    enabled: peopleList === "followers",
+    ...trpc.user.followers.queryOptions({ userId: profileId, limit: 20, offset: peopleOffset, previewAsOther: previewAsOther || undefined }),
+    enabled: effectivePeopleList === "followers",
   });
   const followingQuery = useQuery({
     ...trpc.user.following.queryOptions({ userId: profileId, limit: 20, offset: peopleOffset }),
-    enabled: peopleList === "following",
+    enabled: effectivePeopleList === "following",
   });
-  const peopleQuery = peopleList === "followers" ? followersQuery : followingQuery;
+  const peopleQuery = effectivePeopleList === "followers" ? followersQuery : followingQuery;
 
-  const tabs: Array<{ id: ProfileTab; label: string }> = [
-    { id: "posts", label: t("profile.tabsPosts") },
-    { id: "replies", label: t("profile.tabsReplies") },
-    { id: "likes", label: t("profile.tabsLikes") },
-    { id: "reposts", label: t("profile.tabsReposts") },
-    ...(isSelf ? [{ id: "bookmarks" as const, label: t("profile.tabsBookmarks") }] : []),
-  ];
+  const tabLabels: Record<ProfileTab, string> = {
+    posts: t("profile.tabsPosts"),
+    replies: t("profile.tabsReplies"),
+    likes: t("profile.tabsLikes"),
+    reposts: t("profile.tabsReposts"),
+    bookmarks: t("profile.tabsBookmarks"),
+  };
+  const tabs = profileTabIds(isSelf).map((id) => ({ id, label: tabLabels[id] }));
+  const peopleLists = (["followers", "following"] as const).filter(
+    (list) => list !== "followers" || followersVisible,
+  );
 
   return (
     <div className="mt-3">
-      {pinnedPost && tab === "posts" && (
+      {pinnedPost && effectiveTab === "posts" && (
         <div className="mb-3">
           <PostCard post={pinnedPost} currentUserId={currentUserId} />
         </div>
@@ -69,11 +84,11 @@ export function ProfileTabs({
             type="button"
             role="tab"
             id={`profile-tab-${id}`}
-            aria-selected={tab === id}
+            aria-selected={effectiveTab === id}
             aria-controls="profile-panel"
             onClick={() => setTab(id)}
             className={`relative min-h-11 shrink-0 cursor-pointer px-3.5 text-[15px] whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-              tab === id
+              effectiveTab === id
                 ? "font-semibold text-foreground after:bg-primary"
                 : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
             }`}
@@ -82,17 +97,17 @@ export function ProfileTabs({
           </button>
         ))}
         <div className="ml-auto flex shrink-0 gap-1 py-1 pl-2">
-          {(["followers", "following"] as const).map((list) => (
+          {peopleLists.map((list) => (
             <button
               key={list}
               type="button"
-              aria-expanded={peopleList === list}
+              aria-expanded={effectivePeopleList === list}
               onClick={() => {
                 setPeopleOffset(0);
-                setPeopleList(peopleList === list ? null : list);
+                setPeopleList(effectivePeopleList === list ? null : list);
               }}
               className={`min-h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm font-medium whitespace-nowrap capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                peopleList === list
+                effectivePeopleList === list
                   ? "border-primary/40 bg-accent text-primary"
                   : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
@@ -103,10 +118,10 @@ export function ProfileTabs({
         </div>
       </div>
 
-      {peopleList && (
-        <section aria-label={peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
+      {effectivePeopleList && (
+        <section aria-label={effectivePeopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")} className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-[0_2px_6px_rgba(16,24,40,0.035)]">
           <h3 className="px-4 pt-4 pb-1 text-[15px] font-semibold capitalize sm:px-5">
-            {peopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
+            {effectivePeopleList === "followers" ? t("profile.followersTitle") : t("profile.followingTitle")}
           </h3>
           {peopleQuery.isPending ? (
             <div className="px-4 py-4">
@@ -118,7 +133,7 @@ export function ProfileTabs({
             </p>
           ) : peopleQuery.data.items.length === 0 ? (
             <p className="px-4 py-6 text-sm text-muted-foreground">
-              {peopleList === "followers"
+              {effectivePeopleList === "followers"
                 ? t("profile.noFollowers")
                 : t("profile.notFollowingAnyone", { name: isSelf ? t("profile.youAre") : t("profile.is", { name: profileName }) })}
             </p>
@@ -176,10 +191,10 @@ export function ProfileTabs({
       <div
         id="profile-panel"
         role="tabpanel"
-        aria-labelledby={`profile-tab-${tab}`}
+        aria-labelledby={`profile-tab-${effectiveTab}`}
         className="mt-3"
       >
-        {tab === "posts" && (
+        {effectiveTab === "posts" && (
           <PostFeed
             key="posts"
             currentUserId={currentUserId}
@@ -199,7 +214,7 @@ export function ProfileTabs({
             }
           />
         )}
-        {tab === "replies" && (
+        {effectiveTab === "replies" && (
           <PostFeed
             key="replies"
             currentUserId={currentUserId}
@@ -208,7 +223,7 @@ export function ProfileTabs({
             emptyDescription={isSelf ? t("profile.repliesHint") : t("profile.hasNotReplied", { name: profileName })}
           />
         )}
-        {tab === "likes" && (
+        {effectiveTab === "likes" && (
           <PostFeed
             key="likes"
             currentUserId={currentUserId}
@@ -217,10 +232,10 @@ export function ProfileTabs({
             emptyDescription={isSelf ? t("profile.likedHint") : t("profile.hasNotLiked", { name: profileName })}
           />
         )}
-        {tab === "reposts" && (
+        {effectiveTab === "reposts" && (
           <PostFeed key="reposts" currentUserId={currentUserId} repostedById={profileId} emptyTitle={t("profile.noRepostsYet")} emptyDescription={isSelf ? t("profile.repostsHint") : t("profile.hasNotReposted", { name: profileName })} />
         )}
-        {tab === "bookmarks" && isSelf && (
+        {effectiveTab === "bookmarks" && isSelf && (
           <PostFeed
             key="bookmarks"
             currentUserId={currentUserId}

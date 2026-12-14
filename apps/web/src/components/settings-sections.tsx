@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, KeyRound, MonitorSmartphone, Shield } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { InterestPicker } from "@/components/extras/interest-picker";
@@ -12,8 +12,9 @@ import { UserAvatar } from "@/components/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import { uploadErrorKey, uploadImage, type UploadPurpose } from "@/lib/upload";
 import {
-  getAccent, getContrast, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
+  accentPresetForHex, getAccent, getContrast, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
   setAccent, setContrast, setLanguage, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
+  type AccentPreference,
 } from "@/lib/preferences";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -52,14 +53,57 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 }
 
 export function AppearanceSection() {
-  const { t } = useI18n();
+  const { t, tError } = useI18n();
   const [, force] = useState(0);
   const refresh = () => force((n) => n + 1);
+  // One accent source of truth: a custom accent saved in Personalize
+  // (synced theme.primary) overrides the preset below, so the choice
+  // shown here must reflect it ("Custom") instead of claiming Blue
+  // while buttons are turquoise. Picking a preset clears the synced
+  // custom colour on the server too, so it cannot come back on
+  // refresh.
+  const personalizationQuery = useQuery({
+    ...trpc.beta5.personalization.queryOptions(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const queryClient = useQueryClient();
+  const clearCustomAccent = useMutation(
+    trpc.beta5.personalizationSave.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) => toast.error(tError(error as never)),
+    }),
+  );
+  const syncedPrimary = personalizationQuery.data?.theme.primary;
+  const syncedPreset = accentPresetForHex(syncedPrimary);
+  const accentValue: AccentPreference | "custom" = syncedPrimary
+    ? (syncedPreset ?? "custom")
+    : getAccent();
+  const chooseAccent = (value: AccentPreference | "custom") => {
+    if (value === "custom") return; // indicator only; edit it in Personalize
+    setAccent(value);
+    refresh();
+    const remote = personalizationQuery.data;
+    if (remote?.theme.primary) {
+      clearCustomAccent.mutate({
+        theme: { ...remote.theme, primary: undefined },
+        autoTheme: remote.autoTheme,
+        lightStartMin: remote.lightStartMin,
+        darkStartMin: remote.darkStartMin,
+        sidebar: { order: remote.sidebar.order ?? [], hidden: remote.sidebar.hidden ?? [] },
+        defaultPage: remote.defaultPage as never,
+        hiddenModules: remote.hiddenModules as never,
+        shortcuts: remote.shortcuts,
+      });
+    }
+  };
   return (
     <Section title={t("settings.a11yTitle")} description={t("settings.a11yBody")}>
       <Choice label={t("settings.contrast")} value={getContrast()} options={[{ value: "normal", label: t("settings.contrastNormal") }, { value: "high", label: t("settings.contrastHigh") }]} onChange={(v) => { setContrast(v); refresh(); }} />
       <Choice label={t("settings.textSize")} value={getTextSize()} options={[{ value: "s", label: t("settings.textSizeS") }, { value: "m", label: t("settings.textSizeM") }, { value: "l", label: t("settings.textSizeL") }]} onChange={(v) => { setTextSize(v); refresh(); }} />
-      <Choice label={t("settings.accent")} value={getAccent()} options={[{ value: "blue", label: t("settings.accentGreen") }, { value: "clay", label: t("settings.accentClay") }, { value: "ink", label: t("settings.accentInk") }]} onChange={(v) => { setAccent(v); refresh(); }} />
+      <Choice label={t("settings.accent")} value={accentValue} options={[{ value: "blue", label: t("settings.accentGreen") }, { value: "clay", label: t("settings.accentClay") }, { value: "ink", label: t("settings.accentInk") }, ...(accentValue === "custom" ? [{ value: "custom" as const, label: t("settings.accentCustom") }] : [])]} onChange={chooseAccent} />
       <Choice label={t("settings.language")} value={getLanguage()} options={SUPPORTED_LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} onChange={(v) => { setLanguage(v); refresh(); }} />
       <Choice label={t("settings.postTime")} value={getTimeFormat()} options={[{ value: "relative", label: t("settings.timeRelative") }, { value: "absolute", label: t("settings.timeAbsolute") }]} onChange={(v) => { setTimeFormat(v); refresh(); }} />
       <Toggle label={t("settings.reduceMotion")} checked={getReduceMotion()} onChange={(v) => { setReduceMotion(v); refresh(); }} />
@@ -84,8 +128,10 @@ export function ProfileExtrasSection({ user }: { user: any }) {
   const [birthdayMonth, setBirthdayMonth] = useState("");
   const [showBirthday, setShowBirthday] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
+  const extrasPrefilledRef = useRef(false);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || extrasPrefilledRef.current) return;
+    extrasPrefilledRef.current = true;
     setBannerStyle(profile.bannerStyle ?? "green");
     setBannerUrl(profile.bannerUrl ?? null);
     setAvatarUrl(profile.image ?? null);
@@ -95,6 +141,8 @@ export function ProfileExtrasSection({ user }: { user: any }) {
     setBirthdayMonth(profile.birthdayMonth ? String(profile.birthdayMonth) : "");
     setShowBirthday(Boolean(profile.showBirthday));
     setIsPrivate(Boolean(profile.isPrivate));
+    // First load only: refetches/invalidations must not overwrite edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
   const save = useMutation(trpc.user.updateProfile.mutationOptions({}));
   async function handleUpload(file: File, purpose: "avatar" | "banner") {
@@ -175,20 +223,20 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           </div>
         </div>
         <label className="block text-sm font-medium">{t("settings.statusText")}
-          <input value={statusText} maxLength={80} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <input value={statusText} maxLength={80} disabled={!profile} onChange={(e) => setStatusText(e.target.value)} placeholder={t("settings.statusPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base placeholder:italic placeholder:opacity-60 disabled:opacity-60" /></label>
         <fieldset><legend className="text-sm font-medium">{t("settings.profileLinks")}</legend>
           <div className="mt-2 space-y-2">
             {links.map((link, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr]">
-                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
-                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
+                <input aria-label={t("settings.linkLabelN", { count: index + 1 })} value={link.label} maxLength={30} disabled={!profile} placeholder={t("settings.label")} onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, label: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
+                <input aria-label={t("settings.linkUrlN", { count: index + 1 })} value={link.url} disabled={!profile} placeholder="https://example.com" onChange={(e) => setLinks(links.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base" />
               </div>
             ))}
             {links.length < 3 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => setLinks([...links, { label: "", url: "" }])}>{t("settings.addLink")}</Button>}
           </div></fieldset>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
-          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayDay")}<input type="number" min={1} max={31} disabled={!profile} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+          <label className="text-sm font-medium">{t("settings.birthdayMonth")}<input type="number" min={1} max={12} disabled={!profile} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
           <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
@@ -217,8 +265,10 @@ export function Profile3Settings({ user }: { user: any }) {
   const [guestbookEnabled, setGuestbookEnabled] = useState(true);
   const [domain, setDomain] = useState("");
   const [domainInfo, setDomainInfo] = useState<{ txtName: string; txtValue: string; metaTag: string } | null>(null);
+  const metaPrefilledRef = useRef(false);
   useEffect(() => {
-    if (!meta.data) return;
+    if (!meta.data || metaPrefilledRef.current) return;
+    metaPrefilledRef.current = true;
     setLayout(meta.data.layout);
     setAboutMe(meta.data.aboutMe ?? "");
     setFavoriteMusic(meta.data.favoriteMusic ?? "");
@@ -228,6 +278,8 @@ export function Profile3Settings({ user }: { user: any }) {
     setInterestsSection(meta.data.interestsSection);
     setGuestbookEnabled(meta.data.guestbookEnabled);
     setDomain(meta.data.pendingDomain ?? "");
+    // First load only: later invalidations must not overwrite edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta.data?.layout, meta.data?.pendingDomain]);
   const invalidate = async () => {
     await queryClient.invalidateQueries();
@@ -292,21 +344,21 @@ export function Profile3Settings({ user }: { user: any }) {
       />
       <label className={labelCls}>
         {t("social.aboutMe")}
-        <textarea value={aboutMe} maxLength={1000} rows={4} onChange={(e) => setAboutMe(e.target.value)} placeholder={t("social.aboutMePlaceholder")} className={`${inputCls} min-h-24 resize-none py-2`} />
+        <textarea value={aboutMe} maxLength={1000} rows={4} disabled={!meta.data} onChange={(e) => setAboutMe(e.target.value)} placeholder={t("social.aboutMePlaceholder")} className={`${inputCls} min-h-24 resize-none py-2`} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelCls}>
           {t("social.favoriteMusic")}
-          <input value={favoriteMusic} maxLength={200} onChange={(e) => setFavoriteMusic(e.target.value)} placeholder={t("social.favoriteMusicPlaceholder")} className={inputCls} />
+          <input value={favoriteMusic} maxLength={200} disabled={!meta.data} onChange={(e) => setFavoriteMusic(e.target.value)} placeholder={t("social.favoriteMusicPlaceholder")} className={inputCls} />
         </label>
         <label className={labelCls}>
           {t("social.pronouns")}
-          <input value={pronouns} maxLength={40} onChange={(e) => setPronouns(e.target.value)} placeholder={t("social.pronounsPlaceholder")} className={inputCls} />
+          <input value={pronouns} maxLength={40} disabled={!meta.data} onChange={(e) => setPronouns(e.target.value)} placeholder={t("social.pronounsPlaceholder")} className={inputCls} />
         </label>
       </div>
       <label className={labelCls}>
         {t("social.featuredMedia")}
-        <textarea value={featuredMedia} rows={3} onChange={(e) => setFeaturedMedia(e.target.value)} placeholder="https://example.com/photo.jpg" className={`${inputCls} min-h-20 resize-none py-2`} />
+        <textarea value={featuredMedia} rows={3} disabled={!meta.data} onChange={(e) => setFeaturedMedia(e.target.value)} placeholder="https://example.com/photo.jpg" className={`${inputCls} min-h-20 resize-none py-2`} />
         <span className="mt-1 block text-xs font-normal text-muted-foreground">{t("social.featuredMediaHint")}</span>
       </label>
       <Choice
@@ -357,7 +409,7 @@ export function Profile3Settings({ user }: { user: any }) {
         <div className="flex flex-wrap items-end gap-2">
           <label className={`${labelCls} min-w-[min(14rem,100%)] flex-1`}>
             {t("social.domainLabel")}
-            <input value={domain} maxLength={253} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={inputCls} />
+            <input value={domain} maxLength={253} disabled={!meta.data} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={inputCls} />
           </label>
           <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
             {t("social.domainStart")}
@@ -401,7 +453,12 @@ export function SafetySection() {
   const queryClient = useQueryClient();
   const state = useQuery(trpc.safety.state.queryOptions());
   const [words, setWords] = useState("");
-  useEffect(() => { if (state.data) setWords(state.data.mutedWords.join(", ")); }, [state.data?.mutedWords.join(",")]);
+  const wordsPrefilledRef = useRef(false);
+  useEffect(() => {
+    if (!state.data || wordsPrefilledRef.current) return;
+    wordsPrefilledRef.current = true;
+    setWords(state.data.mutedWords.join(", "));
+  }, [state.data]);
   const invalidate = async () => { await queryClient.invalidateQueries(); };
   const saveWords = useMutation(trpc.safety.setMutedWords.mutationOptions({ onSuccess: async () => { toast.success(t("settings.mutedWordsSaved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const respond = useMutation(trpc.safety.respondFollowRequest.mutationOptions({ onSuccess: async (r) => { toast.success(r.accepted ? t("settings.followAccepted") : t("settings.followRejected")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
@@ -422,7 +479,7 @@ export function SafetySection() {
           </div>
           <form onSubmit={(e) => { e.preventDefault(); saveWords.mutate({ words: words.split(",").map((w) => w.trim()).filter(Boolean) }); }}>
             <label className="block text-sm font-medium">{t("settings.mutedWords")}
-              <input value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base" /></label>
+              <input value={words} disabled={!state.data} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base placeholder:italic placeholder:opacity-60 disabled:opacity-60" /></label>
             <Button type="submit" size="sm" className="mt-2 min-h-11 rounded-full font-semibold" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
           </form>
           <div className="grid gap-6 sm:grid-cols-2">
@@ -569,12 +626,12 @@ export function DiscoverySection({ user }: { user: { id: string } }) {
         </div>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.localRegionLabel")}
-            <input value={region} maxLength={80} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
+            <input value={region} maxLength={80} disabled={!profileLoaded} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveRegion.isPending || !profileLoaded}>{t("extras.localRegionSave")}</Button>
         </form>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
           <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.musicStatusLabel")}
-            <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
+            <input value={musicStatus} maxLength={120} disabled={!profileLoaded} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending || !profileLoaded}>{t("extras.musicStatusSave")}</Button>
         </form>
         <QuietSettingsSection />

@@ -3,9 +3,10 @@ import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Hash, History, Search, X } from "lucide-react";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
+import { parseSearchInput, searchRequestKey } from "@/lib/search-query";
 
 import { FollowButton } from "@/components/follow-button";
 import { PostFeed } from "@/components/post-feed";
@@ -44,10 +45,20 @@ function SearchPage() {
   const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
   const [resultTab, setResultTab] = useState<"all" | "people" | "posts" | "hashtags">("all");
   const [sort, setSort] = useState<"latest" | "top">("latest");
-  const deferredTerm = useDeferredValue(term.trim());
-  const hasQuery = deferredTerm.length > 0;
-  const hashtag = deferredTerm.startsWith("#") ? deferredTerm.slice(1) : undefined;
-  const peopleTerm = hashtag ? "" : deferredTerm.replace(/^@/, "");
+  // Debounced term drives every query. Each term is its own react-query
+  // key, so a slow response for an older term can never overwrite the
+  // results of a newer one; clearing settles immediately.
+  const [deferredTerm, setDeferredTerm] = useState(() => (q ?? "").trim());
+  useEffect(() => {
+    const trimmed = term.trim();
+    if (!trimmed) { setDeferredTerm(""); return; }
+    const timeout = window.setTimeout(() => setDeferredTerm(trimmed), 250);
+    return () => window.clearTimeout(timeout);
+  }, [term]);
+  const parsed = parseSearchInput(deferredTerm);
+  const hasQuery = parsed.hasQuery;
+  const hashtag = parsed.hashtag;
+  const peopleTerm = parsed.peopleTerm;
 
   useEffect(() => {
     setTerm(q ?? "");
@@ -275,9 +286,9 @@ function SearchPage() {
               </h2>
               <div className="mt-3">
                 <PostFeed
-                  key={`${deferredTerm}-${sort}`}
+                  key={searchRequestKey(deferredTerm, sort)}
                   currentUserId={user.id}
-                  query={hashtag ? undefined : deferredTerm}
+                  query={parsed.postQuery}
                   hashtag={hashtag}
                   sort={sort}
                   emptyTitle={t("search.noPostsMatch")}

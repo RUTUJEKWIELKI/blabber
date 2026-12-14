@@ -362,9 +362,9 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("account.passkeyTitle")}>
-          <p className="text-sm text-muted-foreground">{t("account.passkeyUnavailable")}</p>
-        </Block>
+        {/* Passkeys live in their own section below (PasskeySection);
+            a stale "not available on this server" block used to sit
+            here next to a working Add form. */}
 
         <Block title={t("account.sessionsTitle")} body={t("account.sessionsBody")} icon={<MonitorSmartphone className="size-4 text-primary" aria-hidden="true" />}>
           <ul className="divide-y divide-border">
@@ -466,6 +466,13 @@ export function AccountSecuritySection({ user }: { user: any }) {
         </Block>
 
         <Block title={t("account.privacyTitle")} body={t("account.privacyBody")}>
+          {!data && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("common.loading")}
+            </p>
+          )}
+          {data && (
+            <>
           {fields.map(({ field, labelKey, fallback }) => (
             <ChoiceRow
               key={field}
@@ -520,6 +527,8 @@ export function AccountSecuritySection({ user }: { user: any }) {
             disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ chatShowActivity: value === "on" })}
           />
+            </>
+          )}
         </Block>
 
         <Block title={t("settings.exportTitle")} body={t("account.exportBody")}>

@@ -323,3 +323,8 @@ export function canPostInConversation(
   if (type === "channel") return isModeratorRole(role);
   return role === "owner" || role === "admin" || role === "moderator" || role === "member";
 }
+
+/** localStorage key for a conversation's composer draft (per conversation). */
+export function chatDraftKey(conversationId: string): string {
+  return `incommon:draft:chat:${conversationId}`;
+}

@@ -7,8 +7,13 @@ import { toast } from "sonner";
 import { inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
 import {
   applyPersonalization, DEFAULT_PERSONALIZATION, downloadJson, minuteToTime,
-  parsePersonalizationImport, timeToMinute, type Personalization,
+  parsePersonalizationImport, personalizationThemeFingerprint, timeToMinute,
+  type Personalization,
 } from "@/lib/beta5";
+import {
+  accentPresetForHex, isPersonalizationThemeSuppressed,
+  markPersonalizationThemeApplied, setAccent,
+} from "@/lib/preferences";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import { useTheme } from "@/components/theme-provider";
@@ -37,29 +42,66 @@ export function Personalize() {
   const queryClient = useQueryClient();
   const remote = useQuery(trpc.beta5.personalization.queryOptions());
   const [prefs, setPrefs] = useState<Personalization>(DEFAULT_PERSONALIZATION);
+  const [hydrated, setHydrated] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Hydrate exactly once from the saved values. Re-running on every
+  // refetch used to overwrite unsaved edits (and, after Save, could
+  // resurrect stale values); the form only ever shows saved values
+  // plus the user's own edits on top.
   useEffect(() => {
-    if (!remote.data) return;
+    if (!remote.data || hydrated) return;
     setPrefs({
       theme: remote.data.theme, autoTheme: remote.data.autoTheme,
       lightStartMin: remote.data.lightStartMin, darkStartMin: remote.data.darkStartMin,
       sidebar: remote.data.sidebar, defaultPage: remote.data.defaultPage,
       hiddenModules: remote.data.hiddenModules, shortcuts: remote.data.shortcuts,
     });
-  }, [remote.data]);
+    setHydrated(true);
+  }, [remote.data, hydrated]);
 
   const save = useMutation(trpc.beta5.personalizationSave.mutationOptions({
     onSuccess: (_data, variables) => {
-      toast.success(t("beta5.persSaved"));
-      const choice = applyPersonalization(variables as Personalization);
+      // Explicit Save = re-choosing what is shown: end the redesign
+      // suppression and apply exactly these values, accent included.
+      markPersonalizationThemeApplied();
+      const saved = variables as Personalization;
+      const preset = accentPresetForHex(saved.theme.primary);
+      if (preset) setAccent(preset);
+      const choice = applyPersonalization(saved);
       if (choice) setTheme(choice);
+      toast.success(t("beta5.persSaved"));
       void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(tError(error as never)),
   }));
 
-  if (remote.isPending) return <LoadingLine />;
+  if (remote.isPending || (remote.data && !hydrated)) return <LoadingLine />;
+  if (remote.isError || !remote.data) {
+    // Never render the form with defaults over saved values: a Save
+    // from that state would overwrite the account's personalization.
+    return (
+      <div role="alert" className={panelCls}>
+        <p className="text-sm leading-6 text-muted-foreground">{t("beta5.persLoadFailed")}</p>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3 min-h-11 rounded-full font-semibold"
+          disabled={remote.isFetching}
+          onClick={() => void remote.refetch()}
+        >
+          {t("common.tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+  const themeSuppressed = isPersonalizationThemeSuppressed(
+    personalizationThemeFingerprint({
+      ...prefs,
+      theme: remote.data.theme, autoTheme: remote.data.autoTheme,
+      lightStartMin: remote.data.lightStartMin, darkStartMin: remote.data.darkStartMin,
+    }),
+  );
   const hidden = new Set([...(prefs.sidebar.hidden ?? []), ...prefs.hiddenModules]);
   const order = [...(prefs.sidebar.order ?? []), ...SIDEBAR_MODULES]
     .filter((m, i, arr) => arr.indexOf(m) === i);
@@ -90,6 +132,11 @@ export function Personalize() {
     >
       <section className={panelCls} aria-label={t("beta5.persTheme")}>
         <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.persTheme")}</h2>
+        {themeSuppressed && (
+          <p role="status" className="mt-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm leading-6 text-muted-foreground">
+            {t("beta5.persSuppressedNote")}
+          </p>
+        )}
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={labelCls}>{t("beta5.persPrimary")}
             <span className="mt-1 flex items-center gap-2">
@@ -132,13 +179,13 @@ export function Personalize() {
             {t("beta5.persAutoTheme")}
           </label>
           <label className={labelCls}>{t("beta5.persLightFrom")}
-            <input type="time" value={minuteToTime(prefs.lightStartMin)} className={inputCls}
+            <input type="time" value={minuteToTime(prefs.lightStartMin)} className={inputCls} disabled={!prefs.autoTheme}
               onChange={(e) => setPrefs((p) => ({
                 ...p, lightStartMin: timeToMinute(e.target.value) ?? p.lightStartMin,
               }))} />
           </label>
           <label className={labelCls}>{t("beta5.persDarkFrom")}
-            <input type="time" value={minuteToTime(prefs.darkStartMin)} className={inputCls}
+            <input type="time" value={minuteToTime(prefs.darkStartMin)} className={inputCls} disabled={!prefs.autoTheme}
               onChange={(e) => setPrefs((p) => ({
                 ...p, darkStartMin: timeToMinute(e.target.value) ?? p.darkStartMin,
               }))} />
@@ -228,7 +275,8 @@ export function Personalize() {
               const parsed = parsePersonalizationImport(text);
               if (!parsed) { toast.error(t("beta5.persImportError")); return; }
               setPrefs(parsed);
-              toast.success(t("beta5.saved"));
+              // Import only fills the form; it is not saved/applied yet.
+              toast.info(t("beta5.persImportReady"));
             });
             e.target.value = "";
           }}

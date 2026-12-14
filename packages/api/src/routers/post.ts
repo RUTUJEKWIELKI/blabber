@@ -3,8 +3,9 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { notify, notifyMentions } from "../lib/notifications";
-import { normalizeHashtag, parseHashtags } from "../lib/text";
-import { containsMutedWord, parseSearchOperators, pollPercent, viewerExclusions } from "../lib/features";
+import { parseHashtags } from "../lib/text";
+import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
+import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
 import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
 import {
   VISIBLE_POST_WHERE,
@@ -165,6 +166,14 @@ export const postRouter = router({
         where.OR = [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { authorId: currentUserId }];
       }
 
+      // Search (free text or hashtag) matches in JS over a bounded
+      // candidate window: Postgres `contains` cannot fold Polish
+      // diacritics, match tokens out of order, or search author/link
+      // fields, which is why visible posts returned "no results" (A03).
+      const parsedSearch = input.query ? parseSearchQuery(input.query) : null;
+      const searchHashtag = input.hashtag?.trim() ? input.hashtag.trim() : null;
+      const isSearch = Boolean(parsedSearch?.hasTerms || searchHashtag);
+
       if (input.repliesByAuthorId) {
         where.parentId = { not: null };
         where.authorId = input.repliesByAuthorId;
@@ -174,9 +183,11 @@ export const postRouter = router({
         where.reposts = { some: { userId: input.repostedById } };
       } else if (input.bookmarkedOnly) {
         where.bookmarks = { some: { userId: currentUserId, ...(input.collectionId ? { collectionId: input.collectionId } : {}) } };
-      } else {
+      } else if (!isSearch) {
         where.parentId = null;
       }
+      // Searching includes replies: trending-hashtag counts include them,
+      // so a tag page that hid replies contradicted its own count.
 
       if (input.pinnedOnly) {
         where.pinnedAt = { not: null };
@@ -198,36 +209,73 @@ export const postRouter = router({
         }
       }
 
-      let operatorTag = "";
-      if (input.query) {
-        const parsed = parseSearchOperators(input.query);
-        if (parsed.text) where.content = { contains: parsed.text, mode: "insensitive" };
-        if (parsed.fromUsername) where.author = { username: parsed.fromUsername };
-        operatorTag = parsed.hashtag ?? "";
-      }
-      const hashtag = input.hashtag ? normalizeHashtag(input.hashtag) : operatorTag;
-      if (hashtag) {
-        const tagFilter = { content: { contains: `#${hashtag}`, mode: "insensitive" } };
-        where.AND = [...((where.AND as unknown[]) ?? []), tagFilter];
-      }
       if (input.mediaFilter === "image") where.imageUrl = { not: null };
       if (input.mediaFilter === "poll") where.pollOptions = { some: {} };
-      if (input.mediaFilter === "hashtag") where.content = { contains: "#", mode: "insensitive" };
-      // Safety + privacy filters (own posts always visible to self)
+      // mediaFilter "hashtag" is applied during JS matching below; as a
+      // `where.content` assignment it used to clobber the search filter.
+      // Safety + privacy filters (own posts always visible to self).
+      // In search they apply even with an explicit authorId: a blocked or
+      // private author must not leak through a crafted query.
       const notAuthor = exclusions.authorIds.filter((id: string) => id !== (input.authorId ?? ""));
+      if (isSearch && input.authorId && exclusions.authorIds.includes(input.authorId)) {
+        return { items: [], nextCursor: null };
+      }
       if (notAuthor.length && !input.authorId) where.authorId = where.authorId ?? { notIn: notAuthor };
       if (exclusions.hiddenPostIds.length) where.id = { notIn: exclusions.hiddenPostIds };
-      if (!input.authorId && !input.bookmarkedOnly) {
+      if ((!input.authorId || isSearch) && !input.bookmarkedOnly && input.authorId !== currentUserId) {
         where.AND = [...((where.AND as unknown[]) ?? []), { OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] }];
+      }
+
+      const orderBy =
+        input.sort === "top"
+          ? [{ likes: { _count: "desc" } }, { replies: { _count: "desc" } }, { createdAt: "desc" }, { id: "desc" }]
+          : [{ createdAt: "desc" }, { id: "desc" }];
+
+      if (isSearch) {
+        // Scan newest-first in batches until a page of matches is filled
+        // or the scan budget runs out; the cursor always advances past
+        // scanned rows, so "load more" continues the scan instead of
+        // repeating it. Privacy/safety filters are already in `where`.
+        const parsed = parsedSearch ?? parseSearchQuery("");
+        const matched: PostRecord[] = [];
+        let cursor = input.cursor ?? undefined;
+        let scanned = 0;
+        let exhausted = false;
+        let lastScannedId: string | null = null;
+        while (matched.length <= input.limit && scanned < 1000) {
+          const batch = await ctx.db.post.findMany({
+            where,
+            include: postInclude(currentUserId),
+            orderBy,
+            take: 100,
+            ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          });
+          if (!batch.length) { exhausted = true; break; }
+          scanned += batch.length;
+          lastScannedId = batch.at(-1).id;
+          cursor = lastScannedId ?? undefined;
+          if (batch.length < 100) exhausted = true;
+          const hits = batch.filter((post: any) =>
+            postMatchesSearch(post, parsed, searchHashtag) &&
+            (input.mediaFilter !== "hashtag" || post.content.includes("#")) &&
+            (post.authorId === currentUserId || !containsMutedWord(post.content, exclusions.mutedWords)),
+          );
+          matched.push(...(await filterPostsByVisibility(ctx.db, hits, currentUserId)));
+          if (exhausted) break;
+        }
+        const page = matched.slice(0, input.limit);
+        return {
+          items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
+          nextCursor: matched.length > input.limit
+            ? (page.at(-1)?.id ?? null)
+            : exhausted ? null : lastScannedId,
+        };
       }
 
       const posts = await ctx.db.post.findMany({
         where,
         include: postInclude(currentUserId),
-        orderBy:
-          input.sort === "top"
-            ? [{ likes: { _count: "desc" } }, { replies: { _count: "desc" } }, { createdAt: "desc" }, { id: "desc" }]
-            : [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy,
         take: input.limit + 1,
         ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
       });
@@ -676,15 +724,31 @@ export const postRouter = router({
   }),
 
   autocomplete: protectedProcedure.input(z.object({ query: z.string().trim().max(50) })).query(async ({ ctx, input }) => {
-    const q = input.query.replace(/^[@#]/, "").toLowerCase();
+    const q = foldSearchText(input.query.replace(/^[@#]/, ""));
     if (!q) return { users: [], hashtags: [] };
-    const users = await ctx.db.user.findMany({
-      where: { OR: [{ username: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] },
-      select: { id: true, name: true, username: true, image: true }, take: 6,
+    const currentUserId = ctx.session.user.id;
+    const exclusions = await viewerExclusions(ctx.db, currentUserId);
+    const parsed = parseSearchQuery(input.query.replace(/^[@#]/, ""));
+    const candidates = await ctx.db.user.findMany({
+      where: exclusions.authorIds.length ? { id: { notIn: exclusions.authorIds } } : {},
+      select: { id: true, name: true, username: true, image: true }, take: 300,
+      orderBy: { createdAt: "desc" },
     });
-    const recent = await ctx.db.post.findMany({ where: { ...VISIBLE_POST_WHERE, content: { contains: `#${q}`, mode: "insensitive" } }, select: { content: true }, take: 100, orderBy: { createdAt: "desc" } });
+    const users = candidates.filter((user: any) => personMatchesSearch(user, parsed)).slice(0, 6);
+    // Hashtag suggestions only from posts the viewer may actually see:
+    // not hidden/trashed, not private-and-unfollowed, not blocked/muted.
+    const recent = await ctx.db.post.findMany({
+      where: {
+        ...VISIBLE_POST_WHERE,
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: currentUserId }],
+        AND: [{ OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] }],
+        ...(exclusions.authorIds.length ? { authorId: { notIn: exclusions.authorIds } } : {}),
+        ...(exclusions.hiddenPostIds.length ? { id: { notIn: exclusions.hiddenPostIds } } : {}),
+      },
+      select: { content: true }, take: 300, orderBy: { createdAt: "desc" },
+    });
     const tags = new Set<string>();
-    for (const row of recent) for (const tag of parseHashtags(row.content)) if (tag.startsWith(q)) tags.add(tag);
+    for (const row of recent) for (const tag of parseHashtags(row.content)) if (foldSearchText(tag).startsWith(q)) tags.add(tag);
     return { users, hashtags: [...tags].slice(0, 6) };
   }),
 });

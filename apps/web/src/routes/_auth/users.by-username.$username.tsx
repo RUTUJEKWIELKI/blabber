@@ -3,6 +3,7 @@ import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 
 import { ProfileHeader } from "@/components/profile-header";
 import { ProfileTabs } from "@/components/profile-tabs";
@@ -21,7 +22,10 @@ function UserByUsernamePage() {
   const { username } = Route.useParams();
   const { session } = Route.useRouteContext();
   const viewer = session.data!.user;
-  const profileQuery = useQuery(trpc.user.profile.queryOptions({ username }));
+  const [previewAsOther, setPreviewAsOther] = useState(false);
+  const profileQuery = useQuery(
+    trpc.user.profile.queryOptions({ username, previewAsOther: previewAsOther || undefined }),
+  );
 
   return (
     <SocialAppShell activePage="profile">
@@ -52,7 +56,13 @@ function UserByUsernamePage() {
               </Button>
             </div>
           ) : (
-            <ProfileHeader key={profileQuery.data.id} profile={profileQuery.data} showProfileLink={false} />
+            <ProfileHeader
+              key={`${profileQuery.data.id}-${previewAsOther ? "preview" : "owner"}`}
+              profile={profileQuery.data}
+              showProfileLink={false}
+              previewAsOther={previewAsOther}
+              onPreviewAsOtherChange={profileQuery.data.id === viewer.id ? setPreviewAsOther : undefined}
+            />
           )}
         </div>
 
@@ -62,7 +72,9 @@ function UserByUsernamePage() {
             profileId={profileQuery.data.id}
             profileName={profileQuery.data.name}
             currentUserId={viewer.id}
-            isSelf={profileQuery.data.isSelf}
+            isSelf={profileQuery.data.isSelf && !previewAsOther}
+            followersVisible={profileQuery.data.followerCount !== null}
+            previewAsOther={previewAsOther}
           />
         )}
       </section>

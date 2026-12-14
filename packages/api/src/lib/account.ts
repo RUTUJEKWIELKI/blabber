@@ -142,6 +142,15 @@ export function fieldVisibleTo(
  * Apply field visibility to a profile DTO in place-ish (returns a copy).
  * Hidden fields become null; a hidden follower count becomes null too —
  * callers must not render null as 0.
+ *
+ * This is the server-side gate for every non-owner representation of a
+ * profile (another signed-in user, or the owner's "view as someone
+ * else" preview, which must pass `isSelf: false`). Besides the
+ * configurable fields it always strips account-private data that has no
+ * visibility setting at all — full date of birth, gender, phone number
+ * and the raw birthday day/month — so a DTO that accidentally carries
+ * them can never leak them to someone else. The owner (`isSelf: true`)
+ * keeps the full DTO.
  */
 export function applyProfilePrivacy<T extends Record<string, unknown>>(
   dto: T,
@@ -150,14 +159,29 @@ export function applyProfilePrivacy<T extends Record<string, unknown>>(
 ): T {
   if (viewer.isSelf) return dto;
   const out: Record<string, unknown> = { ...dto };
+  // Always private, regardless of field-visibility settings.
+  out.dateOfBirth = null;
+  out.gender = null;
+  out.phoneNumber = null;
+  out.birthdayDay = null;
+  out.birthdayMonth = null;
   if (!fieldVisibleTo(map, "email", viewer)) out.email = null;
-  if (!fieldVisibleTo(map, "birthday", viewer)) out.birthday = null;
+  if (!fieldVisibleTo(map, "birthday", viewer)) {
+    out.birthday = null;
+    out.showBirthday = false;
+  }
   if (!fieldVisibleTo(map, "location", viewer)) {
     out.city = null;
     out.country = null;
+    // The coarse local region is location data too.
+    out.region = null;
   }
   if (!fieldVisibleTo(map, "website", viewer)) out.website = null;
-  if (!fieldVisibleTo(map, "followers", viewer)) out.followerCount = null;
+  if (!fieldVisibleTo(map, "followers", viewer)) {
+    out.followerCount = null;
+    // Mutual-follower identities would reveal the hidden follower set.
+    out.mutualFollowers = [];
+  }
   return out as T;
 }
 

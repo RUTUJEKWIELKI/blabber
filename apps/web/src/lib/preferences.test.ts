@@ -6,6 +6,7 @@ beforeAll(async () => {
   await loadAllDictionaries();
 });
 import {
+  accentPresetForHex,
   applyStoredPreferences,
   getAccent,
   getContrast,
@@ -21,6 +22,8 @@ import {
   isPostRead,
   markPostRead,
   MAX_READ_POSTS,
+  isPersonalizationThemeSuppressed,
+  markPersonalizationThemeApplied,
   migrateThemePreferences,
   needsThemeRedesignMigration,
   shouldApplyPersonalizationTheme,
@@ -46,6 +49,7 @@ import {
   setSoundNotifications,
   setTextSize,
   setTimeFormat,
+  syncAccountScope,
 } from "./preferences";
 
 beforeEach(() => {
@@ -267,5 +271,54 @@ describe("i18n labels", () => {
     expect(translate("pl", "nav.bookmarks")).toBe("Zakładki");
     expect(translate("pl", "nav.peopleToFollow")).toBe("Kogo obserwować");
     expect(translate("en", "nav.shortcuts")).toBe("Keyboard shortcuts");
+  });
+});
+
+describe("settings consistency (A13)", () => {
+  it("account switch clears account-bound mirrors, keeps device language/theme", () => {
+    window.localStorage.setItem("incommon:language", "pl");
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    expect(syncAccountScope("user-a")).toBe("first");
+    window.localStorage.setItem("incommon:quiet-prefs", "{}");
+    window.localStorage.setItem("incommon:read-posts", '["p1"]');
+    window.localStorage.setItem("incommon:scroll:home", "120");
+    expect(syncAccountScope("user-a")).toBe("unchanged");
+    expect(window.localStorage.getItem("incommon:quiet-prefs")).toBe("{}");
+    expect(syncAccountScope("user-b")).toBe("changed");
+    expect(window.localStorage.getItem("incommon:quiet-prefs")).toBeNull();
+    expect(window.localStorage.getItem("incommon:read-posts")).toBeNull();
+    expect(window.localStorage.getItem("incommon:scroll:home")).toBeNull();
+    // Device-level preferences are not the other account's to reset.
+    expect(getLanguage()).toBe("pl");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+  });
+
+  it("explicit Personalize save ends suppression for the shown values", () => {
+    expect(migrateThemePreferences()).toBe(true);
+    const fingerprint = JSON.stringify({ primary: "#14b8a6", autoTheme: true });
+    expect(isPersonalizationThemeSuppressed(fingerprint)).toBe(true);
+    expect(shouldApplyPersonalizationTheme(fingerprint)).toBe(false);
+    expect(isPersonalizationThemeSuppressed(fingerprint)).toBe(true);
+    markPersonalizationThemeApplied();
+    expect(isPersonalizationThemeSuppressed(fingerprint)).toBe(false);
+    expect(shouldApplyPersonalizationTheme(fingerprint)).toBe(true);
+  });
+
+  it("preset accent choice clears a custom inline accent", () => {
+    const root = document.documentElement;
+    root.style.setProperty("--primary", "#14b8a6");
+    root.style.setProperty("--ring", "#14b8a6");
+    setAccent("clay");
+    expect(root.dataset.accent).toBe("clay");
+    expect(root.style.getPropertyValue("--primary")).toBe("");
+    expect(root.style.getPropertyValue("--ring")).toBe("");
+    expect(getAccent()).toBe("clay");
+  });
+
+  it("maps synced hexes back to presets, custom stays custom", () => {
+    expect(accentPresetForHex("#149BF3")).toBe("blue");
+    expect(accentPresetForHex("#b34700")).toBe("clay");
+    expect(accentPresetForHex("#14b8a6")).toBeNull();
+    expect(accentPresetForHex(undefined)).toBeNull();
   });
 });

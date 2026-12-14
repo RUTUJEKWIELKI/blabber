@@ -219,6 +219,29 @@ export function Search2({ query, onRunSearch }: {
                   </ul>
                 </div>
               )}
+              {(kind === "all" || kind === "people") && (
+                <section aria-label={t("search.peopleTitle")}>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <Users className="size-4 text-primary" aria-hidden="true" /> {t("search.peopleTitle")}
+                  </h3>
+                  {results.data.people.length === 0
+                    ? <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchNoResults")}</p>
+                    : <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
+                        {results.data.people.map((person) => (
+                          <li key={person.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                            <UserAvatar name={person.name} image={person.image} size="sm" />
+                            <span className="min-w-0">
+                              <Link to="/users/$userId" params={{ userId: person.id }}
+                                className="font-semibold underline-offset-4 hover:underline">
+                                <Highlighted text={person.name} query={query} />
+                              </Link>
+                              {person.username && <span className="block truncate text-muted-foreground">@{person.username}</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>}
+                </section>
+              )}
               {(kind === "all" || kind === "communities") && (
                 <section aria-label={t("beta5.searchCommunities")}>
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -298,7 +321,7 @@ export function Search2({ query, onRunSearch }: {
                       </ul>}
                 </section>
               )}
-              {(kind === "posts") && (
+              {(kind === "all" || kind === "posts") && (
                 <section aria-label={t("profile.tabsPosts")}>
                   {results.data.posts.length === 0
                     ? <EmptyBox>{t("beta5.searchNoResults")}</EmptyBox>

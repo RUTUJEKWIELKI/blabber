@@ -3,10 +3,10 @@ import { Input } from "@blabber/ui/components/input";
 import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -17,6 +17,7 @@ import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
 import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
+import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } from "@/lib/profile-form";
 import { isHttpUrl } from "@/lib/safe-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -35,13 +36,6 @@ const GENDER_LABEL_KEYS: Record<(typeof GENDERS)[number], MessageKey> = {
   Other: "auth.genderOther",
   "Prefer not to say": "auth.genderPreferNot",
 };
-
-function toDateInputValue(value: string | Date | null | undefined) {
-  if (!value) return "";
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().slice(0, 10);
-}
 
 const optionalText = (max: number) =>
   z
@@ -105,8 +99,12 @@ function SettingsPage() {
 
   const updateProfile = useMutation(
     trpc.user.updateProfile.mutationOptions({
-      onSuccess: async () => {
+      onSuccess: async (saved) => {
         toast.success(t("settingsPage.profileUpdated"));
+        // Refresh the cached owner profile with the server result so
+        // the rest of the app shows the saved values immediately,
+        // then invalidate everything else that embeds them.
+        queryClient.setQueryData(trpc.user.profile.queryKey({ userId: user.id }), saved);
         await authClient.getSession();
         await queryClient.invalidateQueries();
         await router.invalidate();
@@ -115,18 +113,19 @@ function SettingsPage() {
     }),
   );
 
+  // The profile query is the source of truth for prefill. Session
+  // additional fields can be missing/stale (username set via the API
+  // after sign-in), which left Username empty here despite the
+  // account having one — and saving would have cleared it.
+  const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
+  const profileLoaded = Boolean(profileQuery.data);
+  const prefilledRef = useRef(false);
+  const loadedValuesRef = useRef<ProfileFormValues | null>(null);
+
   const form = useForm({
-    defaultValues: {
-      name: user.name ?? "",
-      username: user.username ?? "",
-      bio: user.bio ?? "",
-      website: user.website ?? "",
-      country: user.country ?? "",
-      city: user.city ?? "",
-      gender: user.gender ?? "",
-      dateOfBirth: toDateInputValue(user.dateOfBirth),
-    } as FormValues,
-    validators: { onSubmit: settingsSchema },
+    // First paint only; replaced by the profile DTO once it loads.
+    defaultValues: profileFormValues(user) as FormValues,
+    validators: { onBlur: settingsSchema, onSubmit: settingsSchema },
     onSubmit: async ({ value }) => {
       try {
         await updateProfile.mutateAsync({
@@ -144,6 +143,27 @@ function SettingsPage() {
       }
     },
   });
+
+  useEffect(() => {
+    if (!profileQuery.data) return;
+    const values = profileFormValues(profileQuery.data);
+    if (
+      shouldPrefillProfileForm({
+        alreadyPrefilled: prefilledRef.current,
+        profileLoaded,
+        formDirty: form.state.isDirty,
+      })
+    ) {
+      form.reset(values as FormValues);
+    }
+    if (!prefilledRef.current) {
+      prefilledRef.current = true;
+      loadedValuesRef.current = values;
+    }
+    // Prefill once on first load; later invalidations must not
+    // overwrite edits in progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileLoaded]);
 
   const renderField = (
     name: keyof FormValues,
@@ -169,7 +189,8 @@ function SettingsPage() {
               placeholder={options.placeholder}
               autoComplete={options.autoComplete}
               maxLength={options.maxLength}
-              className="min-h-11 text-base"
+              disabled={!profileLoaded}
+              className="min-h-11 text-base placeholder:italic placeholder:opacity-60"
               aria-invalid={hasErrors}
               aria-describedby={hasErrors ? `settings-${name}-error` : undefined}
               value={String(field.state.value ?? "")}
@@ -217,6 +238,19 @@ function SettingsPage() {
             void form.handleSubmit();
           }}
         >
+          {!profileLoaded && !profileQuery.isError && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("design.loadingProfile")}
+            </p>
+          )}
+          {profileQuery.isError && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+              <p>{t("profilePage.countsError")}</p>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full font-medium" onClick={() => void profileQuery.refetch()}>
+                {t("common.tryAgain")}
+              </Button>
+            </div>
+          )}
           {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
           {renderField("username", t("common.username"), {
             autoComplete: "username",
@@ -234,10 +268,12 @@ function SettingsPage() {
                   <Textarea
                     id="settings-bio"
                     name="bio"
-                    className="min-h-24 px-3 py-2 text-base"
+                    className="min-h-24 px-3 py-2 text-base placeholder:italic placeholder:opacity-60"
                     placeholder={t("auth.bioPlaceholder")}
                     maxLength={160}
+                    disabled={!profileLoaded}
                     aria-invalid={hasErrors}
+                    aria-describedby={hasErrors ? "settings-bio-error" : undefined}
                     value={String(field.state.value ?? "")}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -249,7 +285,7 @@ function SettingsPage() {
                     </p>
                   </div>
                   {hasErrors && (
-                    <p className="text-sm text-destructive" role="alert">
+                    <p id="settings-bio-error" className="text-sm text-destructive" role="alert">
                       {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                     </p>
                   )}
@@ -287,8 +323,10 @@ function SettingsPage() {
                     <select
                       id="settings-gender"
                       name="gender"
-                      className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none"
+                      className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:opacity-60"
+                      disabled={!profileLoaded}
                       aria-invalid={hasErrors}
+                      aria-describedby={hasErrors ? "settings-gender-error" : undefined}
                       value={String(field.state.value ?? "")}
                       onBlur={field.handleBlur}
                       onChange={(event) => field.handleChange(event.target.value)}
@@ -301,7 +339,7 @@ function SettingsPage() {
                       ))}
                     </select>
                     {hasErrors && (
-                      <p className="text-sm text-destructive" role="alert">
+                      <p id="settings-gender-error" className="text-sm text-destructive" role="alert">
                         {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
                       </p>
                     )}
@@ -323,25 +361,32 @@ function SettingsPage() {
           )}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(isSubmitting) => (
-                <Button
-                  type="submit"
-                  className="min-h-11 px-5 rounded-full font-semibold"
-                  disabled={isSubmitting || updateProfile.isPending}
-                >
-                  {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
-                </Button>
+            <form.Subscribe selector={(state) => [state.isSubmitting, state.isDirty] as const}>
+              {([isSubmitting, isDirty]) => (
+                <>
+                  <Button
+                    type="submit"
+                    className="min-h-11 px-5 rounded-full font-semibold"
+                    disabled={!profileLoaded || isSubmitting || updateProfile.isPending}
+                  >
+                    {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="min-h-11 rounded-full font-semibold"
+                    type="button"
+                    disabled={!isDirty || isSubmitting || updateProfile.isPending}
+                    onClick={() => {
+                      // Cancel discards edits back to the loaded
+                      // profile values (leaving is the back link).
+                      if (loadedValuesRef.current) form.reset(loadedValuesRef.current as FormValues);
+                    }}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                </>
               )}
             </form.Subscribe>
-            <Button
-              render={<Link to="/profile" />}
-              variant="ghost"
-              className="min-h-11 rounded-full font-semibold"
-              type="button"
-            >
-              {t("common.cancel")}
-            </Button>
           </div>
         </form>
 

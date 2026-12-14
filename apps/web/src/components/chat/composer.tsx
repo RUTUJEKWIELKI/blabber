@@ -4,7 +4,7 @@ import { BarChart3, CalendarClock, Mic, Paperclip, SendHorizontal, Square, Stick
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { DISAPPEARING_OPTIONS, formatDuration } from "@/lib/chat-ui";
+import { chatDraftKey, DISAPPEARING_OPTIONS, formatDuration } from "@/lib/chat-ui";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 import { chat, MAX_CHAT_FILE_BYTES, uploadChatFile, type ChatMessage } from "./chat-api";
@@ -44,10 +44,20 @@ export function ChatComposer({
   const queryClient = useQueryClient();
   // Drafts are per conversation: switching groups (or remounting the
   // thread) must neither lose this draft nor leak it into another group.
-  const draftKey = `incommon:draft:chat:${conversationId}`;
-  const [text, setText] = useState(() => {
-    try { return window.localStorage.getItem(draftKey) ?? ""; } catch { return ""; }
-  });
+  // The draft state is keyed by conversation, so even if this composer
+  // is reused for another conversation without a remount, the previous
+  // text is never shown in — or persisted under — the new conversation.
+  const draftKey = chatDraftKey(conversationId);
+  const loadDraft = (key: string) => {
+    try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
+  };
+  const [draft, setDraft] = useState(() => ({ key: draftKey, text: loadDraft(draftKey) }));
+  const text = draft.key === draftKey ? draft.text : loadDraft(draftKey);
+  const setText = (value: string | ((current: string) => string)) =>
+    setDraft((previous) => {
+      const current = previous.key === draftKey ? previous.text : loadDraft(draftKey);
+      return { key: draftKey, text: typeof value === "function" ? value(current) : value };
+    });
   useEffect(() => {
     try {
       if (text) window.localStorage.setItem(draftKey, text);

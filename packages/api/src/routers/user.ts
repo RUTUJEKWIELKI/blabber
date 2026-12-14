@@ -2,9 +2,11 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
-import { applyProfilePrivacy, normalizeFieldVisibility } from "../lib/account";
+import { applyProfilePrivacy, fieldVisibleTo, normalizeFieldVisibility } from "../lib/account";
 import { notify } from "../lib/notifications";
 import { isMissingTableError } from "../lib/social";
+import { viewerExclusions } from "../lib/features";
+import { parseSearchQuery, personMatchesSearch } from "../lib/search";
 
 export const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
 
@@ -112,7 +114,11 @@ function serializeProfile(
   return {
     id: user.id,
     name: user.name,
-    email: isSelf ? user.email : null,
+    // Raw here on purpose: applyProfilePrivacy (the only path a
+    // non-owner DTO takes) decides from the owner's email visibility
+    // setting. Pre-nulling it made "everyone"/"followers" email
+    // visibility silently never show, and hid the real gate.
+    email: user.email,
     image: user.image,
     username: user.username,
     dateOfBirth: isSelf && user.dateOfBirth ? user.dateOfBirth.toISOString() : null,
@@ -151,6 +157,10 @@ export const userRouter = router({
         .object({
           userId: z.string().min(1).optional(),
           username: z.string().min(1).optional(),
+          // Owner-only "view as someone else": the server returns the
+          // stranger representation (privacy-filtered, isSelf false)
+          // instead of the client hiding fields from the owner DTO.
+          previewAsOther: z.boolean().optional(),
         })
         .refine((value) => Boolean(value.userId || value.username), {
           message: "Provide a user id or username",
@@ -167,12 +177,18 @@ export const userRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
       }
 
-      // Etap 5: deactivated profiles are hidden (self still sees own),
+      // Preview only ever downgrades the owner to a stranger; it can
+      // never upgrade anyone else's view of a profile.
+      const previewAsOther = Boolean(input.previewAsOther) && user.id === viewerId;
+      const effectiveIsSelf = user.id === viewerId && !previewAsOther;
+
+      // Etap 5: deactivated profiles are hidden (self still sees own,
+      // but not in preview — strangers cannot see it at all),
       // per-field visibility is applied to the DTO below.
       let fieldVisibility = normalizeFieldVisibility(null);
       try {
         const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: user.id } });
-        if (state?.deactivatedAt && user.id !== viewerId) {
+        if (state?.deactivatedAt && !effectiveIsSelf) {
           throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
         }
         fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
@@ -182,7 +198,7 @@ export const userRouter = router({
       }
 
       const follow =
-        user.id === viewerId
+        effectiveIsSelf || previewAsOther
           ? null
           : await ctx.db.follow.findUnique({
               where: {
@@ -191,16 +207,24 @@ export const userRouter = router({
               select: { followerId: true },
             });
 
-      const requested = user.id === viewerId ? null : await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: viewerId, targetId: user.id } }, select: { requesterId: true } });
-      const myFollowing = await ctx.db.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } });
-      const mutualRows = user.id === viewerId ? [] : await ctx.db.follow.findMany({
+      const requested = effectiveIsSelf || previewAsOther ? null : await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: viewerId, targetId: user.id } }, select: { requesterId: true } });
+      const myFollowing = previewAsOther ? [] : await ctx.db.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } });
+      const mutualRows = effectiveIsSelf || previewAsOther ? [] : await ctx.db.follow.findMany({
         where: { followingId: user.id, followerId: { in: myFollowing.map((f: any) => f.followingId) } },
         include: { follower: { select: { id: true, name: true, username: true, image: true } } }, take: 5,
       });
-      const dto = serializeProfile({ ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) }, viewerId, Boolean(follow));
+      // In preview the serializer must not see the owner as viewer, so
+      // isSelf/private fields come out exactly as for a stranger.
+      const dto = serializeProfile(
+        { ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) },
+        previewAsOther ? null : viewerId,
+        Boolean(follow),
+      );
       return applyProfilePrivacy(dto, fieldVisibility, {
-        isSelf: user.id === viewerId,
-        viewerFollowsOwner: Boolean(follow),
+        isSelf: effectiveIsSelf,
+        // A previewing owner is a non-follower stranger, even for
+        // "followers"-visible fields.
+        viewerFollowsOwner: previewAsOther ? false : Boolean(follow),
       });
     }),
 
@@ -210,13 +234,12 @@ export const userRouter = router({
       const query = input.query.trim();
       if (!query) return [];
 
-      const users = await ctx.db.user.findMany({
-        where: {
-          OR: [
-            { name: { contains: query, mode: "insensitive" } },
-            { username: { contains: query, mode: "insensitive" } },
-          ],
-        },
+      // Folded JS matching (diacritics, token order) over a bounded
+      // window; blocked/muted accounts never appear in people results.
+      const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
+      const parsed = parseSearchQuery(query.replace(/^@/, ""));
+      const candidates = await ctx.db.user.findMany({
+        where: exclusions.authorIds.length ? { id: { notIn: exclusions.authorIds } } : {},
         select: {
           id: true,
           name: true,
@@ -226,8 +249,9 @@ export const userRouter = router({
           _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
         },
         orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
-        take: 12,
+        take: 500,
       });
+      const users = candidates.filter((user: any) => personMatchesSearch(user, parsed)).slice(0, 12);
 
       const follows = await ctx.db.follow.findMany({
         where: { followerId: ctx.session.user.id, followingId: { in: users.map((u: { id: string }) => u.id) } },
@@ -423,9 +447,36 @@ export const userRouter = router({
         userId: z.string().min(1),
         limit: z.number().int().min(1).max(50).default(20),
         offset: z.number().int().min(0).default(0),
+        // Same downgrade-only preview as user.profile.
+        previewAsOther: z.boolean().optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      // The follower list is the "followers" profile field: hiding the
+      // count while still serving the list would leak the same data.
+      const viewerId = ctx.session.user.id;
+      const previewAsOther = Boolean(input.previewAsOther) && input.userId === viewerId;
+      const isSelf = input.userId === viewerId && !previewAsOther;
+      if (!isSelf) {
+        let fieldVisibility = normalizeFieldVisibility(null);
+        try {
+          const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: input.userId } });
+          fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
+        } catch (error) {
+          if (!isMissingTableError(error)) throw error;
+        }
+        const viewerFollowsOwner = previewAsOther
+          ? false
+          : Boolean(
+              await ctx.db.follow.findUnique({
+                where: { followerId_followingId: { followerId: viewerId, followingId: input.userId } },
+                select: { followerId: true },
+              }),
+            );
+        if (!fieldVisibleTo(fieldVisibility, "followers", { isSelf: false, viewerFollowsOwner })) {
+          return { items: [], nextOffset: null };
+        }
+      }
       const rows = await ctx.db.follow.findMany({
         where: { followingId: input.userId },
         include: {

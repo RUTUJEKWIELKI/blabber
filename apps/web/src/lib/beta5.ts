@@ -3,6 +3,7 @@
  * time inputs, journal calendar, media editor geometry, import parsing.
  * Pure where possible; DOM touches are guarded.
  */
+import { accentPresetForHex } from "./preferences";
 
 export type Personalization = {
   theme: { primary?: string; background?: string; radius?: number };
@@ -50,19 +51,88 @@ export function autoThemeAt(minute: number, lightStartMin: number, darkStartMin:
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+/** Fingerprint of the theme fields gated by the redesign suppression. */
+export function personalizationThemeFingerprint(prefs: Personalization): string {
+  return JSON.stringify({
+    primary: prefs.theme.primary ?? null,
+    background: prefs.theme.background ?? null,
+    autoTheme: prefs.autoTheme,
+    lightStartMin: prefs.lightStartMin,
+    darkStartMin: prefs.darkStartMin,
+  });
+}
+
+/** Milliseconds until the next auto-theme boundary (light/dark start). */
+export function msUntilAutoThemeBoundary(
+  now: Date,
+  lightStartMin: number,
+  darkStartMin: number,
+): number {
+  const minute = localMinute(now);
+  const secondsIntoMinute = now.getSeconds() * 1000 + now.getMilliseconds();
+  const deltas = [lightStartMin, darkStartMin].map((boundary) => {
+    const diff = (((boundary - minute) % 1440) + 1440) % 1440;
+    return (diff === 0 ? 1440 : diff) * 60_000 - secondsIntoMinute;
+  });
+  return Math.max(1_000, Math.min(...deltas) + 250);
+}
+
+const THEME_VARS = [
+  "--primary", "--primary-hover", "--primary-foreground", "--ring",
+  "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring",
+  "--background", "--radius",
+] as const;
+
+/** Remove every inline personalization variable (account switch/reset). */
+export function clearPersonalizationTheme(root: HTMLElement = document.documentElement) {
+  for (const property of THEME_VARS) root.style.removeProperty(property);
+  delete root.dataset.hiddenModules;
+}
+
+/** Readable foreground (white/ink) for a custom accent hex. */
+export function accentForeground(hex: string): "#FFFFFF" | "#101828" {
+  const value = hex.replace("#", "");
+  const channel = (offset: number) => {
+    const srgb = parseInt(value.slice(offset, offset + 2), 16) / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return luminance > 0.35 ? "#101828" : "#FFFFFF";
+}
+
 /**
  * Apply synced personalization to <html>: custom accent/background CSS
  * variables, corner radius token, hidden-module dataset. Returns the
  * auto-theme choice when autoTheme is on (caller feeds next-themes).
+ *
+ * One accent source of truth: a preset hex delegates to the
+ * data-accent stylesheet (which owns light/dark variants) instead of
+ * an inline variable; a custom hex sets primary, hover, ring and the
+ * sidebar twins together so buttons, focus rings and badges cannot
+ * disagree about the accent colour.
  */
 export function applyPersonalization(
   prefs: Personalization,
   root: HTMLElement = document.documentElement,
   now: Date = new Date(),
 ): "light" | "dark" | null {
-  if (prefs.theme.primary && HEX.test(prefs.theme.primary)) {
-    root.style.setProperty("--primary", prefs.theme.primary);
-  } else root.style.removeProperty("--primary");
+  const preset = accentPresetForHex(prefs.theme.primary);
+  if (preset) {
+    root.dataset.accent = preset;
+    for (const property of THEME_VARS.slice(0, 7)) root.style.removeProperty(property);
+  } else if (prefs.theme.primary && HEX.test(prefs.theme.primary)) {
+    const primary = prefs.theme.primary;
+    const foreground = accentForeground(primary);
+    root.style.setProperty("--primary", primary);
+    root.style.setProperty("--primary-hover", `color-mix(in srgb, ${primary} 88%, black)`);
+    root.style.setProperty("--primary-foreground", foreground);
+    root.style.setProperty("--ring", primary);
+    root.style.setProperty("--sidebar-primary", primary);
+    root.style.setProperty("--sidebar-primary-foreground", foreground);
+    root.style.setProperty("--sidebar-ring", primary);
+  } else {
+    for (const property of THEME_VARS.slice(0, 7)) root.style.removeProperty(property);
+  }
   if (prefs.theme.background && HEX.test(prefs.theme.background)) {
     root.style.setProperty("--background", prefs.theme.background);
   } else root.style.removeProperty("--background");
@@ -124,16 +194,33 @@ export function orderModules(
 export function highlightSegments(text: string, query: string): { text: string; hit: boolean }[] {
   const q = query.trim().replace(/^[@#]/, "");
   if (!q) return [{ text, hit: false }];
-  const lower = text.toLowerCase(); const needle = q.toLowerCase();
-  const out: { text: string; hit: boolean }[] = [];
-  let i = 0;
-  for (;;) {
-    const at = lower.indexOf(needle, i);
-    if (at === -1) { if (i < text.length) out.push({ text: text.slice(i), hit: false }); break; }
-    if (at > i) out.push({ text: text.slice(i, at), hit: false });
-    out.push({ text: text.slice(at, at + needle.length), hit: true });
-    i = at + needle.length;
+  // Fold case + diacritics char by char, keeping an index map back into
+  // the original string so "zolc" highlights "żółć" (A03).
+  const foldChar = (ch: string) =>
+    ch.toLowerCase().replace("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let folded = "";
+  const indexMap: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const piece = foldChar(text[i]!);
+    for (let j = 0; j < piece.length; j++) indexMap.push(i);
+    folded += piece;
   }
+  const needle = [...q].map(foldChar).join("");
+  if (!needle) return [{ text, hit: false }];
+  const out: { text: string; hit: boolean }[] = [];
+  let cursor = 0;
+  let from = 0;
+  for (;;) {
+    const at = folded.indexOf(needle, from);
+    if (at === -1) break;
+    const start = indexMap[at]!;
+    const end = indexMap[at + needle.length - 1]! + 1;
+    if (start > cursor) out.push({ text: text.slice(cursor, start), hit: false });
+    out.push({ text: text.slice(start, end), hit: true });
+    cursor = end;
+    from = at + needle.length;
+  }
+  if (cursor < text.length) out.push({ text: text.slice(cursor), hit: false });
   return out.length ? out : [{ text, hit: false }];
 }
 

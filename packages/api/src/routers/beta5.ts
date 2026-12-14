@@ -9,6 +9,9 @@ import {
   SIDEBAR_MODULES, tallyPoll, validateBallot,
 } from "../lib/beta5";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
+import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch, textMatchesSearch } from "../lib/search";
+import { filterPostsByVisibility } from "../lib/social";
+import { VISIBLE_POST_WHERE } from "../lib/post-visibility";
 
 // Beta 5+6 (docs/beta5-6.md): Notification Center 2.0, Search 2.0, Media
 // Center, personalization sync, Common Goals/Polls/Map/Journal/
@@ -134,7 +137,11 @@ async function usersById(ctx: Ctx, ids: string[]): Promise<Map<string, PersonDTO
 const postSearchWhere = async (ctx: Ctx, extra: Record<string, unknown>) => {
   const exclusions = await viewerExclusions(db(ctx), me(ctx));
   const where: Record<string, unknown> = {
-    scheduledAt: null,
+    // Never hidden/trashed posts; a scheduled post whose time has passed
+    // is published even though scheduledAt stays set (the old
+    // `scheduledAt: null` hid exactly those posts from search).
+    ...VISIBLE_POST_WHERE,
+    OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: me(ctx) }],
     AND: [{ OR: [
       { author: { isPrivate: false } }, { authorId: me(ctx) },
       { authorId: { in: exclusions.followingIds } },
@@ -312,86 +319,90 @@ export const beta5Router = router({
     .query(async ({ ctx, input }): Promise<SearchAllDTO> => {
       const c = ctx as Ctx;
       const term = input.query.replace(/^[@#]/, "");
+      const parsed = parseSearchQuery(input.query);
       const dateRange = {
         ...(input.from ? { gte: new Date(input.from) } : {}),
         ...(input.to ? { lte: new Date(input.to) } : {}),
       };
       const want = (kind: string) => input.kind === "all" || input.kind === kind;
+      // No content `contains` prefilter: it cannot fold diacritics or
+      // match tokens/author/link fields, so matching runs in JS over a
+      // bounded, privacy-filtered candidate window (A03).
       const { where, exclusions } = await postSearchWhere(c, {
-        content: { contains: term, mode: "insensitive" },
         ...(Object.keys(dateRange).length ? { createdAt: dateRange } : {}),
         ...(input.mediaOnly || input.kind === "media" ? { imageUrl: { not: null } } : {}),
       });
-      const [people, posts, spaces, channels, events, recentForTags, history] = await Promise.all([
+      const [peopleRows, postRows, spaceRows, channelRows, eventRows, recentForTags, history] = await Promise.all([
         want("people") ? db(c).user.findMany({
-          where: { OR: [
-            { name: { contains: term, mode: "insensitive" } },
-            { username: { contains: term, mode: "insensitive" } },
-          ] },
+          where: exclusions.authorIds.length ? { id: { notIn: exclusions.authorIds } } : {},
           select: { ...userSelect, bio: true, _count: { select: { followers: true } } },
-          take: 12,
+          orderBy: { followers: { _count: "desc" } },
+          take: 500,
         }) : [],
         want("posts") || want("media") ? db(c).post.findMany({
           where,
           select: {
             id: true, content: true, imageUrl: true, imageAlt: true, createdAt: true,
+            authorId: true, linkUrl: true, linkTitle: true, linkDescription: true,
             author: { select: userSelect }, _count: { select: { likes: true, replies: true } },
           },
-          orderBy: { createdAt: "desc" }, take: 30,
+          orderBy: { createdAt: "desc" }, take: 500,
         }) : [],
         want("communities") ? db(c).space.findMany({
-          where: { OR: [
-            { name: { contains: term, mode: "insensitive" } },
-            { description: { contains: term, mode: "insensitive" } },
-          ] },
           select: { id: true, name: true, description: true, ownerId: true, createdAt: true },
-          take: 12,
+          orderBy: { createdAt: "desc" }, take: 200,
         }).catch(() => []) : [],
         want("channels") ? db(c).conversation.findMany({
-          where: {
-            type: "channel", isPublic: true,
-            OR: [
-              { name: { contains: term, mode: "insensitive" } },
-              { description: { contains: term, mode: "insensitive" } },
-            ],
-          },
+          where: { type: "channel", isPublic: true },
           select: { id: true, name: true, description: true, imageUrl: true, createdAt: true },
-          take: 12,
+          orderBy: { createdAt: "desc" }, take: 200,
         }).catch(() => []) : [],
         want("events") ? db(c).event.findMany({
-          where: {
-            OR: [
-              { title: { contains: term, mode: "insensitive" } },
-              { description: { contains: term, mode: "insensitive" } },
-              { location: { contains: term, mode: "insensitive" } },
-            ],
-            ...(Object.keys(dateRange).length ? { startsAt: dateRange } : {}),
-          },
+          where: { ...(Object.keys(dateRange).length ? { startsAt: dateRange } : {}) },
           select: {
             id: true, title: true, description: true, location: true,
             startsAt: true, endsAt: true, imageUrl: true, organizerId: true,
           },
-          orderBy: { startsAt: "asc" }, take: 12,
+          orderBy: { startsAt: "asc" }, take: 200,
         }).catch(() => []) : [],
         db(c).post.findMany({
-          where: { scheduledAt: null, content: { contains: "#" } },
+          where: {
+            ...VISIBLE_POST_WHERE,
+            OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: me(c) }],
+            AND: [{ OR: [
+              { author: { isPrivate: false } }, { authorId: me(c) },
+              { authorId: { in: exclusions.followingIds } },
+            ] }],
+            ...(exclusions.authorIds.length ? { authorId: { notIn: exclusions.authorIds } } : {}),
+            ...(exclusions.hiddenPostIds.length ? { id: { notIn: exclusions.hiddenPostIds } } : {}),
+            content: { contains: "#" },
+          },
           select: { content: true }, orderBy: { createdAt: "desc" }, take: 300,
         }),
         db(c).searchHistory.findMany({
           where: { userId: me(c) }, orderBy: { createdAt: "desc" }, take: 20,
         }).catch(() => []),
       ]);
+      const people = peopleRows.filter((person: any) => personMatchesSearch(person, parsed)).slice(0, 12);
+      const spaces = spaceRows.filter((s: any) => textMatchesSearch([s.name, s.description], parsed)).slice(0, 12);
+      const channels = channelRows.filter((ch: any) => textMatchesSearch([ch.name, ch.description], parsed)).slice(0, 12);
+      const events = eventRows.filter((e: any) => textMatchesSearch([e.title, e.description, e.location], parsed)).slice(0, 12);
       const tagCounts = new Map<string, number>();
       for (const row of recentForTags) {
         for (const tag of extractHashtags(row.content)) {
           tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
         }
       }
-      const visiblePosts = posts.filter(
-        (p: any) => p.author.id === me(c) || !containsMutedWord(p.content, exclusions.mutedWords),
+      // Muted words, then per-post social visibility (friends/list/
+      // onlyMe meta): search must not leak what the feed would hide.
+      const matchedPosts = postRows.filter(
+        (p: any) => postMatchesSearch(p, parsed) &&
+          (p.author.id === me(c) || !containsMutedWord(p.content, exclusions.mutedWords)),
       );
+      const visiblePosts = (await filterPostsByVisibility(db(c), matchedPosts, me(c))).slice(0, 30);
+      const foldedTerm = foldSearchText(term);
       const hashtagHits = [...tagCounts.entries()]
-        .filter(([tag]) => tag.includes(term.toLowerCase()))
+        .filter(([tag]) => foldSearchText(tag).includes(foldedTerm))
         .map(([tag, count]) => ({ tag, count }))
         .sort((a, b) => b.count - a.count).slice(0, 8);
       const candidates = [

@@ -81,8 +81,33 @@ describe("field visibility", () => {
     const dto = { email: "a@b.c", birthday: { day: 1, month: 2 }, city: "X", country: "Y", website: "https://x", followerCount: 5 };
     const map = { birthday: "onlyMe" as const, location: "followers" as const, followers: "onlyMe" as const };
     const out = applyProfilePrivacy(dto, map, { isSelf: false, viewerFollowsOwner: false });
-    assert.deepEqual(out, { email: null, birthday: null, city: null, country: null, website: "https://x", followerCount: null });
+    assert.deepEqual(out, {
+      email: null, birthday: null, city: null, country: null, website: "https://x", followerCount: null,
+      // Always-private fields are stripped even if the DTO carried them.
+      dateOfBirth: null, gender: null, phoneNumber: null, birthdayDay: null, birthdayMonth: null,
+      showBirthday: false, region: null, mutualFollowers: [],
+    });
     assert.equal(applyProfilePrivacy(dto, map, { isSelf: true, viewerFollowsOwner: false }), dto);
+  });
+  test("applyProfilePrivacy strips always-private fields even when every field is public", () => {
+    const dto = {
+      email: "a@b.c", dateOfBirth: "2000-01-01", gender: "Other", phoneNumber: "123",
+      birthdayDay: 1, birthdayMonth: 2, birthday: { day: 1, month: 2 }, showBirthday: true,
+      city: "X", country: "Y", region: "Z", website: "https://x", followerCount: 5,
+      mutualFollowers: [{ id: "u2" }],
+    };
+    const map = {
+      email: "everyone" as const, birthday: "everyone" as const, location: "everyone" as const,
+      website: "everyone" as const, followers: "everyone" as const,
+    };
+    const out = applyProfilePrivacy(dto, map, { isSelf: false, viewerFollowsOwner: false });
+    assert.equal(out.email, "a@b.c");
+    assert.equal(out.dateOfBirth, null);
+    assert.equal(out.gender, null);
+    assert.equal(out.phoneNumber, null);
+    assert.equal(out.birthdayDay, null);
+    assert.deepEqual(out.birthday, { day: 1, month: 2 });
+    assert.equal(out.followerCount, 5);
   });
 });
 

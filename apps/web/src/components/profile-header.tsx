@@ -128,12 +128,24 @@ export function ProfileHeader({
   action,
   showPrivateDetails = false,
   showProfileLink = true,
+  previewAsOther = false,
+  onPreviewAsOtherChange,
 }: {
   profile: Profile;
   action?: ReactNode;
   showPrivateDetails?: boolean;
   showProfileLink?: boolean;
+  /**
+   * Owner previewing their own profile as a stranger. The profile DTO
+   * already comes privacy-filtered from the server (isSelf false);
+   * this flag additionally suppresses owner controls and interactive
+   * other-person actions that would be dead buttons for the owner
+   * (follow/message/block/ask/guestbook signing).
+   */
+  previewAsOther?: boolean;
+  onPreviewAsOtherChange?: (preview: boolean) => void;
 }) {
+  const isOwner = profile.isSelf || previewAsOther;
   const { t, language } = useI18n();
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
   // Stored values can bypass tRPC validation via Better Auth
@@ -177,12 +189,14 @@ export function ProfileHeader({
               {t("common.share")}
             </button>
           )}
-          {action ??
-            (!profile.isSelf && (
-              <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
-            ))}
-          <MessageButton profile={profile} />
-          <SafetyActions profile={profile} />
+          {previewAsOther
+            ? null
+            : (action ??
+              (!profile.isSelf && (
+                <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
+              )))}
+          {!previewAsOther && <MessageButton profile={profile} />}
+          {!previewAsOther && <SafetyActions profile={profile} />}
         </div>
       </div>
       <div className="mt-2 min-w-0">
@@ -241,10 +255,18 @@ export function ProfileHeader({
         </ul>
       )}
       {profile.birthday && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Cake className="size-4" aria-hidden="true" /> {t("common.birthday")} {new Intl.DateTimeFormat(language, { day: "numeric", month: "long" }).format(new Date(2000, profile.birthday.month - 1, profile.birthday.day))}</p>}
+      {/* Email reaches this DTO only when the owner's visibility
+          setting allows this viewer (server-filtered); the owner
+          view shows it in the private-details block instead. */}
+      {profile.email && !profile.isSelf && (
+        <p className="mt-1 text-sm break-all text-muted-foreground">
+          <span className="font-medium">{t("common.email")}:</span> {profile.email}
+        </p>
+      )}
       {Boolean(profile.mutualFollowers?.length) && (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" aria-hidden="true" /> {t("common.followedBy")} {profile.mutualFollowers!.map((person) => person.name).join(", ")}</p>
       )}
-      {showPrivateDetails && profile.email && (
+      {showPrivateDetails && !previewAsOther && profile.email && (
         <dl className="mt-4 grid gap-x-8 gap-y-3 rounded-[14px] bg-background p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">{t("common.email")}</dt>
@@ -286,8 +308,13 @@ export function ProfileHeader({
       )}
       </div>
       </div>
-      <Profile3Sections profile={profile} />
-      <AskProfileSection userId={profile.id} isSelf={profile.isSelf} />
+      <Profile3Sections
+        profile={profile}
+        isOwner={isOwner}
+        previewAsOther={onPreviewAsOtherChange ? previewAsOther : undefined}
+        onPreviewAsOtherChange={onPreviewAsOtherChange}
+      />
+      <AskProfileSection userId={profile.id} isSelf={profile.isSelf} previewAsOther={previewAsOther} />
       {profile.username && (
         <ShareDialog
           open={shareOpen}

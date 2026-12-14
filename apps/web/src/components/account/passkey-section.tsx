@@ -7,6 +7,8 @@ import { authClient } from "@/lib/auth-client";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
+import { passkeySectionState } from "./passkey-state";
+
 /**
  * Passkey management (Beta 1): list / add / remove credentials through
  * @better-auth/passkey's client actions. Registration and sign-in need a
@@ -36,19 +38,30 @@ export function passkeysSupported(): boolean {
 export function PasskeySection() {
   const { t, tError, language } = useI18n();
   const [passkeys, setPasskeys] = useState<PasskeyRow[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const supported = passkeysSupported();
+  const state = passkeySectionState({
+    supported,
+    loaded: passkeys !== null,
+    loadFailed,
+  });
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const client = authClient as any;
       const result =
         (await client.passkey?.listUserPasskeys?.()) ??
         (await client.listPasskeys?.());
-      setPasskeys(Array.isArray(result?.data) ? result.data : []);
+      if (!result || result.error || !Array.isArray(result.data)) {
+        throw new Error(result?.error?.message ?? "passkey-list-failed");
+      }
+      setPasskeys(result.data);
     } catch {
-      setPasskeys([]);
+      setPasskeys(null);
+      setLoadFailed(true);
     }
   }, []);
 
@@ -98,9 +111,28 @@ export function PasskeySection() {
       </h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta1.passkeyBody")}</p>
 
-      {!supported ? (
+      {state === "unsupported" ? (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {t("beta1.passkeyUnsupported")}
+        </p>
+      ) : state === "loadFailed" ? (
+        <div role="alert" className="mt-3">
+          <p className="text-sm leading-6 text-muted-foreground">
+            {t("beta1.passkeyLoadFailed")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-3 min-h-11 rounded-full font-semibold"
+            onClick={() => void load()}
+          >
+            {t("common.tryAgain")}
+          </Button>
+        </div>
+      ) : state === "loading" ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          {t("common.loading")}
         </p>
       ) : (
         <>

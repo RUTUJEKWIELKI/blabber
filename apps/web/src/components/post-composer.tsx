@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { useI18n } from "@/lib/i18n";
+import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
+import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
 import { ENV } from "@/env";
@@ -46,35 +48,6 @@ export function splitThreadPreview(text: string, maxLength = MAX_POST_LENGTH): s
   return parts;
 }
 
-function draftKey(parentId?: string) {
-  return parentId ? `incommon:draft:reply:${parentId}` : "incommon:draft:post";
-}
-
-export type LocalDraft = { key: string; content: string; parentId: string | null; updatedAt: string };
-export function listLocalDrafts(): LocalDraft[] {
-  try {
-    const rows: LocalDraft[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (!key?.startsWith("incommon:draft:")) continue;
-      const content = window.localStorage.getItem(key) ?? "";
-      if (!content.trim()) continue;
-      rows.push({ key, content, parentId: key.startsWith("incommon:draft:reply:") ? key.slice("incommon:draft:reply:".length) : null, updatedAt: window.localStorage.getItem(`${key}:updated`) ?? "" });
-    }
-    return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  } catch { return []; }
-}
-export function deleteLocalDraft(key: string) {
-  try { window.localStorage.removeItem(key); window.localStorage.removeItem(`${key}:updated`); } catch {}
-}
-function readDraft(parentId?: string) {
-  try {
-    return window.localStorage.getItem(draftKey(parentId)) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 export function PostComposer({
   currentUser,
   parentId,
@@ -84,49 +57,66 @@ export function PostComposer({
   className,
   quotedPost,
   initialContent,
+  initialOptions,
+  draftKey: draftKeyProp,
 }: {
   currentUser: { id: string; name: string; image?: string | null };
   parentId?: string;
   quotedPost?: FeedPost;
   initialContent?: string;
+  initialOptions?: DraftOptions;
+  /** Stable draft identity when editing an existing draft (A04). */
+  draftKey?: string;
   placeholder?: string;
   autoFocus?: boolean;
   onPosted?: (post: unknown) => void;
   className?: string;
 }) {
   const queryClient = useQueryClient();
-  const { t, tMessage } = useI18n();
+  const { t, tMessage, language } = useI18n();
   const fieldId = useId();
-  const [content, setContent] = useState(() => initialContent ?? readDraft(parentId));
+  // One stable draft identity per account + context (post / reply /
+  // quote). Editing an existing draft writes back to its exact key, so
+  // autosave updates in place instead of creating duplicates (A04).
+  const [draftIdentity] = useState(() => {
+    try {
+      const key = draftKeyProp ?? resolveDraftKey(window.localStorage, currentUser.id, parentId, quotedPost?.id);
+      return { key, stored: readDraft(window.localStorage, key) };
+    } catch {
+      return { key: draftKeyProp ?? "", stored: null };
+    }
+  });
+  const storedOptions: DraftOptions = initialOptions ?? draftIdentity.stored?.options ?? {};
+  const [content, setContent] = useState(() => initialContent ?? draftIdentity.stored?.content ?? "");
   const fullscreen = useFullscreen<HTMLFormElement>();
   const [error, setError] = useState<string | null>(null);
-  const restoredDraft = useRef(content.length > 0);
-  const [showPoll, setShowPoll] = useState(false);
-  const [pollOptions, setPollOptions] = useState(["", ""]);
-  const [showImage, setShowImage] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
+  const restoredDraft = useRef(Boolean(draftIdentity.stored && (draftIdentity.stored.content || Object.keys(draftIdentity.stored.options).length)));
+  const [showPoll, setShowPoll] = useState(Boolean(storedOptions.showPoll));
+  const [pollOptions, setPollOptions] = useState(storedOptions.pollOptions?.length ? storedOptions.pollOptions : ["", ""]);
+  const [showImage, setShowImage] = useState(Boolean(storedOptions.showImage || storedOptions.imageUrl || storedOptions.gallery?.length));
+  const [imageUrl, setImageUrl] = useState(storedOptions.imageUrl ?? "");
+  const [imageAlt, setImageAlt] = useState(storedOptions.imageAlt ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
-  const [schedule, setSchedule] = useState("");
+  const [schedule, setSchedule] = useState(storedOptions.schedule ?? "");
   const [linkPreview, setLinkPreview] = useState<null | { url: string; title?: string; description?: string; image?: string; siteName?: string }>(null);
   const [linkLoading, setLinkLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<Array<{ label: string; insert: string }>>([]);
   // Etap 3 publishing editor state.
-  const [mode, setMode] = useState<ComposerMode>("post");
-  const [articleTitle, setArticleTitle] = useState("");
-  const [visibility, setVisibility] = useState<"public" | "friends" | "closeFriends" | "list" | "onlyMe">("public");
-  const [friendsListId, setFriendsListId] = useState("");
-  const [spoiler, setSpoiler] = useState(false);
-  const [contentWarning, setContentWarning] = useState("");
-  const [replyPolicy, setReplyPolicy] = useState<"everyone" | "following" | "friends" | "nobody">("everyone");
-  const [quotePolicy, setQuotePolicy] = useState<"everyone" | "nobody">("everyone");
-  const [gallery, setGallery] = useState<string[]>([]);
+  const [mode, setMode] = useState<ComposerMode>(storedOptions.mode ?? "post");
+  const [articleTitle, setArticleTitle] = useState(storedOptions.articleTitle ?? "");
+  const [visibility, setVisibility] = useState<"public" | "friends" | "closeFriends" | "list" | "onlyMe">((storedOptions.visibility as "public" | "friends" | "closeFriends" | "list" | "onlyMe") ?? "public");
+  const [friendsListId, setFriendsListId] = useState(storedOptions.friendsListId ?? "");
+  const [spoiler, setSpoiler] = useState(Boolean(storedOptions.spoiler));
+  const [contentWarning, setContentWarning] = useState(storedOptions.contentWarning ?? "");
+  const [replyPolicy, setReplyPolicy] = useState<"everyone" | "following" | "friends" | "nobody">((storedOptions.replyPolicy as "everyone" | "following" | "friends" | "nobody") ?? "everyone");
+  const [quotePolicy, setQuotePolicy] = useState<"everyone" | "nobody">((storedOptions.quotePolicy as "everyone" | "nobody") ?? "everyone");
+  const [gallery, setGallery] = useState<string[]>(storedOptions.gallery ?? []);
   const [showPreview, setShowPreview] = useState(false);
   const [focused, setFocused] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(draftIdentity.stored?.updatedAt || null);
   const friendsOverview = useQuery({ ...trpc.social.friendsOverview.queryOptions(), enabled: !parentId && !quotedPost });
   const friendLists = friendsOverview.data?.lists ?? [];
   const [suggestionIndex, setSuggestionIndex] = useState(0);
@@ -146,18 +136,26 @@ export function PostComposer({
     return () => window.clearTimeout(timeout);
   }, [firstUrl]);
 
+  // Autosave content + attachments/options as one record. saveDraft
+  // no-ops when the snapshot is unchanged, so opening the composer (or
+  // /drafts) never moves updatedAt; only a real edit does (A04).
   useEffect(() => {
+    if (!draftIdentity.key) return;
     try {
-      if (content) {
-        const now = new Date().toISOString();
-        window.localStorage.setItem(draftKey(parentId), content);
-        window.localStorage.setItem(`${draftKey(parentId)}:updated`, now);
-        setSavedAt(now);
-      } else { window.localStorage.removeItem(draftKey(parentId)); window.localStorage.removeItem(`${draftKey(parentId)}:updated`); setSavedAt(null); }
+      const result = saveDraft(window.localStorage, draftIdentity.key, {
+        content,
+        options: {
+          mode, articleTitle, imageUrl, imageAlt, gallery,
+          showPoll, pollOptions, showImage, schedule,
+          visibility, friendsListId, spoiler, contentWarning,
+          replyPolicy, quotePolicy,
+        },
+      });
+      setSavedAt(result.updatedAt || null);
     } catch {
       // Drafts are a convenience; posting must work without storage.
     }
-  }, [content, parentId]);
+  }, [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy, draftIdentity.key]);
 
   const createPost = useMutation(
     trpc.post.create.mutationOptions({
@@ -166,6 +164,19 @@ export function PostComposer({
         setImageUrl("");
         setImageAlt("");
         setShowImage(false);
+        setShowPoll(false);
+        setPollOptions(["", ""]);
+        setSchedule("");
+        setGallery([]);
+        setMode("post");
+        setArticleTitle("");
+        setVisibility("public");
+        setFriendsListId("");
+        setSpoiler(false);
+        setContentWarning("");
+        setReplyPolicy("everyone");
+        setQuotePolicy("everyone");
+        if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
         restoredDraft.current = false;
         setError(null);
         toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
@@ -185,6 +196,18 @@ export function PostComposer({
     setSpoiler(false);
     setContentWarning("");
     setShowPreview(false);
+    setImageUrl("");
+    setImageAlt("");
+    setShowImage(false);
+    setShowPoll(false);
+    setPollOptions(["", ""]);
+    setSchedule("");
+    setMode("post");
+    setVisibility("public");
+    setFriendsListId("");
+    setReplyPolicy("everyone");
+    setQuotePolicy("everyone");
+    if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
     restoredDraft.current = false;
     setError(null);
     await queryClient.invalidateQueries();
@@ -624,7 +647,7 @@ export function PostComposer({
           )}
           {schedule && mode === "post" && !optionsOpen && (
             <p className="mt-2 text-[13px] font-medium text-primary">
-              {t("post.scheduledFor", { date: new Date(schedule).toLocaleString() })}
+              {t("post.scheduledFor", { date: formatDateTime(schedule, language) })}
             </p>
           )}
           <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
@@ -665,10 +688,10 @@ export function PostComposer({
               <span aria-live="polite" aria-atomic="true">
                 {t("count.charactersLeft", { count: remaining })}
               </span>
-              {content.length > 0 && (
+              {(content.length > 0 || savedAt) && (
                 <span className="hidden sm:inline">
                   &middot; {restoredDraft.current ? t("composer.draftRestored") : t("composer.draftSaved")}
-                  {savedAt ? ` ${new Date(savedAt).toLocaleTimeString()}` : ""}
+                  {savedAt ? ` ${formatDateTime(savedAt, language)}` : ""}
                 </span>
               )}
               <span className="hidden lg:inline">&middot; {t("composer.ctrlEnter")}</span>

@@ -872,10 +872,12 @@ export const socialRouter = router({
   }),
 
   listHighlights: protectedProcedure
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: z.string().min(1), previewAsOther: z.boolean().optional() }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
-      const me = ctx.session.user.id;
+      // Preview downgrades the owner to a stranger: close-friends /
+      // custom-audience stories must not appear in the preview.
+      const me = input.previewAsOther && input.userId === ctx.session.user.id ? "" : ctx.session.user.id;
       const highlights = await db.storyHighlight.findMany({
         where: { ownerId: input.userId },
         orderBy: { createdAt: "asc" },
@@ -888,7 +890,7 @@ export const socialRouter = router({
         ? await db.story.findMany({ where: { id: { in: metas.map((meta: any) => meta.storyId) } } })
         : [];
       const storyById = new Map(stories.map((story: any) => [story.id, story]));
-      const sets = await loadViewerSocialSets(db, me);
+      const sets = me ? await loadViewerSocialSets(db, me) : { closeFriendAuthorIds: new Set<string>() };
       return {
         items: highlights.map((highlight: any) => ({
           id: highlight.id,
@@ -1137,11 +1139,15 @@ export const socialRouter = router({
   // Profile 3.0
   // -----------------------------------------------------------------------
   profileMeta: protectedProcedure
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: z.string().min(1), previewAsOther: z.boolean().optional() }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const isSelf = input.userId === me;
+      // "View as someone else" downgrades the owner to a stranger on
+      // the server too: hidden guestbook entries and the domain
+      // verification token must not be in the preview response at all,
+      // not merely filtered out by the client.
+      const isSelf = input.userId === me && !input.previewAsOther;
       await requireUser(db, input.userId);
       const [meta, interests, guestbook] = await Promise.all([
         db.profileMeta.findUnique({ where: { userId: input.userId } }).catch((error: unknown) => {

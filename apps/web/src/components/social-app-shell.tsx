@@ -1,8 +1,8 @@
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bell, Bookmark, CalendarDays, CircleEllipsis, Compass, FileText, FolderKanban, Hash, Home, Image, MessageCircle, Palette, PenLine, Radio, Search, Settings, Shield, UserRound, Users, UsersRound, X } from "lucide-react";
+import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, CircleEllipsis, CircleHelp, Clapperboard, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
@@ -22,12 +22,19 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
 import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
-import { playNotificationSound, shouldApplyPersonalizationTheme } from "@/lib/preferences";
-import { applyPersonalization, orderModules } from "@/lib/beta5";
+import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScope } from "@/lib/preferences";
+import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
+import { navPageForPath, type NavPage } from "@/lib/navigation";
+import { quietPrefsFromServer, setQuietPrefs } from "@/components/unique/quiet";
 import { useTheme } from "@/components/theme-provider";
 import { trpc } from "@/utils/trpc";
 
-export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages" | "live" | "daily" | "projects" | "friends" | "admin" | "settings" | "common" | "media" | "personalize";
+/**
+ * @deprecated The active item is derived from the pathname via
+ * lib/navigation (A07); route components no longer need to pass it.
+ * Kept as an alias so existing call sites keep compiling.
+ */
+export type SocialPage = NavPage;
 
 /**
  * Primary destinations. On phones the bottom bar keeps Home, Explore,
@@ -46,17 +53,36 @@ const destinations = [
   { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound, mobileHidden: false },
 ] as const;
 
-/** Secondary destinations behind the expandable "More" section (md+). */
+/**
+ * Secondary destinations behind "More": the expandable section on
+ * md+ and the bottom-bar sheet on phones. Every authenticated
+ * section has its own item here or in `destinations`, so the active
+ * page is always represented (lib/navigation maps route -> page).
+ */
 const moreDestinations = [
   { page: "live", to: "/live", label: "nav.live", icon: Radio },
   { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
   { page: "projects", to: "/projects", label: "nav.projects", icon: FolderKanban },
   { page: "friends", to: "/friends", label: "nav.friends", icon: Users },
+  { page: "spaces", to: "/spaces", label: "nav.spaces", icon: MessagesSquare },
+  { page: "boards", to: "/boards", label: "nav.boards", icon: LayoutGrid },
+  { page: "studio", to: "/studio", label: "nav.studio", icon: Clapperboard },
+  { page: "feeds", to: "/feeds", label: "nav.feeds", icon: Rss },
+  { page: "events", to: "/events", label: "nav.events", icon: CalendarRange },
+  { page: "local", to: "/local", label: "nav.local", icon: MapPin },
+  { page: "ask", to: "/ask", label: "nav.ask", icon: CircleHelp },
+  { page: "timeCapsule", to: "/time-capsule", label: "nav.timeCapsule", icon: Hourglass },
+  { page: "commonGround", to: "/common-ground", label: "nav.commonGround", icon: Sprout },
   { page: "common", to: "/common", label: "beta5.navCommon", icon: UsersRound },
   { page: "media", to: "/media", label: "beta5.navMedia", icon: Image },
+  { page: "status", to: "/status", label: "nav.status", icon: Activity },
   { page: "personalize", to: "/personalize", label: "beta5.navPersonalize", icon: Palette },
   { page: "settings", to: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
+
+type MoreDestination = (typeof moreDestinations)[number] | {
+  page: "admin"; to: "/admin"; label: "nav.admin"; icon: typeof Shield;
+};
 
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -175,17 +201,33 @@ function RightRail() {
 }
 
 export default function SocialAppShell({
-  activePage,
   children,
 }: {
-  activePage: SocialPage;
+  /** @deprecated Ignored: active item derives from the pathname (A07). */
+  activePage?: SocialPage;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+  // Single source of truth for the active item: the current route.
+  // Refresh, history navigation and query params all stay correct
+  // because nothing is hand-passed by route components any more.
+  const activePage = navPageForPath(location.pathname);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  // A "More" destination must show its active item, not hide it
+  // behind a collapsed section (e.g. /personalize, /live).
+  const activeInMore = moreDestinations.some((d) => d.page === activePage)
+    || activePage === "admin";
+  useEffect(() => {
+    if (activeInMore) setMoreOpen(true);
+  }, [activeInMore, location.pathname]);
+  useEffect(() => {
+    setMobileMoreOpen(false);
+  }, [location.pathname]);
   const adminQuery = useQuery({
     ...trpc.admin.me.queryOptions(),
     staleTime: 5 * 60_000,
@@ -218,23 +260,43 @@ export default function SocialAppShell({
     retry: false,
   });
   const personalization = personalizationQuery.data;
+  const lastAutoTheme = useRef<"light" | "dark" | null>(null);
   useEffect(() => {
     if (!personalization) return;
     // After the redesign migration, pre-redesign synced theme values
     // (e.g. a legacy green primary / auto-dark) stay suppressed until the user
-    // re-chooses them in Personalize; radius/sidebar still apply.
-    const fingerprint = JSON.stringify({
-      primary: personalization.theme.primary ?? null,
-      background: personalization.theme.background ?? null,
-      autoTheme: personalization.autoTheme,
-      lightStartMin: personalization.lightStartMin,
-      darkStartMin: personalization.darkStartMin,
-    });
+    // re-chooses them in Personalize (which now says so and applies
+    // them on Save); radius/sidebar still apply.
+    const fingerprint = personalizationThemeFingerprint(personalization);
     const effective = shouldApplyPersonalizationTheme(fingerprint)
       ? personalization
       : { ...personalization, theme: { radius: personalization.theme.radius }, autoTheme: false };
-    const choice = applyPersonalization(effective);
-    if (choice) setTheme(choice);
+    const apply = () => {
+      const choice = applyPersonalization(effective);
+      // Only write the theme when the auto choice actually flips, so
+      // a manual toggle is not fought every tick; the boundary timer
+      // below is what flips it (dark from 19:00 means 19:00, without
+      // needing a refresh).
+      if (choice && choice !== lastAutoTheme.current) {
+        lastAutoTheme.current = choice;
+        setTheme(choice);
+      }
+      return choice;
+    };
+    apply();
+    if (!effective.autoTheme) {
+      lastAutoTheme.current = null;
+      return;
+    }
+    let timer: number | undefined;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        apply();
+        schedule();
+      }, msUntilAutoThemeBoundary(new Date(), effective.lightStartMin, effective.darkStartMin));
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
   }, [personalization, setTheme]);
   useEffect(() => {
     if (!personalization || location.pathname !== "/home") return;
@@ -269,6 +331,30 @@ export default function SocialAppShell({
       cancelled = true;
     };
   }, []);
+  // Account-bound preferences (quiet mirror, synced personalization)
+  // must not carry over to another account on this device.
+  useEffect(() => {
+    if (!myId) return;
+    if (syncAccountScope(myId) === "changed") {
+      clearPersonalizationTheme();
+      lastAutoTheme.current = null;
+      void queryClient.invalidateQueries();
+    }
+  }, [myId, queryClient]);
+  // Keep the Quiet mirror in sync with the server copy for this
+  // account, so hide-counters etc. are right without first visiting
+  // Settings (and never show the previous account's values).
+  const quietPrefsQuery = useQuery({
+    ...trpc.unique.prefs.queryOptions(),
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: Boolean(myId),
+  });
+  useEffect(() => {
+    if (myId && quietPrefsQuery.data) {
+      setQuietPrefs(quietPrefsFromServer(quietPrefsQuery.data), myId);
+    }
+  }, [myId, quietPrefsQuery.data]);
   useChatEvents((event) => {
     if (event.type === "message" || event.type === "read") {
       void chatUnreadQuery.refetch();
@@ -353,6 +439,23 @@ export default function SocialAppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [navigate, personalization]);
 
+  // Personalization may hide More modules, but never the page the
+  // user is currently on: its active item must stay visible.
+  const visibleMoreDestinations: MoreDestination[] = [
+    ...orderModules(
+      moreDestinations.map((d) => d.page),
+      personalization?.sidebar ?? {},
+      (personalization?.hiddenModules ?? []).filter((m) => m !== activePage),
+    ).map((page) => moreDestinations.find((d) => d.page === page)!),
+    ...(isStaff
+      ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as const]
+      : []),
+  ];
+  const mobileSheetDestinations = [
+    ...destinations.filter((d) => d.mobileHidden),
+    ...visibleMoreDestinations,
+  ];
+
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
@@ -368,7 +471,7 @@ export default function SocialAppShell({
             <BrandWordmark />
           </span>
         </Link>
-        <nav aria-label={t("nav.primary")} className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:items-center md:gap-1 lg:items-stretch">
+        <nav aria-label={t("nav.primary")} className="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:items-center md:gap-1 lg:items-stretch">
           {destinations.map(({ page, to, label: labelKey, icon: Icon, mobileHidden }) => { const label = t(labelKey as MessageKey);
             const active = activePage === page;
             const badgeCount = page === "notifications" ? unreadCount : page === "messages" ? chatUnreadCount : 0;
@@ -413,11 +516,29 @@ export default function SocialAppShell({
               </Fragment>
             );
           })}
+          {/* Phones: every non-bottom-bar destination (incl. the
+              active one) lives in this sheet, so /live, /personalize
+              etc. are reachable and marked active on mobile too. */}
+          <button
+            type="button"
+            aria-expanded={mobileMoreOpen}
+            aria-controls="shell-mobile-more"
+            aria-label={t("nav.more")}
+            onClick={() => setMobileMoreOpen((open) => !open)}
+            className={cn(
+              "flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden",
+              activeInMore || destinations.some((d) => d.mobileHidden && d.page === activePage)
+                ? "bg-surface-hover font-semibold text-foreground"
+                : "text-foreground",
+            )}
+          >
+            <CircleEllipsis className="size-[22px] shrink-0" strokeWidth={activeInMore ? 2.2 : 1.7} aria-hidden="true" />
+            <span className="max-w-full truncate">{t("nav.more")}</span>
+          </button>
         </nav>
 
-        {/* More: Live / Daily / Projects / Friends / Settings (+ Admin for
-            staff). Tablet rail shows icons only; labels return at lg.
-            On phones these destinations are in the command palette. */}
+        {/* More: every secondary section (+ Admin for staff). Tablet
+            rail shows icons only; labels return at lg. */}
         <div className="mt-1 hidden md:flex md:flex-col md:items-center lg:items-stretch">
           <button
             type="button"
@@ -432,14 +553,7 @@ export default function SocialAppShell({
           </button>
           {moreOpen && (
             <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-1 flex flex-col items-center gap-1 lg:items-stretch">
-              {orderModules(
-                moreDestinations.map((d) => d.page),
-                personalization?.sidebar ?? {},
-                personalization?.hiddenModules ?? [],
-              )
-                .map((page) => moreDestinations.find((d) => d.page === page)!)
-                .concat(isStaff ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as never] : [])
-                .map(
+              {visibleMoreDestinations.map(
                 ({ page, to, label: labelKey, icon: Icon }) => {
                   const label = t(labelKey as MessageKey);
                   const active = activePage === page;
@@ -535,6 +649,47 @@ export default function SocialAppShell({
       </div>
 
       <RightRail />
+
+      {mobileMoreOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+          role="presentation"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("design.moreNavigation")}
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover p-3 shadow-(--shadow-card)"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <nav id="shell-mobile-more" aria-label={t("design.moreNavigation")} className="grid grid-cols-2 gap-1">
+              {mobileSheetDestinations.map(({ page, to, label: labelKey, icon: Icon }) => {
+                const label = t(labelKey as MessageKey);
+                const active = activePage === page;
+                return (
+                  <Link
+                    key={page}
+                    to={to}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={label}
+                    onClick={() => setMobileMoreOpen(false)}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      active
+                        ? "border border-border-light bg-card font-semibold text-foreground shadow-(--shadow-card)"
+                        : "text-foreground",
+                    )}
+                  >
+                    <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
+                    <span className="min-w-0 truncate">{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      )}
 
       {shortcutsOpen && (
         <div
