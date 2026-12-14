@@ -193,7 +193,7 @@ describe("protected social pages", () => {
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
 
-    expect(destinations).toEqual(["/home", "/search", "/notifications", "/bookmarks", "/profile"]);
+    expect(destinations).toEqual(["/home", "/explore", "/search", "/notifications", "/bookmarks", "/drafts", "/profile"]);
   });
 
   it("reports a failed sign-out and allows another attempt", async () => {

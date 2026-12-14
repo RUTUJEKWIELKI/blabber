@@ -1,12 +1,11 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
+import { safetyRouter } from "./safety";
 import { userRouter } from "./user";
 
 export const appRouter = router({
-  healthCheck: publicProcedure.query(() => {
-    return "OK";
-  }),
+  healthCheck: publicProcedure.query(() => ({ status: "ok", version: "0.2.0", timestamp: new Date().toISOString() })),
   privateData: protectedProcedure.query(({ ctx }) => {
     return {
       message: "This is private",
@@ -16,5 +15,6 @@ export const appRouter = router({
   post: postRouter,
   notification: notificationRouter,
   user: userRouter,
+  safety: safetyRouter,
 });
 export type AppRouter = typeof appRouter;

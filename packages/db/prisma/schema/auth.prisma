@@ -12,6 +12,14 @@ model User {
   city          String?
   website       String?
   bio           String?
+  isPrivate Boolean @default(false)
+  bannerStyle String?
+  statusText String?
+  profileLinks Json?
+  birthdayDay Int?
+  birthdayMonth Int?
+  showBirthday Boolean @default(false)
+  mutedWords String[] @default([])
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -23,6 +31,18 @@ model User {
   bookmarks     Bookmark[]
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsSent     Notification[] @relation("NotificationActor")
+  reposts Repost[]
+  pollVotes PollVote[]
+  hiddenPosts HiddenPost[]
+  muting MutedUser[] @relation("MuteMuter")
+  mutedBy MutedUser[] @relation("MuteMuted")
+  blocking BlockedUser[] @relation("BlockBlocker")
+  blockedBy BlockedUser[] @relation("BlockBlocked")
+  reports Report[]
+  followRequestsSent FollowRequest[] @relation("FollowRequester")
+  followRequestsReceived FollowRequest[] @relation("FollowRequestTarget")
+  followedHashtags FollowedHashtag[]
+  bookmarkCollections BookmarkCollection[]
 
   @@unique([email])
   @@map("user")

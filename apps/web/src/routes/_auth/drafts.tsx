@@ -1,0 +1,52 @@
+import { Button } from "@blabber/ui/components/button";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { CalendarClock, FileText, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { PostComposer, deleteLocalDraft, listLocalDrafts, type LocalDraft } from "@/components/post-composer";
+import { PostFeed } from "@/components/post-feed";
+import SocialAppShell from "@/components/social-app-shell";
+import { trpc } from "@/utils/trpc";
+
+export const Route = createFileRoute("/_auth/drafts")({
+  component: DraftsPage,
+  head: () => ({ meta: [{ title: "Drafts | Incommon" }] }),
+});
+function DraftsPage() {
+  const { session } = Route.useRouteContext();
+  const user = session.data!.user;
+  const queryClient = useQueryClient();
+  const [drafts, setDrafts] = useState<LocalDraft[]>(() => listLocalDrafts());
+  const [editing, setEditing] = useState<LocalDraft | null>(null);
+  return (
+    <SocialAppShell activePage="drafts">
+      <section className="py-6 sm:py-8">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Drafts</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Unfinished posts saved on this device, plus your scheduled posts.</p>
+        <h2 className="mt-8 flex items-center gap-2 font-display text-lg font-semibold"><FileText className="size-5 text-primary" aria-hidden="true" /> Local drafts</h2>
+        {drafts.length === 0 ? <p className="mt-3 rounded-panel border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No drafts. Start writing on Home and it will be saved here automatically.</p>
+        : <ul className="mt-3 space-y-3">{drafts.map((draft) => (
+          <li key={draft.key} className="rounded-panel border border-border bg-card p-4">
+            <p className="text-sm leading-6 whitespace-pre-wrap break-words">{draft.content}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{draft.parentId ? "Reply draft" : "Post draft"}{draft.updatedAt ? ` · saved ${new Date(draft.updatedAt).toLocaleString("en-GB")}` : ""}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" className="min-h-11" onClick={() => setEditing(editing?.key === draft.key ? null : draft)}>{editing?.key === draft.key ? "Close editor" : "Edit & publish"}</Button>
+              <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); if (editing?.key === draft.key) setEditing(null); toast.success("Draft deleted"); }}><Trash2 className="size-4" aria-hidden="true" /> Delete</Button>
+            </div>
+            {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} className="mt-4" onPosted={() => { deleteLocalDraft(draft.key); setDrafts(listLocalDrafts()); setEditing(null); }} />}
+          </li>))}</ul>}
+        <h2 className="mt-10 flex items-center gap-2 font-display text-lg font-semibold"><CalendarClock className="size-5 text-primary" aria-hidden="true" /> Scheduled posts</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Only you can see these until their time comes. Publish now or cancel directly on each scheduled post.</p>
+        <ScheduledActions userId={user.id} />
+      </section>
+    </SocialAppShell>
+  );
+}
+function ScheduledActions({ userId }: { userId: string }) {
+  return (
+    <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
+      <PostFeed currentUserId={userId} scheduledOnly emptyTitle="Nothing scheduled" emptyDescription="Use Schedule in the composer on Home to queue a post." />
+    </div>
+  );
+}

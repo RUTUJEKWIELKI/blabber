@@ -1,0 +1,142 @@
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { protectedProcedure, router } from "../index";
+import { notify } from "../lib/notifications";
+import { normalizeHashtag } from "../lib/text";
+
+const personSelect = { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null } } } } } as const;
+function person(user: any, viewerId: string) {
+  return { id: user.id, name: user.name, username: user.username, image: user.image, bio: user.bio, followerCount: user._count.followers, postCount: user._count.posts, isSelf: user.id === viewerId, isFollowing: false };
+}
+async function requireTarget(ctx: any, userId: string) {
+  if (userId === ctx.session.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot do that to yourself" });
+  const target = await ctx.db.user.findUnique({ where: { id: userId }, select: { id: true, isPrivate: true } });
+  if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
+  return target;
+}
+
+export const safetyRouter = router({
+  state: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    const [muted, blocked, words, requests, followedTags] = await Promise.all([
+      ctx.db.mutedUser.findMany({ where: { muterId: me }, include: { muted: { select: personSelect } } }),
+      ctx.db.blockedUser.findMany({ where: { blockerId: me }, include: { blocked: { select: personSelect } } }),
+      ctx.db.user.findUnique({ where: { id: me }, select: { mutedWords: true, isPrivate: true } }),
+      ctx.db.followRequest.findMany({ where: { targetId: me }, include: { requester: { select: personSelect } }, orderBy: { createdAt: "desc" } }),
+      ctx.db.followedHashtag.findMany({ where: { userId: me }, orderBy: { createdAt: "desc" } }),
+    ]);
+    return {
+      muted: muted.map((r: any) => person(r.muted, me)),
+      blocked: blocked.map((r: any) => person(r.blocked, me)),
+      mutedWords: words?.mutedWords ?? [],
+      isPrivate: words?.isPrivate ?? false,
+      followRequests: requests.map((r: any) => ({ ...person(r.requester, me), requestedAt: r.createdAt.toISOString() })),
+      followedHashtags: followedTags.map((r: any) => r.tag),
+    };
+  }),
+  toggleMute: protectedProcedure.input(z.object({ userId: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    await requireTarget(ctx, input.userId);
+    const me = ctx.session.user.id;
+    const existing = await ctx.db.mutedUser.findUnique({ where: { muterId_mutedId: { muterId: me, mutedId: input.userId } } });
+    if (existing) await ctx.db.mutedUser.delete({ where: { muterId_mutedId: { muterId: me, mutedId: input.userId } } });
+    else await ctx.db.mutedUser.create({ data: { muterId: me, mutedId: input.userId } });
+    return { muted: !existing };
+  }),
+  toggleBlock: protectedProcedure.input(z.object({ userId: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    await requireTarget(ctx, input.userId);
+    const me = ctx.session.user.id;
+    const existing = await ctx.db.blockedUser.findUnique({ where: { blockerId_blockedId: { blockerId: me, blockedId: input.userId } } });
+    if (existing) await ctx.db.blockedUser.delete({ where: { blockerId_blockedId: { blockerId: me, blockedId: input.userId } } });
+    else {
+      await ctx.db.blockedUser.create({ data: { blockerId: me, blockedId: input.userId } });
+      await ctx.db.follow.deleteMany({ where: { OR: [{ followerId: me, followingId: input.userId }, { followerId: input.userId, followingId: me }] } });
+      await ctx.db.followRequest.deleteMany({ where: { OR: [{ requesterId: me, targetId: input.userId }, { requesterId: input.userId, targetId: me }] } });
+    }
+    return { blocked: !existing };
+  }),
+  setMutedWords: protectedProcedure.input(z.object({ words: z.array(z.string().trim().min(1).max(50)).max(100) })).mutation(async ({ ctx, input }) => {
+    const words = [...new Set(input.words.map((w) => w.toLowerCase()))];
+    await ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { mutedWords: words } });
+    return { mutedWords: words };
+  }),
+  setPrivate: protectedProcedure.input(z.object({ isPrivate: z.boolean() })).mutation(async ({ ctx, input }) => {
+    await ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { isPrivate: input.isPrivate } });
+    return { isPrivate: input.isPrivate };
+  }),
+  respondFollowRequest: protectedProcedure.input(z.object({ userId: z.string().min(1), accept: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    const request = await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: input.userId, targetId: me } } });
+    if (!request) throw new TRPCError({ code: "NOT_FOUND", message: "That follow request does not exist" });
+    await ctx.db.followRequest.delete({ where: { requesterId_targetId: { requesterId: input.userId, targetId: me } } });
+    if (input.accept) {
+      await ctx.db.follow.upsert({ where: { followerId_followingId: { followerId: input.userId, followingId: me } }, create: { followerId: input.userId, followingId: me }, update: {} });
+      await notify(ctx.db, { recipientIds: [input.userId], actorId: me, type: "FOLLOW_ACCEPTED" });
+    }
+    return { accepted: input.accept };
+  }),
+  toggleFollowHashtag: protectedProcedure.input(z.object({ tag: z.string().trim().min(1).max(60) })).mutation(async ({ ctx, input }) => {
+    const tag = normalizeHashtag(input.tag);
+    const me = ctx.session.user.id;
+    const existing = await ctx.db.followedHashtag.findUnique({ where: { userId_tag: { userId: me, tag } } });
+    if (existing) await ctx.db.followedHashtag.delete({ where: { userId_tag: { userId: me, tag } } });
+    else await ctx.db.followedHashtag.create({ data: { userId: me, tag } });
+    return { tag, following: !existing };
+  }),
+  exportData: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    const [profile, posts, bookmarks, following, followers, notifications, likes] = await Promise.all([
+      ctx.db.user.findUnique({ where: { id: me }, select: { id: true, name: true, email: true, username: true, bio: true, website: true, city: true, country: true, createdAt: true, isPrivate: true, statusText: true, profileLinks: true } }),
+      ctx.db.post.findMany({ where: { authorId: me }, orderBy: { createdAt: "desc" }, take: 1000, select: { id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true, imageAlt: true, scheduledAt: true, viewCount: true, createdAt: true, editedAt: true } }),
+      ctx.db.bookmark.findMany({ where: { userId: me }, include: { collection: { select: { name: true } } } }),
+      ctx.db.follow.findMany({ where: { followerId: me }, select: { followingId: true, createdAt: true } }),
+      ctx.db.follow.findMany({ where: { followingId: me }, select: { followerId: true, createdAt: true } }),
+      ctx.db.notification.findMany({ where: { recipientId: me }, orderBy: { createdAt: "desc" }, take: 500, select: { id: true, type: true, actorId: true, postId: true, readAt: true, createdAt: true } }),
+      ctx.db.like.findMany({ where: { userId: me }, select: { postId: true, createdAt: true } }),
+    ]);
+    return { exportedAt: new Date().toISOString(), profile, posts, bookmarks, following, followers, notifications, likes };
+  }),
+  collections: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await ctx.db.bookmarkCollection.findMany({ where: { userId: ctx.session.user.id }, include: { _count: { select: { bookmarks: true } } }, orderBy: { createdAt: "asc" } });
+    return rows.map((r: any) => ({ id: r.id, name: r.name, count: r._count.bookmarks }));
+  }),
+  createCollection: protectedProcedure.input(z.object({ name: z.string().trim().min(1).max(50) })).mutation(async ({ ctx, input }) => {
+    try {
+      const row = await ctx.db.bookmarkCollection.create({ data: { userId: ctx.session.user.id, name: input.name } });
+      return { id: row.id, name: row.name, count: 0 };
+    } catch { throw new TRPCError({ code: "CONFLICT", message: "That collection already exists" }); }
+  }),
+  deleteCollection: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    await ctx.db.bookmarkCollection.deleteMany({ where: { id: input.id, userId: ctx.session.user.id } });
+    return { deleted: true };
+  }),
+  setBookmarkMeta: protectedProcedure.input(z.object({ postId: z.string().min(1), collectionId: z.string().nullish(), note: z.string().trim().max(300).nullish() })).mutation(async ({ ctx, input }) => {
+    const me = ctx.session.user.id;
+    if (input.collectionId) {
+      const collection = await ctx.db.bookmarkCollection.findFirst({ where: { id: input.collectionId, userId: me }, select: { id: true } });
+      if (!collection) throw new TRPCError({ code: "NOT_FOUND", message: "That collection does not exist" });
+    }
+    await ctx.db.bookmark.upsert({
+      where: { userId_postId: { userId: me, postId: input.postId } },
+      create: { userId: me, postId: input.postId, collectionId: input.collectionId ?? null, note: input.note ?? null },
+      update: { collectionId: input.collectionId ?? null, note: input.note ?? null },
+    });
+    return { saved: true };
+  }),
+  authorStats: protectedProcedure.query(async ({ ctx }) => {
+    const me = ctx.session.user.id;
+    const days: Array<{ date: string; posts: number; likes: number; followers: number }> = [];
+    const since = new Date(); since.setHours(0,0,0,0); since.setDate(since.getDate() - 13);
+    const [posts, likes, followers] = await Promise.all([
+      ctx.db.post.findMany({ where: { authorId: me, createdAt: { gte: since } }, select: { createdAt: true } }),
+      ctx.db.like.findMany({ where: { post: { authorId: me }, createdAt: { gte: since } }, select: { createdAt: true } }),
+      ctx.db.follow.findMany({ where: { followingId: me, createdAt: { gte: since } }, select: { createdAt: true } }),
+    ]);
+    for (let i = 0; i < 14; i++) {
+      const day = new Date(since); day.setDate(since.getDate() + i);
+      const key = day.toISOString().slice(0, 10);
+      const count = (rows: any[]) => rows.filter((r) => r.createdAt.toISOString().slice(0,10) === key).length;
+      days.push({ date: key, posts: count(posts), likes: count(likes), followers: count(followers) });
+    }
+    return days;
+  }),
+});

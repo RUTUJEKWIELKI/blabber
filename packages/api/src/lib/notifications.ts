@@ -1,6 +1,6 @@
 import { parseMentions } from "./text";
 
-export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION";
+export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED";
 
 type NotificationDb = {
   notification: {
@@ -14,11 +14,10 @@ type NotificationDb = {
     }) => Promise<unknown>;
   };
   user: {
-    findMany: (args: {
-      where: { username: { in: string[] } };
-      select: { id: true };
-    }) => Promise<Array<{ id: string }>>;
+    findMany: (args: any) => Promise<Array<{ id: string }>>;
   };
+  mutedUser?: { findMany: (args: any) => Promise<Array<{ muterId: string }>> };
+  blockedUser?: { findMany: (args: any) => Promise<Array<{ blockerId: string; blockedId: string }>> };
 };
 
 export async function notify(
@@ -34,8 +33,22 @@ export async function notify(
     (id) => id !== input.actorId,
   );
   if (recipientIds.length === 0) return;
+  let allowed = recipientIds;
+  try {
+    if (db.mutedUser) {
+      const muted = await db.mutedUser.findMany({ where: { mutedId: input.actorId, muterId: { in: recipientIds } }, select: { muterId: true } });
+      const skip = new Set(muted.map((row) => row.muterId));
+      allowed = allowed.filter((id) => !skip.has(id));
+    }
+    if (db.blockedUser) {
+      const blocks = await db.blockedUser.findMany({ where: { OR: [{ blockerId: input.actorId, blockedId: { in: recipientIds } }, { blockedId: input.actorId, blockerId: { in: recipientIds } }] }, select: { blockerId: true, blockedId: true } });
+      const skip = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
+      allowed = allowed.filter((id) => !skip.has(id) || id === input.actorId);
+    }
+  } catch { /* safety tables may not exist before migration in dev */ }
+  if (allowed.length === 0) return;
   await db.notification.createMany({
-    data: recipientIds.map((recipientId) => ({
+    data: allowed.map((recipientId) => ({
       recipientId,
       actorId: input.actorId,
       type: input.type,

@@ -3,7 +3,8 @@ import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AtSign, Bell, Heart, MessageCircle, UserPlus } from "lucide-react";
+import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, UserCheck, UserPlus } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import SocialAppShell from "@/components/social-app-shell";
@@ -21,13 +22,18 @@ const TYPE_META = {
   REPLY: { icon: MessageCircle, verb: "replied to your post" },
   FOLLOW: { icon: UserPlus, verb: "started following you" },
   MENTION: { icon: AtSign, verb: "mentioned you" },
+  QUOTE: { icon: Quote, verb: "quoted your post" },
+  REPOST: { icon: Repeat2, verb: "reposted your post" },
+  FOLLOW_REQUEST: { icon: UserPlus, verb: "requested to follow you" },
+  FOLLOW_ACCEPTED: { icon: UserCheck, verb: "accepted your follow request" },
 } as const;
 
 function NotificationsPage() {
   const queryClient = useQueryClient();
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const notificationsQuery = useInfiniteQuery(
     trpc.notification.list.infiniteQueryOptions(
-      { limit: 20 },
+      { limit: 20, ...(typeFilter !== "all" ? { type: typeFilter as any } : {}) },
       { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
     ),
   );
@@ -58,9 +64,18 @@ function NotificationsPage() {
     post: { id: string; content: string; parentId: string | null } | null;
     readAt: string | null;
     createdAt: string;
+    groupCount?: number;
+    groupActorNames?: string[];
   };
   const items = (notificationsQuery.data?.pages.flatMap((page) => page.items) ?? []) as NotificationItem[];
   const hasUnread = items.some((item) => !item.readAt);
+  const seenLikePosts = new Set<string>();
+  const displayItems = items.filter((item) => {
+    if (item.type !== "LIKE" || !item.post) return true;
+    if (seenLikePosts.has(item.post.id)) return false;
+    seenLikePosts.add(item.post.id);
+    return true;
+  });
 
   return (
     <SocialAppShell activePage="notifications">
@@ -85,7 +100,12 @@ function NotificationsPage() {
           </Button>
         </div>
 
-        <div className="mt-6 overflow-hidden rounded-panel border border-border bg-card">
+        <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label="Filter notifications">
+          {[["all","All"],["LIKE","Likes"],["REPLY","Replies"],["FOLLOW","Follows"],["MENTION","Mentions"],["QUOTE","Quotes"],["REPOST","Reposts"],["FOLLOW_REQUEST","Requests"]].map(([value,label]) => (
+            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-accent text-foreground" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
+          ))}
+        </div>
+        <div className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
           {notificationsQuery.isPending ? (
             <div className="space-y-3 p-4 sm:p-5" role="status" aria-label="Loading notifications">
               <Skeleton className="h-11 w-64" />
@@ -106,7 +126,7 @@ function NotificationsPage() {
                 Try again
               </Button>
             </div>
-          ) : items.length === 0 ? (
+          ) : displayItems.length === 0 ? (
             <div className="flex flex-col items-center px-4 py-12 text-center sm:px-5">
               <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
                 <Bell className="size-6" aria-hidden="true" />
@@ -118,7 +138,7 @@ function NotificationsPage() {
             </div>
           ) : (
             <ul className="divide-y divide-border">
-              {items.map((item) => {
+              {displayItems.map((item) => {
                 const meta = TYPE_META[item.type];
                 const Icon = meta.icon;
                 const unread = !item.readAt;
@@ -146,7 +166,7 @@ function NotificationsPage() {
                           >
                             {item.actor.name}
                           </Link>{" "}
-                          {meta.verb}
+                          {item.type === "LIKE" && (item.groupCount ?? 1) > 1 ? `and ${(item.groupCount ?? 1) - 1} others liked your post` : meta.verb}
                           <span className="text-muted-foreground">
                             {" "}
                             &middot; {formatRelativeTime(item.createdAt)}

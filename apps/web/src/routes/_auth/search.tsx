@@ -37,6 +37,8 @@ function SearchPage() {
   const navigate = Route.useNavigate();
   const [term, setTerm] = useState(q ?? "");
   const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
+  const [resultTab, setResultTab] = useState<"all" | "people" | "posts" | "hashtags">("all");
+  const [sort, setSort] = useState<"latest" | "top">("latest");
   const deferredTerm = useDeferredValue(term.trim());
   const hasQuery = deferredTerm.length > 0;
   const hashtag = deferredTerm.startsWith("#") ? deferredTerm.slice(1) : undefined;
@@ -63,7 +65,7 @@ function SearchPage() {
   }, [deferredTerm, hasQuery]);
 
   const peopleQuery = useQuery({
-    ...trpc.user.search.queryOptions({ query: peopleTerm }),
+    ...trpc.user.search.queryOptions({ query: peopleTerm, sort: sort === "top" ? "popular" : "newest" }),
     enabled: hasQuery && !hashtag,
   });
   const trendingQuery = useQuery({
@@ -116,6 +118,18 @@ function SearchPage() {
           )}
         </form>
 
+        {hasQuery && (
+          <div className="mt-6 flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label="Search results">
+            {([["all","All"],["people","People"],["posts","Posts"],["hashtags","Hashtags"]] as const).map(([id,label]) => (
+              <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>{label}</button>
+            ))}
+            <label className="ml-auto flex items-center gap-2 pb-1 text-sm text-muted-foreground">Sort
+              <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort search results" className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground">
+                <option value="latest">Newest</option><option value="top">Most popular</option>
+              </select></label>
+          </div>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">Operators: from:username and #tag, for example <button type="button" className="min-h-11 cursor-pointer font-medium text-primary underline-offset-4 hover:underline" onClick={() => runSearch("from:ola #krakow")}>from:ola #krakow</button></p>
         {!hasQuery ? (
           <div className="mt-8 space-y-8">
             {recent.length > 0 && (
@@ -194,7 +208,7 @@ function SearchPage() {
           </div>
         ) : (
           <>
-            {!hashtag && (
+            {(resultTab === "all" || resultTab === "people") && !hashtag && (
               <div className="mt-8">
                 <h2 className="font-display text-lg font-semibold">People</h2>
                 <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
@@ -252,21 +266,22 @@ function SearchPage() {
               </div>
             )}
 
-            <div className="mt-8">
+            {(resultTab === "all" || resultTab === "posts" || resultTab === "hashtags") && <div className="mt-8">
               <h2 className="font-display text-lg font-semibold">
                 {hashtag ? `Posts with #${hashtag}` : "Posts"}
               </h2>
               <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
                 <PostFeed
-                  key={deferredTerm}
+                  key={`${deferredTerm}-${sort}`}
                   currentUserId={user.id}
                   query={hashtag ? undefined : deferredTerm}
                   hashtag={hashtag}
+                  sort={sort}
                   emptyTitle="No posts match your search"
                   emptyDescription="Try a different word or check the spelling."
                 />
               </div>
-            </div>
+            </div>}
           </>
         )}
       </section>

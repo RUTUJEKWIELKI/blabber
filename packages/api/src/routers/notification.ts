@@ -9,11 +9,12 @@ export const notificationRouter = router({
       z.object({
         limit: z.number().int().min(1).max(50).default(20),
         cursor: z.string().nullish(),
+        type: z.enum(["LIKE","REPLY","FOLLOW","MENTION","QUOTE","REPOST","FOLLOW_REQUEST","FOLLOW_ACCEPTED"]).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
       const items = await ctx.db.notification.findMany({
-        where: { recipientId: ctx.session.user.id },
+        where: { recipientId: ctx.session.user.id, ...(input.type ? { type: input.type } : {}) },
         include: {
           actor: { select: { id: true, name: true, username: true, image: true } },
           post: { select: { id: true, content: true, parentId: true } },
@@ -26,6 +27,8 @@ export const notificationRouter = router({
       const page = hasMore ? items.slice(0, input.limit) : items;
       return {
         items: page.map((item: (typeof page)[number]) => ({
+          groupCount: item.type === "LIKE" && item.post ? page.filter((other: any) => other.type === "LIKE" && other.post?.id === item.post.id).length : 1,
+          groupActorNames: item.type === "LIKE" && item.post ? page.filter((other: any) => other.type === "LIKE" && other.post?.id === item.post.id).map((other: any) => other.actor.name) : [item.actor.name],
           id: item.id,
           type: item.type,
           actor: item.actor,

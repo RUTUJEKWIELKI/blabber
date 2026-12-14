@@ -10,7 +10,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
 import { trpc } from "@/utils/trpc";
 
-type ProfileTab = "posts" | "replies" | "likes" | "bookmarks";
+type ProfileTab = "posts" | "replies" | "likes" | "bookmarks" | "reposts";
 type PeopleList = "followers" | "following";
 
 export function ProfileTabs({
@@ -47,6 +47,7 @@ export function ProfileTabs({
     { id: "posts", label: "Posts" },
     { id: "replies", label: "Replies" },
     { id: "likes", label: "Likes" },
+    { id: "reposts", label: "Reposts" },
     ...(isSelf ? [{ id: "bookmarks" as const, label: "Bookmarks" }] : []),
   ];
 
@@ -208,6 +209,9 @@ export function ProfileTabs({
             emptyTitle="No liked posts yet"
             emptyDescription={isSelf ? "Posts you like will show up here." : `${profileName} has not liked any posts yet.`}
           />
+        )}
+        {tab === "reposts" && (
+          <PostFeed key="reposts" currentUserId={currentUserId} repostedById={profileId} emptyTitle="No reposts yet" emptyDescription={isSelf ? "Posts you repost will show up here." : `${profileName} has not reposted anything yet.`} />
         )}
         {tab === "bookmarks" && isSelf && (
           <PostFeed

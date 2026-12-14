@@ -1,0 +1,220 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { labels, t } from "./i18n";
+import {
+  applyStoredPreferences,
+  getAccent,
+  getContrast,
+  getFeedDensity,
+  getFeedTab,
+  getLanguage,
+  getReadPostIds,
+  getReduceMotion,
+  getScrollPosition,
+  getSoundNotifications,
+  getTextSize,
+  getTimeFormat,
+  isPostRead,
+  markPostRead,
+  MAX_READ_POSTS,
+  parseAccent,
+  parseBoolean,
+  parseContrast,
+  parseFeedDensity,
+  parseLanguage,
+  parseReadPostIds,
+  parseTextSize,
+  parseTimeFormat,
+  playNotificationSound,
+  PREFERENCES_EVENT,
+  setAccent,
+  setContrast,
+  setFeedDensity,
+  setFeedTab,
+  setLanguage,
+  setReduceMotion,
+  setScrollPosition,
+  setSoundNotifications,
+  setTextSize,
+  setTimeFormat,
+} from "./preferences";
+
+beforeEach(() => {
+  window.localStorage.clear();
+  const root = document.documentElement;
+  delete root.dataset.density;
+  delete root.dataset.contrast;
+  delete root.dataset.textSize;
+  delete root.dataset.reduceMotion;
+  delete root.dataset.accent;
+  root.lang = "en";
+});
+
+describe("preference parsers", () => {
+  it("fall back to defaults for missing or unknown values", () => {
+    expect(parseFeedDensity(null)).toBe("comfortable");
+    expect(parseFeedDensity("compact")).toBe("compact");
+    expect(parseFeedDensity("wide")).toBe("comfortable");
+    expect(parseContrast("high")).toBe("high");
+    expect(parseContrast("ultra")).toBe("normal");
+    expect(parseTextSize("s")).toBe("s");
+    expect(parseTextSize("l")).toBe("l");
+    expect(parseTextSize("xl")).toBe("m");
+    expect(parseAccent("clay")).toBe("clay");
+    expect(parseAccent("ink")).toBe("ink");
+    expect(parseAccent("purple")).toBe("green");
+    expect(parseLanguage("pl")).toBe("pl");
+    expect(parseLanguage("en")).toBe("en");
+    expect(parseTimeFormat("absolute")).toBe("absolute");
+    expect(parseTimeFormat("weird")).toBe("relative");
+    expect(parseBoolean("true", false)).toBe(true);
+    expect(parseBoolean("false", true)).toBe(false);
+    expect(parseBoolean(null, true)).toBe(true);
+    expect(parseBoolean("yes", false)).toBe(false);
+  });
+
+  it("parses read post ids defensively", () => {
+    expect(parseReadPostIds(null)).toEqual([]);
+    expect(parseReadPostIds("not json")).toEqual([]);
+    expect(parseReadPostIds('{"a":1}')).toEqual([]);
+    expect(parseReadPostIds('["a", 2, "", "a", "b"]')).toEqual(["a", "b"]);
+  });
+});
+
+describe("preference storage and application", () => {
+  it("round-trips every preference and mirrors it onto <html>", () => {
+    setFeedDensity("compact");
+    setContrast("high");
+    setTextSize("l");
+    setReduceMotion(true);
+    setAccent("clay");
+    setLanguage("pl");
+    setTimeFormat("absolute");
+    setSoundNotifications(true);
+
+    expect(getFeedDensity()).toBe("compact");
+    expect(getContrast()).toBe("high");
+    expect(getTextSize()).toBe("l");
+    expect(getReduceMotion()).toBe(true);
+    expect(getAccent()).toBe("clay");
+    expect(getLanguage()).toBe("pl");
+    expect(getTimeFormat()).toBe("absolute");
+    expect(getSoundNotifications()).toBe(true);
+
+    const root = document.documentElement;
+    expect(root.dataset.density).toBe("compact");
+    expect(root.dataset.contrast).toBe("high");
+    expect(root.dataset.textSize).toBe("l");
+    expect(root.dataset.reduceMotion).toBe("true");
+    expect(root.dataset.accent).toBe("clay");
+    expect(root.lang).toBe("pl");
+  });
+
+  it("uses safe defaults when nothing is stored", () => {
+    expect(getFeedDensity()).toBe("comfortable");
+    expect(getContrast()).toBe("normal");
+    expect(getTextSize()).toBe("m");
+    expect(getAccent()).toBe("green");
+    expect(getTimeFormat()).toBe("relative");
+    expect(getSoundNotifications()).toBe(false);
+  });
+
+  it("applyStoredPreferences restores all data attributes", () => {
+    window.localStorage.setItem("incommon:feed-density", "compact");
+    window.localStorage.setItem("incommon:contrast", "high");
+    window.localStorage.setItem("incommon:text-size", "s");
+    window.localStorage.setItem("incommon:reduce-motion", "true");
+    window.localStorage.setItem("incommon:accent", "ink");
+    window.localStorage.setItem("incommon:language", "pl");
+
+    applyStoredPreferences();
+
+    const root = document.documentElement;
+    expect(root.dataset.density).toBe("compact");
+    expect(root.dataset.contrast).toBe("high");
+    expect(root.dataset.textSize).toBe("s");
+    expect(root.dataset.reduceMotion).toBe("true");
+    expect(root.dataset.accent).toBe("ink");
+    expect(root.lang).toBe("pl");
+  });
+
+  it("dispatches the preferences event on change", () => {
+    const listener = vi.fn();
+    window.addEventListener(PREFERENCES_EVENT, listener);
+    setLanguage("pl");
+    window.removeEventListener(PREFERENCES_EVENT, listener);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((listener.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      key: "incommon:language",
+    });
+  });
+});
+
+describe("read posts", () => {
+  it("marks, dedupes and reports read posts", () => {
+    expect(isPostRead("a")).toBe(false);
+    markPostRead("a");
+    markPostRead("b");
+    markPostRead("a");
+    expect(isPostRead("a")).toBe(true);
+    expect(getReadPostIds()).toEqual(["b", "a"]);
+  });
+
+  it("keeps only the most recent ids up to the cap", () => {
+    for (let index = 0; index < MAX_READ_POSTS + 25; index += 1) {
+      markPostRead(`post-${index}`);
+    }
+    const ids = getReadPostIds();
+    expect(ids).toHaveLength(MAX_READ_POSTS);
+    expect(ids[0]).toBe("post-25");
+    expect(ids[ids.length - 1]).toBe(`post-${MAX_READ_POSTS + 24}`);
+    expect(isPostRead("post-0")).toBe(false);
+  });
+});
+
+describe("feed tab and scroll memory", () => {
+  it("round-trips the feed tab with a fallback", () => {
+    expect(getFeedTab()).toBe("for-you");
+    expect(getFeedTab("following")).toBe("following");
+    setFeedTab("following");
+    expect(getFeedTab()).toBe("following");
+  });
+
+  it("round-trips scroll positions per key and rejects junk", () => {
+    expect(getScrollPosition("home")).toBe(0);
+    setScrollPosition("home", 1234.6);
+    setScrollPosition("explore", 40);
+    expect(getScrollPosition("home")).toBe(1235);
+    expect(getScrollPosition("explore")).toBe(40);
+    setScrollPosition("home", -5);
+    expect(getScrollPosition("home")).toBe(1235);
+    window.localStorage.setItem("incommon:scroll:home", "junk");
+    expect(getScrollPosition("home")).toBe(0);
+  });
+});
+
+describe("notification sound", () => {
+  it("stays silent while the toggle is off", () => {
+    expect(playNotificationSound()).toBe(false);
+  });
+
+  it("does not throw when enabled without WebAudio", () => {
+    setSoundNotifications(true);
+    expect(() => playNotificationSound()).not.toThrow();
+  });
+});
+
+describe("i18n labels", () => {
+  it("covers the same keys in English and Polish", () => {
+    expect(Object.keys(labels.pl).sort()).toEqual(Object.keys(labels.en).sort());
+    for (const value of Object.values(labels.pl)) expect(value.length).toBeGreaterThan(0);
+  });
+
+  it("translates navigation labels", () => {
+    expect(t("en", "home")).toBe("Home");
+    expect(t("pl", "home")).toBe("Strona główna");
+    expect(t("pl", "bookmarks")).toBe("Zakładki");
+    expect(t("pl", "peopleToFollow")).toBe("Kogo obserwować");
+    expect(t("en", "shortcuts")).toBe("Keyboard shortcuts");
+  });
+});

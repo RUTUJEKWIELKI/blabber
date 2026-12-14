@@ -6,6 +6,7 @@ import Fastify from "fastify";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
+import { registerPlatformRoutes } from "./platform";
 import { auth, db } from "./services";
 
 const baseCorsConfig = {
@@ -65,6 +66,14 @@ fastify.register(fastifyTRPCPlugin, {
 // Public share/embed surfaces (Discord/Facebook/X crawlers, oEmbed, iframes).
 // CORS_ORIGIN is the web origin, BETTER_AUTH_URL is this server's public origin.
 registerEmbedRoutes(fastify as never, {
+  db: db as never,
+  webOrigin: ENV.CORS_ORIGIN,
+  serverOrigin: ENV.BETTER_AUTH_URL,
+});
+
+// Public platform surfaces: link preview, sitemap/robots, RSS/JSON feeds,
+// explore/tag share pages, health. Same origins as the embed routes.
+registerPlatformRoutes(fastify as never, {
   db: db as never,
   webOrigin: ENV.CORS_ORIGIN,
   serverOrigin: ENV.BETTER_AUTH_URL,

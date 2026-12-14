@@ -28,6 +28,19 @@ apply it before deploying that code).
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Fastify, TRPC, and more.
 
+## What's new (2026-12-14)
+
+67 additions: quotes, reposts, polls, image/link cards, scheduling, drafts page,
+edit history, views, likers, hide/report/mute/block, muted words, private
+accounts with follow requests, sessions/password/export, Explore, hashtag
+pages and following, trending people, top posts, search operators and
+autocomplete, profile banner/links/status/birthday, bookmark collections and
+notes, author stats, notification filters/grouping/sound, accessibility and
+personalization preferences, PWA/offline, sitemap/robots/RSS/JSON Feed,
+richer embeds, `/health` and `/status`. Full checklist with evidence:
+[docs/67-things-2026-12-14.md](docs/67-things-2026-12-14.md). Database changes
+are in migration `20261214010000_sixty_seven` and must be applied before deploy.
+
 ## Features
 
 - **TypeScript** - For type safety and improved developer experience

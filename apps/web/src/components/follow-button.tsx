@@ -8,16 +8,18 @@ export function FollowButton({
   userId,
   name,
   isFollowing,
+  requested = false,
 }: {
   userId: string;
   name: string;
   isFollowing: boolean;
+  requested?: boolean;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation(
     trpc.user.toggleFollow.mutationOptions({
       onSuccess: async (result) => {
-        toast.success(result.following ? `You follow ${name}` : `You unfollowed ${name}`);
+        toast.success(result.requested ? `Follow request sent to ${name}` : result.following ? `You follow ${name}` : `You unfollowed ${name}`);
         await queryClient.invalidateQueries();
       },
       onError: (error) => toast.error(error.message),
@@ -26,15 +28,15 @@ export function FollowButton({
   return (
     <Button
       type="button"
-      variant={isFollowing ? "outline" : "default"}
+      variant={isFollowing || requested ? "outline" : "default"}
       size="sm"
       className="min-h-11 shrink-0"
-      aria-pressed={isFollowing}
-      aria-label={isFollowing ? `Unfollow ${name}` : `Follow ${name}`}
+      aria-pressed={isFollowing || requested}
+      aria-label={requested ? `Cancel follow request to ${name}` : isFollowing ? `Unfollow ${name}` : `Follow ${name}`}
       disabled={mutation.isPending}
       onClick={() => mutation.mutate({ userId })}
     >
-      {mutation.isPending ? "Updating..." : isFollowing ? "Following" : "Follow"}
+      {mutation.isPending ? "Updating..." : requested ? "Requested" : isFollowing ? "Following" : "Follow"}
     </Button>
   );
 }

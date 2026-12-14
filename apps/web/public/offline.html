@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — incommon</title>
+    <meta name="theme-color" content="#F7F3EC" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #f7f3ec;
+        --ink: #1c2420;
+        --muted: #59645d;
+        --green: #175e4c;
+        --border: #ddd5c6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #121613;
+          --ink: #edf2ee;
+          --muted: #b7c2b9;
+          --green: #7fc8a9;
+          --border: #39423c;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: system-ui, sans-serif;
+      }
+      main { max-width: 26rem; }
+      .wordmark {
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        font-size: 1.5rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .wordmark::after {
+        display: inline-block;
+        width: 0.16em;
+        aspect-ratio: 1;
+        margin-left: 0.06em;
+        border-radius: 50%;
+        background: var(--green);
+        content: "";
+      }
+      h1 {
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        font-size: 2rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 2rem 0 0.5rem;
+      }
+      p { color: var(--muted); line-height: 1.6; margin: 0 0 1.5rem; }
+      button {
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        border: 1px solid var(--border);
+        border-radius: 0.375rem;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--green); color: var(--green); }
+      button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="wordmark">incommon</div>
+      <h1>You are offline</h1>
+      <p>
+        incommon could not reach the network. Check your connection, then try again — your
+        drafts and settings are stored on this device.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

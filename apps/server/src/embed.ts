@@ -11,15 +11,31 @@
 
 export type EmbedTheme = "light" | "dark" | "auto";
 
+export type PublicAuthor = { id: string; name: string; username: string | null; image: string | null };
+
+export type PublicQuotedPost = {
+  id: string;
+  content: string;
+  author: PublicAuthor;
+};
+
+export type PublicPoll = {
+  endsAt: Date | null;
+  options: { id: string; label: string; votes: number }[];
+};
+
 export type PublicPost = {
   id: string;
   content: string;
   parentId: string | null;
   createdAt: Date;
   editedAt: Date | null;
-  author: { id: string; name: string; username: string | null; image: string | null };
+  author: PublicAuthor;
   likeCount: number;
   replyCount: number;
+  /** Present only when the quoted post itself is public. */
+  quotedPost?: PublicQuotedPost | null;
+  poll?: PublicPoll | null;
 };
 
 export type PublicProfile = {
@@ -263,6 +279,15 @@ function embedCss(theme: EmbedTheme): string {
   .wordmark i{color:var(--accent);font-style:normal}
   .stats{display:flex;gap:18px;flex-wrap:wrap}
   .stats b{color:var(--ink)}
+  .quote{margin:14px 0 0;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:12px 14px}
+  .quote .qhead{font-size:.875rem}
+  .quote .qcontent{margin:6px 0 0;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+  .poll{margin:16px 0 0;display:grid;gap:8px}
+  .poll-option{position:relative;border:1px solid var(--line);border-radius:6px;padding:9px 12px;overflow:hidden}
+  .poll-bar{position:absolute;inset:0 auto 0 0;background:var(--accent);opacity:.16}
+  .poll-row{position:relative;display:flex;justify-content:space-between;gap:16px}
+  .poll-pct{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .poll-meta{color:var(--muted);font-size:.875rem}
   `;
 }
 
@@ -294,6 +319,33 @@ function embedShell(title: string, theme: EmbedTheme, inner: string): string {
 `;
 }
 
+function quotedHtml(quoted: PublicQuotedPost, web: string): string {
+  const quotedUrl = `${web}/posts/${encodeURIComponent(quoted.id)}`;
+  return `<blockquote class="quote">
+        <div class="qhead"><a class="name" href="${escapeHtml(quotedUrl)}" target="_blank" rel="noopener">${escapeHtml(quoted.author.name)}</a>${quoted.author.username ? ` <span class="handle">${escapeHtml(handle(quoted.author.username))}</span>` : ""}</div>
+        <p class="qcontent">${richTextHtml(quoted.content, web)}</p>
+      </blockquote>`;
+}
+
+function pollHtml(poll: PublicPoll): string {
+  const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
+  const options = poll.options
+    .map((option) => {
+      const pct = total > 0 ? Math.round((option.votes / total) * 100) : 0;
+      return `<div class="poll-option"><span class="poll-bar" style="width:${pct}%"></span><span class="poll-row"><span>${escapeHtml(option.label)}</span><span class="poll-pct">${pct}% · ${option.votes}</span></span></div>`;
+    })
+    .join("\n        ");
+  const ends = poll.endsAt
+    ? poll.endsAt.getTime() > Date.now()
+      ? `Ends ${poll.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+      : `Poll ended ${poll.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`
+    : "Poll";
+  return `<div class="poll" role="group" aria-label="Poll results">
+        ${options}
+        <span class="poll-meta">${total} ${total === 1 ? "vote" : "votes"} · ${escapeHtml(ends)}</span>
+      </div>`;
+}
+
 export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme }): string {
   const web = trimOrigin(opts.webOrigin);
   const postUrl = `${web}/posts/${encodeURIComponent(post.id)}`;
@@ -308,6 +360,8 @@ export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; the
         </div>
       </div>
       <p class="content">${richTextHtml(post.content, web)}</p>
+      ${post.quotedPost ? quotedHtml(post.quotedPost, web) : ""}
+      ${post.poll && post.poll.options.length > 0 ? pollHtml(post.poll) : ""}
       <div class="foot">
         <span><b>${post.likeCount}</b> likes</span>
         <span><b>${post.replyCount}</b> replies</span>
@@ -439,17 +493,89 @@ export function embedJsSource(): string {
 
 /* ---------- data access (public fields only) ---------- */
 
+function isFuture(value: unknown): boolean {
+  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return !!date && !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
+}
+
+function toDateOrNull(value: unknown): Date | null {
+  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
+type RawAuthor = PublicAuthor & { isPrivate?: boolean | null };
+
 async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   const post = (await db.post.findUnique({
     where: { id },
     select: {
-      id: true, content: true, parentId: true, createdAt: true, editedAt: true,
-      author: { select: { id: true, name: true, username: true, image: true } },
+      id: true, content: true, parentId: true, createdAt: true, editedAt: true, scheduledAt: true,
+      author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
+      quotedPost: {
+        select: {
+          id: true, content: true, scheduledAt: true,
+          author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
+        },
+      },
+      pollEndsAt: true,
+      pollOptions: {
+        orderBy: { position: "asc" },
+        select: { id: true, label: true, position: true, _count: { select: { votes: true } } },
+      },
       _count: { select: { likes: true, replies: true } },
     },
-  })) as (Omit<PublicPost, "likeCount" | "replyCount"> & { _count: { likes: number; replies: number } }) | null;
-  if (!post) return null;
-  return { ...post, likeCount: post._count.likes, replyCount: post._count.replies };
+  })) as {
+    id: string; content: string; parentId: string | null; createdAt: Date; editedAt: Date | null;
+    scheduledAt?: unknown; author: RawAuthor;
+    quotedPost?: { id: string; content: string; scheduledAt?: unknown; author: RawAuthor } | null;
+    pollEndsAt?: unknown;
+    pollOptions?: { id: string; label: string; votes?: unknown; _count?: { votes?: number } }[] | null;
+    _count: { likes: number; replies: number };
+  } | null;
+  // Private accounts and future-scheduled posts are not public.
+  if (!post || post.author.isPrivate || isFuture(post.scheduledAt)) return null;
+
+  const { isPrivate: _authorPrivate, ...author } = post.author;
+  const quoted = post.quotedPost;
+  const quotedPost: PublicQuotedPost | null =
+    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt)
+      ? {
+          id: quoted.id,
+          content: quoted.content,
+          author: {
+            id: quoted.author.id, name: quoted.author.name,
+            username: quoted.author.username, image: quoted.author.image,
+          },
+        }
+      : null;
+
+  const options = (post.pollOptions ?? []).map((option) => ({
+    id: option.id,
+    label: option.label,
+    votes:
+      typeof option._count?.votes === "number"
+        ? option._count.votes
+        : typeof option.votes === "number"
+          ? option.votes
+          : Array.isArray(option.votes)
+            ? option.votes.length
+            : 0,
+  }));
+  const poll: PublicPoll | null =
+    options.length > 0 ? { endsAt: toDateOrNull(post.pollEndsAt), options } : null;
+
+  return {
+    id: post.id,
+    content: post.content,
+    parentId: post.parentId,
+    createdAt: post.createdAt,
+    editedAt: post.editedAt,
+    author,
+    likeCount: post._count.likes,
+    replyCount: post._count.replies,
+    quotedPost,
+    poll,
+  };
 }
 
 async function fetchProfile(db: Db, username: string): Promise<PublicProfile | null> {
@@ -457,15 +583,27 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
     where: { username: username.replace(/^@/, "").toLowerCase() },
     select: {
       id: true, name: true, username: true, image: true, bio: true, website: true,
-      city: true, country: true, createdAt: true,
-      _count: { select: { posts: { where: { parentId: null } }, followers: true, following: true } },
+      city: true, country: true, createdAt: true, isPrivate: true,
+      _count: {
+        select: {
+          posts: {
+            where: {
+              parentId: null,
+              OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
+            },
+          },
+          followers: true, following: true,
+        },
+      },
     },
   })) as (Omit<PublicProfile, "joinedAt" | "postCount" | "followerCount" | "followingCount"> & {
-    createdAt: Date; _count: { posts: number; followers: number; following: number };
+    createdAt: Date; isPrivate?: boolean | null;
+    _count: { posts: number; followers: number; following: number };
   }) | null;
-  if (!user) return null;
+  if (!user || user.isPrivate) return null;
+  const { isPrivate: _isPrivate, createdAt: _createdAt, _count: _counts, ...profile } = user;
   return {
-    ...user,
+    ...profile,
     joinedAt: user.createdAt,
     postCount: user._count.posts,
     followerCount: user._count.followers,
@@ -475,13 +613,13 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
 
 /* ---------- Fastify registration ---------- */
 
-type Reply = {
+export type Reply = {
   status: (code: number) => Reply;
   header: (name: string, value: string) => Reply;
   send: (body: string) => unknown;
 };
-type Request = { params: Record<string, string>; query: Record<string, string | undefined> };
-type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
+export type Request = { params: Record<string, string>; query: Record<string, string | undefined> };
+export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
 function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
   return reply

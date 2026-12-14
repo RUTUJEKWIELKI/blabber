@@ -91,6 +91,97 @@
   --sidebar-ring: #7FC8A9;
 }
 
+/* High contrast: stronger text and borders, same paper/ink character. */
+:root[data-contrast="high"] {
+  --foreground: #0E130F;
+  --card-foreground: #0E130F;
+  --popover-foreground: #0E130F;
+  --secondary-foreground: #0E130F;
+  --muted-foreground: #37413B;
+  --accent-foreground: #0E130F;
+  --border: #6E6450;
+  --input: #4A4F47;
+  --control-border: #4A4F47;
+  --sidebar-foreground: #0E130F;
+  --sidebar-accent-foreground: #0E130F;
+  --sidebar-border: #6E6450;
+}
+
+.dark[data-contrast="high"] {
+  --background: #0B0E0C;
+  --foreground: #FFFFFF;
+  --card: #151A17;
+  --card-foreground: #FFFFFF;
+  --popover: #151A17;
+  --popover-foreground: #FFFFFF;
+  --secondary-foreground: #FFFFFF;
+  --muted-foreground: #D6DED8;
+  --accent-foreground: #FFFFFF;
+  --border: #6B776E;
+  --input: #A9B4AC;
+  --control-border: #A9B4AC;
+  --sidebar: #151A17;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #6B776E;
+}
+
+/* Accent variants. Green is the default token set above; clay and ink
+   only swap primary/ring (and their sidebar twins + accent tint).
+   All pairs pass WCAG AA on paper, card and dark surfaces. */
+:root[data-accent="clay"] {
+  --primary: #9A3B1E;
+  --primary-foreground: #FFFFFF;
+  --ring: #9A3B1E;
+  --accent: #F3E2D8;
+  --sidebar-primary: #9A3B1E;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F3E2D8;
+  --sidebar-ring: #9A3B1E;
+}
+
+.dark[data-accent="clay"] {
+  --primary: #E8A07D;
+  --primary-foreground: #2A1408;
+  --ring: #E8A07D;
+  --accent: #3A2620;
+  --sidebar-primary: #E8A07D;
+  --sidebar-primary-foreground: #2A1408;
+  --sidebar-accent: #3A2620;
+  --sidebar-ring: #E8A07D;
+}
+
+:root[data-accent="ink"] {
+  --primary: #1C2420;
+  --primary-foreground: #FFFFFF;
+  --ring: #1C2420;
+  --accent: #E8E4DA;
+  --sidebar-primary: #1C2420;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E8E4DA;
+  --sidebar-ring: #1C2420;
+}
+
+.dark[data-accent="ink"] {
+  --primary: #EDF2EE;
+  --primary-foreground: #121613;
+  --ring: #EDF2EE;
+  --accent: #262B28;
+  --sidebar-primary: #EDF2EE;
+  --sidebar-primary-foreground: #121613;
+  --sidebar-accent: #262B28;
+  --sidebar-ring: #EDF2EE;
+}
+
+/* Text size preference scales the root font size (rem-based UI follows). */
+html[data-text-size="s"] {
+  font-size: 93.75%;
+}
+
+html[data-text-size="l"] {
+  font-size: 112.5%;
+}
+
 @theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -152,6 +243,16 @@
 
   [data-density="compact"] .post-card {
     padding-block: 0.625rem;
+  }
+
+  /* Already-read posts recede; hovering restores full strength. */
+  .post-card[data-read="true"] {
+    opacity: 0.62;
+  }
+
+  .post-card[data-read="true"]:hover,
+  .post-card[data-read="true"]:focus-within {
+    opacity: 1;
   }
 
   .reveal.is-visible {
@@ -217,6 +318,22 @@
       opacity 0.7s ease,
       transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   }
+}
+
+/* Explicit reduce-motion preference (mirrors the OS media query below). */
+html[data-reduce-motion="true"] .reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -35,3 +35,13 @@ if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement);
   root.render(<RouterProvider router={router} />);
 }
+
+// PWA: cache the app shell for offline use. Production only, so the dev
+// server and HMR are never served stale assets.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Offline support is progressive enhancement; the app works without it.
+    });
+  });
+}

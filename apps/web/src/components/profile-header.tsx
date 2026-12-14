@@ -1,6 +1,9 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Link2, MapPin, Share2 } from "lucide-react";
+import { Cake, CalendarDays, Link2, Lock, MapPin, Share2, Users } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { trpc } from "@/utils/trpc";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -30,6 +33,24 @@ export type Profile = {
   followingCount: number;
   isSelf: boolean;
   isFollowing: boolean;
+  isPrivate?: boolean;
+  bannerStyle?: string | null;
+  statusText?: string | null;
+  profileLinks?: Array<{ label: string; url: string }>;
+  birthday?: { day: number; month: number } | null;
+  birthdayDay?: number | null;
+  birthdayMonth?: number | null;
+  showBirthday?: boolean;
+  followRequested?: boolean;
+  mutualFollowers?: Array<{ id: string; name: string; username: string | null; image: string | null }>;
+};
+export const BANNER_STYLES: Record<string, string> = {
+  green: "bg-primary",
+  clay: "bg-[#9A3B1E]",
+  ink: "bg-foreground",
+  paper: "bg-accent",
+  stripes: "bg-[repeating-linear-gradient(45deg,var(--primary)_0_12px,var(--accent)_12px_24px)]",
+  dots: "bg-[radial-gradient(var(--primary)_1.5px,transparent_1.5px)] bg-[length:16px_16px] bg-accent",
 };
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -40,6 +61,21 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
+function SafetyActions({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient();
+  const safety = useQuery(trpc.safety.state.queryOptions());
+  const muted = (safety.data?.muted ?? []).some((person: any) => person.id === profile.id);
+  const blocked = (safety.data?.blocked ?? []).some((person: any) => person.id === profile.id);
+  const mute = useMutation(trpc.safety.toggleMute.mutationOptions({ onSuccess: async (r) => { toast.success(r.muted ? `Muted ${profile.name}` : `Unmuted ${profile.name}`); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(e.message) }));
+  const block = useMutation(trpc.safety.toggleBlock.mutationOptions({ onSuccess: async (r) => { toast.success(r.blocked ? `Blocked ${profile.name}` : `Unblocked ${profile.name}`); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(e.message) }));
+  if (profile.isSelf) return null;
+  return (
+    <span className="inline-flex flex-wrap gap-2">
+      <button type="button" aria-pressed={muted} disabled={mute.isPending} onClick={() => mute.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{muted ? "Unmute" : "Mute"}</button>
+      <button type="button" aria-pressed={blocked} disabled={block.isPending} onClick={() => block.mutate({ userId: profile.id })} className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring">{blocked ? "Unblock" : "Block"}</button>
+    </span>
+  );
+}
 export function ProfileHeader({
   profile,
   action,
@@ -57,8 +93,9 @@ export function ProfileHeader({
   return (
     <section
       aria-label={`${profile.name}'s profile`}
-      className="overflow-hidden rounded-panel border border-border bg-card shadow-[inset_0_3px_0_var(--primary)] p-5 sm:p-6"
+      className="overflow-hidden rounded-panel border border-border bg-card p-5 sm:p-6"
     >
+      <div aria-hidden="true" className={`-mx-5 -mt-5 mb-5 h-20 sm:-mx-6 sm:-mt-6 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
       <div className="flex min-w-0 flex-wrap items-start gap-4">
         <UserAvatar
           name={profile.name}
@@ -71,6 +108,8 @@ export function ProfileHeader({
           {profile.username && (
             <p className="break-all text-sm text-muted-foreground">@{profile.username}</p>
           )}
+          {profile.statusText && <p className="mt-1 inline-flex rounded-control bg-accent px-2 py-1 text-sm font-medium text-foreground">{profile.statusText}</p>}
+          {profile.isPrivate && <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"><Lock className="size-3.5" aria-hidden="true" /> Private account</p>}
           {profile.bio && (
             <p className="mt-2 max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
               <RichText content={profile.bio} />
@@ -91,8 +130,9 @@ export function ProfileHeader({
           )}
           {action ??
             (!profile.isSelf && (
-              <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} />
+              <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
             ))}
+          <SafetyActions profile={profile} />
         </div>
       </div>
 
@@ -128,6 +168,17 @@ export function ProfileHeader({
         </div>
       )}
 
+      {Boolean(profile.profileLinks?.length) && (
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {profile.profileLinks!.slice(0, 3).map((link) => (
+            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"><Link2 className="size-3.5" aria-hidden="true" />{link.label}</a></li>
+          ))}
+        </ul>
+      )}
+      {profile.birthday && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Cake className="size-4" aria-hidden="true" /> Birthday: {profile.birthday.day}.{profile.birthday.month}</p>}
+      {Boolean(profile.mutualFollowers?.length) && (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" aria-hidden="true" /> Followed by {profile.mutualFollowers!.map((person) => person.name).join(", ")}</p>
+      )}
       {showPrivateDetails && profile.email && (
         <dl className="mt-4 grid gap-x-8 gap-y-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
           <div>

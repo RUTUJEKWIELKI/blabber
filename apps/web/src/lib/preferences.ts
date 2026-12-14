@@ -1,24 +1,279 @@
 export type FeedDensity = "comfortable" | "compact";
+export type ContrastPreference = "normal" | "high";
+export type TextSizePreference = "s" | "m" | "l";
+export type AccentPreference = "green" | "clay" | "ink";
+export type LanguagePreference = "en" | "pl";
+export type TimeFormatPreference = "relative" | "absolute";
 
-const DENSITY_KEY = "incommon:feed-density";
+/** Fired on `window` after any preference changes; detail is `{ key }`. */
+export const PREFERENCES_EVENT = "incommon:preferences";
 
-export function getFeedDensity(): FeedDensity {
+const KEYS = {
+  density: "incommon:feed-density",
+  contrast: "incommon:contrast",
+  textSize: "incommon:text-size",
+  reduceMotion: "incommon:reduce-motion",
+  accent: "incommon:accent",
+  language: "incommon:language",
+  timeFormat: "incommon:time-format",
+  soundNotifications: "incommon:sound-notifications",
+  readPosts: "incommon:read-posts",
+  feedTab: "incommon:feed-tab",
+  scrollPrefix: "incommon:scroll:",
+} as const;
+
+export const MAX_READ_POSTS = 500;
+
+function read(key: string): string | null {
   try {
-    return window.localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+    return window.localStorage.getItem(key);
   } catch {
-    return "comfortable";
+    return null;
   }
 }
 
-export function setFeedDensity(density: FeedDensity) {
+function write(key: string, value: string) {
   try {
-    window.localStorage.setItem(DENSITY_KEY, density);
+    window.localStorage.setItem(key, value);
   } catch {
-    // Storage can be unavailable (private mode); density still applies for the session.
+    // Storage can be unavailable (private mode); the value still applies for the session.
   }
+  try {
+    window.dispatchEvent(new CustomEvent(PREFERENCES_EVENT, { detail: { key } }));
+  } catch {
+    // Non-browser environment; nothing to notify.
+  }
+}
+
+// --- Parsers (pure; unknown input falls back to the default) ---
+
+export function parseFeedDensity(value: string | null): FeedDensity {
+  return value === "compact" ? "compact" : "comfortable";
+}
+
+export function parseContrast(value: string | null): ContrastPreference {
+  return value === "high" ? "high" : "normal";
+}
+
+export function parseTextSize(value: string | null): TextSizePreference {
+  return value === "s" || value === "l" ? value : "m";
+}
+
+export function parseAccent(value: string | null): AccentPreference {
+  return value === "clay" || value === "ink" ? value : "green";
+}
+
+export function parseLanguage(value: string | null): LanguagePreference {
+  if (value === "pl" || value === "en") return value;
+  try {
+    return window.navigator.language.toLowerCase().startsWith("pl") ? "pl" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+export function parseTimeFormat(value: string | null): TimeFormatPreference {
+  return value === "absolute" ? "absolute" : "relative";
+}
+
+export function parseBoolean(value: string | null, fallback: boolean): boolean {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return fallback;
+}
+
+export function parseReadPostIds(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    const ids = parsed.filter((id): id is string => typeof id === "string" && id.length > 0);
+    return [...new Set(ids)].slice(-MAX_READ_POSTS);
+  } catch {
+    return [];
+  }
+}
+
+// --- Feed density (existing API, unchanged behaviour) ---
+
+export function getFeedDensity(): FeedDensity {
+  return parseFeedDensity(read(KEYS.density));
+}
+
+export function setFeedDensity(density: FeedDensity) {
+  write(KEYS.density, density);
   document.documentElement.dataset.density = density;
 }
 
 export function applyStoredDensity() {
   document.documentElement.dataset.density = getFeedDensity();
+}
+
+// --- Contrast ---
+
+export function getContrast(): ContrastPreference {
+  return parseContrast(read(KEYS.contrast));
+}
+
+export function setContrast(contrast: ContrastPreference) {
+  write(KEYS.contrast, contrast);
+  document.documentElement.dataset.contrast = contrast;
+}
+
+// --- Text size ---
+
+export function getTextSize(): TextSizePreference {
+  return parseTextSize(read(KEYS.textSize));
+}
+
+export function setTextSize(textSize: TextSizePreference) {
+  write(KEYS.textSize, textSize);
+  document.documentElement.dataset.textSize = textSize;
+}
+
+// --- Reduce motion (defaults to the OS setting until explicitly chosen) ---
+
+export function getReduceMotion(): boolean {
+  const stored = read(KEYS.reduceMotion);
+  if (stored !== null) return parseBoolean(stored, false);
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+export function setReduceMotion(reduceMotion: boolean) {
+  write(KEYS.reduceMotion, String(reduceMotion));
+  document.documentElement.dataset.reduceMotion = String(reduceMotion);
+}
+
+// --- Accent ---
+
+export function getAccent(): AccentPreference {
+  return parseAccent(read(KEYS.accent));
+}
+
+export function setAccent(accent: AccentPreference) {
+  write(KEYS.accent, accent);
+  document.documentElement.dataset.accent = accent;
+}
+
+// --- Language ---
+
+export function getLanguage(): LanguagePreference {
+  return parseLanguage(read(KEYS.language));
+}
+
+export function setLanguage(language: LanguagePreference) {
+  write(KEYS.language, language);
+  document.documentElement.lang = language;
+}
+
+// --- Time format ---
+
+export function getTimeFormat(): TimeFormatPreference {
+  return parseTimeFormat(read(KEYS.timeFormat));
+}
+
+export function setTimeFormat(timeFormat: TimeFormatPreference) {
+  write(KEYS.timeFormat, timeFormat);
+}
+
+// --- Sound notifications (off by default) ---
+
+export function getSoundNotifications(): boolean {
+  return parseBoolean(read(KEYS.soundNotifications), false);
+}
+
+export function setSoundNotifications(enabled: boolean) {
+  write(KEYS.soundNotifications, String(enabled));
+}
+
+/**
+ * Short, quiet two-note chime via WebAudio. No-ops (returns false) unless
+ * the sound-notifications preference is on. Never throws.
+ */
+export function playNotificationSound(): boolean {
+  if (!getSoundNotifications()) return false;
+  try {
+    const AudioCtor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return false;
+    const context = new AudioCtor();
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.04, context.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.35);
+    gain.connect(context.destination);
+    for (const [frequency, offset] of [
+      [880, 0],
+      [659.25, 0.12],
+    ] as const) {
+      const oscillator = context.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      oscillator.connect(gain);
+      oscillator.start(context.currentTime + offset);
+      oscillator.stop(context.currentTime + offset + 0.25);
+    }
+    window.setTimeout(() => void context.close().catch(() => undefined), 600);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --- Read posts (local only, capped) ---
+
+export function getReadPostIds(): string[] {
+  return parseReadPostIds(read(KEYS.readPosts));
+}
+
+export function isPostRead(postId: string): boolean {
+  return getReadPostIds().includes(postId);
+}
+
+export function markPostRead(postId: string) {
+  if (!postId) return;
+  const ids = getReadPostIds().filter((id) => id !== postId);
+  ids.push(postId);
+  write(KEYS.readPosts, JSON.stringify(ids.slice(-MAX_READ_POSTS)));
+}
+
+export function clearReadPosts() {
+  write(KEYS.readPosts, "[]");
+}
+
+// --- Feed tab + scroll position memory ---
+
+export function getFeedTab(fallback = "for-you"): string {
+  return read(KEYS.feedTab) ?? fallback;
+}
+
+export function setFeedTab(tab: string) {
+  write(KEYS.feedTab, tab);
+}
+
+export function getScrollPosition(key: string): number {
+  const value = Number(read(KEYS.scrollPrefix + key));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+export function setScrollPosition(key: string, position: number) {
+  if (!Number.isFinite(position) || position < 0) return;
+  write(KEYS.scrollPrefix + key, String(Math.round(position)));
+}
+
+// --- Apply everything to <html> ---
+
+export function applyStoredPreferences() {
+  const root = document.documentElement;
+  root.dataset.density = getFeedDensity();
+  root.dataset.contrast = getContrast();
+  root.dataset.textSize = getTextSize();
+  root.dataset.reduceMotion = String(getReduceMotion());
+  root.dataset.accent = getAccent();
+  root.lang = getLanguage();
 }

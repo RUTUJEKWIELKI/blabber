@@ -20,6 +20,24 @@ model Post {
   likes     Like[]
   bookmarks Bookmark[]
   notifications Notification[]
+  quotedPostId String?
+  quotedPost Post? @relation("PostQuotes", fields: [quotedPostId], references: [id], onDelete: SetNull)
+  quotes Post[] @relation("PostQuotes")
+  reposts Repost[]
+  pollOptions PollOption[]
+  pollVotes PollVote[]
+  editHistory PostEditHistory[]
+  hiddenBy HiddenPost[]
+  reports Report[]
+  imageUrl String?
+  imageAlt String?
+  linkUrl String?
+  linkTitle String?
+  linkDescription String?
+  linkImage String?
+  scheduledAt DateTime?
+  pollEndsAt DateTime?
+  viewCount Int @default(0)
   editedAt  DateTime?
   pinnedAt  DateTime?
   createdAt DateTime @default(now())
@@ -58,6 +76,9 @@ model Follow {
 model Bookmark {
   userId    String
   postId    String
+  collectionId String?
+  collection BookmarkCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  note String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -73,6 +94,10 @@ enum NotificationType {
   REPLY
   FOLLOW
   MENTION
+  QUOTE
+  REPOST
+  FOLLOW_REQUEST
+  FOLLOW_ACCEPTED
 }
 
 model Notification {
@@ -92,4 +117,116 @@ model Notification {
   @@index([actorId])
   @@index([postId])
   @@map("notification")
+}
+
+model Repost {
+  userId String
+  postId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, postId])
+  @@index([postId])
+  @@map("repost")
+}
+model PollOption {
+  id String @id @default(cuid())
+  postId String
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  label String
+  position Int
+  votes PollVote[]
+  @@index([postId, position])
+  @@map("poll_option")
+}
+model PollVote {
+  userId String
+  postId String
+  optionId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, postId])
+  @@index([optionId])
+  @@map("poll_vote")
+}
+model PostEditHistory {
+  id String @id @default(cuid())
+  postId String
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  content String
+  createdAt DateTime @default(now())
+  @@index([postId, createdAt])
+  @@map("post_edit_history")
+}
+model HiddenPost {
+  userId String
+  postId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, postId])
+  @@map("hidden_post")
+}
+model MutedUser {
+  muterId String
+  mutedId String
+  muter User @relation("MuteMuter", fields: [muterId], references: [id], onDelete: Cascade)
+  muted User @relation("MuteMuted", fields: [mutedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([muterId, mutedId])
+  @@map("muted_user")
+}
+model BlockedUser {
+  blockerId String
+  blockedId String
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocked_user")
+}
+model Report {
+  id String @id @default(cuid())
+  reporterId String
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  postId String
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reason String
+  details String?
+  createdAt DateTime @default(now())
+  @@unique([reporterId, postId])
+  @@index([postId, createdAt])
+  @@map("report")
+}
+model FollowRequest {
+  requesterId String
+  targetId String
+  requester User @relation("FollowRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target User @relation("FollowRequestTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([requesterId, targetId])
+  @@index([targetId, createdAt])
+  @@map("follow_request")
+}
+model FollowedHashtag {
+  userId String
+  tag String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, tag])
+  @@index([tag])
+  @@map("followed_hashtag")
+}
+model BookmarkCollection {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  bookmarks Bookmark[]
+  createdAt DateTime @default(now())
+  @@unique([userId, name])
+  @@map("bookmark_collection")
 }

@@ -1,8 +1,8 @@
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { Button } from "@blabber/ui/components/button";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { trpc } from "@/utils/trpc";
 
@@ -37,6 +37,11 @@ export function PostFeed({
   repliesByAuthorId,
   sort = "latest",
   pinnedOnly = false,
+  mediaFilter = "all",
+  collectionId,
+  repostedById,
+  scheduledOnly = false,
+  showNewBanner = false,
   emptyTitle = "No posts yet",
   emptyDescription = "When someone posts, their words will show up here.",
   emptyAction,
@@ -52,6 +57,11 @@ export function PostFeed({
   repliesByAuthorId?: string;
   sort?: "latest" | "top";
   pinnedOnly?: boolean;
+  mediaFilter?: "all" | "image" | "poll" | "hashtag";
+  collectionId?: string;
+  repostedById?: string;
+  scheduledOnly?: boolean;
+  showNewBanner?: boolean;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
   emptyAction?: ReactNode;
@@ -70,6 +80,10 @@ export function PostFeed({
         repliesByAuthorId: repliesByAuthorId ?? null,
         sort,
         pinnedOnly,
+        mediaFilter,
+        collectionId: collectionId ?? null,
+        repostedById: repostedById ?? null,
+        scheduledOnly,
       },
       {
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -94,6 +108,13 @@ export function PostFeed({
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  const firstPostAt = feedQuery.data?.pages[0]?.items[0]?.createdAt;
+  const [bannerDismissedAt, setBannerDismissedAt] = useState<string | null>(null);
+  const newQuery = useQuery({
+    ...trpc.post.newSince.queryOptions({ since: firstPostAt ?? new Date().toISOString(), following }),
+    enabled: showNewBanner && Boolean(firstPostAt) && bannerDismissedAt !== firstPostAt,
+    refetchInterval: 60_000,
+  });
   if (feedQuery.isPending) {
     return (
       <div className={className}>
@@ -144,6 +165,12 @@ export function PostFeed({
 
   return (
     <div className={className}>
+      {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
+        <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center border-b border-border bg-accent px-4 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+          {newQuery.data!.count} new {newQuery.data!.count === 1 ? "post" : "posts"} — show
+        </button>
+      )}
       <div className="divide-y divide-border">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} currentUserId={currentUserId} />

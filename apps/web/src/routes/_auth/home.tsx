@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed } from "@/components/post-feed";
@@ -22,7 +22,15 @@ function HomePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("for-you");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => { try { return window.localStorage.getItem("incommon:feed-tab") === "following" ? "following" : "for-you"; } catch { return "for-you"; } });
+  const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "poll" | "hashtag">("all");
+  useEffect(() => { try { window.localStorage.setItem("incommon:feed-tab", tab); } catch {} }, [tab]);
+  useEffect(() => {
+    try { const y = Number(window.sessionStorage.getItem("incommon:home-scroll") ?? 0); if (y > 0) window.scrollTo(0, y); } catch {}
+    const onScroll = () => { try { window.sessionStorage.setItem("incommon:home-scroll", String(window.scrollY)); } catch {} };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [sort, setSort] = useState<"latest" | "top">("latest");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -69,6 +77,10 @@ function HomePage() {
             </button>
           ))}
           <div className="ml-auto flex items-center gap-1 pb-1">
+            <label htmlFor="feed-filter" className="sr-only">Filter posts</label>
+            <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <option value="all">All posts</option><option value="image">With image</option><option value="poll">With poll</option><option value="hashtag">With hashtag</option>
+            </select>
             <label htmlFor="feed-sort" className="sr-only">
               Sort posts
             </label>
@@ -102,10 +114,12 @@ function HomePage() {
           className="rounded-b-panel border border-t-0 border-border bg-card"
         >
           <PostFeed
-            key={`${tab}-${sort}`}
+            key={`${tab}-${sort}-${mediaFilter}`}
             currentUserId={user.id}
             following={tab === "following"}
             sort={sort}
+            mediaFilter={mediaFilter}
+            showNewBanner
             emptyTitle={tab === "following" ? "Your following feed is quiet" : "No posts yet"}
             emptyDescription={
               tab === "following" ? (

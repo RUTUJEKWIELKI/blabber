@@ -2,8 +2,8 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Bookmark, Hash, Home, Search, UserRound, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Bell, Bookmark, Compass, FileText, Hash, Home, Search, UserRound, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { FollowButton } from "@/components/follow-button";
@@ -12,15 +12,27 @@ import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
 import { trpc } from "@/utils/trpc";
 
-export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile";
+export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status";
 
 const destinations = [
-  { page: "home", to: "/home", label: "Home", icon: Home },
-  { page: "search", to: "/search", label: "Search", icon: Search },
-  { page: "notifications", to: "/notifications", label: "Notifications", icon: Bell },
-  { page: "bookmarks", to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { page: "profile", to: "/profile", label: "Profile", icon: UserRound },
+  { page: "home", to: "/home", label: "Home", pl: "Główna", icon: Home },
+  { page: "explore", to: "/explore", label: "Explore", pl: "Odkrywaj", icon: Compass },
+  { page: "search", to: "/search", label: "Search", pl: "Szukaj", icon: Search },
+  { page: "notifications", to: "/notifications", label: "Notifications", pl: "Powiadomienia", icon: Bell },
+  { page: "bookmarks", to: "/bookmarks", label: "Bookmarks", pl: "Zakładki", icon: Bookmark },
+  { page: "drafts", to: "/drafts", label: "Drafts", pl: "Szkice", icon: FileText },
+  { page: "profile", to: "/profile", label: "Profile", pl: "Profil", icon: UserRound },
 ] as const;
+function useLanguageLabel() {
+  const [lang, setLang] = useState(() => { try { return window.localStorage.getItem("incommon:language") === "pl" ? "pl" : "en"; } catch { return "en"; } });
+  useEffect(() => {
+    const update = () => { try { setLang(window.localStorage.getItem("incommon:language") === "pl" ? "pl" : "en"); } catch {} };
+    window.addEventListener("incommon:preferences", update);
+    window.addEventListener("storage", update);
+    return () => { window.removeEventListener("incommon:preferences", update); window.removeEventListener("storage", update); };
+  }, []);
+  return lang;
+}
 
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -56,8 +68,8 @@ function RightRail() {
               {trendingQuery.data.map(({ tag, count }) => (
                 <li key={tag}>
                   <Link
-                    to="/search"
-                    search={{ q: `#${tag}` }}
+                    to="/tags/$tag"
+                    params={{ tag }}
                     className="flex min-h-11 items-center gap-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <Hash className="size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -135,6 +147,20 @@ export default function SocialAppShell({
     refetchInterval: 60_000,
   });
   const unreadCount = unreadQuery.data?.count ?? 0;
+  const lang = useLanguageLabel();
+  const previousUnread = useRef<number | null>(null);
+  const pendingG = useRef(false);
+  useEffect(() => {
+    if (previousUnread.current !== null && unreadCount > previousUnread.current) {
+      try {
+        if (window.localStorage.getItem("incommon:sound-notifications") === "true") {
+          const AudioCtor = window.AudioContext || (window as any).webkitAudioContext;
+          if (AudioCtor) { const ctx = new AudioCtor(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.frequency.value = 880; gain.gain.value = 0.04; osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.15); }
+        }
+      } catch {}
+    }
+    previousUnread.current = unreadCount;
+  }, [unreadCount]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -154,6 +180,22 @@ export default function SocialAppShell({
         }
       } else if (event.key === "Escape") {
         setShortcutsOpen(false);
+      } else if (pendingG.current) {
+        pendingG.current = false;
+        const key = event.key.toLowerCase();
+        const target = key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : null;
+        if (target) { event.preventDefault(); void navigate({ to: target }); }
+      } else if (event.key.toLowerCase() === "g") {
+        pendingG.current = true;
+        window.setTimeout(() => { pendingG.current = false; }, 1200);
+      } else if (event.key.toLowerCase() === "j" || event.key.toLowerCase() === "k") {
+        const cards = [...document.querySelectorAll<HTMLElement>("[data-post-card]")];
+        if (!cards.length) return;
+        event.preventDefault();
+        const current = cards.findIndex((card) => card === document.activeElement || card.contains(document.activeElement));
+        const next = event.key.toLowerCase() === "j" ? Math.min(current + 1, cards.length - 1) : Math.max(current - 1, 0);
+        cards[next < 0 ? 0 : next]?.focus();
+        cards[next < 0 ? 0 : next]?.scrollIntoView({ block: "center", behavior: "smooth" });
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -161,6 +203,8 @@ export default function SocialAppShell({
   }, [navigate]);
 
   return (
+    <>
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-primary focus:px-4 focus:text-primary-foreground">Skip to content</a>
     <div className="mx-auto min-h-svh w-full max-w-360 md:grid md:grid-cols-[5rem_minmax(0,1fr)] md:justify-center lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,42rem)_19rem]">
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-svh md:flex-col md:border-r md:border-t-0 md:bg-transparent md:px-3 md:py-7 lg:px-4">
         <Link
@@ -170,8 +214,8 @@ export default function SocialAppShell({
         >
           <BrandWordmark />
         </Link>
-        <nav aria-label="Primary navigation" className="grid grid-cols-5 gap-1 md:flex md:flex-col md:gap-1">
-          {destinations.map(({ page, to, label, icon: Icon }) => {
+        <nav aria-label="Primary navigation" className="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:gap-1">
+          {destinations.map(({ page, to, label: enLabel, pl, icon: Icon }) => { const label = lang === "pl" ? pl : enLabel;
             const active = activePage === page;
             const showBadge = page === "notifications" && unreadCount > 0;
             return (
@@ -198,7 +242,7 @@ export default function SocialAppShell({
                     </span>
                   )}
                 </span>
-                <span className="md:sr-only lg:not-sr-only">{label}</span>
+                <span className="max-w-full truncate text-[0.625rem] md:sr-only lg:not-sr-only lg:text-sm">{label}</span>
               </Link>
             );
           })}
@@ -227,7 +271,7 @@ export default function SocialAppShell({
             <ModeToggle />
           </div>
         </header>
-        <main lang="en" className="min-w-0">
+        <main id="main-content" lang={lang} className="min-w-0" tabIndex={-1}>
           {children}
         </main>
       </div>
@@ -269,6 +313,8 @@ export default function SocialAppShell({
                 ["?", "Open or close this help"],
                 ["Ctrl + Enter", "Publish from the composer"],
                 ["Esc", "Close this help"],
+                ["g then h/s/n/p/e", "Go to Home/Search/Notifications/Profile/Explore"],
+                ["j / k", "Next / previous post in feed"],
               ].map(([key, description]) => (
                 <div key={key} className="flex items-center justify-between gap-4 py-3">
                   <dt>
@@ -284,5 +330,6 @@ export default function SocialAppShell({
         </div>
       )}
     </div>
+    </>
   );
 }

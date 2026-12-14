@@ -63,6 +63,13 @@ const profileSelect = {
   city: true,
   website: true,
   bio: true,
+  isPrivate: true,
+  bannerStyle: true,
+  statusText: true,
+  profileLinks: true,
+  birthdayDay: true,
+  birthdayMonth: true,
+  showBirthday: true,
   createdAt: true,
   _count: {
     select: {
@@ -73,7 +80,7 @@ const profileSelect = {
   },
 } as const;
 
-type ProfileRecord = {
+type ProfileRecord = any & {
   id: string;
   name: string;
   email: string;
@@ -116,6 +123,16 @@ function serializeProfile(
     followingCount: user._count.following,
     isSelf,
     isFollowing,
+    isPrivate: Boolean(user.isPrivate),
+    bannerStyle: user.bannerStyle ?? null,
+    statusText: user.statusText ?? null,
+    profileLinks: Array.isArray(user.profileLinks) ? user.profileLinks : [],
+    birthday: user.showBirthday && user.birthdayDay && user.birthdayMonth ? { day: user.birthdayDay, month: user.birthdayMonth } : null,
+    birthdayDay: isSelf ? user.birthdayDay ?? null : null,
+    birthdayMonth: isSelf ? user.birthdayMonth ?? null : null,
+    showBirthday: Boolean(user.showBirthday),
+    followRequested: Boolean((user as any).followRequested),
+    mutualFollowers: (user as any).mutualFollowers ?? [],
   };
 }
 
@@ -152,11 +169,17 @@ export const userRouter = router({
               select: { followerId: true },
             });
 
-      return serializeProfile(user, viewerId, Boolean(follow));
+      const requested = user.id === viewerId ? null : await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: viewerId, targetId: user.id } }, select: { requesterId: true } });
+      const myFollowing = await ctx.db.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } });
+      const mutualRows = user.id === viewerId ? [] : await ctx.db.follow.findMany({
+        where: { followingId: user.id, followerId: { in: myFollowing.map((f: any) => f.followingId) } },
+        include: { follower: { select: { id: true, name: true, username: true, image: true } } }, take: 5,
+      });
+      return serializeProfile({ ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) }, viewerId, Boolean(follow));
     }),
 
   search: protectedProcedure
-    .input(z.object({ query: z.string().trim().max(60) }))
+    .input(z.object({ query: z.string().trim().max(60), sort: z.enum(["popular", "newest"]).default("popular") }))
     .query(async ({ ctx, input }) => {
       const query = input.query.trim();
       if (!query) return [];
@@ -176,8 +199,8 @@ export const userRouter = router({
           bio: true,
           _count: { select: { followers: true, posts: { where: { parentId: null } } } },
         },
-        orderBy: [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
-        take: 8,
+        orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
+        take: 12,
       });
 
       const follows = await ctx.db.follow.findMany({
@@ -243,10 +266,17 @@ export const userRouter = router({
             return value;
           }),
         dateOfBirth: optionalDateOfBirth,
+        isPrivate: z.boolean().optional(),
+        bannerStyle: optionalText(40, "Banner style is too long"),
+        statusText: optionalText(80, "Status must be at most 80 characters"),
+        profileLinks: z.array(z.object({ label: z.string().trim().min(1).max(30), url: z.string().trim().max(300).refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL") })).max(3).optional(),
+        birthdayDay: z.number().int().min(1).max(31).nullable().optional(),
+        birthdayMonth: z.number().int().min(1).max(12).nullable().optional(),
+        showBirthday: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { dateOfBirth, name, username, bio, website, country, city, gender } = input;
+      const { dateOfBirth, name, username, bio, website, country, city, gender, isPrivate, bannerStyle, statusText, profileLinks, birthdayDay, birthdayMonth, showBirthday } = input;
 
       const data: {
         name?: string;
@@ -257,6 +287,13 @@ export const userRouter = router({
         city?: string | null;
         gender?: string | null;
         dateOfBirth?: Date | null;
+        isPrivate?: boolean;
+        bannerStyle?: string | null;
+        statusText?: string | null;
+        profileLinks?: unknown;
+        birthdayDay?: number | null;
+        birthdayMonth?: number | null;
+        showBirthday?: boolean;
       } = {};
 
       if (name !== undefined) data.name = name;
@@ -267,6 +304,13 @@ export const userRouter = router({
       if (city !== undefined) data.city = city;
       if (gender !== undefined) data.gender = gender;
       if (dateOfBirth !== undefined) data.dateOfBirth = dateOfBirth;
+      if (isPrivate !== undefined) data.isPrivate = isPrivate;
+      if (bannerStyle !== undefined) data.bannerStyle = bannerStyle;
+      if (statusText !== undefined) data.statusText = statusText;
+      if (profileLinks !== undefined) data.profileLinks = profileLinks;
+      if (birthdayDay !== undefined) data.birthdayDay = birthdayDay;
+      if (birthdayMonth !== undefined) data.birthdayMonth = birthdayMonth;
+      if (showBirthday !== undefined) data.showBirthday = showBirthday;
 
       try {
         const user = await ctx.db.user.update({
@@ -419,6 +463,16 @@ export const userRouter = router({
       };
     }),
 
+
+  trendingPeople: protectedProcedure.input(z.object({ limit: z.number().int().min(1).max(20).default(8) }).optional()).query(async ({ ctx, input }) => {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const rows = await ctx.db.follow.groupBy({ by: ["followingId"], where: { createdAt: { gte: since } }, _count: { followingId: true }, orderBy: { _count: { followingId: "desc" } }, take: input?.limit ?? 8 });
+    const users = await ctx.db.user.findMany({ where: { id: { in: rows.map((r: any) => r.followingId) } }, select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null } } } } } });
+    const byId = new Map(users.map((u: any) => [u.id, u]));
+    const mine = await ctx.db.follow.findMany({ where: { followerId: ctx.session.user.id }, select: { followingId: true } });
+    const followingIds = new Set(mine.map((f: any) => f.followingId));
+    return rows.map((row: any) => byId.get(row.followingId)).filter(Boolean).map((user: any) => ({ id: user.id, name: user.name, username: user.username, image: user.image, bio: user.bio, followerCount: user._count.followers, postCount: user._count.posts, isSelf: user.id === ctx.session.user.id, isFollowing: followingIds.has(user.id) }));
+  }),
   toggleFollow: protectedProcedure
     .input(z.object({ userId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
@@ -430,7 +484,7 @@ export const userRouter = router({
 
       const target = await ctx.db.user.findUnique({
         where: { id: input.userId },
-        select: { id: true },
+        select: { id: true, isPrivate: true },
       });
 
       if (!target) {
@@ -442,6 +496,18 @@ export const userRouter = router({
           followerId_followingId: { followerId, followingId: target.id },
         },
       });
+      if (!existing && target.isPrivate) {
+        const requested = await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: followerId, targetId: target.id } } });
+        if (requested) {
+          await ctx.db.followRequest.delete({ where: { requesterId_targetId: { requesterId: followerId, targetId: target.id } } });
+          const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
+          return { following: false, requested: false, followerCount };
+        }
+        await ctx.db.followRequest.create({ data: { requesterId: followerId, targetId: target.id } });
+        await notify(ctx.db, { recipientIds: [target.id], actorId: followerId, type: "FOLLOW_REQUEST" });
+        const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
+        return { following: false, requested: true, followerCount };
+      }
 
       if (existing) {
         await ctx.db.follow.delete({
@@ -464,6 +530,6 @@ export const userRouter = router({
         where: { followingId: target.id },
       });
 
-      return { following: !existing, followerCount };
+      return { following: !existing, requested: false, followerCount };
     }),
 });
