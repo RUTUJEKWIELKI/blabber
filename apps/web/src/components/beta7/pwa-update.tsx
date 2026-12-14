@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from "react";
+
+import { useI18n } from "@/lib/i18n";
+
+/**
+ * PWA update prompt (Etap Beta 7). The service worker no longer calls
+ * skipWaiting on install; a waiting worker surfaces here and only takes
+ * over when the user reloads, so a deploy never swaps assets mid-session.
+ */
+export function PwaUpdatePrompt() {
+  const { t } = useI18n();
+  const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const reloading = useRef(false);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let registration: ServiceWorkerRegistration | undefined;
+    let interval: number | undefined;
+
+    const track = (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          setWaiting(worker);
+          setDismissed(false);
+        }
+      });
+    };
+
+    navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => {
+        if (!reg) return;
+        registration = reg;
+        if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
+        track(reg.installing);
+        reg.addEventListener("updatefound", () => track(reg.installing));
+        interval = window.setInterval(() => void reg.update().catch(() => undefined), 60 * 60_000);
+      })
+      .catch(() => undefined);
+
+    const onControllerChange = () => {
+      if (reloading.current) window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    return () => {
+      if (interval) window.clearInterval(interval);
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      void registration;
+    };
+  }, []);
+
+  if (!waiting || dismissed) return null;
+
+  return (
+    <aside
+      role="status"
+      aria-labelledby="beta7-pwa-title"
+      className="fixed bottom-4 left-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-panel border border-border bg-card p-4 shadow-lg shadow-black/10"
+    >
+      <h2 id="beta7-pwa-title" className="font-display text-lg font-semibold tracking-tight">
+        {t("beta7.pwaUpdateTitle")}
+      </h2>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("beta7.pwaUpdateBody")}</p>
+      <div className="mt-3 flex flex-wrap gap-1">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={() => {
+            reloading.current = true;
+            waiting.postMessage({ type: "SKIP_WAITING" });
+            // Fallback if controllerchange never fires (old SW).
+            window.setTimeout(() => window.location.reload(), 1500);
+          }}
+        >
+          {t("beta7.pwaUpdateReload")}
+        </button>
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={() => setDismissed(true)}
+        >
+          {t("beta7.pwaUpdateLater")}
+        </button>
+      </div>
+    </aside>
+  );
+}

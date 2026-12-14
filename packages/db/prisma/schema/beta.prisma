@@ -1,0 +1,87 @@
+// Closed beta / launch (Etap Beta 7, 2026-12-16). See docs/beta-readiness.md.
+//
+// Conventions follow admin.prisma: string enums validated in the API layer
+// (zod), TEXT columns. User references are plain TEXT ids without a foreign
+// key (except invite -> redemption), so this file forces no edits into
+// auth.prisma; ids always hold a real user id written by the beta router /
+// signup hook. The Beta Tester badge itself lives in the existing
+// Badge/UserBadge tables (slug "beta-tester", created on first redemption).
+
+model BetaInvite {
+  id          String                 @id @default(cuid())
+  // Normalized code, e.g. "BETA-7K2QX-9M4PD" (uppercase, see lib/beta.ts).
+  code        String                 @unique
+  label       String?
+  maxUses     Int                    @default(1)
+  usedCount   Int                    @default(0)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  redemptions BetaInviteRedemption[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([createdAt])
+  @@map("beta_invite")
+}
+
+model BetaInviteRedemption {
+  id        String     @id @default(cuid())
+  inviteId  String
+  invite    BetaInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  // One redemption per account, ever (unique userId).
+  userId    String     @unique
+  email     String?
+  createdAt DateTime   @default(now())
+
+  @@index([inviteId, createdAt])
+  @@map("beta_invite_redemption")
+}
+
+model BetaWaitlist {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  note       String?
+  // waiting | invited | joined | rejected
+  status     String   @default("waiting")
+  // Code minted for this entry when an admin invites it (plain text copy;
+  // the authoritative row is beta_invite).
+  inviteCode String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@map("beta_waitlist")
+}
+
+model Feedback {
+  id           String    @id @default(cuid())
+  // Null only if account deletion later anonymizes; submissions require auth.
+  userId       String?
+  // bug | idea | question | other
+  category     String    @default("other")
+  message      String
+  // Pathname only (no query string), captured by the client.
+  pagePath     String?
+  // open | reviewed | closed
+  status       String    @default("open")
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("feedback")
+}
+
+// Interactive tour progress per account (step index + dismissal/completion).
+model BetaTourState {
+  userId      String    @id
+  step        Int       @default(0)
+  dismissedAt DateTime?
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("beta_tour_state")
+}

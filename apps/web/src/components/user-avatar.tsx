@@ -45,7 +45,7 @@ export function UserAvatar({
       )}
     >
       {image ? (
-        <img src={image} alt="" className="size-full object-cover" />
+        <img src={image} alt="" className="size-full object-cover" loading="lazy" decoding="async" />
       ) : (
         getProfileInitials(name)
       )}

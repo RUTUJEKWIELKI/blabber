@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hand, Radio, Video } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -18,12 +18,13 @@ import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc, trpcClient } from "@/utils/trpc";
 
-import {
-  RoomStage,
-  type DevicePrefs,
-  type IceServer,
-  type LiveRole,
-} from "./room-stage";
+import type { DevicePrefs, IceServer, LiveRole } from "./room-stage";
+
+// livekit-client (~590 kB chunk) loads only once a session is approved,
+// not when the live page (room list) first renders.
+const RoomStage = lazy(() =>
+  import("./room-stage").then((m) => ({ default: m.RoomStage })),
+);
 
 type SessionKind = "live" | "broadcast" | "group_call";
 
@@ -342,6 +343,7 @@ export function LivePage({ myId }: { myId?: string }) {
 
           {active.status === "approved" && active.token && active.url && (
             <div className="mt-4">
+              <Suspense fallback={<LoadingLine />}>
               <RoomStage
                 key={active.sessionId}
                 url={active.url}
@@ -352,6 +354,7 @@ export function LivePage({ myId }: { myId?: string }) {
                 onSavePrefs={savePrefs}
                 onLeave={() => void leave()}
               />
+              </Suspense>
             </div>
           )}
 

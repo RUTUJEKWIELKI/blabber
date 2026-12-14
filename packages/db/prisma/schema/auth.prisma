@@ -86,8 +86,10 @@ model User {
   warningsReceived UserWarning[] @relation("UserWarnings")
   appeals Appeal[] @relation("UserAppeals")
   userBadges UserBadge[] @relation("UserBadges")
+  passkeys Passkey[]
 
   @@unique([email])
+  @@index([createdAt])
   @@map("user")
 }
 

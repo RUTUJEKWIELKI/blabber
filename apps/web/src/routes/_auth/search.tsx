@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { FollowButton } from "@/components/follow-button";
 import { PostFeed } from "@/components/post-feed";
+import { Search2 } from "@/components/beta5/search2";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
@@ -285,6 +286,7 @@ function SearchPage() {
             </div>}
           </>
         )}
+        <Search2 query={deferredTerm} onRunSearch={runSearch} />
       </section>
     </SocialAppShell>
   );

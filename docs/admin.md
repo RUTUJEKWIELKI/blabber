@@ -96,9 +96,12 @@ zgłoszenia i ukrycie posta trzymają tabele boczne `ReportReview` /
 
 ## Ograniczenia (uczciwie)
 
-- 🟠 **Ukryte posty nie są jeszcze filtrowane w feedach.** `PostModeration`
-  zapisuje decyzję i panel ją pokazuje, ale zapytania feedu/wyszukiwarki
-  (cudze pliki) nie robią joinu. Usuwanie posta działa w pełni.
+- 🟡 **Ukryte posty są filtrowane wszędzie (Beta 1).** `PostModeration`
+  ma relację FK do posta, a helper `post-visibility` dokłada
+  `moderation: { is: null }` (i `deletedAt: null` dla soft-delete) do
+  feedów, wyszukiwarki, profili, RSS/JSON, embedów/share/OG i extras.
+  Ukryty post jest niewidoczny także dla autora; panel admina widzi go
+  z oznaczeniem (filtry `hiddenOnly`/`trashedOnly` w liście postów).
 - 🟠 **Migracja niezastosowana na żadnej bazie** i klient Prismy
   niezregenerowany w tym środowisku (jak wcześniejsze etapy). Router używa
   rzutowań `any` na `ctx.db`, więc typy nie zależą od generacji; przed

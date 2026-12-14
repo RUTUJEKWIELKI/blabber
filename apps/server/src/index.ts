@@ -16,7 +16,7 @@ import { negotiateLanguage, translateServer } from "./i18n";
 import { logTrpcError, registerMaintenance } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
-import { auth, db } from "./services";
+import { auth, db, prepareBetaSignup } from "./services";
 import { startWorker } from "./worker";
 
 const baseCorsConfig = {
@@ -46,10 +46,34 @@ fastify.route({
       Object.entries(request.headers).forEach(([key, value]) => {
         if (value) headers.append(key, value.toString());
       });
+      // Closed beta gate (Etap Beta 7): email sign-up may carry a
+      // betaInviteCode. Validate + park the approval before Better Auth
+      // creates the user, and never forward the code field itself.
+      let body = request.body as Record<string, unknown> | undefined;
+      if (
+        request.method === "POST" &&
+        url.pathname.endsWith("/sign-up/email") &&
+        body &&
+        typeof body === "object"
+      ) {
+        const { betaInviteCode, ...rest } = body;
+        const prepared = await prepareBetaSignup(
+          typeof rest.email === "string" ? rest.email : "",
+          typeof betaInviteCode === "string" ? betaInviteCode : null,
+        );
+        if (!prepared.ok) {
+          return reply.status(403).send({
+            message: "BETA_INVITE_REQUIRED",
+            code: "BETA_INVITE_REQUIRED",
+            inviteState: prepared.state,
+          });
+        }
+        body = rest;
+      }
       const req = new Request(url.toString(), {
         method: request.method,
         headers,
-        body: request.body ? JSON.stringify(request.body) : undefined,
+        body: body ? JSON.stringify(body) : undefined,
       });
       const response = await auth.handler(req);
       reply.status(response.status);

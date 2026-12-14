@@ -7,19 +7,20 @@ import { translate } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 
 export const Route = createFileRoute("/register")({
-  validateSearch: (search) => ({
+  validateSearch: (search): { returnTo?: string; invite?: string } => ({
     returnTo: typeof search.returnTo === "string" ? search.returnTo : undefined,
+    invite: typeof search.invite === "string" ? search.invite : undefined,
   }),
   component: RouteComponent,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.createAccount") }] }),
 });
 
 function RouteComponent() {
-  const { returnTo } = Route.useSearch();
+  const { returnTo, invite } = Route.useSearch();
 
   return (
     <AuthPageShell>
-      <SignUpForm returnTo={returnTo} />
+      <SignUpForm returnTo={returnTo} inviteCode={invite} />
       <OAuthButtons />
     </AuthPageShell>
   );

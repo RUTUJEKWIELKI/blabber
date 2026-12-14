@@ -4,6 +4,7 @@ import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
 import { cn } from "@blabber/ui/lib/utils";
 import { useForm } from "@tanstack/react-form";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -21,6 +22,7 @@ import {
   Phone,
   ShieldCheck,
   SlidersHorizontal,
+  Ticket,
   User,
 } from "lucide-react";
 import { useState } from "react";
@@ -29,7 +31,9 @@ import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
 import { getAuthDestination } from "@/lib/auth-destination";
+import { inviteStateKey } from "@/lib/beta7";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { trpc } from "@/utils/trpc";
 
 import Loader from "./loader";
 
@@ -148,11 +152,27 @@ function passwordStrength(password: string): number {
   return Math.min(score, 4);
 }
 
-export default function SignUpForm({ returnTo }: { returnTo?: string }) {
+export default function SignUpForm({
+  returnTo,
+  inviteCode,
+}: {
+  returnTo?: string;
+  inviteCode?: string;
+}) {
   const { t, tMessage, formatNumber } = useI18n();
   const navigate = useNavigate();
   const { isPending } = authClient.useSession();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Closed beta (Etap Beta 7): invite field shows when the server is
+  // invite-only or a code arrived via /register?invite=...
+  const [invite, setInvite] = useState(inviteCode ?? "");
+  const betaConfig = useQuery(trpc.beta.config.queryOptions());
+  const inviteOnly = betaConfig.data?.inviteOnly === true;
+  const inviteShape = /^BETA-[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(invite.trim().toUpperCase());
+  const inviteCheck = useQuery({
+    ...trpc.beta.validateInvite.queryOptions({ code: invite.trim().toUpperCase() }),
+    enabled: inviteShape,
+  });
   const [showOptional, setShowOptional] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -198,14 +218,22 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
             ...(city ? { city } : {}),
             ...(website ? { website } : {}),
             ...(bio ? { bio } : {}),
-          },
+            // Stripped + validated server-side before Better Auth sees it.
+            ...(invite.trim()
+              ? { betaInviteCode: invite.trim().toUpperCase() }
+              : {}),
+          } as Parameters<typeof authClient.signUp.email>[0],
           {
             onSuccess: () => {
               navigate({ to: getAuthDestination(returnTo) });
               toast.success(t("auth.accountCreated"));
             },
             onError: (error) => {
-              setErrorMessage(error.error.message || "auth.signUpFailed");
+              setErrorMessage(
+                error.error.message?.includes("BETA_INVITE_REQUIRED")
+                  ? "beta7.inviteRequired"
+                  : error.error.message || "auth.signUpFailed",
+              );
             },
           },
         );
@@ -379,6 +407,49 @@ export default function SignUpForm({ returnTo }: { returnTo?: string }) {
             </span>
           ),
         })}
+
+        {inviteOnly || inviteCode ? (
+          <div className="space-y-2">
+            <Label htmlFor="betaInviteCode">{t("beta7.inviteLabel")}</Label>
+            <div className="relative">
+              <span className={inputIconClass}>
+                <Ticket className="size-4" aria-hidden="true" />
+              </span>
+              <Input
+                id="betaInviteCode"
+                name="betaInviteCode"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                required={inviteOnly}
+                placeholder="BETA-XXXXX-XXXXX"
+                className="min-h-11 pl-11 font-mono text-base uppercase"
+                aria-describedby="betaInviteCode-hint"
+                value={invite}
+                onChange={(e) => setInvite(e.target.value)}
+              />
+            </div>
+            <p id="betaInviteCode-hint" className="text-sm text-muted-foreground">
+              {t("beta7.inviteHint")}
+            </p>
+            {inviteShape ? (
+              <p
+                role="status"
+                className={
+                  inviteCheck.data?.valid
+                    ? "text-sm font-medium text-primary"
+                    : "text-sm text-destructive"
+                }
+              >
+                {inviteCheck.isPending
+                  ? t("beta7.inviteChecking")
+                  : inviteCheck.data
+                    ? t(inviteStateKey(inviteCheck.data.state))
+                    : null}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="grid gap-5 sm:grid-cols-2">
           {renderTextField("password", t("common.password"), {

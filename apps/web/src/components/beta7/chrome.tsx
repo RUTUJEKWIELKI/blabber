@@ -1,0 +1,66 @@
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+
+import { authClient } from "@/lib/auth-client";
+import { ClientErrorDeduper } from "@/lib/beta7";
+import { trpcClient } from "@/utils/trpc";
+
+import { FeedbackDialog } from "./feedback-dialog";
+import { PwaUpdatePrompt } from "./pwa-update";
+import { BetaTour } from "./tour";
+
+/**
+ * Beta launch chrome mounted once in the root route (Etap Beta 7):
+ * client error capture into ErrorLog, PWA update prompt, and — for
+ * signed-in users outside auth/onboarding/admin — feedback + guided tour.
+ */
+export function Beta7Chrome() {
+  const { data: session } = authClient.useSession();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const deduper = useRef(new ClientErrorDeduper());
+
+  useEffect(() => {
+    const report = (message: string, stack?: string) => {
+      const path = window.location.pathname;
+      if (!deduper.current.shouldReport(message, path)) return;
+      void trpcClient.beta.reportClientError
+        .mutate({ message: message.slice(0, 2000), stack: stack?.slice(0, 12000), path })
+        .catch(() => undefined);
+    };
+    const onError = (event: ErrorEvent) => {
+      report(event.message || "error", event.error instanceof Error ? event.error.stack : undefined);
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason: unknown = event.reason;
+      report(
+        reason instanceof Error ? reason.message : String(reason),
+        reason instanceof Error ? reason.stack : undefined,
+      );
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
+  const quietPath =
+    pathname === "/" ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/admin");
+
+  return (
+    <>
+      <PwaUpdatePrompt />
+      {session && !quietPath ? (
+        <>
+          <BetaTour />
+          <FeedbackDialog />
+        </>
+      ) : null}
+    </>
+  );
+}

@@ -29,6 +29,9 @@ model Post {
   editHistory PostEditHistory[]
   hiddenBy HiddenPost[]
   reports Report[]
+  // Beta 1: moderation hide (row exists = hidden everywhere) + soft delete.
+  moderation PostModeration?
+  deletedAt DateTime?
   collaborators PostCollaborator[]
   boardItems BoardItem[]
   imageUrl String?
@@ -48,6 +51,14 @@ model Post {
   @@index([authorId, createdAt])
   @@index([parentId, createdAt])
   @@index([createdAt])
+  // Beta 4 perf: feed (top-level + scheduled window, newest first),
+  // quote lookups, scheduled-post scans. Trigram search indexes live
+  // only in migration 20261216040000_perf_indexes (Prisma cannot
+  // express pg_trgm GIN); see docs/performance.md.
+  @@index([parentId, scheduledAt, createdAt])
+  @@index([quotedPostId])
+  @@index([scheduledAt])
+  @@index([deletedAt])
   @@map("post")
 }
 
@@ -60,6 +71,7 @@ model Like {
 
   @@id([userId, postId])
   @@index([postId])
+  @@index([postId, createdAt])
   @@map("like")
 }
 
@@ -89,6 +101,7 @@ model Bookmark {
   @@id([userId, postId])
   @@index([postId])
   @@index([userId, createdAt])
+  @@index([collectionId, createdAt])
   @@map("bookmark")
 }
 
@@ -117,6 +130,7 @@ model Notification {
 
   @@index([recipientId, createdAt])
   @@index([recipientId, readAt])
+  @@index([recipientId, type, createdAt])
   @@index([actorId])
   @@index([postId])
   @@map("notification")
@@ -130,6 +144,7 @@ model Repost {
   createdAt DateTime @default(now())
   @@id([userId, postId])
   @@index([postId])
+  @@index([userId, createdAt])
   @@map("repost")
 }
 model PollOption {
@@ -199,6 +214,7 @@ model Report {
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   reason String
   details String?
+  review ReportReview?
   createdAt DateTime @default(now())
   @@unique([reporterId, postId])
   @@index([postId, createdAt])
@@ -277,6 +293,7 @@ model Conversation {
   lastMessageAt       DateTime?
 
   @@index([type, isPublic])
+  @@index([type, isPublic, lastMessageAt])
   @@index([spaceId])
   @@index([createdById, createdAt])
   @@index([lastMessageAt])
@@ -344,6 +361,9 @@ model Message {
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
   @@index([replyToId])
+  @@index([conversationId, deletedAt, createdAt])
+  @@index([scheduledAt])
+  @@index([expiresAt])
   @@map("message")
 }
 

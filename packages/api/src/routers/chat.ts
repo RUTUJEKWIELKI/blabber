@@ -157,23 +157,123 @@ async function unreadFor(ctx: Ctx, conversationId: string, lastReadAt: Date | nu
 }
 
 async function summaryFor(ctx: Ctx, conversation: any, myParticipant: any) {
-  const [participants, lastMessage, unreadCount] = await Promise.all([
+  const [summary] = await summariesFor(ctx, [{ conversation, myParticipant }]);
+  return summary;
+}
+
+/**
+ * Batched unread counts: one groupBy for any number of conversations
+ * (each with its own lastReadAt) instead of one count() per row.
+ * Falls back to per-row counts when the db client has no groupBy
+ * (unit-test fakes).
+ */
+async function unreadCountsFor(
+  ctx: Ctx,
+  rows: Array<{ conversationId: string; lastReadAt: Date | null }>,
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>(rows.map((row) => [row.conversationId, 0]));
+  if (!rows.length) return counts;
+  if (typeof ctx.db.message.groupBy !== "function") {
+    await Promise.all(
+      rows.map(async (row) => {
+        counts.set(row.conversationId, await unreadFor(ctx, row.conversationId, row.lastReadAt));
+      }),
+    );
+    return counts;
+  }
+  const now = new Date();
+  const grouped = await ctx.db.message.groupBy({
+    by: ["conversationId"],
+    where: {
+      senderId: { not: me(ctx) },
+      deletedAt: null,
+      OR: rows.map((row) => ({
+        conversationId: row.conversationId,
+        ...(row.lastReadAt ? { createdAt: { gt: row.lastReadAt } } : {}),
+      })),
+      AND: [
+        { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      ],
+    },
+    _count: { _all: true },
+  });
+  for (const row of grouped) counts.set(row.conversationId, row._count._all);
+  return counts;
+}
+
+/**
+ * Batched conversation summaries: 3 queries total (participants,
+ * last messages, unread groupBy) regardless of list length, instead
+ * of 3 queries per conversation. Output shape is identical to the
+ * previous per-row summaryFor.
+ */
+async function summariesFor(
+  ctx: Ctx,
+  rows: Array<{ conversation: any; myParticipant: any }>,
+) {
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.conversation.id);
+  const [participantRows, lastMessageRows, unread] = await Promise.all([
     ctx.db.conversationParticipant.findMany({
-      where: { conversationId: conversation.id, status: { in: ["active", "request", "invited"] } },
+      where: { conversationId: { in: ids }, status: { in: ["active", "request", "invited"] } },
       include: participantInclude,
       orderBy: { joinedAt: "asc" },
     }),
-    ctx.db.message.findFirst({
+    ctx.db.message.findMany({
       where: {
-        conversationId: conversation.id,
+        conversationId: { in: ids },
         OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { senderId: me(ctx) }],
       },
-      orderBy: { createdAt: "desc" },
-      select: { content: true, mediaType: true, senderId: true, createdAt: true, deletedAt: true },
+      // DISTINCT ON (conversationId) with newest first = last message
+      // per conversation in one query.
+      distinct: ["conversationId"],
+      orderBy: [{ conversationId: "asc" }, { createdAt: "desc" }],
+      select: {
+        conversationId: true,
+        content: true,
+        mediaType: true,
+        senderId: true,
+        createdAt: true,
+        deletedAt: true,
+      },
     }),
-    unreadFor(ctx, conversation.id, myParticipant?.lastReadAt ?? null),
+    unreadCountsFor(
+      ctx,
+      rows.map((row) => ({
+        conversationId: row.conversation.id,
+        lastReadAt: row.myParticipant?.lastReadAt ?? null,
+      })),
+    ),
   ]);
-  return summarize(conversation, myParticipant, participants, me(ctx), { unreadCount, lastMessage });
+  const participantsByConversation = new Map<string, any[]>();
+  for (const participant of participantRows) {
+    const list = participantsByConversation.get(participant.conversationId) ?? [];
+    list.push(participant);
+    participantsByConversation.set(participant.conversationId, list);
+  }
+  const lastMessageByConversation = new Map<string, any>();
+  // Sort defensively: correct even if a client ignores `distinct`.
+  const sortedLast = [...lastMessageRows].sort(
+    (a: any, b: any) => b.createdAt.getTime() - a.createdAt.getTime(),
+  );
+  for (const message of sortedLast) {
+    if (!lastMessageByConversation.has(message.conversationId)) {
+      lastMessageByConversation.set(message.conversationId, message);
+    }
+  }
+  return rows.map((row) =>
+    summarize(
+      row.conversation,
+      row.myParticipant,
+      participantsByConversation.get(row.conversation.id) ?? [],
+      me(ctx),
+      {
+        unreadCount: unread.get(row.conversation.id) ?? 0,
+        lastMessage: lastMessageByConversation.get(row.conversation.id) ?? null,
+      },
+    ),
+  );
 }
 
 const messageInclude = {
@@ -325,8 +425,9 @@ export const chatRouter = router({
         },
         include: { conversation: true },
       });
-      const items = await Promise.all(
-        mine.map((row: any) => summaryFor(ctx, row.conversation, row)),
+      const items = await summariesFor(
+        ctx,
+        mine.map((row: any) => ({ conversation: row.conversation, myParticipant: row })),
       );
       items.sort((a: any, b: any) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -340,10 +441,8 @@ export const chatRouter = router({
       where: { userId: me(ctx), status: "active" },
       select: { conversationId: true, lastReadAt: true },
     });
-    const counts = await Promise.all(
-      mine.map((row: any) => unreadFor(ctx, row.conversationId, row.lastReadAt)),
-    );
-    return { count: counts.reduce((sum: number, n: number) => sum + n, 0) };
+    const counts = await unreadCountsFor(ctx, mine);
+    return { count: [...counts.values()].reduce((sum, n) => sum + n, 0) };
   }),
 
   getConversation: protectedProcedure.input(idInput).query(async ({ ctx, input }) => {
@@ -555,11 +654,27 @@ export const chatRouter = router({
         where: { id: { in: userIds } },
         select: { id: true },
       });
-      for (const user of users) {
-        await ctx.db.conversationParticipant.upsert({
-          where: { conversationId_userId: { conversationId: input.conversationId, userId: user.id } },
-          create: { conversationId: input.conversationId, userId: user.id, role, status: "active" },
-          update: { status: "active", leftAt: null },
+      // Two queries instead of one upsert per user (up to 100):
+      // insert the new participants, then reactivate anyone who had
+      // left/been removed. Existing active rows keep their role,
+      // exactly like the previous upsert update branch.
+      if (users.length) {
+        await ctx.db.conversationParticipant.createMany({
+          data: users.map((user: any) => ({
+            conversationId: input.conversationId,
+            userId: user.id,
+            role,
+            status: "active",
+          })),
+          skipDuplicates: true,
+        });
+        await ctx.db.conversationParticipant.updateMany({
+          where: {
+            conversationId: input.conversationId,
+            userId: { in: users.map((user: any) => user.id) },
+            status: { not: "active" },
+          },
+          data: { status: "active", leftAt: null },
         });
       }
       publish(
@@ -1226,8 +1341,9 @@ export const chatRouter = router({
       where: { userId: me(ctx), status: "request" },
       include: { conversation: true },
     });
-    const items = await Promise.all(
-      mine.map((row: any) => summaryFor(ctx, row.conversation, row)),
+    const items = await summariesFor(
+      ctx,
+      mine.map((row: any) => ({ conversation: row.conversation, myParticipant: row })),
     );
     return { items };
   }),
@@ -1262,25 +1378,37 @@ export const chatRouter = router({
         orderBy: { lastMessageAt: "desc" },
         take: 100,
       });
-      const items = await Promise.all(
-        channels.map(async (channel: any) => {
-          const [subscribers, mine] = await Promise.all([
-            ctx.db.conversationParticipant.count({
-              where: { conversationId: channel.id, status: "active" },
-            }),
-            getParticipant(ctx, channel.id, me(ctx)),
-          ]);
-          return {
-            id: channel.id,
-            name: channel.name,
-            description: channel.description,
-            imageUrl: channel.imageUrl,
-            subscribers,
-            subscribed: mine?.status === "active",
-            lastMessageAt: channel.lastMessageAt?.toISOString() ?? null,
-          };
-        }),
+      const channelIds = channels.map((channel: any) => channel.id);
+      const [subscriberRows, myRows] = await Promise.all([
+        typeof ctx.db.conversationParticipant.groupBy === "function" && channelIds.length
+          ? ctx.db.conversationParticipant.groupBy({
+              by: ["conversationId"],
+              where: { conversationId: { in: channelIds }, status: "active" },
+              _count: { _all: true },
+            })
+          : Promise.resolve([]),
+        channelIds.length
+          ? ctx.db.conversationParticipant.findMany({
+              where: { conversationId: { in: channelIds }, userId: me(ctx) },
+              select: { conversationId: true, status: true },
+            })
+          : Promise.resolve([]),
+      ]);
+      const subscribersByChannel = new Map<string, number>(
+        subscriberRows.map((row: any) => [row.conversationId, row._count._all]),
       );
+      const myStatusByChannel = new Map<string, string>(
+        myRows.map((row: any) => [row.conversationId, row.status]),
+      );
+      const items = channels.map((channel: any) => ({
+        id: channel.id,
+        name: channel.name,
+        description: channel.description,
+        imageUrl: channel.imageUrl,
+        subscribers: subscribersByChannel.get(channel.id) ?? 0,
+        subscribed: myStatusByChannel.get(channel.id) === "active",
+        lastMessageAt: channel.lastMessageAt?.toISOString() ?? null,
+      }));
       return { items };
     }),
 
@@ -1524,17 +1652,34 @@ export const chatRouter = router({
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "desc" }],
       take: 100,
     });
-    const items = await Promise.all(
-      rooms.map(async (room: any) => {
-        const [listeners, mine] = await Promise.all([
-          ctx.db.liveRoomParticipant.count({ where: { roomId: room.id, leftAt: null } }),
-          ctx.db.liveRoomParticipant.findUnique({
-            where: { roomId_userId: { roomId: room.id, userId: me(ctx) } },
-          }),
-        ]);
-        return serializeLiveRoom(room, listeners, mine && !mine.leftAt ? mine.role : null);
-      }),
+    const roomIds = rooms.map((room: any) => room.id);
+    const [listenerRows, myRows] = await Promise.all([
+      typeof ctx.db.liveRoomParticipant.groupBy === "function" && roomIds.length
+        ? ctx.db.liveRoomParticipant.groupBy({
+            by: ["roomId"],
+            where: { roomId: { in: roomIds }, leftAt: null },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      roomIds.length
+        ? ctx.db.liveRoomParticipant.findMany({
+            where: { roomId: { in: roomIds }, userId: me(ctx) },
+            select: { roomId: true, role: true, leftAt: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const listenersByRoom = new Map<string, number>(
+      listenerRows.map((row: any) => [row.roomId, row._count._all]),
     );
+    const mineByRoom = new Map<string, any>(myRows.map((row: any) => [row.roomId, row]));
+    const items = rooms.map((room: any) => {
+      const mine = mineByRoom.get(room.id);
+      return serializeLiveRoom(
+        room,
+        listenersByRoom.get(room.id) ?? 0,
+        mine && !mine.leftAt ? mine.role : null,
+      );
+    });
     return { items };
   }),
 

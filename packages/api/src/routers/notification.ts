@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
+import { isPostVisible } from "../lib/post-visibility";
 
 export const notificationRouter = router({
   list: protectedProcedure
@@ -17,7 +18,7 @@ export const notificationRouter = router({
         where: { recipientId: ctx.session.user.id, ...(input.type ? { type: input.type } : {}) },
         include: {
           actor: { select: { id: true, name: true, username: true, image: true } },
-          post: { select: { id: true, content: true, parentId: true } },
+          post: { select: { id: true, content: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: input.limit + 1,
@@ -32,7 +33,10 @@ export const notificationRouter = router({
           id: item.id,
           type: item.type,
           actor: item.actor,
-          post: item.post,
+          // Beta 1: never leak content of a hidden/trashed post.
+          post: item.post && isPostVisible(item.post as never)
+            ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
+            : null,
           readAt: item.readAt?.toISOString() ?? null,
           createdAt: item.createdAt.toISOString(),
         })),

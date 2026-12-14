@@ -2,9 +2,10 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import { notify } from "../lib/notifications";
+import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
 import { normalizeHashtag } from "../lib/text";
 
-const personSelect = { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null } } } } } as const;
+const personSelect = { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, ...VISIBLE_POST_WHERE } } } } } as const;
 function person(user: any, viewerId: string) {
   return { id: user.id, name: user.name, username: user.username, image: user.image, bio: user.bio, followerCount: user._count.followers, postCount: user._count.posts, isSelf: user.id === viewerId, isFollowing: false };
 }
@@ -86,7 +87,7 @@ export const safetyRouter = router({
     const me = ctx.session.user.id;
     const [profile, posts, bookmarks, following, followers, notifications, likes] = await Promise.all([
       ctx.db.user.findUnique({ where: { id: me }, select: { id: true, name: true, email: true, username: true, bio: true, website: true, city: true, country: true, createdAt: true, isPrivate: true, statusText: true, profileLinks: true } }),
-      ctx.db.post.findMany({ where: { authorId: me }, orderBy: { createdAt: "desc" }, take: 1000, select: { id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true, imageAlt: true, scheduledAt: true, viewCount: true, createdAt: true, editedAt: true } }),
+      ctx.db.post.findMany({ where: { authorId: me }, orderBy: { createdAt: "desc" }, take: 1000, select: { id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true, imageAlt: true, scheduledAt: true, viewCount: true, createdAt: true, editedAt: true, deletedAt: true } }),
       ctx.db.bookmark.findMany({ where: { userId: me }, include: { collection: { select: { name: true } } } }),
       ctx.db.follow.findMany({ where: { followerId: me }, select: { followingId: true, createdAt: true } }),
       ctx.db.follow.findMany({ where: { followingId: me }, select: { followerId: true, createdAt: true } }),
@@ -115,6 +116,8 @@ export const safetyRouter = router({
       const collection = await ctx.db.bookmarkCollection.findFirst({ where: { id: input.collectionId, userId: me }, select: { id: true } });
       if (!collection) throw new TRPCError({ code: "NOT_FOUND", message: "That collection does not exist" });
     }
+    const targetPost = await (ctx.db as any).post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
+    if (!targetPost || !isPostVisible(targetPost)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
     await ctx.db.bookmark.upsert({
       where: { userId_postId: { userId: me, postId: input.postId } },
       create: { userId: me, postId: input.postId, collectionId: input.collectionId ?? null, note: input.note ?? null },
@@ -127,8 +130,8 @@ export const safetyRouter = router({
     const days: Array<{ date: string; posts: number; likes: number; followers: number }> = [];
     const since = new Date(); since.setHours(0,0,0,0); since.setDate(since.getDate() - 13);
     const [posts, likes, followers] = await Promise.all([
-      ctx.db.post.findMany({ where: { authorId: me, createdAt: { gte: since } }, select: { createdAt: true } }),
-      ctx.db.like.findMany({ where: { post: { authorId: me }, createdAt: { gte: since } }, select: { createdAt: true } }),
+      ctx.db.post.findMany({ where: { authorId: me, createdAt: { gte: since }, ...VISIBLE_POST_WHERE }, select: { createdAt: true } }),
+      ctx.db.like.findMany({ where: { post: { authorId: me, ...VISIBLE_POST_WHERE }, createdAt: { gte: since } }, select: { createdAt: true } }),
       ctx.db.follow.findMany({ where: { followingId: me, createdAt: { gte: since } }, select: { createdAt: true } }),
     ]);
     for (let i = 0; i < 14; i++) {

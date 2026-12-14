@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { BetaSection } from "@/components/beta7/beta-section";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { FeatureGrid } from "@/components/landing/feature-grid";
@@ -55,6 +56,7 @@ function LandingPage() {
         <LandingHero isSignedIn={Boolean(session)} isPending={isPending} />
         <FeatureGrid />
         <HowItWorks />
+        <BetaSection isSignedIn={Boolean(session)} />
       </main>
       <LandingCta isSignedIn={Boolean(session)} />
       <LandingFooter />

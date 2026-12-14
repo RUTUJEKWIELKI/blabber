@@ -22,6 +22,7 @@ import {
 } from "../lib/extras";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
 import { filterPostsByVisibility } from "../lib/social";
+import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
 import { parseHashtags } from "../lib/text";
 
 // Extras: stories, notes, events, interests + Common Ground, discover,
@@ -66,7 +67,7 @@ function serializePost(post: any, currentUserId: string) {
     linkTitle: post.linkTitle ?? null,
     linkDescription: post.linkDescription ?? null,
     linkImage: post.linkImage ?? null,
-    quotedPost: post.quotedPost
+    quotedPost: post.quotedPost && isPostVisible(post.quotedPost)
       ? {
           id: post.quotedPost.id,
           content: post.quotedPost.content,
@@ -105,12 +106,13 @@ function serializePost(post: any, currentUserId: string) {
 function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
+    moderation: { select: { postId: true } },
     quotedPost: {
-      select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, author: { select: authorSelect } },
+      select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } },
     },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
-    _count: { select: { likes: true, replies: true, reposts: true, quotes: true } },
+    _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
     likes: { where: { userId: currentUserId }, select: { userId: true } },
     reposts: { where: { userId: currentUserId }, select: { userId: true } },
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
@@ -123,6 +125,7 @@ type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
 function visiblePostWhere(me: string, exclusions: Exclusions): Record<string, unknown> {
   const now = new Date();
   const where: Record<string, unknown> = {
+    ...VISIBLE_POST_WHERE,
     parentId: null,
     OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { authorId: me }],
     AND: [
@@ -751,6 +754,7 @@ export const extrasRouter = router({
     const since = new Date(Date.now() - 30 * DAY_MS);
     const recent = await db.post.findMany({
       where: {
+        ...VISIBLE_POST_WHERE,
         parentId: null,
         createdAt: { gte: since },
         author: { isPrivate: false },
@@ -1037,7 +1041,7 @@ export const extrasRouter = router({
       });
       const postIds = rows.map((row: any) => row.postId).filter(Boolean);
       const posts = postIds.length
-        ? await db.post.findMany({ where: { id: { in: postIds } }, include: postInclude(me) })
+        ? await db.post.findMany({ where: { id: { in: postIds }, ...VISIBLE_POST_WHERE }, include: postInclude(me) })
         : [];
       const visiblePosts = await filterPostsByVisibility(db, posts, me);
       await stripInvisibleQuotes(db, visiblePosts, me);
@@ -1085,8 +1089,8 @@ export const extrasRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "That board does not exist" });
       }
       if (input.postId) {
-        const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true } });
-        if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+        const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
+        if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
       const item = await db.boardItem.create({
         data: {
@@ -1151,9 +1155,9 @@ export const extrasRouter = router({
       const me = ctx.session.user.id;
       const post = await db.post.findUnique({
         where: { id: input.postId },
-        select: { id: true, authorId: true },
+        select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } },
       });
-      if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       if (post.authorId !== me) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the post author can invite co-authors" });
       }
@@ -1274,7 +1278,7 @@ export const extrasRouter = router({
       const [postRows, likeDates, likesGiven, likesReceived, followers, following, followersTotal, followingTotal, bookmarks, reposts] =
         await Promise.all([
           db.post.findMany({
-            where: { authorId: me, createdAt: range },
+            where: { authorId: me, createdAt: range, ...VISIBLE_POST_WHERE },
             select: {
               id: true,
               content: true,
@@ -1291,7 +1295,7 @@ export const extrasRouter = router({
             take: 5000,
           }),
           db.like.count({ where: { userId: me, createdAt: range } }),
-          db.like.count({ where: { post: { authorId: me }, createdAt: range } }),
+          db.like.count({ where: { post: { authorId: me, ...VISIBLE_POST_WHERE }, createdAt: range } }),
           db.follow.count({ where: { followingId: me, createdAt: range } }),
           db.follow.count({ where: { followerId: me, createdAt: range } }),
           db.follow.count({ where: { followingId: me } }),
@@ -1339,25 +1343,25 @@ export const extrasRouter = router({
     const since = new Date(Date.now() - 14 * DAY_MS);
     const [posts, followers, following, likesReceived, viewsAgg, bookmarksReceived, repostsReceived, topRows, recentPosts, recentLikes] =
       await Promise.all([
-        db.post.count({ where: { authorId: me, parentId: null } }),
+        db.post.count({ where: { authorId: me, parentId: null, ...VISIBLE_POST_WHERE } }),
         db.follow.count({ where: { followingId: me } }),
         db.follow.count({ where: { followerId: me } }),
-        db.like.count({ where: { post: { authorId: me } } }),
-        db.post.aggregate({ where: { authorId: me }, _sum: { viewCount: true } }),
-        db.bookmark.count({ where: { post: { authorId: me } } }),
-        db.repost.count({ where: { post: { authorId: me } } }),
+        db.like.count({ where: { post: { authorId: me, ...VISIBLE_POST_WHERE } } }),
+        db.post.aggregate({ where: { authorId: me, ...VISIBLE_POST_WHERE }, _sum: { viewCount: true } }),
+        db.bookmark.count({ where: { post: { authorId: me, ...VISIBLE_POST_WHERE } } }),
+        db.repost.count({ where: { post: { authorId: me, ...VISIBLE_POST_WHERE } } }),
         db.post.findMany({
-          where: { authorId: me, parentId: null },
+          where: { authorId: me, parentId: null, ...VISIBLE_POST_WHERE },
           include: postInclude(me),
           orderBy: [{ likes: { _count: "desc" } }, { createdAt: "desc" }],
           take: 5,
         }),
         db.post.findMany({
-          where: { authorId: me, parentId: null, createdAt: { gte: since } },
+          where: { authorId: me, parentId: null, createdAt: { gte: since }, ...VISIBLE_POST_WHERE },
           select: { createdAt: true },
         }),
         db.like.findMany({
-          where: { post: { authorId: me }, createdAt: { gte: since } },
+          where: { post: { authorId: me, ...VISIBLE_POST_WHERE }, createdAt: { gte: since } },
           select: { createdAt: true },
         }),
       ]);
@@ -1385,8 +1389,8 @@ export const extrasRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true } });
-      if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
+      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       const tags = normalizeTags(input.tags);
       // Tagging a post that is not bookmarked yet bookmarks it.
       await db.bookmark.upsert({
@@ -1440,7 +1444,7 @@ export const extrasRouter = router({
       ]);
       const posts = bookmarkRows.length
         ? await db.post.findMany({
-            where: { id: { in: bookmarkRows.map((row: any) => row.postId) } },
+            where: { id: { in: bookmarkRows.map((row: any) => row.postId) }, ...VISIBLE_POST_WHERE },
             include: postInclude(me),
           })
         : [];

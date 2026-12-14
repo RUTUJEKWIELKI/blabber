@@ -32,6 +32,12 @@ export function LandingFooter() {
           <Link to="/register" search={{ returnTo: undefined }} className={linkClass}>
             {t("landing.createAccount")}
           </Link>
+          <Link to="/changelog" className={linkClass}>
+            {t("beta7.navChangelog")}
+          </Link>
+          <Link to="/help" className={linkClass}>
+            {t("beta7.navHelp")}
+          </Link>
         </nav>
       </div>
     </footer>

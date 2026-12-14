@@ -27,6 +27,7 @@ import {
   wordDiff,
   type StoryElement,
 } from "../lib/social";
+import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
 
 // Social layer (Etap 3, docs/social.md): friends + lists + post
 // visibility, Stories 2.0, Profile 3.0, publishing editor (threads,
@@ -147,8 +148,8 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
 }
 
 async function requireOwnPostMeta(db: any, me: string, postId: string) {
-  const post = await db.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, parentId: true } });
-  if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+  const post = await db.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } } });
+  if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   if (post.authorId !== me) throw new TRPCError({ code: "FORBIDDEN", message: "You can only change your own posts" });
   return post;
 }
@@ -466,6 +467,7 @@ export const socialRouter = router({
       if (mentionFriend) criteria.push({ authorId: me, ...mentionFriend });
       const posts = await db.post.findMany({
         where: {
+          ...VISIBLE_POST_WHERE,
           authorId: { in: [me, input.userId] },
           parentId: null,
           createdAt: { lt: new Date(Date.now() - 7 * DAY_MS) },
@@ -506,8 +508,8 @@ export const socialRouter = router({
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, authorId: true } });
-      if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } } });
+      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       const meta = (await loadPostMetaMap(db, [post.id])).get(post.id) ?? null;
       const sets = await loadViewerSocialSets(db, me);
       if (!canViewPost({ viewerId: me, authorId: post.authorId, visibility: meta?.visibility, friendsListId: meta?.friendsListId, ...sets })) {
@@ -582,7 +584,7 @@ export const socialRouter = router({
       });
       if (!metas.length) return { items: [] };
       const posts = await db.post.findMany({
-        where: { id: { in: metas.map((m: any) => m.postId) } },
+        where: { id: { in: metas.map((m: any) => m.postId) }, ...VISIBLE_POST_WHERE },
         select: { id: true, authorId: true, content: true, imageUrl: true, createdAt: true },
       });
       const byId = new Map(posts.map((post: any) => [post.id, post]));
@@ -619,9 +621,9 @@ export const socialRouter = router({
       if (input.replyId) {
         const reply = await db.post.findUnique({
           where: { id: input.replyId },
-          select: { id: true, parentId: true },
+          select: { id: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } },
         });
-        if (!reply || reply.parentId !== input.postId) {
+        if (!reply || !isPostVisible(reply) || reply.parentId !== input.postId) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That reply does not belong to this post" });
         }
       }
@@ -633,8 +635,8 @@ export const socialRouter = router({
     .input(z.object({ postId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
-      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, content: true } });
-      if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, content: true, deletedAt: true, moderation: { select: { postId: true } } } });
+      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       const rows = await db.postEditHistory.findMany({
         where: { postId: input.postId },
         orderBy: { createdAt: "asc" },
@@ -667,9 +669,9 @@ export const socialRouter = router({
       if (!libreTranslateConfigured()) return { configured: false as const, translated: null, detectedLanguage: null };
       const post = await db.post.findUnique({
         where: { id: input.postId },
-        select: { id: true, authorId: true, content: true },
+        select: { id: true, authorId: true, content: true, deletedAt: true, moderation: { select: { postId: true } } },
       });
-      if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       const meta = (await loadPostMetaMap(db, [post.id])).get(post.id) ?? null;
       const sets = await loadViewerSocialSets(db, me);
       if (!canViewPost({ viewerId: me, authorId: post.authorId, visibility: meta?.visibility, friendsListId: meta?.friendsListId, ...sets })) {

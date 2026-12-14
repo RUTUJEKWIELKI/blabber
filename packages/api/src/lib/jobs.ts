@@ -11,6 +11,11 @@ export const JOB_TYPES = [
   "publish-message",
   "publish-post",
   "account-delete",
+  "weekly-digest",
+  "search-alerts",
+  "capsule-open",
+  "story-countdown",
+  "trash-purge",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

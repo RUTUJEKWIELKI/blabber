@@ -22,6 +22,14 @@ type HealthReport = {
   version?: string;
   database?: string;
   serverTime?: string;
+  services?: {
+    database?: string;
+    redis?: string;
+    storage?: string;
+    jobs?: string;
+    jobsPending?: number;
+    jobsFailed?: number;
+  };
 };
 
 type HealthState =
@@ -75,6 +83,10 @@ async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
     version: stringField(fields, ["version", "release", "commit"]),
     database: stringField(fields, ["db", "database", "postgres"]),
     serverTime: stringField(fields, ["time", "timestamp", "now", "uptime"]),
+    services:
+      fields.services && typeof fields.services === "object"
+        ? (fields.services as HealthReport["services"])
+        : undefined,
   };
 }
 
@@ -110,12 +122,45 @@ function StatusPage() {
   }, [refresh]);
 
   const report = state.phase === "ready" ? state.report : null;
+  const serviceValue = (value?: string) =>
+    value === "ok"
+      ? t("beta7.statusOk")
+      : value === "error"
+        ? t("beta7.statusError")
+        : value === "not_configured"
+          ? t("beta7.statusNotConfigured")
+          : t("status.notReported");
+  const serviceRows: { label: string; value: string }[] = report?.services
+    ? [
+        { label: t("beta7.statusDatabase"), value: serviceValue(report.services.database) },
+        { label: t("beta7.statusRedis"), value: serviceValue(report.services.redis) },
+        { label: t("beta7.statusStorage"), value: serviceValue(report.services.storage) },
+        {
+          label: t("beta7.statusJobs"),
+          value:
+            report.services.jobsPending !== undefined
+              ? `${serviceValue(report.services.jobs)} · ${t("beta7.statusJobsDetail", {
+                  pending: formatNumber(report.services.jobsPending),
+                  failed: formatNumber(report.services.jobsFailed ?? 0),
+                })}`
+              : serviceValue(report.services.jobs),
+        },
+      ]
+    : [];
   const rows: { label: string; value: string }[] = report
     ? [
         { label: t("status.server"), value: report.ok ? t("status.reachable") : t("status.respondingError") },
-        { label: t("status.statusLabel"), value: report.status ?? "—" },
+        {
+          label: t("status.statusLabel"),
+          value:
+            report.status === "degraded"
+              ? t("beta7.statusDegraded")
+              : report.status === "ok"
+                ? t("beta7.statusOk")
+                : (report.status ?? "—"),
+        },
         { label: t("status.version"), value: report.version ?? t("status.notReported") },
-        { label: t("status.database"), value: report.database ?? t("status.notReported") },
+        ...serviceRows,
         { label: t("status.serverTime"), value: report.serverTime ?? t("status.notReported") },
         { label: t("status.endpoint"), value: `${serverOrigin()}${report.endpoint}` },
         { label: t("status.http"), value: formatNumber(report.httpStatus) },

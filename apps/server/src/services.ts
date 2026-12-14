@@ -1,5 +1,13 @@
 import { createAuth, deliverAuthMail, type AuthConfig } from "@blabber/auth";
 import { deviceKey, isNewDevice } from "@blabber/api/lib/account";
+import {
+  checkInvite,
+  isBetaInviteOnly,
+  normalizeEmail,
+  normalizeInviteCode,
+  redeemInvite,
+  type InviteState,
+} from "@blabber/api/lib/beta";
 import { createPrismaClient } from "@blabber/db";
 
 import { ENV } from "./env.server";
@@ -25,6 +33,8 @@ const OPTIONAL_AUTH_ENV = [
   "SMTP_PASS",
   "SMTP_FROM",
   "SMTP_SECURE",
+  "PASSKEY_RP_ID",
+  "PASSKEY_RP_NAME",
 ] as const;
 
 const authConfig: AuthConfig = {
@@ -92,4 +102,87 @@ async function onSessionCreated(session: {
   }).catch((error) => console.error("[auth] new-device mail failed", error));
 }
 
-export const auth = createAuth(authConfig, db, [], { onSessionCreated });
+/**
+ * Closed beta gate (Etap Beta 7, docs/beta-readiness.md).
+ *
+ * With BETA_INVITE_ONLY=true, registration requires a valid invite code:
+ * the auth route (apps/server/src/index.ts) calls prepareBetaSignup()
+ * before delegating an email sign-up, which validates the code and parks a
+ * short-lived approval keyed by email. The Better Auth user-create hook
+ * then only lets approved emails through — which also blocks first-time
+ * OAuth sign-ups (no approval can exist for them), while existing accounts
+ * sign in normally. After creation the code is redeemed (use claimed,
+ * Beta Tester badge awarded, waitlist entry marked joined).
+ * With the flag off, a supplied code is still redeemed for the badge.
+ * Approvals are in-memory per instance; sign-up is a single request, so
+ * this never spans instances in practice.
+ */
+const pendingBetaSignups = new Map<string, { code: string; expiresAt: number }>();
+const BETA_APPROVAL_TTL_MS = 10 * 60_000;
+
+export async function prepareBetaSignup(
+  email: string,
+  code: string | null | undefined,
+): Promise<{ ok: boolean; state: InviteState | "not_required" }> {
+  const normalizedEmail = normalizeEmail(email);
+  const normalizedCode = normalizeInviteCode(code);
+  if (!normalizedCode) {
+    return isBetaInviteOnly()
+      ? { ok: false, state: "not_found" }
+      : { ok: true, state: "not_required" };
+  }
+  const { state, valid } = await checkInvite(db as never, normalizedCode).catch(() => ({
+    state: "not_found" as InviteState,
+    valid: false,
+  }));
+  if (!valid) {
+    // In open mode a bad code must not block registration; it just earns
+    // no badge. In invite-only mode it blocks.
+    return isBetaInviteOnly() ? { ok: false, state } : { ok: true, state };
+  }
+  pendingBetaSignups.set(normalizedEmail, {
+    code: normalizedCode,
+    expiresAt: Date.now() + BETA_APPROVAL_TTL_MS,
+  });
+  return { ok: true, state };
+}
+
+function consumeBetaApproval(email: string): string | null {
+  const key = normalizeEmail(email);
+  const pending = pendingBetaSignups.get(key);
+  if (!pending) return null;
+  pendingBetaSignups.delete(key);
+  return pending.expiresAt > Date.now() ? pending.code : null;
+}
+
+async function onUserCreateBefore(user: { email: string }): Promise<void> {
+  if (!isBetaInviteOnly()) return;
+  const pending = pendingBetaSignups.get(normalizeEmail(user.email));
+  if (pending && pending.expiresAt > Date.now()) return;
+  throw new Error("BETA_INVITE_REQUIRED");
+}
+
+async function onUserCreated(user: { id: string; email: string }): Promise<void> {
+  const code = consumeBetaApproval(user.email);
+  if (!code) return;
+  const result = await redeemInvite(db as never, {
+    code,
+    userId: user.id,
+    email: user.email,
+  }).catch((error) => {
+    console.error("[beta] invite redemption after signup failed", error);
+    return null;
+  });
+  if (result && !result.ok) {
+    // Lost a race for the last use between validation and creation: the
+    // account exists but earns no badge. Logged for the operator; see
+    // docs/beta-readiness.md limitations.
+    console.error("[beta] invite no longer redeemable after signup", result.state);
+  }
+}
+
+export const auth = createAuth(authConfig, db, [], {
+  onSessionCreated,
+  onUserCreateBefore,
+  onUserCreated,
+});

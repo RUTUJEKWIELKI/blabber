@@ -5,6 +5,8 @@ import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
 import { ENV } from "../env";
+import { translate } from "../lib/i18n";
+import { getLanguage } from "../lib/preferences";
 
 function getServerUrl(url: string) {
   const processEnv = typeof process === "undefined" ? undefined : process.env;
@@ -18,11 +20,21 @@ function getServerUrl(url: string) {
 }
 
 export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Consistent freshness window: navigating back within 30 s reuses
+      // cached data instead of refetching every list; mutations and
+      // realtime events invalidate explicitly where freshness matters.
+      // Polling queries set their own refetchInterval on top of this.
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+    },
+  },
   queryCache: new QueryCache({
     onError: (error, query) => {
       toast.error(error.message, {
         action: {
-          label: "retry",
+          label: translate(getLanguage(), "common.tryAgain"),
           onClick: () => {
             query.invalidate();
           },

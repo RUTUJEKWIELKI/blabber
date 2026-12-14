@@ -166,7 +166,15 @@ export function PostFeed({
         )}
       <div className="divide-y divide-border">
         {posts.map((post) => (
-          <PostCard key={post.id} post={post} currentUserId={currentUserId} />
+          // content-visibility lets the browser skip layout/paint for
+          // off-screen cards in long infinite feeds (cheap virtualization
+          // without breaking find-in-page, focus or scroll restoration).
+          <PostCard
+            key={post.id}
+            post={post}
+            currentUserId={currentUserId}
+            className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]"
+          />
         ))}
       </div>
       <div ref={sentinelRef} aria-hidden="true" />

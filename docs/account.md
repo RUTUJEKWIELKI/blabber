@@ -15,7 +15,7 @@ logowanie e-mail/hasło działa jak wcześniej.
 | Wymagana weryfikacja przy logowaniu | świadomie wyłączona | istniejące konta nie mają zweryfikowanego e-maila; włączenie = decyzja produktowa |
 | OAuth Google/GitHub/Apple | 🔵 bez kluczy | przyciski tylko dla skonfigurowanych providerów (`account.providers`) |
 | 2FA TOTP + kody odzyskiwania | ✅ plugin better-auth | QR, kody pokazywane raz, sekret szyfrowany przez plugin, kody hashowane |
-| Passkeys | 🔴 niedostępne | brak w core better-auth 1.7.30; wymaga osobnego pakietu `@better-auth/passkey` (niezainstalowany) + konfiguracji RP ID/domeny |
+| Passkeys | 🔵 bez HTTPS | `@better-auth/passkey` zainstalowany (Beta 1): plugin + UI ustawień + logowanie; RP z `BETTER_AUTH_URL`/`PASSKEY_RP_ID`, ceremonia wymaga HTTPS/localhost |
 | Urządzenia/sesje | ✅ | lista bez tokenów, revoke pojedynczej sesji |
 | Powiadomienia o nowych logowaniach | ✅ in-app, 🔵 e-mail bez SMTP | `LoginEvent`, wykrywanie nowego urządzenia (platforma/przeglądarka + IP), alert w ustawieniach |
 | Multi-account | ✅ | plugin `multiSession` (max 5), przełączanie bez hasła; lokalna lista kont bez haseł |
@@ -29,10 +29,10 @@ logowanie e-mail/hasło działa jak wcześniej.
 Sprawdzone w `node_modules`: pluginy `two-factor` i `multi-session` są w
 core (`better-auth/plugins`), social providery (google/github/apple) są w
 core, weryfikacja e-mail i reset hasła to opcje core. **Passkey nie ma w
-core** — to osobny pakiet `@better-auth/passkey`, którego nie ma w
-zależnościach ani w lockfile; nie instalowałem go w trakcie równoległych
-prac (konflikt lockfile), więc passkeys są udokumentowanym brakiem, a UI
-mówi o tym wprost zamiast pokazywać martwy przycisk.
+core** — Beta 1 doinstalowała osobny pakiet `@better-auth/passkey@1.7.30`
+(plugin w `packages/auth`, klient w web, tabela `passkey`, UI w
+ustawieniach i przycisk na `/login`); szczegóły i konfiguracja RP:
+`docs/beta1-notes.md`.
 
 Własnego TOTP nie pisałem — plugin robi to standardowo i lepiej
 (rate-limit prób, `lockedUntil`, hashowane backup codes).

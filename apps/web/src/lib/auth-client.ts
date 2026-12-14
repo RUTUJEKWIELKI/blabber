@@ -1,4 +1,5 @@
-import { inferAdditionalFields } from "better-auth/client/plugins";
+import { passkeyClient } from "@better-auth/passkey/client";
+import { inferAdditionalFields, multiSessionClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { ENV } from "../env";
@@ -17,6 +18,12 @@ function getServerUrl(url: string) {
 export const authClient = createAuthClient({
   baseURL: new URL("/api/auth", getServerUrl(ENV.VITE_SERVER_URL)).toString(),
   plugins: [
+    // Beta 1: passkeys (@better-auth/passkey). twoFactor/multiSession
+    // client plugins were missing, so the settings UI calls through
+    // `as any` had no actions behind them; register all three.
+    passkeyClient(),
+    twoFactorClient(),
+    multiSessionClient(),
     inferAdditionalFields({
       user: {
         username: { type: "string", required: false },

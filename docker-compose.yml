@@ -12,13 +12,17 @@
 #
 # NOTE: not boot-tested in the authoring environment (no Docker there);
 # the file is YAML-validated and follows each image's documented
-# interface. Pin image tags/digests before production.
+# interface. Beta 1: every image is pinned to an exact version tag
+# (override via *_IMAGE env when upgrading deliberately — never float
+# on :latest). MinIO community images were removed from Docker Hub in
+# 2026, so object storage runs pgsty/silo, the maintained MinIO fork:
+# same S3 API, MINIO_* env, on-disk format and bundled mcli client.
 
 name: blabber
 
 services:
   postgres:
-    image: postgres:16
+    image: ${POSTGRES_IMAGE:-postgres:16.9}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-blabber}
@@ -37,20 +41,26 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:7
+    image: ${REDIS_IMAGE:-redis:7.4.5}
     restart: unless-stopped
-    # AOF persistence: LiveKit room state / future pub-sub survive restarts.
-    # Set REDIS_PASSWORD and add `--requirepass` via a compose override
-    # (and the matching password in the LiveKit config) before exposing
-    # this port beyond localhost; see docs/production.md.
-    command: ["redis-server", "--appendonly", "yes"]
+    # AOF persistence: LiveKit room state / pub-sub survive restarts.
+    # Beta 1: --requirepass is always on. REDIS_PASSWORD has a dev
+    # default so local compose works out of the box; replace it (and
+    # the matching REDIS_URL / LiveKit redis password, wired below
+    # from the same variable) before any non-local use.
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-blabber-redis-dev-password}
+    command:
+      - /bin/sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     networks: [backend]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -58,8 +68,10 @@ services:
 
   minio:
     # S3-compatible object storage for uploads (docs/uploads.md).
-    # Pin a RELEASE tag in production instead of :latest.
-    image: minio/minio:latest
+    # pgsty/silo = maintained MinIO fork (see header note); the service
+    # keeps the name "minio" so S3_ENDPOINT=http://minio:9000 and the
+    # MINIO_* variables keep working unchanged.
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-11-12T00-00-00Z}
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -74,7 +86,8 @@ services:
       - minio-data:/data
     networks: [backend]
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      # Silo bundles mcli; no curl in the image.
+      test: ["CMD-SHELL", "mcli alias set local http://127.0.0.1:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" >/dev/null 2>&1 && mcli ls local >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -84,7 +97,7 @@ services:
     # One-shot: create the bucket, allow public reads of uploads/* only
     # (uploaded media is served from public URLs; everything else stays
     # private), and set bucket CORS for presigned browser uploads.
-    image: minio/mc:latest
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-11-12T00-00-00Z}
     depends_on:
       minio:
         condition: service_healthy
@@ -98,8 +111,8 @@ services:
       - -c
       - |
         set -e
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
-        mc mb --ignore-existing "local/$$S3_BUCKET"
+        mcli alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mcli mb --ignore-existing "local/$$S3_BUCKET"
         cat > /tmp/policy.json <<EOF
         {
           "Version": "2012-10-17",
@@ -113,7 +126,7 @@ services:
           ]
         }
         EOF
-        mc anonymous set-json /tmp/policy.json "local/$$S3_BUCKET"
+        mcli anonymous set-json /tmp/policy.json "local/$$S3_BUCKET"
         cat > /tmp/cors.json <<EOF
         {
           "CORSRules": [
@@ -127,9 +140,9 @@ services:
           ]
         }
         EOF
-        # Bucket CORS needs a recent mc; MINIO_API_CORS_ALLOW_ORIGIN on
+        # Bucket CORS needs a recent mcli; MINIO_API_CORS_ALLOW_ORIGIN on
         # the minio service covers older setups, so do not fail init.
-        mc cors set "local/$$S3_BUCKET" /tmp/cors.json || echo "mc cors set unsupported, relying on MINIO_API_CORS_ALLOW_ORIGIN"
+        mcli cors set "local/$$S3_BUCKET" /tmp/cors.json || echo "mcli cors set unsupported, relying on MINIO_API_CORS_ALLOW_ORIGIN"
         echo "minio-init: bucket $$S3_BUCKET ready"
     networks: [backend]
     restart: "no"
@@ -140,7 +153,7 @@ services:
     # username=<expiry>:<userId>, credential=HMAC-SHA1(secret, username)
     # (packages/api/src/lib/livekit.ts); coturn verifies with the same
     # static-auth-secret. No per-user TURN accounts exist.
-    image: coturn/coturn:latest
+    image: ${COTURN_IMAGE:-coturn/coturn:4.19.2-r0}
     restart: unless-stopped
     environment:
       TURN_STATIC_AUTH_SECRET: ${TURN_STATIC_AUTH_SECRET:-blabber-turn-dev-secret}
@@ -181,7 +194,7 @@ services:
     # join tokens signed with LIVEKIT_API_SECRET; the browser connects
     # to LIVEKIT_URL (ws://localhost:7880 in dev, wss:// behind TLS in
     # production). Redis lets several SFU nodes share room state.
-    image: livekit/livekit-server:latest
+    image: ${LIVEKIT_IMAGE:-livekit/livekit-server:v1.13.11}
     restart: unless-stopped
     command: --config /etc/livekit.yaml
     configs:
@@ -225,7 +238,7 @@ services:
     environment:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
       DATABASE_URL: postgresql://${POSTGRES_USER:-blabber}:${POSTGRES_PASSWORD:-blabber-dev-password}@postgres:5432/${POSTGRES_DB:-blabber}
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:-blabber-redis-dev-password}@redis:6379
       S3_BUCKET: ${S3_BUCKET:-assets}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: ${S3_REGION:-us-east-1}
@@ -308,6 +321,7 @@ configs:
         use_external_ip: false
       redis:
         address: redis:6379
+        password: ${REDIS_PASSWORD:-blabber-redis-dev-password}
       keys:
         ${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-blabber-livekit-dev-secret-0123456789}
       room:

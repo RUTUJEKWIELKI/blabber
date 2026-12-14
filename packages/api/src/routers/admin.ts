@@ -148,7 +148,10 @@ async function warnUser(ctx: Ctx, actor: Actor, userId: string, reason: string) 
 /** Activity rows (posts + messages + sessions) since `since`, for DAU/retention. */
 async function activityRows(ctx: Ctx, since: Date) {
   const [posts, messages, sessions] = await Promise.all([
-    db(ctx).post.findMany({ where: { createdAt: { gte: since } }, select: { authorId: true, createdAt: true } }),
+    db(ctx).post.findMany({
+      where: { createdAt: { gte: since }, deletedAt: null, moderation: { is: null } },
+      select: { authorId: true, createdAt: true },
+    }),
     db(ctx).message.findMany({ where: { createdAt: { gte: since } }, select: { senderId: true, createdAt: true } }),
     db(ctx).session.findMany({ where: { createdAt: { gte: since } }, select: { userId: true, createdAt: true } }),
   ]);
@@ -160,13 +163,16 @@ async function activityRows(ctx: Ctx, since: Date) {
 }
 
 async function storageStats(ctx: Ctx) {
-  const [postImages, messageMedia, storyMedia, avatars, banners] = await Promise.all([
-    db(ctx).post.count({ where: { imageUrl: { not: null } } }),
-    db(ctx).message.count({ where: { mediaUrl: { not: null } } }),
+  // Beta 1: one aggregate for both user media columns instead of two
+  // counts; the rest are single-table counts (already index-friendly).
+  const [postImages, messageMedia, storyMedia, userMedia] = await Promise.all([
+    db(ctx).post.count({ where: { imageUrl: { not: null }, deletedAt: null } }),
+    db(ctx).message.count({ where: { mediaUrl: { not: null }, deletedAt: null } }),
     db(ctx).story.count({ where: { mediaUrl: { not: null } } }),
-    db(ctx).user.count({ where: { image: { not: null } } }),
-    db(ctx).user.count({ where: { bannerUrl: { not: null } } }),
+    db(ctx).user.aggregate({ _count: { image: true, bannerUrl: true } }),
   ]);
+  const avatars = userMedia._count.image;
+  const banners = userMedia._count.bannerUrl;
   const mediaObjects = postImages + messageMedia + storyMedia + avatars + banners;
   let s3: { configured: boolean; bucket: string; objects: number | null; bytes: number | null; truncated: boolean } = {
     configured: false, bucket: readS3Config().bucket, objects: null, bytes: null, truncated: false,
@@ -229,7 +235,7 @@ export const adminRouter = router({
     const now = new Date();
     const since30 = new Date(now.getTime() - 30 * 24 * 3600_000);
     const since56 = new Date(now.getTime() - 56 * 24 * 3600_000);
-    const [users, posts, messages, reports, conversations, stories, events, openReports, openAppeals, suspended] =
+    const [users, posts, messages, reports, conversations, stories, events, openReportCount, openAppeals, suspended, hiddenPosts, trashedPosts] =
       await Promise.all([
         db(ctx).user.count(),
         db(ctx).post.count(),
@@ -238,36 +244,44 @@ export const adminRouter = router({
         db(ctx).conversation.count(),
         db(ctx).story.count({ where: { expiresAt: { gt: now } } }),
         db(ctx).event.count({ where: { startsAt: { gte: now } } }),
-        // Open = report without a review row; counted in code below via ids.
-        db(ctx).report.findMany({ select: { id: true } }),
+        // Beta 1: open = report without a review row, counted in SQL via
+        // the new relation instead of loading every report/review id.
+        db(ctx).report.count({ where: { review: { is: null } } }).catch(() => 0),
         db(ctx).appeal.count({ where: { status: "open" } }).catch(() => 0),
         db(ctx).user.count({ where: { suspendedUntil: { gt: now } } }),
+        db(ctx).postModeration.count().catch(() => 0),
+        db(ctx).post.count({ where: { deletedAt: { not: null } } }).catch(() => 0),
       ]);
-    const reviewed = await db(ctx).reportReview.findMany({ select: { reportId: true } }).catch(() => []);
-    const reviewedIds = new Set(reviewed.map((r: any) => r.reportId));
-    const openReportCount = openReports.filter((r: any) => !reviewedIds.has(r.id)).length;
 
-    const [activity30, cohortUsers, cohortActivity, newUserRows, newPostRows, storage] = await Promise.all([
-      activityRows(ctx as Ctx, since30),
-      db(ctx).user.findMany({ where: { createdAt: { gte: since56 } }, select: { id: true, createdAt: true } }),
+    // Beta 1: fetch the 56-day activity window once and derive the
+    // 30-day subset in memory (previously two full scans of 3 tables).
+    const [cohortActivity, cohortUsers, newUserRows, newPostRows, storage] = await Promise.all([
       activityRows(ctx as Ctx, since56),
+      db(ctx).user.findMany({ where: { createdAt: { gte: since56 } }, select: { id: true, createdAt: true } }),
       db(ctx).user.findMany({
         where: { createdAt: { gte: new Date(now.getTime() - 14 * 24 * 3600_000) } },
         select: { createdAt: true },
       }),
       db(ctx).post.findMany({
-        where: { createdAt: { gte: new Date(now.getTime() - 14 * 24 * 3600_000) } },
+        where: {
+          createdAt: { gte: new Date(now.getTime() - 14 * 24 * 3600_000) },
+          deletedAt: null,
+          moderation: { is: null },
+        },
         select: { createdAt: true },
       }),
       storageStats(ctx as Ctx),
     ]);
+    const activity30 = cohortActivity.filter(
+      (row: any) => new Date(row.at).getTime() >= since30.getTime(),
+    );
 
     return {
       counts: {
         users, posts, messages, reports,
         openReports: openReportCount, openAppeals,
         conversations, activeStories: stories, upcomingEvents: events,
-        suspendedUsers: suspended,
+        suspendedUsers: suspended, hiddenPosts, trashedPosts,
       },
       activity: dauWauMau(activity30, now),
       newUsers14d: bucketByUtcDay(newUserRows.map((r: any) => r.createdAt), now, 14),
@@ -453,25 +467,31 @@ export const adminRouter = router({
     .input(pageInput.extend({
       query: z.string().trim().max(120).optional(),
       reportedOnly: z.boolean().default(false),
+      hiddenOnly: z.boolean().default(false),
+      trashedOnly: z.boolean().default(false),
     }))
     .query(async ({ ctx, input }) => {
       await requirePermission(ctx as Ctx, "posts.moderate");
       const where: any = {};
       if (input.query) where.content = { contains: input.query, mode: "insensitive" };
       if (input.reportedOnly) where.reports = { some: {} };
-      const [rows, total, hidden] = await Promise.all([
+      if (input.hiddenOnly) where.moderation = { isNot: null };
+      if (input.trashedOnly) where.deletedAt = { not: null };
+      // Beta 1: moderation state rides along via the relation instead of
+      // loading the whole post_moderation table for every page.
+      const [rows, total] = await Promise.all([
         db(ctx).post.findMany({
           where, orderBy: { createdAt: "desc" }, take: input.limit, skip: input.offset,
           select: {
             id: true, content: true, imageUrl: true, parentId: true, viewCount: true, createdAt: true,
+            deletedAt: true,
+            moderation: { select: { reason: true, hiddenAt: true, hiddenById: true } },
             author: { select: { id: true, name: true, username: true, image: true } },
             _count: { select: { likes: true, replies: true, reports: true } },
           },
         }),
         db(ctx).post.count({ where }),
-        db(ctx).postModeration.findMany({ select: { postId: true, reason: true, hiddenAt: true } }).catch(() => []),
       ]);
-      const hiddenById = new Map<string, any>(hidden.map((h: any) => [h.postId, h]));
       return {
         total,
         items: rows.map((p: any) => ({
@@ -480,8 +500,10 @@ export const adminRouter = router({
           createdAt: new Date(p.createdAt).toISOString(),
           author: { id: p.author.id, name: p.author.name, username: p.author.username ?? null, image: p.author.image ?? null },
           likeCount: p._count.likes, replyCount: p._count.replies, reportCount: p._count.reports,
-          hidden: hiddenById.has(p.id),
-          hiddenReason: hiddenById.get(p.id)?.reason ?? null,
+          hidden: Boolean(p.moderation),
+          hiddenReason: p.moderation?.reason ?? null,
+          trashed: Boolean(p.deletedAt),
+          deletedAt: p.deletedAt ? new Date(p.deletedAt).toISOString() : null,
         })),
       };
     }),
@@ -602,47 +624,57 @@ export const adminRouter = router({
     .input(pageInput.extend({ status: z.enum(["open", "dismissed", "actioned", "all"]).default("open") }))
     .query(async ({ ctx, input }) => {
       await requirePermission(ctx as Ctx, "reports.review");
-      const [rows, reviews] = await Promise.all([
+      // Beta 1: status filtering + pagination in SQL via the review
+      // relation (previously: 500 reports + every review loaded, then
+      // filtered/sliced in memory, silently capping the queue at 500).
+      const where: any =
+        input.status === "all"
+          ? {}
+          : input.status === "open"
+            ? { review: { is: null } }
+            : { review: { is: { status: input.status } } };
+      const [rows, total] = await Promise.all([
         db(ctx).report.findMany({
-          orderBy: { createdAt: "desc" }, take: 500,
+          where,
+          orderBy: { createdAt: "desc" },
+          take: input.limit,
+          skip: input.offset,
           select: {
             id: true, reason: true, details: true, createdAt: true,
+            review: { select: { status: true, action: true, note: true } },
             reporter: { select: { id: true, name: true, username: true } },
             post: {
               select: {
-                id: true, content: true, imageUrl: true, createdAt: true,
+                id: true, content: true, imageUrl: true, createdAt: true, deletedAt: true,
+                moderation: { select: { postId: true } },
                 author: { select: { id: true, name: true, username: true, role: true, email: true } },
                 _count: { select: { reports: true } },
               },
             },
           },
         }),
-        db(ctx).reportReview.findMany().catch(() => []),
+        db(ctx).report.count({ where }),
       ]);
-      const reviewByReport = new Map<string, any>(reviews.map((r: any) => [r.reportId, r]));
-      const all = rows.map((r: any) => {
-        const review = reviewByReport.get(r.id);
-        return {
+      return {
+        total,
+        items: rows.map((r: any) => ({
           id: r.id, reason: r.reason, details: r.details ?? null,
           createdAt: new Date(r.createdAt).toISOString(),
-          status: review ? review.status : "open",
-          action: review?.action ?? "none",
-          reviewNote: review?.note ?? null,
+          status: r.review ? r.review.status : "open",
+          action: r.review?.action ?? "none",
+          reviewNote: r.review?.note ?? null,
           reporter: { id: r.reporter.id, name: r.reporter.name, username: r.reporter.username ?? null },
           post: {
             id: r.post.id, content: r.post.content, imageUrl: r.post.imageUrl ?? null,
             createdAt: new Date(r.post.createdAt).toISOString(), reportCount: r.post._count.reports,
+            hidden: Boolean(r.post.moderation),
+            trashed: Boolean(r.post.deletedAt),
             author: {
               id: r.post.author.id, name: r.post.author.name,
               username: r.post.author.username ?? null, role: effectiveRole(r.post.author),
             },
           },
-        };
-      });
-      const filtered = input.status === "all" ? all : all.filter((r: any) => r.status === input.status);
-      return {
-        total: filtered.length,
-        items: filtered.slice(input.offset, input.offset + input.limit),
+        })),
       };
     }),
 

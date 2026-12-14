@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { publishDuePosts, runJobsOnce } from "./worker";
+import {
+  countObjectReferences,
+  deleteUnreferencedObject,
+  notifyDueCountdowns,
+  openDueCapsules,
+  publishDuePosts,
+  purgeTrashedPosts,
+  runJobsOnce,
+} from "./worker";
 
 // Run with: ../../apps/server/node_modules/.bin/tsx --test src/lib/worker.test.ts
 // Fake in-memory db: only the delegates the tested paths touch.
@@ -89,4 +97,187 @@ test("publishDuePosts claims atomically and only publishes winners", async () =>
     follow: { findMany: async () => [{ followerId: "f1" }] },
   };
   assert.equal(await publishDuePosts(db, now, silent), 1);
+});
+
+
+/* ---- Beta 1: capsules, countdowns, trash purge, S3 GC ---- */
+
+function fakeCapsuleDb() {
+  const capsules = [
+    {
+      id: "c1",
+      title: "Do mnie za rok",
+      authorId: "a1",
+      opensAt: new Date("2026-12-15T11:00:00Z"),
+      openedAt: null as Date | null,
+      recipients: [{ userId: "a1" }, { userId: "b1" }],
+    },
+  ];
+  const notifications: Record<string, unknown>[] = [];
+  const jobs: Record<string, unknown>[] = [];
+  const db = {
+    timeCapsule: {
+      findMany: async () => capsules.filter((c) => !c.openedAt),
+      updateMany: async ({ where, data }: never) => {
+        const capsule = capsules.find((c) => c.id === (where as { id: string }).id);
+        if (!capsule || capsule.openedAt) return { count: 0 };
+        Object.assign(capsule, data);
+        return { count: 1 };
+      },
+    },
+    capsuleRecipient: { updateMany: async () => ({ count: 2 }) },
+    uniqueNotification: {
+      create: async ({ data }: never) => {
+        notifications.push(data as Record<string, unknown>);
+        return data;
+      },
+    },
+    job: {
+      create: async ({ data }: never) => {
+        jobs.push(data as Record<string, unknown>);
+        return data;
+      },
+      upsert: async ({ create }: never) => {
+        jobs.push(create as Record<string, unknown>);
+        return create;
+      },
+    },
+  };
+  return { db, capsules, notifications, jobs };
+}
+
+test("openDueCapsules claims, notifies recipients and queues push", async () => {
+  const { db, capsules, notifications, jobs } = fakeCapsuleDb();
+  assert.equal(await openDueCapsules(db, now, silent), 1);
+  assert.ok(capsules[0]!.openedAt);
+  assert.equal(notifications.length, 2);
+  assert.equal(notifications[0]!.kind, "capsule_opened");
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0]!.type, "push-send");
+  // Second tick: already opened, nothing to do (lazy-open shares the claim).
+  assert.equal(await openDueCapsules(db, now, silent), 0);
+});
+
+test("notifyDueCountdowns fires once for ended countdowns only", async () => {
+  const interactions = [
+    { id: "i1", userId: "u1", storyId: "s1", elementId: "e1", value: "remind", notifiedAt: null as Date | null },
+    { id: "i2", userId: "u2", storyId: "s1", elementId: "e1", value: "remind", notifiedAt: null as Date | null },
+  ];
+  const notifications: Record<string, unknown>[] = [];
+  const db = {
+    storyInteraction: {
+      findMany: async () => interactions.filter((i) => !i.notifiedAt),
+      updateMany: async ({ where, data }: never) => {
+        const row = interactions.find((i) => i.id === (where as { id: string }).id);
+        if (!row || row.notifiedAt) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    },
+    storyMeta: {
+      findMany: async () => [
+        {
+          storyId: "s1",
+          elements: [
+            { id: "e1", type: "countdown", label: "Premiera", endsAt: "2026-12-15T11:00:00Z" },
+          ],
+        },
+      ],
+    },
+    uniqueNotification: {
+      create: async ({ data }: never) => {
+        notifications.push(data as Record<string, unknown>);
+        return data;
+      },
+    },
+    job: {
+      create: async ({ data }: never) => data,
+      upsert: async ({ create }: never) => create,
+    },
+  };
+  assert.equal(await notifyDueCountdowns(db, now, silent), 2);
+  assert.equal(notifications[0]!.kind, "story_countdown_ended");
+  assert.equal(await notifyDueCountdowns(db, now, silent), 0);
+});
+
+test("purgeTrashedPosts deletes only posts past the 30 day cutoff", async () => {
+  const posts = [
+    {
+      id: "old",
+      imageUrl: "https://cdn.example.com/uploads/u1/a.jpg",
+      linkImage: null,
+      deletedAt: new Date("2026-11-01T00:00:00Z"),
+    },
+  ];
+  const jobs: Record<string, unknown>[] = [];
+  let deletedWhere: unknown;
+  const db = {
+    post: {
+      findMany: async ({ where }: never) => {
+        const cutoff = (where as { deletedAt: { lte: Date } }).deletedAt.lte;
+        assert.equal(cutoff.toISOString(), "2026-11-15T12:00:00.000Z");
+        return posts;
+      },
+      deleteMany: async ({ where }: never) => {
+        deletedWhere = where;
+        return { count: 1 };
+      },
+    },
+    job: {
+      create: async ({ data }: never) => {
+        jobs.push(data as Record<string, unknown>);
+        return data;
+      },
+      upsert: async ({ create }: never) => {
+        jobs.push(create as Record<string, unknown>);
+        return create;
+      },
+    },
+  };
+  assert.deepEqual(await purgeTrashedPosts(db, now, silent), { purged: 1, s3Jobs: 1 });
+  assert.deepEqual(deletedWhere, { id: { in: ["old"] }, deletedAt: { not: null } });
+  assert.equal(jobs[0]!.type, "s3-delete");
+});
+
+test("S3 GC counts references across sources and dry-run deletes nothing", async () => {
+  const key = "uploads/u1/a.jpg";
+    const empty = { count: async () => 0, findMany: async () => [] };
+  const db: Record<string, unknown> = {
+    messageMeta: empty,
+    sticker: {
+      count: async ({ where }: never) => ("imageKey" in (where as object) ? 1 : 0),
+      findMany: async () => [],
+    },
+    message: empty,
+    post: { count: async () => 1, findMany: async () => [] },
+    user: { count: async () => 0, findMany: async () => [] },
+    story: empty,
+    storyHighlight: empty,
+    boardItem: empty,
+    conversation: empty,
+    conversationParticipant: empty,
+    event: empty,
+    project: empty,
+    projectUpdate: empty,
+    projectFile: empty,
+    timeCapsule: { findMany: async () => [] },
+    postMetaSocial: { findMany: async () => [] },
+    profileMeta: { findMany: async () => [] },
+    storyMeta: { findMany: async () => [] },
+  };
+  const refs = await countObjectReferences(db, key);
+  assert.equal(refs.total, 2); // sticker.imageKey + post image/link/content
+  assert.equal(refs.bySource["sticker.imageKey"], 1);
+  assert.equal(refs.bySource["post.imageUrl/linkImage/content"], 1);
+  assert.equal(await deleteUnreferencedObject(db, key, silent), "referenced");
+
+  const orphanDb = { ...db, sticker: empty, post: empty };
+  const logs: string[] = [];
+  assert.equal(
+    await deleteUnreferencedObject(orphanDb, key, (m) => logs.push(m), { dryRun: true }),
+    "dry-run",
+  );
+  assert.ok(logs[0]!.includes("would delete"));
+  // Keys outside uploads/ are never touched.
+  assert.equal(await deleteUnreferencedObject(orphanDb, "private/x.jpg", silent), "skipped");
 });

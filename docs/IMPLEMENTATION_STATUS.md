@@ -100,3 +100,50 @@ docker-compose.yml parsuje się (8 usług). Słowniki: ~2000 kluczy × 6 język�
 20261215020000_live, 20261215030000_admin, 20261215040000_unique,
 20261215050000_social, 20261215060000_account.
 Przed deployem: `pnpm install`, `pnpm run db:generate`, migracje.
+
+## Beta 1+2 — zaległości + CI (2026-12-16, docs/beta1-notes.md)
+| Funkcja | Status | Dowód / ograniczenie |
+|---|---|---|
+| Passkeys (@better-auth/passkey, UI ustawień + logowanie) | 🔵 | plugin+klient+UI; ceremonia wymaga HTTPS/localhost, niezweryfikowana na żywo |
+| Posty ukryte przez admina filtrowane wszędzie | 🟡 | helper post-visibility, relacje FK PostModeration/ReportReview; feedy/search/RSS/embedy/extras |
+| Soft-delete postów + kosz + purge 30d | 🟡 | deletedAt, UI kosza, scheduler trash-purge; purge kasuje odpowiedzi (cascade) |
+| Time Capsule scheduler + powiadomienie | 🟡 | worker tick + job capsule-open, lazy-open jako safety net; testy atrapowe |
+| Powiadomienie o końcu odliczania Stories | 🟡 | story_interaction.notifiedAt claim, powiadomienie+realtime+push |
+| S3 GC: 20 źródeł referencji, dry-run | 🟡 | S3_GC_DRY_RUN, tylko uploads/, błąd źródła = nie kasować |
+| Optymalizacja zapytań admina | 🟡 | agregacje/paginacja w SQL, koniec capa 500 zgłoszeń |
+| Docker: piny obrazów, Redis requirepass, silo zamiast MinIO | 🟡 | obrazy MinIO usunięte z Docker Huba (2026); boot niezweryfikowany (brak Dockera) |
+| Audyt migracji + baseline + verify-migrations.sh | 🟡 | scripts/audit-migrations.mjs 118/118; baseline naprawia deploy od pustej bazy |
+| GitHub Actions CI (typecheck/testy/build/migracje/e2e) | 🟡 | .github/workflows/ci.yml; pierwszy przebieg na GitHubie niezweryfikowany |
+
+## Beta 3+4 — audyt i wydajność (docs/audit-beta.md, docs/performance.md)
+| Funkcja | Status | Dowód / ograniczenie |
+|---|---|---|
+| Audyt aplikacji + naprawy (deep-linki returnTo, martwy endpoint, 404 Link, zależności) | 🟡 | lista napraw w audit-beta.md; API bez UI udokumentowane |
+| Bundle: entry 1347→296 kB, lazy słowniki de/es/fr/uk, livekit lazy, vendor chunki | 🟡 | vite build liczby w performance.md |
+| N+1 chat (listConversations/unread/catalog) | 🟡 | batch/groupBy, kształty odpowiedzi bez zmian, testy chat |
+| Indeksy DB + pg_trgm | 🟡 | migracja 20261216040000_perf_indexes, niezastosowana, brak EXPLAIN |
+| Kompresja obrazów klienta WebP, React Query staleTime, memo PostCard | 🟡 | testy jednostkowe kompresji |
+| Core Web Vitals pomiar | 🟡🔵 | PerformanceObserver; raportowanie tylko z VITE_WEB_VITALS_ENDPOINT |
+| Lighthouse | 🔴 | skrypt przygotowany, wyników NIE zmierzono (brak przeglądarki) |
+
+## Beta 5+6 — codzienne i wyróżniające (docs/beta5-6.md)
+| Funkcja | Status | Dowód / ograniczenie |
+|---|---|---|
+| Notification Center 2.0, Search 2.0, Media Center, Personalizacja | 🟡 | backend+UI+i18n 185 kluczy ×6; migracja 20261216050000_beta_daily niezastosowana |
+| Common Goals/Polls/Map/Journal/Challenges/Rewind | 🟡 | /common, testy helperów 13/13; mapa = lista regionów świadomie |
+
+## Beta 7 — premiera (docs/beta-readiness.md, docs/deployment.md)
+| Funkcja | Status | Dowód / ograniczenie |
+|---|---|---|
+| Zaproszenia zamkniętej bety, waitlist, invite-only, odznaka Beta Tester | 🟡🔵 | atomowe zużycie kodów, testy 8/8; wymaga migracji 20261216070000_beta_launch |
+| Feedback w aplikacji, changelog, help, tour, status usług, PWA update prompt | 🟡 | UI+API, build OK; e2e niezweryfikowane |
+| Backup/restore skrypty, rollback plan | 🟡 | scripts/backup.sh, restore.sh; test przywracania wymaga bazy |
+
+## Weryfikacja Beta (2026-12-14)
+vitest web **164/164**, API node:test **167/167**, vite build OK,
+check-i18n clean, audyt migracji 118/118. Nic ✅ — CI na GitHubie,
+migracje na żywej bazie, passkey ceremony i Lighthouse niezweryfikowane.
+Nowe migracje Beta: 20261213000000_baseline_initial,
+20261216040000_perf_indexes, 20261216050000_beta_daily,
+20261216070000_beta_launch, 20261216100000_beta1_passkeys_soft_delete
+(łącznie z wcześniejszymi 10 — wszystkie do zastosowania przed betą).

@@ -420,7 +420,7 @@ function MemoriesDialog({ friend, onClose }: { friend: FriendRow | null; onClose
                 {post.author.name} · {formatDateTime(post.createdAt, language)}
               </p>
               <p className="mt-1 text-sm leading-6 whitespace-pre-wrap break-words">{post.content}</p>
-              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 max-h-64 w-full rounded-control object-cover" />}
+              {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-2 max-h-64 w-full rounded-control object-cover" loading="lazy" decoding="async" />}
               <Link
                 to="/posts/$postId"
                 params={{ postId: post.id }}

@@ -56,6 +56,8 @@ export type PublicProfile = {
 
 type Db = {
   post: { findUnique: (args: unknown) => Promise<unknown> };
+  // Beta 1: moderation-hidden posts must 404 on public surfaces too.
+  postModeration?: { findMany: (args: unknown) => Promise<unknown> };
   user: { findFirst: (args: unknown) => Promise<unknown> };
   // Optional side tables (Etap 3 visibility, Etap 5 account state). When
   // the Prisma client predates them these are undefined and the checks
@@ -529,17 +531,32 @@ type RawAuthor = PublicAuthor & { isPrivate?: boolean | null };
  * every post is plain public (same rule as lib/social.ts).
  */
 async function nonPublicPostIds(db: Db, ids: string[]): Promise<Set<string>> {
-  if (!ids.length || !db.postMetaSocial) return new Set();
+  if (!ids.length) return new Set();
+  const hidden = new Set<string>();
+  // Beta 1: admin-hidden posts are not public, quoted ones included.
+  if (db.postModeration) {
+    try {
+      const rows = (await db.postModeration.findMany({
+        where: { postId: { in: ids } },
+        select: { postId: true },
+      })) as Array<{ postId: string }>;
+      for (const row of rows) hidden.add(row.postId);
+    } catch {
+      /* pre-migration: nothing can be hidden yet */
+    }
+  }
+  if (!db.postMetaSocial) return hidden;
   try {
     const rows = (await db.postMetaSocial.findMany({
       where: { postId: { in: ids } },
       select: { postId: true, visibility: true },
     })) as Array<{ postId: string; visibility: string | null }>;
-    return new Set(
-      rows.filter((row) => row.visibility && row.visibility !== "public").map((row) => row.postId),
-    );
+    for (const row of rows) {
+      if (row.visibility && row.visibility !== "public") hidden.add(row.postId);
+    }
+    return hidden;
   } catch {
-    return new Set();
+    return hidden;
   }
 }
 
@@ -563,11 +580,11 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   const post = (await db.post.findUnique({
     where: { id },
     select: {
-      id: true, content: true, parentId: true, createdAt: true, editedAt: true, scheduledAt: true,
+      id: true, content: true, parentId: true, createdAt: true, editedAt: true, scheduledAt: true, deletedAt: true,
       author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
       quotedPost: {
         select: {
-          id: true, content: true, scheduledAt: true,
+          id: true, content: true, scheduledAt: true, deletedAt: true,
           author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
         },
       },
@@ -576,18 +593,19 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
         orderBy: { position: "asc" },
         select: { id: true, label: true, position: true, _count: { select: { votes: true } } },
       },
-      _count: { select: { likes: true, replies: true } },
+      _count: { select: { likes: true, replies: { where: { deletedAt: null, moderation: { is: null } } } } },
     },
   })) as {
     id: string; content: string; parentId: string | null; createdAt: Date; editedAt: Date | null;
-    scheduledAt?: unknown; author: RawAuthor;
-    quotedPost?: { id: string; content: string; scheduledAt?: unknown; author: RawAuthor } | null;
+    scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor;
+    quotedPost?: { id: string; content: string; scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor } | null;
     pollEndsAt?: unknown;
     pollOptions?: { id: string; label: string; votes?: unknown; _count?: { votes?: number } }[] | null;
     _count: { likes: number; replies: number };
   } | null;
-  // Private accounts and future-scheduled posts are not public.
-  if (!post || post.author.isPrivate || isFuture(post.scheduledAt)) return null;
+  // Private accounts, future-scheduled and soft-deleted (trashed) posts
+  // are not public. Admin-hidden is checked via nonPublicPostIds below.
+  if (!post || post.author.isPrivate || isFuture(post.scheduledAt) || post.deletedAt) return null;
   // Friends-only (etc.) posts and deactivated authors are not public.
   const [hiddenIds, authorState] = await Promise.all([
     nonPublicPostIds(db, [post.id, ...(post.quotedPost ? [post.quotedPost.id] : [])]),
@@ -598,7 +616,7 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   const { isPrivate: _authorPrivate, ...author } = post.author;
   const quoted = post.quotedPost;
   const quotedPost: PublicQuotedPost | null =
-    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt) && !hiddenIds.has(quoted.id)
+    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt) && !quoted.deletedAt && !hiddenIds.has(quoted.id)
       ? {
           id: quoted.id,
           content: quoted.content,
@@ -649,6 +667,8 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
           posts: {
             where: {
               parentId: null,
+              deletedAt: null,
+              moderation: { is: null },
               OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
             },
           },

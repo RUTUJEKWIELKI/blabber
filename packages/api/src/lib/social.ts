@@ -9,6 +9,8 @@
 // "table does not exist" errors fail open that way; any other error is
 // rethrown so a real bug never silently leaks friends-only posts.
 
+import { invisiblePostIds, isPostVisible } from "./post-visibility";
+
 export type PostVisibility = "public" | "friends" | "closeFriends" | "list" | "onlyMe";
 export type ReplyPolicy = "everyone" | "following" | "friends" | "nobody";
 export type QuotePolicy = "everyone" | "nobody";
@@ -710,6 +712,10 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
 /**
  * Attach `_social` meta to post rows and drop the ones the viewer may
  * not see. Posts without a meta row are public (legacy + pre-migration).
+ * Beta 1: admin-hidden and soft-deleted posts are dropped for everyone
+ * (including the author — the trash/admin panel are the only places
+ * they remain visible), even when the caller's query forgot the
+ * VISIBLE_POST_WHERE fragment.
  */
 export async function filterPostsByVisibility<T extends { id: string; authorId: string }>(
   db: any,
@@ -717,12 +723,14 @@ export async function filterPostsByVisibility<T extends { id: string; authorId: 
   viewerId: string,
 ): Promise<Array<T & { _social: PostSocialMeta | null }>> {
   if (!posts.length) return [];
-  const [metaMap, sets] = await Promise.all([
+  const [metaMap, sets, invisible] = await Promise.all([
     loadPostMetaMap(db, posts.map((post) => post.id)),
     loadViewerSocialSets(db, viewerId),
+    invisiblePostIds(db, posts.map((post) => post.id)),
   ]);
   const out: Array<T & { _social: PostSocialMeta | null }> = [];
   for (const post of posts) {
+    if (invisible.has(post.id) || !isPostVisible(post as never)) continue;
     const meta = metaMap.get(post.id) ?? null;
     const visible = canViewPost({
       viewerId,
@@ -744,6 +752,8 @@ export async function checkPostPolicy(
   db: any,
   input: { postId: string; authorId: string; viewerId: string; kind: "reply" | "quote" },
 ): Promise<string | null> {
+  const invisible = await invisiblePostIds(db, [input.postId]);
+  if (invisible.has(input.postId)) return "That post does not exist";
   if (input.viewerId === input.authorId) return null;
   let meta: PostSocialMeta | null = null;
   try {

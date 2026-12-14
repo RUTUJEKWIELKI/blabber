@@ -39,6 +39,7 @@ const NOTIF_KEYS: Record<string, MessageKey> = {
   project_application: "unique.notifProjectApplication",
   project_accepted: "unique.notifProjectAccepted",
   goal_joined: "unique.notifGoalJoined",
+  story_countdown_ended: "beta1.notifCountdownEnded",
 };
 
 function notifLink(kind: string, payload: any): { to: string; search?: Record<string, string> } {
@@ -57,6 +58,8 @@ function notifLink(kind: string, payload: any): { to: string; search?: Record<st
         : { to: "/projects" };
     case "goal_joined":
       return { to: "/common-ground" };
+    case "story_countdown_ended":
+      return { to: "/home" };
     default:
       return { to: "/home" };
   }

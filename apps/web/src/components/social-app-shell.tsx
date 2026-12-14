@@ -2,11 +2,14 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bell, Bookmark, CalendarDays, ChevronDown, Compass, FileText, FolderKanban, Hash, Home, MessageCircle, PenLine, Radio, Search, Settings, Shield, UserRound, Users, X } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Bell, Bookmark, CalendarDays, ChevronDown, Compass, FileText, FolderKanban, Hash, Home, Image, MessageCircle, Palette, PenLine, Radio, Search, Settings, Shield, UserRound, Users, UsersRound, X } from "lucide-react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
-import { CommandPalette } from "@/components/command-palette";
+// Loaded on first open (Ctrl/Cmd+K), not with every authenticated page.
+const CommandPalette = lazy(() =>
+  import("@/components/command-palette").then((m) => ({ default: m.CommandPalette })),
+);
 import { ProfileHoverCard } from "@/components/profile-hover-card";
 import { PeopleSkeleton } from "@/components/skeletons";
 import { CallHost } from "@/components/chat/call-overlay";
@@ -20,9 +23,11 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
 import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
 import { playNotificationSound } from "@/lib/preferences";
+import { applyPersonalization, orderModules } from "@/lib/beta5";
+import { useTheme } from "@/components/theme-provider";
 import { trpc } from "@/utils/trpc";
 
-export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages" | "live" | "daily" | "projects" | "friends" | "admin" | "settings";
+export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages" | "live" | "daily" | "projects" | "friends" | "admin" | "settings" | "common" | "media" | "personalize";
 
 /**
  * Primary destinations. On phones the bottom bar keeps Home, Explore,
@@ -47,6 +52,9 @@ const moreDestinations = [
   { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
   { page: "projects", to: "/projects", label: "nav.projects", icon: FolderKanban },
   { page: "friends", to: "/friends", label: "nav.friends", icon: Users },
+  { page: "common", to: "/common", label: "beta5.navCommon", icon: UsersRound },
+  { page: "media", to: "/media", label: "beta5.navMedia", icon: Image },
+  { page: "personalize", to: "/personalize", label: "beta5.navPersonalize", icon: Palette },
   { page: "settings", to: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 
@@ -195,6 +203,29 @@ export default function SocialAppShell({
       void navigate({ to: "/onboarding", replace: true });
     }
   }, [interestsQuery.data, location.pathname, navigate]);
+  // Beta 5+6 personalization: synced theme/sidebar/shortcuts/default page.
+  const { setTheme } = useTheme();
+  const personalizationQuery = useQuery({
+    ...trpc.beta5.personalization.queryOptions(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const personalization = personalizationQuery.data;
+  useEffect(() => {
+    if (!personalization) return;
+    const choice = applyPersonalization(personalization);
+    if (choice) setTheme(choice);
+  }, [personalization, setTheme]);
+  useEffect(() => {
+    if (!personalization || location.pathname !== "/home") return;
+    const target = personalization.defaultPage;
+    if (!target || target === "home") return;
+    try {
+      if (window.sessionStorage.getItem("incommon:default-page-applied")) return;
+      window.sessionStorage.setItem("incommon:default-page-applied", "1");
+    } catch { return; }
+    void navigate({ to: `/${target}` as never, replace: true });
+  }, [personalization, location.pathname, navigate]);
   const unreadQuery = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
     refetchInterval: 60_000,
@@ -262,7 +293,9 @@ export default function SocialAppShell({
       } else if (pendingG.current) {
         pendingG.current = false;
         const key = event.key.toLowerCase();
-        const target = key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : null;
+        const custom = Object.entries(personalization?.shortcuts ?? {})
+          .find(([, shortcut]) => shortcut && shortcut.toLowerCase() === key)?.[0];
+        const target = custom ? `/${custom}` : key === "h" ? "/home" : key === "s" ? "/search" : key === "n" ? "/notifications" : key === "p" ? "/profile" : key === "e" ? "/explore" : key === "m" ? "/messages" : key === "c" ? "/common" : null;
         if (target) { event.preventDefault(); void navigate({ to: target }); }
       } else if (event.key.toLowerCase() === "g") {
         pendingG.current = true;
@@ -279,7 +312,7 @@ export default function SocialAppShell({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate]);
+  }, [navigate, personalization]);
 
   return (
     <>
@@ -375,7 +408,14 @@ export default function SocialAppShell({
           </button>
           {moreOpen && (
             <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-1 flex flex-col gap-1">
-              {[...moreDestinations, ...(isStaff ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as const] : [])].map(
+              {orderModules(
+                moreDestinations.map((d) => d.page),
+                personalization?.sidebar ?? {},
+                personalization?.hiddenModules ?? [],
+              )
+                .map((page) => moreDestinations.find((d) => d.page === page)!)
+                .concat(isStaff ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as never] : [])
+                .map(
                 ({ page, to, label: labelKey, icon: Icon }) => {
                   const label = t(labelKey as MessageKey);
                   const active = activePage === page;
@@ -497,7 +537,11 @@ export default function SocialAppShell({
         </div>
       )}
     </div>
-    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} isAdmin={isStaff} />
+    {paletteOpen && (
+      <Suspense fallback={null}>
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} isAdmin={isStaff} />
+      </Suspense>
+    )}
     <MiniChatHost myId={myId} />
     <CallHost myId={myId} />
     </>

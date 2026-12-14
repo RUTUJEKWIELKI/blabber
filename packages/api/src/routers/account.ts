@@ -320,7 +320,7 @@ export const accountRouter = router({
           select: {
             id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true,
             imageAlt: true, linkUrl: true, scheduledAt: true, viewCount: true,
-            createdAt: true, editedAt: true,
+            createdAt: true, editedAt: true, deletedAt: true,
           },
         }),
         db.message.findMany({

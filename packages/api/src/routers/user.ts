@@ -78,7 +78,7 @@ const profileSelect = {
   createdAt: true,
   _count: {
     select: {
-      posts: { where: { parentId: null } },
+      posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } },
       followers: true,
       following: true,
     },
@@ -223,7 +223,7 @@ export const userRouter = router({
           username: true,
           image: true,
           bio: true,
-          _count: { select: { followers: true, posts: { where: { parentId: null } } } },
+          _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
         },
         orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
         take: 12,
@@ -399,7 +399,7 @@ export const userRouter = router({
           username: true,
           image: true,
           bio: true,
-          _count: { select: { followers: true, posts: { where: { parentId: null } } } },
+          _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
         },
         orderBy: [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
         take: input?.limit ?? 5,
@@ -432,7 +432,7 @@ export const userRouter = router({
           follower: {
             select: {
               id: true, name: true, username: true, image: true, bio: true,
-              _count: { select: { followers: true, posts: { where: { parentId: null } } } },
+              _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
             },
           },
         },
@@ -478,7 +478,7 @@ export const userRouter = router({
           following: {
             select: {
               id: true, name: true, username: true, image: true, bio: true,
-              _count: { select: { followers: true, posts: { where: { parentId: null } } } },
+              _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
             },
           },
         },
@@ -513,7 +513,7 @@ export const userRouter = router({
   trendingPeople: protectedProcedure.input(z.object({ limit: z.number().int().min(1).max(20).default(8) }).optional()).query(async ({ ctx, input }) => {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const rows = await ctx.db.follow.groupBy({ by: ["followingId"], where: { createdAt: { gte: since } }, _count: { followingId: true }, orderBy: { _count: { followingId: "desc" } }, take: input?.limit ?? 8 });
-    const users = await ctx.db.user.findMany({ where: { id: { in: rows.map((r: any) => r.followingId) } }, select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null } } } } } });
+    const users = await ctx.db.user.findMany({ where: { id: { in: rows.map((r: any) => r.followingId) } }, select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } } } });
     const byId = new Map(users.map((u: any) => [u.id, u]));
     const mine = await ctx.db.follow.findMany({ where: { followerId: ctx.session.user.id }, select: { followingId: true } });
     const followingIds = new Set(mine.map((f: any) => f.followingId));

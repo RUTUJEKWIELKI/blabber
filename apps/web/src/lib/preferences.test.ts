@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dictionaries, translate } from "./i18n";
+import { dictionaries, loadAllDictionaries, translate } from "./i18n";
+
+beforeAll(async () => {
+  await loadAllDictionaries();
+});
 import {
   applyStoredPreferences,
   getAccent,
@@ -206,7 +210,7 @@ describe("notification sound", () => {
 
 describe("i18n labels", () => {
   it("covers the same keys in every language", () => {
-    const englishKeys = Object.keys(dictionaries.en).sort();
+    const englishKeys = Object.keys(dictionaries.en!).sort();
     for (const dictionary of Object.values(dictionaries)) {
       expect(Object.keys(dictionary).sort()).toEqual(englishKeys);
       for (const value of Object.values(dictionary)) expect(value.length).toBeGreaterThan(0);

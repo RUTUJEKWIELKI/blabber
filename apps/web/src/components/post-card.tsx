@@ -3,7 +3,7 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, Languages, Lock, MessageCircle, MessageSquareOff, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
@@ -64,7 +64,10 @@ export type FeedPost = {
   isBestReply?: boolean;
 };
 
-export function PostCard({
+// Memoized: feed pages append/re-render often; a card only re-renders
+// when its post object or viewer changes (local like/bookmark state is
+// internal and unaffected).
+export const PostCard = memo(function PostCard({
   post,
   currentUserId,
   linkToPost = true,
@@ -627,4 +630,4 @@ export function PostCard({
       />
     </article>
   );
-}
+});

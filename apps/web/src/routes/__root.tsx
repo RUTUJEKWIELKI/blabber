@@ -11,6 +11,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { AnnouncementBanner } from "@/components/admin/announcement-banner";
+import { Beta7Chrome } from "@/components/beta7/chrome";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { defaultThemeSlug, themes } from "../astryx-themes";
 import { I18nProvider, translate, useI18n } from "@/lib/i18n";
@@ -73,6 +74,7 @@ function RootComponent() {
           <I18nProvider>
             <AnnouncementBanner />
             <Outlet />
+            <Beta7Chrome />
             <Toaster richColors closeButton />
           </I18nProvider>
         </AstryxTheme>
@@ -99,14 +101,12 @@ function NotFoundComponent() {
         >
           {t("nav.homeShort")}
         </Link>
-        {/* Plain anchor: /explore is added separately; a full load keeps this
-            page valid before that route lands in the generated route tree. */}
-        <a
-          href="/explore"
+        <Link
+          to="/explore"
           className="inline-flex min-h-11 items-center rounded-control border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("nav.explore")}
-        </a>
+        </Link>
       </div>
     </main>
   );

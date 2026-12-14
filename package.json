@@ -23,7 +23,13 @@
     "docker:logs": "docker compose logs -f",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
-    "auth:generate": "cd apps/server && pnpm run auth:generate"
+    "auth:generate": "cd apps/server && pnpm run auth:generate",
+    "perf:bench": "node scripts/perf-bench.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "test:web": "pnpm --filter web test",
+    "test:api": "pnpm --filter @blabber/api test",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "audit:migrations": "node scripts/audit-migrations.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.20",
@@ -32,6 +38,7 @@
   },
   "devDependencies": {
     "@blabber/config": "workspace:*",
+    "@playwright/test": "^1.66.0",
     "@types/node": "catalog:",
     "turbo": "^2.11.14",
     "typescript": "catalog:",

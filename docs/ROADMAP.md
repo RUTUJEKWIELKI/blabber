@@ -21,3 +21,13 @@ Common Ground 2.0, Projects, Time Capsule, Quiet Mode, Ask Me), konto
    deklaracji przed wdrożeniem i audytem.
 4. Skalowanie: agregaty SQL dla admina, GC obiektów S3, przypięcie wersji
    obrazów compose, hasło Redisa.
+
+## Beta (2026-12-14) — zrobione w kodzie
+Zaległości (passkeys, admin-hidden wszędzie, soft-delete, scheduler kapsuł
+i odliczania, S3 GC, admin SQL, piny Docker + Redis auth, baseline migracji),
+GitHub Actions CI, audyt + wydajność (entry 1347→296 kB), Notification/
+Search/Media Center, personalizacja, Common Goals/Polls/Map/Journal/
+Challenges/Rewind, zaproszenia bety/waitlist/feedback/changelog/help/tour/
+status/backup. Statusy: docs/IMPLEMENTATION_STATUS.md.
+Następny krok: pierwszy przebieg CI na GitHubie, migracje na czystej bazie,
+E2E i Lighthouse na żywym środowisku — dopiero potem zamknięta beta.

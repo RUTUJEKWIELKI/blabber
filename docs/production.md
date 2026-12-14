@@ -54,12 +54,12 @@ Kluczowe własności:
 
 | Usługa | Obraz | Porty (host) | Dane |
 |---|---|---|---|
-| postgres | `postgres:16` | 5432/tcp | volume `postgres-data` |
-| redis | `redis:7` | 6379/tcp | volume `redis-data` (AOF) |
-| minio | `minio/minio` | 9000/tcp (S3), 9001/tcp (konsola) | volume `minio-data` |
-| minio-init | `minio/mc` | — (one-shot) | bucket `assets`, polityka, CORS |
-| coturn | `coturn/coturn` | 3478/udp+tcp, 5349/tcp (TURNS, wymaga certów), 49152-49252/udp (relay) | — |
-| livekit | `livekit/livekit-server` | 7880/tcp (ws/http), 7881/tcp (RTC/TCP), 50000-50100/udp (media) | stan w Redis |
+| postgres | `postgres:16.9` (pin, `POSTGRES_IMAGE`) | 5432/tcp | volume `postgres-data` |
+| redis | `redis:7.4.5` (pin, `REDIS_IMAGE`) | 6379/tcp | volume `redis-data` (AOF), `--requirepass $REDIS_PASSWORD` |
+| minio | `pgsty/silo:RELEASE.2026-11-12T00-00-00Z` (pin, `MINIO_IMAGE`; fork MinIO — obrazy community usunięto z Docker Huba w 2026) | 9000/tcp (S3), 9001/tcp (konsola) | volume `minio-data` |
+| minio-init | ten sam obraz silo (`mcli`) | — (one-shot) | bucket `assets`, polityka, CORS |
+| coturn | `coturn/coturn:4.19.2-r0` (pin, `COTURN_IMAGE`) | 3478/udp+tcp, 5349/tcp (TURNS, wymaga certów), 49152-49252/udp (relay) | — |
+| livekit | `livekit/livekit-server:v1.13.11` (pin, `LIVEKIT_IMAGE`) | 7880/tcp (ws/http), 7881/tcp (RTC/TCP), 50000-50100/udp (media) | stan w Redis |
 | server (profil `app`) | `apps/server/Dockerfile` | 3000/tcp | — |
 | web (profil `app`) | `apps/web/Dockerfile` | 3001→80/tcp | statyczny SPA |
 
@@ -181,8 +181,10 @@ Uwagi:
        i `TURN_EXTERNAL_IP` ustawione.
 3. [ ] `apps/server/.env` i `apps/web/.env` zgodne z root `.env`
        (BuildKit secrets w profilu `app`); `VITE_SERVER_URL` publiczny.
-4. [ ] Pin tagów obrazów (`minio`, `mc`, `coturn`, `livekit-server`
-       zamiast `:latest`).
+4. [x] Pin tagów obrazów (Beta 1: wszystkie usługi mają dokładne
+       wersje, nadpisywalne przez `*_IMAGE`; Redis zawsze z
+       `--requirepass`, hasło z `REDIS_PASSWORD` trafia też do
+       `REDIS_URL` serwera i konfiguracji LiveKit).
 5. [ ] Użytkownik MinIO o ograniczonych uprawnieniach do bucketa
        `assets` zamiast roota w `AWS_ACCESS_KEY_ID/SECRET`.
 6. [ ] `docker compose up -d` (infra), sprawdź healthchecki

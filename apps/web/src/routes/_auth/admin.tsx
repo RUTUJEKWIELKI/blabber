@@ -18,6 +18,7 @@ import {
 } from "@/components/admin/shared";
 import { AuditTab, ErrorsTab } from "@/components/admin/system-tabs";
 import { UsersTab } from "@/components/admin/users-tab";
+import { AdminBetaTab } from "@/components/beta7/admin-beta-tab";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_auth/admin")({
 
 type TabId =
   | "dashboard" | "users" | "posts" | "communities" | "reports" | "appeals"
-  | "badges" | "announcements" | "questions" | "flags" | "errors" | "audit";
+  | "badges" | "announcements" | "questions" | "flags" | "errors" | "audit" | "beta";
 
 const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "dashboard", label: "admin.tabDashboard", permission: "dashboard.view" },
@@ -45,6 +46,8 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "flags", label: "admin.tabFlags", permission: "flags.manage" },
   { id: "errors", label: "admin.tabErrors", permission: "errors.view" },
   { id: "audit", label: "admin.tabAudit", permission: "audit.view" },
+  // Beta management is admin-only server-side; flags.manage is admin-only too.
+  { id: "beta", label: "beta7.adminTab", permission: "flags.manage" },
 ];
 
 function AppealForm() {
@@ -195,6 +198,7 @@ function AdminPage() {
               {tab === "flags" && <FlagsTab />}
               {tab === "errors" && <ErrorsTab />}
               {tab === "audit" && <AuditTab />}
+              {tab === "beta" && <AdminBetaTab />}
             </div>
           </>
         )}

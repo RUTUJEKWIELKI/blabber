@@ -6,6 +6,11 @@ import { notify, notifyMentions } from "../lib/notifications";
 import { normalizeHashtag, parseHashtags } from "../lib/text";
 import { containsMutedWord, parseSearchOperators, pollPercent, viewerExclusions } from "../lib/features";
 import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
+import {
+  VISIBLE_POST_WHERE,
+  isPostVisible,
+  trashExpiresAt,
+} from "../lib/post-visibility";
 
 export const MAX_POST_LENGTH = 280;
 
@@ -20,7 +25,9 @@ const authorSelect = {
 type PostRecord = any;
 
 function serializeQuoted(post: any) {
-  if (!post) return null;
+  // Beta 1: a quoted post that moderation hid or the author trashed
+  // renders as no quote at all, never with its content.
+  if (!post || !isPostVisible(post)) return null;
   return { id: post.id, content: post.content, createdAt: post.createdAt.toISOString(), author: post.author, imageUrl: post.imageUrl ?? null, imageAlt: post.imageAlt ?? null };
 }
 function serializePost(post: PostRecord, currentUserId: string) {
@@ -64,10 +71,11 @@ function serializePost(post: PostRecord, currentUserId: string) {
 function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
-    quotedPost: { select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, author: { select: authorSelect } } },
+    moderation: { select: { postId: true } },
+    quotedPost: { select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
-    _count: { select: { likes: true, replies: true, reposts: true, quotes: true } },
+    _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
     likes: { where: { userId: currentUserId }, select: { userId: true } },
     reposts: { where: { userId: currentUserId }, select: { userId: true } },
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
@@ -85,16 +93,40 @@ async function requireOwnPost(
   ctx: { db: any; session: { user: { id: string } } },
   id: string,
   action: string,
+  options: { allowTrashed?: boolean; allowHidden?: boolean } = {},
 ) {
   const post = await ctx.db.post.findUnique({
     where: { id },
-    select: { id: true, authorId: true, parentId: true, pinnedAt: true },
+    select: {
+      id: true, authorId: true, parentId: true, pinnedAt: true,
+      deletedAt: true, moderation: { select: { postId: true } },
+    },
   });
   if (!post) {
     throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   }
   if (post.authorId !== ctx.session.user.id) {
     throw new TRPCError({ code: "FORBIDDEN", message: `You can only ${action} your own posts` });
+  }
+  // Beta 1: trashed posts only exist in the trash (restore/deleteForever);
+  // admin-hidden posts cannot be edited/pinned/published around moderation.
+  if (post.deletedAt && !options.allowTrashed) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+  }
+  if (post.moderation && !options.allowHidden) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "This post was hidden by moderation" });
+  }
+  return post;
+}
+
+/** Fetch a post that must be visible to interact with (like/bookmark/...). */
+async function requireVisiblePost(ctx: { db: any }, id: string, select: Record<string, unknown>) {
+  const post = await ctx.db.post.findUnique({
+    where: { id },
+    select: { ...select, deletedAt: true, moderation: { select: { postId: true } } },
+  });
+  if (!post || !isPostVisible(post)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   }
   return post;
 }
@@ -124,7 +156,7 @@ export const postRouter = router({
     .query(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
       const exclusions = await viewerExclusions(ctx.db, currentUserId);
-      const where: Record<string, unknown> = {};
+      const where: Record<string, unknown> = { ...VISIBLE_POST_WHERE };
       const now = new Date();
       if (input.scheduledOnly) {
         where.authorId = currentUserId;
@@ -218,7 +250,7 @@ export const postRouter = router({
     .query(async ({ ctx, input }) => {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const recent = await ctx.db.post.findMany({
-        where: { createdAt: { gte: since }, author: { isPrivate: false }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
+        where: { ...VISIBLE_POST_WHERE, createdAt: { gte: since }, author: { isPrivate: false }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
         select: { content: true },
         orderBy: { createdAt: "desc" },
         take: 500,
@@ -244,7 +276,7 @@ export const postRouter = router({
         include: postInclude(currentUserId),
       });
 
-      if (!post) {
+      if (!post || !isPostVisible(post)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
       if (post.scheduledAt && post.scheduledAt > new Date() && post.authorId !== currentUserId) {
@@ -265,7 +297,7 @@ export const postRouter = router({
         viewCount = updated.viewCount;
       }
       const replyRows = await ctx.db.post.findMany({
-        where: { parentId: post.id },
+        where: { parentId: post.id, ...VISIBLE_POST_WHERE },
         include: postInclude(currentUserId),
         orderBy: { createdAt: "asc" },
       });
@@ -305,10 +337,10 @@ export const postRouter = router({
       if (input.parentId) {
         const parent = await ctx.db.post.findUnique({
           where: { id: input.parentId },
-          select: { id: true, parentId: true, authorId: true },
+          select: { id: true, parentId: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } },
         });
 
-        if (!parent) {
+        if (!parent || !isPostVisible(parent)) {
           throw new TRPCError({ code: "NOT_FOUND", message: "The post you are replying to is gone" });
         }
 
@@ -333,8 +365,8 @@ export const postRouter = router({
 
       let quotedAuthorId: string | null = null;
       if (input.quotedPostId) {
-        const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: { id: true, authorId: true } });
-        if (!quoted) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
+        const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } } });
+        if (!quoted || !isPostVisible(quoted)) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
         quotedAuthorId = quoted.authorId;
         const refusal = await checkPostPolicy(ctx.db, {
           postId: quoted.id,
@@ -404,26 +436,82 @@ export const postRouter = router({
       return serializePost(post, ctx.session.user.id);
     }),
 
+  // Beta 1 soft delete: the post moves to the author's trash, invisible
+  // on every surface, restorable for 30 days, then hard-deleted by the
+  // worker (purgeTrashedPosts). Replies/quotes of a trashed post stay
+  // but lose their parent/quote rendering via the visibility filters.
   delete: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      await requireOwnPost(ctx, input.id, "delete");
+      await requireOwnPost(ctx, input.id, "delete", { allowHidden: true });
+      const deletedAt = new Date();
+      await ctx.db.post.update({
+        where: { id: input.id },
+        data: { deletedAt, pinnedAt: null },
+      });
+      return { id: input.id, deletedAt: deletedAt.toISOString(), purgeAt: trashExpiresAt(deletedAt).toISOString() };
+    }),
+
+  trash: protectedProcedure
+    .input(z.object({ limit: z.number().int().min(1).max(50).default(30) }).optional())
+    .query(async ({ ctx, input }) => {
+      const rows = await ctx.db.post.findMany({
+        where: { authorId: ctx.session.user.id, deletedAt: { not: null } },
+        select: {
+          id: true, content: true, imageUrl: true, parentId: true,
+          createdAt: true, deletedAt: true,
+          moderation: { select: { postId: true } },
+        },
+        orderBy: { deletedAt: "desc" },
+        take: input?.limit ?? 30,
+      });
+      return {
+        items: rows.map((row: any) => ({
+          id: row.id,
+          content: row.content,
+          imageUrl: row.imageUrl ?? null,
+          isReply: Boolean(row.parentId),
+          createdAt: row.createdAt.toISOString(),
+          deletedAt: row.deletedAt.toISOString(),
+          purgeAt: trashExpiresAt(row.deletedAt).toISOString(),
+          hiddenByModeration: Boolean(row.moderation),
+        })),
+      };
+    }),
+
+  restore: protectedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const post = await requireOwnPost(ctx, input.id, "restore", {
+        allowTrashed: true,
+        allowHidden: true,
+      });
+      if (!post.deletedAt) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "That post is not in the trash" });
+      }
+      await ctx.db.post.update({ where: { id: input.id }, data: { deletedAt: null } });
+      return { id: input.id, restored: true, hiddenByModeration: Boolean(post.moderation) };
+    }),
+
+  deleteForever: protectedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const post = await requireOwnPost(ctx, input.id, "delete", {
+        allowTrashed: true,
+        allowHidden: true,
+      });
+      if (!post.deletedAt) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Move the post to the trash first" });
+      }
       await ctx.db.post.delete({ where: { id: input.id } });
-      return { id: input.id };
+      return { id: input.id, deleted: true };
     }),
 
   toggleLike: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
-      const post = await ctx.db.post.findUnique({
-        where: { id: input.id },
-        select: { id: true, authorId: true },
-      });
-
-      if (!post) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
+      const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
 
       const existing = await ctx.db.like.findUnique({
         where: { userId_postId: { userId: currentUserId, postId: post.id } },
@@ -454,13 +542,7 @@ export const postRouter = router({
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
-      const post = await ctx.db.post.findUnique({
-        where: { id: input.id },
-        select: { id: true },
-      });
-      if (!post) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
+      const post = await requireVisiblePost(ctx, input.id, { id: true });
       const existing = await ctx.db.bookmark.findUnique({
         where: { userId_postId: { userId: currentUserId, postId: post.id } },
       });
@@ -495,8 +577,7 @@ export const postRouter = router({
     }),
 
   toggleRepost: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-    const post = await ctx.db.post.findUnique({ where: { id: input.id }, select: { id: true, authorId: true } });
-    if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
     const existing = await ctx.db.repost.findUnique({ where: { userId_postId: { userId: ctx.session.user.id, postId: post.id } } });
     if (existing) await ctx.db.repost.delete({ where: { userId_postId: { userId: ctx.session.user.id, postId: post.id } } });
     else {
@@ -508,8 +589,7 @@ export const postRouter = router({
   }),
 
   votePoll: protectedProcedure.input(z.object({ postId: z.string().min(1), optionId: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-    const post = await ctx.db.post.findUnique({ where: { id: input.postId }, select: { id: true, pollEndsAt: true } });
-    if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    const post = await requireVisiblePost(ctx, input.postId, { id: true, pollEndsAt: true });
     if (post.pollEndsAt && post.pollEndsAt < new Date()) throw new TRPCError({ code: "BAD_REQUEST", message: "This poll has ended" });
     const option = await ctx.db.pollOption.findFirst({ where: { id: input.optionId, postId: post.id }, select: { id: true } });
     if (!option) throw new TRPCError({ code: "NOT_FOUND", message: "That poll option does not exist" });
@@ -522,20 +602,23 @@ export const postRouter = router({
   }),
 
   editHistory: protectedProcedure.input(z.object({ id: z.string().min(1) })).query(async ({ ctx, input }) => {
+    await requireVisiblePost(ctx, input.id, { id: true });
     const rows = await ctx.db.postEditHistory.findMany({ where: { postId: input.id }, orderBy: { createdAt: "desc" }, take: 20 });
     return rows.map((row: any) => ({ id: row.id, content: row.content, createdAt: row.createdAt.toISOString() }));
   }),
 
   likers: protectedProcedure.input(z.object({ id: z.string().min(1), limit: z.number().int().min(1).max(50).default(30) })).query(async ({ ctx, input }) => {
+    await requireVisiblePost(ctx, input.id, { id: true });
     const rows = await ctx.db.like.findMany({
       where: { postId: input.id },
-      include: { user: { select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null } } } } } } },
+      include: { user: { select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, ...VISIBLE_POST_WHERE } } } } } } },
       orderBy: { createdAt: "desc" }, take: input.limit,
     });
     return rows.map((row: any) => ({ id: row.user.id, name: row.user.name, username: row.user.username, image: row.user.image, bio: row.user.bio, followerCount: row.user._count.followers, postCount: row.user._count.posts, isSelf: row.user.id === ctx.session.user.id, isFollowing: false }));
   }),
 
   hide: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    await requireVisiblePost(ctx, input.id, { id: true });
     await ctx.db.hiddenPost.upsert({ where: { userId_postId: { userId: ctx.session.user.id, postId: input.id } }, create: { userId: ctx.session.user.id, postId: input.id }, update: {} });
     return { hidden: true };
   }),
@@ -545,8 +628,7 @@ export const postRouter = router({
   }),
 
   report: protectedProcedure.input(z.object({ id: z.string().min(1), reason: z.string().trim().min(2).max(80), details: z.string().trim().max(500).optional() })).mutation(async ({ ctx, input }) => {
-    const post = await ctx.db.post.findUnique({ where: { id: input.id }, select: { id: true } });
-    if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    const post = await requireVisiblePost(ctx, input.id, { id: true });
     await ctx.db.report.upsert({
       where: { reporterId_postId: { reporterId: ctx.session.user.id, postId: post.id } },
       create: { reporterId: ctx.session.user.id, postId: post.id, reason: input.reason, details: input.details ?? null },
@@ -559,6 +641,7 @@ export const postRouter = router({
     const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
     const count = await ctx.db.post.count({
       where: {
+        ...VISIBLE_POST_WHERE,
         parentId: null, createdAt: { gt: new Date(input.since) },
         authorId: input.following ? { in: exclusions.followingIds } : { notIn: [ctx.session.user.id, ...exclusions.authorIds] },
         OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
@@ -582,7 +665,7 @@ export const postRouter = router({
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
     const posts = await ctx.db.post.findMany({
-      where: { parentId: null, createdAt: { gte: since }, author: { isPrivate: false }, authorId: { notIn: exclusions.authorIds }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
+      where: { ...VISIBLE_POST_WHERE, parentId: null, createdAt: { gte: since }, author: { isPrivate: false }, authorId: { notIn: exclusions.authorIds }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
       include: postInclude(ctx.session.user.id),
       orderBy: [{ likes: { _count: "desc" } }, { reposts: { _count: "desc" } }, { createdAt: "desc" }],
       take: input?.limit ?? 10,
@@ -599,7 +682,7 @@ export const postRouter = router({
       where: { OR: [{ username: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] },
       select: { id: true, name: true, username: true, image: true }, take: 6,
     });
-    const recent = await ctx.db.post.findMany({ where: { content: { contains: `#${q}`, mode: "insensitive" } }, select: { content: true }, take: 100, orderBy: { createdAt: "desc" } });
+    const recent = await ctx.db.post.findMany({ where: { ...VISIBLE_POST_WHERE, content: { contains: `#${q}`, mode: "insensitive" } }, select: { content: true }, take: 100, orderBy: { createdAt: "desc" } });
     const tags = new Set<string>();
     for (const row of recent) for (const tag of parseHashtags(row.content)) if (tag.startsWith(q)) tags.add(tag);
     return { users, hashtags: [...tags].slice(0, 6) };

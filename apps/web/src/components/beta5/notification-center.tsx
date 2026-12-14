@@ -1,0 +1,315 @@
+import { Button } from "@blabber/ui/components/button";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { BellRing, History, Moon, VolumeX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { EmptyBox, ErrorLine, inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
+import { UserAvatar } from "@/components/user-avatar";
+import { localMinute, minuteToTime, timeToMinute } from "@/lib/beta5";
+import { formatDate, formatRelativeTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { trpc } from "@/utils/trpc";
+
+type Item = {
+  id: string; type: string;
+  actor: { id: string; name: string; username: string | null; image: string | null };
+  post: { id: string; content: string; parentId: string | null } | null;
+  threadKey: string | null; readAt: string | null; createdAt: string;
+};
+
+/**
+ * Notification Center 2.0 panel: type/day groups, snooze, muted threads,
+ * read history, quiet hours, weekly digest, search alerts and quick
+ * replies. Rendered above the classic list on /notifications.
+ */
+export function NotificationCenter() {
+  const { t, tError, language } = useI18n();
+  const queryClient = useQueryClient();
+  const invalidate = () => void queryClient.invalidateQueries();
+  const onError = (error: unknown) => toast.error(tError(error as never));
+  const center = useQuery(trpc.beta5.notifCenter.queryOptions({ localMinute: localMinute() }));
+  const [tab, setTab] = useState<"groups" | "snoozed" | "muted" | "history">("groups");
+  const [replyFor, setReplyFor] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [quietFrom, setQuietFrom] = useState("");
+  const [quietTo, setQuietTo] = useState("");
+  const [weeklyDigest, setWeeklyDigest] = useState(false);
+  const [digestDay, setDigestDay] = useState(1);
+  const [groupByType, setGroupByType] = useState(true);
+  const [quickReplies, setQuickReplies] = useState("");
+
+  useEffect(() => {
+    const prefs = center.data?.prefs;
+    if (!prefs) return;
+    setQuietFrom(minuteToTime(prefs.quietStartMin));
+    setQuietTo(minuteToTime(prefs.quietEndMin));
+    setWeeklyDigest(prefs.weeklyDigest);
+    setDigestDay(prefs.digestDay);
+    setGroupByType(prefs.groupByType);
+    setQuickReplies(prefs.quickReplies.join("\n"));
+  }, [center.data?.prefs]);
+
+  const snooze = useMutation(trpc.beta5.notifSnooze.mutationOptions({ onSuccess: invalidate, onError }));
+  const unsnooze = useMutation(trpc.beta5.notifUnsnooze.mutationOptions({ onSuccess: invalidate, onError }));
+  const muteThread = useMutation(trpc.beta5.notifMuteThread.mutationOptions({ onSuccess: invalidate, onError }));
+  const quickReply = useMutation(trpc.beta5.notifQuickReply.mutationOptions({
+    onSuccess: () => { toast.success(t("beta5.notifReplySent")); setReplyFor(null); setReplyText(""); invalidate(); },
+    onError,
+  }));
+  const savePrefs = useMutation(trpc.beta5.notifSavePrefs.mutationOptions({
+    onSuccess: () => { toast.success(t("beta5.notifPrefsSaved")); invalidate(); },
+    onError,
+  }));
+  const digestRead = useMutation(trpc.beta5.notifDigestRead.mutationOptions({ onSuccess: invalidate, onError }));
+  const alertsRead = useMutation(trpc.beta5.searchAlertsRead.mutationOptions({ onSuccess: invalidate, onError }));
+
+  if (center.isPending) return <div className="mt-6"><LoadingLine /></div>;
+  if (center.isError || !center.data) return <div className="mt-6"><ErrorLine /></div>;
+  const data = center.data;
+  const weekday = (day: number) =>
+    new Intl.DateTimeFormat(language, { weekday: "long" }).format(new Date(Date.UTC(2026, 11, 13 + day)));
+
+  const renderItem = (item: Item, extra?: string | null) => (
+    <li key={item.id} className="px-4 py-3">
+      <div className="flex min-w-0 items-start gap-3">
+        <UserAvatar name={item.actor.name} image={item.actor.image} size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            <Link to="/users/$userId" params={{ userId: item.actor.id }} className="font-semibold underline-offset-4 hover:underline">
+              {item.actor.name}
+            </Link>{" "}
+            <span className="text-muted-foreground">
+              {item.type} · {formatRelativeTime(item.createdAt, language)}
+              {extra ? ` · ${extra}` : ""}
+            </span>
+          </p>
+          {item.post && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{item.post.content}</p>}
+          <div className="mt-1 flex flex-wrap gap-1">
+            {item.post && (
+              <Button type="button" size="sm" variant="ghost" className="min-h-11"
+                onClick={() => { setReplyFor(replyFor === item.id ? null : item.id); }}>
+                {t("beta5.notifQuickReply")}
+              </Button>
+            )}
+            <label className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
+              {t("beta5.notifSnooze")}
+              <select
+                aria-label={t("beta5.notifSnooze")}
+                className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground"
+                defaultValue=""
+                onChange={(e) => { if (e.target.value) snooze.mutate({ id: item.id, hours: Number(e.target.value) }); }}
+              >
+                <option value="">—</option>
+                <option value="1">{t("beta5.notifSnooze1h")}</option>
+                <option value="8">{t("beta5.notifSnooze8h")}</option>
+                <option value="24">{t("beta5.notifSnooze1d")}</option>
+              </select>
+            </label>
+            {item.threadKey && (
+              <Button type="button" size="sm" variant="ghost" className="min-h-11"
+                onClick={() => muteThread.mutate({ threadKey: item.threadKey!, muted: true })}>
+                <VolumeX className="size-4" aria-hidden="true" /> {t("beta5.notifMuteThread")}
+              </Button>
+            )}
+          </div>
+          {replyFor === item.id && (
+            <div className="mt-2">
+              <div className="flex flex-wrap gap-1">
+                {data.prefs.quickReplies.map((preset) => (
+                  <Button key={preset} type="button" size="sm" variant="outline" className="min-h-11"
+                    onClick={() => quickReply.mutate({ notificationId: item.id, text: preset })}>
+                    {preset}
+                  </Button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={replyText} onChange={(e) => setReplyText(e.target.value)}
+                  aria-label={t("beta5.notifQuickReply")} className={inputCls}
+                />
+                <Button type="button" className="mt-1 min-h-11 shrink-0"
+                  disabled={!replyText.trim() || quickReply.isPending}
+                  onClick={() => quickReply.mutate({ notificationId: item.id, text: replyText.trim() })}>
+                  {t("beta5.notifQuickReply")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+
+  return (
+    <section aria-label={t("beta5.notifCenter")} className={`mt-6 ${panelCls}`}>
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <BellRing className="size-5 text-primary" aria-hidden="true" />
+        {t("beta5.notifCenter")}
+      </h2>
+      {data.quietActive && (
+        <p className="mt-2 flex items-center gap-2 rounded-control bg-muted px-3 py-2 text-sm" role="status">
+          <Moon className="size-4 text-primary" aria-hidden="true" /> {t("beta5.notifQuietActive")}
+        </p>
+      )}
+      {data.digest && !data.digest.readAt && (
+        <div className="mt-3 rounded-control border border-border px-3 py-2 text-sm">
+          <p className="font-semibold">{t("beta5.notifDigestTitle")}</p>
+          <p className="text-muted-foreground">{t("beta5.notifDigestBody", { total: data.digest.summary.total })}</p>
+          <Button type="button" size="sm" variant="ghost" className="min-h-11"
+            onClick={() => digestRead.mutate({ id: data.digest!.id })}>
+            {t("notifications.markAsRead")}
+          </Button>
+        </div>
+      )}
+      {data.searchAlerts.length > 0 && (
+        <div className="mt-3 rounded-control border border-border px-3 py-2 text-sm">
+          <p className="font-semibold">{t("beta5.notifSearchAlerts")}</p>
+          <ul className="mt-1 space-y-1 text-muted-foreground">
+            {data.searchAlerts.map((alert) => (
+              <li key={alert.id}>{t("beta5.notifAlertBody", { count: alert.newCount, query: alert.query })}</li>
+            ))}
+          </ul>
+          <Button type="button" size="sm" variant="ghost" className="min-h-11"
+            onClick={() => alertsRead.mutate()}>
+            {t("notifications.markAllRead")}
+          </Button>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-1" role="tablist" aria-label={t("beta5.notifCenter")}>
+        {([
+          ["groups", t("beta5.notifGrouped")],
+          ["snoozed", `${t("beta5.notifSnoozed")} (${data.snoozed.length})`],
+          ["muted", `${t("beta5.notifMutedThreads")} (${data.muted.length})`],
+          ["history", t("beta5.notifHistory")],
+        ] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`min-h-11 cursor-pointer rounded-control border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-accent" : "border-border bg-card text-muted-foreground"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3">
+        {tab === "groups" && (
+          data.groups.length === 0 ? <EmptyBox>{t("notifications.emptyTitle")}</EmptyBox> : (
+            <div className="space-y-4">
+              {data.groups.map((group) => (
+                <section key={group.key} aria-label={`${group.type} ${group.day}`}>
+                  <h3 className="text-sm font-semibold">
+                    {group.type} · {formatDate(`${group.day}T12:00:00Z`, language)}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      {t("beta5.notifCount", { count: group.count })}
+                    </span>
+                  </h3>
+                  <ul className="mt-1 divide-y divide-border rounded-panel border border-border">
+                    {group.items.map((item) => renderItem(item))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )
+        )}
+        {tab === "snoozed" && (
+          data.snoozed.length === 0 ? <EmptyBox>{t("beta5.notifSnoozed")}</EmptyBox> : (
+            <ul className="divide-y divide-border rounded-panel border border-border">
+              {data.snoozed.map((item) => (
+                <div key={item.id}>
+                  {renderItem(item, item.snoozedUntil ? formatRelativeTime(item.snoozedUntil, language) : null)}
+                  <div className="px-4 pb-3">
+                    <Button type="button" size="sm" variant="outline" className="min-h-11"
+                      onClick={() => unsnooze.mutate({ id: item.id })}>
+                      {t("beta5.notifUnsnooze")}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </ul>
+          )
+        )}
+        {tab === "muted" && (
+          <>
+            {data.mutedThreads.length > 0 && (
+              <ul className="mb-3 flex flex-wrap gap-1">
+                {data.mutedThreads.map((mute) => (
+                  <li key={mute.threadKey}>
+                    <Button type="button" size="sm" variant="outline" className="min-h-11"
+                      onClick={() => muteThread.mutate({ threadKey: mute.threadKey, muted: false })}>
+                      {t("beta5.notifUnmuteThread")} · {formatDate(mute.createdAt, language)}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.muted.length === 0 ? <EmptyBox>{t("beta5.notifMutedThreads")}</EmptyBox> : (
+              <ul className="divide-y divide-border rounded-panel border border-border">
+                {data.muted.map((item) => renderItem(item))}
+              </ul>
+            )}
+          </>
+        )}
+        {tab === "history" && (
+          data.history.length === 0 ? (
+            <EmptyBox><History className="mx-auto mb-2 size-5" aria-hidden="true" />{t("beta5.notifHistory")}</EmptyBox>
+          ) : (
+            <ul className="divide-y divide-border rounded-panel border border-border">
+              {data.history.map((item) => renderItem(item))}
+            </ul>
+          )
+        )}
+      </div>
+
+      <form
+        className="mt-6 border-t border-border pt-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          savePrefs.mutate({
+            quietStartMin: timeToMinute(quietFrom),
+            quietEndMin: timeToMinute(quietTo),
+            weeklyDigest, digestDay, groupByType,
+            quickReplies: quickReplies.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6),
+          });
+        }}
+      >
+        <h3 className="font-display text-base font-semibold">{t("beta5.notifQuiet")}</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className={labelCls}>{t("beta5.notifQuietFrom")}
+            <input type="time" value={quietFrom} onChange={(e) => setQuietFrom(e.target.value)} className={inputCls} />
+          </label>
+          <label className={labelCls}>{t("beta5.notifQuietTo")}
+            <input type="time" value={quietTo} onChange={(e) => setQuietTo(e.target.value)} className={inputCls} />
+          </label>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">{t("beta5.notifQuietOff")}</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={weeklyDigest} onChange={(e) => setWeeklyDigest(e.target.checked)} className="size-4" />
+            {t("beta5.notifWeeklyDigest")}
+          </label>
+          <label className={labelCls}>{t("beta5.notifDigestDay")}
+            <select value={digestDay} onChange={(e) => setDigestDay(Number(e.target.value))} className={inputCls}>
+              {[0, 1, 2, 3, 4, 5, 6].map((day) => (
+                <option key={day} value={day}>{weekday(day)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={groupByType} onChange={(e) => setGroupByType(e.target.checked)} className="size-4" />
+            {t("beta5.notifGroupByType")}
+          </label>
+        </div>
+        <label className={`${labelCls} mt-3`}>{t("beta5.notifQuickReplies")}
+          <textarea value={quickReplies} onChange={(e) => setQuickReplies(e.target.value)}
+            rows={3} className={inputCls} aria-describedby="beta5-quick-hint" />
+        </label>
+        <p id="beta5-quick-hint" className="mt-1 text-xs text-muted-foreground">{t("beta5.notifQuickRepliesHint")}</p>
+        <Button type="submit" className="mt-3 min-h-11" disabled={savePrefs.isPending}>
+          {savePrefs.isPending ? t("common.saving") : t("common.save")}
+        </Button>
+      </form>
+    </section>
+  );
+}

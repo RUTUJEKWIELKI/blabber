@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { AccountSecuritySection } from "@/components/account/account-section";
+import { PasskeySection } from "@/components/account/passkey-section";
+import { TrashSection } from "@/components/account/trash-section";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
@@ -385,6 +387,8 @@ function SettingsPage() {
         <SafetySection />
         <AccountSection />
         <AccountSecuritySection user={user} />
+        <PasskeySection />
+        <TrashSection />
         <AuthorStatsSection />
       </section>
     </SocialAppShell>

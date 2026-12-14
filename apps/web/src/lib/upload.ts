@@ -67,7 +67,81 @@ export type UploadDeps = {
     purpose: UploadPurpose;
   }) => Promise<PresignedUpload>;
   fetchFn?: typeof fetch;
+  /** Override client-side compression (tests); defaults to compressImage. */
+  compress?: (file: File, purpose: UploadPurpose) => Promise<File>;
 };
+
+/** Longest edge kept per purpose; larger images are downscaled client-side. */
+export const MAX_IMAGE_EDGE: Record<UploadPurpose, number> = {
+  post: 2048,
+  banner: 2048,
+  story: 1440,
+  avatar: 512,
+};
+
+/** Files at or below this size are uploaded untouched. */
+export const COMPRESS_MIN_BYTES = 300 * 1024;
+
+/** Fit (width, height) inside `maxEdge`, preserving aspect ratio. */
+export function targetDimensions(
+  width: number,
+  height: number,
+  maxEdge: number,
+): { width: number; height: number } {
+  const longest = Math.max(width, height);
+  if (longest <= maxEdge || longest === 0) return { width, height };
+  const scale = maxEdge / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/**
+ * Whether client-side recompression is worth attempting. GIF (possibly
+ * animated) and AVIF (already efficient, canvas cannot encode it back)
+ * are never touched; small files keep their original bytes/quality.
+ */
+export function shouldCompress(file: { type: string; size: number }): boolean {
+  if (file.type === "image/gif" || file.type === "image/avif") return false;
+  return file.size > COMPRESS_MIN_BYTES;
+}
+
+/**
+ * Downscale + re-encode to WebP (quality 0.82) before upload, so a
+ * 6 MB phone photo does not become a 6 MB feed image. Best-effort:
+ * any failure (no canvas, decode error, larger result) returns the
+ * original file unchanged.
+ */
+export async function compressImage(file: File, purpose: UploadPurpose): Promise<File> {
+  if (!shouldCompress(file)) return file;
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const { width, height } = targetDimensions(
+      bitmap.width,
+      bitmap.height,
+      MAX_IMAGE_EDGE[purpose],
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.82),
+    );
+    if (!blob || blob.size === 0 || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, "") + ".webp";
+    return new File([blob], name, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
 
 /**
  * Uploads one image through a presigned URL and resolves with its
@@ -80,12 +154,14 @@ export async function uploadImage(
   deps: UploadDeps = {},
 ): Promise<string> {
   validateImageFile(file);
+  const prepared = await (deps.compress ?? compressImage)(file, purpose);
+  validateImageFile(prepared);
   const presign =
     deps.presign ??
     ((input) => trpcClient.upload.createPresignedUpload.mutate(input));
   const { uploadUrl, publicUrl } = await presign({
-    contentType: file.type,
-    size: file.size,
+    contentType: prepared.type,
+    size: prepared.size,
     purpose,
   });
   if (!uploadUrl || !publicUrl) {
@@ -100,10 +176,10 @@ export async function uploadImage(
       // either one differently (or omitting Cache-Control) makes S3
       // reject the PUT with 403 SignatureDoesNotMatch.
       headers: {
-        "Content-Type": file.type,
+        "Content-Type": prepared.type,
         "Cache-Control": "public, max-age=31536000, immutable",
       },
-      body: file,
+      body: prepared,
     });
   } catch {
     throw new UploadError("upload.failed");

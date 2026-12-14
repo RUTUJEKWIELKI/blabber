@@ -150,12 +150,16 @@ model StoryInteraction {
   // Option index (poll/quiz), free text (question), emoji (reaction),
   // "remind" (countdown).
   value     String
+  // Beta 1: countdown "remind" subscribers are notified once when the
+  // element's endsAt passes (worker claim stamps this column).
+  notifiedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([storyId, userId, elementId, kind])
   @@index([storyId, kind])
   @@index([userId, createdAt])
+  @@index([kind, notifiedAt])
   @@map("story_interaction")
 }
 

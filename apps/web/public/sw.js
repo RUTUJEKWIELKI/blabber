@@ -1,7 +1,7 @@
 /* incommon service worker: app-shell cache only.
    Navigations are network-first with an offline fallback; API, tRPC and
    auth traffic is never cached. Bump CACHE_VERSION to invalidate. */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE_NAME = `incommon-shell-${CACHE_VERSION}`;
 const SHELL_URLS = [
   "/",
@@ -14,12 +14,16 @@ const SHELL_URLS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting()),
-  );
+  // No skipWaiting here (Etap Beta 7): a new worker waits until the user
+  // accepts the in-app update prompt, which posts SKIP_WAITING below.
+  // First install still activates immediately (no previous controller).
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

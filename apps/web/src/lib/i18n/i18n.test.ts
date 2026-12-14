@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { negotiateLanguage, translateServer } from "../../../../server/src/i18n";
 import { formatDate, formatRelativeTime } from "../format";
 import { detectLanguage, parseLanguage, SUPPORTED_LANGUAGES } from "../preferences";
-import { dictionaries, localizeMessage, translate } from "./index";
+import { dictionaries, loadAllDictionaries, localizeMessage, translate } from "./index";
+
+// de/es/fr/uk dictionaries are code-split; load them before asserting.
+beforeAll(async () => {
+  await loadAllDictionaries();
+});
 
 function paramsOf(template: string): string[] {
   return [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? "").sort();
@@ -11,29 +16,29 @@ function paramsOf(template: string): string[] {
 
 describe("dictionary completeness", () => {
   it("has the same non-empty keys with the same {params} in all six languages", () => {
-    const englishKeys = Object.keys(dictionaries.en).sort();
+    const englishKeys = Object.keys(dictionaries.en!).sort();
     expect(englishKeys.length).toBeGreaterThan(600);
     for (const language of SUPPORTED_LANGUAGES) {
-      const dictionary = dictionaries[language];
+      const dictionary = dictionaries[language]!;
       expect(Object.keys(dictionary).sort()).toEqual(englishKeys);
       for (const key of englishKeys) {
         const value = dictionary[key as keyof typeof dictionary];
         expect(value.trim().length, `${language}:${key}`).toBeGreaterThan(0);
         expect(paramsOf(value), `${language}:${key}`).toEqual(
-          paramsOf(dictionaries.en[key as keyof typeof dictionaries.en]),
+          paramsOf(dictionaries.en![key as keyof NonNullable<typeof dictionaries.en>]),
         );
       }
     }
   });
 
   it("defines one/few/many/other for every plural base", () => {
-    const bases = Object.keys(dictionaries.en)
+    const bases = Object.keys(dictionaries.en!)
       .filter((key) => key.endsWith(".one"))
       .map((key) => key.slice(0, -".one".length));
     expect(bases.length).toBeGreaterThan(5);
     for (const base of bases) {
       for (const form of ["one", "few", "many", "other"]) {
-        expect(dictionaries.en).toHaveProperty(`${base}.${form}`);
+        expect(dictionaries.en!).toHaveProperty(`${base}.${form}`);
       }
     }
   });

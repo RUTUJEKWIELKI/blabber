@@ -1,6 +1,7 @@
 import type { Database } from "@blabber/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { passkey } from "@better-auth/passkey";
 import { multiSession, twoFactor } from "better-auth/plugins";
 
 import { deliverAuthMail } from "./mailer";
@@ -32,6 +33,9 @@ export type AuthConfig = {
   SMTP_PASS?: string;
   SMTP_FROM?: string;
   SMTP_SECURE?: string;
+  /** Optional passkey RP overrides (Beta 1, docs/beta1-notes.md). */
+  PASSKEY_RP_ID?: string;
+  PASSKEY_RP_NAME?: string;
 };
 
 export type AuthHooks = {
@@ -41,7 +45,39 @@ export type AuthHooks = {
     ipAddress?: string | null;
     userAgent?: string | null;
   }) => Promise<void>;
+  /**
+   * Fired before a user row is created (email signup AND first OAuth
+   * sign-in). Throwing aborts registration — the closed-beta invite gate
+   * (BETA_INVITE_ONLY) lives here, see apps/server/src/services.ts.
+   */
+  onUserCreateBefore?: (user: { email: string; name?: string }) => Promise<void>;
+  /** Fired after a user row is created; failures are logged, never fatal. */
+  onUserCreated?: (user: { id: string; email: string }) => Promise<void>;
 };
+
+/**
+ * Passkey relying-party config (Beta 1). rpID defaults to the hostname
+ * of BETTER_AUTH_URL and both the API and web origins are accepted.
+ * WebAuthn requires rpID to be a registrable suffix of the origin the
+ * ceremony runs on (the web app): when the API lives on a different
+ * host than the web app (api.example.com vs example.com), set
+ * PASSKEY_RP_ID to the web host (or its parent domain). Passkeys also
+ * require a secure context — HTTPS in production, localhost in dev;
+ * on plain HTTP elsewhere the browser refuses and the UI reports it.
+ */
+export function passkeyRpConfig(env: AuthConfig): {
+  rpID: string;
+  rpName: string;
+  origin: string[];
+} {
+  const baseUrl = new URL(env.BETTER_AUTH_URL);
+  const origins = [...new Set([baseUrl.origin, new URL(env.CORS_ORIGIN).origin])];
+  return {
+    rpID: env.PASSKEY_RP_ID?.trim() || baseUrl.hostname,
+    rpName: env.PASSKEY_RP_NAME?.trim() || "incommon",
+    origin: origins,
+  };
+}
 
 function resolveCookieAttributes(env: AuthConfig) {
   const baseUrl = new URL(env.BETTER_AUTH_URL);
@@ -113,14 +149,34 @@ export function createAuth(
       // TOTP 2FA + backup codes, stored by the plugin (secret encrypted
       // with BETTER_AUTH_SECRET, backup codes hashed). Needs the
       // two_factor table + user.twoFactorEnabled (migration
-      // 20261215060000_account). Passkeys are NOT in better-auth core
-      // 1.7.30 — they live in the separate @better-auth/passkey package,
-      // which is not installed; see docs/account.md.
+      // 20261215060000_account).
       twoFactor({ issuer: "incommon" }),
+      // Passkeys (Beta 1): @better-auth/passkey, needs the passkey table
+      // (migration 20261216100000_beta1_passkeys_soft_delete). RP from
+      // BETTER_AUTH_URL, see passkeyRpConfig. 🔵 HTTPS (or localhost).
+      passkey(passkeyRpConfig(env)),
       // Multi-account switching on one device (device sessions cookie).
       multiSession({ maximumSessions: 5 }),
     ],
     databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            // Deliberately NOT caught: throwing here is the registration
+            // gate (closed beta). Existing accounts never hit this hook.
+            await hooks.onUserCreateBefore?.({ email: user.email, name: user.name });
+            return { data: user };
+          },
+          after: async (user) => {
+            if (!hooks.onUserCreated) return;
+            try {
+              await hooks.onUserCreated({ id: user.id, email: user.email });
+            } catch (error) {
+              console.error("[auth] onUserCreated hook failed", error);
+            }
+          },
+        },
+      },
       session: {
         create: {
           after: async (session) => {

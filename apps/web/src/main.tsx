@@ -7,6 +7,7 @@ import ReactDOM from "react-dom/client";
 import Loader from "./components/loader";
 import { routeTree } from "./routeTree.gen";
 import { queryClient, trpc } from "./utils/trpc";
+import { initWebVitals } from "./lib/web-vitals";
 
 const router = createRouter({
   routeTree,
@@ -34,6 +35,13 @@ if (!rootElement) {
 if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement);
   root.render(<RouterProvider router={router} />);
+}
+
+// Core Web Vitals (LCP/CLS/INP). Reporting endpoint is opt-in via
+// VITE_WEB_VITALS_ENDPOINT; without it samples stay on
+// window.__incommonVitals. See docs/performance.md.
+if (import.meta.env.PROD) {
+  initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined);
 }
 
 // PWA: cache the app shell for offline use. Production only, so the dev

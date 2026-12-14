@@ -9,6 +9,7 @@
  */
 
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
+import { checkServices, overallStatus } from "./health-services";
 import {
   requestLanguage,
   translateServer,
@@ -392,6 +393,8 @@ type RawFeedPost = {
   createdAt: unknown;
   updatedAt?: unknown;
   scheduledAt?: unknown;
+  deletedAt?: unknown;
+  moderation?: unknown;
   author: { id: string; name: string; username: string | null; image: string | null; isPrivate?: boolean | null };
 };
 
@@ -401,13 +404,21 @@ const FEED_POST_SELECT = {
   createdAt: true,
   updatedAt: true,
   scheduledAt: true,
+  deletedAt: true,
+  moderation: { select: { postId: true } },
   author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
 } as const;
 
-/** Prisma where-fragment: not scheduled for the future, author not private. */
+/**
+ * Prisma where-fragment: not scheduled for the future, author not
+ * private, and (Beta 1) neither admin-hidden nor soft-deleted — RSS,
+ * JSON Feed, sitemap and explore/tag share pages all go through here.
+ */
 function publicPostWhere(now: Date, extra: Record<string, unknown>): Record<string, unknown> {
   return {
     ...extra,
+    deletedAt: null,
+    moderation: { is: null },
     author: { is: { isPrivate: false } },
     OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
   };
@@ -419,6 +430,7 @@ function toFeedPosts(raw: unknown, now: Date): FeedPost[] {
   for (const row of raw as RawFeedPost[]) {
     // Belt and braces on top of the query filter.
     if (!row || row.author?.isPrivate) continue;
+    if (row.deletedAt || row.moderation) continue;
     const scheduledAt = toDate(row.scheduledAt);
     if (scheduledAt && scheduledAt.getTime() > now.getTime()) continue;
     const createdAt = toDate(row.createdAt);
@@ -791,26 +803,18 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     );
   });
 
-  /* 66. Health — no env values or secrets, just liveness + DB reachability. */
+  /* 66. Health — no env values or secrets: liveness + per-service enums
+     (database/redis/storage/jobs, Etap Beta 7). Optional services report
+     not_configured; only a database outage answers 503. */
   fastify.get("/health", async (_req: Request, reply: Reply) => {
-    let dbStatus: "ok" | "error" = "error";
-    if (db.$queryRaw) {
-      try {
-        await Promise.race([
-          db.$queryRaw`SELECT 1`,
-          new Promise((_, reject) => setTimeout(() => reject(new Error("db health timeout")), 2000)),
-        ]);
-        dbStatus = "ok";
-      } catch {
-        dbStatus = "error";
-      }
-    }
-    const ok = dbStatus === "ok";
-    return sendJson(reply, ok ? 200 : 503, {
-      status: ok ? "ok" : "degraded",
+    const services = await checkServices(db as never, process.env, fetchFn);
+    const status = overallStatus(services);
+    return sendJson(reply, services.database === "ok" ? 200 : 503, {
+      status,
       version,
       uptime: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
-      db: dbStatus,
+      db: services.database,
+      services,
       timestamp: now().toISOString(),
     });
   });

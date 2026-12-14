@@ -158,6 +158,7 @@ model ErrorLog {
 model ReportReview {
   id           String   @id @default(cuid())
   reportId     String   @unique
+  report       Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
   // dismissed | actioned
   status       String
   // none | post_deleted | post_hidden | user_warned | user_suspended
@@ -172,9 +173,12 @@ model ReportReview {
 }
 
 // Hidden posts (soft moderation). Row exists = hidden by moderation.
-// Feed queries do not filter on this yet; see docs/admin.md limitations.
+// Beta 1: every post query filters `moderation: { is: null }` via
+// packages/api/src/lib/post-visibility.ts (feeds/search/profile/RSS/
+// JSON/embeds/share/OG/explore/extras); only the admin panel sees them.
 model PostModeration {
   postId     String   @id
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   hiddenById String
   reason     String?
   hiddenAt   DateTime @default(now())

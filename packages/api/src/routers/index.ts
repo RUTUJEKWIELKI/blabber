@@ -1,6 +1,8 @@
-import { protectedProcedure, publicProcedure, router } from "../index";
+import { publicProcedure, router } from "../index";
 import { accountRouter } from "./account";
 import { adminRouter } from "./admin";
+import { betaRouter } from "./beta";
+import { beta5Router } from "./beta5";
 import { chatRouter } from "./chat";
 import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
@@ -15,12 +17,6 @@ import { userRouter } from "./user";
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => ({ status: "ok", version: "0.2.0", timestamp: new Date().toISOString() })),
-  privateData: protectedProcedure.query(({ ctx }) => {
-    return {
-      message: "This is private",
-      user: ctx.session.user,
-    };
-  }),
   post: postRouter,
   notification: notificationRouter,
   user: userRouter,
@@ -34,5 +30,7 @@ export const appRouter = router({
   unique: uniqueRouter,
   social: socialRouter,
   account: accountRouter,
+  beta: betaRouter,
+  beta5: beta5Router,
 });
 export type AppRouter = typeof appRouter;

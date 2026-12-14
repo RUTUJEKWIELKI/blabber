@@ -5,6 +5,7 @@ import { protectedProcedure, router } from "../index";
 import { effectiveRole, isStaff } from "../lib/admin";
 import { INTEREST_SLUGS } from "../lib/extras";
 import { viewerExclusions } from "../lib/features";
+import { enqueueJob } from "../lib/jobs";
 import {
   ALL_INTEREST_SLUGS,
   EXTRA_INTEREST_SLUGS,
@@ -1664,6 +1665,14 @@ export const uniqueRouter = router({
           recipients: { create: recipientIds.map((userId) => ({ userId })) },
         },
       });
+      // Beta 1: schedule the opening; the worker tick also sweeps due
+      // capsules inline, and the lazy read path remains a safety net.
+      await enqueueJob(db(c), {
+        type: "capsule-open",
+        runAt: opensAt,
+        dedupeKey: `capsule-open:${capsule.id}`,
+        payload: { capsuleId: capsule.id },
+      }).catch(() => undefined);
       return { id: capsule.id, opensAt: capsule.opensAt.toISOString() };
     }),
 
@@ -2100,10 +2109,11 @@ async function requireProjectRole(
 }
 
 /**
- * Lazy capsule opening: the Etap 1 worker has no capsule job type (its
- * handler switch rejects unknown types), so the first read after opensAt
- * stamps openedAt exactly once (atomic updateMany claim) and notifies
- * author + recipients. Content gating itself is in capsuleDTO.
+ * Lazy capsule opening safety net. Beta 1: the worker scheduler
+ * (lib/worker openDueCapsules, inline each tick + capsule-open job)
+ * opens capsules at opensAt and notifies author + recipients; this
+ * read path only fires if the worker was down, sharing the same atomic
+ * claim so nobody is notified twice. Content gating is in capsuleDTO.
  */
 async function lazyOpenCapsules(ctx: Ctx, capsules: any[]) {
   const now = new Date();

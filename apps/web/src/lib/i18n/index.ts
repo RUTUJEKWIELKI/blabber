@@ -15,24 +15,62 @@ import {
   SUPPORTED_LANGUAGES,
   type LanguagePreference,
 } from "../preferences";
-import { de } from "./de";
 import { en, type MessageKey } from "./en";
-import { es } from "./es";
-import { fr } from "./fr";
 import { pl } from "./pl";
-import { uk } from "./uk";
 
 export type { MessageKey } from "./en";
 export { SUPPORTED_LANGUAGES, LANGUAGE_NAMES, type LanguagePreference } from "../preferences";
 
-export const dictionaries: Record<LanguagePreference, Record<MessageKey, string>> = {
+/**
+ * Loaded dictionaries. Polish and English ship in the main chunk (the
+ * primary audience + the fallback); de/es/fr/uk are code-split and
+ * loaded on demand via loadDictionary, so first paint does not pay for
+ * ~470 kB of translations nobody selected. Until a lazy dictionary
+ * arrives, translate() falls back to English for that language.
+ */
+export const dictionaries: Partial<Record<LanguagePreference, Record<MessageKey, string>>> = {
   pl,
   en,
-  de,
-  es,
-  fr,
-  uk,
 };
+
+const dictionaryLoaders: Partial<
+  Record<LanguagePreference, () => Promise<Record<MessageKey, string>>>
+> = {
+  de: () => import("./de").then((m) => m.de),
+  es: () => import("./es").then((m) => m.es),
+  fr: () => import("./fr").then((m) => m.fr),
+  uk: () => import("./uk").then((m) => m.uk),
+};
+
+const dictionaryLoads = new Map<LanguagePreference, Promise<void>>();
+
+/** Load (once) the dictionary for `language`; no-op when already loaded. */
+export function loadDictionary(language: LanguagePreference): Promise<void> {
+  if (dictionaries[language]) return Promise.resolve();
+  const loader = dictionaryLoaders[language];
+  if (!loader) return Promise.resolve();
+  let pending = dictionaryLoads.get(language);
+  if (!pending) {
+    pending = loader()
+      .then((dictionary) => {
+        dictionaries[language] = dictionary;
+      })
+      .catch(() => {
+        // Offline / stale chunk: keep the English fallback and allow a
+        // later retry instead of caching the failure forever.
+        dictionaryLoads.delete(language);
+      });
+    dictionaryLoads.set(language, pending);
+  }
+  return pending;
+}
+
+/** Load every dictionary (tests, language pickers that preview strings). */
+export async function loadAllDictionaries(): Promise<void> {
+  await Promise.all(
+    (Object.keys(dictionaryLoaders) as LanguagePreference[]).map(loadDictionary),
+  );
+}
 
 export type TranslateParams = Record<string, string | number>;
 
@@ -187,6 +225,19 @@ const I18nContext = createContext<LanguagePreference | null>(null);
 export function useLanguage(): LanguagePreference {
   const fromContext = useContext(I18nContext);
   const [language, setLanguageState] = useState<LanguagePreference>(() => getLanguage());
+  const [, setDictionaryVersion] = useState(0);
+  const effective = fromContext ?? language;
+
+  useEffect(() => {
+    if (dictionaries[effective]) return;
+    let cancelled = false;
+    void loadDictionary(effective).then(() => {
+      if (!cancelled) setDictionaryVersion((version) => version + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effective]);
 
   useEffect(() => {
     const sync = () => setLanguageState(getLanguage());
@@ -199,7 +250,7 @@ export function useLanguage(): LanguagePreference {
     };
   }, []);
 
-  return fromContext ?? language;
+  return effective;
 }
 
 export function useI18n(): I18n {

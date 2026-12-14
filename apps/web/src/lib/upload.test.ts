@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { localizeMessage, translate } from "./i18n";
+import { loadAllDictionaries, localizeMessage, translate } from "./i18n";
+
+beforeAll(async () => {
+  await loadAllDictionaries();
+});
 import {
+  COMPRESS_MIN_BYTES,
   IMAGE_ACCEPT,
+  shouldCompress,
+  targetDimensions,
   MAX_IMAGE_BYTES,
   UploadError,
   uploadErrorKey,
@@ -135,5 +142,37 @@ describe("upload API error localization", () => {
       expect(localizeMessage("uk", message)).toBe(translate("uk", key));
       expect(localizeMessage("en", message)).not.toBe(message);
     }
+  });
+});
+
+describe("client-side image compression", () => {
+  it("fits dimensions inside the max edge preserving aspect ratio", () => {
+    expect(targetDimensions(4000, 3000, 2048)).toEqual({ width: 2048, height: 1536 });
+    expect(targetDimensions(800, 600, 2048)).toEqual({ width: 800, height: 600 });
+    expect(targetDimensions(512, 1024, 512)).toEqual({ width: 256, height: 512 });
+  });
+
+  it("skips gif/avif and small files", () => {
+    expect(shouldCompress({ type: "image/gif", size: COMPRESS_MIN_BYTES + 1 })).toBe(false);
+    expect(shouldCompress({ type: "image/avif", size: COMPRESS_MIN_BYTES + 1 })).toBe(false);
+    expect(shouldCompress({ type: "image/png", size: COMPRESS_MIN_BYTES })).toBe(false);
+    expect(shouldCompress({ type: "image/jpeg", size: COMPRESS_MIN_BYTES + 1 })).toBe(true);
+  });
+
+  it("presigns and PUTs the compressed file when compression shrinks it", async () => {
+    const presign = vi.fn(async () => presigned);
+    const fetchFn = vi.fn(async () => ({ ok: true }) as Response);
+    const compressed = new File(["y".repeat(10)], "photo.webp", { type: "image/webp" });
+    const compress = vi.fn(async () => compressed);
+    await uploadImage(pngFile(1000), "post", { presign, fetchFn, compress });
+    expect(presign).toHaveBeenCalledWith({
+      contentType: "image/webp",
+      size: compressed.size,
+      purpose: "post",
+    });
+    expect(fetchFn).toHaveBeenCalledWith(
+      presigned.uploadUrl,
+      expect.objectContaining({ body: compressed }),
+    );
   });
 });
