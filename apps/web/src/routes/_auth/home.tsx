@@ -2,13 +2,15 @@ import { Button } from "@blabber/ui/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed } from "@/components/post-feed";
+import { useQuiet } from "@/components/unique/quiet";
 import SocialAppShell from "@/components/social-app-shell";
+import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
 
@@ -37,7 +39,11 @@ function HomePage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const [sort, setSort] = useState<"latest" | "top">("latest");
+  const quiet = useQuiet();
+  const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
+  const effectiveTab = quietNoRecs ? "following" : tab;
   const [refreshing, setRefreshing] = useState(false);
+  const touchStart = useRef<SwipePoint | null>(null);
 
   async function refreshFeed() {
     setRefreshing(true);
@@ -51,7 +57,7 @@ function HomePage() {
   return (
     <SocialAppShell activePage="home">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("home.title")}</h1>
+        <h1 className="v3-title">{t("home.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("home.subtitle")}
         </p>
@@ -89,6 +95,7 @@ function HomePage() {
             <select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 rounded-control border border-control-border bg-card px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </select>
+            {!quietNoRecs && (<>
             <label htmlFor="feed-sort" className="sr-only">
               {t("home.sortPosts")}
             </label>
@@ -101,6 +108,7 @@ function HomePage() {
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
             </select>
+            </>)}
             <Button
               type="button"
               variant="ghost"
@@ -119,18 +127,44 @@ function HomePage() {
           id="feed-panel"
           role="tabpanel"
           aria-labelledby={`feed-tab-${tab}`}
+          aria-label={t("design.feedSwipe")}
           className="rounded-b-panel border border-t-0 border-border bg-card"
+          onTouchStart={(event) => {
+            const touch = event.touches[0];
+            touchStart.current = touch
+              ? { x: touch.clientX, y: touch.clientY, at: Date.now() }
+              : null;
+          }}
+          onTouchEnd={(event) => {
+            const start = touchStart.current;
+            const touch = event.changedTouches[0];
+            touchStart.current = null;
+            if (!start || !touch || quietNoRecs) return;
+            const direction = swipeDirection(start, {
+              x: touch.clientX,
+              y: touch.clientY,
+              at: Date.now(),
+            });
+            const current = TABS.findIndex((item) => item.id === tab);
+            const next = swipeTabIndex(current, TABS.length, direction);
+            if (next !== current) setTab(TABS[next]!.id);
+          }}
         >
+          {quiet.active && (
+            <p className="border-b border-border bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
+              {t("unique.quietActiveNote")}
+            </p>
+          )}
           <PostFeed
-            key={`${tab}-${sort}-${mediaFilter}`}
+            key={`${effectiveTab}-${sort}-${mediaFilter}`}
             currentUserId={user.id}
-            following={tab === "following"}
+            following={effectiveTab === "following"}
             sort={sort}
             mediaFilter={mediaFilter}
             showNewBanner
-            emptyTitle={tab === "following" ? t("home.followingQuiet") : t("feed.noPostsYet")}
+            emptyTitle={effectiveTab === "following" ? t("home.followingQuiet") : t("feed.noPostsYet")}
             emptyDescription={
-              tab === "following" ? (
+              effectiveTab === "following" ? (
                 <>
                   {t("home.followingQuietBody")}{" "}
                   <Link

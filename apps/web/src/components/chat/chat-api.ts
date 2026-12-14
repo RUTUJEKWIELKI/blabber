@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { ENV } from "@/env";
 import { mediaKindForType } from "@/lib/chat-ui";
+import { reconnectDelayMs } from "@/lib/chat-sync";
 import { trpc, trpcClient } from "@/utils/trpc";
 
 /**
@@ -82,6 +83,11 @@ export type ChatMessage = {
   sticker?: string | null;
   createdAt: string;
   mine: boolean;
+  clientMessageId?: string | null;
+  mediaKey?: string | null;
+  /** Local optimistic state; absent for server-confirmed messages. */
+  localStatus?: "sending" | "error";
+  payload?: Record<string, unknown>;
 };
 
 export type ChatEvent = {
@@ -119,6 +125,9 @@ type ChatProcedure = {
 
 export const chat: Record<string, ChatProcedure> = (trpc as any).chat;
 export const chatClient = (trpcClient as any).chat;
+/** Etap 1 procedures: GIF, sticker packs, channel comments, push, sync. */
+export const etap1: Record<string, ChatProcedure> = (trpc as any).etap1;
+export const etap1Client = (trpcClient as any).etap1;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** Display name: explicit name, else the other DM participant. */
@@ -139,20 +148,21 @@ export function conversationImage(conversation: ConversationSummary, myId?: stri
 export const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024;
 
 /**
- * Uploads a chat attachment through a presigned PUT (purpose "chat"),
- * mirroring lib/upload.ts without editing it. Returns the public URL
- * and the media kind to send with the message.
+ * Uploads a chat attachment through a presigned PUT (purpose "chat").
+ * Returns the object key only — chat attachments are private (Etap 1):
+ * the server stores the key and hands out presigned GET URLs on read,
+ * so no permanent public URL is ever saved on the message.
  */
 export async function uploadChatFile(
   file: File,
-): Promise<{ mediaUrl: string; mediaType: string; mediaName: string }> {
+): Promise<{ mediaKey: string; mediaType: string; mediaName: string }> {
   const presign = (trpcClient as any).upload.createPresignedUpload.mutate;
-  const { uploadUrl, publicUrl } = await presign({
+  const { uploadUrl, key } = await presign({
     contentType: file.type || "application/octet-stream",
     size: file.size,
     purpose: "chat",
   });
-  if (!uploadUrl || !publicUrl) throw new Error("upload");
+  if (!uploadUrl || !key) throw new Error("upload");
   const response = await fetch(uploadUrl, {
     method: "PUT",
     headers: {
@@ -162,7 +172,7 @@ export async function uploadChatFile(
     body: file,
   });
   if (!response.ok) throw new Error("upload");
-  return { mediaUrl: publicUrl, mediaType: mediaKindForType(file.type), mediaName: file.name };
+  return { mediaKey: key, mediaType: mediaKindForType(file.type), mediaName: file.name };
 }
 
 /* ------------------------------------------------------------------ */
@@ -172,6 +182,38 @@ export async function uploadChatFile(
 type Listener = (event: ChatEvent) => void;
 const listeners = new Set<Listener>();
 let source: EventSource | null = null;
+let reconnectAttempt = 0;
+let reconnectTimer: number | null = null;
+const seenEventIds = new Set<string>();
+
+const EVENT_TYPES = [
+  "message",
+  "message-edited",
+  "message-deleted",
+  "typing",
+  "read",
+  "delivered",
+  "reaction",
+  "conversation",
+  "incoming-call",
+  "call-signal",
+  "live",
+  "channel-comment",
+  "post-published",
+];
+
+function dispatchEvent(event: ChatEvent) {
+  const id = typeof event.id === "string" ? event.id : null;
+  if (id) {
+    if (seenEventIds.has(id)) return;
+    seenEventIds.add(id);
+    if (seenEventIds.size > 1000) {
+      const oldest = seenEventIds.values().next().value;
+      if (oldest) seenEventIds.delete(oldest);
+    }
+  }
+  for (const listener of listeners) listener(event);
+}
 
 function ensureSource() {
   if (source || typeof window === "undefined" || typeof EventSource === "undefined") return;
@@ -180,26 +222,44 @@ function ensureSource() {
     source = new EventSource(`${base}/events`, { withCredentials: true });
   } catch {
     source = null;
+    scheduleReconnect();
     return;
   }
   const dispatch = (raw: MessageEvent) => {
     try {
       const event = JSON.parse(raw.data) as ChatEvent;
-      if (event && typeof event.type === "string") {
-        for (const listener of listeners) listener(event);
-      }
+      if (event && typeof event.type === "string") dispatchEvent(event);
     } catch {
       // Non-JSON keepalive frames are ignored; polling covers gaps.
     }
   };
   source.onmessage = dispatch;
-  for (const type of ["message", "typing", "read", "reaction", "incoming-call", "call-signal", "live"]) {
+  for (const type of EVENT_TYPES) {
     source.addEventListener(type, dispatch as EventListener);
   }
-  source.onerror = () => {
-    // EventSource reconnects on its own; components also poll every
-    // 5s, so a dropped stream degrades to polling, never to silence.
+  source.onopen = () => {
+    const wasReconnect = reconnectAttempt > 0;
+    reconnectAttempt = 0;
+    // After a drop, events may have been missed: listeners refetch.
+    if (wasReconnect) dispatchEvent({ type: "resync" });
   };
+  source.onerror = () => {
+    // Own reconnect with exponential backoff (EventSource's built-in
+    // retry has no backoff control and no resync signal).
+    source?.close();
+    source = null;
+    scheduleReconnect();
+  };
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer !== null || typeof window === "undefined") return;
+  const delay = reconnectDelayMs(reconnectAttempt);
+  reconnectAttempt += 1;
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = null;
+    ensureSource();
+  }, delay);
 }
 
 /** Subscribes to realtime chat events (SSE), with polling as fallback. */

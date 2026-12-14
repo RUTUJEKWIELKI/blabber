@@ -1,11 +1,11 @@
 import { Button } from "@blabber/ui/components/button";
-import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader } from "@/components/profile-header";
+import { ProfileSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -37,10 +37,8 @@ function UserProfilePage() {
 
         <div className="mt-4">
           {profileQuery.isPending ? (
-            <div className="space-y-3 rounded-panel border border-border bg-card p-5 sm:p-6">
-              <Skeleton className="h-16 w-16 rounded-avatar" />
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-4 w-64" />
+            <div className="rounded-panel border border-border bg-card px-5 sm:px-6">
+              <ProfileSkeleton />
             </div>
           ) : profileQuery.isError ? (
             <div

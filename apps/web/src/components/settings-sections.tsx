@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { InterestPicker } from "@/components/extras/interest-picker";
+import { QuietSettingsSection } from "@/components/unique/quiet-settings";
 import { inputCls, labelCls } from "@/components/extras/shared";
 import { BANNER_STYLES, ProfileHeader, type Profile } from "@/components/profile-header";
 import { UserAvatar } from "@/components/user-avatar";
@@ -193,10 +194,207 @@ export function ProfileExtrasSection({ user }: { user: any }) {
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
         <Button type="button" className="min-h-11" disabled={saving || uploading !== null} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
         {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t("settings.livePreview")}</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
+        <Profile3Settings user={user} />
       </div>
     </Section>
   );
 }
+/** Profile 3.0 settings (Etap 3): layout, about, music, featured media,
+ *  theme, pronouns, section toggles, domain verification, birthday
+ *  reminders. Rendered inside ProfileExtrasSection. */
+export function Profile3Settings({ user }: { user: any }) {
+  const { t, tError } = useI18n();
+  const queryClient = useQueryClient();
+  const meta = useQuery(trpc.social.profileMeta.queryOptions({ userId: user.id }));
+  const overview = useQuery(trpc.social.friendsOverview.queryOptions());
+  const [layout, setLayout] = useState("classic");
+  const [aboutMe, setAboutMe] = useState("");
+  const [favoriteMusic, setFavoriteMusic] = useState("");
+  const [featuredMedia, setFeaturedMedia] = useState("");
+  const [colorTheme, setColorTheme] = useState("");
+  const [pronouns, setPronouns] = useState("");
+  const [interestsSection, setInterestsSection] = useState(true);
+  const [guestbookEnabled, setGuestbookEnabled] = useState(true);
+  const [domain, setDomain] = useState("");
+  const [domainInfo, setDomainInfo] = useState<{ txtName: string; txtValue: string; metaTag: string } | null>(null);
+  useEffect(() => {
+    if (!meta.data) return;
+    setLayout(meta.data.layout);
+    setAboutMe(meta.data.aboutMe ?? "");
+    setFavoriteMusic(meta.data.favoriteMusic ?? "");
+    setFeaturedMedia(meta.data.featuredMedia.join("\n"));
+    setColorTheme(meta.data.colorTheme ?? "");
+    setPronouns(meta.data.pronouns ?? "");
+    setInterestsSection(meta.data.interestsSection);
+    setGuestbookEnabled(meta.data.guestbookEnabled);
+    setDomain(meta.data.pendingDomain ?? "");
+  }, [meta.data?.layout, meta.data?.pendingDomain]);
+  const invalidate = async () => {
+    await queryClient.invalidateQueries();
+  };
+  const save = useMutation(
+    trpc.social.updateProfileMeta.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.profile3Saved"));
+        await invalidate();
+      },
+      onError: (e) => toast.error(tError(e)),
+    }),
+  );
+  const domainStart = useMutation(
+    trpc.social.domainStart.mutationOptions({
+      onSuccess: async (result) => {
+        setDomainInfo(result);
+        await invalidate();
+      },
+      onError: (e) => toast.error(tError(e)),
+    }),
+  );
+  const domainVerify = useMutation(
+    trpc.social.domainVerify.mutationOptions({
+      onSuccess: async (result) => {
+        toast[result.verified ? "success" : "info"](
+          result.verified ? t("social.domainVerified") : t("social.domainNotVerifiedYet"),
+        );
+        await invalidate();
+      },
+      onError: (e) => toast.error(tError(e)),
+    }),
+  );
+  const domainRemove = useMutation(
+    trpc.social.domainRemove.mutationOptions({
+      onSuccess: async () => {
+        setDomain("");
+        setDomainInfo(null);
+        await invalidate();
+      },
+      onError: (e) => toast.error(tError(e)),
+    }),
+  );
+  const birthdayPrefs = useMutation(
+    trpc.social.setBirthdayReminders.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }),
+  );
+  return (
+    <div className="space-y-4 border-t border-border pt-5">
+      <div>
+        <h3 className="font-display text-lg font-semibold">{t("social.profile3Title")}</h3>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("social.profile3Body")}</p>
+      </div>
+      <Choice
+        label={t("social.profileLayout")}
+        value={layout}
+        options={[
+          { value: "classic", label: t("social.layoutClassic") },
+          { value: "compact", label: t("social.layoutCompact") },
+          { value: "gallery", label: t("social.layoutGallery") },
+        ]}
+        onChange={setLayout}
+      />
+      <label className={labelCls}>
+        {t("social.aboutMe")}
+        <textarea value={aboutMe} maxLength={1000} rows={4} onChange={(e) => setAboutMe(e.target.value)} placeholder={t("social.aboutMePlaceholder")} className={`${inputCls} min-h-24 resize-none py-2`} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelCls}>
+          {t("social.favoriteMusic")}
+          <input value={favoriteMusic} maxLength={200} onChange={(e) => setFavoriteMusic(e.target.value)} placeholder={t("social.favoriteMusicPlaceholder")} className={inputCls} />
+        </label>
+        <label className={labelCls}>
+          {t("social.pronouns")}
+          <input value={pronouns} maxLength={40} onChange={(e) => setPronouns(e.target.value)} placeholder={t("social.pronounsPlaceholder")} className={inputCls} />
+        </label>
+      </div>
+      <label className={labelCls}>
+        {t("social.featuredMedia")}
+        <textarea value={featuredMedia} rows={3} onChange={(e) => setFeaturedMedia(e.target.value)} placeholder="https://example.com/photo.jpg" className={`${inputCls} min-h-20 resize-none py-2`} />
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">{t("social.featuredMediaHint")}</span>
+      </label>
+      <Choice
+        label={t("social.colorTheme")}
+        value={colorTheme}
+        options={[
+          { value: "", label: t("social.themeNone") },
+          { value: "green", label: t("settings.accentGreen") },
+          { value: "clay", label: t("settings.accentClay") },
+          { value: "ink", label: t("settings.accentInk") },
+          { value: "paper", label: t("social.themePaper") },
+        ]}
+        onChange={setColorTheme}
+      />
+      <Toggle label={t("social.interestsSection")} checked={interestsSection} onChange={setInterestsSection} />
+      <Toggle label={t("social.guestbook")} checked={guestbookEnabled} onChange={setGuestbookEnabled} />
+      <Toggle
+        label={t("social.birthdayReminders")}
+        checked={Boolean(overview.data?.birthdayReminders)}
+        onChange={(v) => birthdayPrefs.mutate({ enabled: v })}
+      />
+      <Button
+        type="button"
+        className="min-h-11"
+        disabled={save.isPending}
+        onClick={() =>
+          save.mutate({
+            layout: layout as "classic" | "compact" | "gallery",
+            aboutMe: aboutMe.trim() || null,
+            favoriteMusic: favoriteMusic.trim() || null,
+            featuredMedia: featuredMedia.split("\n").map((url) => url.trim()).filter(Boolean).slice(0, 6),
+            colorTheme: (colorTheme || null) as "green" | "clay" | "ink" | "paper" | null,
+            pronouns: pronouns.trim() || null,
+            interestsSection,
+            guestbookEnabled,
+          })
+        }
+      >
+        {save.isPending ? t("common.saving") : t("social.profile3Save")}
+      </Button>
+
+      <div className="space-y-3 border-t border-border pt-4">
+        <h4 className="text-sm font-semibold">{t("social.domainTitle")}</h4>
+        <p className="text-sm leading-6 text-muted-foreground">{t("social.domainBody")}</p>
+        {meta.data?.domainVerified && meta.data.domain ? (
+          <p className="text-sm font-medium text-primary">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
+        ) : null}
+        <div className="flex flex-wrap items-end gap-2">
+          <label className={`${labelCls} min-w-56 flex-1`}>
+            {t("social.domainLabel")}
+            <input value={domain} maxLength={253} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={inputCls} />
+          </label>
+          <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
+            {t("social.domainStart")}
+          </Button>
+          {(domainInfo || meta.data?.domainToken) && (
+            <Button type="button" size="sm" className="min-h-11" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
+              {domainVerify.isPending ? t("common.loading") : t("social.domainVerify")}
+            </Button>
+          )}
+          {(meta.data?.pendingDomain || domainInfo) && (
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
+              {t("common.delete")}
+            </Button>
+          )}
+        </div>
+        {(domainInfo || (meta.data?.domainToken && meta.data?.pendingDomain)) && (
+          <div className="space-y-2 rounded-panel border border-border bg-background p-3 text-sm">
+            <p>{t("social.domainInstructions")}</p>
+            <p className="break-all">
+              <span className="font-medium">{t("social.domainTxtRecord")}:</span>{" "}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
+                {domainInfo?.txtValue ?? `incommon-verify=${meta.data!.domainToken}`}
+              </code>
+            </p>
+            <p className="break-all">
+              <span className="font-medium">{t("social.domainMetaTag")}:</span>{" "}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
+                {domainInfo?.metaTag ?? `<meta name="incommon-verify" content="${meta.data!.domainToken}">`}
+              </code>
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 
 export function SafetySection() {
   const { t, tError } = useI18n();
@@ -367,6 +565,7 @@ export function DiscoverySection() {
             <input value={musicStatus} maxLength={120} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11" disabled={saveMusic.isPending}>{t("extras.musicStatusSave")}</Button>
         </form>
+        <QuietSettingsSection />
       </div>
     </Section>
   );

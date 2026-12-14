@@ -1,0 +1,199 @@
+// Social layer (Etap 3, 2026-12-15): friends, Stories 2.0, Profile 3.0,
+// publishing editor metadata. See docs/social.md.
+//
+// Conventions follow admin.prisma: string enums validated in the API layer
+// (zod), TEXT columns so values can grow without enum migrations. Ids that
+// point at User/Post/Story are plain TEXT without a foreign key or Prisma
+// relation, so this file needs no back-relations in auth.prisma /
+// schema.prisma (owned by other stages). They always hold real ids written
+// by the social router; orphan side rows (target deleted) are harmless
+// because every read joins through the live target row. The only relation
+// is intra-file: FriendList -> FriendListMember.
+
+model Friendship {
+  id            String    @id @default(cuid())
+  // Canonical order: userAId < userBId (enforced by the social router), so
+  // one row per pair regardless of who sent the invitation.
+  userAId       String
+  userBId       String
+  requestedById String
+  // pending | accepted
+  status        String    @default("pending")
+  // "Close friend" is per side: closeByA means A marked B as close.
+  closeByA      Boolean   @default(false)
+  closeByB      Boolean   @default(false)
+  // When the friendship was accepted (anniversaries count from here).
+  since         DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userAId, userBId])
+  @@index([userAId, status])
+  @@index([userBId, status])
+  @@map("friendship")
+}
+
+model FriendList {
+  id        String             @id @default(cuid())
+  ownerId   String
+  name      String
+  members   FriendListMember[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@map("friend_list")
+}
+
+model FriendListMember {
+  listId  String
+  list    FriendList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  userId  String
+  addedAt DateTime   @default(now())
+
+  @@id([listId, userId])
+  @@index([userId])
+  @@map("friend_list_member")
+}
+
+// Per-user social preferences (birthday reminders are opt-in).
+model SocialPrefs {
+  userId            String   @id
+  birthdayReminders Boolean  @default(false)
+  updatedAt         DateTime @updatedAt
+
+  @@map("social_prefs")
+}
+
+// Publishing-editor metadata for a Post (schema.prisma stays untouched).
+// No row = plain public post with default policies.
+model PostMetaSocial {
+  postId           String   @id
+  authorId         String
+  // public | friends | closeFriends | list | onlyMe
+  visibility       String   @default("public")
+  friendsListId    String?
+  // post | article | thread
+  kind             String   @default("post")
+  // Thread series: threadId = first post id, threadPosition 1-based.
+  threadId         String?
+  threadPosition   Int?
+  threadTotal      Int?
+  title            String?
+  // Gallery image URLs (JSON string array); first one is also Post.imageUrl.
+  gallery          Json?
+  spoiler          Boolean  @default(false)
+  contentWarning   String?
+  // everyone | following | friends | nobody
+  replyPolicy      String   @default("everyone")
+  // everyone | nobody
+  quotePolicy      String   @default("everyone")
+  discussionClosed Boolean  @default(false)
+  // Pinned best reply (a Post id whose parentId is this post).
+  bestReplyId      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([authorId, createdAt])
+  @@index([threadId, threadPosition])
+  @@index([friendsListId])
+  @@map("post_meta_social")
+}
+
+// Stories 2.0 metadata for a Story row. No row = legacy story
+// (audience everyone, no elements).
+model StoryMeta {
+  storyId        String   @id
+  authorId       String
+  // everyone | closeFriends | custom
+  audience       String   @default("everyone")
+  // JSON string array of user ids for the custom audience.
+  customAudience Json?
+  highlightId    String?
+  archived       Boolean  @default(false)
+  // JSON array of { userId, status: invited|accepted|declined }.
+  coAuthors      Json?
+  // JSON array of editor elements (text/drawing/sticker/poll/quiz/
+  // question/countdown), validated by lib/social.ts.
+  elements       Json?
+  // image | video | text
+  mediaType      String   @default("text")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([authorId, archived, createdAt])
+  @@index([highlightId])
+  @@map("story_meta")
+}
+
+model StoryHighlight {
+  id        String   @id @default(cuid())
+  ownerId   String
+  title     String
+  coverUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@map("story_highlight")
+}
+
+// Votes/answers/reactions on story elements. One row per user per element
+// per kind; voting again replaces the value.
+model StoryInteraction {
+  id        String   @id @default(cuid())
+  storyId   String
+  userId    String
+  // poll | quiz | question | reaction | countdown
+  kind      String
+  elementId String
+  // Option index (poll/quiz), free text (question), emoji (reaction),
+  // "remind" (countdown).
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storyId, userId, elementId, kind])
+  @@index([storyId, kind])
+  @@index([userId, createdAt])
+  @@map("story_interaction")
+}
+
+// Profile 3.0. No row = defaults (classic layout, guestbook on).
+model ProfileMeta {
+  userId           String    @id
+  // classic | compact | gallery
+  layout           String    @default("classic")
+  aboutMe          String?
+  favoriteMusic    String?
+  // JSON string array of image URLs shown as featured media.
+  featuredMedia    Json?
+  // green | clay | ink | paper (solid accent, no gradients)
+  colorTheme       String?
+  pronouns         String?
+  interestsSection Boolean   @default(true)
+  guestbookEnabled Boolean   @default(true)
+  // Domain verification: token is published by the owner as a DNS TXT
+  // record (or metatag); verifiedAt is set only after a live check.
+  domain           String?
+  domainToken      String?
+  domainVerifiedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("profile_meta")
+}
+
+model GuestbookEntry {
+  id            String   @id @default(cuid())
+  profileUserId String
+  authorId      String
+  body          String
+  // visible | hidden (owner moderation)
+  status        String   @default("visible")
+  createdAt     DateTime @default(now())
+
+  @@index([profileUserId, status, createdAt])
+  @@index([authorId, createdAt])
+  @@map("guestbook_entry")
+}

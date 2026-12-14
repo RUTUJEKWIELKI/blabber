@@ -14,7 +14,9 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { profileEmbedUrl, profileShareUrl } from "@/lib/share";
 
 import { chat } from "./chat/chat-api";
+import { Profile3Sections } from "./social/profile3";
 import { ShareDialog } from "./share-dialog";
+import { AskProfileSection } from "./unique/ask-profile-section";
 
 export type Profile = {
   id: string;
@@ -31,7 +33,7 @@ export type Profile = {
   bio: string | null;
   joinedAt: string;
   postCount: number;
-  followerCount: number;
+  followerCount: number | null;
   followingCount: number;
   isSelf: boolean;
   isFollowing: boolean;
@@ -191,7 +193,7 @@ export function ProfileHeader({
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4">
         <Stat label={t("profile.statsPosts")} value={profile.postCount} />
         <Stat label={t("profile.statsFollowing")} value={profile.followingCount} />
-        <Stat label={t("profile.statsFollowers")} value={profile.followerCount} />
+        {profile.followerCount !== null && <Stat label={t("profile.statsFollowers")} value={profile.followerCount} />}
         <span className="text-sm text-muted-foreground">
           <CalendarDays className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
           {t("common.joined")} {formatJoinedDate(profile.joinedAt, language)}
@@ -271,6 +273,8 @@ export function ProfileHeader({
           </Link>
         </p>
       )}
+      <Profile3Sections profile={profile} />
+      <AskProfileSection userId={profile.id} isSelf={profile.isSelf} />
       {profile.username && (
         <ShareDialog
           open={shareOpen}

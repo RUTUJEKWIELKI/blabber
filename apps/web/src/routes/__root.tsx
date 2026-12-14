@@ -10,6 +10,7 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { AnnouncementBanner } from "@/components/admin/announcement-banner";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { defaultThemeSlug, themes } from "../astryx-themes";
 import { I18nProvider, translate, useI18n } from "@/lib/i18n";
@@ -70,8 +71,9 @@ function RootComponent() {
       >
         <AstryxTheme>
           <I18nProvider>
+            <AnnouncementBanner />
             <Outlet />
-            <Toaster richColors />
+            <Toaster richColors closeButton />
           </I18nProvider>
         </AstryxTheme>
       </ThemeProvider>
@@ -84,7 +86,7 @@ function NotFoundComponent() {
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-16 sm:py-24">
       <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">404</p>
-      <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h1 className="v3-title mt-2">
         {t("root.notFoundTitle")}
       </h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -119,7 +121,7 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
       <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
         {t("root.errorEyebrow")}
       </p>
-      <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h1 className="v3-title mt-2">
         {t("root.errorTitle")}
       </h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">

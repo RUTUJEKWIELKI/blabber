@@ -3,3 +3,128 @@
 @import "@blabber/ui/globals.css";
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
+
+/*
+ * Design v3 tokens (Etap 7). Identity stays v2: warm paper, ink, deep
+ * green; no gradients. This file only adds type/spacing/motion/focus
+ * tokens and shared heading classes on top of the v2 palette in
+ * packages/ui globals.css — colours are not redefined here.
+ */
+:root {
+  --v3-text-title: clamp(1.75rem, 1.45rem + 1.4vw, 2.25rem);
+  --v3-text-section: 1.125rem;
+  --v3-leading-title: 1.12;
+  --v3-leading-body: 1.5;
+  --v3-space-page: clamp(1.5rem, 4vw, 2rem);
+  --v3-space-section: 2rem;
+  --v3-measure: 42rem;
+  --v3-target: 2.75rem; /* 44px minimum touch target */
+  --v3-focus-width: 2px;
+  --v3-focus-offset: 2px;
+  --v3-motion-fast: 140ms;
+  --v3-motion: 200ms;
+  --v3-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer components {
+  /* One page-heading rhythm for every social page. */
+  .v3-page {
+    padding-block: var(--v3-space-page);
+  }
+
+  .v3-title {
+    font-family: var(--font-display);
+    font-size: var(--v3-text-title);
+    font-weight: 600;
+    line-height: var(--v3-leading-title);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .v3-subtitle {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    line-height: var(--v3-leading-body);
+    color: var(--muted-foreground);
+    text-wrap: pretty;
+  }
+
+  .v3-section-title {
+    font-family: var(--font-display);
+    font-size: var(--v3-text-section);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  /* Micro-interactions: transform/opacity only, short and quiet. */
+  .v3-enter {
+    animation: v3-enter var(--v3-motion) var(--v3-ease);
+  }
+
+  .v3-press {
+    transition:
+      transform var(--v3-motion-fast) var(--v3-ease),
+      opacity var(--v3-motion-fast) var(--v3-ease);
+  }
+
+  .v3-press:active {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes v3-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer base {
+  /*
+   * WCAG 2.2 AA focus fallback: anything focusable that does not set its
+   * own focus-visible outline still gets a visible 2px ring in the
+   * accent colour (contrast-checked against paper/card in v2 tokens).
+   * Elements with explicit focus-visible:outline-* utilities keep theirs.
+   */
+  :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--v3-focus-width) solid var(--ring);
+    outline-offset: var(--v3-focus-offset);
+  }
+
+  /* Skip link target should not draw a ring when jumped to. */
+  main[tabindex="-1"]:focus {
+    outline: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Reduced motion: OS setting and the in-app preference both win. */
+@media (prefers-reduced-motion: reduce) {
+  .v3-enter {
+    animation: none;
+  }
+  .v3-press {
+    transition: none;
+  }
+  .v3-press:active {
+    transform: none;
+  }
+}
+
+html[data-reduce-motion="true"] .v3-enter {
+  animation: none;
+}
+
+html[data-reduce-motion="true"] .v3-press {
+  transition: none;
+}

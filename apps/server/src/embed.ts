@@ -49,13 +49,19 @@ export type PublicProfile = {
   country: string | null;
   joinedAt: Date;
   postCount: number;
-  followerCount: number;
+  /** null when the owner hid it (field visibility, Etap 5). */
+  followerCount: number | null;
   followingCount: number;
 };
 
 type Db = {
   post: { findUnique: (args: unknown) => Promise<unknown> };
   user: { findFirst: (args: unknown) => Promise<unknown> };
+  // Optional side tables (Etap 3 visibility, Etap 5 account state). When
+  // the Prisma client predates them these are undefined and the checks
+  // below fail open exactly like the in-app feed does pre-migration.
+  postMetaSocial?: { findMany: (args: unknown) => Promise<unknown> };
+  accountState?: { findUnique: (args: unknown) => Promise<unknown> };
 };
 
 export type EmbedOptions = {
@@ -398,7 +404,7 @@ export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: strin
       ${location ? `<p class="meta">${escapeHtml(location)}</p>` : ""}
       ${isHttpUrl(profile.website) ? `<p class="meta"><a href="${escapeHtml(profile.website)}" target="_blank" rel="noreferrer noopener">${escapeHtml(profile.website)}</a></p>` : ""}
       <div class="foot">
-        <span class="stats"><span>${escapeHtml(translateServer(language, "posts", { count: profile.postCount }))}</span><span>${escapeHtml(translateServer(language, "followers", { count: profile.followerCount }))}</span><span>${escapeHtml(translateServer(language, "following", { count: profile.followingCount }))}</span></span>
+        <span class="stats"><span>${escapeHtml(translateServer(language, "posts", { count: profile.postCount }))}</span>${profile.followerCount === null ? "" : `<span>${escapeHtml(translateServer(language, "followers", { count: profile.followerCount }))}</span>`}<span>${escapeHtml(translateServer(language, "following", { count: profile.followingCount }))}</span></span>
         <a class="wordmark" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
       </div>
     </section>`;
@@ -516,6 +522,43 @@ function toDateOrNull(value: unknown): Date | null {
 
 type RawAuthor = PublicAuthor & { isPrivate?: boolean | null };
 
+/**
+ * Public surfaces may only show posts whose Etap 3 visibility is public
+ * (or unset). Friends/close-friends/list/only-me posts 404 here exactly
+ * like private-account posts. Missing table/client = pre-migration,
+ * every post is plain public (same rule as lib/social.ts).
+ */
+async function nonPublicPostIds(db: Db, ids: string[]): Promise<Set<string>> {
+  if (!ids.length || !db.postMetaSocial) return new Set();
+  try {
+    const rows = (await db.postMetaSocial.findMany({
+      where: { postId: { in: ids } },
+      select: { postId: true, visibility: true },
+    })) as Array<{ postId: string; visibility: string | null }>;
+    return new Set(
+      rows.filter((row) => row.visibility && row.visibility !== "public").map((row) => row.postId),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** Deactivated accounts (Etap 5) are hidden from public surfaces. */
+async function accountStateOf(
+  db: Db,
+  userId: string,
+): Promise<{ deactivatedAt: unknown; fieldVisibility: unknown } | null> {
+  if (!db.accountState) return null;
+  try {
+    return (await db.accountState.findUnique({ where: { userId } })) as {
+      deactivatedAt: unknown;
+      fieldVisibility: unknown;
+    } | null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   const post = (await db.post.findUnique({
     where: { id },
@@ -545,11 +588,17 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   } | null;
   // Private accounts and future-scheduled posts are not public.
   if (!post || post.author.isPrivate || isFuture(post.scheduledAt)) return null;
+  // Friends-only (etc.) posts and deactivated authors are not public.
+  const [hiddenIds, authorState] = await Promise.all([
+    nonPublicPostIds(db, [post.id, ...(post.quotedPost ? [post.quotedPost.id] : [])]),
+    accountStateOf(db, post.author.id),
+  ]);
+  if (hiddenIds.has(post.id) || authorState?.deactivatedAt) return null;
 
   const { isPrivate: _authorPrivate, ...author } = post.author;
   const quoted = post.quotedPost;
   const quotedPost: PublicQuotedPost | null =
-    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt)
+    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt) && !hiddenIds.has(quoted.id)
       ? {
           id: quoted.id,
           content: quoted.content,
@@ -612,12 +661,23 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
     _count: { posts: number; followers: number; following: number };
   }) | null;
   if (!user || user.isPrivate) return null;
+  const state = await accountStateOf(db, user.id);
+  if (state?.deactivatedAt) return null;
   const { isPrivate: _isPrivate, createdAt: _createdAt, _count: _counts, ...profile } = user;
+  // Per-field visibility (Etap 5): public surfaces count as strangers,
+  // so only "everyone" fields survive.
+  const visibility = (state?.fieldVisibility ?? {}) as Record<string, string>;
+  if (visibility.website && visibility.website !== "everyone") profile.website = null;
+  if (visibility.location && visibility.location !== "everyone") {
+    profile.city = null;
+    profile.country = null;
+  }
+  const hideFollowers = Boolean(visibility.followers && visibility.followers !== "everyone");
   return {
     ...profile,
     joinedAt: user.createdAt,
     postCount: user._count.posts,
-    followerCount: user._count.followers,
+    followerCount: hideFollowers ? null : user._count.followers,
     followingCount: user._count.following,
   };
 }
@@ -715,7 +775,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
           name: profile.name,
           handle: `@${profile.username}`,
           posts: translateServer(language, "posts", { count: profile.postCount }),
-          followers: translateServer(language, "followers", { count: profile.followerCount }),
+          followers: profile.followerCount === null ? "" : translateServer(language, "followers", { count: profile.followerCount }),
         });
     return html(reply, renderSharePage(
       {
@@ -782,7 +842,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
-        body: profile.bio ?? `${translateServer(language, "posts", { count: profile.postCount })} · ${translateServer(language, "followers", { count: profile.followerCount })}`,
+        body: profile.bio ?? [translateServer(language, "posts", { count: profile.postCount }), profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount })].filter(Boolean).join(" · "),
       }, language));
   });
 

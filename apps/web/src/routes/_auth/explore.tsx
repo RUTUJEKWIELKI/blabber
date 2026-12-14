@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, Compass, Hash, LayoutGrid, MapPin, Orbit, Rss, Sparkles, Users } from "lucide-react";
+import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FollowButton } from "@/components/follow-button";
@@ -9,6 +9,7 @@ import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import SocialAppShell from "@/components/social-app-shell";
+import { useQuiet } from "@/components/unique/quiet";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -25,6 +26,9 @@ function ExplorePage() {
   const user = session.data!.user;
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"top" | "latest">("top");
+  const quiet = useQuiet();
+  const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
+  const effectiveTab = quietNoRecs ? "latest" : tab;
   const trending = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 10 }));
   const people = useQuery(trpc.user.trendingPeople.queryOptions({ limit: 8 }));
   const topWeek = useQuery(trpc.post.topWeek.queryOptions({ limit: 10 }));
@@ -51,6 +55,10 @@ function ExplorePage() {
             { to: "/feeds", label: "extras.feedsTitle", icon: Rss },
             { to: "/boards", label: "extras.boardsTitle", icon: LayoutGrid },
             { to: "/studio", label: "extras.studioTitle", icon: Users },
+            { to: "/daily", label: "unique.navDaily", icon: CalendarHeart },
+            { to: "/projects", label: "unique.navProjects", icon: FolderKanban },
+            { to: "/time-capsule", label: "unique.navCapsule", icon: Hourglass },
+            { to: "/ask", label: "unique.navAsk", icon: MessageCircleQuestion },
           ] as const).map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to} className="flex min-h-11 items-center gap-2.5 rounded-panel border border-border bg-card px-4 py-3 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" /> {t(label)}
@@ -58,6 +66,7 @@ function ExplorePage() {
           ))}
         </nav>
 
+        {!quietNoRecs && (<>
         <h2 className="mt-8 font-display text-lg font-semibold">{t("extras.discoverTitle")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
         <div className="mt-3 overflow-hidden rounded-panel border border-border bg-card">
@@ -91,13 +100,14 @@ function ExplorePage() {
             </li>))}</ul>}
         </div>
 
+        </>)}
         <div className="mt-8 flex items-center gap-1 border-b border-border" role="tablist" aria-label={t("explore.postsLabel")}>
           {([["top", t("explore.topWeek")], ["latest", t("common.latest")]] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${tab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>{label}</button>
+            <button key={id} type="button" role="tab" aria-selected={effectiveTab === id} onClick={() => setTab(id)} className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${effectiveTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>{label}</button>
           ))}
         </div>
         <div className="overflow-hidden rounded-b-panel border border-t-0 border-border bg-card">
-          {tab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
+          {effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
           : topWeek.isPending ? <p className="px-4 py-8 text-sm text-muted-foreground" role="status">{t("explore.loadingTop")}</p>
           : !topWeek.data?.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("explore.noPostsWeek")}</p>
           : <div className="divide-y divide-border">{(topWeek.data as unknown as FeedPost[]).map((post) => <PostCard key={post.id} post={post} currentUserId={user.id} />)}</div>}

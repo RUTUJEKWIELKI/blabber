@@ -1,11 +1,14 @@
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Bookmark, Compass, FileText, Hash, Home, MessageCircle, Search, UserRound, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Bell, Bookmark, CalendarDays, ChevronDown, Compass, FileText, FolderKanban, Hash, Home, MessageCircle, PenLine, Radio, Search, Settings, Shield, UserRound, Users, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
+import { CommandPalette } from "@/components/command-palette";
+import { ProfileHoverCard } from "@/components/profile-hover-card";
+import { PeopleSkeleton } from "@/components/skeletons";
 import { CallHost } from "@/components/chat/call-overlay";
 import { chat, useChatEvents } from "@/components/chat/chat-api";
 import { MiniChatHost } from "@/components/chat/mini-chat";
@@ -15,20 +18,36 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
+import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
 import { playNotificationSound } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
-export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages";
+export type SocialPage = "home" | "search" | "notifications" | "bookmarks" | "profile" | "explore" | "drafts" | "status" | "messages" | "live" | "daily" | "projects" | "friends" | "admin" | "settings";
 
+/**
+ * Primary destinations. On phones the bottom bar keeps Home, Explore,
+ * compose, Notifications, Messages (with badge) and Profile; Search,
+ * Bookmarks and Drafts live in the tablet/desktop rail and in the
+ * command palette. `mobileHidden` only affects <md layout.
+ */
 const destinations = [
-  { page: "home", to: "/home", label: "nav.homeShort", icon: Home },
-  { page: "explore", to: "/explore", label: "nav.explore", icon: Compass },
-  { page: "search", to: "/search", label: "nav.search", icon: Search },
-  { page: "notifications", to: "/notifications", label: "nav.notifications", icon: Bell },
-  { page: "messages", to: "/messages", label: "nav.messages", icon: MessageCircle },
-  { page: "bookmarks", to: "/bookmarks", label: "nav.bookmarks", icon: Bookmark },
-  { page: "drafts", to: "/drafts", label: "nav.drafts", icon: FileText },
-  { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound },
+  { page: "home", to: "/home", label: "nav.homeShort", icon: Home, mobileHidden: false },
+  { page: "explore", to: "/explore", label: "nav.explore", icon: Compass, mobileHidden: false },
+  { page: "search", to: "/search", label: "nav.search", icon: Search, mobileHidden: true },
+  { page: "notifications", to: "/notifications", label: "nav.notifications", icon: Bell, mobileHidden: false },
+  { page: "messages", to: "/messages", label: "nav.messages", icon: MessageCircle, mobileHidden: false },
+  { page: "bookmarks", to: "/bookmarks", label: "nav.bookmarks", icon: Bookmark, mobileHidden: true },
+  { page: "drafts", to: "/drafts", label: "nav.drafts", icon: FileText, mobileHidden: true },
+  { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound, mobileHidden: false },
+] as const;
+
+/** Secondary destinations behind the expandable "More" section (md+). */
+const moreDestinations = [
+  { page: "live", to: "/live", label: "nav.live", icon: Radio },
+  { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
+  { page: "projects", to: "/projects", label: "nav.projects", icon: FolderKanban },
+  { page: "friends", to: "/friends", label: "nav.friends", icon: Users },
+  { page: "settings", to: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 
 function isTypingTarget(target: EventTarget | null) {
@@ -87,17 +106,26 @@ function RightRail() {
             {t("nav.peopleToFollow")}
           </h2>
           {suggestionsQuery.isPending ? (
-            <p className="mt-3 text-sm text-muted-foreground" role="status">
-              {t("shell.loadingPeople")}
-            </p>
+            <div className="mt-3">
+              <PeopleSkeleton />
+            </div>
           ) : suggestionsQuery.isError || !suggestionsQuery.data?.length ? (
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              {t("shell.noSuggestions")}
-            </p>
+            <div className="mt-3">
+              <p className="text-sm leading-6 text-muted-foreground">
+                {t("shell.noSuggestions")}
+              </p>
+              <Link
+                to="/search"
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t("design.findPeopleAction")}
+              </Link>
+            </div>
           ) : (
             <ul className="mt-3 space-y-4">
               {(suggestionsQuery.data as unknown as PersonSummary[]).map((person) => (
                 <li key={person.id} className="flex min-w-0 items-center gap-3">
+                  <ProfileHoverCard userId={person.id} name={person.name} align="end">
                   <Link
                     to="/users/$userId"
                     params={{ userId: person.id }}
@@ -115,6 +143,7 @@ function RightRail() {
                       )}
                     </span>
                   </Link>
+                  </ProfileHoverCard>
                   <FollowButton userId={person.id} name={person.name} isFollowing={person.isFollowing} />
                 </li>
               ))}
@@ -138,7 +167,34 @@ export default function SocialAppShell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const adminQuery = useQuery({
+    ...trpc.admin.me.queryOptions(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const isStaff = Boolean(adminQuery.data?.isStaff);
+  // Onboarding gate: only when interests are known-empty and the user
+  // has neither finished nor dismissed it (see lib/design-v3).
+  const interestsQuery = useQuery({
+    ...trpc.unique.myInterests2.queryOptions(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  useEffect(() => {
+    if (
+      shouldRedirectToOnboarding({
+        pathname: location.pathname,
+        state: getOnboardingState(),
+        interests: interestsQuery.data?.slugs,
+      })
+    ) {
+      void navigate({ to: "/onboarding", replace: true });
+    }
+  }, [interestsQuery.data, location.pathname, navigate]);
   const unreadQuery = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
     refetchInterval: 60_000,
@@ -173,6 +229,17 @@ export default function SocialAppShell({
     }
     previousUnread.current = unreadCount;
   }, [unreadCount]);
+
+  useEffect(() => {
+    function onPaletteKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onPaletteKey);
+    return () => window.removeEventListener("keydown", onPaletteKey);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -222,23 +289,27 @@ export default function SocialAppShell({
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
-          className="mb-10 hidden min-h-11 w-fit items-center px-3 text-2xl text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
+          className="mb-10 hidden min-h-11 w-fit items-center px-3 text-2xl text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex"
         >
-          <BrandWordmark />
+          <span className="brand-wordmark lg:hidden" aria-hidden="true">i</span>
+          <span className="hidden lg:inline">
+            <BrandWordmark />
+          </span>
         </Link>
-        <nav aria-label={t("nav.primary")} className="grid grid-cols-8 gap-0.5 md:flex md:flex-col md:gap-1">
-          {destinations.map(({ page, to, label: labelKey, icon: Icon }) => { const label = t(labelKey as MessageKey);
+        <nav aria-label={t("nav.primary")} className="grid grid-cols-6 gap-0.5 md:flex md:flex-col md:gap-1">
+          {destinations.map(({ page, to, label: labelKey, icon: Icon, mobileHidden }) => { const label = t(labelKey as MessageKey);
             const active = activePage === page;
             const badgeCount = page === "notifications" ? unreadCount : page === "messages" ? chatUnreadCount : 0;
             const showBadge = badgeCount > 0;
             return (
+              <Fragment key={page}>
               <Link
-                key={page}
                 to={to}
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
                   "relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control px-2 text-[0.6875rem] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted md:flex-row md:justify-center md:gap-3 md:px-3 md:text-sm lg:justify-start",
+                  mobileHidden && "hidden md:flex",
                   active
                     ? "bg-accent font-semibold text-foreground shadow-[inset_2px_0_0_var(--primary)]"
                     : "font-medium text-muted-foreground",
@@ -257,9 +328,79 @@ export default function SocialAppShell({
                 </span>
                 <span className="max-w-full truncate text-[0.625rem] md:sr-only lg:not-sr-only lg:text-sm">{label}</span>
               </Link>
+              {page === "explore" && (
+          <button
+            type="button"
+            onClick={() => {
+              const composer = document.querySelector<HTMLTextAreaElement>("[data-post-composer]");
+              if (composer) {
+                composer.focus();
+                composer.scrollIntoView({ block: "center" });
+              } else {
+                void navigate({ to: "/home" }).then(() => {
+                  window.setTimeout(() => {
+                    document.querySelector<HTMLTextAreaElement>("[data-post-composer]")?.focus();
+                  }, 60);
+                });
+              }
+            }}
+            className="v3-press flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control bg-primary px-2 text-[0.625rem] font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+          >
+            <PenLine className="size-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">{t("design.newPost")}</span>
+          </button>
+              )}
+              </Fragment>
             );
           })}
         </nav>
+
+        {/* More: Live / Daily / Projects / Friends / Settings (+ Admin for
+            staff). Tablet rail shows icons only; labels return at lg.
+            On phones these destinations are in the command palette. */}
+        <div className="mt-2 hidden md:block">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls="shell-more-nav"
+            aria-label={t("nav.more")}
+            onClick={() => setMoreOpen((open) => !open)}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-control px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start"
+          >
+            <ChevronDown
+              className={cn("size-5 shrink-0 transition-transform duration-150 motion-reduce:transition-none", moreOpen && "rotate-180")}
+              aria-hidden="true"
+            />
+            <span className="sr-only lg:not-sr-only">{t("nav.more")}</span>
+          </button>
+          {moreOpen && (
+            <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-1 flex flex-col gap-1">
+              {[...moreDestinations, ...(isStaff ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as const] : [])].map(
+                ({ page, to, label: labelKey, icon: Icon }) => {
+                  const label = t(labelKey as MessageKey);
+                  const active = activePage === page;
+                  return (
+                    <Link
+                      key={page}
+                      to={to}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={label}
+                      className={cn(
+                        "flex min-h-11 items-center justify-center gap-3 rounded-control px-3 text-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start",
+                        active
+                          ? "bg-accent font-semibold text-foreground shadow-[inset_2px_0_0_var(--primary)]"
+                          : "font-medium text-muted-foreground",
+                      )}
+                    >
+                      <Icon className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="sr-only lg:not-sr-only">{label}</span>
+                    </Link>
+                  );
+                },
+              )}
+            </nav>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setShortcutsOpen(true)}
@@ -280,7 +421,19 @@ export default function SocialAppShell({
           >
             <BrandWordmark />
           </Link>
-          <div className="ml-auto [&_button]:min-h-11 [&_button]:min-w-11">
+          <div className="ml-auto flex items-center gap-1 [&_button]:min-h-11 [&_button]:min-w-11">
+            <button
+              type="button"
+              aria-label={t("design.commandPalette")}
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-control px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Search className="size-5" aria-hidden="true" />
+              <kbd className="hidden rounded-control border border-control-border bg-muted px-1.5 py-0.5 font-sans text-xs font-semibold lg:inline">
+                Ctrl K
+              </kbd>
+            </button>
             <ModeToggle />
           </div>
         </header>
@@ -325,6 +478,7 @@ export default function SocialAppShell({
                 ["/", t("shortcut.goSearch")],
                 ["?", t("shortcut.toggleHelp")],
                 ["Ctrl + Enter", t("shortcut.publish")],
+                ["Ctrl + K", t("design.shortcutsCommand")],
                 ["Esc", t("shortcut.closeHelp")],
                 [t("shortcut.then"), t("shortcut.goPages", { pages: [t("nav.homeShort"), t("nav.search"), t("nav.notifications"), t("nav.profile"), t("nav.explore")].join("/") })],
                 ["j / k", t("shortcut.nextPrev")],
@@ -343,6 +497,7 @@ export default function SocialAppShell({
         </div>
       )}
     </div>
+    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} isAdmin={isStaff} />
     <MiniChatHost myId={myId} />
     <CallHost myId={myId} />
     </>

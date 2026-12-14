@@ -8,6 +8,10 @@ import {
   buildUploadKey,
   createImageUpload,
   createPresignedDownloadUrl,
+  createPresignedDownloadUrls,
+  deleteObject,
+  extractUploadKey,
+  isSafeUploadKey,
   createRateLimiter,
   isS3Configured,
   readS3Config,
@@ -292,4 +296,71 @@ test("chat purpose allows video/audio/files up to 25 MiB, story images up to 8 M
     deps,
   );
   assert.match(story.key, /\.png$/);
+});
+
+// --- Etap 1: private attachments + cleanup helpers ---
+
+test("isSafeUploadKey only accepts minted upload keys", () => {
+  assert.equal(isSafeUploadKey("uploads/user-1/abc-123.png"), true);
+  assert.equal(isSafeUploadKey("uploads/user-1/../secret.png"), false);
+  assert.equal(isSafeUploadKey("other/user-1/abc.png"), false);
+  assert.equal(isSafeUploadKey("https://example.com/uploads/u/a.png"), false);
+  assert.equal(isSafeUploadKey(null), false);
+});
+
+test("extractUploadKey pulls our key out of a public URL only", () => {
+  assert.equal(
+    extractUploadKey("https://cdn.example.com/assets/uploads/u1/abc.png"),
+    "uploads/u1/abc.png",
+  );
+  assert.equal(extractUploadKey("https://example.com/photo.png"), null);
+  assert.equal(extractUploadKey("not a url"), null);
+  assert.equal(extractUploadKey(null), null);
+});
+
+test("deleteObject refuses unsafe keys and unconfigured buckets", async () => {
+  let calls = 0;
+  const send = async () => {
+    calls += 1;
+  };
+  assert.equal(await deleteObject({ config: configured, key: "../etc/passwd", send }), false);
+  assert.equal(
+    await deleteObject({ config: baseConfig, key: "uploads/u1/abc.png", send }),
+    false,
+  );
+  assert.equal(calls, 0);
+  assert.equal(await deleteObject({ config: configured, key: "uploads/u1/abc.png", send }), true);
+  assert.equal(calls, 1);
+});
+
+test("batch presigned GET skips unsafe keys and dedupes", async () => {
+  const sign: PresignSigner = async (_client, command) =>
+    `signed:${(command as GetObjectCommand).input.Key}`;
+  const urls = await createPresignedDownloadUrls(
+    ["uploads/u1/a.png", "uploads/u1/a.png", "evil/key.png"],
+    { config: configured, sign },
+  );
+  assert.deepEqual([...urls.entries()], [["uploads/u1/a.png", "signed:uploads/u1/a.png"]]);
+  const none = await createPresignedDownloadUrls(["uploads/u1/a.png"], { config: baseConfig, sign });
+  assert.equal(none.size, 0);
+});
+
+test("sticker purpose is image-only with a 2 MiB cap", async () => {
+  const deps = {
+    config: configured,
+    rateLimiter: createRateLimiter({ limit: 100 }),
+    sign: (async () => "https://signed.example/put") as PresignSigner,
+  };
+  const sticker = await createImageUpload(
+    { userId: "u1", contentType: "image/webp", size: 1024, purpose: "sticker" },
+    deps,
+  );
+  assert.match(sticker.key, /\.webp$/);
+  await assert.rejects(
+    createImageUpload(
+      { userId: "u1", contentType: "image/webp", size: 2 * 1024 * 1024 + 1, purpose: "sticker" },
+      deps,
+    ),
+    (error: unknown) => error instanceof UploadError && error.code === "TOO_LARGE",
+  );
 });

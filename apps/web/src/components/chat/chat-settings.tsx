@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 import { chat, type ConversationDetail } from "./chat-api";
+import { PushSettings, QrInvite } from "./etap1-panels";
 
 const WALLPAPERS = ["", "paper", "green", "clay", "ink", "dots"] as const;
 const WALLPAPER_CLASSES: Record<string, string> = {
@@ -325,6 +326,7 @@ export function ConversationSettings({
               <p className="text-sm text-muted-foreground">
                 {t("chat.inviteCode")}: <span className="font-mono font-semibold text-foreground">{inviteToken}</span>
               </p>
+              <QrInvite link={inviteLink} />
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => void copyInvite()}>
                   <Copy className="size-4" aria-hidden="true" /> {t("chat.copyLink")}
@@ -523,6 +525,7 @@ export function ChatPrivacySettings() {
       {audienceSelect(t("chat.privacyWhoCanCall"), privacy.chatWhoCanCall, "chatWhoCanCall")}
       {toggle(t("chat.privacyReadReceipts"), privacy.chatReadReceipts, "chatReadReceipts")}
       {toggle(t("chat.privacyOnline"), privacy.chatShowActivity, "chatShowActivity")}
+      <PushSettings />
     </div>
   );
 }

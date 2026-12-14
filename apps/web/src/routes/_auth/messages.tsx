@@ -8,7 +8,10 @@ import { chat, type ChatMessage } from "@/components/chat/chat-api";
 import { CallHistory, ChatPrivacySettings } from "@/components/chat/chat-settings";
 import { ChannelCatalog } from "@/components/chat/channel-catalog";
 import { ConversationList } from "@/components/chat/conversation-list";
+import { StickerPackShareBanner } from "@/components/chat/etap1-panels";
 import { LiveRooms } from "@/components/chat/live-rooms";
+import { EmptyState } from "@/components/empty-state";
+import { MessagesSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -16,7 +19,7 @@ import { getLanguage } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/messages")({
   component: MessagesPage,
-  validateSearch: z.object({ invite: z.string().max(200).optional() }),
+  validateSearch: z.object({ invite: z.string().max(200).optional(), stickerPack: z.string().max(200).optional() }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.messages") }] }),
 });
 
@@ -26,10 +29,9 @@ function FavoritesPanel() {
   const { t, language } = useI18n();
   const query = useQuery(chat.listFavorites.queryOptions());
   const items = (query.data?.items ?? query.data ?? []) as (ChatMessage & { conversationId: string })[];
-  if (query.isPending)
-    return <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>;
+  if (query.isPending) return <MessagesSkeleton />;
   if (query.isError || items.length === 0)
-    return <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t("chat.favoritesEmpty")}</p>;
+    return <EmptyState illustration="messages" title={t("chat.favoritesEmpty")} />;
   return (
     <ul className="divide-y divide-border">
       {items.map((item) => (
@@ -54,7 +56,7 @@ function FavoritesPanel() {
 function MessagesPage() {
   const { t } = useI18n();
   const { session } = Route.useRouteContext();
-  const { invite } = Route.useSearch();
+  const { invite, stickerPack } = Route.useSearch();
   const myId = session.data?.user.id;
   const [view, setView] = useState<View>("conversations");
 
@@ -70,8 +72,13 @@ function MessagesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("chat.title")}</h1>
+        <h1 className="v3-title">{t("chat.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
+        {stickerPack && (
+          <div className="mt-4">
+            <StickerPackShareBanner token={stickerPack} />
+          </div>
+        )}
 
         <div className="mt-5 flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label={t("chat.title")}>
           {tabs.map((tab) => (

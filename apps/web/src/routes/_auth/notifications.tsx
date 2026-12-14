@@ -1,12 +1,14 @@
 import { Button } from "@blabber/ui/components/button";
-import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, UserCheck, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { chat } from "@/components/chat/chat-api";
+import { EmptyState } from "@/components/empty-state";
+import { MessagesSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
@@ -29,6 +31,66 @@ const TYPE_META = {
   FOLLOW_REQUEST: { icon: UserPlus, verb: "notifications.requestedFollow" },
   FOLLOW_ACCEPTED: { icon: UserCheck, verb: "notifications.acceptedFollow" },
 } as const;
+
+/** Follow-back / open-conversation actions, straight from the list. */
+function NotificationActions({ actor, showFollowBack }: {
+  actor: { id: string; name: string };
+  showFollowBack: boolean;
+}) {
+  const { t, tError } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const profile = useQuery({
+    ...trpc.user.profile.queryOptions({ userId: actor.id }),
+    enabled: showFollowBack,
+    staleTime: 60_000,
+  });
+  const follow = useMutation(
+    trpc.user.toggleFollow.mutationOptions({
+      onSuccess: async () => { await queryClient.invalidateQueries(); },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const createDm = useMutation(
+    chat.createDm.mutationOptions({
+      onSuccess: (result: { conversationId: string; requestPending?: boolean }) => {
+        if (result.requestPending) toast.info(t("chat.requestPending"));
+        void navigate({
+          to: "/messages/$conversationId",
+          params: { conversationId: result.conversationId },
+        });
+      },
+      onError: (error: unknown) => toast.error(tError(error)),
+    }),
+  );
+  return (
+    <>
+      {showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing && (
+        <Button
+          type="button"
+          size="sm"
+          className="min-h-11"
+          disabled={follow.isPending}
+          aria-label={t("follow.followName", { name: actor.name })}
+          onClick={() => follow.mutate({ userId: actor.id })}
+        >
+          {t("design.followBack")}
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="min-h-11 text-muted-foreground"
+        disabled={createDm.isPending}
+        aria-label={t("design.messagePerson", { name: actor.name })}
+        onClick={() => createDm.mutate({ userId: actor.id })}
+      >
+        {t("chat.messageAction")}
+      </Button>
+    </>
+  );
+}
 
 function NotificationsPage() {
   const { t, tError, language } = useI18n();
@@ -85,7 +147,7 @@ function NotificationsPage() {
       <section className="py-6 sm:py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="v3-title">
               {t("notifications.title")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -110,11 +172,7 @@ function NotificationsPage() {
         </div>
         <div className="mt-4 overflow-hidden rounded-panel border border-border bg-card">
           {notificationsQuery.isPending ? (
-            <div className="space-y-3 p-4 sm:p-5" role="status" aria-label={t("notifications.loading")}>
-              <Skeleton className="h-11 w-64" />
-              <Skeleton className="h-11 w-52" />
-              <Skeleton className="h-11 w-72" />
-            </div>
+            <MessagesSkeleton />
           ) : notificationsQuery.isError ? (
             <div className="px-4 py-8 text-center sm:px-5">
               <p className="text-sm text-destructive" role="alert">
@@ -130,15 +188,19 @@ function NotificationsPage() {
               </Button>
             </div>
           ) : displayItems.length === 0 ? (
-            <div className="flex flex-col items-center px-4 py-12 text-center sm:px-5">
-              <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
-                <Bell className="size-6" aria-hidden="true" />
-              </span>
-              <h2 className="mt-4 text-base font-semibold text-foreground">{t("notifications.emptyTitle")}</h2>
-              <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                {t("notifications.emptyBody")}
-              </p>
-            </div>
+            <EmptyState
+              illustration="bell"
+              title={t("notifications.emptyTitle")}
+              body={t("notifications.emptyBody")}
+              action={
+                <Link
+                  to="/explore"
+                  className="inline-flex min-h-11 items-center rounded-control bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {t("design.emptyNotificationsAction")}
+                </Link>
+              }
+            />
           ) : (
             <ul className="divide-y divide-border">
               {displayItems.map((item) => {
@@ -191,6 +253,10 @@ function NotificationsPage() {
                           >
                             {item.post ? t("common.openPost") : t("notifications.viewProfile")}
                           </Link>
+                          <NotificationActions
+                            actor={item.actor}
+                            showFollowBack={item.type === "FOLLOW" || item.type === "FOLLOW_ACCEPTED"}
+                          />
                           {unread && (
                             <Button
                               type="button"

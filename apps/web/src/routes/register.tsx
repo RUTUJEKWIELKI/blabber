@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { OAuthButtons } from "@/components/account/oauth-buttons";
 import AuthPageShell from "@/components/auth-page-shell";
 import SignUpForm from "@/components/sign-up-form";
 import { translate } from "@/lib/i18n";
@@ -19,6 +20,7 @@ function RouteComponent() {
   return (
     <AuthPageShell>
       <SignUpForm returnTo={returnTo} />
+      <OAuthButtons />
     </AuthPageShell>
   );
 }

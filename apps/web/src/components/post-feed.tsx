@@ -1,32 +1,14 @@
-import { Skeleton } from "@blabber/ui/components/skeleton";
 import { Button } from "@blabber/ui/components/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
+import { EmptyState } from "./empty-state";
 import { PostCard } from "./post-card";
-
-function FeedSkeleton() {
-  const { t } = useI18n();
-  return (
-    <div className="divide-y divide-border" role="status" aria-label={t("feed.loadingPostsLabel")}>
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="flex gap-3 px-4 py-4 sm:px-5">
-          <Skeleton className="size-11 shrink-0 rounded-avatar" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-3/4" />
-          </div>
-        </div>
-      ))}
-      <span className="sr-only">{t("feed.loadingPosts")}</span>
-    </div>
-  );
-}
+import { FeedSkeleton } from "./skeletons";
+import { useQuiet, useQuietUsageTracker, useQuietUsedMinutes } from "./unique/quiet";
 
 export function PostFeed({
   currentUserId,
@@ -70,6 +52,11 @@ export function PostFeed({
   className?: string;
 }) {
   const { t } = useI18n();
+  const quiet = useQuiet();
+  useQuietUsageTracker();
+  const quietUsedMinutes = useQuietUsedMinutes();
+  const effectiveSort = quiet.active && quiet.prefs.quietChronological ? "latest" : sort;
+  const infiniteScroll = !(quiet.active && quiet.prefs.quietNoInfiniteScroll);
   const feedQuery = useInfiniteQuery(
     trpc.post.list.infiniteQueryOptions(
       {
@@ -81,7 +68,7 @@ export function PostFeed({
         likedById: likedById ?? null,
         bookmarkedOnly,
         repliesByAuthorId: repliesByAuthorId ?? null,
-        sort,
+        sort: effectiveSort,
         pinnedOnly,
         mediaFilter,
         collectionId: collectionId ?? null,
@@ -97,6 +84,7 @@ export function PostFeed({
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feedQuery;
 
   useEffect(() => {
+    if (!infiniteScroll) return;
     const node = sentinelRef.current;
     if (!node || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
@@ -109,7 +97,7 @@ export function PostFeed({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, infiniteScroll]);
 
   const firstPostAt = feedQuery.data?.pages[0]?.items[0]?.createdAt;
   const [bannerDismissedAt, setBannerDismissedAt] = useState<string | null>(null);
@@ -152,16 +140,12 @@ export function PostFeed({
   if (posts.length === 0) {
     return (
       <div className={className}>
-        <div className="flex flex-col items-center px-4 py-12 text-center sm:px-5">
-          <span className="flex size-12 items-center justify-center rounded-avatar bg-muted text-muted-foreground">
-            <MessageSquare className="size-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 text-base font-semibold text-foreground">{emptyTitle ?? t("feed.noPostsYet")}</h2>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-            {emptyDescription ?? t("feed.noPostsBody")}
-          </p>
-          {emptyAction && <div className="mt-4">{emptyAction}</div>}
-        </div>
+        <EmptyState
+          illustration="feed"
+          title={emptyTitle ?? t("feed.noPostsYet")}
+          body={emptyDescription ?? t("feed.noPostsBody")}
+          action={emptyAction}
+        />
       </div>
     );
   }
@@ -174,6 +158,12 @@ export function PostFeed({
           {t("count.newPosts", { count: newQuery.data!.count })}
         </button>
       )}
+      {quiet.prefs.quietDailyLimitMin !== null &&
+        quietUsedMinutes >= quiet.prefs.quietDailyLimitMin && (
+          <p className="border-b border-border bg-accent px-4 py-3 text-center text-sm font-medium" role="status">
+            {t("unique.quietLimitReached")}
+          </p>
+        )}
       <div className="divide-y divide-border">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} currentUserId={currentUserId} />

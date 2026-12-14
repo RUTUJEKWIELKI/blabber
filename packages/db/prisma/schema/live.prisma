@@ -1,0 +1,82 @@
+// LiveKit sessions (Etap 2, 2026-12-15): group calls, live rooms and
+// broadcasts on the SFU, with a waiting room and per-user device prefs.
+//
+// LiveRoom/LiveRoomParticipant (schema.prisma) have no waiting status and
+// no room kind, so the SFU layer keeps its own session rows here instead
+// of widening those tables. `liveRoomId` / `conversationId` / `hostId` /
+// `userId` are plain ids without Prisma relations on purpose: the models
+// they point at live in schema.prisma / auth.prisma, and keeping this
+// file relation-free lets it land without touching those files. The API
+// layer (packages/api/src/routers/live.ts) enforces that the referenced
+// room/conversation/user exists and that the caller may join it; orphan
+// rows are harmless (they only gate token minting for a dead room).
+// String enums follow the existing convention: validated with zod in the
+// API, stored as TEXT so values can grow without enum migrations.
+
+model LiveSession {
+  id             String    @id @default(cuid())
+  // live | broadcast | group_call
+  kind           String
+  // Set for kind=live (LiveRoom id) / kind=group_call (Conversation id).
+  liveRoomId     String?
+  conversationId String?
+  // Broadcasts carry their own title; live rooms reuse LiveRoom.title.
+  title          String?
+  hostId         String
+  // Deterministic LiveKit room name (live-<id> / broadcast-<id> / call-<id>).
+  roomName       String    @unique
+  // live | ended
+  status         String    @default("live")
+  // When true, non-host joiners wait for host approval before a token
+  // is minted (see LiveSessionParticipant.status).
+  waitingRoom    Boolean   @default(false)
+  isPublic       Boolean   @default(true)
+  startedAt      DateTime?
+  endedAt        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  participants   LiveSessionParticipant[]
+
+  @@index([kind, status, createdAt])
+  @@index([liveRoomId])
+  @@index([conversationId])
+  @@index([hostId, status])
+  @@map("live_session")
+}
+
+model LiveSessionParticipant {
+  sessionId   String
+  session     LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId      String
+  // host | speaker | listener | broadcaster | viewer
+  role        String      @default("listener")
+  // waiting | approved | rejected | left
+  status      String      @default("approved")
+  requestedAt DateTime    @default(now())
+  decidedAt   DateTime?
+  decidedById String?
+  joinedAt    DateTime?
+  leftAt      DateTime?
+
+  @@id([sessionId, userId])
+  @@index([userId, status])
+  @@index([sessionId, status])
+  @@map("live_session_participant")
+}
+
+// Per-user capture/playback preferences for the /live UI. Device ids are
+// origin-scoped browser identifiers (not hardware serials); labels are
+// never stored. Audio-processing toggles map onto getUserMedia
+// constraints (noiseSuppression / echoCancellation / autoGainControl).
+model LiveDevicePreference {
+  userId           String   @id
+  microphoneId     String?
+  cameraId         String?
+  speakerId        String?
+  noiseSuppression Boolean  @default(true)
+  echoCancellation Boolean  @default(true)
+  autoGainControl  Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  @@map("live_device_preference")
+}

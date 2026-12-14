@@ -18,10 +18,14 @@ import {
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
+import { estimateMessageHeight, messageStatus, reconcileMessages, windowRange } from "@/lib/chat-sync";
+
 import {
-  chat, conversationImage, conversationName, startCall, useChatEvents,
+  chat, conversationImage, conversationName, etap1, startCall, useChatEvents,
   type ChatMessage, type ConversationDetail,
 } from "./chat-api";
+import type { OptimisticSend } from "./composer";
+import { ChannelComments } from "./etap1-panels";
 import { ConversationSettings, wallpaperClass } from "./chat-settings";
 import { ChatComposer } from "./composer";
 import { ReactionPicker } from "./stickers";
@@ -60,7 +64,7 @@ function MessageText({ text }: { text: string }) {
 function MessageMedia({ message }: { message: ChatMessage }) {
   const { t } = useI18n();
   if (!message.mediaUrl) return null;
-  if (message.mediaType === "image") {
+  if (message.mediaType === "image" || message.mediaType === "gif" || message.mediaType === "sticker") {
     return (
       <a href={message.mediaUrl} target="_blank" rel="noreferrer noopener" className="block">
         <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="max-h-80 w-full rounded-panel object-cover" loading="lazy" />
@@ -110,6 +114,9 @@ export function MessageThread({
   const [galleryKind, setGalleryKind] = useState<"media" | "links" | "files">("media");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [optimistic, setOptimistic] = useState<(ChatMessage & { senderId: string; payload?: Record<string, unknown> })[]>([]);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800 });
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const typingTimers = useRef(new Map<string, number>());
@@ -137,8 +144,59 @@ export function MessageThread({
       ),
     [messagesQuery.data],
   );
-  const groups = useMemo(() => groupMessages(messages), [messages]);
+  const mergedMessages = useMemo(
+    () => reconcileMessages(messages, optimistic),
+    [messages, optimistic],
+  );
+  const groups = useMemo(() => groupMessages(mergedMessages), [mergedMessages]);
+  // History windowing (Etap 1): long threads render only the visible
+  // slice of groups, spacers keep the scroll height honest.
+  const groupHeights = useMemo(
+    () =>
+      groups.map(
+        (group) =>
+          40 + group.messages.reduce((sum, message) => sum + estimateMessageHeight(message), 0),
+      ),
+    [groups],
+  );
+  const virtualized = groups.length > 40;
+  const range = virtualized
+    ? windowRange({ heights: groupHeights, ...scrollState, overscan: 6 })
+    : { start: 0, end: groups.length, topSpacer: 0, bottomSpacer: 0 };
+  const visibleGroups = groups.slice(range.start, range.end);
   const pinned = messages.filter((message) => message.pinnedAt && !message.deleted);
+  const syncQuery = useQuery({
+    ...etap1.syncState.queryOptions({ conversationId }),
+    refetchInterval: 15000,
+  });
+  const syncItems = (syncQuery.data?.items ?? []) as {
+    userId: string;
+    lastDeliveredAt: string | null;
+    lastReadAt: string | null;
+  }[];
+  const otherSync = syncItems.filter((item) => item.userId !== myId);
+  const markDelivered = useMutation(
+    etap1.markDelivered.mutationOptions({ onError: () => undefined }),
+  );
+  const retrySend = useMutation(
+    chat.sendMessage.mutationOptions({
+      onSuccess: async (_result: unknown, variables: { clientMessageId?: string }) => {
+        setOptimistic((rows) =>
+          rows.filter((row) => row.clientMessageId !== variables.clientMessageId),
+        );
+        await queryClient.invalidateQueries();
+      },
+      onError: (_error: unknown, variables: { clientMessageId?: string }) => {
+        setOptimistic((rows) =>
+          rows.map((row) =>
+            row.clientMessageId === variables.clientMessageId
+              ? { ...row, localStatus: "error" as const }
+              : row,
+          ),
+        );
+      },
+    }),
+  );
 
   const invalidate = async () => {
     await queryClient.invalidateQueries();
@@ -171,6 +229,19 @@ export function MessageThread({
   const subscribe = useMutation(chat.subscribe.mutationOptions(mutationOptions(t("chat.subscribedToast"))));
   const unsubscribe = useMutation(chat.unsubscribe.mutationOptions(mutationOptions(t("chat.unsubscribedToast"))));
 
+  // Drop optimistic rows the server has confirmed (same clientMessageId).
+  useEffect(() => {
+    const confirmed = new Set(
+      messages.map((message) => message.clientMessageId).filter(Boolean),
+    );
+    if (!confirmed.size) return;
+    setOptimistic((rows) =>
+      rows.some((row) => row.clientMessageId && confirmed.has(row.clientMessageId))
+        ? rows.filter((row) => !(row.clientMessageId && confirmed.has(row.clientMessageId)))
+        : rows,
+    );
+  }, [messages]);
+
   const lastMessageId = messages[messages.length - 1]?.id;
   useEffect(() => {
     markRead.mutate({ conversationId });
@@ -183,6 +254,12 @@ export function MessageThread({
   }, [lastMessageId, conversationId]);
 
   useChatEvents((event) => {
+    if (event.type === "resync") {
+      // Stream reconnected after a drop: refetch everything (Etap 1).
+      void invalidate();
+      markDelivered.mutate({ conversationId });
+      return;
+    }
     if (event.conversationId !== conversationId) return;
     if (event.type === "typing") {
       const name = event.name ?? conversation?.participants.find((p) => p.id === event.userId)?.name;
@@ -194,7 +271,14 @@ export function MessageThread({
         name,
         window.setTimeout(() => setTypingNames((names) => names.filter((n) => n !== name)), 4000),
       );
-    } else if (["message", "read", "reaction"].includes(event.type)) {
+    } else if (
+      ["message", "message-edited", "message-deleted", "read", "delivered", "reaction", "channel-comment"].includes(
+        event.type,
+      )
+    ) {
+      if (event.type === "message" && event.userId !== myId) {
+        markDelivered.mutate({ conversationId });
+      }
       void invalidate();
     }
   });
@@ -428,7 +512,14 @@ export function MessageThread({
           <ConversationSettings conversation={conversation} myId={myId} />
         </div>
       ) : (
-        <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4", wallpaperClass(conversation.wallpaper))}>
+        <div
+          ref={scrollRef}
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            setScrollState({ scrollTop: element.scrollTop, viewportHeight: element.clientHeight });
+          }}
+          className={cn("min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4", wallpaperClass(conversation.wallpaper))}
+        >
           {messagesQuery.hasNextPage && (
             <div className="mb-3 text-center">
               <Button type="button" variant="outline" className="min-h-11" disabled={messagesQuery.isFetchingNextPage} onClick={() => void messagesQuery.fetchNextPage()}>
@@ -438,10 +529,13 @@ export function MessageThread({
           )}
           {messagesQuery.isPending ? (
             <p className="text-sm text-muted-foreground" role="status">{t("chat.loading")}</p>
-          ) : messages.length === 0 ? (
+          ) : mergedMessages.length === 0 ? (
             <p className="mx-auto max-w-sm py-10 text-center text-sm leading-6 text-muted-foreground">{t("chat.emptyThread")}</p>
           ) : (
-            groups.map((group, groupIndex) => {
+            <>
+              {range.topSpacer > 0 && <div aria-hidden="true" style={{ height: range.topSpacer }} />}
+              {visibleGroups.map((group, visibleIndex) => {
+              const groupIndex = range.start + visibleIndex;
               const first = group.messages[0]!;
               const showDay = groupIndex === 0 || groups[groupIndex - 1]?.dayKey !== group.dayKey;
               return (
@@ -569,6 +663,51 @@ export function MessageThread({
                             </div>
                           )}
 
+                          {mine && !message.deleted && (
+                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground" role="status">
+                              {(() => {
+                                const status = messageStatus({
+                                  createdAt: message.createdAt,
+                                  optimistic: message.localStatus ?? null,
+                                  others: otherSync,
+                                });
+                                return (
+                                  <>
+                                    <span>
+                                      {status === "sending"
+                                        ? t("etap1.statusSending")
+                                        : status === "error"
+                                          ? t("etap1.statusError")
+                                          : status === "read"
+                                            ? t("etap1.statusRead")
+                                            : status === "delivered"
+                                              ? t("etap1.statusDelivered")
+                                              : t("etap1.statusSent")}
+                                    </span>
+                                    {status === "error" && message.payload && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOptimistic((rows) =>
+                                            rows.map((row) =>
+                                              row.id === message.id
+                                                ? { ...row, localStatus: "sending" as const }
+                                                : row,
+                                            ),
+                                          );
+                                          retrySend.mutate(message.payload);
+                                        }}
+                                        className="min-h-8 cursor-pointer rounded-control px-2 font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                      >
+                                        {t("etap1.retry")}
+                                      </button>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </p>
+                          )}
+
                           {mine && message.id === lastMineId && readers.length > 0 && (
                             <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
                               <CheckCheck className="size-3.5 text-primary" aria-hidden="true" />
@@ -586,6 +725,16 @@ export function MessageThread({
                               <button type="button" onClick={() => setReplyTo(message)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.reply")}
                               </button>
+                              {conversation.type === "channel" && !message.localStatus && (
+                                <button
+                                  type="button"
+                                  aria-expanded={commentsFor === message.id}
+                                  onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
+                                  className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                >
+                                  {t("etap1.comments")}
+                                </button>
+                              )}
                               <button type="button" aria-expanded={menuFor === message.id} onClick={() => setMenuFor(menuFor === message.id ? null : message.id)} className="min-h-8 cursor-pointer rounded-control px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
                                 {t("chat.moreOptions")}
                               </button>
@@ -627,6 +776,12 @@ export function MessageThread({
                             </div>
                           )}
 
+                          {commentsFor === message.id && conversation.type === "channel" && (
+                            <ChannelComments
+                              messageId={message.id}
+                              canComment={Boolean(conversation.myRole)}
+                            />
+                          )}
                           {editing?.id === message.id && (
                             <div className="mt-1 w-64 max-w-full">
                               <textarea
@@ -664,7 +819,9 @@ export function MessageThread({
                   })}
                 </div>
               );
-            })
+              })}
+              {range.bottomSpacer > 0 && <div aria-hidden="true" style={{ height: range.bottomSpacer }} />}
+            </>
           )}
           {typingNames.length > 0 && (
             <p className="mt-3 px-1 text-sm text-muted-foreground" role="status">
@@ -693,6 +850,49 @@ export function MessageThread({
         onClearReply={() => setReplyTo(null)}
         disabled={!canPost}
         compact={compact}
+        onOptimistic={(send: OptimisticSend) => {
+          const meParticipant = conversation.participants.find((person) => person.id === myId);
+          setOptimistic((rows) => [
+            ...rows,
+            {
+              id: `local-${send.clientMessageId}`,
+              clientMessageId: send.clientMessageId,
+              sender: {
+                id: myId ?? "",
+                name: meParticipant?.name ?? "",
+                username: meParticipant?.username ?? null,
+                image: meParticipant?.image ?? null,
+              },
+              senderId: myId ?? "",
+              content: send.content,
+              mediaUrl: send.mediaUrl,
+              mediaType: send.mediaType,
+              mediaName: send.mediaName,
+              replyTo: null,
+              reactions: [],
+              poll: null,
+              myVote: null,
+              editedAt: null,
+              pinnedAt: null,
+              scheduledAt: null,
+              expiresAt: null,
+              sticker: send.sticker,
+              createdAt: new Date().toISOString(),
+              mine: true,
+              localStatus: "sending" as const,
+              payload: send.payload,
+            },
+          ]);
+        }}
+        onOptimisticError={(clientMessageId) =>
+          setOptimistic((rows) =>
+            rows.map((row) =>
+              row.clientMessageId === clientMessageId
+                ? { ...row, localStatus: "error" as const }
+                : row,
+            ),
+          )
+        }
       />
 
       {forwardFor && (

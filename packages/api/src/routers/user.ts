@@ -2,7 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
+import { applyProfilePrivacy, normalizeFieldVisibility } from "../lib/account";
 import { notify } from "../lib/notifications";
+import { isMissingTableError } from "../lib/social";
 
 export const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
 
@@ -165,6 +167,20 @@ export const userRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
       }
 
+      // Etap 5: deactivated profiles are hidden (self still sees own),
+      // per-field visibility is applied to the DTO below.
+      let fieldVisibility = normalizeFieldVisibility(null);
+      try {
+        const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: user.id } });
+        if (state?.deactivatedAt && user.id !== viewerId) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
+        }
+        fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        if (!isMissingTableError(error)) throw error;
+      }
+
       const follow =
         user.id === viewerId
           ? null
@@ -181,7 +197,11 @@ export const userRouter = router({
         where: { followingId: user.id, followerId: { in: myFollowing.map((f: any) => f.followingId) } },
         include: { follower: { select: { id: true, name: true, username: true, image: true } } }, take: 5,
       });
-      return serializeProfile({ ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) }, viewerId, Boolean(follow));
+      const dto = serializeProfile({ ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) }, viewerId, Boolean(follow));
+      return applyProfilePrivacy(dto, fieldVisibility, {
+        isSelf: user.id === viewerId,
+        viewerFollowsOwner: Boolean(follow),
+      });
     }),
 
   search: protectedProcedure

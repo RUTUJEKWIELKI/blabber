@@ -1,0 +1,80 @@
+import {
+  FlagCache,
+  MAINTENANCE_FLAG_KEY,
+  shouldBlockForMaintenance,
+  writeErrorLog,
+} from "@blabber/api/lib/admin";
+
+/**
+ * Maintenance mode + error capture (Etap 6, docs/admin.md).
+ *
+ * When the "maintenance" feature flag is on, every request gets 503
+ * except /health, /api/auth/* and the admin tRPC namespace (see
+ * maintenanceAllowsPath in @blabber/api/lib/admin for why auth stays up).
+ * The flag is cached for 10s per instance and reads fail OPEN: before
+ * the admin migration runs there is no feature_flag table, and the API
+ * must keep serving.
+ *
+ * Also installs the Fastify error handler that records 5xx errors into
+ * ErrorLog for the admin panel, preserving Fastify's default response
+ * shape ({ statusCode, error, message }).
+ */
+
+type MaintenanceDb = {
+  featureFlag: {
+    findUnique: (args: unknown) => Promise<{ enabled: boolean; value: unknown } | null>;
+  };
+  errorLog: { create: (args: unknown) => Promise<unknown> };
+};
+
+const maintenanceCache = new FlagCache(10_000);
+
+export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
+  fastify.addHook("onRequest", async (request: any, reply: any) => {
+    const pathname = String(request.url ?? "/").split("?")[0] ?? "/";
+    const flag = await maintenanceCache.get(MAINTENANCE_FLAG_KEY, async (key) => {
+      const row = await db.featureFlag.findUnique({ where: { key } });
+      return row ? { enabled: row.enabled, value: row.value ?? null } : null;
+    });
+    if (!shouldBlockForMaintenance(pathname, flag.enabled)) return;
+    const value = flag.value as { message?: unknown } | null;
+    const message = typeof value?.message === "string" ? value.message : null;
+    reply
+      .status(503)
+      .header("retry-after", "300")
+      .send({ error: "maintenance", message });
+  });
+
+  fastify.setErrorHandler((error: any, request: any, reply: any) => {
+    const statusCode =
+      typeof error?.statusCode === "number" && error.statusCode >= 400 ? error.statusCode : 500;
+    if (statusCode >= 500) {
+      void writeErrorLog(db, {
+        source: "http",
+        message: String(error?.message ?? error),
+        stack: typeof error?.stack === "string" ? error.stack : null,
+        path: String(request.url ?? "").split("?")[0] || null,
+      });
+    }
+    // 5xx details stay in ErrorLog; the client only gets the error name.
+    reply.status(statusCode).send({
+      statusCode,
+      error: error?.name ?? "Error",
+      message: statusCode >= 500 ? (error?.name ?? "Error") : String(error?.message ?? error),
+    });
+  });
+}
+
+/** tRPC onError hook body: record unexpected procedure errors. */
+export function logTrpcError(db: MaintenanceDb, path: string | undefined, error: unknown): void {
+  const err = error as { code?: string; message?: string; stack?: string; cause?: unknown };
+  // Client errors (auth, validation, not found) are not server faults.
+  if (err?.code && err.code !== "INTERNAL_SERVER_ERROR") return;
+  const cause = err?.cause as { message?: string; stack?: string } | undefined;
+  void writeErrorLog(db, {
+    source: "trpc",
+    message: String(cause?.message ?? err?.message ?? error),
+    stack: cause?.stack ?? err?.stack ?? null,
+    path: path ?? null,
+  });
+}

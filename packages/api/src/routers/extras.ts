@@ -21,6 +21,7 @@ import {
   type CustomFeedDef,
 } from "../lib/extras";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
+import { filterPostsByVisibility } from "../lib/social";
 import { parseHashtags } from "../lib/text";
 
 // Extras: stories, notes, events, interests + Common Ground, discover,
@@ -156,17 +157,34 @@ async function postPage(
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
   const hasMore = rows.length > limit;
-  const page = (hasMore ? rows.slice(0, limit) : rows).filter(
+  const candidates = (hasMore ? rows.slice(0, limit) : rows).filter(
     (post: any) =>
       (post.authorId === me || !containsMutedWord(post.content, exclusions.mutedWords)) &&
       (!keep || keep(post)),
   );
+  // Etap 3/5: friends/close-friends/list/only-me posts must not leak
+  // through custom/discover/local feeds (same gate as post.list).
+  const page = await filterPostsByVisibility(db, candidates, me);
+  await stripInvisibleQuotes(db, page, me);
   return {
     items: page.map((post: any) => serializePost(post, me)),
     // Cursor follows the raw page, so JS-side filtering (exact hashtags,
     // muted words) can shorten a page but never loops or skips posts.
     nextCursor: hasMore ? (rows[limit - 1]?.id ?? null) : null,
   };
+}
+
+/** Null out quoted posts the viewer may not see (friends-only etc.). */
+async function stripInvisibleQuotes(db: any, posts: any[], me: string): Promise<void> {
+  const quoted = posts
+    .map((post) => post.quotedPost)
+    .filter(Boolean)
+    .map((post: any) => ({ id: post.id, authorId: post.author.id }));
+  if (!quoted.length) return;
+  const visible = new Set((await filterPostsByVisibility(db, quoted, me)).map((post) => post.id));
+  for (const post of posts) {
+    if (post.quotedPost && !visible.has(post.quotedPost.id)) post.quotedPost = null;
+  }
 }
 
 async function usersById(db: any, ids: string[]) {
@@ -1021,7 +1039,9 @@ export const extrasRouter = router({
       const posts = postIds.length
         ? await db.post.findMany({ where: { id: { in: postIds } }, include: postInclude(me) })
         : [];
-      const postById = new Map(posts.map((post: any) => [post.id, serializePost(post, me)]));
+      const visiblePosts = await filterPostsByVisibility(db, posts, me);
+      await stripInvisibleQuotes(db, visiblePosts, me);
+      const postById = new Map(visiblePosts.map((post: any) => [post.id, serializePost(post, me)]));
       return {
         board: {
           id: board.id,
@@ -1435,6 +1455,8 @@ export const extrasRouter = router({
               post.authorId === me ||
               exclusions.followingIds.includes(post.authorId)),
         );
+      const visibleByAudience = await filterPostsByVisibility(db, visible, me);
+      await stripInvisibleQuotes(db, visibleByAudience, me);
       return {
         id: collection.id,
         name: collection.name,
@@ -1444,7 +1466,7 @@ export const extrasRouter = router({
           username: null,
           image: null,
         },
-        posts: visible.map((post: any) => serializePost(post, me)),
+        posts: visibleByAudience.map((post: any) => serializePost(post, me)),
       };
     }),
 

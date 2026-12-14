@@ -23,6 +23,11 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
   const { isPending } = authClient.useSession();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // Etap 5: set when better-auth answers twoFactorRedirect after password.
+  const [twoFactorPending, setTwoFactorPending] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [useBackupCode, setUseBackupCode] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
   const form = useForm({
     defaultValues: {
@@ -38,7 +43,11 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
             password: value.password,
           },
           {
-            onSuccess: () => {
+            onSuccess: (context: any) => {
+              if (context?.data?.twoFactorRedirect) {
+                setTwoFactorPending(true);
+                return;
+              }
               navigate({ to: getAuthDestination(returnTo) });
               toast.success(t("auth.signedIn"));
             },
@@ -61,6 +70,75 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
 
   if (isPending) {
     return <Loader />;
+  }
+
+  async function verifyTwoFactor(event: React.FormEvent) {
+    event.preventDefault();
+    setVerifying(true);
+    setErrorMessage(null);
+    try {
+      const client = authClient as any;
+      const result = useBackupCode
+        ? await client.twoFactor.verifyBackupCode({ code: twoFactorCode.trim() })
+        : await client.twoFactor.verifyTotp({ code: twoFactorCode.trim() });
+      if (result?.error) throw new Error(result.error.message);
+      navigate({ to: getAuthDestination(returnTo) });
+      toast.success(t("auth.signedIn"));
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "auth.signInFailed");
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  if (twoFactorPending) {
+    return (
+      <div className="w-full">
+        <div className="mb-7">
+          <h1 className="text-[2rem] font-semibold leading-tight tracking-tight">
+            {t("account.twoFactorVerifyTitle")}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {t("account.twoFactorVerifyBody")}
+          </p>
+        </div>
+        <form onSubmit={(event) => void verifyTwoFactor(event)} className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="two-factor-code">
+              {useBackupCode ? t("account.backupCodesTitle") : t("account.twoFactorCode")}
+            </Label>
+            <Input
+              id="two-factor-code"
+              autoComplete="one-time-code"
+              inputMode={useBackupCode ? "text" : "numeric"}
+              className="min-h-11 text-base"
+              value={twoFactorCode}
+              onChange={(event) => setTwoFactorCode(event.target.value)}
+            />
+          </div>
+          <Button type="submit" size="lg" className="min-h-12 w-full text-base font-semibold" disabled={verifying || !twoFactorCode.trim()}>
+            {t("account.verify")}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 w-full"
+            onClick={() => {
+              setUseBackupCode((value) => !value);
+              setTwoFactorCode("");
+            }}
+          >
+            {useBackupCode ? t("account.useTotpCode") : t("account.useBackupCode")}
+          </Button>
+        </form>
+        {errorMessage && (
+          <div className="mt-5 flex gap-3 rounded-control border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <p>{tMessage(errorMessage)}</p>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (

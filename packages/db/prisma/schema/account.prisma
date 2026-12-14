@@ -1,0 +1,73 @@
+// Account & security (Etap 5, docs/account.md).
+// Side tables keyed by plain userId (no FK to "user", same convention as
+// admin/social side tables) except the better-auth two-factor table, whose
+// shape is dictated by the twoFactor plugin schema in better-auth 1.7.30:
+// user.twoFactorEnabled (column added in auth.prisma) + this table.
+// Secrets here are stored by better-auth itself (encrypted with
+// BETTER_AUTH_SECRET); backup codes are stored hashed by the plugin.
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([secret])
+  @@index([userId])
+  @@map("two_factor")
+}
+
+// Per-user account state that is not part of the better-auth user row:
+// temporary deactivation and per-field profile visibility.
+// fieldVisibility: { email|birthday|location|website|followers:
+//   "everyone" | "followers" | "onlyMe" } — missing key = default
+// (see packages/api/src/lib/account.ts DEFAULT_FIELD_VISIBILITY).
+model AccountState {
+  userId          String    @id
+  deactivatedAt   DateTime?
+  fieldVisibility Json?
+  updatedAt       DateTime  @updatedAt
+
+  @@map("account_state")
+}
+
+// Account deletion with a 30-day grace period. One row per request;
+// cancelledAt set = user changed their mind during grace. The worker
+// (job type "account-delete") hard-deletes the user row once
+// deleteAfter passes and the request was not cancelled.
+model AccountDeletion {
+  id          String    @id @default(cuid())
+  userId      String
+  requestedAt DateTime  @default(now())
+  deleteAfter DateTime
+  cancelledAt DateTime?
+  completedAt DateTime?
+
+  @@index([userId, cancelledAt])
+  @@index([deleteAfter, cancelledAt, completedAt])
+  @@map("account_deletion")
+}
+
+// One row per new session (better-auth databaseHooks.session.create).
+// isNewDevice = this userAgent+IP pair was never seen for the user before
+// (and it is not their very first login). Unseen new-device events are
+// surfaced in the account settings as an in-app security notice; an email
+// is also sent when SMTP is configured.
+model LoginEvent {
+  id          String    @id @default(cuid())
+  userId      String
+  ipAddress   String?
+  userAgent   String?
+  isNewDevice Boolean   @default(false)
+  seenAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, isNewDevice, seenAt])
+  @@map("login_event")
+}

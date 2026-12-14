@@ -15,10 +15,13 @@
     "@blabber/db": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
+    "ioredis": "^6.2.0",
+    "web-push": "^4.0.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@blabber/config": "workspace:*",
+    "@types/web-push": "^3.6.4",
     "typescript": "catalog:"
   }
 }

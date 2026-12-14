@@ -6,21 +6,24 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { EventCard, type EventItem } from "@/components/extras/event-card";
-import { InterestPicker } from "@/components/extras/interest-picker";
+import { GoalsSection } from "@/components/unique/goals-section";
+import { InterestPicker2 } from "@/components/unique/interest-picker2";
 import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
+  MessageButton,
   PageHeader,
   PersonRow,
   SharedLine,
   panelCls,
+  useInterestName,
   useInvalidate,
   type PersonUser,
 } from "@/components/extras/shared";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
-import { translate, useI18n } from "@/lib/i18n";
+import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
@@ -99,12 +102,63 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="mt-8 font-display text-lg font-semibold">{children}</h2>;
 }
 
+type Ground2Person = {
+  user: PersonUser;
+  shared: string[];
+  sharedCustom: string[];
+  score: number;
+  starters: Array<{ key: string; slug?: string; label?: string }>;
+};
+
+function CommonGround2Row({ person }: { person: Ground2Person }) {
+  const { t } = useI18n();
+  const interestName = useInterestName();
+  return (
+    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
+      <UserAvatar name={person.user.name} image={person.user.image} />
+      <span className="min-w-0 flex-1">
+        <Link
+          to="/users/$userId"
+          params={{ userId: person.user.id }}
+          className="block truncate text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {person.user.name}
+        </Link>
+        {person.user.username && (
+          <span className="block truncate text-sm text-muted-foreground">@{person.user.username}</span>
+        )}
+        <SharedLine shared={person.shared} />
+        {person.sharedCustom.length > 0 && (
+          <span className="block text-xs font-medium text-primary">
+            {t("unique.cg2SharedCustom", { list: person.sharedCustom.join(", ") })}
+          </span>
+        )}
+        {person.starters.length > 0 && (
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {t("unique.cg2Starters")}:{" "}
+            {person.starters
+              .map((starter) =>
+                t(starter.key as MessageKey, {
+                  interest: starter.slug ? interestName(starter.slug) : (starter.label ?? ""),
+                }),
+              )
+              .join(" ")}
+          </span>
+        )}
+      </span>
+      <span className="text-sm font-semibold text-primary">{person.score}%</span>
+      <MessageButton userId={person.user.id} />
+    </li>
+  );
+}
+
 function CommonGroundPage() {
   const { t } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const ground = useQuery(trpc.extras.commonGround.queryOptions());
   const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 12 }));
+  const ground2 = useQuery(trpc.unique.commonGround2.queryOptions());
   const data = ground.data as
     | {
         people: Array<{ user: PersonUser; shared: string[]; score: number }>;
@@ -124,7 +178,7 @@ function CommonGroundPage() {
           <h2 className="font-display text-lg font-semibold">{t("extras.interestsTitle")}</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
           <div className="mt-4">
-            <InterestPicker />
+            <InterestPicker2 />
           </div>
         </div>
 
@@ -212,6 +266,30 @@ function CommonGroundPage() {
             </>
           )
         )}
+
+        <SectionTitle>{t("unique.cg2People")}</SectionTitle>
+        {ground2.data?.hiddenFromMatches && (
+          <p className="mt-1 text-sm text-muted-foreground">{t("unique.cg2HiddenNote")}</p>
+        )}
+        {ground2.isPending ? (
+          <LoadingLine />
+        ) : ground2.isError ? (
+          <div className="mt-3">
+            <ErrorLine />
+          </div>
+        ) : !ground2.data?.people.length ? (
+          <div className="mt-3">
+            <EmptyBox>{t("extras.cgNoPeople")}</EmptyBox>
+          </div>
+        ) : (
+          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-panel border border-border bg-card">
+            {ground2.data.people.map((person) => (
+              <CommonGround2Row key={person.user.id} person={person} />
+            ))}
+          </ul>
+        )}
+
+        <GoalsSection />
 
         <SectionTitle>{t("extras.discoverTitle")}</SectionTitle>
         <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>

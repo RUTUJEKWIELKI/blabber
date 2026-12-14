@@ -17,7 +17,9 @@ import {
   isMuted,
   tallyPollVotes,
 } from "../lib/chat";
+import { enqueueJob } from "../lib/jobs";
 import { publish, type RealtimeEvent } from "../lib/realtime";
+import { createPresignedDownloadUrls, extractUploadKey, isSafeUploadKey } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
 // strings (same convention as upload.ts). Do not reword casually.
@@ -200,7 +202,11 @@ function serializeMessage(message: any, viewerId: string) {
     conversationId: message.conversationId,
     sender: message.sender,
     content: message.deletedAt ? null : message.content,
-    mediaUrl: message.deletedAt ? null : message.mediaUrl,
+    // Private attachments resolve to a presigned GET (1h) in attachMetas;
+    // legacy rows keep their stored public mediaUrl.
+    mediaUrl: message.deletedAt ? null : (message._resolvedMediaUrl ?? message.mediaUrl),
+    mediaKey: message._mediaKey ?? null,
+    clientMessageId: message._clientMessageId ?? null,
     mediaType: message.mediaType,
     mediaName: message.mediaName,
     sticker: message.deletedAt ? null : message.sticker,
@@ -227,12 +233,44 @@ function serializeMessage(message: any, viewerId: string) {
   };
 }
 
+/**
+ * Attach MessageMeta (clientMessageId + private mediaKey) to rows and
+ * resolve private attachments to presigned GET URLs in one batch.
+ * Best-effort: if the etap1 migration is not applied yet, rows keep the
+ * legacy public mediaUrl and no clientMessageId.
+ */
+async function attachMetas(ctx: Ctx, rows: any[]): Promise<any[]> {
+  if (!rows.length) return rows;
+  try {
+    const metas = await ctx.db.messageMeta.findMany({
+      where: { messageId: { in: rows.map((row) => row.id) } },
+    });
+    const byMessage = new Map<string, any>(metas.map((meta: any) => [meta.messageId, meta]));
+    const keys = metas.map((meta: any) => meta.mediaKey).filter(isSafeUploadKey);
+    const urls = keys.length ? await createPresignedDownloadUrls(keys) : new Map();
+    for (const row of rows) {
+      const meta = byMessage.get(row.id);
+      if (!meta) continue;
+      row._clientMessageId = meta.clientMessageId ?? null;
+      row._mediaKey = meta.mediaKey ?? null;
+      if (meta.mediaKey && urls.has(meta.mediaKey)) {
+        row._resolvedMediaUrl = urls.get(meta.mediaKey);
+      }
+    }
+  } catch {
+    // message_meta missing (migration pending): legacy behavior.
+  }
+  return rows;
+}
+
 async function fetchMessageDto(ctx: Ctx, messageId: string) {
   const message = await ctx.db.message.findUnique({
     where: { id: messageId },
     include: messageInclude,
   });
-  return message ? serializeMessage(message, me(ctx)) : null;
+  if (!message) return null;
+  await attachMetas(ctx, [message]);
+  return serializeMessage(message, me(ctx));
 }
 
 /** Message + conversation + my participant, with membership enforced. */
@@ -638,6 +676,7 @@ export const chatRouter = router({
         });
         for (const row of page) row.viewCount = (row.viewCount ?? 0) + 1;
       }
+      await attachMetas(ctx, page);
       const items = page
         .filter((row: any) => isMessageVisible(row, me(ctx), now))
         .map((row: any) => serializeMessage(row, me(ctx)))
@@ -666,6 +705,12 @@ export const chatRouter = router({
           .nullish(),
         scheduledAt: z.coerce.date().nullish(),
         disappearingSeconds: z.number().int().min(1).max(60 * 60 * 24 * 30).nullish(),
+        // Idempotency key from the client (Etap 1): resending the same
+        // clientMessageId returns the original message, never a duplicate.
+        clientMessageId: z.string().trim().min(1).max(100).nullish(),
+        // Private attachment object key from a purpose=chat presign. When
+        // set, no public URL is stored; reads return a presigned GET.
+        mediaKey: z.string().trim().max(500).nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -673,7 +718,10 @@ export const chatRouter = router({
       const participant = await requireParticipant(ctx, input.conversationId, {
         allowRequest: conversation.type === "dm",
       });
-      if (!input.content && !input.mediaUrl && !input.sticker && !input.poll) {
+      if (input.mediaKey && !isSafeUploadKey(input.mediaKey)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid attachment" });
+      }
+      if (!input.content && !input.mediaUrl && !input.mediaKey && !input.sticker && !input.poll) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
       }
       if (containsEveryone(input.content) && !canUseEveryone(participant.role)) {
@@ -710,6 +758,23 @@ export const chatRouter = router({
             : "You cannot write in this conversation",
         );
       }
+      if (input.clientMessageId) {
+        const existingMeta = await ctx.db.messageMeta
+          .findUnique({
+            where: {
+              conversationId_senderId_clientMessageId: {
+                conversationId: input.conversationId,
+                senderId: me(ctx),
+                clientMessageId: input.clientMessageId,
+              },
+            },
+          })
+          .catch(() => null);
+        if (existingMeta) {
+          const existing = await fetchMessageDto(ctx, existingMeta.messageId);
+          if (existing) return existing;
+        }
+      }
       if (input.replyToId) {
         const replyTo = await ctx.db.message.findUnique({
           where: { id: input.replyToId },
@@ -725,7 +790,8 @@ export const chatRouter = router({
           conversationId: input.conversationId,
           senderId: me(ctx),
           content: input.content ?? null,
-          mediaUrl: input.mediaUrl ?? null,
+          // Private attachments store only the object key (in MessageMeta).
+          mediaUrl: input.mediaKey ? null : (input.mediaUrl ?? null),
           mediaType: input.mediaType ?? null,
           mediaName: input.mediaName ?? null,
           replyToId: input.replyToId ?? null,
@@ -740,10 +806,44 @@ export const chatRouter = router({
         },
         include: messageInclude,
       });
+      try {
+        await ctx.db.messageMeta.create({
+          data: {
+            messageId: message.id,
+            conversationId: input.conversationId,
+            senderId: me(ctx),
+            clientMessageId: input.clientMessageId ?? null,
+            mediaKey: input.mediaKey ?? null,
+            publishedAt:
+              !input.scheduledAt || input.scheduledAt <= now ? now : null,
+          },
+        });
+      } catch (error) {
+        // Concurrent resend with the same clientMessageId won the race:
+        // drop our duplicate row and return the original.
+        if (input.clientMessageId) {
+          await ctx.db.message.delete({ where: { id: message.id } }).catch(() => undefined);
+          const winner = await ctx.db.messageMeta.findUnique({
+            where: {
+              conversationId_senderId_clientMessageId: {
+                conversationId: input.conversationId,
+                senderId: me(ctx),
+                clientMessageId: input.clientMessageId,
+              },
+            },
+          });
+          if (winner) {
+            const dto = await fetchMessageDto(ctx, winner.messageId);
+            if (dto) return dto;
+          }
+        }
+        throw error;
+      }
       await ctx.db.conversation.update({
         where: { id: input.conversationId },
         data: { lastMessageAt: message.createdAt },
       });
+      await attachMetas(ctx, [message]);
       const dto = serializeMessage(message, me(ctx));
       // Scheduled messages go out when due; until then only the author
       // sees them, so nothing is published now.
@@ -760,6 +860,23 @@ export const chatRouter = router({
           recipients.map((row: any) => row.userId),
           { type: "message", conversationId: input.conversationId, userId: me(ctx), message: dto },
         );
+        if (recipients.length) {
+          const sender = await ctx.db.user.findUnique({
+            where: { id: me(ctx) },
+            select: { name: true },
+          });
+          await enqueueJob(ctx.db, {
+            type: "push-send",
+            dedupeKey: `push-message:${message.id}`,
+            payload: {
+              userIds: recipients.map((row: any) => row.userId),
+              title: sender?.name ?? "incommon",
+              body: (input.content ?? "").slice(0, 120) || "…",
+              url: `/messages/${input.conversationId}`,
+              tag: `conversation:${input.conversationId}`,
+            },
+          }).catch(() => undefined);
+        }
       }
       return dto;
     }),
@@ -789,10 +906,33 @@ export const chatRouter = router({
       if (message.senderId !== me(ctx) && !isModeratorRole(participant.role)) {
         throw forbidden("You can only delete your own messages");
       }
+      const meta = await ctx.db.messageMeta
+        .findUnique({ where: { messageId: input.messageId } })
+        .catch(() => null);
+      const orphanKey = isSafeUploadKey(meta?.mediaKey)
+        ? meta.mediaKey
+        : extractUploadKey(message.mediaUrl);
       await ctx.db.message.update({
         where: { id: input.messageId },
         data: { deletedAt: new Date(), content: null, mediaUrl: null, sticker: null },
       });
+      if (meta?.mediaKey) {
+        await ctx.db.messageMeta
+          .update({ where: { messageId: input.messageId }, data: { mediaKey: null } })
+          .catch(() => undefined);
+      }
+      await ctx.db.channelComment
+        .deleteMany({ where: { messageId: input.messageId } })
+        .catch(() => undefined);
+      if (orphanKey) {
+        // Worker deletes the object only if nothing else references it
+        // (forwards share the key).
+        await enqueueJob(ctx.db, {
+          type: "s3-delete",
+          payload: { key: orphanKey },
+          dedupeKey: `s3-delete:${orphanKey}`,
+        }).catch(() => undefined);
+      }
       await publishToConversation(ctx, message.conversationId, {
         type: "message-deleted",
         payload: { messageId: input.messageId },
@@ -866,10 +1006,32 @@ export const chatRouter = router({
         },
         include: messageInclude,
       });
+      const sourceMeta = await ctx.db.messageMeta
+        .findUnique({ where: { messageId: message.id } })
+        .catch(() => null);
+      await ctx.db.messageMeta
+        .create({
+          data: {
+            messageId: created.id,
+            conversationId: input.conversationId,
+            senderId: me(ctx),
+            mediaKey: sourceMeta?.mediaKey ?? null,
+            publishedAt: new Date(),
+          },
+        })
+        .catch(() => undefined);
+      if (sourceMeta?.mediaKey) {
+        // Forwarded private attachment: no public URL on the copy either.
+        await ctx.db.message
+          .update({ where: { id: created.id }, data: { mediaUrl: null } })
+          .catch(() => undefined);
+        created.mediaUrl = null;
+      }
       await ctx.db.conversation.update({
         where: { id: input.conversationId },
         data: { lastMessageAt: created.createdAt },
       });
+      await attachMetas(ctx, [created]);
       const dto = serializeMessage(created, me(ctx));
       await publishToConversation(ctx, input.conversationId, { type: "message", message: dto });
       return dto;
@@ -900,6 +1062,18 @@ export const chatRouter = router({
       where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
       data: { lastReadAt: readAt },
     });
+    await ctx.db.participantSync
+      .upsert({
+        where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
+        create: {
+          conversationId: input.conversationId,
+          userId: me(ctx),
+          lastDeliveredAt: readAt,
+          lastReadAt: readAt,
+        },
+        update: { lastDeliveredAt: readAt, lastReadAt: readAt },
+      })
+      .catch(() => undefined);
     const user = await ctx.db.user.findUnique({
       where: { id: me(ctx) },
       select: { chatReadReceipts: true },
@@ -950,6 +1124,7 @@ export const chatRouter = router({
         orderBy: { createdAt: "desc" },
         take: 50,
       });
+      await attachMetas(ctx, rows);
       return { items: rows.map((row: any) => serializeMessage(row, me(ctx))) };
     }),
 
@@ -975,6 +1150,7 @@ export const chatRouter = router({
         orderBy: { createdAt: "desc" },
         take: 100,
       });
+      await attachMetas(ctx, rows);
       return { items: rows.map((row: any) => serializeMessage(row, me(ctx))) };
     }),
 

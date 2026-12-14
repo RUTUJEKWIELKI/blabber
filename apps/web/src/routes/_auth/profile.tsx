@@ -78,7 +78,7 @@ function ProfilePage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="py-6 sm:py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t("profilePage.title")}</h1>
+        <h1 className="v3-title">{t("profilePage.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("profilePage.subtitle")}
         </p>

@@ -25,7 +25,7 @@ export const uploadRouter = router({
       z.object({
         contentType: z.string().min(1).max(100),
         size: z.number().int().positive(),
-        purpose: z.enum(["post", "avatar", "banner", "chat", "story"]),
+        purpose: z.enum(["post", "avatar", "banner", "chat", "story", "sticker"]),
       }),
     )
     .mutation(async ({ ctx, input }) => {

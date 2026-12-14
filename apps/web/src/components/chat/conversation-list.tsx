@@ -1,5 +1,4 @@
 import { Button } from "@blabber/ui/components/button";
-import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -17,6 +16,9 @@ import {
 } from "@/lib/chat-ui";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { EmptyState } from "@/components/empty-state";
+import { MessagesSkeleton } from "@/components/skeletons";
+import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 
 import {
@@ -411,10 +413,7 @@ export function ConversationList({
       <div className="min-h-0 overflow-y-auto rounded-panel border border-border bg-card">
         {folder === "requests" ? (
           requestsQuery.isPending ? (
-            <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
-              <Skeleton className="h-11 w-56" />
-              <Skeleton className="h-11 w-44" />
-            </div>
+            <MessagesSkeleton />
           ) : requests.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t("chat.requestsEmpty")}</p>
           ) : (
@@ -440,11 +439,7 @@ export function ConversationList({
             </ul>
           )
         ) : listQuery.isPending ? (
-          <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
-            <Skeleton className="h-11 w-64" />
-            <Skeleton className="h-11 w-52" />
-            <Skeleton className="h-11 w-72" />
-          </div>
+          <MessagesSkeleton />
         ) : listQuery.isError ? (
           <div className="px-4 py-8 text-center">
             <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
@@ -453,10 +448,11 @@ export function ConversationList({
             </Button>
           </div>
         ) : items.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <h3 className="font-display text-base font-semibold">{query ? t("chat.noResults") : t("chat.emptyTitle")}</h3>
-            {!query && <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.emptyBody")}</p>}
-          </div>
+          <EmptyState
+            illustration="messages"
+            title={query ? t("chat.noResults") : t("chat.emptyTitle")}
+            body={query ? undefined : t("chat.emptyBody")}
+          />
         ) : (
           <ul className="divide-y divide-border">
             {items.map((item) => {
@@ -529,7 +525,21 @@ export function ConversationList({
                         type="button"
                         aria-label={item.archived ? t("chat.unarchive") : t("chat.archive")}
                         title={item.archived ? t("chat.unarchive") : t("chat.archive")}
-                        onClick={() => mySettings.mutate({ conversationId: item.id, archived: !item.archived })}
+                        onClick={() => {
+                          const nextArchived = !item.archived;
+                          mySettings.mutate(
+                            { conversationId: item.id, archived: nextArchived },
+                            {
+                              onSuccess: () =>
+                                undoToast({
+                                  message: t(nextArchived ? "design.conversationArchived" : "design.conversationUnarchived"),
+                                  undoLabel: t("design.undo"),
+                                  onUndo: () =>
+                                    mySettings.mutate({ conversationId: item.id, archived: item.archived }),
+                                }),
+                            },
+                          );
+                        }}
                         className="flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         {item.archived ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}

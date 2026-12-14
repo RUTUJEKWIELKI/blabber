@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 /**
@@ -38,7 +38,7 @@ export const ALLOWED_IMAGE_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** What an upload is for; drives the type allowlist and the size cap. */
-export type UploadPurpose = "post" | "avatar" | "banner" | "chat" | "story";
+export type UploadPurpose = "post" | "avatar" | "banner" | "chat" | "story" | "sticker";
 
 /**
  * Chat attachments additionally allow video, audio (voice notes) and a
@@ -62,6 +62,7 @@ export const ALLOWED_CHAT_TYPES: Readonly<Record<string, string>> = {
 export const PURPOSE_MAX_BYTES: Readonly<Partial<Record<UploadPurpose, number>>> = {
   chat: 25 * 1024 * 1024,
   story: 8 * 1024 * 1024,
+  sticker: 2 * 1024 * 1024,
 };
 
 /** Effective size cap for a purpose given the configured image cap. */
@@ -69,11 +70,20 @@ export function maxBytesForPurpose(purpose: UploadPurpose, configuredMaxBytes: n
   return PURPOSE_MAX_BYTES[purpose] ?? configuredMaxBytes;
 }
 
-/** Content-type allowlist for a purpose (chat is the only extended one). */
+/** Stories additionally allow short video (Etap 3, Stories 2.0). */
+export const ALLOWED_STORY_TYPES: Readonly<Record<string, string>> = {
+  ...ALLOWED_IMAGE_TYPES,
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
+/** Content-type allowlist for a purpose (chat/story are the extended ones). */
 export function allowedTypesForPurpose(
   purpose: UploadPurpose | undefined,
 ): Readonly<Record<string, string>> {
-  return purpose === "chat" ? ALLOWED_CHAT_TYPES : ALLOWED_IMAGE_TYPES;
+  if (purpose === "chat") return ALLOWED_CHAT_TYPES;
+  if (purpose === "story") return ALLOWED_STORY_TYPES;
+  return ALLOWED_IMAGE_TYPES;
 }
 
 export type S3Config = {
@@ -286,6 +296,94 @@ export async function createPresignedDownloadUrl(options: {
     command,
     options.expiresIn ?? DOWNLOAD_URL_EXPIRES_IN,
   );
+}
+
+/**
+ * Only keys this app minted (`uploads/<user>/<uuid>.<ext>`) may ever be
+ * deleted or presigned by the cleanup/private-attachment paths. Anything
+ * else (external URLs, other prefixes, traversal) is refused.
+ */
+export function isSafeUploadKey(key: string | null | undefined): key is string {
+  return (
+    typeof key === "string" &&
+    /^uploads\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.[a-z0-9]+$/.test(key)
+  );
+}
+
+/**
+ * Extract the object key from a stored public URL, when it points at our
+ * bucket layout (`.../uploads/<user>/<file>`). Returns null for external
+ * URLs so cleanup never touches objects we do not own.
+ */
+export function extractUploadKey(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const marker = "/uploads/";
+  const index = pathname.indexOf(marker);
+  if (index === -1) return null;
+  const key = decodeURIComponent(pathname.slice(index + 1));
+  return isSafeUploadKey(key) ? key : null;
+}
+
+/** Injectable deleter so tests can capture the command instead of calling S3. */
+export type ObjectDeleter = (client: S3Client, command: DeleteObjectCommand) => Promise<unknown>;
+
+/**
+ * Delete one object. Refuses unsafe keys (returns false, no S3 call) and
+ * reports "not configured" the same way, so cleanup jobs can log and move
+ * on instead of retrying forever on a bucket that does not exist.
+ */
+export async function deleteObject(options: {
+  config?: S3Config;
+  key: string;
+  client?: S3Client;
+  send?: ObjectDeleter;
+}): Promise<boolean> {
+  const config = options.config ?? readS3Config();
+  if (!isSafeUploadKey(options.key) || !isS3Configured(config)) return false;
+  const command = new DeleteObjectCommand({ Bucket: config.bucket, Key: options.key });
+  const send: ObjectDeleter = options.send ?? ((client, cmd) => client.send(cmd));
+  await send(options.client ?? getS3Client(config), command);
+  return true;
+}
+
+/**
+ * Batch presigned GET URLs for private chat attachments (TTL 1h).
+ * Unsafe/unconfigured keys are simply absent from the result map; the
+ * caller falls back to the legacy mediaUrl for those messages.
+ */
+export async function createPresignedDownloadUrls(
+  keys: readonly string[],
+  deps?: { config?: S3Config; client?: S3Client; sign?: PresignSigner; expiresIn?: number },
+): Promise<Map<string, string>> {
+  const config = deps?.config ?? readS3Config();
+  const result = new Map<string, string>();
+  if (!isS3Configured(config)) return result;
+  const unique = [...new Set(keys.filter(isSafeUploadKey))];
+  await Promise.all(
+    unique.map(async (key) => {
+      try {
+        result.set(
+          key,
+          await createPresignedDownloadUrl({
+            config,
+            key,
+            client: deps?.client,
+            sign: deps?.sign,
+            expiresIn: deps?.expiresIn ?? DOWNLOAD_URL_EXPIRES_IN,
+          }),
+        );
+      } catch {
+        // One bad key must not break the whole message page.
+      }
+    }),
+  );
+  return result;
 }
 
 export type RateLimiter = {

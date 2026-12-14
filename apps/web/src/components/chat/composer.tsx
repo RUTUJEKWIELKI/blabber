@@ -8,9 +8,20 @@ import { DISAPPEARING_OPTIONS, formatDuration } from "@/lib/chat-ui";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 import { chat, MAX_CHAT_FILE_BYTES, uploadChatFile, type ChatMessage } from "./chat-api";
+import { CustomStickerPacks, GifPicker, useGifConfigured } from "./etap1-panels";
 import { StickerPicker } from "./stickers";
 
-type Panel = "none" | "stickers" | "poll" | "schedule" | "disappearing";
+type Panel = "none" | "stickers" | "gif" | "poll" | "schedule" | "disappearing";
+
+export type OptimisticSend = {
+  clientMessageId: string;
+  content: string | null;
+  mediaType: string | null;
+  mediaName: string | null;
+  mediaUrl: string | null;
+  sticker: string | null;
+  payload: Record<string, unknown>;
+};
 
 export function ChatComposer({
   conversationId,
@@ -18,12 +29,16 @@ export function ChatComposer({
   onClearReply,
   disabled,
   compact,
+  onOptimistic,
+  onOptimisticError,
 }: {
   conversationId: string;
   replyTo?: ChatMessage | null;
   onClearReply?: () => void;
   disabled?: boolean;
   compact?: boolean;
+  onOptimistic?: (send: OptimisticSend) => void;
+  onOptimisticError?: (clientMessageId: string) => void;
 }) {
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
@@ -62,6 +77,28 @@ export function ChatComposer({
     }),
   );
   const typing = useMutation(chat.typing.mutationOptions({ onError: () => undefined }));
+  const gifConfigured = useGifConfigured();
+
+  /** Send with a clientMessageId + optimistic local copy (Etap 1). */
+  function sendWithOptimistic(payload: Record<string, unknown>, preview: Partial<OptimisticSend>) {
+    const clientMessageId =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const fullPayload = { ...payload, clientMessageId };
+    onOptimistic?.({
+      clientMessageId,
+      content: preview.content ?? null,
+      mediaType: preview.mediaType ?? null,
+      mediaName: preview.mediaName ?? null,
+      mediaUrl: preview.mediaUrl ?? null,
+      sticker: preview.sticker ?? null,
+      payload: fullPayload,
+    });
+    send.mutate(fullPayload, {
+      onError: () => onOptimisticError?.(clientMessageId),
+    });
+  }
 
   useEffect(() => {
     if (!recording) return;
@@ -101,14 +138,21 @@ export function ChatComposer({
       setUploading(false);
     }
     if (scheduledAt) toast.success(t("chat.scheduledToast"));
-    send.mutate({
-      conversationId,
-      ...(content ? { content } : {}),
-      ...(media ?? {}),
-      ...(replyTo ? { replyToId: replyTo.id } : {}),
-      ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
-      ...(disappearing ? { disappearingSeconds: disappearing } : {}),
-    });
+    sendWithOptimistic(
+      {
+        conversationId,
+        ...(content ? { content } : {}),
+        ...(media ?? {}),
+        ...(replyTo ? { replyToId: replyTo.id } : {}),
+        ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
+        ...(disappearing ? { disappearingSeconds: disappearing } : {}),
+      },
+      {
+        content: content || null,
+        mediaType: media?.mediaType ?? null,
+        mediaName: media?.mediaName ?? null,
+      },
+    );
   }
 
   function pickFile(file: File | undefined) {
@@ -140,12 +184,15 @@ export function ChatComposer({
         setUploading(true);
         try {
           const media = await uploadChatFile(file);
-          send.mutate({
-            conversationId,
-            ...media,
-            ...(replyTo ? { replyToId: replyTo.id } : {}),
-            ...(disappearing ? { disappearingSeconds: disappearing } : {}),
-          });
+          sendWithOptimistic(
+            {
+              conversationId,
+              ...media,
+              ...(replyTo ? { replyToId: replyTo.id } : {}),
+              ...(disappearing ? { disappearingSeconds: disappearing } : {}),
+            },
+            { mediaType: media.mediaType, mediaName: media.mediaName },
+          );
         } catch {
           toast.error(t("chat.uploadFailed"));
         } finally {
@@ -203,10 +250,45 @@ export function ChatComposer({
       )}
 
       {panel === "stickers" && (
-        <div className="mb-2">
+        <div className="mb-2 max-h-[60svh] overflow-y-auto rounded-panel border border-border bg-card p-3">
           <StickerPicker
             onPick={(sticker) =>
-              send.mutate({ conversationId, sticker, ...(replyTo ? { replyToId: replyTo.id } : {}) })
+              sendWithOptimistic(
+                { conversationId, sticker, ...(replyTo ? { replyToId: replyTo.id } : {}) },
+                { sticker },
+              )
+            }
+          />
+          <CustomStickerPacks
+            onPick={(sticker) =>
+              sendWithOptimistic(
+                {
+                  conversationId,
+                  mediaUrl: sticker.imageUrl,
+                  mediaType: "sticker",
+                  ...(replyTo ? { replyToId: replyTo.id } : {}),
+                },
+                { mediaUrl: sticker.imageUrl, mediaType: "sticker" },
+              )
+            }
+          />
+        </div>
+      )}
+
+      {panel === "gif" && gifConfigured && (
+        <div className="mb-2">
+          <GifPicker
+            onPick={(gif) =>
+              sendWithOptimistic(
+                {
+                  conversationId,
+                  mediaUrl: gif.url,
+                  mediaType: "gif",
+                  mediaName: gif.title || null,
+                  ...(replyTo ? { replyToId: replyTo.id } : {}),
+                },
+                { mediaUrl: gif.url, mediaType: "gif", mediaName: gif.title || null },
+              )
             }
           />
         </div>
@@ -327,6 +409,17 @@ export function ChatComposer({
           <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
             <Paperclip className="size-5" aria-hidden="true" />
           </button>
+          {gifConfigured && (
+            <button
+              type="button"
+              aria-label={t("etap1.gif")}
+              aria-pressed={panel === "gif"}
+              className={toolButton}
+              onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+            >
+              <span className="text-xs font-bold tracking-wide">{t("etap1.gif")}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={t("chat.stickers")}

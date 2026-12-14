@@ -1,24 +1,30 @@
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, MessageCircle, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, Languages, Lock, MessageCircle, MessageSquareOff, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { getTimeFormat, isPostRead, markPostRead } from "@/lib/preferences";
-import { trpc } from "@/utils/trpc";
+import { trpc, trpcClient } from "@/utils/trpc";
 
 import { postEmbedUrl, postShareUrl } from "@/lib/share";
 
 import { CoAuthorsDialog } from "./extras/co-authors";
+import { EditDiffDialog } from "./social/edit-diff";
+import { MarkdownLite, readingTimeMinutes } from "./social/markdown";
+import type { PostSocialMeta } from "./social/types";
+import { ProfileHoverCard } from "./profile-hover-card";
 import { RichText } from "./rich-text";
+import { undoToast } from "./undo-toast";
 import { EditHistoryDialog, LikersDialog, PollView, PostMedia, QuotedPost, ReportDialog, downloadPostCard } from "./post-extras";
 import { PostComposer } from "./post-composer";
 import { ShareDialog } from "./share-dialog";
 import { UserAvatar } from "./user-avatar";
+import { useQuiet } from "./unique/quiet";
 
 export type FeedPost = {
   id: string;
@@ -53,6 +59,9 @@ export type FeedPost = {
   repostedByMe?: boolean;
   bookmarkNote?: string | null;
   bookmarkCollectionId?: string | null;
+  social?: PostSocialMeta | null;
+  parentAuthorId?: string | null;
+  isBestReply?: boolean;
 };
 
 export function PostCard({
@@ -81,8 +90,18 @@ export function PostCard({
   const [coAuthorsOpen, setCoAuthorsOpen] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(false);
+  const deleteTimer = useRef<number | null>(null);
+  const deleteCommitted = useRef(false);
+  const [revealed, setRevealed] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [articleExpanded, setArticleExpanded] = useState(false);
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [read, setRead] = useState(() => isPostRead(post.id));
   const absoluteTime = getTimeFormat() === "absolute";
+  const quiet = useQuiet();
+  const hideStats = quiet.active && quiet.prefs.quietHideStats;
 
   useEffect(() => {
     setLiked(post.likedByMe);
@@ -143,28 +162,98 @@ export function PostCard({
   const deleteMutation = useMutation(
     trpc.post.delete.mutationOptions({
       onSuccess: async () => {
-        toast.success(t("post.deleted"));
         setConfirmingDelete(false);
         await invalidate();
       },
       onError: (error) => {
         toast.error(tError(error));
         setConfirmingDelete(false);
+        setPendingDelete(false);
       },
     }),
   );
 
+  function commitDelete() {
+    if (deleteCommitted.current) return;
+    deleteCommitted.current = true;
+    if (deleteTimer.current !== null) window.clearTimeout(deleteTimer.current);
+    deleteTimer.current = null;
+    deleteMutation.mutate({ id: post.id });
+  }
+
+  function requestDelete() {
+    setConfirmingDelete(false);
+    setPendingDelete(true);
+    deleteCommitted.current = false;
+    deleteTimer.current = window.setTimeout(commitDelete, 8000);
+    undoToast({
+      message: t("post.deleted"),
+      undoLabel: t("design.undo"),
+      onUndo: () => {
+        if (deleteTimer.current !== null) window.clearTimeout(deleteTimer.current);
+        deleteTimer.current = null;
+        deleteCommitted.current = true;
+        setPendingDelete(false);
+      },
+    });
+  }
+
+  // Navigating away during the undo window commits the delete instead
+  // of silently keeping a post the user believes is gone.
+  useEffect(() => {
+    return () => {
+      if (deleteTimer.current !== null && !deleteCommitted.current) {
+        window.clearTimeout(deleteTimer.current);
+        void trpcClient.post.delete.mutate({ id: post.id }).catch(() => undefined);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post.id]);
+
   const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
-  const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { setHidden(true); toast.success(t("post.hiddenToast")); }, onError: (e) => toast.error(tError(e)) }));
+  const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { setHidden(true); undoToast({ message: t("post.hiddenToast"), undoLabel: t("design.undo"), onUndo: () => unhideMutation.mutate({ id: post.id }) }); }, onError: (e) => toast.error(tError(e)) }));
   const publishNowMutation = useMutation(trpc.post.publishNow.mutationOptions({ onSuccess: async () => { toast.success(t("post.publishedNow")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const unhideMutation = useMutation(trpc.post.unhide.mutationOptions({ onSuccess: async () => { setHidden(false); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const social = post.social ?? null;
+  const translationStatus = useQuery(trpc.social.translationStatus.queryOptions());
+  const translateMutation = useMutation(
+    trpc.social.translatePost.mutationOptions({
+      onSuccess: (result) => {
+        if (result.translated) {
+          setTranslated(result.translated);
+          setShowOriginal(false);
+        }
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const closeDiscussionMutation = useMutation(
+    trpc.social.setDiscussionClosed.mutationOptions({
+      onSuccess: async (result) => {
+        toast.success(result.meta.discussionClosed ? t("social.discussionClosedToast") : t("social.discussionOpenedToast"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const bestReplyMutation = useMutation(
+    trpc.social.pinBestReply.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.bestReplySaved"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
   const authorHandle = post.author.username ? `@${post.author.username}` : null;
   const isOwnPost = post.author.id === currentUserId;
   const remaining = 280 - draft.length;
 
 
   const actionClass = "min-h-11 gap-1.5 px-2 text-sm font-medium";
+
+  if (pendingDelete) return null;
 
   return (
     <article
@@ -191,14 +280,16 @@ export function PostCard({
           </p>
         )}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Link
-            id={`post-${post.id}-author`}
-            to="/users/$userId"
-            params={{ userId: post.author.id }}
-            className="min-w-0 break-words text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {post.author.name}
-          </Link>
+          <ProfileHoverCard userId={post.author.id} name={post.author.name}>
+            <Link
+              id={`post-${post.id}-author`}
+              to="/users/$userId"
+              params={{ userId: post.author.id }}
+              className="min-w-0 break-words text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {post.author.name}
+            </Link>
+          </ProfileHoverCard>
           {authorHandle && (
             <span className="break-all text-sm text-muted-foreground">{authorHandle}</span>
           )}
@@ -267,10 +358,79 @@ export function PostCard({
           </form>
         ) : (
           <>
-          <p className="mt-1.5 text-[0.9375rem] leading-6 whitespace-pre-wrap break-words text-foreground sm:text-base sm:leading-7">
-            <RichText content={post.content} />
-          </p>
-          <PostMedia post={post} />
+          {(social?.visibility && social.visibility !== "public") || social?.kind === "thread" || social?.kind === "article" || post.isBestReply || social?.discussionClosed ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {social?.visibility && social.visibility !== "public" && (
+                <span className="inline-flex items-center gap-1">
+                  <Lock className="size-3.5" aria-hidden="true" />
+                  {t(`social.visibilityBadge.${social.visibility}` as never)}
+                </span>
+              )}
+              {social?.kind === "thread" && social.threadPosition && (
+                <span>{t("social.threadPosition", { position: social.threadPosition, total: social.threadTotal ?? social.threadPosition })}</span>
+              )}
+              {social?.kind === "article" && <span>{t("social.readingTime", { count: readingTimeMinutes(post.content) })}</span>}
+              {post.isBestReply && (
+                <span className="inline-flex items-center gap-1 text-primary">
+                  <Trophy className="size-3.5" aria-hidden="true" /> {t("social.bestReply")}
+                </span>
+              )}
+              {social?.discussionClosed && (
+                <span className="inline-flex items-center gap-1">
+                  <MessageSquareOff className="size-3.5" aria-hidden="true" /> {t("social.discussionClosed")}
+                </span>
+              )}
+            </p>
+          ) : null}
+          {(social?.contentWarning || social?.spoiler) && !revealed ? (
+            <div className="mt-2 rounded-panel border border-border bg-muted p-4">
+              <p className="text-sm font-semibold">
+                {social.contentWarning ? t("social.contentWarningLabel", { warning: social.contentWarning }) : t("social.spoilerLabel")}
+              </p>
+              <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11" onClick={() => setRevealed(true)}>
+                <Eye className="size-4" aria-hidden="true" /> {t("social.revealContent")}
+              </Button>
+            </div>
+          ) : (
+            <>
+              {social?.kind === "article" ? (
+                <div className="mt-1.5">
+                  {social.title && <h3 className="mb-2 font-display text-2xl font-semibold tracking-tight break-words">{social.title}</h3>}
+                  <div className={articleExpanded ? undefined : "line-clamp-[12]"}>
+                    <MarkdownLite source={translated && !showOriginal ? translated : post.content} />
+                  </div>
+                  {post.content.length > 900 && (
+                    <Button type="button" size="sm" variant="ghost" className="mt-1 min-h-11" aria-expanded={articleExpanded} onClick={() => setArticleExpanded((v) => !v)}>
+                      {articleExpanded ? t("social.articleCollapse") : t("social.articleExpand")}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[0.9375rem] leading-6 whitespace-pre-wrap break-words text-foreground sm:text-base sm:leading-7">
+                  {translated && !showOriginal ? translated : <RichText content={post.content} />}
+                </p>
+              )}
+              {translated && (
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {t("social.translatedNote")}
+                  <button type="button" className="min-h-11 cursor-pointer font-medium text-primary underline-offset-4 hover:underline" onClick={() => setShowOriginal((v) => !v)}>
+                    {showOriginal ? t("social.showTranslation") : t("social.showOriginal")}
+                  </button>
+                </p>
+              )}
+              {social?.gallery && social.gallery.length > 0 ? (
+                <ul className={`mt-3 grid gap-2 ${social.gallery.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+                  {social.gallery.map((url) => (
+                    <li key={url}>
+                      <img src={url} alt={post.imageAlt ?? ""} className="max-h-80 w-full rounded-panel object-cover" loading="lazy" />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <PostMedia post={post} />
+              )}
+            </>
+          )}
           {post.quotedPost && <QuotedPost post={post.quotedPost} />}
           <PollView post={post} />
           {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-xs font-medium text-primary">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11" disabled={publishNowMutation.isPending} onClick={() => publishNowMutation.mutate({ id: post.id })}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={cancelScheduledMutation.isPending} onClick={() => cancelScheduledMutation.mutate({ id: post.id })}>{t("post.cancelScheduled")}</Button></>}</div>}
@@ -294,7 +454,7 @@ export function PostCard({
             }}
           >
             <Heart className={cn("size-4", liked && "fill-current")} aria-hidden="true" />
-            <span className="tabular-nums">{formatNumber(likeCount)}</span>
+            {!hideStats && <span className="tabular-nums">{formatNumber(likeCount)}</span>}
           </Button>
 
           <Link
@@ -305,7 +465,7 @@ export function PostCard({
             onClick={() => { setRead(true); markPostRead(post.id); }}
           >
             <MessageCircle className="size-4" aria-hidden="true" />
-            <span className="tabular-nums">{formatNumber(post.replyCount)}</span>
+            {!hideStats && <span className="tabular-nums">{formatNumber(post.replyCount)}</span>}
             <span className="sr-only">{t("post.repliesLabel")}</span>
           </Link>
 
@@ -339,14 +499,32 @@ export function PostCard({
           </Button>
 
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, post.repostedByMe ? "text-primary" : "text-muted-foreground")} aria-pressed={Boolean(post.repostedByMe)} aria-label={t("post.repost")} disabled={repostMutation.isPending} onClick={() => repostMutation.mutate({ id: post.id })}>
-            <Repeat2 className="size-4" aria-hidden="true" /><span className="tabular-nums">{post.repostCount ?? 0}</span>
+            <Repeat2 className="size-4" aria-hidden="true" />{!hideStats && <span className="tabular-nums">{post.repostCount ?? 0}</span>}
           </Button>
+          {(isOwnPost || social?.quotePolicy !== "nobody") && (
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.quotePost")} onClick={() => setQuoting((v) => !v)}>
-            <Quote className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("post.quote")}</span>{Boolean(post.quoteCount) && <span className="tabular-nums">{post.quoteCount}</span>}
+            <Quote className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("post.quote")}</span>{!hideStats && Boolean(post.quoteCount) && <span className="tabular-nums">{post.quoteCount}</span>}
           </Button>
-          <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground" aria-label={t("count.views", { count: post.viewCount ?? 0 })}><Eye className="size-4" aria-hidden="true" /><span className="tabular-nums">{post.viewCount ?? 0}</span></span>
+          )}
+          {translationStatus.data?.configured && (
+            <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("social.translatePost")} disabled={translateMutation.isPending} onClick={() => translateMutation.mutate({ postId: post.id, target: language })}>
+              <Languages className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("social.translatePost")}</span>
+            </Button>
+          )}
+          {post.parentId && post.parentAuthorId === currentUserId && (
+            <Button type="button" variant="ghost" size="sm" className={cn(actionClass, post.isBestReply ? "text-primary" : "text-muted-foreground")} aria-pressed={Boolean(post.isBestReply)} disabled={bestReplyMutation.isPending} onClick={() => bestReplyMutation.mutate({ postId: post.parentId!, replyId: post.isBestReply ? null : post.id })}>
+              <Trophy className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{post.isBestReply ? t("social.bestReplyUnpin") : t("social.bestReplyPin")}</span>
+            </Button>
+          )}
+          {isOwnPost && !post.parentId && (
+            <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-pressed={Boolean(social?.discussionClosed)} disabled={closeDiscussionMutation.isPending} onClick={() => closeDiscussionMutation.mutate({ postId: post.id, closed: !social?.discussionClosed })}>
+              <MessageSquareOff className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{social?.discussionClosed ? t("social.discussionOpen") : t("social.discussionClose")}</span>
+            </Button>
+          )}
+          {!hideStats && (<span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground" aria-label={t("count.views", { count: post.viewCount ?? 0 })}><Eye className="size-4" aria-hidden="true" /><span className="tabular-nums">{post.viewCount ?? 0}</span></span>)}
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.whoLiked")} onClick={() => setLikersOpen(true)}>{t("post.likers")}</Button>
           {post.editedAt && <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("post.editHistory")} onClick={() => setHistoryOpen(true)}><History className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("post.history")}</span></Button>}
+          {post.editedAt && <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} onClick={() => setDiffOpen(true)}>{t("social.editDiff")}</Button>}
           <Button type="button" variant="ghost" size="sm" className={cn(actionClass, "text-muted-foreground")} aria-label={t("extras.coAuthorsTitle")} onClick={() => setCoAuthorsOpen(true)}>
             <Users className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{t("extras.coAuthorsTitle")}</span>
           </Button>
@@ -401,7 +579,7 @@ export function PostCard({
                     className="min-h-11"
                     disabled={deleteMutation.isPending}
                     aria-label={t("post.confirmDelete")}
-                    onClick={() => deleteMutation.mutate({ id: post.id })}
+                    onClick={requestDelete}
                   >
                     {deleteMutation.isPending ? t("common.deleting") : t("common.delete")}
                   </Button>
@@ -435,6 +613,7 @@ export function PostCard({
       {quoting && <div className="mt-3"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
       <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <EditDiffDialog postId={post.id} open={diffOpen} onClose={() => setDiffOpen(false)} />
       <ReportDialog post={post} open={reportOpen} onClose={() => setReportOpen(false)} />
       <CoAuthorsDialog postId={post.id} isOwnPost={isOwnPost} open={coAuthorsOpen} onClose={() => setCoAuthorsOpen(false)} />
       <ShareDialog

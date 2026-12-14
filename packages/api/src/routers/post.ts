@@ -5,6 +5,7 @@ import { protectedProcedure, router } from "../index";
 import { notify, notifyMentions } from "../lib/notifications";
 import { normalizeHashtag, parseHashtags } from "../lib/text";
 import { containsMutedWord, parseSearchOperators, pollPercent, viewerExclusions } from "../lib/features";
+import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
 
 export const MAX_POST_LENGTH = 280;
 
@@ -53,6 +54,10 @@ function serializePost(post: PostRecord, currentUserId: string) {
     bookmarkNote: post.bookmarks.find((b: any) => b.userId === currentUserId)?.note ?? null,
     bookmarkCollectionId: post.bookmarks.find((b: any) => b.userId === currentUserId)?.collectionId ?? null,
     hashtags: parseHashtags(post.content),
+    // Etap 3 social meta (visibility/kind/spoiler/policies); null = plain post.
+    social: post._social ?? null,
+    parentAuthorId: post._parentAuthorId ?? null,
+    isBestReply: Boolean(post._isBestReply),
   };
 }
 
@@ -195,9 +200,12 @@ export const postRouter = router({
         ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
       });
 
-      const visible = posts.filter((post: any) => post.authorId === currentUserId || !containsMutedWord(post.content, exclusions.mutedWords));
-      const hasMore = visible.length > input.limit;
-      const page = hasMore ? visible.slice(0, input.limit) : visible;
+      const unmuted = posts.filter((post: any) => post.authorId === currentUserId || !containsMutedWord(post.content, exclusions.mutedWords));
+      // Etap 3: friends/list/close-friends visibility (no meta table yet =
+      // everything public). Filtering after `take` can shorten a page.
+      const visible = await filterPostsByVisibility(ctx.db, unmuted, currentUserId);
+      const hasMore = posts.length > input.limit;
+      const page = visible.slice(0, input.limit);
 
       return {
         items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
@@ -246,19 +254,30 @@ export const postRouter = router({
         const follow = await ctx.db.follow.findUnique({ where: { followerId_followingId: { followerId: currentUserId, followingId: post.authorId } } });
         if (!follow) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
+      // Etap 3: visibility gate (friends/list/only-me posts 404 for others).
+      const [visiblePost] = await filterPostsByVisibility(ctx.db, [post], currentUserId);
+      if (!visiblePost) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      }
       let viewCount = post.viewCount ?? 0;
       if (post.authorId !== currentUserId) {
         const updated = await ctx.db.post.update({ where: { id: post.id }, data: { viewCount: { increment: 1 } }, select: { viewCount: true } });
         viewCount = updated.viewCount;
       }
-      const replies = await ctx.db.post.findMany({
+      const replyRows = await ctx.db.post.findMany({
         where: { parentId: post.id },
         include: postInclude(currentUserId),
         orderBy: { createdAt: "asc" },
       });
+      const visibleReplies = await filterPostsByVisibility(ctx.db, replyRows, currentUserId);
+      // Pinned best reply first, the rest chronological.
+      const bestReplyId = visiblePost._social?.bestReplyId ?? null;
+      const replies = visibleReplies
+        .map((reply: any) => ({ ...reply, _parentAuthorId: post.authorId, _isBestReply: reply.id === bestReplyId }))
+        .sort((a: any, b: any) => Number(b.id === bestReplyId) - Number(a.id === bestReplyId));
 
       return {
-        post: { ...serializePost(post, currentUserId), viewCount },
+        post: { ...serializePost(visiblePost, currentUserId), viewCount },
         replies: replies.map((reply: PostRecord) => serializePost(reply, currentUserId)),
       };
     }),
@@ -302,6 +321,14 @@ export const postRouter = router({
 
         parentId = parent.id;
         parentAuthorId = parent.authorId;
+        // Etap 3: reply policy + closed discussion (no meta = allowed).
+        const refusal = await checkPostPolicy(ctx.db, {
+          postId: parent.id,
+          authorId: parent.authorId,
+          viewerId: ctx.session.user.id,
+          kind: "reply",
+        });
+        if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
       }
 
       let quotedAuthorId: string | null = null;
@@ -309,6 +336,13 @@ export const postRouter = router({
         const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: { id: true, authorId: true } });
         if (!quoted) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
         quotedAuthorId = quoted.authorId;
+        const refusal = await checkPostPolicy(ctx.db, {
+          postId: quoted.id,
+          authorId: quoted.authorId,
+          viewerId: ctx.session.user.id,
+          kind: "quote",
+        });
+        if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
       }
       const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
       if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
@@ -553,7 +587,9 @@ export const postRouter = router({
       orderBy: [{ likes: { _count: "desc" } }, { reposts: { _count: "desc" } }, { createdAt: "desc" }],
       take: input?.limit ?? 10,
     });
-    return posts.filter((post: any) => !containsMutedWord(post.content, exclusions.mutedWords)).map((post: any) => serializePost(post, ctx.session.user.id));
+    const unmuted = posts.filter((post: any) => !containsMutedWord(post.content, exclusions.mutedWords));
+    const visible = await filterPostsByVisibility(ctx.db, unmuted, ctx.session.user.id);
+    return visible.map((post: any) => serializePost(post, ctx.session.user.id));
   }),
 
   autocomplete: protectedProcedure.input(z.object({ query: z.string().trim().max(50) })).query(async ({ ctx, input }) => {

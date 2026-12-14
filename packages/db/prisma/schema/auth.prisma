@@ -29,6 +29,15 @@ model User {
   chatWhoCanCall String @default("everyone")
   chatReadReceipts Boolean @default(true)
   chatShowActivity Boolean @default(true)
+  // Admin panel (Etap 6, docs/admin.md): user | moderator | admin.
+  // ADMIN_EMAILS env additionally grants admin without writing this column.
+  role String @default("user")
+  // Account verification granted by an admin (distinct from emailVerified).
+  verified Boolean @default(false)
+  suspendedUntil DateTime?
+  suspensionReason String?
+  // better-auth twoFactor plugin flag (Etap 5, docs/account.md).
+  twoFactorEnabled Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -73,6 +82,10 @@ model User {
   customFeeds CustomFeed[]
   boards Board[]
   postCollaborations PostCollaborator[]
+  adminAuditLogs AdminAuditLog[] @relation("AdminAuditActor")
+  warningsReceived UserWarning[] @relation("UserWarnings")
+  appeals Appeal[] @relation("UserAppeals")
+  userBadges UserBadge[] @relation("UserBadges")
 
   @@unique([email])
   @@map("user")

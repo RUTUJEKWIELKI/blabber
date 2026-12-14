@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Expand, Minus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { swipeDirection, type SwipePoint } from "@/lib/design-v3";
 import { useI18n } from "@/lib/i18n";
 
 import { MINI_CHAT_EVENT } from "./chat-api";
@@ -15,6 +16,7 @@ export function MiniChatHost({ myId }: { myId?: string }) {
   const { t } = useI18n();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const touchStart = useRef<SwipePoint | null>(null);
 
   useEffect(() => {
     function onOpen(event: Event) {
@@ -33,7 +35,27 @@ export function MiniChatHost({ myId }: { myId?: string }) {
 
   return (
     <div className="fixed right-4 bottom-4 z-40 hidden w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-panel border border-border bg-card shadow-xl md:flex">
-      <div className="flex items-center justify-end gap-0.5 border-b border-border px-1">
+      <div
+        className="flex items-center justify-end gap-0.5 border-b border-border px-1"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          touchStart.current = touch
+            ? { x: touch.clientX, y: touch.clientY, at: Date.now() }
+            : null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchStart.current;
+          const touch = event.changedTouches[0];
+          touchStart.current = null;
+          if (!start || !touch) return;
+          const direction = swipeDirection(start, {
+            x: touch.clientX,
+            y: touch.clientY,
+            at: Date.now(),
+          });
+          if (direction === "down" || direction === "right") setConversationId(null);
+        }}
+      >
         <Link
           to="/messages/$conversationId"
           params={{ conversationId }}

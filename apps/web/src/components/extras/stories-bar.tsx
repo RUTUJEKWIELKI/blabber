@@ -1,139 +1,23 @@
 import { Button } from "@blabber/ui/components/button";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Eye, Plus, Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { ImageUploadButton } from "@/components/image-upload-button";
 import { SimpleDialog } from "@/components/post-extras";
+import { StoryEditorDialog } from "@/components/social/story-editor";
+import { StoryElements } from "@/components/social/story-elements";
+import { STORY_BACKGROUND_CLASSES, type SocialStory } from "@/components/social/types";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInvalidate, type PersonUser } from "./shared";
 
-type Story = {
-  id: string;
-  mediaUrl: string | null;
-  text: string | null;
-  background: string | null;
-  createdAt: string;
-  seen: boolean;
-  mine: boolean;
-};
-type StoryGroup = { user: PersonUser; stories: Story[] };
+type StoryGroup = { user: PersonUser; stories: SocialStory[] };
 
-const BACKGROUNDS: Record<string, string> = {
-  green: "bg-primary text-primary-foreground",
-  clay: "bg-[#9A3B1E] text-white",
-  ink: "bg-foreground text-background",
-  paper: "bg-accent text-foreground",
-};
-
-function AddStoryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, tError } = useI18n();
-  const invalidate = useInvalidate();
-  const [text, setText] = useState("");
-  const [background, setBackground] = useState("green");
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const create = useMutation(
-    trpc.extras.createStory.mutationOptions({
-      onSuccess: async () => {
-        toast.success(t("extras.storyPublished"));
-        setText("");
-        setMediaUrl(null);
-        onClose();
-        await invalidate();
-      },
-      onError: (error) => toast.error(tError(error)),
-    }),
-  );
-  async function handleFile(file: File) {
-    setUploading(true);
-    try {
-      setMediaUrl(await uploadImage(file, "story"));
-    } catch (error) {
-      const key = uploadErrorKey(error);
-      toast.error(key ? t(key) : tError(error));
-    } finally {
-      setUploading(false);
-    }
-  }
-  return (
-    <SimpleDialog open={open} title={t("extras.addStory")} onClose={onClose}>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t("extras.storyHint")}</p>
-        <div
-          className={`flex min-h-40 items-center justify-center rounded-panel p-5 text-center ${mediaUrl ? "bg-muted" : (BACKGROUNDS[background] ?? BACKGROUNDS.green)}`}
-        >
-          {mediaUrl ? (
-            <img src={mediaUrl} alt="" className="max-h-64 w-full rounded-control object-cover" />
-          ) : (
-            <p className="font-display text-xl font-semibold break-words whitespace-pre-wrap">
-              {text || t("extras.storyTextPlaceholder")}
-            </p>
-          )}
-        </div>
-        <label className={labelCls}>
-          {t("extras.yourStory")}
-          <textarea
-            value={text}
-            maxLength={280}
-            rows={3}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={t("extras.storyTextPlaceholder")}
-            className={`${inputCls} min-h-20 resize-none py-2`}
-          />
-        </label>
-        <div>
-          <span className="text-sm font-medium">{t("extras.storyBackground")}</span>
-          <div className="mt-2 flex gap-2" role="group" aria-label={t("extras.storyBackground")}>
-            {Object.entries(BACKGROUNDS).map(([key, cls]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={background === key}
-                aria-label={key}
-                onClick={() => setBackground(key)}
-                className={`h-11 w-14 cursor-pointer rounded-control border ${cls} ${background === key ? "border-primary ring-2 ring-ring" : "border-border"}`}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ImageUploadButton
-            label={t("extras.storyAddPhoto")}
-            uploading={uploading}
-            disabled={create.isPending}
-            onFile={(file) => void handleFile(file)}
-          />
-          {mediaUrl && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setMediaUrl(null)}>
-              {t("common.clear")}
-            </Button>
-          )}
-        </div>
-        <Button
-          type="button"
-          className="min-h-11"
-          disabled={(!text.trim() && !mediaUrl) || uploading || create.isPending}
-          onClick={() =>
-            create.mutate({
-              mediaUrl: mediaUrl ?? undefined,
-              text: text.trim() || undefined,
-              background: mediaUrl ? undefined : background,
-            })
-          }
-        >
-          {create.isPending ? t("common.saving") : t("extras.storyPublish")}
-        </Button>
-      </div>
-    </SimpleDialog>
-  );
-}
+const REACTIONS = ["❤️", "🔥", "😂", "👏", "😮", "😢"];
 
 function StoryViewer({
   groups,
@@ -148,7 +32,11 @@ function StoryViewer({
 }) {
   const { t, tError, language } = useI18n();
   const invalidate = useInvalidate();
+  const queryClient = useQueryClient();
   const [storyIndex, setStoryIndex] = useState(0);
+  const [reply, setReply] = useState("");
+  const [viewersOpen, setViewersOpen] = useState(false);
+  const [highlightTitle, setHighlightTitle] = useState("");
   const group = groups[groupIndex];
   const story = group?.stories[Math.min(storyIndex, (group?.stories.length ?? 1) - 1)];
 
@@ -163,6 +51,63 @@ function StoryViewer({
       onError: (error) => toast.error(tError(error)),
     }),
   );
+  const react = useMutation(
+    trpc.social.reactStory.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.storyReactionSent"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const replyMutation = useMutation(
+    trpc.social.replyStory.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.storyReplySent"));
+        setReply("");
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const archive = useMutation(
+    trpc.social.archiveStory.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.storyArchived"));
+        onClose();
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const setAudience = useMutation(
+    trpc.social.setStoryAudience.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.storyAudienceSaved"));
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const createHighlight = useMutation(trpc.social.createHighlight.mutationOptions({ onError: (error) => toast.error(tError(error)) }));
+  const addToHighlight = useMutation(
+    trpc.social.addStoryToHighlight.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("social.storyHighlighted"));
+        setHighlightTitle("");
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  const viewers = useQuery({
+    ...trpc.social.storyViewers.queryOptions({ storyId: story?.id ?? "" }),
+    enabled: viewersOpen && Boolean(story?.mine),
+  });
+  const interactions = useQuery({
+    ...trpc.social.storyInteractions.queryOptions({ storyId: story?.id ?? "" }),
+    enabled: viewersOpen && Boolean(story?.mine),
+  });
 
   useEffect(() => {
     setStoryIndex(0);
@@ -201,7 +146,7 @@ function StoryViewer({
         role="dialog"
         aria-modal="true"
         aria-label={t("extras.viewStory", { name: group.user.name })}
-        className="w-full max-w-md overflow-hidden rounded-panel border border-border bg-card shadow-lg"
+        className="max-h-[92svh] w-full max-w-md overflow-y-auto rounded-panel border border-border bg-card shadow-lg"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex gap-1 px-4 pt-4" aria-hidden="true">
@@ -221,20 +166,45 @@ function StoryViewer({
             <span className="block truncate text-sm font-semibold">{group.user.name}</span>
             <span className="block text-xs text-muted-foreground">
               {formatRelativeTime(story.createdAt, language)}
+              {story.audience !== "everyone" && ` · ${t(story.audience === "closeFriends" ? "social.audienceCloseFriends" : "social.audienceCustom")}`}
+              {story.myCoAuthorStatus === "accepted" && ` · ${t("social.storyCoAuthored")}`}
             </span>
           </span>
           {story.mine && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
-              aria-label={t("extras.deleteStory")}
-              disabled={remove.isPending}
-              onClick={() => remove.mutate({ storyId: story.id })}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="min-h-11 min-w-11 text-muted-foreground"
+                aria-label={t("social.storyViewers")}
+                onClick={() => setViewersOpen((v) => !v)}
+              >
+                <Eye className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="min-h-11 min-w-11 text-muted-foreground"
+                aria-label={t("social.storyArchive")}
+                disabled={archive.isPending}
+                onClick={() => archive.mutate({ storyId: story.id, archived: true })}
+              >
+                <Archive className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
+                aria-label={t("extras.deleteStory")}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate({ storyId: story.id })}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </Button>
+            </>
           )}
           <Button
             type="button"
@@ -248,9 +218,13 @@ function StoryViewer({
           </Button>
         </div>
         <div
-          className={`flex min-h-80 items-center justify-center ${story.mediaUrl ? "bg-muted" : (BACKGROUNDS[story.background ?? "green"] ?? BACKGROUNDS.green)}`}
+          className={`relative flex min-h-80 items-center justify-center overflow-hidden ${
+            story.mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[story.background ?? "green"] ?? STORY_BACKGROUND_CLASSES.green)
+          }`}
         >
-          {story.mediaUrl ? (
+          {story.mediaUrl && story.mediaType === "video" ? (
+            <video src={story.mediaUrl} className="max-h-[60svh] w-full object-cover" controls autoPlay playsInline />
+          ) : story.mediaUrl ? (
             <img
               src={story.mediaUrl}
               alt={t("extras.storyPhotoAlt", { name: group.user.name })}
@@ -261,10 +235,134 @@ function StoryViewer({
               {story.text}
             </p>
           )}
+          <StoryElements story={story} />
         </div>
         {story.mediaUrl && story.text && (
           <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap">{story.text}</p>
         )}
+
+        {!story.mine && (
+          <div className="space-y-2 px-4 py-3">
+            <div className="flex flex-wrap gap-1" role="group" aria-label={t("social.storyReact")}>
+              {REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-label={emoji}
+                  disabled={react.isPending}
+                  className="min-h-11 min-w-11 cursor-pointer rounded-control text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                  onClick={() => react.mutate({ storyId: story.id, emoji })}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (reply.trim()) replyMutation.mutate({ storyId: story.id, text: reply.trim() });
+              }}
+            >
+              <label className="sr-only" htmlFor="story-reply">
+                {t("social.storyReplyPlaceholder", { name: group.user.name })}
+              </label>
+              <input
+                id="story-reply"
+                value={reply}
+                maxLength={1000}
+                onChange={(event) => setReply(event.target.value)}
+                placeholder={t("social.storyReplyPlaceholder", { name: group.user.name })}
+                className="min-h-11 min-w-0 flex-1 rounded-control border border-control-border bg-background px-3 text-base"
+              />
+              <Button type="submit" size="sm" className="min-h-11" disabled={!reply.trim() || replyMutation.isPending}>
+                <Send className="size-4" aria-hidden="true" /> {t("social.storySendAnswer")}
+              </Button>
+            </form>
+          </div>
+        )}
+
+        {story.mine && (
+          <div className="space-y-3 px-4 py-3">
+            <label className={labelCls}>
+              {t("social.storyAudience")}
+              <select
+                value={story.audience}
+                disabled={setAudience.isPending}
+                onChange={(event) =>
+                  setAudience.mutate({
+                    storyId: story.id,
+                    audience: event.target.value as "everyone" | "closeFriends" | "custom",
+                    customAudienceIds: story.customAudience,
+                  })
+                }
+                className={inputCls}
+              >
+                <option value="everyone">{t("social.audienceEveryone")}</option>
+                <option value="closeFriends">{t("social.audienceCloseFriends")}</option>
+                <option value="custom">{t("social.audienceCustom")}</option>
+              </select>
+            </label>
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!highlightTitle.trim()) return;
+                const highlight = await createHighlight.mutateAsync({
+                  title: highlightTitle.trim(),
+                  coverUrl: story.mediaType === "image" ? story.mediaUrl : null,
+                });
+                addToHighlight.mutate({ storyId: story.id, highlightId: highlight.id });
+              }}
+            >
+              <label className={`${labelCls} min-w-48 flex-1`}>
+                {t("social.storyAddToHighlight")}
+                <input
+                  value={highlightTitle}
+                  maxLength={40}
+                  onChange={(event) => setHighlightTitle(event.target.value)}
+                  placeholder={t("social.highlightTitlePlaceholder")}
+                  className={inputCls}
+                />
+              </label>
+              <Button type="submit" size="sm" variant="outline" className="min-h-11" disabled={!highlightTitle.trim() || createHighlight.isPending}>
+                <BookmarkPlus className="size-4" aria-hidden="true" /> {t("social.storyHighlightSave")}
+              </Button>
+            </form>
+            {viewersOpen && (
+              <div className="rounded-panel border border-border p-3">
+                <h3 className="text-sm font-semibold">{t("social.storyViewers")}</h3>
+                {viewers.isPending ? (
+                  <p className="mt-1 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
+                ) : !viewers.data?.items.length ? (
+                  <p className="mt-1 text-sm text-muted-foreground">{t("social.storyNoViewers")}</p>
+                ) : (
+                  <ul className="mt-2 space-y-1">
+                    {viewers.data.items.map((row: any) => (
+                      <li key={row.user!.id} className="flex items-center gap-2 text-sm">
+                        <UserAvatar name={row.user!.name} image={row.user!.image} size="sm" />
+                        {row.user!.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(interactions.data?.items.length ?? 0) > 0 && (
+                  <>
+                    <h3 className="mt-3 text-sm font-semibold">{t("social.storyAnswers")}</h3>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {interactions.data!.items.map((row: any) => (
+                        <li key={row.id}>
+                          <span className="font-medium">{row.user?.name ?? ""}</span>: {row.value}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between px-2 py-2">
           <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={previous}>
             <ChevronLeft className="size-4" aria-hidden="true" /> {t("extras.storyPrevious")}
@@ -278,11 +376,95 @@ function StoryViewer({
   );
 }
 
+function CoAuthorInvites() {
+  const { t, tError } = useI18n();
+  const invalidate = useInvalidate();
+  const invites = useQuery(trpc.social.coAuthorInvites.queryOptions());
+  const respond = useMutation(
+    trpc.social.respondCoAuthor.mutationOptions({
+      onSuccess: async () => {
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  if (!invites.data?.items.length) return null;
+  return (
+    <ul className="mb-4 space-y-2">
+      {invites.data.items.map((invite: any) => (
+        <li key={invite.story.id} className="flex flex-wrap items-center gap-3 rounded-panel border border-border bg-card px-4 py-3 text-sm">
+          <span className="min-w-0 flex-1">{t("social.storyCoAuthorInvite", { name: invite.author.name })}</span>
+          <Button type="button" size="sm" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: true })}>
+            {t("social.acceptFriend")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => respond.mutate({ storyId: invite.story.id, accept: false })}>
+            {t("social.declineFriend")}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t, tError } = useI18n();
+  const invalidate = useInvalidate();
+  const archive = useQuery({ ...trpc.social.myStoryArchive.queryOptions(), enabled: open });
+  const unarchive = useMutation(
+    trpc.social.archiveStory.mutationOptions({
+      onSuccess: async () => {
+        await invalidate();
+      },
+      onError: (error) => toast.error(tError(error)),
+    }),
+  );
+  return (
+    <SimpleDialog open={open} title={t("social.storyArchiveTitle")} onClose={onClose}>
+      {archive.isPending ? (
+        <p className="text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
+      ) : !archive.data?.items.length ? (
+        <p className="text-sm text-muted-foreground">{t("social.storyArchiveEmpty")}</p>
+      ) : (
+        <ul className="space-y-3">
+          {archive.data.items.map((story: SocialStory) => (
+            <li key={story.id} className="flex items-center gap-3 rounded-panel border border-border p-3">
+              {story.mediaUrl && story.mediaType === "image" ? (
+                <img src={story.mediaUrl} alt="" className="size-14 shrink-0 rounded-control object-cover" />
+              ) : (
+                <span className={`flex size-14 shrink-0 items-center justify-center rounded-control p-1 text-center text-xs font-semibold ${STORY_BACKGROUND_CLASSES[story.background ?? "green"]}`}>
+                  {story.text?.slice(0, 24) ?? ""}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+                {new Date(story.createdAt).toLocaleDateString()}
+                {story.archived ? ` · ${t("social.storyArchivedBadge")}` : ""}
+              </span>
+              {story.archived && new Date(story.expiresAt) > new Date() && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11 shrink-0"
+                  disabled={unarchive.isPending}
+                  onClick={() => unarchive.mutate({ storyId: story.id, archived: false })}
+                >
+                  {t("social.storyUnarchive")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </SimpleDialog>
+  );
+}
+
 export function StoriesBar({ currentUser }: { currentUser: { id: string; name: string; image?: string | null } }) {
   const { t } = useI18n();
-  const query = useQuery(trpc.extras.listStories.queryOptions());
+  const query = useQuery(trpc.social.listStories2.queryOptions());
   const [viewerGroup, setViewerGroup] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const groups = (query.data?.items ?? []) as StoryGroup[];
   const mineIndex = groups.findIndex((group) => group.user.id === currentUser.id);
   const others = groups.filter((group) => group.user.id !== currentUser.id);
@@ -290,6 +472,7 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
   return (
     <section aria-label={t("extras.storiesTitle")} className="mt-6">
       <h2 className="sr-only">{t("extras.storiesTitle")}</h2>
+      <CoAuthorInvites />
       <ul className="flex gap-4 overflow-x-auto pb-2">
         <li className="flex w-16 shrink-0 flex-col items-center gap-1">
           <span className="relative">
@@ -315,6 +498,13 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
             </button>
           </span>
           <span className="w-full truncate text-center text-xs text-muted-foreground">{t("extras.yourStory")}</span>
+          <button
+            type="button"
+            className="min-h-11 cursor-pointer text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={() => setArchiveOpen(true)}
+          >
+            {t("social.storyArchiveTitle")}
+          </button>
         </li>
         {others.map((group) => {
           const unseen = group.stories.some((story) => !story.seen);
@@ -344,7 +534,8 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
           onGroupChange={setViewerGroup}
         />
       )}
-      <AddStoryDialog open={adding} onClose={() => setAdding(false)} />
+      <StoryEditorDialog open={adding} onClose={() => setAdding(false)} />
+      <ArchiveDialog open={archiveOpen} onClose={() => setArchiveOpen(false)} />
     </section>
   );
 }

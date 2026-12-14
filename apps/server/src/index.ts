@@ -13,9 +13,11 @@ import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { ENV } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
+import { logTrpcError, registerMaintenance } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
 import { auth, db } from "./services";
+import { startWorker } from "./worker";
 
 const baseCorsConfig = {
   origin: ENV.CORS_ORIGIN,
@@ -30,6 +32,9 @@ const fastify = Fastify({
 });
 
 fastify.register(fastifyCors, baseCorsConfig);
+
+// Maintenance mode (feature flag) + ErrorLog capture. See docs/admin.md.
+registerMaintenance(fastify, db as never);
 
 fastify.route({
   method: ["GET", "POST"],
@@ -70,6 +75,7 @@ fastify.register(fastifyTRPCPlugin, {
     createContext,
     onError({ path, error }) {
       console.error(`Error in tRPC handler on path '${path}':`, error);
+      logTrpcError(db as never, path, error);
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>["trpcOptions"],
 });
@@ -96,6 +102,13 @@ registerRealtimeRoutes(fastify);
 fastify.get("/", async () => {
   return "OK";
 });
+
+// Etap 1 background worker: scheduled publication, cleanup, job queue
+// (push/s3-delete). Multi-instance safe; WORKER_DISABLED=true opts out.
+const worker = startWorker(db as never);
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => worker.stop());
+}
 
 fastify.listen({ port: 3000, host: "0.0.0.0" }, (err) => {
   if (err) {

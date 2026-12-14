@@ -1,0 +1,201 @@
+import { Button } from "@blabber/ui/components/button";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import { useI18n, type MessageKey } from "@/lib/i18n";
+
+/**
+ * Shared admin panel pieces (Etap 6): tables, stat blocks, an SVG bar
+ * chart (no chart dependency), two-step confirm buttons and paging.
+ * Design follows the v2 shell: paper card, hairline borders, serif
+ * display headings, one accent. All copy goes through i18n.
+ */
+
+export const panelCls = "rounded-panel border border-border bg-card p-4 sm:p-5";
+export const inputCls =
+  "mt-1 min-h-11 w-full rounded-control border border-control-border bg-background px-3 text-base text-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+export const labelCls = "block text-sm font-medium";
+export const thCls = "px-3 py-2 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+export const tdCls = "px-3 py-2 align-top text-sm";
+
+export function useAdminInvalidate() {
+  const queryClient = useQueryClient();
+  return async () => {
+    await queryClient.invalidateQueries();
+  };
+}
+
+/** Mutation callbacks shared by admin actions: toast + refresh everything. */
+export function useAdminMutationOptions(successKey: MessageKey = "admin.done") {
+  const { t, tError } = useI18n();
+  const invalidate = useAdminInvalidate();
+  return {
+    onSuccess: async () => {
+      toast.success(t(successKey));
+      await invalidate();
+    },
+    onError: (error: unknown) => toast.error(tError(error)),
+  };
+}
+
+export function LoadingLine() {
+  const { t } = useI18n();
+  return (
+    <p className="px-4 py-8 text-sm text-muted-foreground" role="status">
+      {t("common.loading")}
+    </p>
+  );
+}
+
+export function ErrorLine() {
+  const { t } = useI18n();
+  return (
+    <p className="rounded-control border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+      {t("admin.loadError")}
+    </p>
+  );
+}
+
+export function EmptyLine() {
+  const { t } = useI18n();
+  return <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t("admin.empty")}</p>;
+}
+
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="font-display text-lg font-semibold tracking-tight">{children}</h2>;
+}
+
+export function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-panel border border-border bg-card px-4 py-3">
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</p>
+      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+export function TableWrap({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-panel border border-border bg-card">
+      <table className="w-full min-w-[640px] border-collapse">{children}</table>
+    </div>
+  );
+}
+
+/** Two-step confirm: first click arms, second executes. */
+export function ConfirmButton({
+  label,
+  disabled,
+  onConfirm,
+  variant = "outline",
+}: {
+  label: string;
+  disabled?: boolean;
+  onConfirm: () => void;
+  variant?: "outline" | "destructive" | "default";
+}) {
+  const { t } = useI18n();
+  const [armed, setArmed] = useState(false);
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={armed ? "destructive" : variant}
+      className="min-h-11"
+      disabled={disabled}
+      onBlur={() => setArmed(false)}
+      onClick={() => {
+        if (armed) {
+          setArmed(false);
+          onConfirm();
+        } else {
+          setArmed(true);
+        }
+      }}
+    >
+      {armed ? t("admin.confirmAction") : label}
+    </Button>
+  );
+}
+
+export function Pager({
+  offset,
+  limit,
+  total,
+  onPage,
+}: {
+  offset: number;
+  limit: number;
+  total: number;
+  onPage: (offset: number) => void;
+}) {
+  const { t, formatNumber } = useI18n();
+  if (total <= limit) {
+    return <p className="mt-3 text-sm text-muted-foreground">{t("admin.total", { count: formatNumber(total) })}</p>;
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - limit))}>
+        {t("admin.prevPage")}
+      </Button>
+      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={offset + limit >= total} onClick={() => onPage(offset + limit)}>
+        {t("admin.nextPage")}
+      </Button>
+      <span className="text-sm text-muted-foreground">{t("admin.total", { count: formatNumber(total) })}</span>
+    </div>
+  );
+}
+
+/** Plain SVG bar chart for a daily series. Values come from the API. */
+export function BarChart({ data }: { data: Array<{ date: string; count: number }> }) {
+  const { formatNumber } = useI18n();
+  const max = Math.max(1, ...data.map((d) => d.count));
+  const width = 560;
+  const height = 120;
+  const barWidth = width / Math.max(1, data.length);
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={data.map((d) => `${d.date}: ${d.count}`).join(", ")}>
+        {data.map((d, i) => {
+          const h = Math.max(2, (d.count / max) * (height - 18));
+          return (
+            <rect
+              key={d.date}
+              x={i * barWidth + 2}
+              y={height - h}
+              width={Math.max(2, barWidth - 4)}
+              height={h}
+              className="fill-primary"
+            >
+              <title>{`${d.date}: ${formatNumber(d.count)}`}</title>
+            </rect>
+          );
+        })}
+      </svg>
+      <figcaption className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
+        <span>{data[0]?.date}</span>
+        <span>{data[data.length - 1]?.date}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+export function formatBytes(bytes: number | null, language: string): string {
+  if (bytes === null) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const formatted = new Intl.NumberFormat(language, { maximumFractionDigits: value >= 100 ? 0 : 1 }).format(value);
+  return `${formatted} ${units[unit]}`;
+}
+
+export type AdminPermissions = string[];
+
+export function hasPermission(permissions: AdminPermissions, permission: string): boolean {
+  return permissions.includes(permission);
+}

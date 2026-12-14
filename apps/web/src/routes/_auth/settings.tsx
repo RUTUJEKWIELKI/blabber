@@ -10,6 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
+import { AccountSecuritySection } from "@/components/account/account-section";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { authClient } from "@/lib/auth-client";
@@ -383,6 +384,7 @@ function SettingsPage() {
         <DiscoverySection />
         <SafetySection />
         <AccountSection />
+        <AccountSecuritySection user={user} />
         <AuthorStatsSection />
       </section>
     </SocialAppShell>
