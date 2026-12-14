@@ -19,6 +19,7 @@
     "@hono/trpc-server": "^0.4.2",
     "@trpc/server": "catalog:",
     "better-auth": "catalog:",
+    "dotenv": "^18.0.10",
     "fastify": "^5.12.8",
     "varlock": "catalog:",
     "zod": "catalog:"

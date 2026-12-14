@@ -122,6 +122,11 @@ const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "Enter a full website URL, starting with https://": "validation.website",
   "Enter a valid website URL, starting with https://": "validation.website",
   "Provide a user id or username": "error.profileNotExist",
+  "Image uploads are not configured": "upload.notConfigured",
+  "Unsupported image type": "upload.unsupportedType",
+  "Image is too large": "upload.tooLarge",
+  "Too many uploads, try again later": "upload.tooMany",
+  "Invalid image size": "upload.failed",
 };
 
 /**

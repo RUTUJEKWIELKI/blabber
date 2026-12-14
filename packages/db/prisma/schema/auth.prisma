@@ -14,6 +14,7 @@ model User {
   bio           String?
   isPrivate Boolean @default(false)
   bannerStyle String?
+  bannerUrl String?
   statusText String?
   profileLinks Json?
   birthdayDay Int?

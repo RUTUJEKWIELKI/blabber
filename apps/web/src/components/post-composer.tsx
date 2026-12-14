@@ -6,7 +6,9 @@ import { BarChart3, CalendarClock, ImagePlus, Link2, Send, X } from "lucide-reac
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { useI18n } from "@/lib/i18n";
+import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
 import { ENV } from "@/env";
 import { QuotedPost } from "./post-extras";
@@ -73,6 +75,9 @@ export function PostComposer({
   const [showImage, setShowImage] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepth = useRef(0);
   const [schedule, setSchedule] = useState("");
   const [linkPreview, setLinkPreview] = useState<null | { url: string; title?: string; description?: string; image?: string; siteName?: string }>(null);
   const [linkLoading, setLinkLoading] = useState(false);
@@ -107,6 +112,9 @@ export function PostComposer({
     trpc.post.create.mutationOptions({
       onSuccess: async (post) => {
         setContent("");
+        setImageUrl("");
+        setImageAlt("");
+        setShowImage(false);
         restoredDraft.current = false;
         setError(null);
         toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
@@ -124,8 +132,27 @@ export function PostComposer({
   const progress = Math.min(content.length / MAX_POST_LENGTH, 1);
   const circumference = 2 * Math.PI * 9;
 
+  async function handleImageFile(file: File) {
+    if (parentId || uploadingImage) return;
+    setShowImage(true);
+    setUploadingImage(true);
+    setError(null);
+    try {
+      setImageUrl(await uploadImage(file, "post"));
+    } catch (uploadError) {
+      // Dictionary key for client failures, API message otherwise;
+      // tMessage localizes both at render time.
+      setError(
+        uploadErrorKey(uploadError) ??
+          (uploadError instanceof Error ? uploadError.message : "upload.failed"),
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
   function submit() {
-    if (!canSubmit || createPost.isPending) return;
+    if (!canSubmit || createPost.isPending || uploadingImage) return;
     setError(null);
     const options = showPoll ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
     if (showPoll && options.length < 2) { setError("composer.pollMinOptions"); return; }
@@ -164,10 +191,36 @@ export function PostComposer({
   }
   return (
     <form
-      className={cn("rounded-panel border border-border bg-card p-4 sm:p-5", className)}
+      className={cn(
+        "rounded-panel border border-border bg-card p-4 sm:p-5",
+        dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
+        className,
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
+      }}
+      onDragEnter={(event) => {
+        if (parentId || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        dragDepth.current += 1;
+        setDragOver(true);
+      }}
+      onDragOver={(event) => {
+        if (parentId || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragOver(false);
+      }}
+      onDrop={(event) => {
+        if (parentId) return;
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDragOver(false);
+        const file = event.dataTransfer.files[0];
+        if (file) void handleImageFile(file);
       }}
     >
       <div className="flex min-w-0 gap-3">
@@ -188,6 +241,15 @@ export function PostComposer({
             aria-autocomplete="list"
             aria-expanded={suggestions.length > 0}
             onChange={(event) => { setContent(event.target.value); void updateSuggestions(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
+            onPaste={(event) => {
+              if (parentId) return;
+              const file = [...event.clipboardData.items]
+                .find((item) => item.kind === "file" && item.type.startsWith("image/"))
+                ?.getAsFile();
+              if (!file) return;
+              event.preventDefault();
+              void handleImageFile(file);
+            }}
             onKeyDown={(event) => {
               if (suggestions.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();
@@ -239,9 +301,18 @@ export function PostComposer({
                 {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
               </div>}
               {showImage && <div className="space-y-2 rounded-panel border border-border bg-background p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ImageUploadButton label={t("upload.chooseImage")} uploading={uploadingImage} onFile={(file) => void handleImageFile(file)} />
+                  <span className="text-xs text-muted-foreground">{t("upload.formatsHint")}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">{t("upload.dropHint")}</p>
+                <span role="status" className="sr-only">{uploadingImage ? t("upload.uploading") : ""}</span>
                 <label className="block text-sm">{t("composer.imageUrl")}<input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com/photo.jpg" className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
                 <label className="block text-sm">{t("composer.altText")}<input value={imageAlt} maxLength={300} onChange={(e) => setImageAlt(e.target.value)} placeholder={t("composer.altPlaceholder")} className="mt-1 min-h-11 w-full rounded-control border border-control-border bg-card px-3 text-base" /></label>
-                {imageUrl && <img src={imageUrl} alt={imageAlt} className="max-h-64 w-full rounded-control object-cover" />}
+                {imageUrl && <div className="relative">
+                  <img src={imageUrl} alt={imageAlt} className="max-h-64 w-full rounded-control object-cover" />
+                  <button type="button" aria-label={t("upload.removeImage")} onClick={() => { setImageUrl(""); setImageAlt(""); }} className="absolute top-2 right-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-control border border-border bg-card text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><X className="size-4" aria-hidden="true" /></button>
+                </div>}
               </div>}
             </div>
           )}
@@ -271,7 +342,7 @@ export function PostComposer({
               )}
               <span className="hidden lg:inline">&middot; {t("composer.ctrlEnter")}</span>
             </p>
-            <Button type="submit" className="min-h-11 px-4" disabled={!canSubmit || createPost.isPending}>
+            <Button type="submit" className="min-h-11 px-4" disabled={!canSubmit || createPost.isPending || uploadingImage}>
               {createPost.isPending ? (
                 t("composer.posting")
               ) : (

@@ -3,8 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, KeyRound, MonitorSmartphone, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { BANNER_STYLES, ProfileHeader, type Profile } from "@/components/profile-header";
+import { UserAvatar } from "@/components/user-avatar";
 import { authClient } from "@/lib/auth-client";
+import { uploadErrorKey, uploadImage, type UploadPurpose } from "@/lib/upload";
 import {
   getAccent, getContrast, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
   setAccent, setContrast, setLanguage, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
@@ -68,6 +71,10 @@ export function ProfileExtrasSection({ user }: { user: any }) {
   const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
   const profile = profileQuery.data as Profile | undefined;
   const [bannerStyle, setBannerStyle] = useState("green");
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<UploadPurpose | null>(null);
+  const [saving, setSaving] = useState(false);
   const [statusText, setStatusText] = useState("");
   const [links, setLinks] = useState<Array<{ label: string; url: string }>>([{ label: "", url: "" }]);
   const [birthdayDay, setBirthdayDay] = useState("");
@@ -77,6 +84,8 @@ export function ProfileExtrasSection({ user }: { user: any }) {
   useEffect(() => {
     if (!profile) return;
     setBannerStyle(profile.bannerStyle ?? "green");
+    setBannerUrl(profile.bannerUrl ?? null);
+    setAvatarUrl(profile.image ?? null);
     setStatusText(profile.statusText ?? "");
     setLinks(profile.profileLinks?.length ? profile.profileLinks : [{ label: "", url: "" }]);
     setBirthdayDay(profile.birthdayDay ? String(profile.birthdayDay) : "");
@@ -84,14 +93,76 @@ export function ProfileExtrasSection({ user }: { user: any }) {
     setShowBirthday(Boolean(profile.showBirthday));
     setIsPrivate(Boolean(profile.isPrivate));
   }, [profile?.id]);
-  const save = useMutation(trpc.user.updateProfile.mutationOptions({
-    onSuccess: async () => { toast.success(t("settings.extrasSaved")); await queryClient.invalidateQueries(); },
-    onError: (e) => toast.error(tError(e)),
-  }));
-  const preview: Profile | null = profile ? { ...profile, bannerStyle, statusText: statusText || null, profileLinks: links.filter((l) => l.label && l.url), isPrivate, birthday: showBirthday && birthdayDay && birthdayMonth ? { day: Number(birthdayDay), month: Number(birthdayMonth) } : null } : null;
+  const save = useMutation(trpc.user.updateProfile.mutationOptions({}));
+  async function handleUpload(file: File, purpose: "avatar" | "banner") {
+    if (uploading || saving) return;
+    setUploading(purpose);
+    try {
+      const publicUrl = await uploadImage(file, purpose);
+      if (purpose === "avatar") setAvatarUrl(publicUrl);
+      else setBannerUrl(publicUrl);
+    } catch (error) {
+      const key = uploadErrorKey(error);
+      toast.error(key ? t(key) : tError(error));
+    } finally {
+      setUploading(null);
+    }
+  }
+  async function saveAll() {
+    if (saving || uploading) return;
+    setSaving(true);
+    try {
+      await save.mutateAsync({
+        bannerStyle, bannerUrl, statusText: statusText.trim() || null,
+        profileLinks: links.filter((l) => l.label.trim() && l.url.trim()),
+        birthdayDay: birthdayDay ? Number(birthdayDay) : null,
+        birthdayMonth: birthdayMonth ? Number(birthdayMonth) : null,
+        showBirthday, isPrivate,
+      });
+    } catch (error) {
+      toast.error(tError(error));
+      setSaving(false);
+      return;
+    }
+    // updateProfile does not accept an avatar; User.image goes through
+    // better-auth's updateUser, the same account record the session reads.
+    if (avatarUrl && avatarUrl !== (profile?.image ?? null)) {
+      try {
+        const result: any = await authClient.updateUser({ image: avatarUrl });
+        if (result?.error) throw new Error(result.error.message);
+        await authClient.getSession();
+      } catch {
+        toast.error(t("upload.avatarSaveFailed"));
+        await queryClient.invalidateQueries();
+        setSaving(false);
+        return;
+      }
+    }
+    toast.success(t("settings.extrasSaved"));
+    await queryClient.invalidateQueries();
+    setSaving(false);
+  }
+  const preview: Profile | null = profile ? { ...profile, bannerStyle, bannerUrl, image: avatarUrl, statusText: statusText || null, profileLinks: links.filter((l) => l.label && l.url), isPrivate, birthday: showBirthday && birthdayDay && birthdayMonth ? { day: Number(birthdayDay), month: Number(birthdayMonth) } : null } : null;
   return (
     <Section title={t("settings.extrasTitle")} description={t("settings.extrasBody")}>
       <div className="space-y-4">
+        <div>
+          <span className="text-sm font-medium">{t("upload.avatar")}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <UserAvatar name={profile?.name ?? user.name} image={avatarUrl} size="lg" />
+            <ImageUploadButton label={t("upload.changeAvatar")} uploading={uploading === "avatar"} disabled={!profile || saving || uploading !== null} onFile={(file) => void handleUpload(file, "avatar")} />
+            <span className="text-xs text-muted-foreground">{t("upload.formatsHint")}</span>
+          </div>
+        </div>
+        <div>
+          <span className="text-sm font-medium">{t("upload.bannerImage")}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <ImageUploadButton label={t("upload.uploadBanner")} uploading={uploading === "banner"} disabled={!profile || saving || uploading !== null} onFile={(file) => void handleUpload(file, "banner")} />
+            {bannerUrl && <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={saving || uploading !== null} onClick={() => setBannerUrl(null)}>{t("upload.removeBanner")}</Button>}
+          </div>
+          {bannerUrl && <p className="mt-2 text-xs text-muted-foreground">{t("upload.bannerOverridesStyle")}</p>}
+          <span role="status" className="sr-only">{uploading ? t("upload.uploading") : ""}</span>
+        </div>
         <div>
           <span className="text-sm font-medium">{t("settings.banner")}</span>
           <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t("settings.bannerStyle")}>
@@ -118,13 +189,7 @@ export function ProfileExtrasSection({ user }: { user: any }) {
           <div className="flex items-end"><Toggle label={t("settings.showBirthday")} checked={showBirthday} onChange={setShowBirthday} /></div>
         </div>
         <Toggle label={t("settings.privateAccount")} checked={isPrivate} onChange={setIsPrivate} />
-        <Button type="button" className="min-h-11" disabled={save.isPending} onClick={() => save.mutate({
-          bannerStyle, statusText: statusText.trim() || null,
-          profileLinks: links.filter((l) => l.label.trim() && l.url.trim()),
-          birthdayDay: birthdayDay ? Number(birthdayDay) : null,
-          birthdayMonth: birthdayMonth ? Number(birthdayMonth) : null,
-          showBirthday, isPrivate,
-        })}>{save.isPending ? t("common.saving") : t("settings.saveExtras")}</Button>
+        <Button type="button" className="min-h-11" disabled={saving || uploading !== null} onClick={() => void saveAll()}>{saving ? t("common.saving") : t("settings.saveExtras")}</Button>
         {preview && <div><h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t("settings.livePreview")}</h3><ProfileHeader profile={preview} showProfileLink={false} /></div>}
       </div>
     </Section>

@@ -1,0 +1,344 @@
+import { randomUUID } from "node:crypto";
+
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+/**
+ * Image uploads to any S3-compatible bucket (AWS S3, MinIO, Cloudflare R2,
+ * Supabase Storage, ...) via presigned PUT URLs.
+ *
+ * Flow: the client asks the API for a presigned URL, PUTs the file bytes
+ * directly to the bucket, then stores the returned `publicUrl` (post
+ * `imageUrl`, profile `image`/`bannerUrl`). File bytes never pass through
+ * this server. See docs/uploads.md for setup, bucket CORS and examples.
+ *
+ * Configuration is read from `process.env` on every call (not through the
+ * varlock `ENV` object) so uploads stay fully optional: without S3 config
+ * the rest of the app works and only the upload procedure reports
+ * "Image uploads are not configured".
+ */
+
+/** How long a presigned upload (PUT) URL stays valid, in seconds. */
+export const UPLOAD_URL_EXPIRES_IN = 300;
+/** How long a presigned download (GET) URL stays valid, in seconds. */
+export const DOWNLOAD_URL_EXPIRES_IN = 3600;
+/** Default per-image size cap when S3_UPLOAD_MAX_MB is unset/invalid. */
+export const DEFAULT_UPLOAD_MAX_MB = 8;
+/** Presigned uploads allowed per user per window (in-memory, per instance). */
+export const UPLOAD_RATE_LIMIT = 30;
+export const UPLOAD_RATE_WINDOW_MS = 10 * 60 * 1000;
+
+/** Allowlisted image content types mapped to the extension used in the key. */
+export const ALLOWED_IMAGE_TYPES: Readonly<Record<string, string>> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+};
+
+export type S3Config = {
+  bucket: string;
+  /** Custom endpoint for S3-compatible storage; undefined means AWS S3. */
+  endpoint?: string;
+  /** S3_REGION, falling back to AWS_REGION. */
+  region?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  /** Public base URL objects are read from (CDN / public bucket URL). */
+  publicBase?: string;
+  maxBytes: number;
+  /** Explicit opt-in for credential-less setups (e.g. an AWS IAM role). */
+  uploadsEnabled: boolean;
+};
+
+const clean = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, "");
+
+/** Parse S3 config from an env map. Pure; `env` defaults to process.env. */
+export function readS3Config(env: Record<string, string | undefined> = process.env): S3Config {
+  const maxMb = Number.parseFloat(env.S3_UPLOAD_MAX_MB ?? "");
+  return {
+    bucket: clean(env.S3_BUCKET) ?? "assets",
+    endpoint: clean(env.S3_ENDPOINT),
+    region: clean(env.S3_REGION) ?? clean(env.AWS_REGION),
+    accessKeyId: clean(env.AWS_ACCESS_KEY_ID),
+    secretAccessKey: clean(env.AWS_SECRET_ACCESS_KEY),
+    publicBase: clean(env.S3_PUBLIC_URL),
+    maxBytes: Math.floor((Number.isFinite(maxMb) && maxMb > 0 ? maxMb : DEFAULT_UPLOAD_MAX_MB) * 1024 * 1024),
+    uploadsEnabled: clean(env.S3_UPLOADS_ENABLED)?.toLowerCase() === "true",
+  };
+}
+
+/**
+ * Uploads count as configured when any of these holds:
+ * - both AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are set, or
+ * - S3_ENDPOINT is set (S3-compatible storage; credentials may still come
+ *   from the SDK default chain), or
+ * - S3_UPLOADS_ENABLED=true (explicit opt-in, e.g. pure AWS with an IAM
+ *   role and no keys in env — the SDK default credential chain applies).
+ */
+export function isS3Configured(config: S3Config): boolean {
+  return Boolean((config.accessKeyId && config.secretAccessKey) || config.endpoint || config.uploadsEnabled);
+}
+
+export type UploadValidation =
+  | { ok: true; ext: string }
+  | { ok: false; code: "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" };
+
+/**
+ * Validate a declared upload against the content-type allowlist and the
+ * size cap. The declared size is later bound into the presigned URL
+ * (ContentLength is signed), so the bucket rejects a different body size.
+ */
+export function validateUpload(input: { contentType: string; size: number }, maxBytes: number): UploadValidation {
+  const contentType = input.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const ext = ALLOWED_IMAGE_TYPES[contentType];
+  if (!ext) return { ok: false, code: "UNSUPPORTED_TYPE" };
+  if (!Number.isFinite(input.size) || input.size <= 0) return { ok: false, code: "INVALID_SIZE" };
+  if (input.size > maxBytes) return { ok: false, code: "TOO_LARGE" };
+  return { ok: true, ext };
+}
+
+/**
+ * Object key for a user's upload: `uploads/<userId>/<uuid>.<ext>`.
+ * The user id is sanitized to `[A-Za-z0-9_-]` so it can never escape its
+ * prefix (no `../`, no slashes); the uuid makes keys unguessable and
+ * collision-free, which is also why objects can be cached immutably.
+ */
+export function buildUploadKey(userId: string, ext: string, uuid: string = randomUUID()): string {
+  const safeUserId = userId.replace(/[^A-Za-z0-9_-]/g, "-");
+  const safeExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return `uploads/${safeUserId}/${uuid}.${safeExt}`;
+}
+
+/**
+ * Public read URL for an object key, in priority order:
+ * 1. S3_PUBLIC_URL base (CDN or provider public URL): `<base>/<key>`
+ * 2. custom endpoint, path-style (matches forcePathStyle): `<endpoint>/<bucket>/<key>`
+ * 3. AWS virtual-hosted style: `https://<bucket>.s3.<region>.amazonaws.com/<key>`
+ *    with region defaulting to us-east-1 when none is configured — set
+ *    S3_REGION/AWS_REGION to the bucket's real region on AWS.
+ */
+export function buildPublicUrl(
+  config: Pick<S3Config, "publicBase" | "endpoint" | "bucket" | "region">,
+  key: string,
+): string {
+  if (config.publicBase) return `${stripTrailingSlash(config.publicBase)}/${key}`;
+  if (config.endpoint) return `${stripTrailingSlash(config.endpoint)}/${config.bucket}/${key}`;
+  return `https://${config.bucket}.s3.${config.region ?? "us-east-1"}.amazonaws.com/${key}`;
+}
+
+/** Build an S3 client for a config. Path-style addressing, as per owner pattern. */
+export function createS3Client(config: S3Config): S3Client {
+  return new S3Client({
+    forcePathStyle: true,
+    // The SDK default (WHEN_SUPPORTED) bakes an empty-body CRC32 checksum
+    // into presigned PutObject URLs, which makes the browser's real PUT
+    // fail digest validation. Only send checksums when an operation
+    // requires one.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+    // Signing needs a region. With a custom endpoint and none configured,
+    // fall back to us-east-1 (MinIO accepts any region; set S3_REGION=auto
+    // for Cloudflare R2). Without an endpoint, leave it to the SDK chain.
+    ...(config.region
+      ? { region: config.region }
+      : config.endpoint
+        ? { region: "us-east-1" }
+        : {}),
+    // Without explicit keys the SDK default credential chain applies
+    // (env, shared config, IAM role, ...).
+    ...(config.accessKeyId && config.secretAccessKey
+      ? { credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey } }
+      : {}),
+  });
+}
+
+// Lazily created singleton, rebuilt only if the effective config changes
+// (env is read per request, so this also picks up config without a restart
+// in long-lived dev processes).
+let cachedClient: { cacheKey: string; client: S3Client } | null = null;
+
+export function getS3Client(config: S3Config): S3Client {
+  const cacheKey = JSON.stringify([
+    config.bucket,
+    config.endpoint,
+    config.region,
+    config.accessKeyId,
+    config.secretAccessKey,
+  ]);
+  if (!cachedClient || cachedClient.cacheKey !== cacheKey) {
+    cachedClient = { cacheKey, client: createS3Client(config) };
+  }
+  return cachedClient.client;
+}
+
+/** Injectable signer so tests can capture the command instead of signing. */
+export type PresignSigner = (
+  client: S3Client,
+  command: PutObjectCommand | GetObjectCommand,
+  expiresIn: number,
+) => Promise<string>;
+
+const defaultSigner: PresignSigner = (client, command, expiresIn) =>
+  getSignedUrl(client, command, {
+    expiresIn,
+    // By default the presigner only signs host + content-length and drops
+    // Content-Type/Cache-Control from the command entirely. Signing them
+    // binds the upload to the validated type and the immutable cache
+    // header — the client MUST send both headers verbatim on the PUT.
+    signableHeaders: new Set(["content-type", "cache-control"]),
+  });
+
+/**
+ * Presigned PUT URL for one object. ContentType, ContentLength and
+ * CacheControl are part of the signature: the bucket rejects an upload
+ * whose type or exact byte size differs from what was validated here, and
+ * the client must send `Content-Type` and
+ * `Cache-Control: public, max-age=31536000, immutable` verbatim on the PUT.
+ * Objects are immutable (uuid keys), hence the year-long cache.
+ */
+export async function createPresignedUploadUrl(options: {
+  config: S3Config;
+  key: string;
+  contentType: string;
+  size: number;
+  expiresIn?: number;
+  client?: S3Client;
+  sign?: PresignSigner;
+}): Promise<string> {
+  const command = new PutObjectCommand({
+    Bucket: options.config.bucket,
+    Key: options.key,
+    ContentType: options.contentType,
+    ContentLength: options.size,
+    CacheControl: "public, max-age=31536000, immutable",
+  });
+  return (options.sign ?? defaultSigner)(
+    options.client ?? getS3Client(options.config),
+    command,
+    options.expiresIn ?? UPLOAD_URL_EXPIRES_IN,
+  );
+}
+
+/**
+ * Presigned GET URL for one object (1 hour). Helper for a future private
+ * bucket setup; not exposed over tRPC — public reads go through
+ * `buildPublicUrl` today.
+ */
+export async function createPresignedDownloadUrl(options: {
+  config: S3Config;
+  key: string;
+  expiresIn?: number;
+  client?: S3Client;
+  sign?: PresignSigner;
+}): Promise<string> {
+  const command = new GetObjectCommand({ Bucket: options.config.bucket, Key: options.key });
+  return (options.sign ?? defaultSigner)(
+    options.client ?? getS3Client(options.config),
+    command,
+    options.expiresIn ?? DOWNLOAD_URL_EXPIRES_IN,
+  );
+}
+
+export type RateLimiter = {
+  /** Record a hit for `key`; returns false when the window is exhausted. */
+  check: (key: string) => boolean;
+};
+
+/**
+ * Sliding-window rate limiter. In-memory and per server instance: with
+ * several instances the effective limit multiplies, and it resets on
+ * restart. Good enough as upload abuse friction; move to Redis/DB if the
+ * deployment grows.
+ */
+export function createRateLimiter(options?: {
+  limit?: number;
+  windowMs?: number;
+  now?: () => number;
+}): RateLimiter {
+  const limit = options?.limit ?? UPLOAD_RATE_LIMIT;
+  const windowMs = options?.windowMs ?? UPLOAD_RATE_WINDOW_MS;
+  const now = options?.now ?? Date.now;
+  const hits = new Map<string, number[]>();
+
+  return {
+    check(key) {
+      const at = now();
+      const recent = (hits.get(key) ?? []).filter((t) => at - t < windowMs);
+      if (recent.length >= limit) {
+        hits.set(key, recent);
+        return false;
+      }
+      recent.push(at);
+      hits.set(key, recent);
+      return true;
+    },
+  };
+}
+
+/** Shared limiter for presigned uploads (30 per user per 10 minutes). */
+export const uploadRateLimiter = createRateLimiter();
+
+export type UploadErrorCode = "NOT_CONFIGURED" | "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" | "RATE_LIMITED";
+
+export class UploadError extends Error {
+  readonly code: UploadErrorCode;
+  constructor(code: UploadErrorCode) {
+    super(code);
+    this.name = "UploadError";
+    this.code = code;
+  }
+}
+
+export type PresignedUpload = {
+  uploadUrl: string;
+  publicUrl: string;
+  key: string;
+  expiresIn: number;
+};
+
+/**
+ * Full presign flow used by the tRPC router: config check, validation,
+ * per-user rate limit, key generation, signing. Throws UploadError with a
+ * stable code; the router maps codes to user-facing messages.
+ * `purpose` is accepted for future per-purpose rules (size caps, prefixes);
+ * today all purposes share the same limits and key layout.
+ */
+export async function createImageUpload(
+  input: { userId: string; contentType: string; size: number; purpose: "post" | "avatar" | "banner" },
+  deps?: { config?: S3Config; rateLimiter?: RateLimiter; client?: S3Client; sign?: PresignSigner },
+): Promise<PresignedUpload> {
+  const config = deps?.config ?? readS3Config();
+  if (!isS3Configured(config)) throw new UploadError("NOT_CONFIGURED");
+
+  const validation = validateUpload(input, config.maxBytes);
+  if (!validation.ok) throw new UploadError(validation.code);
+
+  if (!(deps?.rateLimiter ?? uploadRateLimiter).check(input.userId)) {
+    throw new UploadError("RATE_LIMITED");
+  }
+
+  const key = buildUploadKey(input.userId, validation.ext);
+  const uploadUrl = await createPresignedUploadUrl({
+    config,
+    key,
+    // Sign the normalized content type the client must send on the PUT.
+    contentType: input.contentType.split(";")[0]?.trim().toLowerCase() ?? input.contentType,
+    size: input.size,
+    client: deps?.client,
+    sign: deps?.sign,
+  });
+
+  return {
+    uploadUrl,
+    publicUrl: buildPublicUrl(config, key),
+    key,
+    expiresIn: UPLOAD_URL_EXPIRES_IN,
+  };
+}

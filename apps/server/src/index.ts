@@ -1,3 +1,9 @@
+// Load a plain .env into process.env first (never overrides existing
+// values). Varlock (via ./env.server) still validates its own schema;
+// dotenv only supplements process.env, e.g. the optional S3_* upload
+// config that @blabber/api reads directly. See docs/uploads.md.
+import "dotenv/config";
+
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";

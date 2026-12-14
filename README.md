@@ -30,6 +30,15 @@ Ukrainian, following the browser language by default with a selector in
 Settings. Architecture, negotiation rules and the hardcoded-text audit:
 `docs/i18n.md` (`node scripts/check-i18n.mjs`).
 
+## Image uploads
+
+Post images, avatars and profile banners upload straight from the browser
+to any S3-compatible bucket (AWS S3, MinIO, Cloudflare R2, Supabase
+Storage) via presigned PUT URLs — the server only signs, it never receives
+file bytes. Uploads are optional: without S3 env config the app runs
+normally and the upload procedure reports "not configured". Flow, env
+variables, bucket CORS and provider examples: `docs/uploads.md`.
+
 Design system: `docs/design-system.md`. Latest big change:
 `docs/mega-update-2026-12-13.md` (includes the database migration notes —
 apply it before deploying that code).

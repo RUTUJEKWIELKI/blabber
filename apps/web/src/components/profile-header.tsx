@@ -36,6 +36,7 @@ export type Profile = {
   isFollowing: boolean;
   isPrivate?: boolean;
   bannerStyle?: string | null;
+  bannerUrl?: string | null;
   statusText?: string | null;
   profileLinks?: Array<{ label: string; url: string }>;
   birthday?: { day: number; month: number } | null;
@@ -107,7 +108,11 @@ export function ProfileHeader({
       aria-label={t("common.profileOf", { name: profile.name })}
       className="overflow-hidden rounded-panel border border-border bg-card p-5 sm:p-6"
     >
-      <div aria-hidden="true" className={`-mx-5 -mt-5 mb-5 h-20 sm:-mx-6 sm:-mt-6 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
+      {profile.bannerUrl ? (
+        <img src={profile.bannerUrl} alt="" aria-hidden="true" className="-mx-5 -mt-5 mb-5 h-20 w-[calc(100%+2.5rem)] max-w-none object-cover sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]" />
+      ) : (
+        <div aria-hidden="true" className={`-mx-5 -mt-5 mb-5 h-20 sm:-mx-6 sm:-mt-6 ${BANNER_STYLES[profile.bannerStyle ?? "green"] ?? BANNER_STYLES.green}`} />
+      )}
       <div className="flex min-w-0 flex-wrap items-start gap-4">
         <UserAvatar
           name={profile.name}

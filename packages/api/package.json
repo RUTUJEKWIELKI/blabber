@@ -9,6 +9,8 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@blabber/auth": "workspace:*",
     "@blabber/db": "workspace:*",
     "@trpc/client": "catalog:",

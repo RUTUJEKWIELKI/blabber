@@ -65,6 +65,7 @@ const profileSelect = {
   bio: true,
   isPrivate: true,
   bannerStyle: true,
+  bannerUrl: true,
   statusText: true,
   profileLinks: true,
   birthdayDay: true,
@@ -125,6 +126,7 @@ function serializeProfile(
     isFollowing,
     isPrivate: Boolean(user.isPrivate),
     bannerStyle: user.bannerStyle ?? null,
+    bannerUrl: user.bannerUrl ?? null,
     statusText: user.statusText ?? null,
     profileLinks: Array.isArray(user.profileLinks) ? user.profileLinks : [],
     birthday: user.showBirthday && user.birthdayDay && user.birthdayMonth ? { day: user.birthdayDay, month: user.birthdayMonth } : null,
@@ -268,6 +270,24 @@ export const userRouter = router({
         dateOfBirth: optionalDateOfBirth,
         isPrivate: z.boolean().optional(),
         bannerStyle: optionalText(40, "Banner style is too long"),
+        bannerUrl: z
+          .string()
+          .trim()
+          .max(500, "Banner URL is too long")
+          .nullable()
+          .optional()
+          .transform((value, ctx) => {
+            if (value === undefined) return undefined;
+            if (!value) return null;
+            if (!/^https?:\/\/\S+$/i.test(value)) {
+              ctx.addIssue({
+                code: "custom",
+                message: "Enter a full banner URL, starting with https://",
+              });
+              return z.NEVER;
+            }
+            return value;
+          }),
         statusText: optionalText(80, "Status must be at most 80 characters"),
         profileLinks: z.array(z.object({ label: z.string().trim().min(1).max(30), url: z.string().trim().max(300).refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL") })).max(3).optional(),
         birthdayDay: z.number().int().min(1).max(31).nullable().optional(),
@@ -276,7 +296,7 @@ export const userRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { dateOfBirth, name, username, bio, website, country, city, gender, isPrivate, bannerStyle, statusText, profileLinks, birthdayDay, birthdayMonth, showBirthday } = input;
+      const { dateOfBirth, name, username, bio, website, country, city, gender, isPrivate, bannerStyle, bannerUrl, statusText, profileLinks, birthdayDay, birthdayMonth, showBirthday } = input;
 
       const data: {
         name?: string;
@@ -289,6 +309,7 @@ export const userRouter = router({
         dateOfBirth?: Date | null;
         isPrivate?: boolean;
         bannerStyle?: string | null;
+        bannerUrl?: string | null;
         statusText?: string | null;
         profileLinks?: unknown;
         birthdayDay?: number | null;
@@ -306,6 +327,7 @@ export const userRouter = router({
       if (dateOfBirth !== undefined) data.dateOfBirth = dateOfBirth;
       if (isPrivate !== undefined) data.isPrivate = isPrivate;
       if (bannerStyle !== undefined) data.bannerStyle = bannerStyle;
+      if (bannerUrl !== undefined) data.bannerUrl = bannerUrl;
       if (statusText !== undefined) data.statusText = statusText;
       if (profileLinks !== undefined) data.profileLinks = profileLinks;
       if (birthdayDay !== undefined) data.birthdayDay = birthdayDay;
