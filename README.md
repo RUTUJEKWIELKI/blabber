@@ -243,8 +243,7 @@ Please do not open public issues for vulnerabilities. See
 
 ## License
 
-No license has been chosen yet. Until the owner adds one, all rights are
-reserved and the code is published for viewing and evaluation only.
+Source-available under the [PolyForm Shield License 1.0.0](LICENSE). You may use, modify, and share the code, but you may not use it to provide a product or service that competes with incommon. This is not an open-source license.
 
 ## Acknowledgements
 
