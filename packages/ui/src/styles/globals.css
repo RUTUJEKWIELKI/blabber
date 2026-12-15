@@ -725,3 +725,78 @@ html[data-reduce-motion="true"] *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* Sonner owns positioning, stacking and swipe gestures. */
+.cn-toast[data-sonner-toast] {
+  --toast-accent: var(--info);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  width: min(var(--width), calc(100dvw - 2rem));
+  padding: .625rem .5rem .625rem .875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-elevated);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-popover);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.cn-toast[data-type="success"] { --toast-accent: var(--success); }
+.cn-toast[data-type="warning"] { --toast-accent: var(--warning); }
+.cn-toast[data-type="error"] { --toast-accent: var(--destructive); }
+
+.cn-toast [data-icon] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--toast-accent) 11%, transparent);
+  color: var(--toast-accent);
+}
+
+.cn-toast [data-content] { flex: 1 1 6rem; min-width: 0; }
+.cn-toast [data-title] { font-weight: 600; }
+.cn-toast[data-sonner-toast] [data-description] {
+  margin-top: .125rem;
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+}
+
+.cn-toast :is([data-button], [data-close-button]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 2.75rem;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.cn-toast [data-button] {
+  padding-inline: .875rem;
+  max-width: 100%;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.cn-toast [data-close-button] {
+  order: 1;
+  width: 2.75rem;
+  flex: none;
+}
+
+.cn-toast [data-close-button] svg { width: 1rem; height: 1rem; }
+.cn-toast [data-cancel], .cn-toast [data-close-button]:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.cn-toast [data-button]:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.cn-toast button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

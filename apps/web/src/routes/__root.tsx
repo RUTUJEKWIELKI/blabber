@@ -85,11 +85,23 @@ function RootComponent() {
               <Beta7Chrome />
               <ExternalLinks />
             </MaintenanceGate>
-            <Toaster richColors closeButton mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))", left: "1rem", right: "1rem" }} />
+            <AppNotifications />
           </I18nProvider>
         </AstryxTheme>
       </ThemeProvider>
     </>
+  );
+}
+
+function AppNotifications() {
+  const { t } = useI18n();
+  return (
+    <Toaster
+      closeButton
+      containerAriaLabel={t("nav.notifications")}
+      toastOptions={{ closeButtonAriaLabel: t("common.close") }}
+      mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))", left: "1rem", right: "1rem" }}
+    />
   );
 }
 
