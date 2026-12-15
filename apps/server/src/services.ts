@@ -13,7 +13,7 @@ import {
 import { enqueueEmail } from "@blabber/api/lib/email";
 import { createPrismaClient } from "@blabber/db";
 
-import { ENV } from "./env.server";
+import { authOrigin, ENV, webOrigins } from "./env.server";
 import { translateServer } from "./i18n";
 
 export const db = createPrismaClient(ENV);
@@ -42,13 +42,16 @@ const OPTIONAL_AUTH_ENV = [
 ] as const;
 
 const authConfig: AuthConfig = {
-  BETTER_AUTH_URL: ENV.BETTER_AUTH_URL,
+  BETTER_AUTH_URL: authOrigin,
   BETTER_AUTH_SECRET: ENV.BETTER_AUTH_SECRET,
-  CORS_ORIGIN: ENV.CORS_ORIGIN,
+  CORS_ORIGIN: webOrigins,
 };
 for (const key of OPTIONAL_AUTH_ENV) {
   const value = process.env[key]?.trim();
   if (value) authConfig[key] = value;
+}
+if (authOrigin !== ENV.BETTER_AUTH_URL) {
+  authConfig.PASSKEY_RP_ID ??= new URL(ENV.BETTER_AUTH_URL).hostname;
 }
 
 /**

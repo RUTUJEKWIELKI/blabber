@@ -7,7 +7,14 @@
     },
     "server": {
       "root": "apps/server",
-      "framework": "fastify"
+      "framework": "fastify",
+      "entrypoint": "src/index.ts",
+      "buildCommand": "pnpm --filter @blabber/db build",
+      "functions": {
+        "src/index.ts": {
+          "includeFiles": ".env.schema"
+        }
+      }
     },
     "web": {
       "root": "apps/web",
