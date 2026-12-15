@@ -9,10 +9,10 @@
       "root": "apps/server",
       "framework": "fastify",
       "entrypoint": "src/index.ts",
-      "buildCommand": "pnpm run env:generate && pnpm --filter @blabber/db build",
+      "buildCommand": "pnpm run env:generate && pnpm --filter @blabber/db build && cp .env.schema varlock.env.schema",
       "functions": {
-        "src/index.ts": {
-          "includeFiles": ".env.schema"
+        "**": {
+          "includeFiles": "varlock.env.schema"
         }
       }
     },

@@ -1,11 +1,16 @@
-import { existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { ENV } from "./env";
 
 if (process.env.VERCEL === "1") {
   // Vercel ships the runtime package without the Varlock CLI executable.
   const { internal } = await import("varlock");
-  const schemaPath = existsSync("apps/server/.env.schema") ? "apps/server/.env.schema" : ".env.schema";
+  const schemaUrl = new URL("../varlock.env.schema", import.meta.url);
+  if (!readFileSync(schemaUrl, "utf8").trim()) {
+    throw new Error("The packaged Varlock schema is empty");
+  }
+  const schemaPath = fileURLToPath(schemaUrl);
   const graph = await internal.loadEnvGraph({ entryFilePaths: [schemaPath], skipCache: true });
   internal.checkForSchemaErrors(graph);
   await graph.resolveEnvValues();
