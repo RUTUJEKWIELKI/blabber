@@ -9,7 +9,7 @@
       "root": "apps/server",
       "framework": "fastify",
       "entrypoint": "src/index.ts",
-      "buildCommand": "pnpm --filter @blabber/db build",
+      "buildCommand": "pnpm run env:generate && pnpm --filter @blabber/db build",
       "functions": {
         "src/index.ts": {
           "includeFiles": ".env.schema"
@@ -18,7 +18,8 @@
     },
     "web": {
       "root": "apps/web",
-      "framework": "vite"
+      "framework": "vite",
+      "buildCommand": "pnpm run env:generate && pnpm exec turbo run build --filter=web"
     }
   },
   "rewrites": [
