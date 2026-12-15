@@ -2,6 +2,9 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  # These postinstall scripts only suggest running astryx init.
+  "@astryxdesign/cli": false
+  "@astryxdesign/core": false
   esbuild: true
   sharp: true
   "@prisma/client": true
@@ -24,3 +27,6 @@ catalog:
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
   tailwindcss: ^4.3.5
+# Already locked on master. Keep the 24-hour policy for all other versions.
+minimumReleaseAgeExclude:
+  - ioredis@6.2.0

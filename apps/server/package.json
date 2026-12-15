@@ -7,7 +7,7 @@
     "check-types": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
-    "dev": "varlock run --path ../../.env.local -- tsx watch src/index.ts",
+    "dev": "varlock run --path ../../.env.local -- node --use-system-ca --watch --import tsx src/index.ts",
     "start": "varlock run --path ../../.env.local -- node dist/index.mjs",
     "env:generate": "varlock codegen",
     "auth:generate": "varlock run -- pnpm dlx auth@1.7.30 generate --config src/services.ts --output ../../docs/generated/auth-reference.prisma --yes && echo UWAGA: wygenerowano tylko plik referencyjny docs/generated/auth-reference.prisma. NIE nadpisuj packages/db/prisma/schema/auth.prisma - porownaj roznice recznie, modele TwoFactor i Passkey sa juz w account.prisma i beta1.prisma."

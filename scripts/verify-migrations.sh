@@ -69,4 +69,40 @@ pnpm run db:generate
 (cd packages/db && pnpm exec prisma migrate deploy)
 (cd packages/db && pnpm exec prisma migrate status)
 node scripts/audit-migrations.mjs
+# Exercise the exact migration against absent, populated and empty legacy
+# columns. A temporary table shadows public.session only in this connection.
+cleanup_sql=packages/db/prisma/migrations/20261217030000_cleanup_session_impersonation/migration.sql
+{
+  cat <<'SQL'
+BEGIN;
+CREATE TEMP TABLE "session" (id text PRIMARY KEY);
+INSERT INTO "session" VALUES ('test-session');
+SQL
+  cat "$cleanup_sql"
+  cat <<'SQL'
+ALTER TABLE "session" ADD COLUMN "impersonatedBy" text;
+UPDATE "session" SET "impersonatedBy" = 'test-admin';
+SQL
+  cat "$cleanup_sql"
+  cat <<'SQL'
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM "session" WHERE "impersonatedBy" = 'test-admin') THEN
+    RAISE EXCEPTION 'Legacy session metadata lost';
+  END IF;
+END $$;
+UPDATE "session" SET "impersonatedBy" = NULL;
+SQL
+  cat "$cleanup_sql"
+  cat <<'SQL'
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM pg_attribute WHERE attrelid = '"session"'::regclass
+             AND attname = 'impersonatedBy' AND NOT attisdropped)
+     OR NOT EXISTS (SELECT FROM "session" WHERE id = 'test-session') THEN
+    RAISE EXCEPTION 'Session cleanup failed';
+  END IF;
+END $$;
+ROLLBACK;
+SQL
+} | docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+  psql -X -U "$POSTGRES_USER" -d "$VERIFY_DB" -v ON_ERROR_STOP=1
 echo "OK: wszystkie migracje zastosowane na czystej bazie $VERIFY_DB."
