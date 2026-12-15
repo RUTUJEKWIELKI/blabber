@@ -376,6 +376,13 @@ html[data-reduce-motion="true"] *::after {
       background-image: var(--wallpaper, none);
     }
 
+    /* Keep turtles near the edges of widescreen displays. */
+    @media (min-aspect-ratio: 16/9) and (max-aspect-ratio: 22/9) {
+      :root[data-wallpaper="strafes"] body:has(.social-shell) {
+        background-size: 106% auto;
+      }
+    }
+
     .social-shell {
       --frame-gap: min(2dvh, 1.5rem);
       --frame-edge: calc(2 * var(--spacing));
@@ -494,7 +501,7 @@ html[data-reduce-motion="true"] *::after {
     --wallpaper: radial-gradient(ellipse at top right, oklch(74% 0.238 322.16), transparent 60%),
       linear-gradient(135deg, oklch(12.9% 0.042 264.695), oklch(45.7% 0.24 277.023), oklch(70.7% 0.165 254.624));
   }
-  [data-wallpaper="bridge"] { --wallpaper: url("/bay.webp"); }
+  [data-wallpaper="strafes"] { --wallpaper: url("/strafes.webp"); }
   [data-wallpaper="plain"] { --wallpaper: none; }
 }
 

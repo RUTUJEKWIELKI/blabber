@@ -159,6 +159,22 @@ describe("preference storage and application", () => {
     expect(getWallpaper()).toBe("dusk");
   });
 
+  it("replaces the former bridge wallpaper with Strafes", () => {
+    window.localStorage.setItem("incommon:wallpaper", "bridge");
+    expect(getWallpaper()).toBe("strafes");
+  });
+
+  it("restores local images and rejects external URLs in photo slots", () => {
+    window.localStorage.setItem("incommon:wallpaper:photo1", "data:image/webp;base64,AAAA");
+    setWallpaper("photo1");
+    applyStoredPreferences();
+    expect(document.documentElement.style.getPropertyValue("--wallpaper")).toContain("data:image/webp");
+    window.localStorage.setItem("incommon:wallpaper:photo1", "https://example.org/track");
+    applyStoredPreferences();
+    expect(getWallpaper()).toBe("aurora");
+    expect(document.documentElement.style.getPropertyValue("--wallpaper")).toBe("");
+  });
+
   it("applies the wallpaper immediately and restores it from local storage", () => {
     setWallpaper("sunset");
     expect(document.documentElement.dataset.wallpaper).toBe("sunset");
