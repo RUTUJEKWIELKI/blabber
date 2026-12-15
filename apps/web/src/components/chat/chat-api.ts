@@ -229,9 +229,6 @@ export function useChatEvents(handler: (event: ChatEvent) => void) {
 /* ------------------------------------------------------------------ */
 
 export const MINI_CHAT_EVENT = "incommon:open-mini-chat";
-/** Broadcast when the mini window opens/closes so floating UI (the
- * Feedback button) can move out of its way instead of overlapping (A19). */
-export const MINI_CHAT_STATE_EVENT = "incommon:mini-chat-state";
 export const START_CALL_EVENT = "incommon:start-call";
 
 export function openMiniChat(conversationId: string) {

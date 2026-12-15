@@ -5,14 +5,13 @@ import { authClient } from "@/lib/auth-client";
 import { ClientErrorDeduper } from "@/lib/beta7";
 import { trpcClient } from "@/utils/trpc";
 
-import { FeedbackDialog } from "./feedback-dialog";
 import { PwaUpdatePrompt } from "./pwa-update";
 import { BetaTour } from "./tour";
 
 /**
  * Beta launch chrome mounted once in the root route (Etap Beta 7):
  * client error capture into ErrorLog, PWA update prompt, and — for
- * signed-in users outside auth/onboarding/admin — feedback + guided tour.
+ * signed-in users outside auth/onboarding/admin — guided tour.
  */
 export function Beta7Chrome() {
   const { data: session } = authClient.useSession();
@@ -56,10 +55,7 @@ export function Beta7Chrome() {
     <>
       <PwaUpdatePrompt />
       {session && !quietPath ? (
-        <>
-          <BetaTour />
-          <FeedbackDialog />
-        </>
+        <BetaTour />
       ) : null}
     </>
   );

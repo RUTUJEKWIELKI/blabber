@@ -198,6 +198,24 @@ services:
       start_period: 10s
     logging: *default-logging
 
+  reader:
+    build: ./deploy/reader
+    network_mode: none
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./deploy/reader/seccomp.json
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=192m,nosuid,nodev
+    volumes:
+      - reader-socket:/run/reader
+
   server:
     build:
       context: .
@@ -209,7 +227,10 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${SERVER_PORT:-3000}:3000"
+    volumes:
+      - reader-socket:/run/reader:ro
     environment:
+      READER_SOCKET: /run/reader/render.sock
       NODE_ENV: production
       APP_VERSION: ${APP_VERSION:-}
       DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}?schema=public
@@ -256,6 +277,8 @@ services:
       WORKER_DISABLED: ${WORKER_DISABLED:-}
       WORKER_INTERVAL_MS: ${WORKER_INTERVAL_MS:-15000}
     depends_on:
+      reader:
+        condition: service_started
       postgres:
         condition: service_healthy
       redis:
@@ -362,6 +385,7 @@ configs:
         enabled: false
 
 volumes:
+  reader-socket:
   postgres-data:
   redis-data:
   minio-data:

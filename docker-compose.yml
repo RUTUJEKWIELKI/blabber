@@ -221,6 +221,25 @@ services:
   # apps/server/.env) as before; runtime values below point the server
   # at the compose services. DATABASE_URL etc. in apps/server/.env must
   # agree with POSTGRES_* / S3_* / LIVEKIT_* used here.
+  reader:
+    profiles: [app]
+    build: ./deploy/reader
+    network_mode: none
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./deploy/reader/seccomp.json
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=192m,nosuid,nodev
+    volumes:
+      - reader-socket:/run/reader
+
   server:
     profiles: [app]
     build:
@@ -235,7 +254,10 @@ services:
     env_file:
       - path: apps/server/.env
         required: false
+    volumes:
+      - reader-socket:/run/reader:ro
     environment:
+      READER_SOCKET: /run/reader/render.sock
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001}
       DATABASE_URL: postgresql://${POSTGRES_USER:-blabber}:${POSTGRES_PASSWORD:-blabber-dev-password}@postgres:5432/${POSTGRES_DB:-blabber}
       REDIS_URL: redis://:${REDIS_PASSWORD:-blabber-redis-dev-password}@redis:6379
@@ -254,6 +276,8 @@ services:
       TURN_STATIC_AUTH_SECRET: ${TURN_STATIC_AUTH_SECRET:-blabber-turn-dev-secret}
       TURN_REALM: ${TURN_REALM:-localhost}
     depends_on:
+      reader:
+        condition: service_started
       postgres:
         condition: service_healthy
       redis:
@@ -332,6 +356,7 @@ configs:
         enabled: false
 
 volumes:
+  reader-socket:
   postgres-data:
   redis-data:
   minio-data:

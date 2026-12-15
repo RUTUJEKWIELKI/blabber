@@ -3,6 +3,7 @@ import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { MaintenanceNotice } from "@/components/maintenance";
 import { formatDate } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
@@ -467,39 +468,52 @@ export function FlagsTab() {
 
   const [key, setKey] = useState("");
   const [description, setDescription] = useState("");
-  const [maintenanceMessage, setMaintenanceMessage] = useState("");
+  const [draft, setDraft] = useState<string | null>(null);
 
   const maintenance = (list.data as unknown as any[] | undefined)?.find((flag: any) => flag.key === "maintenance");
+  const savedMessage = typeof maintenance?.value?.message === "string" ? maintenance.value.message : "";
+  const maintenanceMessage = draft ?? savedMessage;
   const otherFlags = ((list.data ?? []) as unknown as any[]).filter((flag: any) => flag.key !== "maintenance");
 
   return (
     <div className="space-y-4">
       <section className={panelCls}>
-        <SectionTitle>{t("admin.maintenanceTitle")}</SectionTitle>
+        <SectionTitle>Maintenance · {t("admin.maintenanceTitle")}</SectionTitle>
         <p className="mt-1 text-sm text-muted-foreground">{t("admin.maintenanceBody")}</p>
         <p className="mt-2 text-sm font-semibold">
-          {maintenance?.enabled ? t("admin.maintenanceOn") : t("admin.maintenanceOff")}
+          {list.isPending ? t("common.loading") : list.isError ? t("admin.loadError") : maintenance?.enabled ? t("admin.maintenanceOn") : t("admin.maintenanceOff")}
         </p>
         <label className={`${labelCls} mt-3`}>
           {t("admin.maintenanceMessage")}
           <input
             value={maintenanceMessage}
-            onChange={(e) => setMaintenanceMessage(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             maxLength={500}
             className={inputCls}
           />
         </label>
-        <div className="mt-3">
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer py-2 font-medium text-primary-text">{t("service.preview")}</summary>
+          <MaintenanceNotice message={maintenanceMessage} />
+        </details>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Button type="button" variant="outline"
+            disabled={!maintenance || list.isError || setFlag.isPending || savedMessage === maintenanceMessage.trim()}
+            onClick={() => setFlag.mutate({
+              key: "maintenance", enabled: maintenance.enabled, message: maintenanceMessage.trim() || null,
+            }, { onSuccess: () => setDraft(null) })}>
+            {t("common.save")}
+          </Button>
           <ConfirmButton
             label={maintenance?.enabled ? t("common.off") : t("common.on")}
             variant={maintenance?.enabled ? "outline" : "destructive"}
-            disabled={setFlag.isPending || list.isPending}
+            disabled={setFlag.isPending || !maintenance || list.isError}
             onConfirm={() =>
               setFlag.mutate({
                 key: "maintenance",
                 enabled: !maintenance?.enabled,
                 message: maintenanceMessage.trim() || null,
-              })
+              }, { onSuccess: () => setDraft(null) })
             }
           />
         </div>
@@ -524,7 +538,7 @@ export function FlagsTab() {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className={labelCls}>
             {t("admin.colKey")}
-            <input value={key} onChange={(e) => setKey(e.target.value)} required maxLength={61} className={inputCls} />
+            <input value={key} onChange={(e) => setKey(e.target.value)} required pattern="(?!maintenance$)[a-z][a-z0-9_\-]{1,60}" maxLength={61} className={inputCls} />
           </label>
           <label className={labelCls}>
             {t("admin.flagDescription")}

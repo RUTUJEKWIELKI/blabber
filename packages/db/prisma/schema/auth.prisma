@@ -11,6 +11,7 @@ model User {
   country       String?
   city          String?
   website       String?
+  isBusiness    Boolean @default(false)
   bio           String?
   isPrivate Boolean @default(false)
   bannerStyle String?

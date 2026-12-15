@@ -1,3 +1,5 @@
+import { readPage } from "../lib/reader";
+import { createSharedRateLimiter } from "../lib/rate-limit";
 import { randomBytes } from "node:crypto";
 
 import { TRPCError } from "@trpc/server";
@@ -233,7 +235,14 @@ async function requireVisibleStory(db: any, me: string, storyId: string) {
   return { story, meta };
 }
 
+const readerLimit = createSharedRateLimiter({ name: "private-reader", limit: 20, windowMs: 60000 });
+
 export const socialRouter = router({
+  readPage: protectedProcedure.input(z.object({ url: z.string().max(2048) })).mutation(async ({ ctx, input }) => {
+    if (!await readerLimit.allow(ctx.session.user.id)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
+    try { return await readPage(input.url); }
+    catch { throw new TRPCError({ code: "BAD_REQUEST", message: "Page unavailable" }); }
+  }),
   // -----------------------------------------------------------------------
   // Friends
   // -----------------------------------------------------------------------

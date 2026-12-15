@@ -12,6 +12,7 @@ export type ProfileFormValues = {
   name: string;
   username: string;
   bio: string;
+  isBusiness: boolean;
   website: string;
   country: string;
   city: string;
@@ -23,6 +24,7 @@ type ProfileLike = {
   name?: string | null;
   username?: string | null;
   bio?: string | null;
+  isBusiness?: boolean;
   website?: string | null;
   country?: string | null;
   city?: string | null;
@@ -42,6 +44,7 @@ export function profileFormValues(source: ProfileLike): ProfileFormValues {
     name: source.name ?? "",
     username: source.username ?? "",
     bio: source.bio ?? "",
+    isBusiness: source.isBusiness ?? false,
     website: source.website ?? "",
     country: source.country ?? "",
     city: source.city ?? "",

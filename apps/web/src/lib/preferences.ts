@@ -41,6 +41,7 @@ const KEYS = {
   textSize: "incommon:text-size",
   reduceMotion: "incommon:reduce-motion",
   accent: "incommon:accent",
+  wallpaper: "incommon:wallpaper",
   language: "incommon:language",
   timeFormat: "incommon:time-format",
   soundNotifications: "incommon:sound-notifications",
@@ -126,6 +127,20 @@ export function parseReadPostIds(value: string | null): string[] {
   } catch {
     return [];
   }
+}
+
+// Browser-only wallpaper. Never include it in account personalization.
+export const WALLPAPERS = ["aurora", "lagoon", "sunset", "dusk", "bridge", "plain"] as const;
+export type Wallpaper = (typeof WALLPAPERS)[number];
+
+export function getWallpaper(): Wallpaper {
+  const saved = read(KEYS.wallpaper);
+  return WALLPAPERS.find(value => value === saved) ?? WALLPAPERS[0];
+}
+
+export function setWallpaper(value: Wallpaper) {
+  document.documentElement.dataset.wallpaper = value;
+  write(KEYS.wallpaper, value);
 }
 
 // --- Feed density (existing API, unchanged behaviour) ---
@@ -417,6 +432,7 @@ export function shouldApplyPersonalizationTheme(
 
 export function applyStoredPreferences() {
   const root = document.documentElement;
+  root.dataset.wallpaper = getWallpaper();
   root.dataset.density = getFeedDensity();
   root.dataset.contrast = getContrast();
   root.dataset.textSize = getTextSize();

@@ -111,7 +111,7 @@ function MessagesPage() {
           {view === "conversations" && (
             <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
               <ConversationList myId={myId} initialInvite={invite} />
-              <div className="hidden h-[calc(100dvh-9rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
+              <div className="hidden h-[calc(var(--frame-height,100dvh)-10rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
                 <p className="max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.selectConversation")}</p>
               </div>
             </div>

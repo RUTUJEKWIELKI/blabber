@@ -1,3 +1,4 @@
+import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -153,7 +154,7 @@ export function PostFeed({
   return (
     <div className={className}>
       {showNewBanner && (newQuery.data?.count ?? 0) > 0 && (
-        <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+        <button type="button" onClick={() => { setBannerDismissedAt(firstPostAt ?? null); void feedQuery.refetch(); pageScroller().scrollTo({ top: 0, behavior: "smooth" }); }}
           className="mb-2.5 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-medium text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {t("count.newPosts", { count: newQuery.data!.count })}
         </button>

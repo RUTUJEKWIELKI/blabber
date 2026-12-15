@@ -1,8 +1,9 @@
+import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { NotesBar } from "@/components/extras/notes-bar";
@@ -30,14 +31,30 @@ function HomePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
+  const [panel, setPanel] = useState<"stories" | "notes" | "filters" | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => (getFeedTab() === "following" ? "following" : "for-you"));
   const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "poll" | "hashtag">("all");
   useEffect(() => { setFeedTab(tab); }, [tab]);
   useEffect(() => {
-    const y = getScrollPosition("home"); if (y > 0) window.scrollTo(0, y);
-    const onScroll = () => { setScrollPosition("home", window.scrollY); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    let scroller = pageScroller();
+    const y = getScrollPosition("home");
+    if (y > 0) scroller.scrollTo(0, y);
+    const onScroll = () => { setScrollPosition("home", scroller instanceof HTMLElement ? scroller.scrollTop : window.scrollY); };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    const layout = window.matchMedia?.("(min-width: 48rem)");
+    function switchScroller() {
+      const next = pageScroller();
+      if (next === scroller) return;
+      scroller.removeEventListener("scroll", onScroll);
+      scroller = next;
+      scroller.scrollTo(0, getScrollPosition("home"));
+      scroller.addEventListener("scroll", onScroll, { passive: true });
+    }
+    layout?.addEventListener("change", switchScroller);
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      layout?.removeEventListener("change", switchScroller);
+    };
   }, []);
   const [sort, setSort] = useState<"latest" | "top">("latest");
   const quiet = useQuiet();
@@ -57,40 +74,55 @@ function HomePage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="py-3 sm:py-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h1 className="text-[19px] leading-6 font-semibold tracking-[-0.01em]">{t("home.title")}</h1>
-          <p className="min-w-0 truncate text-sm text-muted-foreground">{t("home.subtitle")}</p>
-        </div>
-
-        <StoriesBar currentUser={user} />
-        <NotesBar currentUser={user} />
-
-
-        <div
-          className="sticky top-0 z-(--layer-sticky) mt-2.5 flex items-center gap-1 overflow-x-auto rounded-[12px] border border-border bg-card px-1.5 shadow-(--shadow-card) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          role="tablist"
-          aria-label={t("home.feedLabel")}
-        >
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`feed-tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls="feed-panel"
-              onClick={() => setTab(id)}
-              className={`relative min-h-11 shrink-0 cursor-pointer px-3.5 text-[15px] whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                tab === id
-                  ? "font-semibold text-foreground after:bg-primary"
-                  : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
-              }`}
+      <section className="home-stream">
+        <h1 className="sr-only">{t("home.title")}</h1>
+        <header className="stream-toolbar sticky top-0 z-(--layer-sticky) flex items-center border-b border-border bg-card">
+          <nav className="flex min-w-0 flex-1 items-center overflow-x-auto">
+            <section className="flex shrink-0"
+              role="tablist"
+              aria-label={t("home.feedLabel")}
             >
-              {t(label as MessageKey)}
-            </button>
-          ))}
-          <div className="ml-auto flex shrink-0 items-center justify-end gap-1 py-1 pl-2">
+              {TABS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`feed-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls="feed-panel"
+                  onClick={() => { setTab(id); setPanel(null); }}
+                  className={`relative min-h-14 shrink-0 cursor-pointer px-3.5 text-sm whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                    tab === id
+                      ? "font-semibold text-foreground after:bg-primary"
+                      : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
+                  }`}
+                >
+                  {t(label as MessageKey)}
+                </button>
+              ))}
+            </section>
+            {(["stories", "notes"] as const).map(item => (
+              <button key={item} type="button" aria-expanded={panel === item}
+                onClick={() => setPanel(panel === item ? null : item)}
+                className="min-h-14 shrink-0 cursor-pointer px-3.5 text-sm font-medium hover:bg-muted aria-expanded:text-primary-text">
+                {t(item === "stories" ? "extras.storiesTitle" : "extras.notesTitle")}
+              </button>
+            ))}
+          </nav>
+          <button type="button" aria-label={t("home.filterPosts")} title={t("home.filterPosts")}
+            aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")}
+            className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted ${panel === "filters" || mediaFilter !== "all" || sort !== "latest" ? "text-primary-text" : "text-muted-foreground"}`}>
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+          </button>
+          <Button type="button" variant="ghost" size="icon" className="mr-1 size-11 rounded-full text-muted-foreground"
+            aria-label={t("home.refresh")} title={t("home.refresh")} disabled={refreshing} onClick={() => void refreshFeed()}>
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+          </Button>
+        </header>
+        <section hidden={panel !== "stories"}><StoriesBar currentUser={user} /></section>
+        <section hidden={panel !== "notes"}><NotesBar currentUser={user} /></section>
+        {panel === "filters" && (
+          <section className="mt-3 flex flex-wrap items-center justify-end gap-2">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
             <Select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
@@ -109,20 +141,8 @@ function HomePage() {
               <option value="top">{t("common.top")}</option>
             </Select>
             </>)}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-10 min-w-10 gap-1.5 rounded-[10px] font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary-text"
-              aria-label={t("home.refresh")}
-              disabled={refreshing}
-              onClick={() => void refreshFeed()}
-            >
-              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-              <span className="hidden sm:inline">{refreshing ? t("home.refreshing") : t("home.refresh")}</span>
-            </Button>
-          </div>
-        </div>
+          </section>
+        )}
 
         {effectiveTab === "following" && (
           <p className="mt-2.5 text-sm text-muted-foreground" role="note">
@@ -130,7 +150,7 @@ function HomePage() {
           </p>
         )}
 
-        <PostComposer currentUser={user} className="mt-2.5" />
+        <PostComposer currentUser={user} className="stream-composer mt-3" />
 
         <div
           id="feed-panel"

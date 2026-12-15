@@ -67,6 +67,7 @@ const profileSelect = {
   country: true,
   city: true,
   website: true,
+  isBusiness: true,
   bio: true,
   isPrivate: true,
   bannerStyle: true,
@@ -100,6 +101,7 @@ type ProfileRecord = any & {
   country: string | null;
   city: string | null;
   website: string | null;
+  isBusiness: boolean;
   bio: string | null;
   createdAt: Date;
   _count: { posts: number; followers: number; following: number };
@@ -128,6 +130,7 @@ function serializeProfile(
     country: user.country,
     city: user.city,
     website: user.website,
+    isBusiness: Boolean(user.isBusiness),
     bio: user.bio,
     joinedAt: user.createdAt.toISOString(),
     postCount: user._count.posts,
@@ -326,6 +329,7 @@ export const userRouter = router({
           .optional(),
         username: usernameSchema.nullable().optional(),
         bio: optionalText(160, "Bio must be at most 160 characters"),
+        isBusiness: z.boolean().optional(),
         website: z
           .string()
           .trim()
@@ -395,6 +399,7 @@ export const userRouter = router({
         username?: string | null;
         bio?: string | null;
         website?: string | null;
+        isBusiness?: boolean;
         country?: string | null;
         city?: string | null;
         gender?: string | null;
@@ -412,6 +417,7 @@ export const userRouter = router({
       if (name !== undefined) data.name = name;
       if (username !== undefined) data.username = username;
       if (bio !== undefined) data.bio = bio;
+      if (input.isBusiness !== undefined) data.isBusiness = input.isBusiness;
       if (website !== undefined) data.website = website;
       if (country !== undefined) data.country = country;
       if (city !== undefined) data.city = city;

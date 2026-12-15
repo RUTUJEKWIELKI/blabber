@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MINI_CHAT_EVENT, MINI_CHAT_STATE_EVENT } from "@/components/chat/chat-api";
+import { MINI_CHAT_EVENT } from "@/components/chat/chat-api";
 import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
 import { PostComposer } from "@/components/post-composer";
 import { I18nProvider } from "@/lib/i18n";
@@ -189,7 +189,7 @@ describe("rail (A17) and mini-chat (A19)", () => {
     expect(close.className).toContain("focus-visible:opacity-100");
   });
 
-  it("feedback button moves out of the mini-chat's way", async () => {
+  it("feedback stays in the navigation flow", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -201,12 +201,8 @@ describe("rail (A17) and mini-chat (A19)", () => {
       </QueryClientProvider>,
     );
     const button = screen.getByRole("button", { name: /Feedback/ });
-    expect(button.className).not.toContain("md:right-[26rem]");
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent(MINI_CHAT_STATE_EVENT, { detail: { open: true } }),
-      );
-    });
-    expect(button.className).toContain("md:right-[26rem]");
+    expect(button.className).not.toMatch(/\b(fixed|absolute)\b/);
+    await userEvent.setup().click(button);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
