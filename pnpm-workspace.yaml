@@ -24,3 +24,6 @@ catalog:
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
   tailwindcss: ^4.3.5
+# Already locked on master. Keep the 24-hour policy for all other versions.
+minimumReleaseAgeExclude:
+  - ioredis@6.2.0
