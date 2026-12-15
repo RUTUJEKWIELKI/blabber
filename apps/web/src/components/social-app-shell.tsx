@@ -4,9 +4,10 @@ import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, CircleEllipsis, CircleHelp, Clapperboard, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
+import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, ChevronDown, CircleEllipsis, CircleHelp, Clapperboard, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
 import { BrandWordmark } from "@/components/brand-wordmark";
 // Loaded on first open (Ctrl/Cmd+K), not with every authenticated page.
 const CommandPalette = lazy(() =>
@@ -62,12 +63,6 @@ const destinations = [
   { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound, mobileHidden: false },
 ] as const;
 
-/**
- * Secondary destinations behind "More": the expandable section on
- * md+ and the bottom-bar sheet on phones. Every authenticated
- * section has its own item here or in `destinations`, so the active
- * page is always represented (lib/navigation maps route -> page).
- */
 const moreDestinations = [
   { page: "live", to: "/live", label: "nav.live", icon: Radio },
   { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
@@ -92,6 +87,13 @@ const moreDestinations = [
 type MoreDestination = (typeof moreDestinations)[number] | {
   page: "admin"; to: "/admin"; label: "nav.admin"; icon: typeof Shield;
 };
+
+const moreGroups = [
+  { title: "nav.groupDiscover", icon: Compass, pages: ["live", "daily", "feeds", "events", "local"] },
+  { title: "nav.groupCommunity", icon: Users, pages: ["friends", "spaces", "ask", "commonGround", "common"] },
+  { title: "nav.groupCreate", icon: PenLine, pages: ["projects", "boards", "studio", "timeCapsule", "media"] },
+  { title: "nav.groupAccount", icon: UserRound, pages: ["status", "personalize", "settings", "admin"] },
+] satisfies { title: MessageKey; icon: typeof Home; pages: MoreDestination["page"][] }[];
 
 function RightRail() {
   const { t } = useI18n();
@@ -123,8 +125,8 @@ function RightRail() {
   const trending = trendingTags(trendingQuery.data);
 
   return (
-    <aside className="hidden min-w-0 py-3 pr-4 xl:col-start-3 xl:row-start-1 xl:block 2xl:pr-6">
-      <div className="sticky top-3 max-h-[calc(100dvh-1.5rem)] space-y-4 overflow-y-auto overscroll-contain pb-4">
+    <aside className="social-rail hidden min-w-0 border-l border-border bg-card p-3.5 lg:block">
+      <div className="space-y-4 overflow-y-auto overscroll-contain pb-4">
         <form
           role="search"
           className="relative"
@@ -152,7 +154,7 @@ function RightRail() {
             aria-controls="rail-search-suggestions"
             role="combobox"
             aria-autocomplete="list"
-            className="min-h-11 w-full rounded-[10px] border border-transparent bg-muted pr-3.5 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            className="min-h-10 w-full rounded-full border border-transparent bg-muted pr-3.5 pl-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {railSuggestionsOpen && railSuggestions.length > 0 && (
             <ul
@@ -180,39 +182,6 @@ function RightRail() {
             </ul>
           )}
         </form>
-        <section aria-labelledby="rail-trending" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
-          <h2 id="rail-trending" className="text-[17px] font-semibold">
-            {t("nav.trending")}
-          </h2>
-          {trendingQuery.isPending ? (
-            <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
-              <PeopleSkeleton />
-            </div>
-          ) : trendingQuery.isError || trending.length === 0 ? (
-            <p className="mt-2 text-sm leading-5 text-muted-foreground">
-              {t("shell.noHashtags")}
-            </p>
-          ) : (
-            <ul className="mt-1">
-              {trending.map(({ tag, count }) => (
-                <li key={tag}>
-                  <Link
-                    to="/tags/$tag"
-                    params={{ tag }}
-                    className="-mx-2 flex min-h-11 items-center gap-2 rounded-[10px] px-2 py-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {t("count.posts", { count })}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         <section aria-labelledby="rail-suggestions" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
           <h2 id="rail-suggestions" className="text-[17px] font-semibold">
             {t("nav.peopleToFollow")}
@@ -263,6 +232,39 @@ function RightRail() {
           )}
         </section>
 
+        <section aria-labelledby="rail-trending" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
+          <h2 id="rail-trending" className="text-[17px] font-semibold">
+            {t("nav.trending")}
+          </h2>
+          {trendingQuery.isPending ? (
+            <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
+              <PeopleSkeleton />
+            </div>
+          ) : trendingQuery.isError || trending.length === 0 ? (
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">
+              {t("shell.noHashtags")}
+            </p>
+          ) : (
+            <ul className="mt-1">
+              {trending.map(({ tag, count }) => (
+                <li key={tag}>
+                  <Link
+                    to="/tags/$tag"
+                    params={{ tag }}
+                    className="-mx-2 flex min-h-11 items-center gap-2 rounded-[10px] px-2 py-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{tag}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {t("count.posts", { count })}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <p className="px-2 text-xs leading-5 text-muted-foreground">
           {t("shell.pressShortcuts").split("?")[0]}<kbd className="font-sans font-semibold text-foreground">?</kbd>{t("shell.pressShortcuts").split("?")[1]}
         </p>
@@ -289,17 +291,16 @@ export default function SocialAppShell({
   const shortcutsRef = useModal(shortcutsOpen, () => setShortcutsOpen(false));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const mobileMoreRef = useModal(mobileMoreOpen, () => setMobileMoreOpen(false));
-  // A "More" destination must show its active item, not hide it
-  // behind a collapsed section (e.g. /personalize, /live).
+  const moreRef = useModal(moreOpen, () => setMoreOpen(false));
+  const [expandedGroup, setExpandedGroup] = useState<MessageKey | null>(null);
+  function openMore() {
+    setExpandedGroup(moreGroups.find(group => group.pages.some(page => page === activePage))?.title ?? null);
+    setMoreOpen(true);
+  }
   const activeInMore = moreDestinations.some((d) => d.page === activePage)
     || activePage === "admin";
   useEffect(() => {
-    if (activeInMore) setMoreOpen(true);
-  }, [activeInMore, location.pathname]);
-  useEffect(() => {
-    setMobileMoreOpen(false);
+    setMoreOpen(false);
   }, [location.pathname]);
   const adminQuery = useQuery({
     ...trpc.admin.me.queryOptions(),
@@ -551,10 +552,7 @@ export default function SocialAppShell({
       ? [{ page: "admin", to: "/admin", label: "nav.admin", icon: Shield } as const]
       : []),
   ];
-  const mobileSheetDestinations = [
-    ...destinations.filter((d) => d.mobileHidden),
-    ...visibleMoreDestinations,
-  ];
+  const mobileExtras = destinations.filter(d => d.mobileHidden);
   // Task views (messages/settings) drop the right rail (A17).
   const hideRail = isTaskViewPath(location.pathname);
   const wideMain = location.pathname === "/messages" || location.pathname.startsWith("/messages/");
@@ -562,8 +560,8 @@ export default function SocialAppShell({
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className={cn("min-h-dvh w-full bg-background md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)] lg:gap-6 xl:gap-7", hideRail ? "xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)]" : "xl:grid-cols-[clamp(240px,17vw,320px)_minmax(0,1fr)_clamp(300px,23vw,420px)]")}>
-      <div className="fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-sidebar md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-4 lg:py-4">
+    <div className={cn("social-shell", hideRail && "social-task")}>
+      <div className="social-navigation fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-transparent md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-3">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
@@ -604,7 +602,7 @@ export default function SocialAppShell({
                     </span>
                   )}
                 </span>
-                <span className="max-w-full truncate md:sr-only lg:not-sr-only lg:min-w-0 lg:text-[15px] lg:leading-5">{label}</span>
+                <span className="sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:text-sm lg:leading-5">{label}</span>
               </Link>
               {page === "explore" && (
           <button
@@ -613,7 +611,7 @@ export default function SocialAppShell({
             className="v3-press flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
           >
             <PenLine className="size-[22px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            <span className="max-w-full truncate">{t("design.newPost")}</span>
+            <span className="sr-only">{t("design.newPost")}</span>
           </button>
               )}
               </Fragment>
@@ -624,10 +622,11 @@ export default function SocialAppShell({
               etc. are reachable and marked active on mobile too. */}
           <button
             type="button"
-            aria-expanded={mobileMoreOpen}
-            aria-controls="shell-mobile-more"
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-controls="shell-more-nav"
             aria-label={t("nav.more")}
-            onClick={() => setMobileMoreOpen((open) => !open)}
+            onClick={openMore}
             className={cn(
               "flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden",
               activeInMore || destinations.some((d) => d.mobileHidden && d.page === activePage)
@@ -636,52 +635,24 @@ export default function SocialAppShell({
             )}
           >
             <CircleEllipsis className="size-[22px] shrink-0" strokeWidth={activeInMore ? 2.2 : 1.7} aria-hidden="true" />
-            <span className="max-w-full truncate">{t("nav.more")}</span>
+            <span className="sr-only">{t("nav.more")}</span>
           </button>
         </nav>
 
-        {/* More: every secondary section (+ Admin for staff). Tablet
-            rail shows icons only; labels return at lg. */}
-        <div className="mt-1 hidden md:flex md:flex-col md:items-center lg:items-stretch">
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            aria-controls="shell-more-nav"
-            aria-label={t("nav.more")}
-            onClick={() => setMoreOpen((open) => !open)}
-            className="flex size-11 cursor-pointer items-center justify-center gap-3.5 rounded-[10px] text-[15px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5"
-          >
-            <CircleEllipsis className="size-5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-            <span className="sr-only lg:not-sr-only lg:leading-5">{t("nav.more")}</span>
-          </button>
-          {moreOpen && (
-            <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="mt-1 flex flex-col items-center gap-1 lg:items-stretch">
-              {visibleMoreDestinations.map(
-                ({ page, to, label: labelKey, icon: Icon }) => {
-                  const label = t(labelKey as MessageKey);
-                  const active = activePage === page;
-                  return (
-                    <Link
-                      key={page}
-                      to={to}
-                      aria-current={active ? "page" : undefined}
-                      aria-label={label}
-                      className={cn(
-                        "flex size-11 items-center justify-center gap-3.5 rounded-[10px] text-[15px] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
-                        active
-                          ? "border border-border-light bg-card font-semibold text-foreground shadow-(--shadow-card)"
-                          : "text-foreground",
-                      )}
-                    >
-                      <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
-                      <span className="sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:leading-5">{label}</span>
-                    </Link>
-                  );
-                },
-              )}
-            </nav>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          aria-controls="shell-more-nav"
+          onClick={openMore}
+          className={cn(
+            "mt-1 hidden size-11 shrink-0 cursor-pointer items-center justify-center gap-3.5 rounded-(--radius-control) text-sm font-medium hover:bg-surface-hover md:flex md:self-center lg:w-full lg:justify-start lg:px-3.5",
+            activeInMore && "bg-card font-semibold shadow-(--shadow-card)",
           )}
-        </div>
+        >
+          <CircleEllipsis className="size-5 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+          <span className="sr-only lg:not-sr-only">{t("nav.more")}</span>
+        </button>
         <button
           type="button"
           onClick={focusComposer}
@@ -692,17 +663,7 @@ export default function SocialAppShell({
           <span className="sr-only lg:not-sr-only">{t("design.newPost")}</span>
         </button>
         <div className="mt-auto hidden flex-col gap-1 pt-4 md:flex md:items-center lg:items-stretch">
-          <button
-            type="button"
-            onClick={() => setShortcutsOpen(true)}
-            aria-label={t("nav.shortcutsShort")}
-            className="hidden min-h-11 cursor-pointer items-center gap-3.5 rounded-[10px] px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
-          >
-            <span aria-hidden="true" className="flex size-5 items-center justify-center text-base font-semibold">
-              ?
-            </span>
-            {t("nav.shortcutsShort")}
-          </button>
+          <section className="hidden lg:grid"><FeedbackDialog /></section>
           {me && (
             <Link
               to="/profile"
@@ -722,7 +683,7 @@ export default function SocialAppShell({
         </div>
       </div>
 
-      <div className="min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-10 lg:px-2 xl:px-0">
+      <div className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
         <header className="sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <Link
             to="/"
@@ -743,55 +704,80 @@ export default function SocialAppShell({
                 Ctrl K
               </kbd>
             </button>
+            <FeedbackDialog compact />
             <ModeToggle />
           </div>
         </header>
-        <main id="main-content" lang={lang} className={cn("w-full min-w-0", wideMain ? "max-w-none" : "max-w-[51.25rem]")} tabIndex={-1}>
+        <main id="main-content" lang={lang} className={cn("mx-auto w-full min-w-0", wideMain ? "max-w-none" : "max-w-[51.25rem]")} tabIndex={-1}>
           {children}
         </main>
       </div>
 
       {!hideRail && <RightRail />}
 
-      {mobileMoreOpen && (
+      {moreOpen && (
         <OverlayPortal>
         <div
-          className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+          className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:items-center"
           role="presentation"
-          onClick={() => setMobileMoreOpen(false)}
+          onClick={() => setMoreOpen(false)}
         >
           <div
-            ref={mobileMoreRef}
+            ref={moreRef}
             role="dialog"
             aria-modal="true"
             aria-label={t("design.moreNavigation")}
             className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-popover p-3 shadow-(--shadow-card)"
             onClick={(event) => event.stopPropagation()}
           >
-            <nav id="shell-mobile-more" aria-label={t("design.moreNavigation")} className="grid grid-cols-2 gap-1">
-              {mobileSheetDestinations.map(({ page, to, label: labelKey, icon: Icon }) => {
-                const label = t(labelKey as MessageKey);
-                const active = activePage === page;
-                return (
-                  <Link
-                    key={page}
-                    to={to}
-                    aria-current={active ? "page" : undefined}
-                    aria-label={label}
-                    onClick={() => setMobileMoreOpen(false)}
-                    className={cn(
-                      "flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      active
-                        ? "border border-border-light bg-card font-semibold text-foreground shadow-(--shadow-card)"
-                        : "text-foreground",
-                    )}
-                  >
-                    <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
-                    <span className="min-w-0 truncate">{label}</span>
+            <header className="flex items-center justify-between pl-3">
+              <h2 className="text-lg font-semibold">{t("nav.more")}</h2>
+              <button type="button" aria-label={t("common.close")} onClick={() => setMoreOpen(false)}
+                className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-muted">
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </header>
+            <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="divide-y divide-border">
+              <section className="flex justify-around py-2 md:hidden">
+                {mobileExtras.map(({ page, to, label, icon: Icon }) => (
+                  <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
+                    onClick={() => setMoreOpen(false)}
+                    className="flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs hover:bg-muted aria-[current=page]:text-primary-text">
+                    <Icon className="size-5" aria-hidden="true" />
+                    {t(label)}
                   </Link>
+                ))}
+              </section>
+              {moreGroups.map(({ title, icon: Icon, pages }) => {
+                const links = visibleMoreDestinations.filter(d => pages.some(page => page === d.page));
+                if (!links.length) return null;
+                const expanded = expandedGroup === title;
+                return (
+                  <section key={title} className="py-1">
+                    <button type="button" aria-expanded={expanded}
+                      onClick={() => setExpandedGroup(expanded ? null : title)}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-muted">
+                      <Icon className="size-5" strokeWidth={1.7} aria-hidden="true" />
+                      {t(title)}
+                      <ChevronDown className={cn("ml-auto size-4", expanded && "rotate-180")} aria-hidden="true" />
+                    </button>
+                    {expanded && links.map(({ page, to, label, icon: ItemIcon }) => (
+                      <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
+                        onClick={() => setMoreOpen(false)}
+                        className="flex min-h-11 items-center gap-3 rounded-lg pr-3 pl-11 text-sm hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
+                        <ItemIcon className="size-4 shrink-0" aria-hidden="true" />
+                        {t(label)}
+                      </Link>
+                    ))}
+                  </section>
                 );
               })}
             </nav>
+            <button type="button" onClick={() => { setMoreOpen(false); setShortcutsOpen(true); }}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">
+              <CircleHelp className="size-5" aria-hidden="true" />
+              {t("nav.shortcutsShort")}
+            </button>
           </div>
         </div>
         </OverlayPortal>

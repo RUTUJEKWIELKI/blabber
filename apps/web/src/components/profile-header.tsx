@@ -1,6 +1,6 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Cake, CalendarDays, Link2, Lock, MapPin, MessageCircle, Share2, Users } from "lucide-react";
+import { ArrowUpRight, Building2, Cake, CalendarDays, Link2, Lock, MapPin, MessageCircle, Share2, Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { trpc } from "@/utils/trpc";
@@ -30,6 +30,7 @@ export type Profile = {
   phoneNumber: string | null;
   country: string | null;
   city: string | null;
+  isBusiness?: boolean;
   website: string | null;
   bio: string | null;
   joinedAt: string;
@@ -206,6 +207,11 @@ export function ProfileHeader({
       </div>
       <div className="mt-2 min-w-0">
         <h2 className="text-[20px] leading-6 font-[650] tracking-[-0.01em] wrap-break-word">{profile.name}</h2>
+        {profile.isBusiness && (
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <Building2 className="size-4" aria-hidden="true" />{t("kind.badge")}
+          </p>
+        )}
         {profile.username && (
           <p className="text-sm leading-5 break-all text-muted-foreground">@{profile.username}</p>
         )}
@@ -238,7 +244,14 @@ export function ProfileHeader({
               {location}
             </span>
           )}
-          {websiteUrl && (
+          {websiteUrl && profile.isBusiness && (
+            <a href={websiteUrl} target="_blank" rel="noopener noreferrer nofollow ugc"
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-accent px-4 font-semibold break-all text-primary-text hover:underline">
+              {new URL(websiteUrl).host}
+              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+            </a>
+          )}
+          {websiteUrl && !profile.isBusiness && (
             <a
               href={websiteUrl}
               target="_blank"

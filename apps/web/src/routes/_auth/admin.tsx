@@ -2,6 +2,9 @@ import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Activity, ArrowLeft, Award, ChartColumn, CircleHelp, FileText, Flag, History, LayoutDashboard, Megaphone, MessagesSquare, Scale, Search, ShieldCheck, Siren, Users, Wrench } from "lucide-react";
+import { z } from "zod";
+import { optionalStringParam } from "@/lib/search-params";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -28,6 +31,7 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/admin")({
   component: AdminPage,
+  validateSearch: z.object({ tab: optionalStringParam(32) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.admin") }] }),
 });
 
@@ -52,6 +56,18 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "beta", label: "beta7.adminTab", permission: "flags.manage" },
   // Monitoring is admin-only server-side ("system.view" is admin-only).
   { id: "monitoring", label: "monitoring.tab", permission: "system.view" },
+];
+
+const icons = {
+  dashboard: LayoutDashboard, users: Users, posts: FileText, communities: MessagesSquare,
+  reports: Flag, appeals: Scale, badges: Award, announcements: Megaphone, questions: CircleHelp,
+  flags: Wrench, errors: Siren, audit: History, beta: ChartColumn, monitoring: Activity,
+};
+
+const groups: { label: MessageKey; tabs: TabId[] }[] = [
+  { label: "service.moderation", tabs: ["reports", "appeals", "users", "posts", "communities"] },
+  { label: "service.manage", tabs: ["announcements", "questions", "badges", "beta"] },
+  { label: "service.system", tabs: ["monitoring", "flags", "errors", "audit"] },
 ];
 
 /** Appeal status enum values -> dictionary labels (admin.status*). */
@@ -138,24 +154,42 @@ function AppealForm() {
 function AdminPage() {
   const { t, language } = useI18n();
   const me = useQuery(trpc.admin.me.queryOptions());
-  const [tab, setTab] = useState<TabId>("dashboard");
+  const { tab: requested } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [filter, setFilter] = useState("");
+  const allowed = TABS.filter(item => hasPermission(me.data?.permissions ?? [], item.permission));
+  const active = allowed.find(item => item.id === requested) ?? allowed[0];
+  const tab = active?.id;
+  const matches = allowed.filter(item =>
+    (t(item.label) + (item.id === "flags" ? " Maintenance " + t("admin.maintenanceTitle") : ""))
+      .toLocaleLowerCase(language).includes(filter.trim().toLocaleLowerCase(language)),
+  );
+  function navItem(item: typeof TABS[number]) {
+    const Icon = icons[item.id];
+    return (
+      <Link key={item.id} to="/admin" search={{ tab: item.id }}
+        onClick={() => setFilter("")}
+        className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium hover:bg-muted ${tab === item.id ? "bg-accent text-primary-text font-semibold" : "text-muted-foreground"}`}
+        activeOptions={{ exact: true, includeSearch: true }}>
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        {t(item.label)}
+      </Link>
+    );
+  }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("admin.title")}</h1>
-          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("admin.subtitle")}</p>
-        </div>
-        <Link
-          to="/home"
-          className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
+    <main className="admin-console">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-6">
+        <h1 className="flex items-center gap-3 text-lg font-semibold">
+          <ShieldCheck className="size-9 rounded-control bg-accent p-2 text-primary-text" aria-hidden="true" />
+          {t("admin.title")}
+        </h1>
+        <Link to="/home" className="flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted">
+          <ArrowLeft className="size-4" aria-hidden="true" />
           {t("nav.homeShort")}
         </Link>
       </header>
-
-      <div className="mt-6">
+      <section className={me.data?.isStaff ? "admin-workspace" : "mx-auto max-w-3xl p-5"}>
         {me.isPending ? (
           <LoadingLine />
         ) : me.isError || !me.data ? (
@@ -179,24 +213,33 @@ function AdminPage() {
           </div>
         ) : (
           <>
-            <nav aria-label={t("admin.title")} className="flex flex-wrap gap-1 border-b border-border pb-3">
-              {TABS.filter((item) => hasPermission(me.data.permissions, item.permission)).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={tab === item.id ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
-                  className={
-                    tab === item.id
-                      ? "inline-flex min-h-11 items-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      : "inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  }
-                >
-                  {t(item.label)}
-                </button>
-              ))}
+            <nav aria-label={t("admin.title")} className="min-w-0 border-border bg-card p-3 lg:border-r">
+              <Select className="w-full lg:hidden" aria-label={t("admin.title")} value={tab}
+                onChange={event => void navigate({ search: { tab: event.target.value } })}>
+                {allowed.map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
+              </Select>
+              <section className="hidden lg:block">
+                <label className="mb-3 flex min-h-11 items-center gap-2 rounded-control bg-muted px-3 focus-within:ring-2 focus-within:ring-ring">
+                  <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <input type="search" className="w-full min-w-0 bg-transparent text-sm outline-none"
+                    placeholder={t("service.find")} aria-label={t("service.find")} value={filter}
+                    onChange={event => setFilter(event.target.value)} />
+                </label>
+                {matches.filter(item => item.id === "dashboard").map(navItem)}
+                {groups.map(group => {
+                  const entries = group.tabs.flatMap(id => matches.filter(item => item.id === id));
+                  return entries.length ? (
+                    <section key={group.label}>
+                      <h2 className="mt-4 mb-1 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t(group.label)}</h2>
+                      {entries.map(navItem)}
+                    </section>
+                  ) : null;
+                })}
+                {matches.length === 0 && <p role="status" className="p-3 text-sm text-muted-foreground">{t("admin.empty")}</p>}
+              </section>
             </nav>
-            <div className="mt-5">
+            <section key={tab} className="admin-body min-w-0 p-4 sm:p-6">
+              <h2 className="mb-4 text-xl font-semibold">{active && t(active.label)}</h2>
               {tab === "dashboard" && <DashboardTab permissions={me.data.permissions} />}
               {tab === "users" && <UsersTab permissions={me.data.permissions} />}
               {tab === "posts" && <PostsTab />}
@@ -211,10 +254,10 @@ function AdminPage() {
               {tab === "audit" && <AuditTab />}
               {tab === "beta" && <AdminBetaTab />}
               {tab === "monitoring" && <AdminMonitoringTab />}
-            </div>
+            </section>
           </>
         )}
-      </div>
+      </section>
     </main>
   );
 }

@@ -9,6 +9,8 @@ import {
   accentPresetForHex,
   applyStoredPreferences,
   getAccent,
+  getWallpaper,
+  setWallpaper,
   getContrast,
   getFeedDensity,
   getFeedTab,
@@ -55,6 +57,7 @@ import {
 beforeEach(() => {
   window.localStorage.clear();
   const root = document.documentElement;
+  delete root.dataset.wallpaper;
   delete root.dataset.density;
   delete root.dataset.contrast;
   delete root.dataset.textSize;
@@ -132,6 +135,22 @@ describe("preference storage and application", () => {
     expect(getAccent()).toBe("blue");
     expect(getTimeFormat()).toBe("relative");
     expect(getSoundNotifications()).toBe(false);
+  });
+
+  it("uses the default gradient for missing or invalid local wallpapers", () => {
+    expect(getWallpaper()).toBe("aurora");
+    window.localStorage.setItem("incommon:wallpaper", "unknown");
+    applyStoredPreferences();
+    expect(document.documentElement.dataset.wallpaper).toBe("aurora");
+  });
+
+  it("applies the wallpaper immediately and restores it from local storage", () => {
+    setWallpaper("sunset");
+    expect(document.documentElement.dataset.wallpaper).toBe("sunset");
+    delete document.documentElement.dataset.wallpaper;
+    applyStoredPreferences();
+    expect(document.documentElement.dataset.wallpaper).toBe("sunset");
+    expect(getWallpaper()).toBe("sunset");
   });
 
   it("applyStoredPreferences restores all data attributes", () => {

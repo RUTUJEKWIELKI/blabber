@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { swipeDirection, type SwipePoint } from "@/lib/design-v3";
 import { useI18n } from "@/lib/i18n";
 
-import { MINI_CHAT_EVENT, MINI_CHAT_STATE_EVENT } from "./chat-api";
+import { MINI_CHAT_EVENT } from "./chat-api";
 import { MessageThread } from "./message-thread";
 
 /**
@@ -17,17 +17,6 @@ export function MiniChatHost({ myId }: { myId?: string }) {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const touchStart = useRef<SwipePoint | null>(null);
-
-  useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent(MINI_CHAT_STATE_EVENT, { detail: { open: Boolean(conversationId) } }),
-    );
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent(MINI_CHAT_STATE_EVENT, { detail: { open: false } }),
-      );
-    };
-  }, [conversationId]);
 
   useEffect(() => {
     function onOpen(event: Event) {

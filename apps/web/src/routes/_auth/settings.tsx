@@ -1,3 +1,4 @@
+import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
@@ -5,8 +6,8 @@ import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { CircleAlert } from "lucide-react";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -17,6 +18,7 @@ import { TrashSection } from "@/components/account/trash-section";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
+import { WallpaperSettings } from "@/components/wallpaper-settings";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { getSessionCached } from "@/lib/auth-client";
@@ -37,6 +39,11 @@ const SETTINGS_SECTIONS = [
   "activity",
 ] as const;
 type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+const SETTINGS_ICONS = {
+  profile: UserRound, appearance: Palette, discovery: Compass,
+  safety: ShieldCheck, account: Settings2, activity: ChartNoAxesColumn,
+};
 
 const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
   profile: "nav.profile",
@@ -84,6 +91,7 @@ const settingsSchema = z.object({
     )
     .transform((value) => (value ? value.toLowerCase() : null)),
   bio: optionalText(160),
+  isBusiness: z.boolean(),
   website: z
     .string()
     .trim()
@@ -213,8 +221,9 @@ function SettingsPage() {
       try {
         await updateProfile.mutateAsync({
           name: value.name.trim(),
-          username: value.username,
+          username: value.username?.trim() || null,
           bio: value.bio,
+          isBusiness: value.isBusiness,
           website: value.website,
           country: value.country,
           city: value.city,
@@ -249,7 +258,7 @@ function SettingsPage() {
   }, [profileLoaded]);
 
   const renderField = (
-    name: keyof FormValues,
+    name: Exclude<keyof FormValues, "isBusiness">,
     label: string,
     options: {
       type?: string;
@@ -296,28 +305,14 @@ function SettingsPage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 pt-3 backdrop-blur-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("settingsPage.title")}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("settingsPage.subtitle")}
-              </p>
-            </div>
-            <Link
-              to="/profile"
-              className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {t("settingsPage.backToProfile")}
-            </Link>
-          </div>
-          <nav
-            className="mt-3 flex gap-1 overflow-x-auto border-b border-border"
+      <section className="settings-layout">
+        <h1 className="settings-heading v3-title">{t("nav.settings")}</h1>
+        <nav
+            className="settings-tabs"
             role="tablist"
             aria-label={t("settingsPage.sectionsLabel")}
             onKeyDown={(event) => {
-              const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+              const keys = ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"];
               if (!keys.includes(event.key)) return;
               event.preventDefault();
               const index = SETTINGS_SECTIONS.indexOf(section);
@@ -327,14 +322,16 @@ function SettingsPage() {
                   : event.key === "End"
                     ? SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1]
                     : SETTINGS_SECTIONS[
-                        (index + (event.key === "ArrowRight" ? 1 : -1) + SETTINGS_SECTIONS.length) %
+                        (index + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) + SETTINGS_SECTIONS.length) %
                           SETTINGS_SECTIONS.length
                       ];
               void sectionNavigate({ search: { section: next }, replace: true });
               document.getElementById(`settings-tab-${next}`)?.focus();
             }}
           >
-            {SETTINGS_SECTIONS.map((id) => (
+            {SETTINGS_SECTIONS.map((id) => {
+              const Icon = SETTINGS_ICONS[id];
+              return (
               <button
                 key={id}
                 type="button"
@@ -345,13 +342,15 @@ function SettingsPage() {
                 onClick={() =>
                   void sectionNavigate({ search: { section: id }, replace: true })
                 }
-                className={`min-h-11 shrink-0 cursor-pointer rounded-t-control px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${section === id ? "border-b-2 border-primary font-semibold text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:text-foreground"}`}
+                tabIndex={section === id ? 0 : -1}
+                className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium text-muted-foreground hover:bg-muted aria-selected:bg-accent aria-selected:font-semibold aria-selected:text-primary-text"
               >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
                 {t(SETTINGS_SECTION_LABELS[id])}
               </button>
-            ))}
+              );
+            })}
           </nav>
-        </div>
 
         <div
           role="tabpanel"
@@ -368,6 +367,10 @@ function SettingsPage() {
             void form.handleSubmit();
           }}
         >
+          <header>
+            <h2 className="v3-section-title">{t("settingsPage.title")}</h2>
+            <p className="v3-subtitle">{t("settingsPage.subtitle")}</p>
+          </header>
           {!profileLoaded && !profileQuery.isError && (
             <p role="status" className="text-sm text-muted-foreground">
               {t("design.loadingProfile")}
@@ -381,6 +384,9 @@ function SettingsPage() {
               </Button>
             </div>
           )}
+          <form.Field name="isBusiness">
+            {field => <AccountKind business={field.state.value} onChange={field.handleChange} disabled={!profileLoaded} />}
+          </form.Field>
           {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
           {renderField("username", t("common.username"), {
             autoComplete: "username",
@@ -522,12 +528,13 @@ function SettingsPage() {
           aria-labelledby="settings-tab-appearance"
           hidden={section !== "appearance"}
         >
+        <WallpaperSettings />
         <section
           aria-labelledby="appearance-title"
           className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
         >
-          <h2 id="appearance-title" className="text-xl font-semibold">
-            {t("settingsPage.appearance")}
+          <h2 id="appearance-title" className="v3-section-title">
+            {t("settingsPage.feedDensity")}
           </h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             {t("settingsPage.densityBody")}
@@ -555,9 +562,7 @@ function SettingsPage() {
               </Button>
             ))}
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {t("settingsPage.themeNote")}
-          </p>
+
         </section>
         <AppearanceSection />
         </div>

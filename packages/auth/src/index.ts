@@ -264,6 +264,7 @@ export function createAuth(
         country: { type: "string", required: false, input: true },
         city: { type: "string", required: false, input: true },
         website: { type: "string", required: false, input: true },
+        isBusiness: { type: "boolean", required: false, defaultValue: false, input: true },
         bio: { type: "string", required: false, input: true },
       },
     },

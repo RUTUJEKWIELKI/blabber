@@ -1,3 +1,4 @@
+import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
@@ -183,6 +184,7 @@ export default function SignUpForm({
   const inviteBlocked =
     (inviteOnly && (!inviteShape || inviteCheck.isPending || inviteCheck.data?.valid !== true)) ||
     (Boolean(inviteCode) && invite.trim() !== "" && inviteShape && inviteCheck.data?.valid === false);
+  const [business, setBusiness] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -218,6 +220,7 @@ export default function SignUpForm({
             email: value.email.trim(),
             password: value.password,
             name: value.name.trim(),
+            isBusiness: business,
             ...(username ? { username } : {}),
             ...(value.dateOfBirth
               ? { dateOfBirth: new Date(`${value.dateOfBirth}T12:00:00.000Z`) }
@@ -407,14 +410,19 @@ export default function SignUpForm({
         }}
         className="space-y-5"
       >
-        {renderTextField("name", t("common.name"), {
-          autoComplete: "name",
-          placeholder: t("auth.namePlaceholder"),
+        <AccountKind business={business} onChange={setBusiness} />
+        {renderTextField("name", t(business ? "kind.name" : "common.name"), {
+          autoComplete: business ? "organization" : "name",
+          placeholder: business ? t("kind.name") : t("auth.namePlaceholder"),
           icon: (
             <span className={inputIconClass}>
               <User className="size-4" aria-hidden="true" />
             </span>
           ),
+        })}
+
+        {business && renderTextField("website", optionalLabel(t("kind.site"), t("common.optional")), {
+          type: "url", autoComplete: "url", inputMode: "url", placeholder: "https://example.com",
         })}
 
         {renderTextField("email", t("common.email"), {
@@ -610,7 +618,7 @@ export default function SignUpForm({
               })}
             </div>
 
-            {renderTextField("website", optionalLabel(t("common.website"), t("common.optional")), {
+            {!business && renderTextField("website", optionalLabel(t("common.website"), t("common.optional")), {
               type: "url",
               autoComplete: "url",
               inputMode: "url",

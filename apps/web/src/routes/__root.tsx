@@ -1,3 +1,4 @@
+import { ExternalLinks } from "@/components/external-link";
 import { Theme } from "@astryxdesign/core/theme";
 import { Toaster } from "@blabber/ui/components/sonner";
 import type { QueryClient } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { MaintenanceGate } from "@/components/maintenance";
 import { AnnouncementBanner } from "@/components/admin/announcement-banner";
 import { Beta7Chrome } from "@/components/beta7/chrome";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
@@ -77,9 +79,12 @@ function RootComponent() {
       >
         <AstryxTheme>
           <I18nProvider>
-            <AnnouncementBanner />
-            <Outlet />
-            <Beta7Chrome />
+            <MaintenanceGate>
+              <AnnouncementBanner />
+              <Outlet />
+              <Beta7Chrome />
+              <ExternalLinks />
+            </MaintenanceGate>
             <Toaster richColors closeButton mobileOffset={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))", left: "1rem", right: "1rem" }} />
           </I18nProvider>
         </AstryxTheme>

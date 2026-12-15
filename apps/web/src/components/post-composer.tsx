@@ -750,13 +750,13 @@ export function PostComposer({
             {!parentId && mode === "post" && (
               <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <BarChart3 className="size-[19px]" aria-hidden="true" />
-                <span className="hidden sm:inline">{t("composer.poll")}</span>
+                <span className="composer-tool-label hidden sm:inline">{t("composer.poll")}</span>
               </button>
             )}
             {!parentId && (
               <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
                 <ImagePlus className="size-[19px]" aria-hidden="true" />
-                <span className="hidden sm:inline">{t("composer.image")}</span>
+                <span className="composer-tool-label hidden sm:inline">{t("composer.image")}</span>
               </button>
             )}
             {!parentId && (
@@ -767,7 +767,7 @@ export function PostComposer({
               </button>
             )}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pl-2">
-            <p id={`${fieldId}-hint`} className="flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground">
+            <p id={`${fieldId}-hint`} className={cn("flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground", !expanded && !content && "composer-idle-hint")}>
               <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="var(--border)" strokeWidth="2.5" />
                 <circle

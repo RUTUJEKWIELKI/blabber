@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { FeedbackDialog } from "./feedback-dialog";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { authClient } from "@/lib/auth-client";
@@ -23,6 +24,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <LandingHeader isSignedIn={Boolean(session)} isPending={isPending} />
       <main id="tresc" className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         {children}
+        {session && <footer className="mt-6 border-t border-border pt-3"><FeedbackDialog /></footer>}
       </main>
       <LandingFooter />
     </div>
