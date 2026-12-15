@@ -243,7 +243,11 @@ Please do not open public issues for vulnerabilities. See
 
 ## License
 
-Source-available under the [PolyForm Shield License 1.0.0](LICENSE). You may use, modify, and share the code, but you may not use it to provide a product or service that competes with incommon. This is not an open-source license.
+Open source under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0-only). You may use, modify, and share the code, including
+commercially, but if you run a modified version as a network service, you
+must offer its complete corresponding source code to the users of that
+service under the same license.
 
 ## Acknowledgements
 
