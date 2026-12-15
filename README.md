@@ -1,211 +1,253 @@
-# incommon
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="incommon" width="100%">
+</p>
 
-A calm microblog for short posts and real conversations. Landing page in Polish,
-app in English.
+<p align="center">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square">
+  <img alt="React" src="https://img.shields.io/badge/React-TanStack%20Router-149BF3?style=flat-square">
+  <img alt="Fastify" src="https://img.shields.io/badge/Fastify-tRPC-101828?style=flat-square">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Prisma-336791?style=flat-square">
+  <img alt="Status" src="https://img.shields.io/badge/status-beta-F79009?style=flat-square">
+</p>
 
-## Product features
+incommon is a self-hosted social platform: short posts and a feed, direct
+messages and group chat, broadcast channels, stories, live rooms, and an
+admin panel, in one TypeScript monorepo you run on your own infrastructure.
 
-- Posts up to 280 characters, one-level replies, likes, and follows
-- Bookmarks, notifications (likes, replies, follows, mentions), and an unread badge
-- Hashtags with trending tags, @mentions linking to profiles, rich text links
-- Edit and pin your own posts; profile tabs for posts, replies, likes, and bookmarks
-- Followers/following lists and people suggestions
-- Search people, posts, and hashtags (`/search?q=...`), with recent searches
-- Feed sorting (Latest/Top), infinite scroll, draft autosave, keyboard shortcuts
-  (`n`, `/`, `?`), light/dark/system theme, and feed density setting
+## Status
 
-## Embeds & sharing
+Beta. The feature set is broad and covered by unit and API tests, but the
+project has not had a public release yet. A few things to know before you
+deploy it for real users:
 
-Share posts and profiles to Discord, Facebook, X, Telegram, WhatsApp,
-LinkedIn, and email from the Share dialog, or embed them on any website
-(iframe, script with auto-resize, and oEmbed discovery). Public share
-pages live on the server at `/s/posts/:id` and `/s/users/:username`.
-Details, examples, and the privacy model: `docs/embeds.md`.
-
-## Languages
-
-The whole product — web app, share/embed pages, feeds and the offline
-page — is localized in Polish, English, German, Spanish, French and
-Ukrainian, following the browser language by default with a selector in
-Settings. Architecture, negotiation rules and the hardcoded-text audit:
-`docs/i18n.md` (`node scripts/check-i18n.mjs`).
-
-## Image uploads
-
-Post images, avatars and profile banners upload straight from the browser
-to any S3-compatible bucket (AWS S3, MinIO, Cloudflare R2, Supabase
-Storage) via presigned PUT URLs — the server only signs, it never receives
-file bytes. Uploads are optional: without S3 env config the app runs
-normally and the upload procedure reports "not configured". Flow, env
-variables, bucket CORS and provider examples: `docs/uploads.md`.
-
-Design system: `docs/design-system.md`. Latest big change:
-`docs/mega-update-2026-12-13.md` (includes the database migration notes —
-apply it before deploying that code).
-
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Fastify, TRPC, and more.
-
-## What's new (2026-12-14)
-
-67 additions: quotes, reposts, polls, image/link cards, scheduling, drafts page,
-edit history, views, likers, hide/report/mute/block, muted words, private
-accounts with follow requests, sessions/password/export, Explore, hashtag
-pages and following, trending people, top posts, search operators and
-autocomplete, profile banner/links/status/birthday, bookmark collections and
-notes, author stats, notification filters/grouping/sound, accessibility and
-personalization preferences, PWA/offline, sitemap/robots/RSS/JSON Feed,
-richer embeds, `/health` and `/status`. Full checklist with evidence:
-[docs/67-things-2026-12-14.md](docs/67-things-2026-12-14.md). Database changes
-are in migration `20261214010000_sixty_seven` and must be applied before deploy.
-
-## Chat and extras (2026-12-14)
-
-incommon Chat: 1:1 DMs with message requests, group chats with roles and
-invite links, broadcast channels with subscriptions and a catalog, reactions,
-replies, forwarding, edit/delete/pin, polls, voice notes and S3 attachments,
-stickers, scheduled and disappearing messages, read receipts, typing
-indicators, search, media gallery, folders/archive/pinned conversations,
-mini chat window, WebRTC 1:1 audio/video calls with screen sharing and PiP,
-and text Live Rooms with host/speaker/listener roles. Realtime over SSE
-(`GET /events`) with polling fallback. Plus Stories, Notes, Events, Spaces,
-Boards/Moments, Custom Feeds, Common Ground interest matching, Discover
-People, Local feed, Music status, Collaborations, Bookmarks Pro, Creator
-Studio and Wrapped. Architecture, TURN env and honest limits (no E2EE, no
-SFU for group calls/live media yet): `docs/chat.md`; source spec:
-`docs/chat-spec.md`. Database changes are in migration
-`20261214210000_chat` and must be applied before deploy.
+- **No end-to-end encryption.** Direct messages are stored on the server.
+  The plan is documented in [docs/e2ee-plan.md](docs/e2ee-plan.md); nothing
+  in the UI claims otherwise.
+- **Some features need external configuration** and stay off until you
+  provide it: S3 uploads, Redis, LiveKit/TURN for group calls, SMTP for
+  account email, OAuth providers, Web Push, GIF search, post translation.
+  Without them the app still runs and reports those features as not
+  configured.
+- **End-to-end verification is incomplete.** Playwright scenarios exist in
+  `e2e/`, but they need Docker services to run; see
+  [docs/verification.md](docs/verification.md) and the honest status table in
+  [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Features
 
-- **TypeScript** - For type safety and improved developer experience
-- **TanStack Router** - File-based routing with full type safety
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Fastify** - Fast, low-overhead web framework
-- **tRPC** - End-to-end type-safe APIs
-- **Node.js** - Runtime environment
-- **Prisma** - TypeScript-first ORM
-- **PostgreSQL** - Database engine
-- **Authentication** - Better-Auth
-- **Turborepo** - Optimized monorepo build system
+**Posts and feed**
 
-## Getting Started
+- Short posts with replies, quotes, reposts, polls, scheduling, drafts,
+  edit history, pinning, and view counts
+- Rich text: bold, italic, underline, strikethrough, spoilers, code,
+  blockquotes, lists, links, hashtags, and mentions, rendered by one
+  shared parser everywhere
+- For you / Following feeds, Explore, hashtag pages, custom feeds,
+  bookmarks with collections, search with operators
+- Image uploads straight from the browser to any S3-compatible bucket
+  via presigned URLs; the server only signs, it never receives file bytes
+- Public share pages and embeds (iframe, script with auto-resize, oEmbed)
+  with a strict public-data model: [docs/embeds.md](docs/embeds.md)
 
-First, install the dependencies:
+**Chat**
+
+- 1:1 direct messages with message requests, reactions, replies,
+  forwarding, edit/delete/pin, voice notes, attachments, stickers,
+  scheduled and disappearing messages, read receipts, and typing indicators
+- Group chats with roles and invite links; broadcast channels with
+  subscriptions and a public catalog
+- Realtime over Server-Sent Events with polling fallback; optional Redis
+  pub/sub for multi-instance setups
+- 1:1 WebRTC audio/video calls with screen sharing; group calls and live
+  rooms through LiveKit when configured
+
+**Social**
+
+- Stories with an editor, polls, questions, highlights, and archive
+- Notes, events with RSVP, spaces, boards, Common Ground interest
+  matching, daily question, projects, time capsule, Ask Me, quiet mode
+- Friends and close friends, lists, guestbook, profile themes, badges,
+  domain verification, and a "view as someone else" preview that respects
+  your privacy settings
+
+**Account, privacy, safety**
+
+- Email/password, OAuth (Google, GitHub, Apple), passkeys, two-factor
+  authentication, active sessions, login alerts
+- Private accounts with follow requests, mute, block, muted words,
+  reporting, a privacy center with per-field visibility, data export,
+  account deactivation and deletion with a grace period
+- Beta invite codes and a waitlist for controlled launches
+
+**Admin**
+
+- Dashboard with DAU/WAU/MAU and retention, user and content moderation,
+  reports and appeals, roles and permissions, audit log, feature flags,
+  maintenance mode, announcements, and service monitoring at `/admin`
+
+**Languages**
+
+The whole product, including share/embed pages and the offline page, is
+localized in Polish, English, German, Spanish, French, and Ukrainian.
+Zero hardcoded UI strings is enforced by an audit script; see
+[docs/i18n.md](docs/i18n.md).
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Web | React, TanStack Router, Tailwind CSS, shared UI package |
+| Server | Fastify, tRPC, Better-Auth, Server-Sent Events |
+| Database | PostgreSQL with Prisma and versioned migrations |
+| Optional services | Redis, S3-compatible storage, LiveKit, coturn |
+| Tooling | Turborepo, pnpm workspaces, Vitest, Playwright |
+| Docs app | Fumadocs (`apps/fumadocs`) |
+
+## Architecture
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="incommon architecture" width="100%">
+</p>
+
+```
+apps/
+  web/        React frontend (TanStack Router)
+  server/     Fastify API, auth, realtime, embeds, background jobs
+  fumadocs/   Documentation site
+packages/
+  api/        tRPC routers and business logic
+  auth/       Better-Auth configuration
+  db/         Prisma schema and migrations
+  ui/         Shared components and design tokens
+  config/     Shared tooling configuration
+```
+
+PostgreSQL is the only hard requirement. Redis, S3, LiveKit, and TURN are
+optional and enable realtime scaling, uploads, and group calls.
+
+## Getting started
+
+Requirements: Node.js 22 or 24 LTS, pnpm 12, Docker, Git.
 
 ```bash
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+cd incommon
+corepack enable && corepack prepare pnpm@12.26.0 --activate
 pnpm install
+pnpm setup:local   # checks + creates .env from the example (never overwrites)
+pnpm dev:full      # Docker infra + migrations + web and server
 ```
 
-## Database Setup
+Then open [http://localhost:3001](http://localhost:3001) and register an
+account. The API runs at [http://localhost:3000](http://localhost:3000).
 
-Generate the Prisma client before development, typechecking, or building, including in CI and deployment builds. Run this again after changing the Prisma schema:
+`pnpm dev:full` starts PostgreSQL, Redis, MinIO, LiveKit, and coturn via
+Docker Compose, waits for the database, generates the Prisma client,
+applies migrations, and starts the apps. Without Docker, point
+`DATABASE_URL` in `.env` at an existing PostgreSQL instance and run the
+same command; uploads and calls stay unavailable until you add those
+services.
+
+The full walkthrough, including Windows notes and troubleshooting, is in
+[docs/START-HERE.md](docs/START-HERE.md).
+
+### First admin
+
+Set your email in `.env`, restart the server, and sign in with that account:
+
+```env
+ADMIN_EMAILS=you@example.com
+```
+
+The admin panel appears at `/admin`. From there you can grant `admin` or
+`moderator` roles to other accounts (stored in the `role` column of the
+`user` table) and remove the env entry afterwards.
+
+## Configuration
+
+Configuration lives in `.env` (see `.env.example`). Each app also owns an
+env schema (`.env.schema`); Varlock generates typed accessors during
+install. The keys that matter most:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `BETTER_AUTH_SECRET` | Auth signing secret (required, generate your own) |
+| `BETTER_AUTH_URL` | Public URL of the server |
+| `CORS_ORIGIN` | Public URL of the web app |
+| `ADMIN_EMAILS` | Bootstrap admin accounts, comma-separated |
+| `REDIS_URL` | Optional realtime pub/sub and rate limits |
+| `S3_*` / `AWS_*` | Optional uploads to an S3-compatible bucket |
+| `LIVEKIT_*` / `TURN_*` | Optional group calls and live rooms |
+| `SMTP_*` | Optional account email (verification, reset, invites) |
+
+Values in `.env.example` are public development defaults. Never keep them
+on an internet-facing server; `pnpm env:check` refuses known dev secrets.
+
+## Development
 
 ```bash
-pnpm run db:generate
+pnpm dev                 # all apps in development mode
+pnpm build               # production build
+pnpm check-types         # TypeScript across the monorepo
+pnpm test:web            # web unit tests (Vitest)
+pnpm test:api            # API tests
+node scripts/check-i18n.mjs   # hardcoded-string and translation audit
+pnpm db:generate         # regenerate the Prisma client after schema changes
+pnpm verify:all          # full local verification (needs Docker)
+pnpm beta:check          # beta readiness checklist
 ```
 
-This project uses PostgreSQL with Prisma.
+Database changes go through Prisma migrations in
+`packages/db/prisma/migrations/`. Do not edit applied migrations, and do
+not use `pnpm db:push` on a database you care about.
 
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/server/.env` file with your PostgreSQL connection details.
-
-3. Apply the schema to your database:
-
-```bash
-pnpm run db:push
-```
-
-Then, run the development server:
-
-```bash
-pnpm run dev
-```
-
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
-
-## UI Customization
-
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
-
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
-```
-
-Import shared components like this:
-
-```tsx
-import { Button } from "@blabber/ui/components/button";
-```
-
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `pnpm run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
+One warning that has bitten before: `pnpm auth:generate` writes a
+reference-only schema to `docs/generated/auth-reference.prisma`. Never copy
+it over `packages/db/prisma/schema/auth.prisma`, which is hand-maintained;
+merge differences manually instead.
 
 ## Deployment
 
-### Docker Compose
+A production Compose stack with Caddy for automatic HTTPS, plus setup,
+backup, restore, and rollback scripts, is documented in
+[docs/deployment.md](docs/deployment.md) and
+[docs/production.md](docs/production.md). Read the beta readiness
+checklist in [docs/beta-readiness.md](docs/beta-readiness.md) before
+inviting real users.
 
-- Target: web + server
-- Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
-- Build images: pnpm run docker:build
-- Start: pnpm run docker:up
-- Logs: pnpm run docker:logs
-- Stop: pnpm run docker:down
+## Documentation
 
-Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
+- [Getting started](docs/START-HERE.md) — local setup, first admin, troubleshooting
+- [Implementation status](docs/IMPLEMENTATION_STATUS.md) — honest per-feature status
+- [Chat](docs/chat.md) — messaging, calls, LiveKit/TURN configuration
+- [Embeds](docs/embeds.md) — share pages, widgets, privacy model
+- [Uploads](docs/uploads.md) — S3 configuration and bucket CORS
+- [Internationalization](docs/i18n.md) — languages and the hardcoded-text audit
+- [Rich text](docs/rich-text.md) — supported formatting syntax
+- [Design system](docs/design-system.md) — tokens and components
+- [Admin panel](docs/admin.md) — roles, permissions, moderation
+- [Deployment](docs/deployment.md) — production Compose and HTTPS
+- [E2EE plan](docs/e2ee-plan.md) — why messages are not end-to-end encrypted yet
 
-For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
+## Contributing
 
-## Project Structure
+Issues and pull requests are welcome. Please use the issue templates, read
+[CONTRIBUTING.md](CONTRIBUTING.md), and keep new UI text translated in all
+six languages.
 
-```
-blabber/
-├── apps/
-│   ├── web/         # Frontend application (React + TanStack Router)
-│   └── server/      # Backend API (Fastify, TRPC)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── api/         # API layer / business logic
-│   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
-```
+## Security
 
-## Available Scripts
+Please do not open public issues for vulnerabilities. See
+[SECURITY.md](SECURITY.md) for how to report them privately.
 
-- `pnpm run dev`: Start all applications in development mode
-- `pnpm run build`: Build all applications
-- `pnpm run dev:web`: Start only the web application
-- `pnpm run dev:server`: Start only the server
-- `pnpm run check-types`: Check TypeScript types across all apps
-- `pnpm run db:push`: Push schema changes to database
-- `pnpm run db:generate`: Generate database client/types
-- `pnpm run db:migrate`: Run database migrations
-- `pnpm run db:studio`: Open database studio UI
-- `pnpm run docker:build`: Build the Docker Compose images
-- `pnpm run docker:up`: Build and start the Docker Compose stack
-- `pnpm run docker:logs`: Tail logs from the Docker Compose stack
-- `pnpm run docker:down`: Stop the Docker Compose stack
+## License
 
-## Better Auth Schema Generation
+No license has been chosen yet. Until the owner adds one, all rights are
+reserved and the code is published for viewing and evaluation only.
 
-After changing auth plugins or schema options, run `pnpm run auth:generate` from the project root. It writes a **reference only** schema to `docs/generated/auth-reference.prisma`. Never copy it over `packages/db/prisma/schema/auth.prisma`: that file is hand-maintained (profile fields and relations), and the `TwoFactor`/`Passkey` models already live in `account.prisma`/`beta1.prisma`, so overwriting creates duplicate models and breaks Prisma validation. Diff the reference against the schema files and merge changes manually, then migrate. If you already overwrote it, restore with `git checkout -- packages/db/prisma/schema/auth.prisma`, then run `pnpm db:generate`.
+## Acknowledgements
+
+Scaffolded with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack)
+(React, TanStack Router, Fastify, tRPC). Built on Better-Auth, Prisma,
+Tailwind CSS, and Turborepo.
