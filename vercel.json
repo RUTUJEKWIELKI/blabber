@@ -1,0 +1,115 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "fumadocs": {
+      "root": "apps/fumadocs",
+      "framework": "nextjs"
+    },
+    "server": {
+      "root": "apps/server",
+      "framework": "fastify"
+    },
+    "web": {
+      "root": "apps/web",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/trpc/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/trpc",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/link-preview",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/s/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/s",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/embed/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/embed.js",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/og/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/oembed",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/robots.txt",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/rss/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/feed/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ]
+}

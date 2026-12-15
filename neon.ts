@@ -7,8 +7,8 @@ export default defineConfig({
   },
   auth: true,
   buckets: {
-    // "private" is the default; use "public_read" for anonymous reads
-    uploads: { access: "private" },
+    app: { access: "private" },
+    assets: { access: "public_read" },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {

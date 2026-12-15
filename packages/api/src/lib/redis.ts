@@ -17,6 +17,21 @@ export function readRedisUrl(env: Record<string, string | undefined> = process.e
   return url ? url : null;
 }
 
+/**
+ * Some hosted Redis endpoints (Layerbase/SpinDB) route connections by TLS
+ * SNI and close sockets that arrive without a servername; ioredis does not
+ * derive one from a rediss:// URL on its own. Return `tls.servername` set
+ * to the URL host for rediss:// URLs, undefined otherwise.
+ */
+export function redisTlsOptions(url: string): { servername: string } | undefined {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "rediss:" ? { servername: parsed.hostname } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type RealtimeEnvelope = {
   /** Unique event id for deduplication. */
   id: string;
@@ -96,7 +111,9 @@ export function createRedisBus(options: {
   const channel = options.channel ?? REALTIME_CHANNEL;
   const origin = randomUUID();
   const log = options.log ?? ((message, error) => console.error(message, error ?? ""));
+  const tls = redisTlsOptions(options.url);
   const clientOptions = {
+    ...(tls ? { tls } : {}),
     lazyConnect: true,
     // RC1: never queue commands behind a dead Redis — publish fails
     // fast and the instance degrades to local delivery + polling.

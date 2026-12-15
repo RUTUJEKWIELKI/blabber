@@ -30,3 +30,21 @@ catalog:
 # Already locked on master. Keep the 24-hour policy for all other versions.
 minimumReleaseAgeExclude:
   - ioredis@6.2.0
+permissions:
+  "@tanstack/react-router":
+    skills: [migrate-from-react-router, react-router, router-query]
+  "@tanstack/router-plugin":
+    skills: true
+  "@trpc/client":
+    skills: [client-setup, links, superjson]
+  "@trpc/server":
+    skills: [adapter-aws-lambda, adapter-express, adapter-fastify, adapter-fetch, adapter-standalone, auth, caching, error-handling, middlewares, non-json-content-types, server-setup, server-side-calls, service-oriented-architecture, subscriptions, trpc-router, validators]
+  "@trpc/tanstack-react-query":
+    skills: [react-query-classic-migration, react-query-setup]
+  tsdown:
+    skills: true
+  varlock:
+    skills: true
+skills:
+  dirs:
+    - .agents/skills

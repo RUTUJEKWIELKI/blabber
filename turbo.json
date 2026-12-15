@@ -46,6 +46,7 @@
     "CI",
     "CORS_ORIGIN",
     "DATABASE_URL",
+    "DATABASE_URL_UNPOOLED",
     "NODE_ENV",
     "POLAR_ACCESS_TOKEN",
     "POLAR_SUCCESS_URL",
@@ -54,6 +55,7 @@
     "VERCEL_PROJECT_PRODUCTION_URL",
     "VERCEL_URL",
     "VITE_SERVER_URL",
+    "VITE_NEON_AUTH_URL",
     "_VARLOCK_ENV_KEY"
   ],
   "globalDependencies": [".env*", "apps/*/.env*", "packages/*/.env*"]

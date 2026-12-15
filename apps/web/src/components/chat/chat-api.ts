@@ -5,7 +5,7 @@ import type {
 } from "@tanstack/react-query";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import { ENV } from "@/env";
+import { getServerOrigin } from "@/lib/server-url";
 import { mediaKindForType } from "@/lib/chat-ui";
 import { createRealtimeHub, pollIntervalMs } from "@/lib/realtime";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -196,10 +196,11 @@ const EVENT_TYPES = [
   "live",
   "channel-comment",
   "post-published",
+  "notifications-changed",
 ];
 
 const realtimeHub = createRealtimeHub({
-  url: `${(ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "")}/events`,
+  url: `${getServerOrigin()}/api/events`,
   eventTypes: EVENT_TYPES,
 });
 

@@ -217,10 +217,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => void shutdown(signal));
 }
 
-fastify.listen({ port: 3000, host: "0.0.0.0" }, (err) => {
+const port = Number(process.env.PORT) > 0 ? Number(process.env.PORT) : 3000;
+fastify.listen({ port, host: "0.0.0.0" }, (err) => {
   if (err) {
     fastify.log.error(err);
     process.exit(1);
   }
-  console.log("Server running on port 3000");
+  console.log(`Server running on port ${port}`);
 });

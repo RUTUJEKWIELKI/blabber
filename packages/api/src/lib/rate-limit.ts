@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import Redis from "ioredis";
 
 import { CircuitBreaker, withTimeout } from "./resilience";
-import { readRedisUrl } from "./redis";
+import { readRedisUrl, redisTlsOptions } from "./redis";
 
 /**
  * Shared rate limiting (RC1). With REDIS_URL set, limits are counted in
@@ -126,7 +126,9 @@ export function getSharedRedisClient(
   if (sharedClient && sharedClientUrl === url) return sharedClient;
   sharedClient?.disconnect();
   sharedClientUrl = url;
+  const tls = redisTlsOptions(url);
   sharedClient = new Redis(url, {
+    ...(tls ? { tls } : {}),
     lazyConnect: true,
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,

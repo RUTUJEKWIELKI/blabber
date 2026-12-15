@@ -18,11 +18,13 @@
     "@blabber/db": "workspace:*",
     "@fastify/cors": "^11.4.3",
     "@hono/trpc-server": "^0.4.2",
+    "@neon/realtime": "^0.2.3",
     "@trpc/server": "catalog:",
     "better-auth": "catalog:",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.8",
     "varlock": "catalog:",
+    "ws": "^8.23.2",
     "zod": "catalog:"
   },
   "devDependencies": {

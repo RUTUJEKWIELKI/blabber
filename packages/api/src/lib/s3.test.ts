@@ -7,6 +7,7 @@ import {
   buildPublicUrl,
   buildUploadKey,
   createImageUpload,
+  createPresignedUploadUrl,
   createPresignedDownloadUrl,
   createPresignedDownloadUrls,
   deleteObject,
@@ -345,6 +346,21 @@ test("batch presigned GET skips unsafe keys and dedupes", async () => {
   assert.deepEqual([...urls.entries()], [["uploads/u1/a.png", "signed:uploads/u1/a.png"]]);
   const none = await createPresignedDownloadUrls(["uploads/u1/a.png"], { config: baseConfig, sign });
   assert.equal(none.size, 0);
+});
+
+test("private uploads use the private bucket for signing, reads and deletion", async () => {
+  const config = { ...configured, privateBucket: "app", publicBase: "https://cdn.example.com" };
+  const privateKey = "private/uploads/u1/attachment.png";
+  const publicKey = "uploads/u1/avatar.png";
+  const sign: PresignSigner = async (_client, command) => (command as PutObjectCommand | GetObjectCommand).input.Bucket!;
+
+  for (const [key, bucket] of [[privateKey, "app"], [publicKey, "assets"]] as const) {
+    assert.equal(await createPresignedUploadUrl({ config, key, contentType: "image/png", size: 10, sign }), bucket);
+    assert.equal(await createPresignedDownloadUrl({ config, key, sign }), bucket);
+    await deleteObject({ config, key, send: async (_client, command) => assert.equal(command.input.Bucket, bucket) });
+  }
+  assert.equal(buildPublicUrl(config, privateKey), `http://localhost:9000/app/${privateKey}`);
+  assert.equal(buildPublicUrl(config, publicKey), `https://cdn.example.com/${publicKey}`);
 });
 
 test("sticker purpose is image-only with a 2 MiB cap", async () => {

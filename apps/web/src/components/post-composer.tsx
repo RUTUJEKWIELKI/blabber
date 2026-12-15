@@ -17,7 +17,7 @@ import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOpti
 import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
-import { ENV } from "@/env";
+import { getServerOrigin } from "@/lib/server-url";
 import { QuotedPost } from "./post-extras";
 import { MarkdownLite, readingTimeMinutes } from "./social/markdown";
 import type { FeedPost } from "./post-card";
@@ -137,7 +137,7 @@ export function PostComposer({
     const timeout = window.setTimeout(async () => {
       setLinkLoading(true);
       try {
-        const server = ENV.VITE_SERVER_URL.replace(/\/$/, "");
+        const server = getServerOrigin();
         const response = await fetch(`${server}/link-preview?url=${encodeURIComponent(firstUrl)}`, { credentials: "include" });
         if (response.ok) setLinkPreview(await response.json());
         else setLinkPreview(null);

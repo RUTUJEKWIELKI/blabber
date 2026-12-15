@@ -4,22 +4,11 @@ import { createTRPCClient, httpBatchLink, splitLink } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
-import { ENV } from "../env";
+import { getServerOrigin } from "../lib/server-url";
 import { localizeError, translate } from "../lib/i18n";
 import { getLanguage } from "../lib/preferences";
 import { maintenanceKey, readMaintenance } from "../lib/maintenance";
 import { shouldRetryQuery } from "../lib/query-retry";
-
-function getServerUrl(url: string) {
-  const processEnv = typeof process === "undefined" ? undefined : process.env;
-  if (typeof window === "undefined" && processEnv?.SERVER_URL) {
-    return processEnv.SERVER_URL.endsWith("/")
-      ? processEnv.SERVER_URL.slice(0, -1)
-      : processEnv.SERVER_URL;
-  }
-
-  return url.endsWith("/") ? url.slice(0, -1) : url;
-}
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,7 +49,7 @@ export const queryClient = new QueryClient({
 
 function batch() {
   return httpBatchLink<AppRouter>({
-    url: `${getServerUrl(ENV.VITE_SERVER_URL)}/trpc`,
+    url: `${getServerOrigin()}/trpc`,
     async fetch(url, options) {
       const response = await fetch(url, { ...options, credentials: "include" });
       const notice = await readMaintenance(response);

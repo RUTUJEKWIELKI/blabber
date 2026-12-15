@@ -442,6 +442,7 @@ export default function SocialAppShell({
     if (event.type === "message" || event.type === "read" || event.type === "resync") {
       void chatUnreadQuery.refetch();
     }
+    if (event.type === "notifications-changed") void unreadQuery.refetch();
   });
   const { t, language: lang } = useI18n();
   // CSS reduced-motion rules cannot stop JS smooth scrolling; check
