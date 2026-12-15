@@ -1,159 +1,159 @@
-# RC1 — seed demo i monitoring admina
+# RC1 — demo seed and admin monitoring
 
-Dwa narzędzia pod zamkniętą betę: deterministyczny zestaw danych demo
-(`scripts/seed-demo.mjs`) i zakładka monitoringu w panelu admina
-(`monitoring.*` API + UI). Oba działają na prawdziwych danych; seed jest
-wyłącznie lokalny/testowy.
+Two tools for the closed beta: a deterministic demo data set
+(`scripts/seed-demo.mjs`) and a monitoring tab in the admin panel
+(`monitoring.*` API + UI). Both work on real data; the seed is
+local/test only.
 
-## Seed demo
+## Demo seed
 
-### Zabezpieczenia
+### Safeguards
 
-Skrypt odmawia uruchomienia, zanim połączy się z bazą, gdy:
+The script refuses to run, before connecting to the database, when:
 
-- brakuje `SEED_DEMO=true`,
+- `SEED_DEMO=true` is missing,
 - `NODE_ENV=production`,
-- `DATABASE_URL` zawiera `prod`/`production` (bez wyjątków),
-- host w `DATABASE_URL` nie jest lokalny (`localhost`, `127.0.0.1`,
-  `::1`, `postgres`, `db`, `host.docker.internal`) i nie ustawiono
-  `SEED_ALLOW_REMOTE=true` (np. gałąź dev na Neonie).
+- `DATABASE_URL` contains `prod`/`production` (no exceptions),
+- the host in `DATABASE_URL` is not local (`localhost`, `127.0.0.1`,
+  `::1`, `postgres`, `db`, `host.docker.internal`) and
+  `SEED_ALLOW_REMOTE=true` is not set (e.g. a dev branch on Neon).
 
-### Użycie
+### Usage
 
 ```bash
-# plan bez bazy (liczby, próbki, werdykt zabezpieczeń)
+# plan without a database (counts, samples, safeguards verdict)
 node scripts/seed-demo.mjs --dry-run
 
-# lokalna baza (np. docker compose): najpierw migracje i klient
+# local database (e.g. docker compose): migrations and client first
 pnpm install
 pnpm run db:generate
-# zastosuj migracje wg docs/deployment.md, potem:
+# apply migrations per docs/deployment.md, then:
 SEED_DEMO=true DATABASE_URL=postgresql://blabber:…@localhost:5432/blabber \
   node scripts/seed-demo.mjs
 
-# usunięcie samych danych demo
+# removing just the demo data
 SEED_DEMO=true DATABASE_URL=… node scripts/seed-demo.mjs --reset
 
-# inny, ale nadal deterministyczny zestaw
+# a different, but still deterministic set
 SEED_DEMO=true DATABASE_URL=… node scripts/seed-demo.mjs --seed=42
 ```
 
-Uwaga o adapterze: wygenerowany klient Prismy jest ładowany z
-`packages/db/prisma/generated`. Dla zwykłego lokalnego Postgresa skrypt
-używa `@prisma/adapter-pg`, **jeśli jest zainstalowany**; w przeciwnym
-razie repozytoryjnego adaptera Neon, który działa tylko z endpointami
-Neona. Do seeda na dockerowym Postgresie doinstaluj adapter:
-`pnpm --filter @blabber/db add @prisma/adapter-pg` (albo seeduj gałąź
-dev Neona z `SEED_ALLOW_REMOTE=true`). Jeśli wygenerowany klient jest
-w TypeScript, którego Twój Node nie potrafi wczytać, uruchom seed przez
+Adapter note: the generated Prisma client is loaded from
+`packages/db/prisma/generated`. For a plain local Postgres the script
+uses `@prisma/adapter-pg`, **if it is installed**; otherwise
+the repository's Neon adapter, which only works with Neon
+endpoints. For seeding a Docker Postgres, install the adapter:
+`pnpm --filter @blabber/db add @prisma/adapter-pg` (or seed a Neon dev
+branch with `SEED_ALLOW_REMOTE=true`). If the generated client is
+in TypeScript that your Node cannot load, run the seed via
 tsx: `pnpm --filter @blabber/api exec tsx ../../scripts/seed-demo.mjs`.
 
-### Konta demo
+### Demo accounts
 
-| E-mail | Rola | Hasło |
+| Email | Role | Password |
 |---|---|---|
 | `admin@demo.incommon.local` | admin | `Demo1234!` |
 | `moderator@demo.incommon.local` | moderator | `Demo1234!` |
 | `user@demo.incommon.local` | user | `Demo1234!` |
 
-Hasło zmienia `SEED_DEMO_PASSWORD`. Hasła są hashowane funkcją
-`hashPassword` z `better-auth/crypto` i zapisywane jako konta
-`credential` dokładnie tak, jak robi to rejestracja — logowanie działa
-od razu. Trzy konta nazwane mają osobne hashe; pozostali użytkownicy
-demo dzielą jeden hash tego samego hasła (scrypt jest celowo wolny).
-**Nigdy nie seeduj tych kont na instancji dostępnej z internetu.**
+`SEED_DEMO_PASSWORD` changes the password. Passwords are hashed with the
+`hashPassword` function from `better-auth/crypto` and saved as `credential`
+accounts exactly as registration does — sign-in works
+right away. The three named accounts have separate hashes; the other demo users
+share one hash of the same password (scrypt is deliberately slow).
+**Never seed these accounts on an internet-accessible instance.**
 
-### Zawartość (domyślne ziarno)
+### Contents (default seed)
 
-- 50 użytkowników (PL ~60% / EN ~40%): imiona, bio, miasto, region,
-  status, urodziny, część zweryfikowanych i prywatnych;
-- 500 postów (380 głównych + 120 odpowiedzi), w tym 20 ankiet
-  z głosami, cytaty, piny, hashtagi;
-- 1020 interakcji: 400 lajków, 250 follow, 100 repostów,
-  150 zakładek, 120 odpowiedzi; ~520 powiadomień z nich wyprowadzonych;
-- 25 konwersacji (15 DM, 6 grup, 4 kanały), ~525 wiadomości,
-  150 reakcji, komentarze kanałów; 6 przestrzeni (spaces);
-- 40 aktywnych relacji (stories) z wyświetleniami, 15 notatek;
-- 12 wydarzeń z RSVP, 8 projektów z członkami, tablicą zadań
-  (todo/doing/done), aktualizacjami i zgłoszeniami; 10 tablic/momentów;
-- 6 ankiet Common Polls z głosami, 5 celów Common Goals z check-inami;
-- zainteresowania Common Ground (katalog bazowy + rozszerzony,
-  ~395 przypisań), pytanie dnia na dziś + 6 kolejnych z odpowiedziami,
-  ogłoszenie powitalne, odznaka „Demo Tester”, 3 zaplanowane Live Rooms;
-- wiersze operacyjne pod monitoring: 19 jobów (done/failed/pending
-  z `dedupeKey` `demo:…`; pending zaplanowane za 30 dni, worker ich
-  nie podejmie) i 15 wpisów ErrorLog z prefiksem `[demo] `.
+- 50 users (Polish ~60% / English ~40%): names, bio, city, region,
+  status, birthdays, some verified and private;
+- 500 posts (380 main + 120 replies), including 20 polls
+  with votes, quotes, pins, hashtags;
+- 1020 interactions: 400 likes, 250 follows, 100 reposts,
+  150 bookmarks, 120 replies; ~520 notifications derived from them;
+- 25 conversations (15 DM, 6 groups, 4 channels), ~525 messages,
+  150 reactions, channel comments; 6 spaces;
+- 40 active stories with views, 15 notes;
+- 12 events with RSVP, 8 projects with members, a task board
+  (todo/doing/done), updates and reports; 10 boards/moments;
+- 6 Common Polls with votes, 5 Common Goals with check-ins;
+- Common Ground interests (base + extended catalog,
+  ~395 assignments), question of the day for today + 6 more with answers,
+  a welcome announcement, the "Demo Tester" badge, 3 scheduled Live Rooms;
+- operational rows for monitoring: 19 jobs (done/failed/pending
+  with `dedupeKey` `demo:…`; pending scheduled 30 days out, the worker will not
+  pick them up) and 15 ErrorLog entries with the `[demo] ` prefix.
 
-Generowanie jest deterministyczne (mulberry32, bez fakera): to samo
-ziarno i ten sam czas dają identyczny plan, a identyfikatory wierszy
-są stałe (`demo-user-001`, `demo-post-0001`, …).
+Generation is deterministic (mulberry32, no faker): the same
+seed and the same time give an identical plan, and row identifiers
+are fixed (`demo-user-001`, `demo-post-0001`, …).
 
-### Idempotentność i czyszczenie
+### Idempotency and cleanup
 
-Znacznikiem danych demo są adresy `@demo.incommon.local`. Zwykłe
-uruchomienie najpierw usuwa poprzedni zestaw demo (tabele boczne bez
-FK do `User` jawnie, resztę kaskadą z usunięcia użytkowników, plus
-wiersze-znaczniki jobów i błędów), potem wstawia świeży. `--reset`
-tylko usuwa. Katalog zainteresowań (`Interest`) i odznaka
-`demo-tester` zostają — są współdzielone i nieszkodliwe. Tabele,
-których migracji jeszcze nie zastosowano, są przy czyszczeniu
-pomijane z raportem; przy wstawianiu brak tabeli przerywa seed
-(najpierw migracje, potem seed; ponowne uruchomienie po migracjach
-posprząta częściowe dane).
+The demo data marker is the `@demo.incommon.local` addresses. A normal
+run first removes the previous demo set (side tables without
+FK to `User` explicitly, the rest by cascade from deleting users, plus
+job and error marker rows), then inserts a fresh one. `--reset`
+only removes. The interests catalog (`Interest`) and the
+`demo-tester` badge remain — they are shared and harmless. Tables
+whose migrations have not been applied yet are skipped during cleanup
+with a report; during insertion a missing table aborts the seed
+(migrations first, then seed; rerunning after migrations
+will clean up partial data).
 
-Nie seedowane: przyjaźnie, naklejki, załączniki plików, sesje,
-passkeys, 2FA, zgłoszenia moderacyjne, kapsuły czasu, Ask Me.
+Not seeded: friendships, stickers, file attachments, sessions,
+passkeys, 2FA, moderation reports, time capsules, Ask Me.
 
-## Monitoring admina
+## Admin monitoring
 
-Zakładka **Monitoring** w `/admin` (widoczna tylko z uprawnieniem
-`system.view`, czyli dla adminów; API egzekwuje to samo). Jedno
-zapytanie `monitoring.overview`, odświeżanie ręczne lub co 30 s.
-Każda sekcja degraduje się niezależnie — martwy Redis nie blankuje
-całej strony. Odpowiedź nigdy nie zawiera wartości env, hostname'ów
-ani sekretów.
+The **Monitoring** tab in `/admin` (visible only with the
+`system.view` permission, i.e. for admins; the API enforces the same). One
+`monitoring.overview` query, manual refresh or every 30 s.
+Each section degrades independently — a dead Redis does not blank
+the whole page. The response never contains env values, hostnames
+or secrets.
 
-| Sekcja | Źródło |
+| Section | Source |
 |---|---|
-| Usługi | DB `SELECT 1`, Redis PING (socket, AUTH z URL), S3 `HeadBucket`, SMTP: kompletność konfiguracji + próba TCP, LiveKit: kompletność + GET korzenia HTTP. Statusy `ok` / `degraded` / `not-configured` + latencja |
-| Czasy API | rejestr w pamięci (okno 500 ostatnich żądań tej instancji): liczba, błędy, odsetek błędów, średnia, p50/p95/p99, top procedury. Zasilany middleware tRPC w `packages/api/src/index.ts`; resetuje się przy restarcie i nie sumuje replik |
-| Realtime | aktywne połączenia SSE z rejestru busa (`subscriberCount()`, ta instancja) + aktywne sesje/użytkownicy z bazy |
-| Magazyn | referencje mediów w bazie (posty/wiadomości/relacje/awatary/bannery) + listing bucketa S3 ograniczony do 5000 obiektów (flaga przycięcia) |
-| Kolejka zadań | liczniki wg statusu, najstarsze zaległe, następne zaplanowane, 10 ostatnich nieudanych z błędem; akcje **Ponów** (jeden) i **Ponów wszystkie nieudane** (limit 100) — resetują status na `pending`, próby na 0, zapisują audit log |
-| Błędy | ErrorLog: 24 h / 7 dni, wg źródła, najczęstsze komunikaty, najnowsze (komunikaty przycinane do 200 znaków) |
-| Migracje | odczyt `_prisma_migrations`: zastosowane/niedokończone/wycofane, ostatnia zastosowana, lista |
-| Kopie zapasowe | listing katalogu `BACKUP_DIR` (pliki `*.dump`: rozmiar, data). Bez env — komunikat, nie zgadywanie |
-| Wdrożenia | plik `DEPLOY_HISTORY_FILE` w formacie JSON lines: `{"at":"…","version":"…","commit":"…","by":"…"}` na linię; błędne linie pomijane |
-| Integracje | OAuth Google/GitHub/Apple, Web Push, GIF, tłumaczenie, TURN — kompletność konfiguracji |
-| Diagnostyka konfiguracji | dla ~40 zmiennych env tylko „ustawiona / nieustawiona”, nigdy wartość |
-| Wersja | `APP_VERSION` (fallback `0.2.0`), commit z `GIT_COMMIT`/`COMMIT_SHA`, Node, uptime, `NODE_ENV` |
+| Services | DB `SELECT 1`, Redis PING (socket, AUTH from URL), S3 `HeadBucket`, SMTP: configuration completeness + TCP attempt, LiveKit: completeness + HTTP root GET. Statuses `ok` / `degraded` / `not-configured` + latency |
+| API times | in-memory registry (window of the last 500 requests of this instance): count, errors, error rate, mean, p50/p95/p99, top procedures. Fed by tRPC middleware in `packages/api/src/index.ts`; resets on restart and does not sum replicas |
+| Realtime | active SSE connections from the bus registry (`subscriberCount()`, this instance) + active sessions/users from the database |
+| Storage | media references in the database (posts/messages/stories/avatars/banners) + S3 bucket listing limited to 5000 objects (truncation flag) |
+| Job queue | counters by status, oldest overdue, next scheduled, 10 most recent failed with the error; **Retry** (one) and **Retry all failed** actions (limit 100) — reset status to `pending`, attempts to 0, write an audit log |
+| Errors | ErrorLog: 24 h / 7 days, by source, most frequent messages, newest (messages truncated to 200 characters) |
+| Migrations | reads `_prisma_migrations`: applied/unfinished/rolled back, last applied, list |
+| Backups | listing of the `BACKUP_DIR` directory (`*.dump` files: size, date). Without env — a message, not guessing |
+| Deployments | `DEPLOY_HISTORY_FILE` file in JSON lines format: `{"at":"…","version":"…","commit":"…","by":"…"}` per line; invalid lines skipped |
+| Integrations | OAuth Google/GitHub/Apple, Web Push, GIF, translation, TURN — configuration completeness |
+| Configuration diagnostics | for ~40 env variables only "set / not set", never the value |
+| Version | `APP_VERSION` (fallback `0.2.0`), commit from `GIT_COMMIT`/`COMMIT_SHA`, Node, uptime, `NODE_ENV` |
 
-Nowe env (opcjonalne): `BACKUP_DIR`, `DEPLOY_HISTORY_FILE`,
-`GIT_COMMIT` (albo `COMMIT_SHA`). Bez migracji i nowych tabel.
+New env (optional): `BACKUP_DIR`, `DEPLOY_HISTORY_FILE`,
+`GIT_COMMIT` (or `COMMIT_SHA`). No migration and no new tables.
 
-Ograniczenia, wprost:
+Limitations, plainly:
 
-- metryki API i licznik SSE są per instancja i w pamięci — przy wielu
-  replikach każda pokazuje swoje dane;
-- sonda SMTP dowodzi tylko, że port odpowiada (bez EHLO i logowania);
-  sonda LiveKit sprawdza korzeń HTTP, nie media;
-- historia wdrożeń istnieje tylko, jeśli proces wdrożeniowy dopisuje
-  linie do `DEPLOY_HISTORY_FILE`;
-- listing S3 jest przycięty do 5000 obiektów.
+- API metrics and the SSE counter are per instance and in memory — with many
+  replicas each shows its own data;
+- the SMTP probe only proves the port responds (no EHLO and sign-in);
+  the LiveKit probe checks the HTTP root, not media;
+- deployment history exists only if the deployment process appends
+  lines to `DEPLOY_HISTORY_FILE`;
+- the S3 listing is truncated to 5000 objects.
 
-## Weryfikacja wykonana przy wdrożeniu
+## Verification done at implementation
 
-- `node --check scripts/seed-demo.mjs`, `--dry-run` (liczby powyżej),
-  odmowy zabezpieczeń: brak `SEED_DEMO`, `NODE_ENV=production`, URL
-  z `prod`, zdalny host bez flagi — wszystkie exit 2 przed połączeniem;
-- determinizm planu (to samo ziarno = identyczny JSON), unikalność
-  e-maili/username/id;
-- testy helperów monitoringu (`packages/api/src/lib/monitoring.test.ts`),
-  import routera z procedurami `monitoring.*`;
-- `scripts/check-i18n.mjs` clean, klucze `monitoring.*` × 6 słowników;
-- vitest web i testy API (liczby w raporcie z zadania).
+- `node --check scripts/seed-demo.mjs`, `--dry-run` (counts above),
+  safeguard refusals: missing `SEED_DEMO`, `NODE_ENV=production`, URL
+  with `prod`, remote host without the flag — all exit 2 before connecting;
+- plan determinism (same seed = identical JSON), uniqueness of
+  emails/usernames/ids;
+- monitoring helper tests (`packages/api/src/lib/monitoring.test.ts`),
+  router import with `monitoring.*` procedures;
+- `scripts/check-i18n.mjs` clean, `monitoring.*` keys × 6 dictionaries;
+- web vitest and API tests (numbers in the task report).
 
-Nie zweryfikowano na żywej bazie (brak wygenerowanego klienta Prismy
-i Postgresa w środowisku wykonawczym): faktyczny insert seeda,
-logowanie kontem demo i sondy przeciw żywym usługom wymagają
-uruchomienia u Błażeja po `db:generate` i migracjach.
+Not verified on a live database (no generated Prisma client
+and Postgres in the execution environment): the actual seed insert,
+signing in with a demo account and probes against live services require
+running at Błażej's after `db:generate` and migrations.

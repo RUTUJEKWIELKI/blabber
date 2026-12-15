@@ -1,143 +1,143 @@
-# Panel admina (/admin) — Etap 6
+# Admin panel (/admin) — Stage 6
 
-Panel moderacji i administracji na prawdziwych danych z bazy. Zero atrap:
-każdy licznik, lista i akcja idzie przez tRPC (`admin.*`) do Postgresa.
+A moderation and administration panel on real database data. Zero placeholders:
+every counter, list, and action goes through tRPC (`admin.*`) to Postgres.
 
-## Bootstrap pierwszego admina
+## Bootstrapping the first admin
 
-1. Zastosuj migrację `20261215030000_admin` (`db:generate` + `migrate deploy`
-   albo `db:push`). Bez niej panel zwraca błędy, ale reszta aplikacji działa
-   (zawieszenia i konserwacja fail-open, patrz niżej).
-2. Ustaw w env serwera `ADMIN_EMAILS` — listę e-maili rozdzieloną przecinkami,
-   np. `ADMIN_EMAILS=wlasciciel@example.com,drugi@example.com`.
-   Użytkownik z takim e-mailem jest traktowany jako **admin** w helperze
-   `effectiveRole` (`packages/api/src/lib/admin.ts`) **bez zapisu do bazy** —
-   usunięcie e-maila z env odbiera uprawnienia. To jest ścieżka bootstrapu.
-3. Zaloguj się tym kontem i wejdź na `/admin`. Stamtąd możesz nadać rolę
-   `admin`/`moderator` innym kontom (kolumna `User.role`); po nadaniu roli
-   w bazie wpis w `ADMIN_EMAILS` można usunąć.
+1. Apply migration `20261215030000_admin` (`db:generate` + `migrate deploy`
+   or `db:push`). Without it the panel returns errors, but the rest of the app works
+   (suspensions and maintenance fail-open, see below).
+2. Set `ADMIN_EMAILS` in the server env — a comma-separated list of emails,
+   e.g. `ADMIN_EMAILS=owner@example.com,second@example.com`.
+   A user with such an email is treated as an **admin** in the
+   `effectiveRole` helper (`packages/api/src/lib/admin.ts`) **without a database write** —
+   removing the email from the env revokes the permissions. This is the bootstrap path.
+3. Log in with that account and go to `/admin`. From there you can grant the
+   `admin`/`moderator` role to other accounts (the `User.role` column); after granting the role
+   in the database, the `ADMIN_EMAILS` entry can be removed.
 
-## Role i uprawnienia
+## Roles and permissions
 
-`User.role`: `user | moderator | admin` (TEXT, walidacja zod w API).
-Mapa uprawnień: `ROLE_PERMISSIONS` w `packages/api/src/lib/admin.ts`,
-egzekwowana w każdej procedurze przez `requirePermission`.
+`User.role`: `user | moderator | admin` (TEXT, zod validation in the API).
+Permission map: `ROLE_PERMISSIONS` in `packages/api/src/lib/admin.ts`,
+enforced in every procedure via `requirePermission`.
 
-- **moderator**: pulpit, lista/szczegóły użytkowników, ostrzeżenia,
-  zawieszenia, moderacja postów i społeczności, kolejka zgłoszeń,
-  odwołania, lista błędów.
-- **admin**: wszystko, dodatkowo zmiana ról, weryfikacja kont, odznaki,
-  ogłoszenia, pytania dnia, flagi, tryb konserwacji, dziennik audytu,
-  stan usług.
-- **user**: brak dostępu do panelu; może złożyć odwołanie
-  (`admin.createAppeal`, maks. 3 otwarte) i zobaczyć własne odwołania.
+- **moderator**: dashboard, user list/details, warnings,
+  suspensions, post and community moderation, report queue,
+  appeals, error list.
+- **admin**: everything, additionally role changes, account verification, badges,
+  announcements, questions of the day, flags, maintenance mode, audit log,
+  service status.
+- **user**: no panel access; can file an appeal
+  (`admin.createAppeal`, max 3 open) and see their own appeals.
 
-Zabezpieczenia: nie można zawiesić/ostrzec/zmienić roli samemu sobie;
-moderator nie ruszy konta admina. Każda mutacja zapisuje `AdminAuditLog`
-(aktor, akcja, cel, szczegóły JSON).
+Safeguards: you cannot suspend/warn/change the role of yourself;
+a moderator will not touch an admin account. Every mutation writes an `AdminAuditLog`
+(actor, action, target, JSON details).
 
-## Funkcje
+## Features
 
-- **Pulpit**: liczniki (użytkownicy, posty, wiadomości, otwarte zgłoszenia
-  i odwołania, rozmowy, aktywne relacje, nadchodzące wydarzenia, zawieszeni),
-  DAU/WAU/MAU z aktywności (posty + wiadomości + sesje), wykresy SVG nowych
-  użytkowników/postów z 14 dni, retencja kohortowa tygodniowa (8 kohort,
-  aktywność = post/wiadomość/sesja w danym tygodniu), magazyn mediów
-  (obiekty z bazy + listowanie bucketa S3, jeśli skonfigurowany, cap 5000
-  obiektów), stan usług (ping DB, Redis skonfigurowany?, kolejka zadań jeśli
-  tabela istnieje, wersja aplikacji `APP_VERSION` lub `0.2.0`, Node, uptime).
-- **Użytkownicy**: wyszukiwarka, filtr roli i zawieszonych, szczegóły
-  (ostrzeżenia, odznaki, ostatnie posty, zgłoszenia na posty), zmiana roli,
-  zawieszenie z powodem i liczbą dni, odwieszenie, ostrzeżenie, weryfikacja
-  konta (`User.verified`, niezależna od `emailVerified`).
-- **Zawieszenie egzekwowane** w `protectedProcedure`
-  (`packages/api/src/index.ts`): jeden cache'owany lookup na użytkownika
-  (TTL 30 s, per instancja). Zawieszony dostaje `FORBIDDEN` na wszystkim
-  poza `admin.me`, `admin.createAppeal`, `admin.myAppeals` — może więc
-  zobaczyć powód i złożyć odwołanie na `/admin`.
-- **Posty**: lista/wyszukiwarka, filtr zgłaszanych, usuwanie, ukrywanie
+- **Dashboard**: counters (users, posts, messages, open reports
+  and appeals, conversations, active stories, upcoming events, suspended),
+  DAU/WAU/MAU from activity (posts + messages + sessions), SVG charts of new
+  users/posts over 14 days, weekly cohort retention (8 cohorts,
+  activity = post/message/session in a given week), media storage
+  (objects from the database + listing the S3 bucket if configured, cap 5000
+  objects), service status (DB ping, is Redis configured?, job queue if the
+  table exists, app version `APP_VERSION` or `0.2.0`, Node, uptime).
+- **Users**: search, role and suspended filters, details
+  (warnings, badges, recent posts, reports on posts), role change,
+  suspension with a reason and a number of days, unsuspension, warning, account
+  verification (`User.verified`, independent of `emailVerified`).
+- **Suspension enforced** in `protectedProcedure`
+  (`packages/api/src/index.ts`): one cached lookup per user
+  (TTL 30 s, per instance). A suspended user gets `FORBIDDEN` on everything
+  except `admin.me`, `admin.createAppeal`, `admin.myAppeals` — so they can
+  see the reason and file an appeal at `/admin`.
+- **Posts**: list/search, reported filter, deletion, hiding
   (`PostModeration`).
-- **Społeczności**: grupy, kanały i spaces z licznikami, usuwanie.
-- **Zgłoszenia**: kolejka z `Report` + status z `ReportReview`
-  (brak wiersza = otwarte). Decyzja dismiss/uphold z opcjonalną akcją:
-  usuń/ukryj post, ostrzeż/zawieś autora.
-- **Odwołania**: `Appeal`; przyjęcie odwołania od zawieszenia domyślnie
-  zdejmuje zawieszenie.
-- **Odznaki**: `Badge`/`UserBadge` CRUD + przyznawanie/odbieranie po ID
-  użytkownika; `admin.userBadges` to publiczny odczyt pod profil.
-- **Ogłoszenia**: `Announcement` CRUD z oknem czasowym i poziomem
-  (info/warning/critical); aktywne pokazuje `AnnouncementBanner` w `__root`
-  (endpoint `admin.listActiveAnnouncements` jest publiczny, treść jest
-  publiczna z definicji; zamknięcie banera działa per sesja przeglądarki).
-- **Pytania dnia**: `DailyQuestion` CRUD z harmonogramem dat (dzień UTC,
-  jedna data = jedno pytanie). `admin.dailyQuestionToday` to kontrakt dla
-  powierzchni odpowiadania z kolejnego etapu.
-- **Flagi**: `FeatureFlag` CRUD, helper `getFlag(db, key)` z cache 10 s
+- **Communities**: groups, channels, and spaces with counters, deletion.
+- **Reports**: a queue from `Report` + status from `ReportReview`
+  (no row = open). A dismiss/uphold decision with an optional action:
+  delete/hide the post, warn/suspend the author.
+- **Appeals**: `Appeal`; accepting an appeal against a suspension lifts
+  the suspension by default.
+- **Badges**: `Badge`/`UserBadge` CRUD + granting/revoking by user ID;
+  `admin.userBadges` is a public read for the profile.
+- **Announcements**: `Announcement` CRUD with a time window and a level
+  (info/warning/critical); active ones are shown by `AnnouncementBanner` in `__root`
+  (the `admin.listActiveAnnouncements` endpoint is public, the content is
+  public by definition; dismissing the banner works per browser session).
+- **Questions of the day**: `DailyQuestion` CRUD with a date schedule (UTC day,
+  one date = one question). `admin.dailyQuestionToday` is the contract for the
+  answering surface from the next stage.
+- **Flags**: `FeatureFlag` CRUD, the `getFlag(db, key)` helper with a 10 s cache
   (`packages/api/src/lib/admin.ts`).
-- **Tryb konserwacji**: flaga `maintenance` (+ opcjonalny komunikat).
-  Middleware `apps/server/src/maintenance.ts` zwraca 503 poza `/health`,
-  `/api/auth/*` i namespace'ami panelu admina w tRPC (`admin.*` oraz
-  `monitoring.*` — zakładka monitoringu; bez tego `monitoring.overview`
-  zwracał 503 przez cały tryb konserwacji, mimo że reszta panelu
-  działała; autoryzacja `system.view` nadal obowiązuje per procedura).
-  Auth zostaje otwarty celowo:
-  inaczej admin z wygasłą sesją nie mógłby się zalogować, żeby konserwację
-  wyłączyć. Cache flagi 10 s per instancja.
-- **Błędy**: `ErrorLog` zasilany z tRPC `onError` (tylko błędy serwera)
-  i Fastify `setErrorHandler` (5xx, kształt odpowiedzi zachowany).
-  Lista z filtrem źródła, stack po rozwinięciu, czyszczenie starszych niż
-  30 dni.
-- **Audyt**: lista `AdminAuditLog` z filtrem po akcji.
+- **Maintenance mode**: the `maintenance` flag (+ an optional message).
+  The `apps/server/src/maintenance.ts` middleware returns 503 except for `/health`,
+  `/api/auth/*`, and the admin panel namespaces in tRPC (`admin.*` and
+  `monitoring.*` — the monitoring tab; without this, `monitoring.overview`
+  returned 503 throughout maintenance mode, even though the rest of the panel
+  worked; `system.view` authorization still applies per procedure).
+  Auth stays open deliberately:
+  otherwise an admin with an expired session could not log in to turn
+  maintenance off. Flag cache 10 s per instance.
+- **Errors**: `ErrorLog` fed from tRPC `onError` (server errors only)
+  and Fastify `setErrorHandler` (5xx, response shape preserved).
+  A list with a source filter, stack on expansion, cleanup of entries older than
+  30 days.
+- **Audit**: an `AdminAuditLog` list with an action filter.
 
-## Model danych
+## Data model
 
-`packages/db/prisma/schema/admin.prisma` + migracja
-`20261215030000_admin` (additive: kolumny `role`, `verified`,
-`suspendedUntil`, `suspensionReason` na `user` i 11 nowych tabel).
-`Report` i `Post` żyją w `schema.prisma` innego etapu, więc status
-zgłoszenia i ukrycie posta trzymają tabele boczne `ReportReview` /
-`PostModeration` kluczowane ID celu (bez FK do tych tabel).
+`packages/db/prisma/schema/admin.prisma` + migration
+`20261215030000_admin` (additive: the `role`, `verified`,
+`suspendedUntil`, `suspensionReason` columns on `user` and 11 new tables).
+`Report` and `Post` live in another stage's `schema.prisma`, so report status
+and post hiding are held by the side tables `ReportReview` /
+`PostModeration` keyed by target ID (without FKs to those tables).
 
-## Ograniczenia (uczciwie)
+## Limitations (honestly)
 
-- 🟡 **Ukryte posty są filtrowane wszędzie (Beta 1).** `PostModeration`
-  ma relację FK do posta, a helper `post-visibility` dokłada
-  `moderation: { is: null }` (i `deletedAt: null` dla soft-delete) do
-  feedów, wyszukiwarki, profili, RSS/JSON, embedów/share/OG i extras.
-  Ukryty post jest niewidoczny także dla autora; panel admina widzi go
-  z oznaczeniem (filtry `hiddenOnly`/`trashedOnly` w liście postów).
-- 🟠 **Migracja niezastosowana na żadnej bazie** i klient Prismy
-  niezregenerowany w tym środowisku (jak wcześniejsze etapy). Router używa
-  rzutowań `any` na `ctx.db`, więc typy nie zależą od generacji; przed
-  deployem: `db:generate` + migracja.
-- Fail-open przed migracją: lookup zawieszenia i flaga konserwacji przy
-  błędzie DB przepuszczają ruch (inaczej brak kolumny/tabeli położyłby API).
-  Po migracji egzekwowanie jest twarde, z opóźnieniem cache do 30 s
-  (zawieszenie) i 10 s (konserwacja) per instancja; akcje z tego samego
-  procesu unieważniają cache od razu.
-- DAU/WAU/MAU i retencja liczą aktywność z postów/wiadomości/sesji
-  pobranych do pamięci (okna 30/56 dni). Przy dużej skali trzeba to
-  przenieść na agregaty SQL.
-- Kolejka zgłoszeń pobiera maks. 500 najnowszych zgłoszeń i filtruje
-  status w pamięci; licznik otwartych na pulpicie skanuje ID zgłoszeń.
-- Rozmiar bucketa S3: listowanie do 5000 obiektów; przy błędzie panel
-  pokazuje „nieznany”, nie zero.
-- Kolejka zadań: panel wykrywa tabelę `job`/`jobQueue`/`backgroundJob`
-  defensywnie (try/catch); Etap 1 dodał model `Job` ze statusem, więc
-  sonda pokazuje łączną liczbę i rozbicie po statusie.
-- Baner ogłoszeń jest w `__root`; shell (Etap 7) może go przenieść/
-  przestylować. Linku do `/admin` nie ma w nawigacji shella — wejście
-  przez URL.
-- Weryfikacja konta (`verified`) i odznaki nie są jeszcze renderowane
-  na profilach/postach — dane i API są gotowe, powierzchnia UI to
-  kolejny etap.
+- 🟡 **Hidden posts are filtered everywhere (Beta 1).** `PostModeration`
+  has an FK relation to the post, and the `post-visibility` helper adds
+  `moderation: { is: null }` (and `deletedAt: null` for soft-delete) to
+  feeds, search, profiles, RSS/JSON, embeds/share/OG, and extras.
+  A hidden post is invisible to the author too; the admin panel sees it
+  with a marker (the `hiddenOnly`/`trashedOnly` filters in the post list).
+- 🟠 **Migration not applied to any database** and the Prisma client
+  not regenerated in this environment (like the earlier stages). The router uses
+  `any` casts on `ctx.db`, so types do not depend on generation; before
+  deploy: `db:generate` + migration.
+- Fail-open before the migration: the suspension lookup and the maintenance flag let
+  traffic through on a DB error (otherwise a missing column/table would take the API down).
+  After the migration, enforcement is hard, with cache delay up to 30 s
+  (suspension) and 10 s (maintenance) per instance; actions from the same
+  process invalidate the cache immediately.
+- DAU/WAU/MAU and retention count activity from posts/messages/sessions
+  loaded into memory (30/56-day windows). At large scale this needs to
+  move to SQL aggregates.
+- The report queue fetches at most 500 of the newest reports and filters
+  status in memory; the open counter on the dashboard scans report IDs.
+- S3 bucket size: listing up to 5000 objects; on error the panel
+  shows "unknown", not zero.
+- Job queue: the panel detects the `job`/`jobQueue`/`backgroundJob` table
+  defensively (try/catch); Stage 1 added a `Job` model with a status, so
+  the probe shows the total count and a breakdown by status.
+- The announcement banner is in `__root`; the shell (Stage 7) may move/
+  restyle it. There is no link to `/admin` in the shell navigation — entry is
+  via URL.
+- Account verification (`verified`) and badges are not yet rendered
+  on profiles/posts — the data and API are ready, the UI surface is the
+  next stage.
 
-## Testy
+## Tests
 
-- `packages/api/src/lib/admin.test.ts` (node:test, 16 testów): uprawnienia,
-  `ADMIN_EMAILS`, zawieszenia, DAU/WAU/MAU, retencja, flagi/cache,
-  routing konserwacji, fail-open.
-  Uruchomienie: `cd packages/api && ../../apps/server/node_modules/.bin/tsx --test src/lib/admin.test.ts`
-- Guardy routera i egzekwowanie zawieszenia zweryfikowano ręcznie na
-  atrapowej bazie przez `appRouter.createCaller` (user odrzucony, admin
-  z env przyjęty, zawieszony zablokowany poza odwołaniem).
+- `packages/api/src/lib/admin.test.ts` (node:test, 16 tests): permissions,
+  `ADMIN_EMAILS`, suspensions, DAU/WAU/MAU, retention, flags/cache,
+  maintenance routing, fail-open.
+  Run: `cd packages/api && ../../apps/server/node_modules/.bin/tsx --test src/lib/admin.test.ts`
+- Router guards and suspension enforcement were verified manually on a
+  mock database via `appRouter.createCaller` (user rejected, env admin
+  accepted, suspended blocked except for the appeal).

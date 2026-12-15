@@ -1,143 +1,143 @@
-# Social layer (Etap 3)
+# Social layer (Stage 3)
 
-Status: 🟡 wdrożone w kodzie i zweryfikowane testami lokalnymi (bez żywej
-bazy/przeglądarki). Migracja `20261215050000_social` **niezastosowana** na
-żadnej bazie — przed deployem `db:generate` + migracja/`db:push`. Do tego
-czasu feed działa jak wcześniej (brak tabeli meta = posty publiczne),
-a procedury `social.*` zwracają błąd braku tabeli.
+Status: 🟡 implemented in code and verified with local tests (no live
+database/browser). Migration `20261215050000_social` **not applied** to
+any database — before deploy, `db:generate` + migration/`db:push`. Until
+then the feed works as before (no meta table = public posts),
+and the `social.*` procedures return a missing-table error.
 
-## Zakres
+## Scope
 
-### 1. Przyjaciele (`/friends`, `social.*`)
-- `Friendship`: jeden wiersz na parę (kanoniczna kolejność id),
-  `pending|accepted`, `requestedById`, flagi najbliższych **per strona**
-  (`closeByA/closeByB`), `since` = moment akceptacji. Zaproszenie zwrotne
-  akceptuje. Niezależne od follow; blokada wyklucza zaproszenie.
-- `FriendList`/`FriendListMember`: prywatne listy właściciela (max 20),
-  członkowie tylko spośród zaakceptowanych znajomych; usunięcie znajomego
-  usuwa go też z list.
-- Rocznice: `since` + lata i dni do rocznicy w UI (lista i sekcja
-  nadchodzących ≤30 dni).
-- Urodziny: opt-in odbiorcy (`SocialPrefs.birthdayReminders`, domyślnie
-  off) + tylko znajomi z `showBirthday=true` (opt-in właściciela);
-  nadchodzące 30 dni.
-- Wspólne wspomnienia: starsze niż 7 dni posty obu stron ze zdjęciem albo
-  wzmianką `@username` drugiej strony, filtrowane widocznością.
-- Widoczność postów: `PostMetaSocial.visibility`
+### 1. Friends (`/friends`, `social.*`)
+- `Friendship`: one row per pair (canonical id ordering),
+  `pending|accepted`, `requestedById`, close-friend flags **per side**
+  (`closeByA/closeByB`), `since` = the moment of acceptance. A reciprocal
+  invitation accepts. Independent of follow; a block rules out an invitation.
+- `FriendList`/`FriendListMember`: the owner's private lists (max 20),
+  members only from among accepted friends; removing a friend
+  also removes them from the lists.
+- Anniversaries: `since` + years and days until the anniversary in the UI (list and a section
+  of upcoming ones ≤30 days).
+- Birthdays: recipient opt-in (`SocialPrefs.birthdayReminders`, off by
+  default) + only friends with `showBirthday=true` (owner opt-in);
+  upcoming 30 days.
+- Shared memories: posts by both sides older than 7 days with a photo or
+  an `@username` mention of the other side, filtered by visibility.
+- Post visibility: `PostMetaSocial.visibility`
   (`public|friends|closeFriends|list|onlyMe`) + `friendsListId`.
-  Egzekwowana w `post.list`, `post.byId`, `post.topWeek` przez
-  `lib/social.ts: filterPostsByVisibility` (defensywnie: brak tabeli =
-  publiczne; inny błąd = wyjątek, bez wycieku). Filtrowanie po `take`
-  może skrócić stronę feedu.
+  Enforced in `post.list`, `post.byId`, `post.topWeek` via
+  `lib/social.ts: filterPostsByVisibility` (defensively: no table =
+  public; any other error = exception, no leak). Filtering after `take`
+  can shorten a feed page.
 
 ### 2. Stories 2.0
-- `StoryMeta`: audience `everyone|closeFriends|custom` (+ lista id),
-  `highlightId`, `archived`, współautorzy JSON (`invited|accepted|declined`),
-  elementy JSON, `mediaType`. Legacy story bez meta = everyone.
-- Edytor canvas (`components/social/story-editor.tsx`): tła z palety
-  jednolitych kolorów (bez gradientów), zdjęcie/wideo, tekst i naklejki
-  emoji z pozycją %, rysowanie odręczne (punkty % + kolor z palety),
-  ankieta/quiz/pytanie/odliczanie jako elementy, wybór audience
-  (custom = checkboxy znajomych), zaproszenie współautorów.
-- Wideo: presign `purpose=story` przyjmuje teraz `video/mp4|webm`
-  (`lib/s3.ts: ALLOWED_STORY_TYPES`); limit rozmiaru story bez zmian
-  (8 MiB — dłuższe wideo wymaga podniesienia capu i testu s3).
-- Interakcje (`StoryInteraction`, unikalne per użytkownik/element/rodzaj):
-  głosy ankiety z wynikami %, quiz z poprawną odpowiedzią, odpowiedź na
-  pytanie, przypomnienie odliczania. Autor widzi odpowiedzi i listę
-  odbiorców (`storyViewers` + `storyInteractions`).
-- Reakcje i odpowiedzi tekstowe idą przez DM: tworzy/znajduje rozmowę
-  1:1 i wysyła wiadomość w chat DB (blokady i request dla kont
-  prywatnych jak w `chat.createDm`).
-- Wyróżnione (`StoryHighlight`) na profilu — działają też po wygaśnięciu
-  story; archiwum prywatne (zarchiwizowane + wygasłe, przywracanie tylko
-  przed wygaśnięciem); kontrola odbiorców po publikacji
+- `StoryMeta`: audience `everyone|closeFriends|custom` (+ a list of ids),
+  `highlightId`, `archived`, co-authors JSON (`invited|accepted|declined`),
+  elements JSON, `mediaType`. A legacy story without meta = everyone.
+- Canvas editor (`components/social/story-editor.tsx`): backgrounds from a palette of
+  solid colors (no gradients), photo/video, text and emoji stickers
+  with % positions, freehand drawing (% points + a palette color),
+  poll/quiz/question/countdown as elements, audience selection
+  (custom = friend checkboxes), co-author invitations.
+- Video: the `purpose=story` presign now accepts `video/mp4|webm`
+  (`lib/s3.ts: ALLOWED_STORY_TYPES`); the story size limit is unchanged
+  (8 MiB — longer video requires raising the cap and an s3 test).
+- Interactions (`StoryInteraction`, unique per user/element/kind):
+  poll votes with % results, a quiz with the correct answer, an answer to a
+  question, a countdown reminder. The author sees the answers and the list of
+  viewers (`storyViewers` + `storyInteractions`).
+- Reactions and text replies go through DM: it creates/finds a 1:1
+  conversation and sends a message in the chat DB (blocks and the request for private
+  accounts as in `chat.createDm`).
+- Highlights (`StoryHighlight`) on the profile — they also work after the story
+  expires; a private archive (archived + expired, restore only
+  before expiry); audience control after publishing
   (`setStoryAudience`).
-- Pasek stories używa `social.listStories2` (following + znajomi +
-  współtworzone; audience filtrowane serwerowo). Stare endpointy
-  `extras.*Story` bez zmian.
+- The stories bar uses `social.listStories2` (following + friends +
+  co-authored; audience filtered server-side). The old `extras.*Story`
+  endpoints are unchanged.
 
-### 3. Profile 3.0
+### 3. Profiles 3.0
 - `ProfileMeta`: layout `classic|compact|gallery`, aboutMe, favoriteMusic,
-  featuredMedia (JSON URL-i), colorTheme (jednolicie), pronouns,
-  interestsSection, guestbookEnabled, domena + token + verifiedAt.
-- Księga gości (`GuestbookEntry`): wpisywanie (limit 3/h na profil,
-  blokady respektowane), moderacja właściciela hide/show/delete;
-  ukryte widzi tylko właściciel.
-- Odznaki: `Badge`/`UserBadge` z Etapu 6 wyświetlane na profilu
-  (brak tabel = brak odznak).
-- Weryfikacja domeny: token, rekord TXT `incommon-verify=<token>` na
-  domenie lub `_incommon-verify.<domena>`, alternatywnie metatag
-  `<meta name="incommon-verify">` pobierany po HTTPS z ochroną SSRF
-  (wszystkie rozwiązane adresy muszą być publiczne, bez redirectów,
-  limit rozmiaru). Bez domeny profil działa normalnie, bez znaczka.
-- QR profilu z `lib/qr.ts` (Etap 1), podgląd „jako inna osoba"
-  (ukrywa kontrolki właściciela i ukryte wpisy księgi).
-- Ustawienia: blok Profile 3.0 wewnątrz sekcji profilu
-  (`Profile3Settings` w `settings-sections.tsx`) + weryfikacja domeny
-  i przypomnienia urodzin.
+  featuredMedia (JSON of URLs), colorTheme (solid), pronouns,
+  interestsSection, guestbookEnabled, domain + token + verifiedAt.
+- Guestbook (`GuestbookEntry`): posting (limit 3/h per profile,
+  blocks respected), owner moderation hide/show/delete;
+  hidden entries are visible only to the owner.
+- Badges: `Badge`/`UserBadge` from Stage 6 displayed on the profile
+  (no tables = no badges).
+- Domain verification: a token, a TXT record `incommon-verify=<token>` on
+  the domain or `_incommon-verify.<domain>`, alternatively a meta tag
+  `<meta name="incommon-verify">` fetched over HTTPS with SSRF protection
+  (all resolved addresses must be public, no redirects,
+  size limit). Without a domain the profile works normally, without the badge.
+- Profile QR from `lib/qr.ts` (Stage 1), an "as another person" preview
+  (hides owner controls and hidden guestbook entries).
+- Settings: a Profile 3.0 block inside the profile section
+  (`Profile3Settings` in `settings-sections.tsx`) + domain verification
+  and birthday reminders.
 
-### 4. Edytor publikacji
-- Wątki: composer dzieli długi tekst na części ≤280 (granice akapitów/
-  zdań/słów), seria top-level postów z `threadId/threadPosition/
-  threadTotal` (odpowiedzi do odpowiedzi są w modelu zabronione, więc
-  wątek to seria, nie łańcuch reply). Max 20 części.
-- Artykuły: markdown-lite (nagłówki, **bold**, *italic*, `kod`, bloki
-  kodu, listy, cytaty, linki tylko http/https), escape HTML w
-  `lib/social.ts: renderMarkdownLite` (testy), render web jako węzły
-  React bez `dangerouslySetInnerHTML`. Tytuł, czas czytania, zwijanie.
-- Galerie: wiele obrazów (max 8) w `PostMetaSocial.gallery`, pierwszy
-  jest też `Post.imageUrl`.
-- Spoilery i ostrzeżenia treści: bramka do kliknięcia w post-card.
-- Autosave szkiców: istniejący localStorage zapisuje przy każdej zmianie;
-  dopięto znacznik czasu zapisu w composerze.
-- Podgląd: artykuł (markdown), wątek (części), post.
-- Kontrola odpowiedzi/cytowania: `replyPolicy`
+### 4. Publishing editor
+- Threads: the composer splits long text into parts of ≤280 (paragraph/
+  sentence/word boundaries), a series of top-level posts with `threadId/threadPosition/
+  threadTotal` (replies to replies are forbidden in the model, so a
+  thread is a series, not a reply chain). Max 20 parts.
+- Articles: markdown-lite (headings, **bold**, *italic*, `code`, code
+  blocks, lists, quotes, http/https links only), HTML escaping in
+  `lib/social.ts: renderMarkdownLite` (tests), web rendering as React nodes
+  without `dangerouslySetInnerHTML`. Title, reading time, collapsing.
+- Galleries: multiple images (max 8) in `PostMetaSocial.gallery`; the first
+  is also `Post.imageUrl`.
+- Spoilers and content warnings: a click-through gate in post-card.
+- Draft autosave: the existing localStorage saves on every change;
+  a save timestamp was added in the composer.
+- Preview: article (markdown), thread (parts), post.
+- Reply/quote control: `replyPolicy`
   (`everyone|following|friends|nobody`), `quotePolicy`
-  (`everyone|nobody`), zamykanie dyskusji — egzekwowane w `post.create`
-  przez `checkPostPolicy` (brak meta = dozwolone).
-- Przypinanie najlepszej odpowiedzi (`bestReplyId`), sortowana na górze
-  w `post.byId`, odznaka na karcie.
-- Diff wersji edycji: `social.editHistoryDiff` (diff słowny LCS) +
-  dialog w post-card obok historii.
-- Tłumaczenie posta: LibreTranslate przez env `LIBRETRANSLATE_URL`
-  (+ opcjonalnie `LIBRETRANSLATE_API_KEY`). Bez env przycisk jest ukryty
-  (`translationStatus.configured=false`); oryginał zawsze dostępny
-  przełącznikiem.
+  (`everyone|nobody`), closing the discussion — enforced in `post.create`
+  via `checkPostPolicy` (no meta = allowed).
+- Pinning the best reply (`bestReplyId`), sorted to the top
+  in `post.byId`, a badge on the card.
+- Edit version diff: `social.editHistoryDiff` (LCS word diff) +
+  a dialog in post-card next to the history.
+- Post translation: LibreTranslate via the `LIBRETRANSLATE_URL` env
+  (+ optionally `LIBRETRANSLATE_API_KEY`). Without the env the button is hidden
+  (`translationStatus.configured=false`); the original is always available
+  via a toggle.
 
-## Pliki
+## Files
 
 - Backend: `packages/api/src/routers/social.ts`,
   `packages/api/src/lib/social.ts` (+ `social.test.ts`),
-  wpis w `routers/index.ts`, minimalne edycje `routers/post.ts`
-  (widoczność/polityki/best reply) i `lib/s3.ts` (wideo story).
-- Baza: `packages/db/prisma/schema/social.prisma`,
-  migracja `20261215050000_social`. Id wskazujące User/Post/Story to
-  plain TEXT bez FK (konwencja admin.prisma) — osierocone wiersze boczne
-  są nieszkodliwe, bo odczyty łączą przez żywy wiersz docelowy.
+  an entry in `routers/index.ts`, minimal edits to `routers/post.ts`
+  (visibility/policies/best reply) and `lib/s3.ts` (story video).
+- Database: `packages/db/prisma/schema/social.prisma`,
+  migration `20261215050000_social`. Ids pointing to User/Post/Story are
+  plain TEXT without FKs (the admin.prisma convention) — orphaned side rows
+  are harmless, because reads join through the live target row.
 - Web: `routes/_auth/friends.tsx`, `components/social/*`
   (friend-button, profile3, story-editor, story-elements, markdown,
-  edit-diff, types), edycje `components/extras/stories-bar.tsx`,
+  edit-diff, types), edits to `components/extras/stories-bar.tsx`,
   `profile-header.tsx`, `post-composer.tsx`, `post-card.tsx`,
-  blok w `settings-sections.tsx`.
-- i18n: klucze `social.*` ×6 języków (221 kluczy, bez duplikatów),
-  audyt `scripts/check-i18n.mjs` czysty.
+  a block in `settings-sections.tsx`.
+- i18n: `social.*` keys × 6 languages (221 keys, no duplicates),
+  the `scripts/check-i18n.mjs` audit is clean.
 
-## Ograniczenia / świadome cięcia
+## Limitations / deliberate cuts
 
-- Widoczność egzekwowana w `post.list/byId/topWeek` i endpointach
-  social. Feed z `routers/extras.ts` (custom feeds, discover, local,
-  boards) **nie filtruje** widoczności — plik poza zakresem tego etapu;
-  post tylko dla znajomych może tam wypłynąć. Do domknięcia osobną edycją
-  extras (użyć `filterPostsByVisibility` w `postPage`).
-- Embedy/share (`/s/posts/:id`, oEmbed) nie znają widoczności — jak wyżej.
-- Wątek to seria postów top-level (model zabrania zagnieżdżonych reply);
-  w feedzie części pokazują się osobno z oznaczeniem pozycji.
-- Odliczanie: przypomnienie zapisywane jako interakcja, bez wysyłki
-  powiadomienia o czasie (brak schedulera w tym etapie).
-- Wideo story limit 8 MiB (cap purpose story).
-- Artykuły/wątki nie mają planowania ani ankiet (tylko tryb post).
-- Szkice nadal lokalne (localStorage), bez synchronizacji serwerowej.
-- `prisma validate` lokalnie niedostępne (silnik Prismy się nie pobiera);
-  schemat zgodny z konwencjami admin/etap1, migracja napisana ręcznie.
-- Żywej bazy, bucketa S3, DNS i renderu w przeglądarce nie zweryfikowano.
+- Visibility is enforced in `post.list/byId/topWeek` and the social
+  endpoints. The feed from `routers/extras.ts` (custom feeds, discover, local,
+  boards) **does not filter** visibility — that file is outside this stage's scope;
+  a friends-only post can surface there. To be closed with a separate extras
+  edit (use `filterPostsByVisibility` in `postPage`).
+- Embeds/share (`/s/posts/:id`, oEmbed) do not know about visibility — as above.
+- A thread is a series of top-level posts (the model forbids nested replies);
+  in the feed the parts show separately with a position marker.
+- Countdown: the reminder is saved as an interaction, with no notification
+  sent at the time (no scheduler in this stage).
+- Story video limit 8 MiB (the story purpose cap).
+- Articles/threads have no scheduling or polls (post mode only).
+- Drafts are still local (localStorage), with no server sync.
+- `prisma validate` is unavailable locally (the Prisma engine does not download);
+  the schema follows the admin/stage1 conventions, the migration was written by hand.
+- No live database, S3 bucket, DNS, or browser rendering was verified.

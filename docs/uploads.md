@@ -1,98 +1,98 @@
-# Upload zdjęć (S3, presigned PUT)
+# Image upload (S3, presigned PUT)
 
-Zdjęcia (posty, awatar, banner profilu) trafiają bezpośrednio z przeglądarki
-do bucketu S3 lub kompatybilnego (MinIO, Cloudflare R2, Supabase Storage).
-Serwer nie przyjmuje bajtów pliku — tylko wystawia krótkotrwały, podpisany
-URL do zapisu. Implementacja: `packages/api/src/lib/s3.ts` +
+Images (posts, avatar, profile banner) go directly from the browser
+to an S3 or compatible bucket (MinIO, Cloudflare R2, Supabase Storage).
+The server does not accept file bytes — it only issues a short-lived, signed
+URL for writing. Implementation: `packages/api/src/lib/s3.ts` +
 `packages/api/src/routers/upload.ts`.
 
-Upload jest **opcjonalny**: bez konfiguracji S3 aplikacja działa normalnie,
-a procedura uploadu zwraca błąd `Image uploads are not configured`
+Upload is **optional**: without S3 configuration the app works normally,
+and the upload procedure returns the error `Image uploads are not configured`
 (`PRECONDITION_FAILED`).
 
 ## Flow
 
-1. Klient (zalogowany) woła tRPC `upload.createPresignedUpload`:
+1. The client (logged in) calls the tRPC `upload.createPresignedUpload`:
    ```ts
    { contentType: "image/png", size: 123456, purpose: "post" | "avatar" | "banner" }
    ```
-2. Serwer waliduje typ i rozmiar, sprawdza limit zapytań, generuje klucz
-   `uploads/<userId>/<uuid>.<ext>` i zwraca:
+2. The server validates the type and size, checks the request limit, generates the key
+   `uploads/<userId>/<uuid>.<ext>`, and returns:
    ```ts
    { uploadUrl, publicUrl, key, expiresIn: 300 }
    ```
-3. Klient robi `PUT uploadUrl` z bajtami pliku w ciągu 300 s. **Musi wysłać
-   dokładnie te nagłówki** (są częścią podpisu; inny nagłówek = `403`):
-   - `Content-Type: <ten sam typ co w kroku 1>`
+3. The client does a `PUT uploadUrl` with the file bytes within 300 s. **It must send
+   exactly these headers** (they are part of the signature; a different header = `403`):
+   - `Content-Type: <the same type as in step 1>`
    - `Cache-Control: public, max-age=31536000, immutable`
-   - `Content-Length` ustawia przeglądarka — musi równać się `size` z kroku 1
-     (podpis wymusza dokładny rozmiar, więc nie da się wgrać większego pliku
-     niż zadeklarowany).
-4. Po udanym PUT klient zapisuje `publicUrl` tam, gdzie zdjęcie ma się
-   pojawić: `imageUrl` posta, `image` (awatar) albo `bannerUrl` profilu
-   (`user.updateProfile`, `null` usuwa banner).
+   - `Content-Length` is set by the browser — it must equal the `size` from step 1
+     (the signature enforces the exact size, so a larger file than
+     declared cannot be uploaded).
+4. After a successful PUT, the client saves `publicUrl` where the image is to
+   appear: the post's `imageUrl`, `image` (avatar), or the profile's `bannerUrl`
+   (`user.updateProfile`, `null` removes the banner).
 
-Błędy procedury (komunikaty są kontraktem z UI, który mapuje je na i18n):
+Procedure errors (the messages are a contract with the UI, which maps them to i18n):
 
-| Kod tRPC | Komunikat | Kiedy |
+| tRPC code | Message | When |
 | --- | --- | --- |
-| `PRECONDITION_FAILED` | `Image uploads are not configured` | brak konfiguracji S3 |
-| `BAD_REQUEST` | `Unsupported image type` | typ spoza allowlisty |
-| `PAYLOAD_TOO_LARGE` | `Image is too large` | rozmiar ponad limit |
-| `TOO_MANY_REQUESTS` | `Too many uploads, try again later` | ponad 30 presignów / 10 min na użytkownika |
+| `PRECONDITION_FAILED` | `Image uploads are not configured` | no S3 configuration |
+| `BAD_REQUEST` | `Unsupported image type` | type outside the allowlist |
+| `PAYLOAD_TOO_LARGE` | `Image is too large` | size over the limit |
+| `TOO_MANY_REQUESTS` | `Too many uploads, try again later` | over 30 presigns / 10 min per user |
 
-Dozwolone typy: `image/jpeg`, `image/png`, `image/webp`, `image/gif`,
-`image/avif`. SVG jest celowo niedozwolony (wektor XSS przy publicznym
-odczycie z tej samej domeny co bucket/CDN).
+Allowed types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`,
+`image/avif`. SVG is deliberately disallowed (an XSS vector with public
+reads from the same domain as the bucket/CDN).
 
-## Konfiguracja (env)
+## Configuration (env)
 
-Zmienne czyta `@blabber/api` bezpośrednio z `process.env` (nie przez
-wygenerowane varlock `ENV`), zadeklarowane jako `@optional`
-w `apps/server/.env.schema`. Serwer ładuje też zwykły `.env` przez
-`dotenv/config` (nie nadpisuje istniejących wartości; walidacja varlock
-działa jak wcześniej).
+The variables are read by `@blabber/api` directly from `process.env` (not via
+the generated varlock `ENV`), declared as `@optional`
+in `apps/server/.env.schema`. The server also loads a plain `.env` via
+`dotenv/config` (it does not overwrite existing values; varlock validation
+works as before).
 
-| Zmienna | Domyślnie | Opis |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `S3_BUCKET` | `assets` | nazwa bucketu |
-| `S3_ENDPOINT` | — | endpoint dla storage kompatybilnego z S3 (MinIO/R2/Supabase); brak = AWS S3 |
-| `S3_REGION` | — | region; ma pierwszeństwo przed `AWS_REGION` |
+| `S3_BUCKET` | `assets` | bucket name |
+| `S3_ENDPOINT` | — | endpoint for S3-compatible storage (MinIO/R2/Supabase); none = AWS S3 |
+| `S3_REGION` | — | region; takes precedence over `AWS_REGION` |
 | `AWS_REGION` | — | region (fallback) |
-| `AWS_ACCESS_KEY_ID` | — | klucz dostępu; bez niego działa domyślny łańcuch SDK (np. rola IAM) |
-| `AWS_SECRET_ACCESS_KEY` | — | sekret |
-| `S3_PUBLIC_URL` | — | publiczny base URL odczytu (CDN / publiczny URL providera); `publicUrl = <base>/<key>` |
-| `S3_UPLOAD_MAX_MB` | `8` | maksymalny rozmiar zdjęcia w MiB |
-| `S3_UPLOADS_ENABLED` | — | `true` jawnie włącza uploady bez kluczy w env (czysty AWS + rola IAM) |
+| `AWS_ACCESS_KEY_ID` | — | access key; without it the default SDK chain works (e.g. an IAM role) |
+| `AWS_SECRET_ACCESS_KEY` | — | secret |
+| `S3_PUBLIC_URL` | — | public read base URL (CDN / the provider's public URL); `publicUrl = <base>/<key>` |
+| `S3_UPLOAD_MAX_MB` | `8` | maximum image size in MiB |
+| `S3_UPLOADS_ENABLED` | — | `true` explicitly enables uploads without keys in the env (plain AWS + IAM role) |
 
-Uploady uznawane są za skonfigurowane, gdy ustawione są **oba** klucze
-(`AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`), **albo** `S3_ENDPOINT`,
-**albo** `S3_UPLOADS_ENABLED=true`. Sam region nie wystarcza.
+Uploads are considered configured when **both** keys are set
+(`AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`), **or** `S3_ENDPOINT`,
+**or** `S3_UPLOADS_ENABLED=true`. The region alone is not enough.
 
-Klient S3 tworzony jest leniwie (`forcePathStyle: true`), więc adresowanie
-jest path-style: `<endpoint>/<bucket>/<key>`. Gdy jest endpoint, a nie ma
-regionu, do podpisywania używany jest `us-east-1` (MinIO akceptuje dowolny
-region; dla R2 ustaw `S3_REGION=auto`).
+The S3 client is created lazily (`forcePathStyle: true`), so addressing
+is path-style: `<endpoint>/<bucket>/<key>`. When there is an endpoint but no
+region, `us-east-1` is used for signing (MinIO accepts any
+region; for R2 set `S3_REGION=auto`).
 
-`publicUrl` budowany jest w kolejności: `S3_PUBLIC_URL` → path-style na
-endpoincie → AWS `https://<bucket>.s3.<region>.amazonaws.com/<key>`
-(region domyślnie `us-east-1` — na AWS ustaw prawdziwy region bucketu,
-inaczej URL odczytu będzie zły).
+`publicUrl` is built in this order: `S3_PUBLIC_URL` → path-style on the
+endpoint → AWS `https://<bucket>.s3.<region>.amazonaws.com/<key>`
+(region `us-east-1` by default — on AWS set the bucket's real region,
+otherwise the read URL will be wrong).
 
-### Przykłady
+### Examples
 
-AWS S3 (klucze w env):
+AWS S3 (keys in the env):
 
 ```bash
 S3_BUCKET=assets
 S3_REGION=eu-central-1
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-# opcjonalnie CDN przed bucketem:
+# optionally a CDN in front of the bucket:
 # S3_PUBLIC_URL=https://cdn.example.com
 ```
 
-AWS S3 z rolą IAM (bez kluczy):
+AWS S3 with an IAM role (no keys):
 
 ```bash
 S3_BUCKET=assets
@@ -100,7 +100,7 @@ S3_REGION=eu-central-1
 S3_UPLOADS_ENABLED=true
 ```
 
-MinIO (lokalnie / self-hosted):
+MinIO (local / self-hosted):
 
 ```bash
 S3_BUCKET=assets
@@ -117,7 +117,7 @@ S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 S3_REGION=auto
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-# publiczny odczyt przez domenę R2 / custom domain:
+# public reads via an R2 domain / custom domain:
 S3_PUBLIC_URL=https://images.example.com
 ```
 
@@ -126,18 +126,18 @@ Supabase Storage (S3 protocol):
 ```bash
 S3_BUCKET=assets
 S3_ENDPOINT=https://<project-ref>.supabase.co/storage/v1/s3
-S3_REGION=<region projektu>
-AWS_ACCESS_KEY_ID=...        # S3 access key z ustawień Storage
+S3_REGION=<project region>
+AWS_ACCESS_KEY_ID=...        # S3 access key from the Storage settings
 AWS_SECRET_ACCESS_KEY=...
 S3_PUBLIC_URL=https://<project-ref>.supabase.co/storage/v1/object/public/assets
 ```
 
-## Bucket: CORS i publiczny odczyt
+## Bucket: CORS and public reads
 
-Przeglądarka robi PUT bezpośrednio do bucketu, więc bucket musi pozwalać na
-CORS z originu aplikacji. Przykładowa konfiguracja CORS (AWS S3 / MinIO;
-podmień origin na produkcyjny, nie używaj `*` z credentialami — tu
-credentiali nie ma, podpis jest w URL-u, ale i tak ogranicz origin):
+The browser PUTs directly to the bucket, so the bucket must allow
+CORS from the app origin. Example CORS configuration (AWS S3 / MinIO;
+replace the origin with the production one, do not use `*` with credentials — here
+there are no credentials, the signature is in the URL, but restrict the origin anyway):
 
 ```json
 [
@@ -151,10 +151,10 @@ credentiali nie ma, podpis jest w URL-u, ale i tak ogranicz origin):
 ]
 ```
 
-Odczyt jest publiczny przez `publicUrl`, więc bucket (albo prefiks
-`uploads/`) musi pozwalać na publiczny `GET`, ewentualnie odczyt idzie
-przez CDN ustawiony w `S3_PUBLIC_URL`. Przykładowa polityka AWS ograniczona
-do prefiksu uploadów:
+Reads are public via `publicUrl`, so the bucket (or the `uploads/`
+prefix) must allow public `GET`, or reads go
+through the CDN set in `S3_PUBLIC_URL`. Example AWS policy restricted
+to the uploads prefix:
 
 ```json
 {
@@ -170,47 +170,47 @@ do prefiksu uploadów:
 }
 ```
 
-Na R2 publiczny odczyt włącza się osobno (r2.dev / custom domain) i wtedy
-konieczne jest `S3_PUBLIC_URL`. W MinIO: `mc anonymous set download
-local/assets` albo polityka na prefiks. W Supabase bucket musi być publiczny.
+On R2, public reads are enabled separately (r2.dev / custom domain), and then
+`S3_PUBLIC_URL` is required. In MinIO: `mc anonymous set download
+local/assets` or a policy on the prefix. In Supabase the bucket must be public.
 
-Dla przyszłego bucketu prywatnego jest helper
-`createPresignedDownloadUrl` (GET, 3600 s) w `lib/s3.ts` — celowo nie jest
-wystawiony przez tRPC.
+For a future private bucket there is the
+`createPresignedDownloadUrl` helper (GET, 3600 s) in `lib/s3.ts` — deliberately not
+exposed via tRPC.
 
-## Limity i bezpieczeństwo
+## Limits and security
 
-- Rozmiar: domyślnie 8 MiB (`S3_UPLOAD_MAX_MB`), wymuszony podpisem
-  (`ContentLength` jest podpisany) — bucket odrzuci inny rozmiar.
-- Typ: allowlista 5 typów rastrowych, `Content-Type` też jest podpisany,
-  więc obiekt ląduje z zadeklarowanym typem. Treść pliku nie jest
-  weryfikowana (brak sniffingu/antywirusa) — publiczny odczyt z osobnej
-  domeny/CDN ogranicza skutki ewentualnego nadużycia.
-- Klucz: `uploads/<userId>/<uuid>.<ext>`, userId sanityzowany do
-  `[A-Za-z0-9_-]` (brak `../`), uuid czyni klucze niezgadywalnymi i
-  niezmiennymi (stąd `immutable` cache na rok).
-- URL uploadu żyje 300 s i działa tylko dla zalogowanego użytkownika
-  (`protectedProcedure`); rate limit 30 presignów / 10 min / użytkownik.
-  Limiter jest **in-memory i per instancja serwera** — przy kilku
-  instancjach efektywny limit się mnoży, a restart go zeruje.
-- Presign nie tworzy obiektu: porzucone uploady nie zostawiają śmieci
-  w buckecie, ale wgrane i nigdy niepodpięte zdjęcia zostają (brak GC).
-  Usuwanie zdjęć/bannera nie kasuje obiektu z bucketu.
-- Klucze S3 powinny mieć uprawnienia tylko do tego bucketu
-  (`s3:PutObject` na `uploads/*`; `GetObject` tylko jeśli bucket prywatny).
+- Size: 8 MiB by default (`S3_UPLOAD_MAX_MB`), enforced by the signature
+  (`ContentLength` is signed) — the bucket will reject a different size.
+- Type: an allowlist of 5 raster types, `Content-Type` is also signed,
+  so the object lands with the declared type. File content is not
+  verified (no sniffing/antivirus) — public reads from a separate
+  domain/CDN limit the effects of any abuse.
+- Key: `uploads/<userId>/<uuid>.<ext>`, userId sanitized to
+  `[A-Za-z0-9_-]` (no `../`), the uuid makes keys unguessable and
+  immutable (hence the year-long `immutable` cache).
+- The upload URL lives 300 s and works only for a logged-in user
+  (`protectedProcedure`); rate limit 30 presigns / 10 min / user.
+  The limiter is **in-memory and per server instance** — with several
+  instances the effective limit multiplies, and a restart resets it.
+- A presign does not create an object: abandoned uploads leave no junk
+  in the bucket, but uploaded and never-attached images remain (no GC).
+  Deleting images/the banner does not delete the object from the bucket.
+- S3 keys should have permissions only for this bucket
+  (`s3:PutObject` on `uploads/*`; `GetObject` only if the bucket is private).
 
-## Baza danych
+## Database
 
-Banner profilu jako obraz: kolumna `User.bannerUrl` (nullable, obok
-istniejącego `bannerStyle`), migracja
+Profile banner as an image: the `User.bannerUrl` column (nullable, next to the
+existing `bannerStyle`), migration
 `20261214160000_banner_url` (`ALTER TABLE "user" ADD COLUMN "bannerUrl" TEXT`).
-Jak pozostałe migracje: zastosować przed deployem (`db:generate` +
-migracja/`db:push`).
+Like the other migrations: apply before deploy (`db:generate` +
+migration/`db:push`).
 
-## Testy
+## Tests
 
-Czyste helpery i flow presignu (fake signer + prawdziwe podpisywanie
-offline, bez kontaktu z S3):
+Pure helpers and the presign flow (fake signer + real offline signing,
+with no contact with S3):
 
 ```bash
 cd packages/api

@@ -1,4 +1,4 @@
-# Beta audit (Etap Beta 3, 2026-12-16)
+# Beta audit (Stage Beta 3, 2026-12-16)
 
 Scope: dead code/buttons/links, unfinished forms, missing endpoints or
 translations, loading states, redirects, protected/admin permissions,

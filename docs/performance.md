@@ -1,4 +1,4 @@
-# Performance (Etap Beta 4, 2026-12-16)
+# Performance (Stage Beta 4, 2026-12-16)
 
 Measured with `vite build` in `apps/web` before and after this change
 set (same machine, production build). No Lighthouse or database

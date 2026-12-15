@@ -1,189 +1,189 @@
-# Etap 4 — funkcje unikalne
+# Stage 4 — unique features
 
 Daily Question, Common Ground 2.0, Common Projects, Time Capsule,
-Quiet Mode i Ask Me. Backend: `packages/api/src/routers/unique.ts`
-(procedury `unique.*`), czysta logika w `packages/api/src/lib/unique.ts`
-(testy `unique.test.ts`), modele w
-`packages/db/prisma/schema/unique.prisma`, migracja
-`20261215040000_unique` (**niezastosowana** na żywej bazie — przed
-deployem `db:generate` + migracja/`db:push`, jak pozostałe etapy).
-UI: trasy `/daily`, `/projects`, `/time-capsule`, `/ask`, rozbudowa
-`/common-ground`, sekcja ustawień w `settings-sections.tsx`
-(DiscoverySection), komponenty w `apps/web/src/components/unique/`.
+Quiet Mode, and Ask Me. Backend: `packages/api/src/routers/unique.ts`
+(`unique.*` procedures), pure logic in `packages/api/src/lib/unique.ts`
+(`unique.test.ts` tests), models in
+`packages/db/prisma/schema/unique.prisma`, migration
+`20261215040000_unique` (**not applied** to a live database — before
+deploy, `db:generate` + migration/`db:push`, like the other stages).
+UI: routes `/daily`, `/projects`, `/time-capsule`, `/ask`, an expansion of
+`/common-ground`, a settings section in `settings-sections.tsx`
+(DiscoverySection), components in `apps/web/src/components/unique/`.
 
-Konwencje jak etap1/admin: enumy jako TEXT walidowane zodem, id do
-modeli z innych plików schematu (`User`, `DailyQuestion`,
-`Conversation`) jako plain TEXT bez FK, bo ten etap nie edytuje
+Conventions as in stage1/admin: enums as TEXT validated with zod, ids to
+models from other schema files (`User`, `DailyQuestion`,
+`Conversation`) as plain TEXT without FKs, because this stage does not edit
 `auth.prisma`/`schema.prisma`/`admin.prisma`.
 
 ## 1. Daily Question (`/daily`)
 
-- Pytanie dnia pochodzi z modelu `DailyQuestion` (admin.prisma,
-  `scheduledFor` = UTC północ, `isActive`) — ten sam kontrakt co
-  `admin.dailyQuestionToday`. Brak pytania na dziś = pusty stan
-  z propozycją, bez atrapy/fallbacku.
-- `unique.dailyToday` (pytanie + odpowiedzi + moja), `dailyAnswer`
-  (upsert, 1 odpowiedź/osobę, edycja tylko w dniu pytania),
+- The question of the day comes from the `DailyQuestion` model (admin.prisma,
+  `scheduledFor` = UTC midnight, `isActive`) — the same contract as
+  `admin.dailyQuestionToday`. No question for today = an empty state
+  with a suggestion, no placeholder/fallback.
+- `unique.dailyToday` (question + answers + mine), `dailyAnswer`
+  (upsert, 1 answer/person, editing only on the question's day),
   `dailyDeleteAnswer`, `dailyArchive`, `dailyArchiveQuestion`
-  (przyszłe pytania odrzucane).
-- Odpowiedzi filtrują mute/block przez `viewerExclusions`.
-- `unique.dailySimilar`: podobni po wspólnych słowach — tokenizacja
-  z normalizacją polskich znaków, stopwordy PL/EN, scoring
-  Jaccard+overlap (`answerSimilarity`, testy). Wymaga własnej
-  odpowiedzi.
-- Propozycje: `proposeQuestion` (limit 3/dobę), `myProposals`,
-  moderacja `moderateProposals`/`reviewProposal` tylko staff
-  (`lib/admin` `effectiveRole`+`isStaff`, więc moderatorzy też).
-  Zatwierdzenie tworzy `DailyQuestion` na wskazany dzień albo
-  najbliższy wolny od jutra; kolizja dnia = błąd. Autor dostaje
-  powiadomienie `proposal_reviewed`. UI moderacji w `/daily` pokazuje
-  się tylko staffowi (bramka `admin.me.isStaff`).
+  (future questions are rejected).
+- Answers filter mute/block via `viewerExclusions`.
+- `unique.dailySimilar`: similar people by shared words — tokenization
+  with Polish diacritic normalization, Polish/English stopwords, Jaccard+overlap
+  scoring (`answerSimilarity`, tests). Requires your own
+  answer.
+- Proposals: `proposeQuestion` (limit 3/day), `myProposals`,
+  moderation `moderateProposals`/`reviewProposal` staff only
+  (`lib/admin` `effectiveRole`+`isStaff`, so moderators too).
+  Approval creates a `DailyQuestion` for the indicated day or
+  the nearest free one from tomorrow; a day collision = error. The author gets
+  a `proposal_reviewed` notification. The moderation UI in `/daily` shows
+  only to staff (the `admin.me.isStaff` gate).
 
 ## 2. Common Ground 2.0 (`/common-ground`)
 
-- Katalog: bazowe 24 slugi (`lib/extras`) + 24 rozszerzone
-  (`EXTRA_INTEREST_SLUGS`, etykiety `interest.*` ×6). Rozszerzone
-  lądują w tabeli bocznej `UserInterestExt`, bo
-  `extras.setInterests` podmienia cały `UserInterest` z katalogu
-  bazowego i kasowałby rozszerzone wybory. `unique.setMyInterests2`
-  rozdziela zapisy; stary picker w ustawieniach nadal działa na
-  katalogu bazowym i nie rusza rozszerzonych (usuwa tylko slugi
-  bazowe… uwaga: `extras.setInterests` robi `deleteMany` po całym
-  użytkowniku — w `UserInterest` są wyłącznie slugi bazowe, więc
-  rozszerzone i własne przeżywają).
-- Własne zainteresowania: `CustomInterest` (owner + label +
-  znormalizowany slug; `Interest` nie ma `isCustom/owner`, a schematu
-  nie edytujemy). Ten sam slug u dwóch osób = dopasowanie. Limit 8.
-- `unique.commonGround2`: dopasowania z wyjaśnieniami (wspólne slugi,
-  wspólne własne, score 0–100) i propozycjami rozpoczęcia rozmowy —
-  serwer zwraca klucze `unique.starter1..4` + slug/label, klient
-  tłumaczy z nazwą zainteresowania (deterministyczny wybór).
-- Widoczność (`UserUniquePrefs`): `hideFromMatches` wyklucza
-  z dopasowań; `interestsVisibility`: `everyone` / `followers`
-  (dopasowanie tylko dla osób, które już obserwują daną osobę) /
-  `nobody` (brak dopasowań). Ustawienia w settings + notka na
-  `/common-ground`, gdy ukryty.
-- Wspólne cele: `CommonGoal` + `CommonGoalMember` — tworzenie
-  (opcjonalne zainteresowanie i data docelowa), lista, dołączanie,
-  opuszczanie, usuwanie przez twórcę; powiadomienie `goal_joined`.
+- Catalog: the base 24 slugs (`lib/extras`) + 24 extended ones
+  (`EXTRA_INTEREST_SLUGS`, `interest.*` labels × 6). The extended ones
+  land in the side table `UserInterestExt`, because
+  `extras.setInterests` replaces the whole `UserInterest` from the base
+  catalog and would delete extended choices. `unique.setMyInterests2`
+  splits the writes; the old picker in settings still works on the
+  base catalog and does not touch the extended ones (it removes only base
+  slugs… note: `extras.setInterests` does a `deleteMany` across the whole
+  user — `UserInterest` holds only base slugs, so
+  extended and custom ones survive).
+- Custom interests: `CustomInterest` (owner + label +
+  normalized slug; `Interest` has no `isCustom/owner`, and we do not edit
+  the schema). The same slug for two people = a match. Limit 8.
+- `unique.commonGround2`: matches with explanations (shared slugs,
+  shared custom ones, score 0–100) and conversation starter suggestions —
+  the server returns `unique.starter1..4` keys + slug/label, the client
+  translates with the interest name (deterministic choice).
+- Visibility (`UserUniquePrefs`): `hideFromMatches` excludes
+  from matches; `interestsVisibility`: `everyone` / `followers`
+  (a match only for people who already follow that person) /
+  `nobody` (no matches). Settings in settings + a note on
+  `/common-ground` when hidden.
+- Shared goals: `CommonGoal` + `CommonGoalMember` — creating
+  (optional interest and target date), listing, joining,
+  leaving, deletion by the creator; a `goal_joined` notification.
 
-## 3. Common Projects (`/projects`, szczegóły `?project=<id>`)
+## 3. Common Projects (`/projects`, details `?project=<id>`)
 
-- Modele `Project/ProjectMember/ProjectApplication/ProjectTask/
-  ProjectUpdate/ProjectFile`. Role owner/admin/member; zarządzanie
-  (ustawienia, zgłoszenia) owner+admin, zmiana ról i usuwanie
-  projektu tylko owner.
-- Lista publiczna z wyszukiwaniem po tytule/opisie i filtrem
-  umiejętności (umiejętności jako `String[]`, normalizacja w lib),
-  filtry „szukające współtwórców" i „moje".
-- Zgłoszenia: `applyToProject` (tylko publiczne + lookingFor,
-  block-check wobec ownera; ponowne zgłoszenie po odrzuceniu resetuje
-  wiersz), `reviewApplication` — akceptacja dodaje członka i dopisuje
-  do czatu projektu, powiadomienia `project_application/accepted`.
-- Tablica zadań todo/doing/done z przypisaniem do członka
-  (walidacja członkostwa), przenoszeniem między kolumnami,
-  usuwaniem przez twórcę zadania lub managera.
-- Czat projektu: `ensureProjectChat` tworzy grupową `Conversation`
-  ze wszystkimi członkami (albo synchronizuje uczestników istniejącej)
-  i zwraca id; UI linkuje do `/messages/$conversationId`. Usunięcie
-  członka oznacza go `removed` w czacie.
-- Pliki: linki + obrazki przez presign `purpose: "post"`.
-- Aktualizacje postępów: członkowie publikują; publiczne aktualizacje
-  publicznego projektu widzą też nie-członkowie. Tablica/czat/pliki
-  tylko dla członków (API nie zwraca ich nie-członkom).
+- Models `Project/ProjectMember/ProjectApplication/ProjectTask/
+  ProjectUpdate/ProjectFile`. Roles owner/admin/member; management
+  (settings, applications) owner+admin, role changes and project deletion
+  owner only.
+- A public list with search by title/description and a skill
+  filter (skills as `String[]`, normalization in lib),
+  "looking for collaborators" and "mine" filters.
+- Applications: `applyToProject` (public + lookingFor only,
+  block-check against the owner; re-applying after rejection resets
+  the row), `reviewApplication` — acceptance adds the member and adds them
+  to the project chat, `project_application/accepted` notifications.
+- A todo/doing/done task board with assignment to a member
+  (membership validation), moving between columns,
+  deletion by the task creator or a manager.
+- Project chat: `ensureProjectChat` creates a group `Conversation`
+  with all members (or syncs the participants of an existing one)
+  and returns the id; the UI links to `/messages/$conversationId`. Removing
+  a member marks them `removed` in the chat.
+- Files: links + images via presign `purpose: "post"`.
+- Progress updates: members publish; public updates of a
+  public project are also visible to non-members. Board/chat/files
+  are members-only (the API does not return them to non-members).
 
 ## 4. Time Capsule (`/time-capsule`)
 
-- `TimeCapsule` + `CapsuleRecipient`. Treść, zdjęcia (presign
-  `post`, maks. 10) i nagranie audio (MediaRecorder → presign
-  `chat`, bo tylko ten purpose ma allowlistę audio). Odbiorcy:
-  wyszukiwarka osób i/lub „do mnie"; block-check; `opensAt` musi być
-  w przyszłości (maks. ~50 lat).
-- **Przed otwarciem treść nie wychodzi z API dla nikogo** (autor też):
-  jedyny kształt odpowiedzi to `capsuleDTO` z `lib/unique`, który
-  zeruje `body/mediaUrls/audioUrl` do `opensAt`, a po otwarciu
-  pokazuje treść tylko autorowi i odbiorcom. Pokryte testami.
-- Otwieranie: worker Etapu 1 nie ma typu joba kapsuły (jego switch
-  odrzuca nieznane typy, a pliki workera nie należą do tego etapu),
-  więc działa **lazy open**: pierwszy odczyt po `opensAt` atomowo
-  stempluje `openedAt` (`updateMany` z warunkiem `openedAt: null`)
-  i wysyła powiadomienia `capsule_opened` autorowi i odbiorcom.
-  Konsekwencja: powiadomienie pojawia się przy pierwszym odczycie
-  listy/szczegółów po terminie, nie dokładnie o `opensAt`.
-- Zdjęcia/audio to publiczne URL-e S3 (jak posty) — zapieczętowanie
-  jest na poziomie API, nie szyfrowania; kto zna URL, otworzy plik.
-  Prawdziwe zapieczętowanie wymagałoby prywatnych załączników
-  (MessageMeta z Etapu 1) albo szyfrowania po stronie klienta.
+- `TimeCapsule` + `CapsuleRecipient`. Content, photos (presign
+  `post`, max 10), and an audio recording (MediaRecorder → presign
+  `chat`, because only that purpose has an audio allowlist). Recipients:
+  a people search and/or "to me"; block-check; `opensAt` must be
+  in the future (max ~50 years).
+- **Before opening, the content does not leave the API for anyone** (the author either):
+  the only response shape is `capsuleDTO` from `lib/unique`, which
+  zeroes `body/mediaUrls/audioUrl` until `opensAt`, and after opening
+  shows the content only to the author and recipients. Covered by tests.
+- Opening: the Stage 1 worker has no capsule job type (its switch
+  rejects unknown types, and the worker files do not belong to this stage),
+  so **lazy open** works instead: the first read after `opensAt` atomically
+  stamps `openedAt` (`updateMany` with the condition `openedAt: null`)
+  and sends `capsule_opened` notifications to the author and recipients.
+  Consequence: the notification appears at the first list/details
+  read after the deadline, not exactly at `opensAt`.
+- Photos/audio are public S3 URLs (like posts) — the sealing
+  is at the API level, not encryption; anyone who knows the URL can open the file.
+  True sealing would require private attachments
+  (MessageMeta from Stage 1) or client-side encryption.
 
-## 5. Quiet Mode (ustawienia → Discovery)
+## 5. Quiet Mode (settings → Discovery)
 
-- Preferencje w `UserUniquePrefs` + lustro w localStorage
-  (`components/unique/quiet.ts`), żeby post-card/post-feed/home/
-  explore reagowały bez zapytania. Sekcja ustawień zapisuje obie
-  kopie; harmonogram i limit liczone lokalnie (czas lokalny
-  użytkownika).
-- Składowe (każda osobno przełączalna): ukryte liczniki
-  polubień/odpowiedzi/repostów/cytatów/wyświetleń w `post-card`;
-  brak rekomendacji/trendów (home wymusza zakładkę „obserwowani"
-  i chowa sortowanie, explore chowa Discover/trendy/ludzi i wymusza
-  „najnowsze"); chronologiczny feed wymuszony w `post-feed`;
-  brak infinite scroll (sentinel wyłączony, zostaje przycisk
-  „load more"); harmonogram godzin (okno może przechodzić przez
-  północ); dzienny limit — licznik minut widocznej karty
-  w localStorage (montowany w `post-feed`, więc liczy czas głównie
-  na powierzchniach z feedem) + komunikat po przekroczeniu, bez
-  blokady.
-- Aktywacja: ręczny przełącznik **albo** harmonogram (sam harmonogram
-  włącza tryb w oknie godzin).
+- Preferences in `UserUniquePrefs` + a mirror in localStorage
+  (`components/unique/quiet.ts`), so post-card/post-feed/home/
+  explore react without a query. The settings section writes both
+  copies; the schedule and limit are computed locally (the user's local
+  time).
+- Components (each separately toggleable): hidden like/reply/repost/quote/view
+  counters in `post-card`;
+  no recommendations/trends (home forces the "following" tab
+  and hides sorting, explore hides Discover/trends/people and forces
+  "latest"); a chronological feed forced in `post-feed`;
+  no infinite scroll (sentinel disabled, the "load more" button
+  remains); an hour schedule (the window can cross
+  midnight); a daily limit — a counter of visible-card minutes
+  in localStorage (mounted in `post-feed`, so it counts time mainly
+  on feed surfaces) + a message after exceeding it, without
+  a block.
+- Activation: a manual toggle **or** the schedule (the schedule alone
+  turns the mode on within the hour window).
 
-## 6. Ask Me (`/ask` + sekcja na profilu)
+## 6. Ask Me (`/ask` + a profile section)
 
-- `AskQuestion`: pytania do użytkowników, opcjonalnie anonimowe.
-  `askerId` zawsze zapisany (moderacja, limity, block-check), ale
-  DTO dla odbiorcy ukrywa anonimowego pytającego; staff widzi go
-  przez `unique.askModeration`/`moderateAsk` (hide/restore/delete).
-- Kontrola kto pyta (`UserUniquePrefs.askWho`): everyone / following
-  (pytający obserwuje odbiorcę) / friends (wzajemne) / nobody +
-  osobny przełącznik anonimowości. Logika `canAsk` w lib, testy.
-- Zabezpieczenia: block w obie strony, limity 5/h, 20/dobę,
-  3/dobę do tej samej osoby, brak pytań do siebie.
-- Moderacja przed publikacją: pytanie ląduje jako `pending`
-  w skrzynce odbiorcy; publikuje się dopiero z odpowiedzią
-  (`answerAsk`). Odbiorca może odrzucić albo ukryć opublikowane
-  (`hideAsk`). Publiczne odpowiedzi na profilu przez
-  `AskProfileSection` wstawioną w `profile-header` (formularz pytania
-  na cudzym profilu, link do skrzynki na własnym).
+- `AskQuestion`: questions to users, optionally anonymous.
+  `askerId` is always stored (moderation, limits, block-check), but
+  the DTO for the recipient hides an anonymous asker; staff see them
+  via `unique.askModeration`/`moderateAsk` (hide/restore/delete).
+- Control over who can ask (`UserUniquePrefs.askWho`): everyone / following
+  (the asker follows the recipient) / friends (mutual) / nobody +
+  a separate anonymity toggle. The `canAsk` logic is in lib, with tests.
+- Safeguards: block in both directions, limits 5/h, 20/day,
+  3/day to the same person, no questions to yourself.
+- Pre-publication moderation: a question lands as `pending`
+  in the recipient's inbox; it is published only with an answer
+  (`answerAsk`). The recipient can reject it or hide a published one
+  (`hideAsk`). Public answers on the profile via
+  `AskProfileSection` inserted into `profile-header` (a question form
+  on someone else's profile, a link to the inbox on your own).
 
-## Powiadomienia
+## Notifications
 
-Zdarzenia Etapu 4 mają własną tabelę `UniqueNotification`
-(kind + payload JSON), bo enum `NotificationType` w `schema.prisma`
-nie ma dla nich wartości, a plik należy do innego etapu. Rodzaje:
+Stage 4 events have their own table `UniqueNotification`
+(kind + payload JSON), because the `NotificationType` enum in `schema.prisma`
+has no values for them, and the file belongs to another stage. Kinds:
 `capsule_opened`, `ask_received`, `ask_answered`,
 `proposal_reviewed`, `project_application`, `project_accepted`,
-`goal_joined`. UI: pasek `UniqueNotifications` na trasach Etapu 4
-z linkami i oznaczaniem jako przeczytane. Nie pojawiają się na
-głównej liście powiadomień — do scalenia, gdy enum dostanie nowe
-wartości.
+`goal_joined`. UI: a `UniqueNotifications` bar on the Stage 4 routes
+with links and mark-as-read. They do not appear on the
+main notifications list — to be merged when the enum gets new
+values.
 
 ## i18n
 
-Klucze `unique.*`, `title.daily/projects/timeCapsule/ask` i
-`interest.*` dla rozszerzonego katalogu: 267 kluczy × 6 języków
-(pl/en/de/es/fr/uk), wstawione skryptem z kontrolą duplikatów.
-`scripts/check-i18n.mjs` czysty dla plików tego etapu (patrz raport).
+The `unique.*`, `title.daily/projects/timeCapsule/ask`, and
+`interest.*` keys for the extended catalog: 267 keys × 6 languages
+(pl/en/de/es/fr/uk), inserted by a script with duplicate checking.
+`scripts/check-i18n.mjs` is clean for this stage's files (see the report).
 
-## Ograniczenia / do weryfikacji na żywej bazie
+## Limitations / to verify on a live database
 
-- Migracja `20261215040000_unique` niezastosowana; `db:generate`
-  wymagane, zanim klient Prismy pozna modele (router używa
-  `ctx.db as any`, jak inne etapy).
-- Lazy open kapsuł zamiast joba workera (wyżej); media kapsuł to
-  publiczne URL-e.
-- Licznik dziennego limitu Quiet Mode liczy minuty głównie przy
-  zamontowanym `post-feed`.
-- Stary `InterestPicker` w ustawieniach pokazuje tylko katalog
-  bazowy; pełny katalog 2.0 jest na `/common-ground`.
-- Nie zweryfikowano na żywej bazie/przeglądarce: przepływów
-  z prawdziwym S3 (presign zdjęć/audio), MediaRecordera, czatu
-  projektu end-to-end ani moderacji na koncie staff.
+- Migration `20261215040000_unique` not applied; `db:generate`
+  is required before the Prisma client knows the models (the router uses
+  `ctx.db as any`, like the other stages).
+- Lazy capsule opening instead of a worker job (above); capsule media are
+  public URLs.
+- The Quiet Mode daily limit counter counts minutes mainly with
+  `post-feed` mounted.
+- The old `InterestPicker` in settings shows only the base
+  catalog; the full 2.0 catalog is on `/common-ground`.
+- Not verified on a live database/browser: flows
+  with real S3 (photo/audio presign), MediaRecorder, the project chat
+  end-to-end, or moderation on a staff account.

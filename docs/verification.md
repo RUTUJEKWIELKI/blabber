@@ -1,45 +1,45 @@
-# Weryfikacja produkcyjna (Etap 8)
+# Production verification (Stage 8)
 
-Wymaga maszyny z Dockerem. Nic z tego nie zostało wykonane w środowisku
-wykonawczym asystenta (brak Dockera/Postgresa) — statusy w
+Requires a machine with Docker. None of this was done in the assistant's
+execution environment (no Docker/Postgres) — statuses in
 `docs/IMPLEMENTATION_STATUS.md`.
 
-## 1. Infrastruktura i migracje na czystej bazie
+## 1. Infrastructure and migrations on a clean database
 ```bash
-cp .env.example .env   # uzupełnij sekrety dev
+cp .env.example .env   # fill in the dev secrets
 docker compose up -d postgres redis minio livekit coturn
 pnpm install
-./scripts/verify-migrations.sh   # UWAGA: reset bazy wskazanej DATABASE_URL
+./scripts/verify-migrations.sh   # WARNING: resets the database pointed to by DATABASE_URL
 pnpm run db:generate
 ```
-Sprawdź: wszystkie migracje `applied`, bucket `assets` istnieje (minio-init),
-LiveKit odpowiada na porcie 7880, coturn nasłuchuje 3478/udp.
+Check: all migrations `applied`, the `assets` bucket exists (minio-init),
+LiveKit responds on port 7880, coturn listens on 3478/udp.
 
-## 2. Aplikacja
+## 2. Application
 ```bash
 pnpm dev   # web + server
 ```
-Albo profil compose: `docker compose --profile app up -d --build`.
+Or the compose profile: `docker compose --profile app up -d --build`.
 
-## 3. E2E Playwright
+## 3. Playwright E2E
 ```bash
-pnpm add -Dw @playwright/test   # jednorazowo
+pnpm add -Dw @playwright/test   # one-time
 pnpm exec playwright install chromium
 pnpm exec playwright test -c e2e/playwright.config.ts
 ```
-Scenariusze: rejestracja+post, języki, chat między dwoma kontami, upload
-zdjęcia (MinIO), offline. Projekty: desktop/tablet/mobile.
+Scenarios: registration+post, languages, chat between two accounts, photo
+upload (MinIO), offline. Projects: desktop/tablet/mobile.
 
-## 4. Ręczne checklisty
-- WebRTC 1:1 i LiveKit grupowy między dwiema przeglądarkami/sieciami
-  (UDP/TURN spoza LAN), poczekalnia, transmisja nadawca/widz.
-- Dwie instancje serwera + REDIS_URL: wiadomość z instancji A dociera
-  przez SSE instancji B; scheduler publikuje raz (claim).
-- Uprawnienia: konto prywatne, posty friends-only (feed/extras/embed),
-  kanał subscriber nie pisze, admin/moderator/user, zawieszenie+odwołanie,
-  tryb konserwacji, widoczność pól profilu.
-- 6 języków: przełącz każdy, audyt `node scripts/check-i18n.mjs`.
-- Offline/reconnect: wyłącz sieć w trakcie czatu, wiadomość wysyła się
-  po powrocie bez duplikatu.
-- Wydajność/a11y: Lighthouse na home/messages/admin, nawigacja klawiaturą,
-  czytnik ekranu na czacie i palecie komend.
+## 4. Manual checklists
+- WebRTC 1:1 and group LiveKit between two browsers/networks
+  (UDP/TURN from outside the LAN), waiting room, broadcaster/viewer broadcast.
+- Two server instances + REDIS_URL: a message from instance A arrives
+  through instance B's SSE; the scheduler publishes once (claim).
+- Permissions: private account, friends-only posts (feed/extras/embed),
+  a subscriber channel cannot post, admin/moderator/user, suspension+appeal,
+  maintenance mode, profile field visibility.
+- 6 languages: switch each one, audit `node scripts/check-i18n.mjs`.
+- Offline/reconnect: turn off the network mid-chat, the message is sent
+  after it returns without a duplicate.
+- Performance/a11y: Lighthouse on home/messages/admin, keyboard navigation,
+  a screen reader on chat and the command palette.

@@ -1,44 +1,44 @@
-# incommon Chat — architektura i granice
+# incommon Chat — architecture and boundaries
 
-System komunikacji: DM 1:1, czaty grupowe, kanały nadawcze, Live Rooms,
-połączenia WebRTC 1:1 oraz dodatki (Stories, Notes, Events, Spaces,
+Communication system: 1:1 DMs, group chats, broadcast channels, Live Rooms,
+1:1 WebRTC calls, and extras (Stories, Notes, Events, Spaces,
 Boards/Moments, Custom Feeds, Common Ground, Creator Studio, Wrapped,
 Local, Music, Collaborations, Bookmarks Pro).
-Specyfikacja źródłowa: `docs/chat-spec.md`.
+Source specification: `docs/chat-spec.md`.
 
-## Warstwy
+## Layers
 
 - **DB** (`packages/db/prisma/schema/`): `Conversation` (dm|group|channel),
-  `ConversationParticipant` (rola, status active/request/invited/left/removed,
-  pseudonim, folder, archiwum, pin, wyciszenie, tapeta, kolor, lastReadAt),
-  `Message` (tekst/media/odpowiedź/przekazanie/ankieta/sticker, edycja,
-  tombstone po usunięciu, pin, scheduledAt, expiresAt), `MessageReaction`,
-  `FavoriteMessage`, `CallLog` + `CallSignal`, `LiveRoom` + uczestnicy +
-  wiadomości pokoju, `Story`/`StoryView`, `Note`, `Event`/`EventRsvp`,
+  `ConversationParticipant` (role, status active/request/invited/left/removed,
+  nickname, folder, archive, pin, mute, wallpaper, color, lastReadAt),
+  `Message` (text/media/reply/forward/poll/sticker, edit,
+  tombstone after deletion, pin, scheduledAt, expiresAt), `MessageReaction`,
+  `FavoriteMessage`, `CallLog` + `CallSignal`, `LiveRoom` + participants +
+  room messages, `Story`/`StoryView`, `Note`, `Event`/`EventRsvp`,
   `Interest`/`UserInterest`, `CustomFeed`, `Board`/`BoardItem`,
-  `PostCollaborator`, `Space`. Migracja: `20261214210000_chat`
-  (addytywna, niezastosowana — jak poprzednie; przed deployem
-  `db:generate` + migracja/`db:push`).
+  `PostCollaborator`, `Space`. Migration: `20261214210000_chat`
+  (additive, not applied — like the previous ones; before deploy
+  `db:generate` + migration/`db:push`).
 - **API** (`packages/api/src/routers/chat.ts`, `extras.ts`): tRPC,
-  wyłącznie `protectedProcedure`. Uprawnienia w czystych helperach
-  `lib/chat.ts` / `lib/extras.ts` (testy node:test).
-- **Realtime**: SSE `GET /events` (`apps/server/src/realtime.ts`), auth
-  cookie sesji, heartbeat 25 s. Bus w pamięci procesu
-  (`packages/api/src/lib/realtime.ts`) — **single-instance**: przy kilku
-  instancjach serwera eventy nie przechodzą między nimi (docelowo Redis
-  pub/sub). UI ma fallback polling (lista, aktywna rozmowa, sygnały połączeń).
-- **Media**: istniejący presigned PUT S3, purpose `chat` (obrazy, mp4/webm,
-  audio webm/mp3/ogg/m4a, pdf/txt/zip; 25 MiB) i `story` (obrazy, 8 MiB).
-  Głosówki: `MediaRecorder` w przeglądarce. Naklejki/GIF: wbudowany zestaw
-  emoji, bez zewnętrznego API.
+  `protectedProcedure` only. Permissions in pure helpers
+  `lib/chat.ts` / `lib/extras.ts` (node:test tests).
+- **Realtime**: SSE `GET /events` (`apps/server/src/realtime.ts`), session
+  cookie auth, 25 s heartbeat. In-process bus
+  (`packages/api/src/lib/realtime.ts`) — **single-instance**: with several
+  server instances, events do not pass between them (Redis
+  pub/sub is the target). The UI has polling fallback (list, active conversation, call signals).
+- **Media**: the existing presigned S3 PUT, purpose `chat` (images, mp4/webm,
+  audio webm/mp3/ogg/m4a, pdf/txt/zip; 25 MiB) and `story` (images, 8 MiB).
+  Voice messages: `MediaRecorder` in the browser. Stickers/GIFs: built-in
+  emoji set, no external API.
 
-## Połączenia WebRTC
+## WebRTC calls
 
-1:1 audio/wideo, udostępnianie ekranu (`replaceTrack`), picture-in-picture,
-mute/kamera. Sygnalizacja (offer/answer/ICE/hangup/reject) przez
-`chat.signal` + SSE/polling `chat.pollSignals`; historia i nieodebrane
-w `CallLog`. ICE: publiczny STUN Google domyślnie; TURN opcjonalnie z env
-serwera:
+1:1 audio/video, screen sharing (`replaceTrack`), picture-in-picture,
+mute/camera. Signaling (offer/answer/ICE/hangup/reject) via
+`chat.signal` + SSE/polling `chat.pollSignals`; history and missed calls
+in `CallLog`. ICE: Google's public STUN by default; TURN optionally from the server
+env:
 
 ```bash
 WEBRTC_TURN_URL=turn:turn.example.com:3478
@@ -46,39 +46,39 @@ WEBRTC_TURN_USERNAME=...
 WEBRTC_TURN_CREDENTIAL=...
 ```
 
-Bez TURN połączenia zza symetrycznego NAT mogą się nie zestawiać.
-Połączenia grupowe i media Live Rooms wymagają SFU (np. LiveKit/mediasoup)
-— **nie są wdrożone**; Live Rooms działają tekstowo (role host/mówca/
-słuchacz, ręka, reakcje, czat, planowanie), a UI mówi to wprost.
+Without TURN, calls from behind a symmetric NAT may fail to connect.
+Group calls and Live Rooms media require an SFU (e.g. LiveKit/mediasoup)
+— **not implemented**; Live Rooms work as text (host/speaker/
+listener roles, hand raise, reactions, chat, scheduling), and the UI says so plainly.
 
-## Bezpieczeństwo i prywatność
+## Security and privacy
 
-- Prośby o wiadomość: DM do konta prywatnego / przy `chatWhoCanMessage`
-  innym niż `everyone` zaczyna jako request (max 1 wiadomość do akceptacji).
-  Kontrola kto może pisać/dzwonić, potwierdzenia odczytu i status aktywności
-  w ustawieniach prywatności czatu. Blokady działają w DM i połączeniach.
-- Antyspam: limit 20 nowych DM / 24 h na użytkownika.
-- Zaproszenia grup/kanałów: link z tokenem (bez QR — link + kod do
-  skopiowania).
-- Znikające wiadomości: `expiresAt` filtrowane przy odczycie; obiekty
-  w S3 nie są automatycznie kasowane (brak GC).
-- Zaplanowane wiadomości: widoczne po terminie przy pobraniu; nie ma
-  schedulera publikacji, więc nie ma eventu realtime o czasie wysyłki.
+- Message requests: a DM to a private account / with `chatWhoCanMessage`
+  set to something other than `everyone` starts as a request (max 1 message before acceptance).
+  Controls for who can message/call, read receipts, and activity status
+  are in the chat privacy settings. Blocks apply in DMs and calls.
+- Antispam: limit of 20 new DMs / 24 h per user.
+- Group/channel invites: a link with a token (no QR — a link + a code to
+  copy).
+- Disappearing messages: `expiresAt` filtered on read; objects
+  in S3 are not automatically deleted (no GC).
+- Scheduled messages: visible after their time when fetched; there is no
+  publishing scheduler, so there is no realtime event at send time.
 
-## E2EE — etap infra, celowo niewdrożone
+## E2EE — infra stage, deliberately not implemented
 
-Wiadomości **nie są** szyfrowane end-to-end i UI tego nie sugeruje.
-Poprawne E2EE wymaga sprawdzonego protokołu (Signal Double Ratchet /
-MLS), zarządzania kluczami urządzeń, weryfikacji tożsamości i obsługi
-multi-device — to osobny projekt infrastrukturalny, a własna kryptografia
-byłaby gorsza niż jej brak. Transport chroni HTTPS, dostęp do treści
-ograniczają uprawnienia uczestników po stronie API.
+Messages are **not** end-to-end encrypted, and the UI does not suggest otherwise.
+Proper E2EE requires a proven protocol (Signal Double Ratchet /
+MLS), device key management, identity verification, and multi-device
+support — that is a separate infrastructure project, and home-grown cryptography
+would be worse than none. Transport is protected by HTTPS, and access to content
+is restricted by participant permissions on the API side.
 
 ## Common Ground
 
-Zainteresowania użytkownika (katalog 24 slugów, nazwy tłumaczone w UI)
-dopasowywane do ludzi, publicznych grup/kanałów, wydarzeń i dyskusji
-(hashtagów). Każde dopasowanie niesie listę wspólnych zainteresowań
-(`shared`) — UI pokazuje „łączy was: …”. Scoring ludzi: pokrycie
-zainteresowań + Jaccard (`lib/extras.ts`, testy). Bez zainteresowań
-strona prosi o ich wybór, a Discover People pokazuje popularnych.
+A user's interests (a catalog of 24 slugs, names translated in the UI)
+are matched against people, public groups/channels, events, and discussions
+(hashtags). Every match carries a list of shared interests
+(`shared`) — the UI shows "you share: …". People scoring: interest
+coverage + Jaccard (`lib/extras.ts`, tests). With no interests,
+the page asks the user to pick some, and Discover People shows popular users.

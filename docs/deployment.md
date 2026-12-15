@@ -1,106 +1,111 @@
-# Wdrożenie, backupy i rollback
+# Deployment, backups, and rollback
 
-Status na 2026-12-16 (Etap Beta 7): procedury opisane poniżej są gotowe
-jako kod i dokumentacja, ale **nie zostały wykonane na żywym środowisku**
-w ramach tego etapu (brak Dockera/bazy w środowisku autorskim). Architekturę
-i usługi opisuje [production.md](production.md); kryteria zamkniętej bety
-są w [beta-readiness.md](beta-readiness.md).
+Status as of 2026-12-16 (Stage Beta 7): the procedures described below are
+ready as code and documentation, but **have not been performed on a live
+environment** as part of this stage (no Docker/database in the authoring
+environment). The architecture and services are described in
+[production.md](production.md); the closed-beta criteria are in
+[beta-readiness.md](beta-readiness.md).
 
-## Kolejność wdrożenia (każdy deploy)
+## Deployment order (every deploy)
 
-1. **Backup przed deployem** (patrz niżej), zwłaszcza przed migracjami.
-2. Pobierz kod, zainstaluj zależności: `pnpm install --frozen-lockfile`.
-3. Wygeneruj klienta Prismy: `pnpm db:generate`.
-4. Zastosuj migracje: `pnpm db:migrate` (produkcyjnie `prisma migrate deploy`
-   w `packages/db`). Migracje są addytywne; lista niezastosowanych jest
-   w [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Dla bety wymagana
-   jest `20261216070000_beta_launch` **przed** włączeniem `BETA_INVITE_ONLY`.
-5. Zbuduj: `pnpm build` (web + server).
-6. Uruchom/restartuj serwer i web (docker compose: `pnpm docker:up`).
-7. **Weryfikacja po deployu:**
-   - `GET /health` na serwerze: `status: "ok"`, a `services` pokazuje
-     `database/redis/storage/jobs` jako `ok` albo `not_configured`
-     (usługi opcjonalne). `error` przy skonfigurowanej usłudze = problem.
-   - Zaloguj się kontem testowym, wyślij wpis i wiadomość.
-   - Sprawdź panel admina (zakładka Beta: statystyki, kody, opinie).
-   - Błędy klienta i serwera lądują w admin → Errors (`ErrorLog`,
-     źródła `client`/`trpc`/`http`).
+1. **Backup before the deploy** (see below), especially before migrations.
+2. Fetch the code, install dependencies: `pnpm install --frozen-lockfile`.
+3. Generate the Prisma client: `pnpm db:generate`.
+4. Apply migrations: `pnpm db:migrate` (in production,
+   `prisma migrate deploy` in `packages/db`). Migrations are additive; the list of
+   unapplied ones is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+   For the beta, `20261216070000_beta_launch` is required **before**
+   enabling `BETA_INVITE_ONLY`.
+5. Build: `pnpm build` (web + server).
+6. Start/restart the server and web (docker compose: `pnpm docker:up`).
+7. **Post-deploy verification:**
+   - `GET /health` on the server: `status: "ok"`, and `services` shows
+     `database/redis/storage/jobs` as `ok` or `not_configured` (optional
+     services). An `error` for a configured service = a problem.
+   - Log in with a test account, send a post and a message.
+   - Check the admin panel (Beta tab: statistics, codes, feedback).
+   - Client and server errors land in admin → Errors (`ErrorLog`, sources
+     `client`/`trpc`/`http`).
 
-## Zmienne środowiskowe (beta)
+## Environment variables (beta)
 
-| Zmienna | Znaczenie |
+| Variable | Meaning |
 |---|---|
-| `BETA_INVITE_ONLY` | `true` = rejestracja tylko z kodem zaproszenia. Nowe konta OAuth są wtedy blokowane; istniejące logują się normalnie. Domyślnie wyłączone. |
-| `ADMIN_EMAILS` | Bootstrap admina (m.in. zarządzanie kodami bety). |
-| `SMTP_HOST`, `SMTP_FROM`, … | Wysyłka kodów z listy oczekujących; bez SMTP kod pokazuje się w panelu do ręcznego przekazania. |
-| `REDIS_URL` | Realtime między instancjami; `/health` raportuje `not_configured` bez niej. |
-| `S3_BUCKET`, `S3_ENDPOINT`, … | Uploady; `/health` sprawdza osiągalność endpointu (HEAD, bez poświadczeń). |
+| `BETA_INVITE_ONLY` | `true` = registration only with an invite code. New OAuth accounts are then blocked; existing ones log in normally. Disabled by default. |
+| `ADMIN_EMAILS` | Admin bootstrap (including beta-code management). |
+| `SMTP_HOST`, `SMTP_FROM`, … | Sending waitlist codes; without SMTP, the code shows in the panel for manual delivery. |
+| `REDIS_URL` | Realtime between instances; `/health` reports `not_configured` without it. |
+| `S3_BUCKET`, `S3_ENDPOINT`, … | Uploads; `/health` checks endpoint reachability (HEAD, without credentials). |
 
-Pełna lista: `.env.example`. Sekrety trzymaj poza repo.
+Full list: `.env.example`. Keep secrets outside the repo.
 
-## Backupy
+## Backups
 
 ```bash
-DATABASE_URL=postgres://... scripts/backup.sh [katalog]
-# -> backups/incommon-<UTC>.dump + .sha256, retencja BACKUP_RETENTION_DAYS (domyślnie 14)
+DATABASE_URL=postgres://... scripts/backup.sh [directory]
+# -> backups/incommon-<UTC>.dump + .sha256, retention BACKUP_RETENTION_DAYS (default 14)
 ```
 
-- Format custom `pg_dump` (kompresja, selektywny restore), `--no-owner`.
-- Wymaga `pg_dump` (pakiet postgresql-client) w wersji ≥ wersji serwera.
-- Harmonogram (przykład cron, codziennie 03:17 UTC):
+- Custom `pg_dump` format (compression, selective restore), `--no-owner`.
+- Requires `pg_dump` (the postgresql-client package) at a version ≥ the
+  server version.
+- Schedule (cron example, daily 03:17 UTC):
 
   ```cron
   17 3 * * * cd /srv/incommon && DATABASE_URL=... scripts/backup.sh /srv/backups >> /var/log/incommon-backup.log 2>&1
   ```
 
-- Kopie trzymaj **poza hostem aplikacji**, szyfrowane i z ograniczonym
-  dostępem — dump zawiera wszystkie dane użytkowników. Sam backup na tym
-  samym dysku nie chroni przed utratą hosta.
-- Pliki z S3/MinIO backupuj osobno (replikacja bucketa / `mc mirror`);
-  dump bazy zawiera tylko URL-e.
+- Keep copies **off the application host**, encrypted and with limited
+  access — the dump contains all user data. A backup on the same disk alone
+  does not protect against losing the host.
+- Back up S3/MinIO files separately (bucket replication / `mc mirror`); the
+  database dump contains only URLs.
 
-### Restore i test backupu
+### Restore and backup testing
 
 ```bash
-# Test na bazie scratch (nie produkcyjnej!):
+# Test on a scratch database (not production!):
 createdb incommon_restore_test
 DATABASE_URL=postgres://.../incommon_restore_test RESTORE_YES=1 \
   scripts/restore.sh backups/incommon-<stamp>.dump
 psql "$DATABASE_URL" -c 'select count(*) from "user";'
 ```
 
-- `scripts/restore.sh` weryfikuje checksumę, pyta o potwierdzenie
-  (chyba że `RESTORE_YES=1`) i robi `pg_restore --clean --if-exists` —
-  **nadpisuje** obiekty w docelowej bazie.
-- Test restore rób co najmniej raz na miesiąc i po każdej zmianie
-  procedury backupu; zapisuj datę i wynik (checklista w beta-readiness).
-- Restore produkcyjny: zatrzymaj aplikację, przywróć, zastosuj migracje
-  nowsze niż dump (`pnpm db:migrate`), uruchom, zweryfikuj `/health`.
+- `scripts/restore.sh` verifies the checksum, asks for confirmation
+  (unless `RESTORE_YES=1`), and runs `pg_restore --clean --if-exists` — it
+  **overwrites** objects in the target database.
+- Test a restore at least once a month and after every change to the backup
+  procedure; record the date and result (checklist in beta-readiness).
+- Production restore: stop the application, restore, apply migrations newer
+  than the dump (`pnpm db:migrate`), start it, verify `/health`.
 
 ## Rollback
 
-Zasada: najpierw kod, baza tylko w ostateczności (migracje są addytywne,
-więc starszy kod zwykle działa na nowszym schemacie).
+Principle: code first, the database only as a last resort (migrations are
+additive, so older code usually works on a newer schema).
 
-1. **Wycofanie kodu:** wróć do poprzedniego commita/obrazu i zrestartuj.
-   Migracje addytywne (nowe tabele/kolumny z defaultami) nie przeszkadzają
-   starszemu kodowi.
-2. **Wyłączenie bety bez deployu:** `BETA_INVITE_ONLY=false` + restart
-   serwera otwiera rejestrację; kody i odznaki zostają w bazie.
-3. **Tryb konserwacji:** flaga `maintenance` w panelu admina (Flags)
-   blokuje ruch API na czas prac.
-4. **Rollback bazy (ostateczność):** restore z backupu sprzed deployu
-   według procedury wyżej. Traci dane zapisane po backupie — decyzja
-   właściciela, nie automat.
-5. Po rollbacku zweryfikuj `/health`, logowanie i panel admina; zapisz
-   przyczynę i zakres utraty danych, jeśli wystąpiła.
+1. **Code rollback:** go back to the previous commit/image and restart.
+   Additive migrations (new tables/columns with defaults) do not disturb
+   older code.
+2. **Disabling the beta without a deploy:** `BETA_INVITE_ONLY=false` + a
+   server restart opens registration; codes and badges stay in the database.
+3. **Maintenance mode:** the `maintenance` flag in the admin panel (Flags)
+   blocks API traffic for the duration of the work.
+4. **Database rollback (last resort):** restore from the pre-deploy backup
+   following the procedure above. It loses data written after the backup —
+   the owner's decision, not an automatic action.
+5. After a rollback, verify `/health`, login, and the admin panel; record
+   the cause and the scope of data loss, if any occurred.
 
 ## Monitoring
 
-- `GET /health` — nadaje się pod uptime-check co 1–5 min; alarmuj na
-  HTTP 503 (baza) i na `status: "degraded"` (skonfigurowana usługa padła).
-- `ErrorLog` (admin → Errors): błędy tRPC/HTTP oraz błędy klienta
-  (`source: "client"`, deduplikowane i rate-limitowane, bez query stringów).
-- Logi serwera (Fastify) — rotacja po stronie hosta/compose.
-- Brak zewnętrznego APM/Sentry w tym etapie; `reportClientError` jest
-  miejscem, pod które da się go podpiąć później.
+- `GET /health` — suitable for an uptime check every 1–5 min; alert on
+  HTTP 503 (database) and on `status: "degraded"` (a configured service
+  went down).
+- `ErrorLog` (admin → Errors): tRPC/HTTP errors and client errors
+  (`source: "client"`, deduplicated and rate-limited, without query
+  strings).
+- Server logs (Fastify) — rotation on the host/compose side.
+- No external APM/Sentry at this stage; `reportClientError` is the place
+  where one can be plugged in later.

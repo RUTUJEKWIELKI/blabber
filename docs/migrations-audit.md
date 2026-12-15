@@ -1,42 +1,42 @@
-# Audyt migracji vs schemat Prisma (Beta 1, 2026-12-16)
+# Migration audit vs the Prisma schema (Beta 1, 2026-12-16)
 
-Statyczny audyt, bez żywej bazy: `node scripts/audit-migrations.mjs`
-(parsuje `packages/db/prisma/schema/*.prisma` i wszystkie
-`packages/db/prisma/migrations/*/migration.sql` w kolejności, porównuje
-tabele, kolumny skalarne, indeksy `@@index`/`@@unique`/`@unique` i klucze
-obce zadeklarowanych relacji). Kod wyjścia 1, gdy czegoś brakuje — nadaje
-się do CI.
+A static audit, without a live database: `node scripts/audit-migrations.mjs`
+(parses `packages/db/prisma/schema/*.prisma` and all
+`packages/db/prisma/migrations/*/migration.sql` in order, compares tables,
+scalar columns, `@@index`/`@@unique`/`@unique` indexes, and foreign keys of
+declared relations). Exit code 1 when something is missing — suitable for
+CI.
 
-## Wynik
+## Result
 
-- Modele w schemacie: **118**, migracje: **15**, tabele tworzone przez
-  migracje: **118**.
-- Brakujące kolumny: **brak**. Brakujące indeksy: **brak**. Brakujące FK
-  zadeklarowanych relacji: **brak**. Tabele z migracji nieznane
-  schematowi: **brak**.
+- Models in the schema: **118**, migrations: **15**, tables created by
+  migrations: **118**.
+- Missing columns: **none**. Missing indexes: **none**. Missing FKs of
+  declared relations: **none**. Tables from migrations unknown to the
+  schema: **none**.
 
-## Główne znalezisko: brak baseline (naprawione)
+## Main finding: missing baseline (fixed)
 
-Początkowy schemat szablonowy — `user`, `session`, `account`,
-`verification`, `post`, `like`, `follow` — nie był tworzony przez żadną
-migrację; wszystkie późniejsze tylko go `ALTER`owały. Skutek:
-`prisma migrate deploy` na pustej bazie padał na pierwszej migracji
-(`mega_update` robi `ALTER TABLE "post"`), więc świeży deploy i CI
-z pustą bazą były niemożliwe.
+The initial template schema — `user`, `session`, `account`, `verification`,
+`post`, `like`, `follow` — was not created by any migration; all later ones
+only `ALTER`ed it. Consequence: `prisma migrate deploy` on an empty
+database failed on the first migration (`mega_update` runs
+`ALTER TABLE "post"`), so a fresh deploy and CI with an empty database were
+impossible.
 
-Dodano `20261213000000_baseline_initial` odtwarzającą ten punkt startu
-(dokładnie kolumny sprzed `mega_update`; kolumny dodawane później celowo
-nieobecne). Całość jest `IF NOT EXISTS`/strzeżona, więc na istniejącej
-bazie jest no-opem. Istniejące wdrożenia mogą zamiast tego oznaczyć ją
-jako zastosowaną:
+Added `20261213000000_baseline_initial`, recreating that starting point
+(exactly the columns from before `mega_update`; columns added later
+deliberately absent). The whole thing is `IF NOT EXISTS`/guarded, so on an
+existing database it is a no-op. Existing deployments can instead mark it as
+applied:
 
 ```sh
 prisma migrate resolve --applied 20261213000000_baseline_initial
 ```
 
-## Migracje
+## Migrations
 
-| Migracja | Nowe tabele | Kolumny | Indeksy | FK |
+| Migration | New tables | Columns | Indexes | FK |
 |---|---|---|---|---|
 | `20261213000000_baseline_initial` | `user`, `session`, `account`, `verification`, `post`, `like`, `follow` | 0 | 11 | 8 |
 | `20261213120000_mega_update` | `bookmark`, `notification` | 2 | 6 | 5 |
@@ -54,26 +54,25 @@ prisma migrate resolve --applied 20261213000000_baseline_initial
 | `20261216070000_beta_launch` | `beta_invite`, `beta_invite_redemption`, `beta_waitlist`, `feedback`, `beta_tour_state` | 0 | 8 | 1 |
 | `20261216100000_beta1_passkeys_soft_delete` | `passkey` | 2 | 4 | 3 |
 
-## Uwagi i ryzyka
+## Notes and risks
 
-- **Luźne id bez FK**: część tabel etapów 1–8 trzyma `userId`/`postId`
-  bez relacji w schemacie (świadomie, dla elastyczności). Audyt sprawdza
-  tylko zadeklarowane relacje; integralność luźnych id pilnuje kod
-  aplikacji i czyszczenia w workerze. Beta 1 dodała brakujące FK dla
-  `post_moderation.postId` i `report_review.reportId` (wraz z usunięciem
-  ewentualnych sierot przed założeniem constraintów — jedyny DML
-  w historii migracji).
-- **`ALTER TYPE ... ADD VALUE`** (`sixty_seven`): dozwolone w transakcji
-  od PostgreSQL 12, o ile nowa wartość nie jest używana w tej samej
-  transakcji — tutaj nie jest. Compose/CI używają Postgresa 16.
-- **`CREATE EXTENSION pg_trgm`** (`perf_indexes`): wymaga uprawnień
-  superusera/`CREATEDB`-równoważnych na niektórych hostingach
-  zarządzanych; na obrazie `postgres:16.9` działa.
-- **Typy/defaulty kolumn** audyt porównuje tylko po nazwach, nie po
-  typach SQL — rozjazd typu (np. `TEXT` vs `VARCHAR`) nie zostałby
-  wykryty. Pełna weryfikacja wymaga żywej bazy:
-  `scripts/verify-migrations.sh` (compose) albo job `migrations` w CI
-  (`prisma migrate deploy` od pustej bazy + `migrate status`).
-- Kolejność katalogów jest leksykograficzna i zgodna z chronologią;
-  baseline ma najwcześniejszy timestamp, więc na pustej bazie wykonuje
-  się pierwsza.
+- **Loose ids without FKs**: some tables from stages 1–8 hold
+  `userId`/`postId` without a relation in the schema (deliberately, for
+  flexibility). The audit checks only declared relations; the integrity of
+  loose ids is guarded by application code and worker cleanups. Beta 1
+  added the missing FKs for `post_moderation.postId` and
+  `report_review.reportId` (along with deleting any orphans before adding
+  the constraints — the only DML in the migration history).
+- **`ALTER TYPE ... ADD VALUE`** (`sixty_seven`): allowed in a transaction
+  since PostgreSQL 12, as long as the new value is not used in the same
+  transaction — here it is not. Compose/CI use Postgres 16.
+- **`CREATE EXTENSION pg_trgm`** (`perf_indexes`): requires
+  superuser/`CREATEDB`-equivalent permissions on some managed hostings; on
+  the `postgres:16.9` image it works.
+- **Column types/defaults**: the audit compares only by name, not by SQL
+  type — a type divergence (e.g. `TEXT` vs `VARCHAR`) would not be
+  detected. Full verification requires a live database:
+  `scripts/verify-migrations.sh` (compose) or the `migrations` job in CI
+  (`prisma migrate deploy` from an empty database + `migrate status`).
+- Directory order is lexicographic and matches the chronology; the baseline
+  has the earliest timestamp, so on an empty database it runs first.

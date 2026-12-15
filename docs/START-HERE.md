@@ -1,216 +1,216 @@
-# START HERE — incommon od zera
+# START HERE — incommon from scratch
 
-Instrukcja dla osoby, która nie jest administratorem. Idź po kolei.
-Każda komenda jest do skopiowania. Tam, gdzie coś może pójść źle, jest
-napisane, co sprawdzić.
+Instructions for someone who is not an administrator. Go in order.
+Every command is ready to copy. Where something can go wrong, it says
+what to check.
 
-> **Bezpieczeństwo w jednym zdaniu:** wartości z plików `.env.example`
-> są publiczne i deweloperskie — na serwerze dostępnym z internetu
-> **nigdy** ich nie zostawiaj; skrypt `env-check` odmówi deployu z nimi,
-> ale to Ty odpowiadasz za sekrety.
+> **Security in one sentence:** values from `.env.example` files
+> are public and for development — on an internet-facing server
+> **never** leave them in place; the `env-check` script will refuse to deploy with them,
+> but you are responsible for the secrets.
 
-## 0. Co to jest i z czego się składa
+## 0. What it is and what it consists of
 
-incommon to mikroblog z czatem, rozmowami i pokojami na żywo. Składa się z:
+incommon is a microblog with chat, calls and live rooms. It consists of:
 
-| Element | Do czego | Lokalnie | Produkcja |
+| Component | What for | Locally | Production |
 |---|---|---|---|
-| web | strona w przeglądarce | http://localhost:3001 | https://app.twojadomena.pl |
-| server (API) | logika, auth, czat | http://localhost:3000 | https://api.twojadomena.pl |
-| Postgres | baza danych | Docker :5432 | kontener, bez portu publicznego |
-| Redis | realtime, stan pokoi | Docker :6379 | kontener |
-| MinIO/Silo | zdjęcia i pliki (S3) | Docker :9000 | https://files.twojadomena.pl |
-| LiveKit | rozmowy grupowe, live | Docker :7880 | wss://live.twojadomena.pl |
-| coturn (TURN) | rozmowy 1:1 za NAT-em | Docker :3478 | turn.twojadomena.pl |
-| Mailpit | skrzynka testowa | tylko testy :58025 | — (prawdziwe SMTP) |
-| Caddy | HTTPS (certyfikaty) | — | porty 80/443 |
+| web | the page in the browser | http://localhost:3001 | https://app.twojadomena.pl |
+| server (API) | logic, auth, chat | http://localhost:3000 | https://api.twojadomena.pl |
+| Postgres | database | Docker :5432 | container, no public port |
+| Redis | realtime, room state | Docker :6379 | container |
+| MinIO/Silo | photos and files (S3) | Docker :9000 | https://files.twojadomena.pl |
+| LiveKit | group calls, live | Docker :7880 | wss://live.twojadomena.pl |
+| coturn (TURN) | 1:1 calls behind NAT | Docker :3478 | turn.twojadomena.pl |
+| Mailpit | test mailbox | tests only :58025 | — (real SMTP) |
+| Caddy | HTTPS (certificates) | — | ports 80/443 |
 
-Bez Redisa/MinIO/LiveKita aplikacja działa w ograniczonym zakresie
-(funkcje zgłoszą „not configured"). Bez Postgresa nie działa wcale.
+Without Redis/MinIO/LiveKit the application works in a limited scope
+(features will report "not configured"). Without Postgres it does not work at all.
 
-## 1. Lokalnie na swoim komputerze (Linux/macOS)
+## 1. Locally on your computer (Linux/macOS)
 
-Wymagania: Node 22 lub 24 LTS, pnpm 12, Docker, git.
+Requirements: Node 22 or 24 LTS, pnpm 12, Docker, git.
 
 ```bash
-git clone <adres-repo> incommon
+git clone <repo-address> incommon
 cd incommon
-corepack enable && corepack prepare pnpm@12.26.0 --activate   # jeśli brak pnpm
+corepack enable && corepack prepare pnpm@12.26.0 --activate   # if pnpm is missing
 pnpm install
-pnpm setup:local        # kontrole + utworzy .env z przykładu (nie nadpisze istniejącego)
-pnpm dev:full           # Docker infra + migracje + web i server
+pnpm setup:local        # checks + creates .env from the example (will not overwrite an existing one)
+pnpm dev:full           # Docker infra + migrations + web and server
 ```
 
-Otwórz http://localhost:3001 i zarejestruj konto.
+Open http://localhost:3001 and register an account.
 
-`pnpm dev:full` robi po kolei: `docker compose up -d` (Postgres, Redis,
-MinIO, LiveKit, coturn), czeka na bazę, generuje klienta Prismy, stosuje
-migracje (`prisma migrate deploy`) i startuje `pnpm dev`. Ctrl+C kończy
-aplikację; infra zostaje — zatrzymasz ją przez `docker compose down`
-(dane zostają w wolumenach; `down -v` kasuje dane lokalne!).
+`pnpm dev:full` does the following in order: `docker compose up -d` (Postgres, Redis,
+MinIO, LiveKit, coturn), waits for the database, generates the Prisma client, applies
+migrations (`prisma migrate deploy`) and starts `pnpm dev`. Ctrl+C ends
+the application; the infra stays — stop it with `docker compose down`
+(data stays in volumes; `down -v` deletes local data!).
 
-Bez Dockera: ustaw w `.env` `DATABASE_URL` na istniejącą bazę Postgres
-i uruchom `pnpm dev:full` — wystartuje sama aplikacja z ostrzeżeniem,
-a zdjęcia/rozmowy będą niedostępne, dopóki nie postawisz MinIO/LiveKita.
+Without Docker: set `DATABASE_URL` in `.env` to an existing Postgres database
+and run `pnpm dev:full` — the application itself will start with a warning,
+and photos/calls will be unavailable until you set up MinIO/LiveKit.
 
-### Pierwszy admin lokalnie
+### First admin locally
 
-W `.env` ustaw `ADMIN_EMAILS=twoj@email.pl`, zrestartuj serwer
-(Ctrl+C i `pnpm dev:full`), zarejestruj/zaloguj konto tym adresem.
-Rola admina przyznaje się automatycznie przy logowaniu; panel admina
-pojawi się w aplikacji.
+In `.env` set `ADMIN_EMAILS=your@email.com`, restart the server
+(Ctrl+C and `pnpm dev:full`), register/log in to an account with that address.
+The admin role is granted automatically at login; the admin panel
+will appear in the application.
 
 ## 2. Windows
 
-1. Zainstaluj: Node LTS (nodejs.org), Git for Windows, Docker Desktop
-   (z backendem WSL2). Uruchom Docker Desktop i poczekaj, aż będzie
-   „running".
-2. PowerShell w folderze repo:
+1. Install: Node LTS (nodejs.org), Git for Windows, Docker Desktop
+   (with the WSL2 backend). Start Docker Desktop and wait until it is
+   "running".
+2. PowerShell in the repo folder:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass   # tylko na tę sesję, jeśli skrypty są blokowane
+Set-ExecutionPolicy -Scope Process Bypass   # only for this session, if scripts are blocked
 corepack enable
 corepack prepare pnpm@12.26.0 --activate
 pnpm install
-.\scripts\setup.ps1        # kontrole + .env
+.\scripts\setup.ps1        # checks + .env
 pnpm dev:full
 ```
 
-Skrypty Node (`setup:local`, `dev:full`, `verify:all`, …) działają tak
-samo na Windowsie. Skrypty `.sh` (deploy/backup) są na serwer Linux —
-na Windowsie używaj ich przez WSL2 albo Git Bash, jeśli musisz.
+Node scripts (`setup:local`, `dev:full`, `verify:all`, …) work the same
+on Windows. `.sh` scripts (deploy/backup) are for a Linux server —
+on Windows use them through WSL2 or Git Bash if you must.
 
-Częste problemy na Windowsie: Docker Desktop wyłączony (komunikat
-o daemonie), port 5432 zajęty przez lokalnego Postgresa (zmień
-`POSTGRES_PORT` w `.env` i port w `DATABASE_URL`), antywirus blokujący
-node_modules (wyklucz folder repo).
+Common problems on Windows: Docker Desktop turned off (a message
+about the daemon), port 5432 taken by a local Postgres (change
+`POSTGRES_PORT` in `.env` and the port in `DATABASE_URL`), antivirus blocking
+node_modules (exclude the repo folder).
 
-## 3. Baza danych i migracje
+## 3. Database and migrations
 
-- Migracje to pliki w `packages/db/prisma/migrations/` — **nie edytuj**
-  zastosowanych migracji.
-- Zastosowanie na działającej bazie: `pnpm dev:full` robi to samo;
-  ręcznie:
+- Migrations are files in `packages/db/prisma/migrations/` — **do not edit**
+  applied migrations.
+- Applying them on a running database: `pnpm dev:full` does the same;
+  manually:
 
 ```bash
-pnpm db:generate                                   # klient Prismy (pobiera silnik z sieci)
+pnpm db:generate                                   # Prisma client (downloads the engine from the network)
 pnpm --filter @blabber/db exec prisma migrate deploy
 pnpm --filter @blabber/db exec prisma migrate status
 ```
 
-- `pnpm db:push` tylko do eksperymentów lokalnych — omija migracje,
-  nie używaj na bazie, na której Ci zależy.
-- Podgląd danych: `pnpm db:studio`.
-- Weryfikacja migracji od pustej bazy (wymaga Dockera):
-  `pnpm verify:all` (środowisko testowe) albo `./scripts/verify-migrations.sh`.
+- `pnpm db:push` only for local experiments — it bypasses migrations,
+  do not use it on a database you care about.
+- Viewing data: `pnpm db:studio`.
+- Verifying migrations from an empty database (requires Docker):
+  `pnpm verify:all` (test environment) or `./scripts/verify-migrations.sh`.
 
-## 4. Poczta: Mailpit lokalnie, SMTP na produkcji
+## 4. Mail: Mailpit locally, SMTP in production
 
-Bez poczty aplikacja działa, ale maile weryfikacji/resetu hasła
-i zaproszeń bety **nie wychodzą** (linki lądują w logach serwera/panelu).
+Without mail the application works, but verification/password reset
+and beta invitation emails **do not go out** (links end up in the server logs/panel).
 
-Lokalnie/testowo Mailpit zbiera maile w przeglądarce:
+Locally/in tests Mailpit collects emails in the browser:
 
 ```bash
 docker compose -f docker-compose.test.yml up -d mailpit
-# UI: http://localhost:58025   SMTP z hosta: localhost:51025
+# UI: http://localhost:58025   SMTP from the host: localhost:51025
 ```
 
-W `.env` ustaw `SMTP_HOST=localhost`, `SMTP_PORT=51025`,
-`SMTP_FROM=incommon <no-reply@localhost>`, zrestartuj serwer
-i wyślij np. reset hasła — mail pojawi się w Mailpit.
+In `.env` set `SMTP_HOST=localhost`, `SMTP_PORT=51025`,
+`SMTP_FROM=incommon <no-reply@localhost>`, restart the server
+and send e.g. a password reset — the email will appear in Mailpit.
 
-Na produkcji potrzebujesz prawdziwego dostawcy SMTP (np. skrzynka
-u rejestratora domeny albo usługa transakcyjna). Ustaw `SMTP_HOST`,
-`SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` z adresem
-w Twojej domenie i skonfiguruj u rejestratora rekordy SPF/DKIM/DMARC
-dla tej domeny — bez nich maile trafią do spamu. Po ustawieniu wyślij
-testowy reset hasła na własny adres i sprawdź skrzynkę (i spam).
+In production you need a real SMTP provider (e.g. a mailbox
+at your domain registrar or a transactional service). Set `SMTP_HOST`,
+`SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` with an address
+in your domain and configure SPF/DKIM/DMARC records at the registrar
+for that domain — without them emails will end up in spam. After setting it up, send
+a test password reset to your own address and check the mailbox (and spam).
 
-## 5. Zdjęcia i pliki (S3 / MinIO)
+## 5. Photos and files (S3 / MinIO)
 
-Lokalnie MinIO z compose działa od razu: bucket `assets` tworzy
-`minio-init`, konsola: http://localhost:9001 (dane z `.env`,
-`MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`). Upload zdjęcia w poście
-powinien działać bez dodatkowej konfiguracji.
+Locally MinIO from compose works right away: the `assets` bucket is created by
+`minio-init`, console: http://localhost:9001 (credentials from `.env`,
+`MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`). Uploading a photo in a post
+should work without additional configuration.
 
-Na produkcji pliki serwuje domena `files.twojadomena.pl` przez Caddy.
-Kluczowe zmienne (`.env.production`): `S3_ENDPOINT=https://files...`,
+In production files are served by the domain `files.twojadomena.pl` through Caddy.
+Key variables (`.env.production`): `S3_ENDPOINT=https://files...`,
 `S3_PUBLIC_URL=https://files.../assets`, `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY`. Endpoint musi być publiczny, bo przeglądarka
-wysyła plik bezpośrednio do S3 podpisanym linkiem (presigned PUT) —
-wewnętrzny adres `http://minio:9000` zepsuje podpisy. Publicznie
-czytelny jest tylko prefiks `uploads/*`; reszta bucketa jest prywatna.
+`AWS_SECRET_ACCESS_KEY`. The endpoint must be public, because the browser
+sends the file directly to S3 via a signed link (presigned PUT) —
+an internal address `http://minio:9000` will break the signatures. Only the
+`uploads/*` prefix is publicly readable; the rest of the bucket is private.
 
-Możesz też użyć zewnętrznego S3 (Cloudflare R2, AWS, Supabase):
-ustaw endpoint/region/klucze dostawcy i CORS bucketa na origin
-aplikacji (`CORS_ORIGIN`, metody GET/PUT/HEAD). Szczegóły: docs/uploads.md.
+You can also use an external S3 (Cloudflare R2, AWS, Supabase):
+set the provider's endpoint/region/keys and the bucket CORS to the application
+origin (`CORS_ORIGIN`, methods GET/PUT/HEAD). Details: docs/uploads.md.
 
-## 6. Domena i HTTPS
+## 6. Domain and HTTPS
 
-Potrzebujesz domeny i serwera (VPS) z publicznym IP. U rejestratora
-dodaj rekordy A (i AAAA, jeśli masz IPv6) wskazujące na serwer:
+You need a domain and a server (VPS) with a public IP. At the registrar
+add A records (and AAAA if you have IPv6) pointing to the server:
 
 ```
-app.twojadomena.pl    -> IP serwera
-api.twojadomena.pl    -> IP serwera
-live.twojadomena.pl   -> IP serwera
-files.twojadomena.pl  -> IP serwera
-turn.twojadomena.pl   -> IP serwera
+app.twojadomena.pl    -> server IP
+api.twojadomena.pl    -> server IP
+live.twojadomena.pl   -> server IP
+files.twojadomena.pl  -> server IP
+turn.twojadomena.pl   -> server IP
 ```
 
-Certyfikaty HTTPS załatwia Caddy automatycznie (Let's Encrypt) —
-nie musisz nic kupować ani odnawiać ręcznie. Warunki: DNS już wskazuje
-na serwer i porty 80/443 są otwarte. Pierwsze pobranie certyfikatu
-trwa zwykle kilkanaście sekund po starcie.
+HTTPS certificates are handled by Caddy automatically (Let's Encrypt) —
+you do not have to buy or renew anything manually. Conditions: DNS already points
+to the server and ports 80/443 are open. The first certificate fetch
+usually takes a dozen or so seconds after startup.
 
-## 7. Wideo: LiveKit i TURN
+## 7. Video: LiveKit and TURN
 
-Rozmowy grupowe i pokoje na żywo idą przez LiveKit (SFU), rozmowy 1:1
-przez WebRTC z relayem coturn. Media **nie przechodzą** przez serwer
-aplikacji ani Caddy — przeglądarka łączy się po UDP bezpośrednio.
+Group calls and live rooms go through LiveKit (SFU), 1:1 calls
+through WebRTC with a coturn relay. Media **do not pass** through the application
+server or Caddy — the browser connects over UDP directly.
 
-Na firewallu serwera otwórz:
+On the server firewall open:
 
 ```
 80/tcp, 443/tcp+udp        Caddy (HTTPS)
 3478/udp+tcp               coturn (TURN)
-5349/tcp                   coturn TURNS (wymaga certyfikatów, opcjonalnie)
+5349/tcp                   coturn TURNS (requires certificates, optional)
 7881/tcp                   LiveKit RTC/TCP (fallback)
 50000-50100/udp            LiveKit media
 49152-49252/udp            coturn relay
 ```
 
-W `.env.production`: `LIVEKIT_URL=wss://live.twojadomena.pl`,
+In `.env.production`: `LIVEKIT_URL=wss://live.twojadomena.pl`,
 `TURN_URLS=turn:turn.twojadomena.pl:3478?transport=udp,...`,
-`TURN_REALM=turn.twojadomena.pl`, `TURN_EXTERNAL_IP=<publiczne IP>`.
-Bez poprawnego `TURN_EXTERNAL_IP` i otwartych UDP rozmowy zadziałają
-tylko w tej samej sieci — to najczęstsza przyczyna „u mnie działa,
-u testera nie". Testuj zawsze z dwóch różnych sieci (np. telefon na
-danych mobilnych + komputer).
+`TURN_REALM=turn.twojadomena.pl`, `TURN_EXTERNAL_IP=<public IP>`.
+Without a correct `TURN_EXTERNAL_IP` and open UDP, calls will work
+only on the same network — this is the most common cause of "works for me,
+not for the tester". Always test from two different networks (e.g. a phone on
+mobile data + a computer).
 
-## 8. Deploy na VPS krok po kroku
+## 8. Deploying to a VPS step by step
 
-Wymagania: VPS z Linuxem (np. Ubuntu/Debian), Docker Engine + plugin
-compose v2, Node 22/24 (do skryptów), git, domena z sekcji 6.
-Minimum na betę: 2 vCPU / 4 GB RAM / 40 GB dysku (build obrazów jest
-ciężki; przy 2 GB RAM dodaj swap).
+Requirements: a VPS with Linux (e.g. Ubuntu/Debian), Docker Engine + the
+compose v2 plugin, Node 22/24 (for scripts), git, a domain from section 6.
+Minimum for the beta: 2 vCPU / 4 GB RAM / 40 GB disk (building images is
+heavy; with 2 GB RAM add swap).
 
 ```bash
-# na serwerze
-git clone <adres-repo> incommon && cd incommon
-./scripts/setup.sh                 # utworzy .env.production i apps/*/.env
-nano .env.production               # domeny, sekrety, ADMIN_EMAILS, SMTP, TURN_EXTERNAL_IP
-./scripts/setup.sh --sync-env      # skopiuj uzupełnione env do apps/*/.env
+# on the server
+git clone <repo-address> incommon && cd incommon
+./scripts/setup.sh                 # creates .env.production and apps/*/.env
+nano .env.production               # domains, secrets, ADMIN_EMAILS, SMTP, TURN_EXTERNAL_IP
+./scripts/setup.sh --sync-env      # copy the filled-in env to apps/*/.env
 node scripts/env-check.mjs --production
-./scripts/deploy.sh                # backup, build, migracje, start, healthcheck
+./scripts/deploy.sh                # backup, build, migrations, start, healthcheck
 ```
 
-Sekrety generuj tak (każdy inny): `openssl rand -base64 32`.
-`env-check` odmówi, jeśli zostawisz placeholdery, dev hasła albo
-localhost w adresach publicznych — popraw to, co wypisze.
+Generate secrets like this (each one different): `openssl rand -base64 32`.
+`env-check` will refuse if you leave placeholders, dev passwords or
+localhost in public addresses — fix what it prints.
 
-Po deployu sprawdź:
+After deploying, check:
 
 ```bash
 ./scripts/healthcheck.sh http://127.0.0.1:3000
@@ -218,136 +218,136 @@ Po deployu sprawdź:
 docker compose -f docker-compose.production.yml --env-file .env.production ps
 ```
 
-Otwórz https://app.twojadomena.pl, zarejestruj konto z adresu
-`ADMIN_EMAILS`, sprawdź panel admina. Jeśli strona nie działa:
+Open https://app.twojadomena.pl, register an account from the
+`ADMIN_EMAILS` address, check the admin panel. If the page does not work:
 `docker compose ... logs --tail=100 server web caddy`.
 
-## 9. Aktualizacje
+## 9. Updates
 
 ```bash
 cd incommon
 git pull
-./scripts/deploy.sh        # backup przed migracjami robi sam
+./scripts/deploy.sh        # it makes a backup before migrations itself
 ```
 
-Deploy buduje nowe obrazy, stosuje migracje i restartuje usługi.
-Krótka przerwa w działaniu jest normalna. Jeśli coś padnie, deploy
-wypisze logi i podpowiedź rollbacku:
+Deploy builds new images, applies migrations and restarts services.
+A short downtime is normal. If something breaks, deploy
+will print logs and a rollback hint:
 
 ```bash
-./scripts/rollback.sh <poprzedni-commit-lub-tag>
+./scripts/rollback.sh <previous-commit-or-tag>
 ```
 
-Rollback cofa kod; baza zostaje (migracje są addytywne). Restore bazy
-z backupu to ostateczność: `./scripts/rollback.sh <ref> --db-dump=backups/...`
-— tracisz dane zapisane po backupie.
+Rollback reverts the code; the database stays (migrations are additive). Restoring the database
+from a backup is a last resort: `./scripts/rollback.sh <ref> --db-dump=backups/...`
+— you lose data saved after the backup.
 
-## 10. Backup i restore
+## 10. Backup and restore
 
-Backup bazy (produkcja, baza bez portu na hoście — tryb docker):
+Database backup (production, database without a host port — docker mode):
 
 ```bash
 BACKUP_MODE=docker ENV_FILE=.env.production ./scripts/backup.sh
-# -> backups/incommon-<data>.dump + .sha256, retencja 14 dni
+# -> backups/incommon-<date>.dump + .sha256, 14-day retention
 ```
 
-Codziennie o 03:17 (cron: `crontab -e`):
+Daily at 03:17 (cron: `crontab -e`):
 
 ```cron
 17 3 * * * cd /srv/incommon && BACKUP_MODE=docker ENV_FILE=.env.production ./scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
-Zasady: kopie trzymaj **poza serwerem** (inny host/chmura), szyfrowane —
-dump zawiera wszystkie dane użytkowników. Pliki ze zdjęciami (MinIO)
-backupuj osobno (np. `mcli mirror`), bo dump bazy ma tylko ich adresy.
+Rules: keep copies **off the server** (another host/cloud), encrypted —
+the dump contains all user data. Back up photo files (MinIO)
+separately (e.g. `mcli mirror`), because the database dump only has their addresses.
 
-Test restore (rób co miesiąc, na bazie testowej — nigdy od razu na produkcji):
+Restore test (do it monthly, on a test database — never straight on production):
 
 ```bash
 docker compose -f docker-compose.test.yml up -d postgres
 DATABASE_URL=postgresql://blabber_test:blabber-test-password@localhost:55432/blabber_test \
-  ./scripts/restore.sh backups/incommon-<data>.dump
+  ./scripts/restore.sh backups/incommon-<date>.dump
 ```
 
-Restore produkcyjny: zatrzymaj aplikację, przywróć, zastosuj migracje,
-uruchom, sprawdź `/health`. Skrypt pyta o wpisanie `RESTORE` —
-to celowe, bo nadpisuje dane.
+Production restore: stop the application, restore, apply migrations,
+start, check `/health`. The script asks you to type `RESTORE` —
+that is intentional, because it overwrites data.
 
-## 11. Zapraszanie testerów (zamknięta beta)
+## 11. Inviting testers (closed beta)
 
-1. W `.env.production` ustaw `BETA_INVITE_ONLY=true` i zrób deploy
-   (migracja `beta_launch` musi być zastosowana — deploy robi to sam).
-2. Panel admina → Beta: twórz kody zaproszeń (limit użyć, ważność)
-   albo zapraszaj z listy oczekujących. Link: `/register?invite=BETA-XXXXX-XXXXX`.
-3. Bez SMTP kod przekazujesz ręcznie; z SMTP zaproszenie z listy
-   oczekujących wychodzi mailem.
-4. Feedback testerów ląduje w panelu admina → Beta. Ustal, kto i jak
-   często go przegląda.
-5. Przed zaproszeniami spoza znajomych: opublikuj politykę prywatności
-   i regulamin oraz powiedz testerom wprost, że DM **nie mają jeszcze
-   E2EE** (serwer widzi treść wiadomości).
-6. Kryteria gotowości: `pnpm beta:check` + docs/beta-readiness.md.
+1. In `.env.production` set `BETA_INVITE_ONLY=true` and deploy
+   (the `beta_launch` migration must be applied — deploy does it itself).
+2. Admin panel → Beta: create invitation codes (usage limit, validity)
+   or invite from the waitlist. Link: `/register?invite=BETA-XXXXX-XXXXX`.
+3. Without SMTP you pass the code manually; with SMTP an invitation from the
+   waitlist goes out by email.
+4. Tester feedback ends up in the admin panel → Beta. Decide who reviews it and how
+   often.
+5. Before invitations beyond friends: publish a privacy policy
+   and terms, and tell testers plainly that DMs **do not have E2EE yet**
+   (the server sees message content).
+6. Readiness criteria: `pnpm beta:check` + docs/beta-readiness.md.
 
-Demo/dane przykładowe (tylko lokalnie/testowo, nigdy na produkcji
-z prawdziwymi użytkownikami): `pnpm seed:demo`.
+Demo/sample data (locally/in tests only, never in production
+with real users): `pnpm seed:demo`.
 
-## 12. Weryfikacja i testy
+## 12. Verification and tests
 
 ```bash
-pnpm verify:all           # i18n, migracje, typecheck, unit, build; z Dockerem też integracja+e2e
-pnpm test:integration     # żywe usługi (testowe albo dev); bez usług: SKIP z instrukcją
-pnpm test:e2e             # Playwright; wymaga działającego web
-pnpm test:accessibility   # kontrole statyczne + Playwright/axe, jeśli dostępne
-pnpm test:load            # lekki load test /health (tylko localhost bez --allow-remote)
-pnpm beta:check           # checklista kryteriów bety PASS/FAIL/SKIP
-pnpm doctor               # diagnostyka narzędzi/env/usług (bez sekretów)
+pnpm verify:all           # i18n, migrations, typecheck, unit, build; with Docker also integration+e2e
+pnpm test:integration     # live services (test or dev); without services: SKIP with instructions
+pnpm test:e2e             # Playwright; requires a running web
+pnpm test:accessibility   # static checks + Playwright/axe, if available
+pnpm test:load            # light load test of /health (localhost only without --allow-remote)
+pnpm beta:check           # beta criteria checklist PASS/FAIL/SKIP
+pnpm doctor               # diagnostics of tools/env/services (without secrets)
 ```
 
-**SKIP znaczy „nie wykonano"**, nie „zaliczone". Czytaj podsumowanie,
-nie sam kod wyjścia. Środowisko testowe od zera:
+**SKIP means "not done"**, not "passed". Read the summary,
+not just the exit code. Test environment from scratch:
 
 ```bash
 docker compose -f docker-compose.test.yml --profile app up -d --build
 E2E_BASE_URL=http://localhost:3301 pnpm test:e2e
-docker compose -f docker-compose.test.yml down -v   # sprzątanie z danymi testowymi
+docker compose -f docker-compose.test.yml down -v   # cleanup with test data
 ```
 
-## 13. Problemy — szybka diagnostyka
+## 13. Problems — quick diagnostics
 
-Zacznij od `pnpm doctor` (lokalnie) albo `./scripts/doctor.sh --production`
-(serwer) i logów: `docker compose logs --tail=100 <usługa>`.
+Start with `pnpm doctor` (locally) or `./scripts/doctor.sh --production`
+(server) and the logs: `docker compose logs --tail=100 <service>`.
 
-| Objaw | Prawdopodobna przyczyna | Co zrobić |
+| Symptom | Likely cause | What to do |
 |---|---|---|
-| `dev:full`: Docker niedostępny | Docker Desktop/usługa wyłączona | Uruchom Dockera; `docker info` ma odpowiadać |
-| Port zajęty (5432/3000/3001) | Inna usługa na porcie | Zmień port w `.env` (i w `DATABASE_URL`) albo zatrzymaj tamtą usługę |
-| Migracje padają | Zły `DATABASE_URL`, baza nie wstała | `docker compose ps`, logi postgres; sprawdź hasło/port |
-| `db:generate` pada | Brak sieci do pobrania silnika Prismy | Ponów z siecią; typecheck bez klienta Prismy jest SKIP, nie PASS |
-| Strona działa, logowanie nie | `BETTER_AUTH_URL`/`CORS_ORIGIN` nie zgadzają się z adresami | Muszą być dokładnie publicznymi originami https; po zmianie restart/deploy |
-| Zdjęcia się nie wysyłają | S3 endpoint wewnętrzny, CORS, klucze | `S3_ENDPOINT` publiczny (files.*); sprawdź logi minio i konsolę przeglądarki |
-| Maile nie dochodzą | Brak SMTP albo spam (SPF/DKIM) | Lokalnie Mailpit; produkcja: SMTP + rekordy DNS, sprawdź spam |
-| Rozmowy działają tylko w LAN | UDP zamknięte, brak `TURN_EXTERNAL_IP` | Otwórz zakresy UDP, ustaw publiczne IP, test z innej sieci |
-| Caddy nie ma certyfikatu | DNS nie wskazuje na serwer, port 80 zamknięty | Sprawdź rekordy A i firewall; logi caddy |
-| `/health` degraded | Któraś usługa `error` | JSON pokazuje którą; logi tej usługi |
-| `SCHEMA_MISMATCH` / brak tabel twoFactor, passkey | Migracje niezastosowane albo `auth:generate` nadpisał schemat | `git checkout -- packages/db/prisma/schema/auth.prisma`, potem `pnpm db:generate` i `pnpm --filter @blabber/db exec prisma migrate deploy`. NIE kopiuj wygenerowanego schematu auth na `auth.prisma` |
-| Beta: rejestracja odrzucona | `BETA_INVITE_ONLY=true` bez kodu | To zamierzone — wygeneruj kod w panelu Beta |
+| `dev:full`: Docker unavailable | Docker Desktop/service turned off | Start Docker; `docker info` must respond |
+| Port taken (5432/3000/3001) | Another service on the port | Change the port in `.env` (and in `DATABASE_URL`) or stop that service |
+| Migrations fail | Wrong `DATABASE_URL`, database did not come up | `docker compose ps`, postgres logs; check password/port |
+| `db:generate` fails | No network to download the Prisma engine | Retry with network; typecheck without the Prisma client is SKIP, not PASS |
+| Page works, login does not | `BETTER_AUTH_URL`/`CORS_ORIGIN` do not match the addresses | They must be exactly the public https origins; after changing, restart/deploy |
+| Photos do not upload | Internal S3 endpoint, CORS, keys | `S3_ENDPOINT` public (files.*); check minio logs and the browser console |
+| Emails do not arrive | No SMTP or spam (SPF/DKIM) | Locally Mailpit; production: SMTP + DNS records, check spam |
+| Calls work only on LAN | UDP closed, no `TURN_EXTERNAL_IP` | Open the UDP ranges, set the public IP, test from another network |
+| Caddy has no certificate | DNS does not point to the server, port 80 closed | Check A records and the firewall; caddy logs |
+| `/health` degraded | One of the services is `error` | The JSON shows which one; logs of that service |
+| `SCHEMA_MISMATCH` / missing twoFactor, passkey tables | Migrations not applied or `auth:generate` overwrote the schema | `git checkout -- packages/db/prisma/schema/auth.prisma`, then `pnpm db:generate` and `pnpm --filter @blabber/db exec prisma migrate deploy`. Do NOT copy the generated auth schema over `auth.prisma` |
+| Beta: registration rejected | `BETA_INVITE_ONLY=true` without a code | That is intended — generate a code in the Beta panel |
 
-## 14. Ostrzeżenia bezpieczeństwa (przeczytaj)
+## 14. Security warnings (read this)
 
-- **Sekrety tylko w `.env.production`** (chmod 600), poza repo,
-  z kopią w menedżerze haseł. Nigdy nie wklejaj ich na czat/issues.
-- Dev hasła z `.env.example` są publiczne. `env-check` je odrzuca,
-  ale nie zastępuje myślenia: po deployu sprawdź `pnpm beta:check`.
-- Porty Postgres/Redis/konsoli MinIO nie są wystawione publicznie
-  w compose produkcyjnym — nie dokładaj ich „na chwilę" bez firewalla.
-  Konsola MinIO: tunel SSH `ssh -L 9001:127.0.0.1:9001 serwer`.
-- Backup bez przetestowanego restore to nie backup. Testuj co miesiąc.
-- Aktualizuj system i obrazy (`*_IMAGE` w env) świadomie, po backupie;
-  nie używaj tagów `latest`.
-- DM nie mają E2EE. Nie obiecuj testerom szyfrowania, którego nie ma.
-- Konto admina chroń mocnym hasłem; `ADMIN_EMAILS` to bootstrap —
-  po utworzeniu adminów rozważ usunięcie adresów z env.
+- **Secrets only in `.env.production`** (chmod 600), outside the repo,
+  with a copy in a password manager. Never paste them into chat/issues.
+- Dev passwords from `.env.example` are public. `env-check` rejects them,
+  but it does not replace thinking: after deploying, check `pnpm beta:check`.
+- Postgres/Redis/MinIO console ports are not exposed publicly
+  in the production compose — do not add them "just for a moment" without a firewall.
+  MinIO console: SSH tunnel `ssh -L 9001:127.0.0.1:9001 server`.
+- A backup without a tested restore is not a backup. Test monthly.
+- Update the system and images (`*_IMAGE` in env) deliberately, after a backup;
+  do not use `latest` tags.
+- DMs do not have E2EE. Do not promise testers encryption that does not exist.
+- Protect the admin account with a strong password; `ADMIN_EMAILS` is a bootstrap —
+  after creating admins, consider removing the addresses from env.
 
-Więcej: docs/production.md (architektura), docs/deployment.md
-(backup/rollback), docs/beta-readiness.md (kryteria), docs/rc1-verify.md
-(co zweryfikowano w RC1, a co wymaga żywego Dockera).
+More: docs/production.md (architecture), docs/deployment.md
+(backup/rollback), docs/beta-readiness.md (criteria), docs/rc1-verify.md
+(what was verified in RC1 and what requires live Docker).

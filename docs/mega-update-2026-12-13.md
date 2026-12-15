@@ -1,109 +1,109 @@
 # Mega update — 2026-12-13
 
-Kompletny update stylistyczny (design system v2) i funkcjonalny incommon.
-Szczegóły wizualne: `docs/design-system.md`.
+A complete styling (design system v2) and functional update of incommon.
+Visual details: `docs/design-system.md`.
 
-## Co dodano
+## What was added
 
 ### Design
-- Nowa paleta: ciepły papier + atrament + głęboka zieleń `#175E4C`
-  (ciemny motyw: `#121613` + `#7FC8A9`), policzone kontrasty WCAG AA.
-- Serif display (systemowy, bez pobierania fontów) w nagłówkach, wordmarku
-  i composerze; mniejsze radiusy; płaskie powierzchnie.
-- Awatary z deterministycznym kolorem z hasha nazwy (6 tokenów).
-- Shell: nawigacja z ikonami (Home, Search, Notifications, Bookmarks, Profile),
-  badge nieprzeczytanych powiadomień (polling 60 s), prawy rail z trending
-  hashtagami i sugestiami ludzi z prawdziwego API, mobilny dolny pasek 5 pozycji.
-- Przebudowane: feed, post-card, composer, profil, search, strona posta,
-  settings, landing (sekcja „Zakładki, powiadomienia i hashtagi”),
-  auth shell na tokenach (usunięte hardcoded `#14273e` / `#91B5FF`,
-  panel używa zagnieżdżonego motywu `.dark`).
+- New palette: warm paper + ink + deep green `#175E4C`
+  (dark theme: `#121613` + `#7FC8A9`), calculated WCAG AA contrasts.
+- Serif display (system, no font downloads) in headings, the wordmark
+  and the composer; smaller radii; flat surfaces.
+- Avatars with a deterministic color from the name hash (6 tokens).
+- Shell: navigation with icons (Home, Search, Notifications, Bookmarks, Profile),
+  unread notifications badge (60 s polling), right rail with trending
+  hashtags and people suggestions from the real API, mobile bottom bar with 5 items.
+- Rebuilt: feed, post-card, composer, profile, search, post page,
+  settings, landing (the "Bookmarks, notifications, and hashtags" section),
+  auth shell on tokens (removed hardcoded `#14273e` / `#91B5FF`,
+  the panel uses the nested `.dark` theme).
 
-### Funkcje (pełny stack)
-- **Zakładki (bookmarks):** model `Bookmark`, `post.toggleBookmark`,
-  filtr `bookmarkedOnly`, trasa `/bookmarks`, zakładka na własnym profilu.
-- **Powiadomienia:** model `Notification` (LIKE / REPLY / FOLLOW / MENTION),
-  router `notification` (list z kursorem, unreadCount, markRead, markAllRead),
-  trasa `/notifications`. Tworzone przy lajku (nie przy unlike i nie do siebie),
-  odpowiedzi, follow i wzmiance `@username` (bez duplikatów; autor wątku
-  dostaje REPLY zamiast MENTION).
-- **Edycja i przypinanie postów:** `Post.editedAt`, `Post.pinnedAt`,
-  `post.update`, `post.togglePin` (jeden przypięty post na profil,
-  tylko top-level), edycja inline, znaczniki Edited / Pinned,
-  przypięty post nad zakładkami profilu.
-- **Hashtagi i wzmianki:** wspólne parsery w `packages/api/src/lib/text.ts`
-  i `apps/web/src/lib/post-text.ts` (testy jednostkowe w web),
-  `post.trendingHashtags` (ostatnie 7 dni, top 8), filtr `hashtag` w `post.list`,
-  rich text w postach i bio: URL, `#tag` → search, `@user` →
-  `/users/by-username/$username` (nowa trasa, profil po username).
-- **Feed:** sort Latest / Top, infinite scroll + przycisk Load more,
-  przycisk Refresh, filtry `likedById`, `repliesByAuthorId`, `pinnedOnly`.
-- **Profil:** zakładki Posts / Replies / Likes / Bookmarks (własny),
-  listy followers/following (`user.followers`, `user.following`,
-  paginacja offsetowa), sugestie ludzi (`user.suggestions`).
-- **Search:** parametr `?q=` (linkowalny), obsługa `#hashtag` i `@username`,
-  ostatnie wyszukiwania w `localStorage`, przycisk Follow przy ludziach,
-  trending hashtagi na pustym stanie.
-- **Composer:** autosave szkicu w `localStorage` (osobny dla posta
-  i odpowiedzi), pierścień licznika znaków, czyszczenie szkicu po publikacji.
-- **PostCard:** bookmark, kopiuj link, edycja inline, przypinanie,
-  optymistyczny like/bookmark z cofnięciem przy błędzie.
-- **Skróty klawiaturowe:** `n`, `/`, `?` (dialog pomocy), `Esc`;
-  nieaktywne podczas pisania w polach.
-- **Settings → Appearance:** gęstość feedu comfortable/compact
-  (`localStorage`, `data-density` na `<html>`).
+### Features (full stack)
+- **Bookmarks:** `Bookmark` model, `post.toggleBookmark`,
+  `bookmarkedOnly` filter, `/bookmarks` route, tab on your own profile.
+- **Notifications:** `Notification` model (LIKE / REPLY / FOLLOW / MENTION),
+  `notification` router (list with cursor, unreadCount, markRead, markAllRead),
+  `/notifications` route. Created on like (not on unlike and not to yourself),
+  reply, follow and `@username` mention (no duplicates; the thread author
+  gets REPLY instead of MENTION).
+- **Post editing and pinning:** `Post.editedAt`, `Post.pinnedAt`,
+  `post.update`, `post.togglePin` (one pinned post per profile,
+  top-level only), inline editing, Edited / Pinned markers,
+  pinned post above the profile tabs.
+- **Hashtags and mentions:** shared parsers in `packages/api/src/lib/text.ts`
+  and `apps/web/src/lib/post-text.ts` (unit tests in web),
+  `post.trendingHashtags` (last 7 days, top 8), `hashtag` filter in `post.list`,
+  rich text in posts and bio: URL, `#tag` → search, `@user` →
+  `/users/by-username/$username` (new route, profile by username).
+- **Feed:** Latest / Top sorting, infinite scroll + Load more button,
+  Refresh button, `likedById`, `repliesByAuthorId`, `pinnedOnly` filters.
+- **Profile:** Posts / Replies / Likes / Bookmarks tabs (your own),
+  followers/following lists (`user.followers`, `user.following`,
+  offset pagination), people suggestions (`user.suggestions`).
+- **Search:** `?q=` parameter (linkable), `#hashtag` and `@username` handling,
+  recent searches in `localStorage`, Follow button next to people,
+  trending hashtags on the empty state.
+- **Composer:** draft autosave in `localStorage` (separate for a post
+  and a reply), character counter ring, draft cleared after publishing.
+- **PostCard:** bookmark, copy link, inline editing, pinning,
+  optimistic like/bookmark with rollback on error.
+- **Keyboard shortcuts:** `n`, `/`, `?` (help dialog), `Esc`;
+  inactive while typing in fields.
+- **Settings → Appearance:** comfortable/compact feed density
+  (`localStorage`, `data-density` on `<html>`).
 
-## Baza danych — jak zastosować
+## Database — how to apply
 
-Zmiany schematu: `packages/db/prisma/schema/schema.prisma`
-(`Bookmark`, `Notification`, enum `NotificationType`, `Post.editedAt`,
-`Post.pinnedAt`) i relacje w `auth.prisma`.
-Ręczna migracja SQL:
+Schema changes: `packages/db/prisma/schema/schema.prisma`
+(`Bookmark`, `Notification`, `NotificationType` enum, `Post.editedAt`,
+`Post.pinnedAt`) and relations in `auth.prisma`.
+Hand-written SQL migration:
 `packages/db/prisma/migrations/20261213120000_mega_update/migration.sql`.
 
-Na środowisku z dostępem do bazy, jedno z dwojga:
+On an environment with database access, one of the two:
 
 ```bash
-pnpm run db:generate   # wygeneruj klienta Prismy po zmianie schematu
-pnpm --filter @blabber/db db:migrate:deploy   # zastosuj migrację
-# albo w dev:
+pnpm run db:generate   # generate the Prisma client after the schema change
+pnpm --filter @blabber/db db:migrate:deploy   # apply the migration
+# or in dev:
 pnpm run db:push
 ```
 
-Migracja jest addytywna (nowe tabele/kolumny, nic nie usuwa), więc stare
-dane zostają. **Decyzja Błażeja:** kiedy zastosować ją na produkcji —
-bez niej nowe endpointy (bookmarks, notifications, pin/edit) zwrócą błędy,
-a feed będzie działał tylko, jeśli kolumny `editedAt`/`pinnedAt` istnieją
-w bazie (serializacja ich używa), więc migracja jest wymagana przed deployem
-tego kodu.
+The migration is additive (new tables/columns, deletes nothing), so old
+data stays. **Błażej's decision:** when to apply it in production —
+without it the new endpoints (bookmarks, notifications, pin/edit) will return errors,
+and the feed will only work if the `editedAt`/`pinnedAt` columns exist
+in the database (serialization uses them), so the migration is required before deploying
+this code.
 
-## Decyzje produktowe podjęte samodzielnie
+## Product decisions made independently
 
-- Akcent: głęboka zieleń zamiast dotychczasowego błękitu — „wspólny grunt”,
-  odróżnia incommon od generycznych niebieskich mikroblogów.
-- Wzmianka linkuje do prawdziwego profilu po username (nowa trasa),
-  nie do wyszukiwarki.
-- Jeden przypięty post na profil; przypięcie kolejnego zdejmuje poprzedni.
-- Edycja posta nie wysyła powiadomień o nowych wzmiankach (tylko publikacja).
-- Filtr hashtagów używa `contains "#tag"` (Prisma/Postgres `ILIKE`),
-  więc `#krak` znajdzie też `#krakow`. Dokładne dopasowanie tokenu wymagałoby
-  osobnej tabeli hashtagów — odłożone świadomie.
-- Sort Top + paginacja kursorem po `id` może przy remisach lajków
-  pokazać post dwa razy albo go pominąć; przy skali MVP akceptowalne.
-- Gęstość feedu i szkice są lokalne (localStorage), nie synchronizowane
-  między urządzeniami.
+- Accent: deep green instead of the previous blue — "common ground",
+  distinguishes incommon from generic blue microblogs.
+- A mention links to the real profile by username (new route),
+  not to search.
+- One pinned post per profile; pinning another one removes the previous one.
+- Editing a post does not send notifications about new mentions (only publishing does).
+- The hashtag filter uses `contains "#tag"` (Prisma/Postgres `ILIKE`),
+  so `#new` will also find `#newyork`. Exact token matching would require
+  a separate hashtag table — deliberately postponed.
+- Top sorting + cursor pagination by `id` may, on like ties,
+  show a post twice or skip it; acceptable at MVP scale.
+- Feed density and drafts are local (localStorage), not synced
+  between devices.
 
-## Weryfikacja (środowisko lokalne, 2026-12-13)
+## Verification (local environment, 2026-12-13)
 
-- `apps/web` vitest: wszystkie testy przechodzą (liczby w raporcie końcowym),
-  w tym naprawiony baseline fail (podwójny link brandu w shellu —
-  desktopowy link ma teraz osobną etykietę aria).
-- `apps/web` vite build: OK (ostrzeżenie o dużym chunku entry, istniejące wcześniej).
+- `apps/web` vitest: all tests pass (numbers in the final report),
+  including the fixed baseline fail (double brand link in the shell —
+  the desktop link now has a separate aria label).
+- `apps/web` vite build: OK (large entry chunk warning, pre-existing).
 - Typecheck: `packages/ui` OK; `apps/web`, `packages/api`, `packages/db`
-  zatrzymują się wyłącznie na brakującym wygenerowanym kliencie Prismy
-  (`../prisma/generated/client`) — `prisma generate` w tym środowisku pada
-  na pobieraniu silnika (ECONNRESET), tak jak przy instalacji zależności.
-- NIE zweryfikowano: działania na żywej bazie Postgres (brak bazy i klienta
-  Prismy), migracji SQL na prawdziwej bazie, renderu w przeglądarce
-  (zrzuty, zoom 200%, klawiatura end-to-end). Testy jsdom pokrywają trasy
-  i komponenty, ale nie zastępują kontroli wizualnej.
+  stop only on the missing generated Prisma client
+  (`../prisma/generated/client`) — `prisma generate` in this environment fails
+  on downloading the engine (ECONNRESET), just like dependency installation.
+- NOT verified: operation on a live Postgres database (no database and no Prisma
+  client), the SQL migration on a real database, rendering in the browser
+  (screenshots, 200% zoom, keyboard end-to-end). jsdom tests cover routes
+  and components, but do not replace visual checking.

@@ -1,138 +1,138 @@
 # RC1 backend hardening (2026-12-17)
 
-Zakres: `packages/api`, `apps/server`, `packages/auth`,
-`packages/db/prisma`. Bez zmian w web UI. Nic z tego nie zostało
-zweryfikowane na żywym Postgresie/Redisie/S3/SMTP — dowody to testy
-jednostkowe na atrapach (`packages/api/src/lib/rc1.test.ts` + istniejące).
+Scope: `packages/api`, `apps/server`, `packages/auth`,
+`packages/db/prisma`. No changes to the web UI. None of this was
+verified on a live Postgres/Redis/S3/SMTP — the evidence is unit
+tests on mocks (`packages/api/src/lib/rc1.test.ts` + existing ones).
 
-## Migracja (addytywna, NIE zastosowana)
+## Migration (additive, NOT applied)
 
 `20261217010000_rc1_backend`:
 
-- `beta_invite.expiredAt` + indeks `(expiresAt, expiredAt)`,
-- tabela `beta_invite_reservation` (FK do `beta_invite`, indeksy,
-  **częściowy unikalny indeks** „jeden aktywny claim na e-mail",
-  którego Prisma nie umie wyrazić — wymagane `migrate deploy`,
-  samo `db:push` tego indeksu nie utworzy).
+- `beta_invite.expiredAt` + index `(expiresAt, expiredAt)`,
+- `beta_invite_reservation` table (FK to `beta_invite`, indexes,
+  **partial unique index** "one active claim per email",
+  which Prisma cannot express — `migrate deploy` is required,
+  `db:push` alone will not create this index).
 
-Przed włączeniem: `pnpm install`, `db:generate`, migracje (w tym
-wszystkie wcześniejsze niezastosowane). Bez migracji tryb invite-only
-**fail-closed**: claim się nie uda i rejestracja jest odrzucana
-(zamiast wpuszczać bez zaproszenia); tryb otwarty działa bez odznaki.
+Before enabling: `pnpm install`, `db:generate`, migrations (including
+all earlier unapplied ones). Without the migration, invite-only mode is
+**fail-closed**: the claim will not succeed and registration is rejected
+(instead of letting people in without an invitation); open mode works without the badge.
 
-## 1. Atomowe zużycie zaproszenia
+## 1. Atomic invitation consumption
 
-Better Auth tworzy konto we własnym flow, więc claim i utworzenie
-konta nie mogą dzielić jednej transakcji. Zamiast tego:
+Better Auth creates the account in its own flow, so the claim and account
+creation cannot share one transaction. Instead:
 
-1. `prepareBetaSignup` **atomowo claimuje** jedno użycie
-   (warunkowy `updateMany`: `usedCount < maxUses`, nie odwołane,
-   nie wygasłe) i zapisuje rezerwację (TTL 15 min) — w transakcji DB.
-2. Hook `onUserCreateBefore` wpuszcza tylko e-maile z żywą rezerwacją
-   (blokuje też pierwsze logowanie OAuth; istniejące konta bez zmian).
-3. `onUserCreated` finalizuje rezerwację w redemption (bez drugiego
-   claimu; odznaka + waitlist `joined` jak dotąd).
-4. Błąd rejestracji (HTTP ≥ 400 / wyjątek) zwalnia rezerwację od razu;
-   porzuconą wygasza scheduler (job `beta-expire`, bucket 10 min),
-   zwracając użycie. Ponowny submit tego samego formularza reużywa
-   claim. Dwa wyścigi o ostatnie miejsce: jeden wygrywa, drugi dostaje
-   `403 BETA_INVITE_REQUIRED` **przed** utworzeniem konta.
-5. `redeemInvite` (istniejące konto): claim + redemption w transakcji.
-6. Sweep wygasza też zaproszenia po `expiresAt` (`expiredAt`);
-   wpisy waitlisty zaproszone niewykorzystanym, wygasłym kodem wracają
-   do `waiting` z wyczyszczonym kodem (admin może zaprosić ponownie).
+1. `prepareBetaSignup` **atomically claims** one use
+   (conditional `updateMany`: `usedCount < maxUses`, not revoked,
+   not expired) and saves a reservation (TTL 15 min) — in a DB transaction.
+2. The `onUserCreateBefore` hook only lets in emails with a live reservation
+   (also blocks a first OAuth sign-in; existing accounts unchanged).
+3. `onUserCreated` finalizes the reservation into a redemption (without a second
+   claim; badge + waitlist `joined` as before).
+4. A registration error (HTTP ≥ 400 / exception) releases the reservation immediately;
+   an abandoned one is expired by the scheduler (job `beta-expire`, 10 min bucket),
+   returning the use. Resubmitting the same form reuses the
+   claim. Two races for the last spot: one wins, the other gets
+   `403 BETA_INVITE_REQUIRED` **before** account creation.
+5. `redeemInvite` (existing account): claim + redemption in a transaction.
+6. The sweep also expires invitations past `expiresAt` (`expiredAt`);
+   waitlist entries invited with an unused, expired code return
+   to `waiting` with the code cleared (the admin can invite again).
 
-## 2. Rate limity współdzielone (Redis)
+## 2. Shared rate limits (Redis)
 
-`lib/rate-limit.ts`: przy `REDIS_URL` limity beta (waitlist/feedback/
-client-error/invite-check) i uploadów liczone są w Redisie jedną
-atomową operacją Lua (`INCR`+`PEXPIRE`), klucze hashowane SHA-256
-(bez e-maili/kodów w keyspace). Timeout 250 ms + circuit breaker;
-awaria Redisa = fallback do okna in-memory per instancja, request
-nigdy nie pada. Bez `REDIS_URL` zachowanie jak dotąd (per instancja).
+`lib/rate-limit.ts`: with `REDIS_URL`, the beta limits (waitlist/feedback/
+client-error/invite-check) and upload limits are counted in Redis with one
+atomic Lua operation (`INCR`+`PEXPIRE`), keys hashed with SHA-256
+(no emails/codes in the keyspace). 250 ms timeout + circuit breaker;
+a Redis failure = fallback to the in-memory window per instance, the request
+never fails. Without `REDIS_URL`, behavior as before (per instance).
 
-## 3. Kolejka e-maili
+## 3. Email queue
 
-Job type `email` na istniejącej kolejce (retry: backoff 30 s→30 min,
-max 5 prób, status `failed` widoczny w doctorze). Przez kolejkę idą:
-weryfikacja/reset hasła (hook `enqueueMail` w `@blabber/auth`),
-alert nowego urządzenia, zaproszenie z waitlisty. Gdy zapis do
-kolejki się nie uda (np. brak migracji), nadawca wysyła bezpośrednio —
-mail autoryzacyjny nigdy nie ginie po cichu. Brak SMTP = terminalny
-skip z logiem linku (jak dotąd), bez retry. Payload joba (linki
-resetu!) jest **czyszczony** po dostarczeniu/wyczerpaniu prób;
-dedupe keye nie zawierają tokenów. W odpowiedzi admina `emailed`
-oznacza „wysłane albo zakolejkowane", `emailQueued` rozróżnia.
+Job type `email` on the existing queue (retry: backoff 30 s→30 min,
+max 5 attempts, `failed` status visible in the doctor). Through the queue go:
+verification/password reset (`enqueueMail` hook in `@blabber/auth`),
+new device alert, waitlist invitation. When writing to the
+queue fails (e.g. missing migration), the sender sends directly — an
+auth email never silently disappears. No SMTP = terminal
+skip with the link logged (as before), no retry. The job payload (reset
+links!) is **cleared** after delivery/exhausting attempts;
+dedupe keys do not contain tokens. In the admin response, `emailed`
+means "sent or queued", `emailQueued` distinguishes.
 
-## 4. Kontrola bucketa S3 + prywatne załączniki
+## 4. S3 bucket check + private attachments
 
-- `checkS3Health` (`lib/s3.ts`): podpisany `HeadBucket` (dowód
-  endpointu+kluczy+bucketa, nie anonimowy HEAD), test presignu
-  (lokalny, URL musi nieść podpis), opcjonalny write-probe
-  PUT/DELETE `private/healthcheck/<uuid>.txt` **tylko** przy
-  `S3_HEALTHCHECK_WRITE=true`, zawsze sprząta po sobie; przy write
-  sprawdza też anonimowy HEAD obiektu `private/` — 200 oznacza
-  `PRIVATE_PREFIX_PUBLIC_READ` (błąd konfiguracji).
-- Wynik: procedura admina `admin.doctor` (+ `/health` storage używa
-  podpisanego probe'a, cache 30 s, bez write).
-- Załączniki czatu dostają klucze `private/uploads/...` (polityka
-  bucketa ma odmawiać anonimowego odczytu dla `private/*`, media
-  postów/awatarów zostają publiczne). Odczyt tylko presigned GET 1 h;
-  `publicUrl` zwracany dla czatu nie może być zapisywany/udostępniany.
-  Stare załączniki pod `uploads/` wymagają polityki/migracji obiektów
-  po stronie operatora — kod ich nie rusza.
+- `checkS3Health` (`lib/s3.ts`): signed `HeadBucket` (proof of
+  endpoint+keys+bucket, not an anonymous HEAD), presign test
+  (local, the URL must carry a signature), optional write-probe
+  PUT/DELETE `private/healthcheck/<uuid>.txt` **only** with
+  `S3_HEALTHCHECK_WRITE=true`, always cleans up after itself; with write
+  it also checks an anonymous HEAD of a `private/` object — 200 means
+  `PRIVATE_PREFIX_PUBLIC_READ` (configuration error).
+- Result: the `admin.doctor` admin procedure (+ `/health` storage uses the
+  signed probe, 30 s cache, no write).
+- Chat attachments get `private/uploads/...` keys (the bucket policy
+  is to deny anonymous reads for `private/*`, post/avatar
+  media stay public). Reading only via presigned GET 1 h;
+  the `publicUrl` returned for chat must not be saved/shared.
+  Old attachments under `uploads/` require an operator-side policy/object
+  migration — the code does not touch them.
 
-Przykładowa polityka (dostosować do dostawcy): publiczny `GetObject`
-tylko dla `uploads/*`, brak publicznego dostępu do `private/*`.
+Example policy (adapt to the provider): public `GetObject`
+only for `uploads/*`, no public access to `private/*`.
 
-## 5. Awarie usług: timeouty + circuit breaker
+## 5. Service failures: timeouts + circuit breaker
 
 `lib/resilience.ts` (`withTimeout`, `fetchWithTimeout`,
-`CircuitBreaker`, `retryWithBackoff`; rejestr breakerów widoczny
-w `admin.doctor`). Zastosowane: Redis (rate-limit + pub/sub:
-`enableOfflineQueue:false`, timeouty 1 s), SMTP (30 s + breaker),
+`CircuitBreaker`, `retryWithBackoff`; breaker registry visible
+in `admin.doctor`). Applied: Redis (rate-limit + pub/sub:
+`enableOfflineQueue:false`, 1 s timeouts), SMTP (30 s + breaker),
 S3 (10 s + breaker: delete/list/head), LiveKit probe (timeout +
-breaker), Tenor/Giphy (5 s + breaker → puste wyniki `degraded:true`
-zamiast 502), LibreTranslate (10 s + breaker → `translated:null,
-degraded:true` zamiast 502), DNS przy weryfikacji domeny (5 s).
-Degradacja dotyczy funkcji opcjonalnej, nie całego requestu.
+breaker), Tenor/Giphy (5 s + breaker → empty results `degraded:true`
+instead of 502), LibreTranslate (10 s + breaker → `translated:null,
+degraded:true` instead of 502), DNS on domain verification (5 s).
+Degradation concerns the optional feature, not the whole request.
 
-## 6. Ponawianie powiadomień
+## 6. Notification retries
 
-Push: częściowa porażka nie ginie i nie dubluje — nieudane
-subskrypcje wracają jako nowy job `push-send` tylko do nich
-(backoff, max 5 prób; 404/410 kasują subskrypcję jak dotąd).
-E-mail: pkt 3. Powiadomienia in-app są zapisem DB (bez wysyłki).
+Push: a partial failure does not disappear and does not duplicate — failed
+subscriptions come back as a new `push-send` job only to them
+(backoff, max 5 attempts; 404/410 delete the subscription as before).
+Email: item 3. In-app notifications are a DB write (no sending).
 
-## 7. Scheduler, shutdown, utrata DB
+## 7. Scheduler, shutdown, DB loss
 
-- Claim joba: jeden warunkowy `updateMany` (pending-due albo running
-  ze starym/brakującym lease); heartbeat odnawia lease podczas
-  handlera; zapisy zakończenia/porażki są **fenced** na `lockedBy`
-  (worker, który stracił lease, nie nadpisze wyniku nowego właściciela).
-  Restart = joby `running` przejmowane po wygaśnięciu lease (5 min),
-  bez podwójnego wykonania przy dwóch instancjach.
-- Tick izoluje kroki: porażka jednego sweepa nie blokuje kolejki.
-- Graceful shutdown SIGTERM/SIGINT: stop przyjmowania
-  (`fastify.close`), zamknięcie strumieni SSE, dokończenie aktywnego
-  ticka w budżecie `SHUTDOWN_TIMEOUT_MS` (domyślnie 20 s), zamknięcie
-  Redisa (bus + rate-limit) i DB; drugi sygnał wymusza exit.
-- `/health`: DB niedostępna = `503` + `code:"DB_UNAVAILABLE"` +
-  `Retry-After: 10`; probe DB ma jeden retry na transient blip.
-  Zdegradowana usługa opcjonalna = `200`, `status:"degraded"`.
+- Job claim: one conditional `updateMany` (pending-due or running
+  with an old/missing lease); heartbeat renews the lease during the
+  handler; completion/failure writes are **fenced** on `lockedBy`
+  (a worker that lost its lease will not overwrite the new owner's result).
+  Restart = `running` jobs taken over after lease expiry (5 min),
+  without double execution with two instances.
+- The tick isolates steps: one sweep's failure does not block the queue.
+- Graceful shutdown SIGTERM/SIGINT: stop accepting
+  (`fastify.close`), close SSE streams, finish the active
+  tick within the `SHUTDOWN_TIMEOUT_MS` budget (default 20 s), close
+  Redis (bus + rate-limit) and DB; a second signal forces exit.
+- `/health`: DB unavailable = `503` + `code:"DB_UNAVAILABLE"` +
+  `Retry-After: 10`; the DB probe has one retry on a transient blip.
+  A degraded optional service = `200`, `status:"degraded"`.
 
-## Ograniczenia / do weryfikacji na żywo
+## Limitations / to verify live
 
-- Brak żywego Postgresa/Redisa/S3/SMTP/LiveKita w środowisku autora:
-  transakcje, częściowy indeks, Lua rate-limitu, HeadBucket i polityka
-  `private/*` wymagają smoke testu na prawdziwej infrastrukturze.
-- Claim zaproszenia wiąże `maxUses` z wiersza odczytanego przed
-  claimem (Prisma nie porównuje dwóch kolumn); obniżenie `maxUses`
-  w trakcie wyścigu może dopuścić jedno użycie ponad nowy limit.
-- Fallback rate-limitu przy awarii Redisa liczy per instancja i może
-  chwilowo dopuścić więcej niż limit globalny (świadoma degradacja).
-- Push retry bez dedupe: porażka zapisu retry-joba cofa do retry
-  całego joba (możliwe duplikaty, nic nie ginie).
-- Payload e-maila z linkiem resetu leży w tabeli `job` do czasu
-  dostarczenia/wyczerpania prób (potem czyszczony) — dostęp do DB =
-  dostęp do aktywnych linków; uwzględnić w polityce backupów.
+- No live Postgres/Redis/S3/SMTP/LiveKit in the author's environment:
+  transactions, the partial index, rate-limit Lua, HeadBucket and the
+  `private/*` policy require a smoke test on real infrastructure.
+- The invitation claim binds `maxUses` from the row read before the
+  claim (Prisma does not compare two columns); lowering `maxUses`
+  during a race may allow one use above the new limit.
+- The rate-limit fallback on Redis failure counts per instance and may
+  temporarily allow more than the global limit (deliberate degradation).
+- Push retry without dedupe: a failure to write the retry job falls back to retrying
+  the whole job (possible duplicates, nothing is lost).
+- The email payload with a reset link sits in the `job` table until
+  delivery/exhausting attempts (then cleared) — DB access =
+  access to active links; account for this in the backup policy.
