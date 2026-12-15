@@ -139,6 +139,7 @@ const RAW_FIELD_ALLOWLIST = new Map([
  * can produce. A new dynamic prefix must be registered here.
  */
 const DYNAMIC_KEYS = new Map([
+  ["wallpaper.", ["aurora", "lagoon", "sunset", "dusk", "strafes", "plain"]],
   ["social.visibilityBadge.", ["friends", "closeFriends", "list", "onlyMe"]],
   ["social.mode.", ["post", "thread", "article"]],
   ["social.storyElement.", ["text", "sticker", "drawing", "poll", "quiz", "question", "countdown"]],

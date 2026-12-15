@@ -1,0 +1,21 @@
+name: Close stale issues and pull requests
+on:
+  schedule:
+    - cron: "0 3 * * *"
+permissions:
+  issues: write
+  pull-requests: write
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          days-before-stale: 60
+          days-before-close: 14
+          stale-issue-message: "This issue has had no activity for 60 days and will be closed in 14 days if nothing changes. Comment to keep it open."
+          stale-pr-message: "This pull request has had no activity for 60 days and will be closed in 14 days if nothing changes. Comment to keep it open."
+          close-issue-message: "Closed automatically after inactivity. Reopen it if it is still relevant, with any new information you have."
+          close-pr-message: "Closed automatically after inactivity. Reopen it if you want to continue the work."
+          exempt-issue-labels: "priority: critical,priority: high,security"
+          exempt-pr-labels: "priority: critical,priority: high,security"

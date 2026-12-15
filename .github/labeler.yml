@@ -1,0 +1,32 @@
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/web/**
+          - packages/ui/**
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/server/**
+          - packages/api/**
+          - packages/db/**
+          - packages/auth/**
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - "**/*.md"
+i18n:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/web/src/i18n/**
+          - scripts/check-i18n.mjs
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - package.json
+          - pnpm-lock.yaml
+          - "**/package.json"

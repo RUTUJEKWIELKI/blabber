@@ -11,6 +11,7 @@ import {
   getAccent,
   getWallpaper,
   setWallpaper,
+  setWallpaperEnabled,
   getContrast,
   getFeedDensity,
   getFeedTab,
@@ -137,11 +138,41 @@ describe("preference storage and application", () => {
     expect(getSoundNotifications()).toBe(false);
   });
 
-  it("uses the default gradient for missing or invalid local wallpapers", () => {
+  it("starts with the wallpaper off and keeps a valid fallback", () => {
     expect(getWallpaper()).toBe("aurora");
     window.localStorage.setItem("incommon:wallpaper", "unknown");
     applyStoredPreferences();
+    expect(document.documentElement.dataset.wallpaper).toBe("off");
+    setWallpaperEnabled(true);
     expect(document.documentElement.dataset.wallpaper).toBe("aurora");
+  });
+
+  it("remembers a previous wallpaper while switched off across reloads", () => {
+    window.localStorage.setItem("incommon:wallpaper", "dusk");
+    applyStoredPreferences();
+    expect(document.documentElement.dataset.wallpaper).toBe("off");
+    setWallpaperEnabled(true);
+    expect(document.documentElement.dataset.wallpaper).toBe("dusk");
+    setWallpaperEnabled(false);
+    applyStoredPreferences();
+    expect(document.documentElement.dataset.wallpaper).toBe("off");
+    expect(getWallpaper()).toBe("dusk");
+  });
+
+  it("replaces the former bridge wallpaper with Strafes", () => {
+    window.localStorage.setItem("incommon:wallpaper", "bridge");
+    expect(getWallpaper()).toBe("strafes");
+  });
+
+  it("restores local images and rejects external URLs in photo slots", () => {
+    window.localStorage.setItem("incommon:wallpaper:photo1", "data:image/webp;base64,AAAA");
+    setWallpaper("photo1");
+    applyStoredPreferences();
+    expect(document.documentElement.style.getPropertyValue("--wallpaper")).toContain("data:image/webp");
+    window.localStorage.setItem("incommon:wallpaper:photo1", "https://example.org/track");
+    applyStoredPreferences();
+    expect(getWallpaper()).toBe("aurora");
+    expect(document.documentElement.style.getPropertyValue("--wallpaper")).toBe("");
   });
 
   it("applies the wallpaper immediately and restores it from local storage", () => {

@@ -1,3 +1,5 @@
+import { PHOTO_SLOTS, readPhoto, type PhotoSlot } from "./local-wallpaper";
+
 export type FeedDensity = "comfortable" | "compact";
 export type ContrastPreference = "normal" | "high";
 export type TextSizePreference = "s" | "m" | "l";
@@ -42,6 +44,7 @@ const KEYS = {
   reduceMotion: "incommon:reduce-motion",
   accent: "incommon:accent",
   wallpaper: "incommon:wallpaper",
+  wallpaperEnabled: "incommon:wallpaper-enabled",
   language: "incommon:language",
   timeFormat: "incommon:time-format",
   soundNotifications: "incommon:sound-notifications",
@@ -130,17 +133,39 @@ export function parseReadPostIds(value: string | null): string[] {
 }
 
 // Browser-only wallpaper. Never include it in account personalization.
-export const WALLPAPERS = ["aurora", "lagoon", "sunset", "dusk", "bridge", "plain"] as const;
-export type Wallpaper = (typeof WALLPAPERS)[number];
+export const WALLPAPERS = ["aurora", "lagoon", "sunset", "dusk", "strafes", "plain"] as const;
+export type Wallpaper = (typeof WALLPAPERS)[number] | PhotoSlot;
 
 export function getWallpaper(): Wallpaper {
   const saved = read(KEYS.wallpaper);
+  if (saved === "bridge") return "strafes";
+  const slot = PHOTO_SLOTS.find(id => saved === id);
+  if (slot && readPhoto(slot)) return slot;
   return WALLPAPERS.find(value => value === saved) ?? WALLPAPERS[0];
 }
 
+export function isWallpaperEnabled() {
+  return read(KEYS.wallpaperEnabled) === "true";
+}
+
+function applyWallpaper(value: Wallpaper | "off") {
+  const root = document.documentElement;
+  const slot = PHOTO_SLOTS.find(id => id === value);
+  const photo = slot && readPhoto(slot);
+  if (photo) root.style.setProperty("--wallpaper", 'url("' + photo + '")');
+  else root.style.removeProperty("--wallpaper");
+  root.dataset.wallpaper = value;
+}
+
+export function setWallpaperEnabled(enabled: boolean) {
+  applyWallpaper(enabled ? getWallpaper() : "off");
+  write(KEYS.wallpaperEnabled, String(enabled));
+}
+
 export function setWallpaper(value: Wallpaper) {
-  document.documentElement.dataset.wallpaper = value;
+  applyWallpaper(value);
   write(KEYS.wallpaper, value);
+  if (!isWallpaperEnabled()) write(KEYS.wallpaperEnabled, "true");
 }
 
 // --- Feed density (existing API, unchanged behaviour) ---
@@ -432,7 +457,7 @@ export function shouldApplyPersonalizationTheme(
 
 export function applyStoredPreferences() {
   const root = document.documentElement;
-  root.dataset.wallpaper = getWallpaper();
+  applyWallpaper(isWallpaperEnabled() ? getWallpaper() : "off");
   root.dataset.density = getFeedDensity();
   root.dataset.contrast = getContrast();
   root.dataset.textSize = getTextSize();
