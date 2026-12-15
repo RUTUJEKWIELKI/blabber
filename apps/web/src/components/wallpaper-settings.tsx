@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { useTheme } from "@/components/theme-provider";
 import { useI18n } from "@/lib/i18n";
-import { getWallpaper, setWallpaper, WALLPAPERS } from "@/lib/preferences";
+import { getWallpaper, isWallpaperEnabled, setWallpaper, setWallpaperEnabled, WALLPAPERS } from "@/lib/preferences";
 
 const modes = [
   { id: "light", label: "common.themeLight", icon: Sun },
@@ -14,16 +14,30 @@ const modes = [
 export function WallpaperSettings() {
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
+  const [enabled, setEnabled] = useState(isWallpaperEnabled);
   const [selected, select] = useState(getWallpaper);
 
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow-card) sm:p-6">
       <fieldset aria-describedby="wallpaper-local">
-        <legend className="v3-section-title">{t("wallpaper.title")}</legend>
+        <legend className="w-full">
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+            <span className="v3-section-title">{t("wallpaper.title")}</span>
+            <input type="checkbox" role="switch" className="peer sr-only" checked={enabled}
+              aria-describedby="wallpaper-local"
+              onChange={event => {
+                setWallpaperEnabled(event.target.checked);
+                setEnabled(event.target.checked);
+              }} />
+            <span aria-hidden="true" className="flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground p-1 peer-checked:justify-end peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+              <span className="size-4 rounded-full bg-white shadow-sm" />
+            </span>
+          </label>
+        </legend>
         <p id="wallpaper-local" className="mt-1 text-sm leading-5 text-muted-foreground">
           {t("wallpaper.local")}
         </p>
-        <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {enabled && <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {WALLPAPERS.map(value => (
             <label key={value} className="wallpaper-option" data-wallpaper={value}>
               <input
@@ -42,7 +56,7 @@ export function WallpaperSettings() {
               {value === WALLPAPERS[0] && <small className="text-xs font-normal text-muted-foreground">{t("wallpaper.default")}</small>}
             </label>
           ))}
-        </section>
+        </section>}
       </fieldset>
       <fieldset className="mt-5 border-t border-border pt-4">
         <legend className="float-left flex min-h-11 items-center pr-3 text-sm font-semibold">{t("wallpaper.theme")}</legend>

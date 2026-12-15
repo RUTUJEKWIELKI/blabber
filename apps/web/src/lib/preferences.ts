@@ -42,6 +42,7 @@ const KEYS = {
   reduceMotion: "incommon:reduce-motion",
   accent: "incommon:accent",
   wallpaper: "incommon:wallpaper",
+  wallpaperEnabled: "incommon:wallpaper-enabled",
   language: "incommon:language",
   timeFormat: "incommon:time-format",
   soundNotifications: "incommon:sound-notifications",
@@ -138,9 +139,19 @@ export function getWallpaper(): Wallpaper {
   return WALLPAPERS.find(value => value === saved) ?? WALLPAPERS[0];
 }
 
+export function isWallpaperEnabled() {
+  return read(KEYS.wallpaperEnabled) === "true";
+}
+
+export function setWallpaperEnabled(enabled: boolean) {
+  document.documentElement.dataset.wallpaper = enabled ? getWallpaper() : "off";
+  write(KEYS.wallpaperEnabled, String(enabled));
+}
+
 export function setWallpaper(value: Wallpaper) {
   document.documentElement.dataset.wallpaper = value;
   write(KEYS.wallpaper, value);
+  if (!isWallpaperEnabled()) write(KEYS.wallpaperEnabled, "true");
 }
 
 // --- Feed density (existing API, unchanged behaviour) ---
@@ -432,7 +443,7 @@ export function shouldApplyPersonalizationTheme(
 
 export function applyStoredPreferences() {
   const root = document.documentElement;
-  root.dataset.wallpaper = getWallpaper();
+  root.dataset.wallpaper = isWallpaperEnabled() ? getWallpaper() : "off";
   root.dataset.density = getFeedDensity();
   root.dataset.contrast = getContrast();
   root.dataset.textSize = getTextSize();

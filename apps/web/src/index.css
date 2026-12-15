@@ -377,13 +377,13 @@ html[data-reduce-motion="true"] *::after {
     }
 
     .social-shell {
-      --frame-gap: min(5dvh, 3rem);
+      --frame-gap: min(2dvh, 1.5rem);
       --frame-edge: calc(2 * var(--spacing));
       --nav-width: 4.5rem;
       --frame-height: calc(100dvh - 2 * var(--frame-gap) - 2 * var(--frame-edge));
       display: grid;
       grid-template-columns: var(--nav-width) minmax(0, 1fr);
-      width: min(95%, 85rem);
+      width: min(96%, 100rem);
       min-height: var(--frame-height);
       margin: var(--frame-gap) auto;
       padding: var(--frame-edge);
@@ -392,6 +392,20 @@ html[data-reduce-motion="true"] *::after {
       box-shadow: var(--shadow-dialog), inset 0 0 0 0.0625rem var(--border);
       background: transparent;
       position: relative;
+    }
+
+    :root[data-wallpaper="off"] .social-shell {
+      --frame-gap: 0px;
+      --frame-edge: 0px;
+      width: min(100%, 104rem);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    :root[data-wallpaper="off"] .social-shell::before { content: none; }
+    :root[data-wallpaper="off"] :is(.social-content, .social-rail) {
+      border-radius: 0;
+      box-shadow: none;
     }
 
     .social-shell::before {
@@ -449,7 +463,6 @@ html[data-reduce-motion="true"] *::after {
   @media (width >= 64rem) {
     .social-shell {
       --nav-width: clamp(12rem, 19%, 16rem);
-      width: min(91%, 85rem);
     }
 
     .social-shell:not(.social-task) {
@@ -520,7 +533,7 @@ html[data-reduce-motion="true"] *::after {
     outline-offset: 0.375rem;
   }
 
-  .social-task main:has(.settings-layout) { max-width: 64rem; }
+  .social-task main:has(.settings-layout) { max-width: 78rem; }
 
   .settings-layout {
     display: grid;
@@ -623,6 +636,14 @@ html[data-reduce-motion="true"] *::after {
       overflow: clip;
       border-radius: var(--radius-panel);
       box-shadow: var(--shadow-dialog);
+    }
+    :root[data-wallpaper="off"] .admin-console {
+      width: 100%;
+      max-width: 104rem;
+      height: 100dvh;
+      margin-block: 0;
+      border-radius: 0;
+      box-shadow: none;
     }
     .admin-workspace {
       display: grid;
