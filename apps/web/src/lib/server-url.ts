@@ -15,6 +15,13 @@ export function getServerOrigin(): string {
   }
 
   const configured = (ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "");
+  if (
+    configured === "https://incommon.rocks" &&
+    typeof window !== "undefined" &&
+    window.location.origin === "https://www.incommon.rocks"
+  ) {
+    return window.location.origin;
+  }
   if (configured) return configured;
 
   if (typeof window !== "undefined") {

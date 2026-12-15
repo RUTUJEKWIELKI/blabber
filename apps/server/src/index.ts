@@ -14,7 +14,7 @@ import Fastify from "fastify";
 
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
-import { ENV } from "./env.server";
+import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
@@ -25,7 +25,7 @@ import { startWorker } from "./worker";
 // CORS_ORIGIN may hold several comma-separated origins. Outside
 // production, any localhost/127.0.0.1 origin is also allowed so the
 // dev web app works whatever port Vite picks (3001 by default).
-const configuredOrigins = parseOrigins(ENV.CORS_ORIGIN);
+const configuredOrigins = parseOrigins(webOrigins);
 
 function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
@@ -151,7 +151,7 @@ fastify.register(fastifyTRPCPlugin, {
 registerEmbedRoutes(fastify as never, {
   db: db as never,
   webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
-  serverOrigin: ENV.BETTER_AUTH_URL,
+  serverOrigin: authOrigin,
 });
 
 // Public platform surfaces: link preview, sitemap/robots, RSS/JSON feeds,
@@ -159,7 +159,7 @@ registerEmbedRoutes(fastify as never, {
 registerPlatformRoutes(fastify as never, {
   db: db as never,
   webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
-  serverOrigin: ENV.BETTER_AUTH_URL,
+  serverOrigin: authOrigin,
 });
 
 // Chat realtime stream (SSE, session-cookie auth).
