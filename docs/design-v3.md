@@ -1,128 +1,128 @@
-# Design v3 (Etap 7)
+# Design v3 (Stage 7)
 
-Status: wdrożone w kodzie, **nie commitowane** w ramach tego etapu.
-Tożsamość v2 zachowana: ciepły papier, atrament, głęboka zieleń, serif
-display, zero gradientów i dekoracyjnych efektów. Personalizacja
-(akcent green/clay/ink, gęstość, kontrast, quiet, rozmiar tekstu,
-redukcja animacji) działa jak wcześniej — v3 jej nie nadpisuje.
+Status: implemented in code, **not committed** as part of this stage.
+The v2 identity is preserved: warm paper, ink, deep green, serif display,
+zero gradients and decorative effects. Personalization (green/clay/ink
+accent, density, contrast, quiet, text size, animation reduction) works as
+before — v3 does not override it.
 
-## Tokeny i typografia
+## Tokens and typography
 
-`apps/web/src/index.css` dodaje tokeny `--v3-*` (rozmiar tytułu strony
-`clamp()`, rytm sekcji, miara tekstu, minimalny cel dotykowy 44px,
-grubość/offset focus ringa, czasy i easing mikrointerakcji) oraz klasy
-`.v3-title`, `.v3-subtitle`, `.v3-section-title`, `.v3-page`,
-`.v3-enter`, `.v3-press`. Kolory nadal pochodzą wyłącznie z tokenów v2
-w `packages/ui/src/styles/globals.css`. Nagłówki głównych stron
-(home, powiadomienia, wiadomości, profil, 404/błąd, onboarding) używają
-`.v3-title`; pozostałe strony mają ten sam rozmiar/rytm z klas
-Tailwinda i mogą migrować stopniowo.
+`apps/web/src/index.css` adds `--v3-*` tokens (page title size via
+`clamp()`, section rhythm, text measure, minimum touch target 44px,
+focus-ring thickness/offset, microinteraction durations and easing) and the
+classes `.v3-title`, `.v3-subtitle`, `.v3-section-title`, `.v3-page`,
+`.v3-enter`, `.v3-press`. Colors still come exclusively from the v2 tokens
+in `packages/ui/src/styles/globals.css`. Headings of the main pages
+(home, notifications, messages, profile, 404/error, onboarding) use
+`.v3-title`; the remaining pages have the same size/rhythm from Tailwind
+classes and can migrate gradually.
 
-Mikrointerakcje animują tylko `transform`/`opacity`, 140–200 ms.
-`prefers-reduced-motion` oraz preferencja aplikacji
-(`data-reduce-motion`) wyłączają animacje v3 (globalne reguły w
-globals.css dodatkowo skracają wszystkie przejścia).
+Microinteractions animate only `transform`/`opacity`, 140–200 ms.
+`prefers-reduced-motion` and the app preference (`data-reduce-motion`)
+disable v3 animations (global rules in globals.css additionally shorten all
+transitions).
 
-## Dostępność — status 🟠 (bez deklaracji pełnego AA)
+## Accessibility — status 🟠 (without declaring full AA)
 
-Zrobione w kodzie:
+Done in code:
 
-- skip link istnieje w shellu i prowadzi do `#main-content`
-  (`tabIndex={-1}`, bez pierścienia po skoku);
-- globalny fallback `:focus-visible` — 2px ring w kolorze `--ring`
-  z offsetem 2px dla elementów bez własnego outline; tryb
-  `forced-colors` używa `Highlight`;
-- cele dotykowe nawigacji, palety, onboardingu i akcji powiadomień
-  mają min. 44px (`min-h-11`);
-- paleta komend: combobox/listbox/option, `aria-activedescendant`,
-  strzałki/Enter/Esc; onboarding: `progressbar`, `aria-pressed` na
-  chipach, `aria-live` kroku; skeletony: jeden `role="status"` z
-  zlokalizowaną etykietą; ilustracje empty state są dekoracyjne
+- a skip link exists in the shell and leads to `#main-content`
+  (`tabIndex={-1}`, no ring after the jump);
+- a global `:focus-visible` fallback — a 2px ring in the `--ring` color
+  with a 2px offset for elements without their own outline; `forced-colors`
+  mode uses `Highlight`;
+- touch targets for navigation, the palette, onboarding, and notification
+  actions are at least 44px (`min-h-11`);
+- command palette: combobox/listbox/option, `aria-activedescendant`,
+  arrows/Enter/Esc; onboarding: `progressbar`, `aria-pressed` on chips,
+  `aria-live` for the step; skeletons: a single `role="status"` with a
+  localized label; empty-state illustrations are decorative
   (`aria-hidden`);
-- kontrast par tekst/tło v2 jest pokryty testami
-  `design-system.test.ts` (≥4.5:1 dla głównych par w light/dark).
+- contrast of v2 text/background pairs is covered by the
+  `design-system.test.ts` tests (≥4.5:1 for the main pairs in light/dark).
 
-Nie zweryfikowano na żywo: pełny audyt WCAG 2.2 AA (czytnik ekranu,
-zoom 200/400%, kolejność fokusa w każdej trasie, kontrast wszystkich
-stanów hover/disabled, cele dotykowe poza shelliem). Dlatego status
-to 🟠, a nie „AA zaliczone”.
+Not verified live: a full WCAG 2.2 AA audit (screen reader, 200/400% zoom,
+focus order in every route, contrast of all hover/disabled states, touch
+targets outside the shell). That is why the status is 🟠, not "AA passed".
 
 ## Onboarding `/onboarding`
 
-Cztery pomijalne kroki: zainteresowania Common Ground
-(`unique.interestCatalog2`/`myInterests2`/`setMyInterests2`), profil
-(nazwa + bio przez `user.updateProfile`), ludzie do obserwowania
-(`user.suggestions` + FollowButton), język/motyw/akcent (stosowane od
-razu, zapisywane jak w ustawieniach). Postęp zapisuje się w
-localStorage (`incommon:onboarding`: status + krok).
+Four skippable steps: Common Ground interests
+(`unique.interestCatalog2`/`myInterests2`/`setMyInterests2`), profile
+(name + bio via `user.updateProfile`), people to follow
+(`user.suggestions` + FollowButton), language/theme/accent (applied
+immediately, saved as in settings). Progress is saved in localStorage
+(`incommon:onboarding`: status + step).
 
-Wpięcie: shell przekierowuje na `/onboarding` tylko, gdy API
-potwierdzi pustą listę zainteresowań i status jest `pending`
-(`shouldRedirectToOnboarding` w `lib/design-v3.ts`). Ukończenie albo
-„Pomiń na razie” zapisuje flagę — istniejący użytkownik widzi to co
-najwyżej raz, a błąd/nieznany stan API nigdy nie przekierowuje.
+Wiring: the shell redirects to `/onboarding` only when the API confirms an
+empty interest list and the status is `pending`
+(`shouldRedirectToOnboarding` in `lib/design-v3.ts`). Completing it or
+"Skip for now" saves the flag — an existing user sees it at most once, and
+an API error/unknown state never redirects.
 
-## Layout i nawigacja
+## Layout and navigation
 
-- Telefon (<md): dolny pasek Home, Explore, **Nowy wpis** (compose),
-  Powiadomienia, Wiadomości (badge), Profil; safe-area jak wcześniej.
-  Search/Bookmarks/Drafts są w palecie komend i railu md+.
-- Tablet (md): rail ikonowy 5rem z marką „i”, etykiety `sr-only`;
-  od lg pełne etykiety i wordmark.
-- Sekcja **Więcej** (md+, rozsuwana, `aria-expanded`): Live, Daily,
-  Projects, Friends, Settings oraz Admin tylko dla staffu
-  (`admin.me.isStaff`). Na telefonie te miejsca otwiera paleta komend
-  (przycisk lupy w nagłówku).
-- Gesty: swipe w lewo/prawo na panelu feedu przełącza zakładki
-  For you/Following (nie w trybie quiet bez rekomendacji); swipe
-  w dół/prawo na nagłówku mini-czatu zamyka go. Kierunek liczy czysta
-  funkcja `swipeDirection` (min. 56px, dominacja osi 1.6×, max 700ms),
-  przetestowana jednostkowo.
+- Phone (<md): a bottom bar with Home, Explore, **New post** (compose),
+  Notifications, Messages (badge), Profile; safe-area as before.
+  Search/Bookmarks/Drafts are in the command palette and the md+ rail.
+- Tablet (md): a 5rem icon rail with the "i" mark, `sr-only` labels;
+  from lg, full labels and the wordmark.
+- The **More** section (md+, expandable, `aria-expanded`): Live, Daily,
+  Projects, Friends, Settings, and Admin only for staff
+  (`admin.me.isStaff`). On a phone, these places are opened by the command
+  palette (the magnifier button in the header).
+- Gestures: swipe left/right on the feed panel switches the For
+  you/Following tabs (not in quiet mode without recommendations); swipe
+  down/right on the mini-chat header closes it. Direction is computed by
+  the pure `swipeDirection` function (min. 56px, axis dominance 1.6×, max
+  700ms), unit-tested.
 
-## Paleta komend (Ctrl/Cmd+K)
+## Command palette (Ctrl/Cmd+K)
 
-Strony, akcje (nowy wpis z fokusem composera, ustawienia) i ludzie z
-istniejącego `user.search` (od 2 znaków, cache 30s). Ranking:
-prefiks > początek słowa > podciąg > podsekwencja, bez rozróżniania
-wielkości liter i diakrytyków (`rankCommands`). Admin tylko dla
-staffu. Przycisk w nagłówku shella otwiera ją też dotykiem.
+Pages, actions (new post with composer focus, settings), and people from
+the existing `user.search` (from 2 characters, 30s cache). Ranking:
+prefix > word start > substring > subsequence, case- and
+diacritic-insensitive (`rankCommands`). Admin only for staff. The button in
+the shell header also opens it by touch.
 
-## Hover card, powiadomienia, skeletony, undo, empty states
+## Hover card, notifications, skeletons, undo, empty states
 
-- `ProfileHoverCard`: opóźnienie 350ms (zamykanie 180ms), dane z
-  `user.profile` w cache React Query (stale 60s), Esc/blur zamyka.
-  Wpięta w sugestie railu i nazwę autora posta.
-- Powiadomienia: przy FOLLOW/FOLLOW_ACCEPTED „Obserwuj wzajemnie”
-  (tylko gdy jeszcze nie obserwujesz — stan z `user.profile`) oraz
-  akcja wiadomości otwierająca rozmowę (`chat.createDm`) wprost z listy.
-- Skeletony: `FeedSkeleton`, `MessagesSkeleton`, `ProfileSkeleton`,
-  `PeopleSkeleton` — wpięte w feed, listę rozmów/prośby, ulubione
-  wiadomości, powiadomienia, profil użytkownika i sugestie.
-- Undo toast (`components/undo-toast.ts`, 8s): ukrywanie posta cofa
-  przez `post.unhide`, archiwum rozmowy przez
-  `chat.updateMySettings({archived:false})`. Usuwanie posta nie ma
-  endpointu restore, więc wywołanie API jest odraczane o okno undo
-  (karta znika od razu; nawigacja w trakcie okna zatwierdza usunięcie
-  zamiast po cichu zostawiać post).
-- Empty states: `EmptyState` z własnymi inline SVG w stylu v2
-  (feed/people/bell/messages/compass/leaf, bez assetów zewnętrznych),
-  ikona + tekst + akcja; wpięte w feed, powiadomienia, rozmowy,
-  ulubione i onboarding.
+- `ProfileHoverCard`: 350ms delay (closing 180ms), data from
+  `user.profile` in the React Query cache (stale 60s), Esc/blur closes it.
+  Wired into rail suggestions and the post author's name.
+- Notifications: on FOLLOW/FOLLOW_ACCEPTED, "Follow back" (only when you
+  do not follow them yet — state from `user.profile`) and a message action
+  opening the conversation (`chat.createDm`) directly from the list.
+- Skeletons: `FeedSkeleton`, `MessagesSkeleton`, `ProfileSkeleton`,
+  `PeopleSkeleton` — wired into the feed, the conversation/request list,
+  favorite messages, notifications, the user profile, and suggestions.
+- Undo toast (`components/undo-toast.ts`, 8s): hiding a post is undone via
+  `post.unhide`, archiving a conversation via
+  `chat.updateMySettings({archived:false})`. Deleting a post has no restore
+  endpoint, so the API call is deferred by the undo window (the card
+  disappears immediately; navigating during the window commits the deletion
+  instead of silently leaving the post).
+- Empty states: `EmptyState` with its own inline SVGs in the v2 style
+  (feed/people/bell/messages/compass/leaf, no external assets), icon + text
+  + action; wired into the feed, notifications, conversations, favorites,
+  and onboarding.
 
 ## i18n
 
-50 nowych kluczy `design.*`/`nav.*` × 6 języków (pl/en/de/es/fr/uk),
-dodanych skryptem Pythona. `node scripts/check-i18n.mjs` — czysty.
-Zero hardcoded tekstów UI w nowych komponentach.
+50 new `design.*`/`nav.*` keys × 6 languages (pl/en/de/es/fr/uk), added
+with a Python script. `node scripts/check-i18n.mjs` — clean. Zero
+hardcoded UI texts in the new components.
 
-## Ograniczenia
+## Limitations
 
-- Brak audytu na żywo (przeglądarka/czytnik ekranu) — patrz status 🟠.
-- Swipe działa na panelu feedu i nagłówku mini-czatu; nie ma gestów
-  na kartach postów ani w liście rozmów (ryzyko konfliktu ze scrollem).
-- Odroczone usunięcie posta: zamknięcie karty przeglądarki w oknie
-  8s przed zatwierdzeniem może zostawić post (brak soft-delete w API).
-- Hover card na urządzeniach dotykowych nie występuje — link działa
-  jak wcześniej.
-- Nagłówki tras poza głównymi listami nie zostały masowo przepisane
-  na `.v3-title` (ten sam rytm, migracja stopniowa).
+- No live audit (browser/screen reader) — see the 🟠 status.
+- Swipe works on the feed panel and the mini-chat header; there are no
+  gestures on post cards or in the conversation list (risk of conflict
+  with scrolling).
+- Deferred post deletion: closing the browser tab within the 8s window
+  before it is committed may leave the post (no soft-delete in the API).
+- The hover card does not occur on touch devices — the link works as
+  before.
+- Headings of routes outside the main lists have not been mass-rewritten
+  to `.v3-title` (the same rhythm, gradual migration).

@@ -1,105 +1,105 @@
-# Konto i bezpieczeństwo (Etap 5)
+# Account and security (Stage 5)
 
-Stan na 2026-12-15. Migracja `20261215060000_account` **nie jest zastosowana
-na żadnej żywej bazie** — przed deployem `db:generate` + `migrate deploy`
-(albo `db:push`). Do tego czasu router `account` zgłasza
-`migrationPending: true`, a włączenie 2FA kończy się błędem adaptera;
-logowanie e-mail/hasło działa jak wcześniej.
+As of 2026-12-15. Migration `20261215060000_account` **is not applied
+to any live database** — before deploy, `db:generate` + `migrate deploy`
+(or `db:push`). Until then the `account` router reports
+`migrationPending: true`, and enabling 2FA ends with an adapter error;
+email/password login works as before.
 
-## Co jest czym
+## What is what
 
-| Funkcja | Status | Uwagi |
+| Feature | Status | Notes |
 |---|---|---|
-| Weryfikacja e-mail | ✅ kod, 🔵 wysyłka bez SMTP | `sendOnSignUp`, baner + resend w ustawieniach |
-| Reset hasła | ✅ kod, 🔵 wysyłka bez SMTP | `/forgot-password`, `/reset-password?token=`, reset odwołuje inne sesje |
-| Wymagana weryfikacja przy logowaniu | świadomie wyłączona | istniejące konta nie mają zweryfikowanego e-maila; włączenie = decyzja produktowa |
-| OAuth Google/GitHub/Apple | 🔵 bez kluczy | przyciski tylko dla skonfigurowanych providerów (`account.providers`) |
-| 2FA TOTP + kody odzyskiwania | ✅ plugin better-auth | QR, kody pokazywane raz, sekret szyfrowany przez plugin, kody hashowane |
-| Passkeys | 🔵 bez HTTPS | `@better-auth/passkey` zainstalowany (Beta 1): plugin + UI ustawień + logowanie; RP z `BETTER_AUTH_URL`/`PASSKEY_RP_ID`, ceremonia wymaga HTTPS/localhost |
-| Urządzenia/sesje | ✅ | lista bez tokenów, revoke pojedynczej sesji |
-| Powiadomienia o nowych logowaniach | ✅ in-app, 🔵 e-mail bez SMTP | `LoginEvent`, wykrywanie nowego urządzenia (platforma/przeglądarka + IP), alert w ustawieniach |
-| Multi-account | ✅ | plugin `multiSession` (max 5), przełączanie bez hasła; lokalna lista kont bez haseł |
-| Dezaktywacja | ✅ | profil ukryty (profil + embedy), wylogowanie wszędzie, logowanie reaktywuje |
-| Usuwanie konta | ✅ | grace 30 dni, anulowanie, job `account-delete` + sweep workera co godzinę |
-| Centrum prywatności | ✅ | widoczność pól per pole, konto prywatne, kto może pisać/dzwonić, potwierdzenia odczytu, status aktywności |
-| Eksport danych | ✅ | JSON + `mediaManifest` (URL-e wszystkich plików: posty, wiadomości, relacje, awatar, banner) |
+| Email verification | ✅ code, 🔵 sending without SMTP | `sendOnSignUp`, banner + resend in settings |
+| Password reset | ✅ code, 🔵 sending without SMTP | `/forgot-password`, `/reset-password?token=`, reset revokes other sessions |
+| Verification required at login | deliberately disabled | existing accounts do not have verified email; enabling it = a product decision |
+| OAuth Google/GitHub/Apple | 🔵 no keys | buttons only for configured providers (`account.providers`) |
+| 2FA TOTP + recovery codes | ✅ better-auth plugin | QR, codes shown once, secret encrypted by the plugin, codes hashed |
+| Passkeys | 🔵 no HTTPS | `@better-auth/passkey` installed (Beta 1): plugin + settings UI + login; RP from `BETTER_AUTH_URL`/`PASSKEY_RP_ID`, the ceremony requires HTTPS/localhost |
+| Devices/sessions | ✅ | list without tokens, revoke of a single session |
+| New login notifications | ✅ in-app, 🔵 email without SMTP | `LoginEvent`, new device detection (platform/browser + IP), alert in settings |
+| Multi-account | ✅ | `multiSession` plugin (max 5), switching without a password; local account list without passwords |
+| Deactivation | ✅ | profile hidden (profile + embeds), sign-out everywhere, login reactivates |
+| Account deletion | ✅ | 30-day grace, cancellation, `account-delete` job + hourly worker sweep |
+| Privacy center | ✅ | per-field field visibility, private account, who can message/call, read receipts, activity status |
+| Data export | ✅ | JSON + `mediaManifest` (URLs of all files: posts, messages, stories, avatar, banner) |
 
-## better-auth 1.7.30 — co faktycznie jest w paczce
+## better-auth 1.7.30 — what is actually in the package
 
-Sprawdzone w `node_modules`: pluginy `two-factor` i `multi-session` są w
-core (`better-auth/plugins`), social providery (google/github/apple) są w
-core, weryfikacja e-mail i reset hasła to opcje core. **Passkey nie ma w
-core** — Beta 1 doinstalowała osobny pakiet `@better-auth/passkey@1.7.30`
-(plugin w `packages/auth`, klient w web, tabela `passkey`, UI w
-ustawieniach i przycisk na `/login`); szczegóły i konfiguracja RP:
+Checked in `node_modules`: the `two-factor` and `multi-session` plugins are in
+core (`better-auth/plugins`), the social providers (google/github/apple) are in
+core, email verification and password reset are core options. **Passkey is not in
+core** — Beta 1 additionally installed the separate `@better-auth/passkey@1.7.30` package
+(plugin in `packages/auth`, client in web, `passkey` table, UI in
+settings and a button on `/login`); details and RP configuration:
 `docs/beta1-notes.md`.
 
-Własnego TOTP nie pisałem — plugin robi to standardowo i lepiej
-(rate-limit prób, `lockedUntil`, hashowane backup codes).
+I did not write my own TOTP — the plugin does it in the standard way and better
+(attempt rate-limit, `lockedUntil`, hashed backup codes).
 
-## Konfiguracja (env)
+## Configuration (env)
 
-Wszystkie opcjonalne, czytane z `process.env` w `apps/server/src/services.ts`
-(jak S3/TURN), opisane też w `.env.example` i `apps/server/.env.schema`:
+All optional, read from `process.env` in `apps/server/src/services.ts`
+(like S3/TURN), also described in `.env.example` and `apps/server/.env.schema`:
 
 - OAuth: `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
-  `APPLE_CLIENT_ID/SECRET`. Provider włączany tylko przy obu wartościach.
+  `APPLE_CLIENT_ID/SECRET`. A provider is enabled only when both values are present.
   Callback: `<BETTER_AUTH_URL>/api/auth/callback/<provider>`.
-  Apple: `APPLE_CLIENT_SECRET` to wygenerowany JWT klienta (wymaga konta
-  Apple Developer) — sam kod tego nie wygeneruje.
-- SMTP: `SMTP_HOST`, `SMTP_PORT` (domyślnie 587), `SMTP_USER`, `SMTP_PASS`,
-  `SMTP_FROM`, `SMTP_SECURE` (`true` = implicit TLS, wymuszane na porcie
-  465; w przeciwnym razie STARTTLS, gdy serwer go ogłasza). Klient SMTP jest
-  własny i minimalny (`packages/auth/src/mailer.ts`, bez zależności):
-  AUTH LOGIN, tekst plain, dot-stuffing, timeout 15 s. Bez
-  `SMTP_HOST`+`SMTP_FROM` mail **nie jest wysyłany** — link trafia do logu
-  serwera (`[auth-mail] ...`), a UI pokazuje, że poczta nie jest
-  skonfigurowana. Nigdy nie raportujemy wysyłki, która nie nastąpiła.
-- Treść maili jest po angielsku (pakiet auth nie ma i18n) — znane
-  ograniczenie.
+  Apple: `APPLE_CLIENT_SECRET` is a generated client JWT (requires an
+  Apple Developer account) — the code itself will not generate it.
+- SMTP: `SMTP_HOST`, `SMTP_PORT` (587 by default), `SMTP_USER`, `SMTP_PASS`,
+  `SMTP_FROM`, `SMTP_SECURE` (`true` = implicit TLS, forced on port
+  465; otherwise STARTTLS when the server advertises it). The SMTP client is
+  our own and minimal (`packages/auth/src/mailer.ts`, no dependencies):
+  AUTH LOGIN, plain text, dot-stuffing, 15 s timeout. Without
+  `SMTP_HOST`+`SMTP_FROM` the mail **is not sent** — the link goes to the server
+  log (`[auth-mail] ...`), and the UI shows that mail is not
+  configured. We never report a send that did not happen.
+- Email content is in English (the auth package has no i18n) — a known
+  limitation.
 
-## Model danych
+## Data model
 
-`packages/db/prisma/schema/account.prisma` + migracja
+`packages/db/prisma/schema/account.prisma` + migration
 `20261215060000_account`:
 
-- `two_factor` + `user.twoFactorEnabled` — kształt wymagany przez plugin.
+- `two_factor` + `user.twoFactorEnabled` — the shape required by the plugin.
 - `account_state` — `deactivatedAt`, `fieldVisibility` (JSON).
-- `account_deletion` — żądanie, `deleteAfter` = +30 dni, `cancelledAt`,
+- `account_deletion` — request, `deleteAfter` = +30 days, `cancelledAt`,
   `completedAt`.
-- `login_event` — każde utworzenie sesji (hook `databaseHooks.session.create`),
+- `login_event` — every session creation (the `databaseHooks.session.create` hook),
   `isNewDevice`, `seenAt`.
 
-Tabele boczne mają plain `userId` bez FK (konwencja etapów 3/6), więc po
-twardym usunięciu użytkownika mogą zostać osierocone wiersze w tabelach
-bocznych innych etapów; główne relacje (posty, sesje, konta, wiadomości)
-kasują się kaskadowo z wierszem `user`.
+Side tables have a plain `userId` without FKs (the stage 3/6 convention), so after a
+hard deletion of a user, orphaned rows may remain in other stages' side
+tables; the main relations (posts, sessions, accounts, messages)
+cascade-delete with the `user` row.
 
-## Widoczność pól profilu
+## Profile field visibility
 
-Pola: `email`, `birthday`, `location`, `website`, `followers`; wartości
-`everyone | followers | onlyMe`. Domyślne zachowują dotychczasowe
-zachowanie (e-mail tylko dla siebie, reszta publiczna; urodziny dodatkowo
-podlegają istniejącemu opt-in `showBirthday`). Egzekwowanie:
-`user.profile` (DTO), embedy/share (traktowane jak obcy — tylko
-`everyone`). Ukryta liczba obserwujących to `null`, nigdy fałszywe 0.
+Fields: `email`, `birthday`, `location`, `website`, `followers`; values
+`everyone | followers | onlyMe`. The defaults preserve the existing
+behavior (email only for yourself, the rest public; birthday is additionally
+subject to the existing `showBirthday` opt-in). Enforcement:
+`user.profile` (DTO), embeds/share (treated as a stranger — only
+`everyone`). A hidden follower count is `null`, never a fake 0.
 
-Ograniczenia: posty dezaktywowanego konta nadal widać w feedach (ukryty
-jest profil i powierzchnie publiczne); wyszukiwarka ludzi nie filtruje
-dezaktywowanych. To świadomy zakres tego etapu, nie przeoczenie w kodzie
-profilu.
+Limitations: a deactivated account's posts are still visible in feeds (the profile
+and public surfaces are hidden); people search does not filter
+deactivated accounts. That is the deliberate scope of this stage, not an oversight in the profile
+code.
 
-## Domknięta luka widoczności postów
+## Closed post visibility gap
 
-Feedy extras (custom/discover/local przez `postPage`, boards, shared
-collections) oraz publiczne embedy/share nie filtrowały widoczności
-friends-only z Etapu 3. Teraz: `filterPostsByVisibility` w `postPage`,
-boards i shared collections (wraz z zerowaniem cytatów, których widz nie
-może zobaczyć), a embedy odrzucają posty o widoczności innej niż
-`public`/brak oraz posty dezaktywowanych autorów.
+The extras feeds (custom/discover/local via `postPage`, boards, shared
+collections) and public embeds/share did not filter the Stage 3 friends-only
+visibility. Now: `filterPostsByVisibility` in `postPage`,
+boards, and shared collections (along with zeroing out quotes the viewer cannot
+see), and embeds reject posts with visibility other than
+`public`/none and posts by deactivated authors.
 
-## Testy
+## Tests
 
-`packages/api/src/lib/account.test.ts` — providery/SMTP z env, grace
-period (30 dni, stany, due), widoczność pól (normalizacja, defaulty,
-followers, DTO), wykrywanie nowego urządzenia, manifest mediów.
+`packages/api/src/lib/account.test.ts` — providers/SMTP from env, grace
+period (30 days, states, due), field visibility (normalization, defaults,
+followers, DTO), new device detection, media manifest.

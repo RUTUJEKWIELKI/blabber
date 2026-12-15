@@ -1,252 +1,252 @@
-# RC1 visual audit — responsywność i kontrast (statyczny)
+# RC1 visual audit — responsiveness and contrast (static)
 
-Audyt statyczny kodu CSS/Tailwind w `apps/web/src/**` (bez żywego renderu),
-pod rozdzielczości 360×800, 390×844, 768×1024, 1366×768, 1920×1080,
-motyw jasny/ciemny, 6 języków (długie słowa niemieckie), rozmiar tekstu L
-(112,5%). Tylko poprawki wizualne/a11y — bez zmian logiki, bez nowych
-kluczy i18n, bez ruszania słowników, strony admina, komponentu
-admin-monitoring, `e2e/`, `scripts/`, `packages/`.
+A static audit of CSS/Tailwind code in `apps/web/src/**` (no live render),
+for resolutions 360×800, 390×844, 768×1024, 1366×768, 1920×1080,
+light/dark theme, 6 languages (long German words), text size L
+(112.5%). Visual/a11y fixes only — no logic changes, no new
+i18n keys, no touching dictionaries, the admin page, the
+admin-monitoring component, `e2e/`, `scripts/`, `packages/`.
 
-Legenda: **[statycznie]** = naprawione w kodzie, nie wymaga renderu, żeby
-stwierdzić poprawność. **[render]** = naprawione statycznie, ale efekt
-wizualny trzeba potwierdzić w przeglądarce (układ, gęstość, animacje).
+Legend: **[static]** = fixed in code, does not require a render to
+confirm correctness. **[render]** = fixed statically, but the visual
+effect needs confirming in the browser (layout, density, animations).
 
-## Kontrast — tokeny bazowe (packages/ui, tylko odczyt)
+## Contrast — base tokens (packages/ui, read-only)
 
-Tokeny bazowe przechodzą WCAG AA i **nie wymagały zmian** (identyczność
-Design v3 zachowana; `packages/` poza zakresem tego pakietu):
+The base tokens pass WCAG AA and **required no changes** (Design v3
+identity preserved; `packages/` outside this package's scope):
 
-| Para | Jasny | Ciemny |
+| Pair | Light | Dark |
 | --- | --- | --- |
-| foreground / background | 14,36:1 | 16,12:1 |
-| muted-foreground / background | 5,57:1 | 9,94:1 |
-| muted-foreground / card | 6,07:1 | 8,92:1 |
-| muted-foreground / muted | 5,10:1 | 7,91:1 |
-| primary / background | 6,92:1 | 9,34:1 |
-| primary-foreground / primary | 7,66:1 | 8,33:1 |
-| destructive / background | 5,94:1 | 7,50:1 |
-| input (obramowanie kontrolek) / background | 3,70:1 | 5,82:1 |
-| border (hairline) / background | 1,32:1 | 1,76:1 — dekoracyjny, OK |
+| foreground / background | 14.36:1 | 16.12:1 |
+| muted-foreground / background | 5.57:1 | 9.94:1 |
+| muted-foreground / card | 6.07:1 | 8.92:1 |
+| muted-foreground / muted | 5.10:1 | 7.91:1 |
+| primary / background | 6.92:1 | 9.34:1 |
+| primary-foreground / primary | 7.66:1 | 8.33:1 |
+| destructive / background | 5.94:1 | 7.50:1 |
+| input (control border) / background | 3.70:1 | 5.82:1 |
+| border (hairline) / background | 1.32:1 | 1.76:1 — decorative, OK |
 
-Słabe pary znalezione **poza** tokenami i naprawione:
+Weak pairs found **outside** the tokens and fixed:
 
-- **[statycznie]** Kolor akcentu rozmowy (`--primary` nadpisywany inline
-  ciemnym hexem w obu motywach): w ciemnym motywie własna bańka miała
-  tekst `primary-foreground` (#0E241D) na clay/ink/plum = 2,34 / 1,03 /
-  1,67:1, a nazwa nadawcy `text-primary` na karcie 1,15–2,62:1.
-  Naprawa: jasny motyw dostaje biały `--primary-foreground`, ciemny
-  jasne warianty tych samych odcieni (`index.css`,
-  `[data-conversation-color]`, wszystkie ≥ 8:1 na ciemnej karcie).
-  Ochre przyciemniony `#B07D10` → `#8A5F0B` (biały tekst 3,63 → 5,64:1),
-  także próbka w ustawieniach czatu.
-- **[statycznie]** Tło story „ochre" `#C98A1B` z białym tekstem = 2,94:1
-  → `#8A5F0B` (5,64:1).
-- **[statycznie]** Przeczytane posty: opacity 0,62 (globals) + utility
-  `opacity-70` dawały muted ≈ 3:1 na papierze, a utility w warstwie
-  utilities kasowała hover-restore z globals. Teraz 0,92 w `index.css`
-  (muted ≥ 4,5:1), hover/focus-within przywraca 1, utility usunięta.
-- Meta bańki czatu (opacity-75) sprawdzona: 4,81–7,86:1 — bez zmian.
-  Awatary (biały na tokenach): 6,78–7,66:1 — bez zmian.
+- **[static]** Conversation accent color (`--primary` overridden inline
+  with a dark hex in both themes): in the dark theme your own bubble had
+  `primary-foreground` text (#0E241D) on clay/ink/plum = 2.34 / 1.03 /
+  1.67:1, and the sender name `text-primary` on the card 1.15–2.62:1.
+  Fix: the light theme gets a white `--primary-foreground`, the dark one
+  light variants of the same hues (`index.css`,
+  `[data-conversation-color]`, all ≥ 8:1 on a dark card).
+  Ochre darkened `#B07D10` → `#8A5F0B` (white text 3.63 → 5.64:1),
+  also the swatch in chat settings.
+- **[static]** Story "ochre" background `#C98A1B` with white text = 2.94:1
+  → `#8A5F0B` (5.64:1).
+- **[static]** Read posts: opacity 0.62 (globals) + the
+  `opacity-70` utility gave muted ≈ 3:1 on paper, and the utility in the utilities
+  layer cancelled the hover-restore from globals. Now 0.92 in `index.css`
+  (muted ≥ 4.5:1), hover/focus-within restores 1, utility removed.
+- Chat bubble meta (opacity-75) checked: 4.81–7.86:1 — no changes.
+  Avatars (white on tokens): 6.78–7.66:1 — no changes.
 
-## Globalne style (`index.css`, `__root.tsx`)
+## Global styles (`index.css`, `__root.tsx`)
 
-- **[statycznie]** `body { overflow-x: clip; overflow-wrap: break-word }`
-  — koniec poziomego scrolla strony od długich złożeń niemieckich;
-  `clip` (nie `hidden`) nie tworzy scroll-containera, sticky działa.
-- **[statycznie]** `h1–h3 { hyphens: auto }` (lang ustawiony na rootach
-  shell/landing/auth); `input/select/textarea { max-width: 100% }`
-  (datetime-local ma dużą szerokość intrinsic).
-- **[render]** Toasty (sonner): `mobileOffset` nad dolną nawigacją
-  mobilną + safe-area, marginesy boczne 1rem. Sonner ma z-index
-  999999999 — toasty świadomie nad modalami (feedback akcji).
+- **[static]** `body { overflow-x: clip; overflow-wrap: break-word }`
+  — end of horizontal page scroll from long German compounds;
+  `clip` (not `hidden`) does not create a scroll container, sticky works.
+- **[static]** `h1–h3 { hyphens: auto }` (lang set on shell/landing/auth
+  roots); `input/select/textarea { max-width: 100% }`
+  (datetime-local has a large intrinsic width).
+- **[render]** Toasts (sonner): `mobileOffset` above the mobile bottom
+  navigation + safe-area, 1rem side margins. Sonner has z-index
+  999999999 — toasts deliberately above modals (action feedback).
 
-## Shell / nawigacja
+## Shell / navigation
 
-- **[render]** Lewy rail (md+): `h-dvh` + własny scroll — rozwinięte
-  „Więcej" (9 pozycji × 44px + brand) nie mieściło się w 1366×768
-  i ucinało dół wraz z przyciskiem skrótów.
-- **[render]** Prawy rail (xl): sticky kolumna wyższa niż viewport
-  768px ucinała sugestie/stopkę bez możliwości doscrollowania —
+- **[render]** Left rail (md+): `h-dvh` + its own scroll — the expanded
+  "More" (9 items × 44px + brand) did not fit in 1366×768
+  and cut off the bottom along with the shortcuts button.
+- **[render]** Right rail (xl): a sticky column taller than the 768px
+  viewport cut off suggestions/footer with no way to scroll to them —
   `max-h-[calc(100dvh-4rem)] overflow-y-auto`.
-- **[statycznie]** Dolna nawigacja mobilna: safe-area także z boków
-  (landscape/notch), ciaśniejszy padding poziomy pozycji (`px-1`,
-  `min-w-0`) — dłuższe etykiety DE/UK truncują się później;
-  aria-label i tak niesie pełną nazwę z badge'em.
-- **[statycznie]** Treść: dolny padding `calc(6rem + safe-area)` —
-  ostatni element nie chowa się pod nawigacją + home indicatorem.
-- **[statycznie]** Dialog skrótów: z-20 → z-50 (był pod mini-czatem
-  i przyciskiem feedbacku z-40), `max-h` + scroll wewnętrzny +
-  safe-area; opisy zawijają się zamiast ściskać `kbd`.
-- **[statycznie]** Trending w prawym railu: skeleton zamiast samego
-  tekstu ładowania (istniejący `PeopleSkeleton`).
+- **[static]** Mobile bottom navigation: safe-area also on the sides
+  (landscape/notch), tighter horizontal item padding (`px-1`,
+  `min-w-0`) — longer German/Ukrainian labels truncate later;
+  the aria-label carries the full name with the badge anyway.
+- **[static]** Content: bottom padding `calc(6rem + safe-area)` —
+  the last element does not hide under the navigation + home indicator.
+- **[static]** Shortcuts dialog: z-20 → z-50 (it was under the mini-chat
+  and the z-40 feedback button), `max-h` + internal scroll +
+  safe-area; descriptions wrap instead of squeezing `kbd`.
+- **[static]** Trending in the right rail: skeleton instead of just
+  loading text (existing `PeopleSkeleton`).
 
 ## Feed / post-card / composer
 
-- **[render]** Post-card: baner „ukryty" i composer cytatu były
-  dziećmi flex-row artykułu — renderowały się jako wąska kolumna
-  obok treści. Artykuł ma teraz `flex-wrap`, a oba `basis-full`.
-- **[statycznie]** Awatar autora `shrink-0`; etykieta „likers" na
-  <sm zastąpiona ikoną (aria-label bez zmian) — mniej rzędów akcji
-  na 360px.
-- **[statycznie]** Composer: `min-w-56` pola content-warning →
-  `min-w-[min(14rem,100%)]` (przy rozmiarze tekstu L 14rem = 252px
-  przelewało kolumnę); lista podpowiedzi `@/#` ma cap `40dvh` +
-  scroll + `truncate` z `title`; podgląd linku: `title` na
-  truncowanych polach; pole harmonogramu `text-base` (zoom iOS)
-  i zawijalna etykieta; siatka galerii 3 kolumny na telefonie
-  (przycisk usuwania 44px nie zasłania miniatury); tytuł artykułu
-  w podglądzie `break-words`.
-- **[render]** Home: pasek zakładek + 2 selecty + odświeżanie nie
-  mieściły się w jednym rzędzie na 360px (DE) — `flex-wrap`,
-  selecty `text-base` z `max-w-36`, odświeżanie ikoną na <sm
-  (aria-label z istniejącego klucza).
-- **[statycznie]** RichText: hashtag/mention `[overflow-wrap:anywhere]`.
+- **[render]** Post-card: the "hidden" banner and quote composer were
+  flex-row children of the article — they rendered as a narrow column
+  next to the content. The article now has `flex-wrap`, and both `basis-full`.
+- **[static]** Author avatar `shrink-0`; the "likers" label on
+  <sm replaced with an icon (aria-label unchanged) — fewer action rows
+  at 360px.
+- **[static]** Composer: content-warning field `min-w-56` →
+  `min-w-[min(14rem,100%)]` (at text size L, 14rem = 252px
+  overflowed the column); the `@/#` suggestion list has a `40dvh` cap +
+  scroll + `truncate` with `title`; link preview: `title` on
+  truncated fields; schedule field `text-base` (iOS zoom)
+  and a wrappable label; gallery grid 3 columns on the phone
+  (the 44px delete button does not cover the thumbnail); article title
+  in the preview `break-words`.
+- **[render]** Home: the tab bar + 2 selects + refresh did not
+  fit in one row at 360px (German) — `flex-wrap`,
+  selects `text-base` with `max-w-36`, refresh as an icon on <sm
+  (aria-label from an existing key).
+- **[static]** RichText: hashtag/mention `[overflow-wrap:anywhere]`.
 
 ## Messages
 
-- **[render]** Composer czatu: 7 przycisków narzędziowych 44px +
-  textarea w jednym rzędzie zostawiało textarea ≈ 0px na 360px.
-  Teraz textarea pełny rząd na telefonie, narzędzia + wyślij pod
-  spodem; od `sm` układ bez zmian. Dolny padding composera
-  uwzględnia safe-area (fullscreen/mini-chat).
-- **[render]** Nagłówek wątku: 6 przycisków ikonowych ściskało
-  nazwę rozmowy do ~30px — `flex-wrap` + `min-w-28` nazwy
-  (przyciski schodzą do drugiego rzędu zamiast ucinać nazwę),
-  `title` na nazwie.
-- **[statycznie]** Cele dotykowe 32px → 44px: chipy reakcji,
-  akcje wiadomości (reaguj/odpowiedz/komentarze/więcej), „ponów",
-  chipy członków w pickerze, usuwanie naklejki i „+" story
-  (hit-area 44px, wizualne kółko nadal 24px).
-- **[statycznie]** Akcje wiersza rozmowy (mini-chat/przypnij/
-  archiwizuj): były kolumną 3×32px widoczną tylko na hover —
-  na tabletach dotykowych niewidoczne, a wiersz wysoki na ~96px.
-  Teraz rząd 3×44px, widoczne do `lg`, hover dopiero na `lg`.
-- **[statycznie]** Wiersz próśb o wiadomość zawija się (przyciski
-  akceptuj/odrzuć DE nie ściskają tekstu); nazwa rozmowy `title`.
-- **[statycznie]** Wysokość wątku `svh` → `dvh` (klawiatura
-  ekranowa), `min-h-[28rem]` dopiero od `sm` (na małym ekranie
-  z klawiaturą wymuszał overflow pod nawigację); lista rozmów
-  w kolumnie lg ma własny scroll; fullscreen wątku `h-dvh`.
-- **[statycznie]** Ankieta w bańce: `min-w-56` → szerokość
-  ograniczona viewportem; inputy paneli (szukaj/ankieta/
-  harmonogram/edycja/kod zaproszenia) `text-base`; wyniki
-  wyszukiwania w wątku cap `40dvh`; skeleton nagłówka `max-w-full`.
-- **[statycznie]** Mini-chat: `max-h` względem `dvh`, panel
-  `70dvh`. Dialogi tworzenia/forward: `dvh` + safe-area.
+- **[render]** Chat composer: 7 toolbar buttons of 44px +
+  textarea in one row left the textarea ≈ 0px at 360px.
+  Now the textarea takes the full row on the phone, tools + send below
+  it; from `sm` the layout is unchanged. The composer's bottom padding
+  accounts for safe-area (fullscreen/mini-chat).
+- **[render]** Thread header: 6 icon buttons squeezed the
+  conversation name to ~30px — `flex-wrap` + name `min-w-28`
+  (buttons move to a second row instead of truncating the name),
+  `title` on the name.
+- **[static]** Touch targets 32px → 44px: reaction chips,
+  message actions (react/reply/comments/more), "retry",
+  member chips in the picker, sticker removal and the story "+"
+  (44px hit area, visual circle still 24px).
+- **[static]** Conversation row actions (mini-chat/pin/
+  archive): they were a 3×32px column visible only on hover —
+  invisible on touch tablets, and the row ~96px tall.
+  Now a 3×44px row, visible up to `lg`, hover only from `lg`.
+- **[static]** The message requests row wraps (German accept/reject
+  buttons do not squeeze the text); conversation name `title`.
+- **[static]** Thread height `svh` → `dvh` (on-screen
+  keyboard), `min-h-[28rem]` only from `sm` (on a small screen
+  with the keyboard it forced overflow under the navigation); the conversation list
+  in the lg column has its own scroll; thread fullscreen `h-dvh`.
+- **[static]** Poll in a bubble: `min-w-56` → width
+  limited by the viewport; panel inputs (search/poll/
+  schedule/edit/invitation code) `text-base`; search results
+  in the thread capped at `40dvh`; header skeleton `max-w-full`.
+- **[static]** Mini-chat: `max-h` relative to `dvh`, panel
+  `70dvh`. Create/forward dialogs: `dvh` + safe-area.
 
 ## Profile / settings / explore / search
 
-- **[statycznie]** Profil: akcje nagłówka `min-w-0` (było
-  `shrink-0` — przy wielu przyciskach ryzyko overflow), status/
-  muzyka/statystyki `break-words`, link strony `py-2.5` (cel
-  dotykowy ~44px przy `break-all`), linki profilu `break-all`.
-- **[statycznie]** Settings: `min-w-56/48` pól → `min(…,100%)`;
-  wiersz próśb o obserwowanie zawija długie nazwy/handle.
-- **[statycznie]** Explore: skeletony na listach discover/people/
-  top-week (istniejące komponenty) zamiast tekstu ładowania;
-  kafelki nawigacji `break-words` (DE); hashtag `title`.
-- **[statycznie]** Profile-tabs: skeleton listy osób, zakładki
-  ciaśniejsze na telefonie, przyciski list zawijają się.
-- **[statycznie]** Search: select sortowania `text-base`,
-  `max-w-40`, focus-visible jak pozostałe selecty.
+- **[static]** Profile: header actions `min-w-0` (was
+  `shrink-0` — with many buttons an overflow risk), status/
+  music/stats `break-words`, website link `py-2.5` (touch
+  target ~44px with `break-all`), profile links `break-all`.
+- **[static]** Settings: field `min-w-56/48` → `min(…,100%)`;
+  the follow requests row wraps long names/handles.
+- **[static]** Explore: skeletons on the discover/people/
+  top-week lists (existing components) instead of loading text;
+  navigation tiles `break-words` (German); hashtag `title`.
+- **[static]** Profile-tabs: people list skeleton, tabs
+  tighter on the phone, list buttons wrap.
+- **[static]** Search: sorting select `text-base`,
+  `max-w-40`, focus-visible like the other selects.
 
-## Modale / dialogi / overlaye
+## Modals / dialogs / overlays
 
-Jednolita zasada po audycie: dialogi z-50 (nad mini-czatem,
-feedbackiem i tourem z-40, nad dolną nawigacją z-10),
-`max-h` w `dvh` + scroll wewnętrzny + `overscroll-contain`,
-dolny padding z safe-area dla bottom-sheetów.
+One rule after the audit: dialogs z-50 (above the mini-chat,
+feedback and tour z-40, above the bottom navigation z-10),
+`max-h` in `dvh` + internal scroll + `overscroll-contain`,
+bottom padding with safe-area for bottom sheets.
 
-- **[statycznie]** Post-extras, story viewer, lightbox mediów:
-  z-30 → z-50 (były pod mini-czatem/feedbackiem).
-- **[statycznie]** Feedback dialog: brakowało `max-h`/scrolla —
-  z klawiaturą przycisk wysyłki wypadał poza ekran; przycisk
-  otwierający nad safe-area, `max-w` viewportu.
-- **[statycznie]** Share dialog: safe-area bottom-sheetu, `dvh`,
-  nagłówek `break-words`, `title` na URL.
-- **[statycznie]** Command palette: offset `min(10dvh,4rem)`,
-  lista `min(55dvh,32rem)` (klawiatura nie zasłania wyników).
-- **[render]** Call overlay: scrollowalny na niskich ekranach,
-  nazwa `break-words`, PiP mniejszy na telefonie.
-- **[statycznie]** PWA-update toast: był `bottom-4` — zasłaniał
-  dolną nawigację mobilną; teraz nad nią (+safe-area), cap
-  wysokości. Tour: safe-area + cap wysokości + scroll.
-- **[statycznie]** Stories/notes/foldery czatu: poziome listy
-  `overscroll-x-contain` (gest nie przeciąga strony), nazwa
-  story `title`.
+- **[static]** Post-extras, story viewer, media lightbox:
+  z-30 → z-50 (they were under the mini-chat/feedback).
+- **[static]** Feedback dialog: `max-h`/scroll was missing —
+  with the keyboard the send button fell off screen; the opening
+  button above safe-area, `max-w` of the viewport.
+- **[static]** Share dialog: bottom-sheet safe-area, `dvh`,
+  header `break-words`, `title` on the URL.
+- **[static]** Command palette: offset `min(10dvh,4rem)`,
+  list `min(55dvh,32rem)` (the keyboard does not cover results).
+- **[render]** Call overlay: scrollable on low screens,
+  name `break-words`, smaller PiP on the phone.
+- **[static]** PWA-update toast: it was `bottom-4` — it covered
+  the mobile bottom navigation; now above it (+safe-area), height
+  cap. Tour: safe-area + height cap + scroll.
+- **[static]** Stories/notes/chat folders: horizontal lists
+  `overscroll-x-contain` (the gesture does not drag the page), story
+  name `title`.
 
 ## Landing / auth
 
-- **[render]** Landing header 360px: wordmark + motyw + CTA
-  („Створити обліковий запис" / „Konto erstellen") — CTA może
-  się teraz zawinąć/ścisnąć zamiast przelewać; sticky header
-  z `padding-top: safe-area` (PWA/notch).
-- **[render]** Auth: ciemny panel na telefonie kompaktowy
-  (mniejszy tytuł/padding) — formularz osiągalny bez scrolla
-  na 360×800; `min-h-dvh` (klawiatura), safe-area na dole,
-  animacja wejścia respektuje `motion-reduce`.
+- **[render]** Landing header 360px: wordmark + theme + CTA
+  ("Створити обліковий запис" / "Konto erstellen") — the CTA can
+  now wrap/shrink instead of overflowing; sticky header
+  with `padding-top: safe-area` (PWA/notch).
+- **[render]** Auth: dark panel compact on the phone
+  (smaller title/padding) — form reachable without scrolling
+  at 360×800; `min-h-dvh` (keyboard), safe-area at the bottom,
+  entry animation respects `motion-reduce`.
 
-## Admin (tylko style ogólne, `components/admin/shared.tsx`)
+## Admin (general styles only, `components/admin/shared.tsx`)
 
-- **[statycznie]** Tabela: wrapper `max-w-full`, `overscroll-x`,
-  `tabIndex=0` (scroll klawiaturą), `min-w` w rem (skaluje się
-  z rozmiarem tekstu); komórki/nagłówki `break-words`; statystyki
-  `break-all` dla długich liczb. Strona admina i monitoring
-  nietknięte.
+- **[static]** Table: wrapper `max-w-full`, `overscroll-x`,
+  `tabIndex=0` (keyboard scrolling), `min-w` in rem (scales
+  with text size); cells/headers `break-words`; stats
+  `break-all` for long numbers. The admin page and monitoring
+  untouched.
 
-## Zweryfikowane, bez zmian
+## Verified, no changes
 
-- Cele dotykowe nawigacji/akcji: poza wymienionymi wyjątkami
-  wszędzie `min-h-11` (Button z packages/ui ma `min-h-11` bazowo,
-  warianty icon 44px). Icon-only przyciski mają aria-label
-  (przeskanowane automatycznie — brak braków).
-- Focus-visible: globalny fallback 2px w `index.css` + jawne
-  outline'y w komponentach; forced-colors obsłużone.
-- Skeletony: feed, wiadomości, powiadomienia, profil, ludzie
-  były; brakujące na głównych listach uzupełnione wyżej.
-- Tabele: jedyne `<table>` to admin (wrapper scroll) i kalendarz
-  dziennika (7 kolumn, `text-center`, mieści się na 360px).
-- `100vh/h-screen`: brak; używane `svh` zamienione na `dvh`
-  tam, gdzie klawiatura ma znaczenie (wątek, dialogi, auth,
+- Navigation/action touch targets: apart from the listed exceptions,
+  `min-h-11` everywhere (the Button from packages/ui has `min-h-11` by default,
+  icon variants 44px). Icon-only buttons have aria-labels
+  (scanned automatically — no gaps).
+- Focus-visible: global 2px fallback in `index.css` + explicit
+  outlines in components; forced-colors handled.
+- Skeletons: feed, messages, notifications, profile, people
+  existed; the missing ones on the main lists were added above.
+- Tables: the only `<table>` elements are admin (scroll wrapper) and the journal
+  calendar (7 columns, `text-center`, fits at 360px).
+- `100vh/h-screen`: none; used `svh` replaced with `dvh`
+  where the keyboard matters (thread, dialogs, auth,
   onboarding, mini-chat, command palette).
 
-## Wymaga weryfikacji w przeglądarce (żywy render)
+## Requires browser verification (live render)
 
-1. Shell 1366×768: scroll lewego raila z rozwiniętym „Więcej",
-   prawy rail xl (scroll sticky), 768×1024 rail ikonowy.
-2. Dolna nawigacja 360px w DE/UK: truncowanie etykiet, badge 99+.
-3. Post-card: baner ukrycia i composer cytatu w pełnym rzędzie;
-   gęstość rzędów akcji na 360px; przeczytany post 0,92.
-4. Composer czatu 360px: układ dwurzędowy; nagłówek wątku
-   z zawijaniem przycisków; wysokość wątku z klawiaturą
+1. Shell 1366×768: left rail scroll with "More" expanded,
+   right rail xl (sticky scroll), 768×1024 icon rail.
+2. Bottom navigation 360px in German/Ukrainian: label truncation, 99+ badge.
+3. Post-card: hide banner and quote composer in a full row;
+   action row density at 360px; read post 0.92.
+4. Chat composer 360px: two-row layout; thread header
+   with button wrapping; thread height with the keyboard
    (iOS Safari `dvh`, Android Chrome).
-5. Kolory akcentu rozmowy w ciemnym motywie (clay/ink/plum/ochre)
-   i ochre w jasnym; tło story ochre.
-6. Dialogi jako bottom-sheety na urządzeniu z home indicatorem
-   (safe-area), feedback z klawiaturą, command palette.
-7. Toasty mobilne nad nawigacją; PWA-toast i tour nad nawigacją;
-   feedback button vs otwarty mini-chat na md (oba prawy dół —
-   mini-chat zasłania przycisk feedbacku, świadomie bez zmian).
-8. Landing header 360px UK/DE; auth 360×800 (formularz bez
-   scrolla); home pasek zakładek DE.
-9. Akcje wiersza rozmowy na md (widoczne) vs lg (hover).
+5. Conversation accent colors in the dark theme (clay/ink/plum/ochre)
+   and ochre in light; ochre story background.
+6. Dialogs as bottom sheets on a device with a home indicator
+   (safe-area), feedback with the keyboard, command palette.
+7. Mobile toasts above the navigation; PWA toast and tour above the navigation;
+   feedback button vs open mini-chat on md (both bottom right —
+   the mini-chat covers the feedback button, deliberately unchanged).
+8. Landing header 360px Ukrainian/German; auth 360×800 (form without
+   scrolling); home tab bar in German.
+9. Conversation row actions on md (visible) vs lg (hover).
 
-## TODO / poza zakresem (bez nowych kluczy i18n)
+## TODO / out of scope (no new i18n keys)
 
-- Brak nowych tekstów UI — nic nie wymaga dopisania kluczy.
-- `Button` z packages/ui ma `whitespace-nowrap shrink-0` — długie
-  etykiety DE w ciasnych rzędach flex mogą przelewać; w audytowanych
-  miejscach rzędy mają `flex-wrap`, ale globalna zmiana należy do
-  pakietu `packages/` (poza zakresem).
-- Border hairline 1,32:1 jest dekoracyjny; gdyby miał nieść
-  znaczenie (np. granice kart jako jedyny separator), trzeba by
-  podnieść token w packages/ui.
+- No new UI texts — nothing requires adding keys.
+- The `Button` from packages/ui has `whitespace-nowrap shrink-0` — long
+  German labels in tight flex rows may overflow; in the audited
+  places rows have `flex-wrap`, but a global change belongs to the
+  `packages/` package (out of scope).
+- The 1.32:1 hairline border is decorative; if it were to carry
+  meaning (e.g. card borders as the only separator), the token in packages/ui
+  would need raising.
 
-## Weryfikacja
+## Verification
 
-- `apps/web`: vitest 164/164 (baseline 164; jeden przebieg w trakcie
-  równoległych edycji i18n/admina pokazał 2 faile, powtórka na
-  ustabilizowanym drzewie 164/164), `vite build` OK,
+- `apps/web`: vitest 164/164 (baseline 164; one run during
+  parallel i18n/admin edits showed 2 fails, a repeat on the
+  stabilized tree 164/164), `vite build` OK,
   `node scripts/check-i18n.mjs` clean.
-- Wygenerowany CSS zawiera nowe klasy arbitralne i reguły
-  `[data-conversation-color]` (sprawdzone w `dist/assets/*.css`).
+- The generated CSS contains the new arbitrary classes and
+  `[data-conversation-color]` rules (checked in `dist/assets/*.css`).

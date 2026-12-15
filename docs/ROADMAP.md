@@ -1,39 +1,39 @@
-# Roadmap incommon
+# incommon roadmap
 
-Stan szczegółowy: `docs/IMPLEMENTATION_STATUS.md`.
+Detailed state: `docs/IMPLEMENTATION_STATUS.md`.
 
-## Zrobione w kodzie (niezweryfikowane e2e)
-Etapy 1–7: niezawodność czatu (scheduler/jobs/Redis/QR/komentarze/GIF/
-naklejki/prywatne załączniki/push), infra compose+LiveKit, społeczność
-(przyjaciele/Stories 2.0/Profile 3.0/edytor), unikalne (Daily Question,
-Common Ground 2.0, Projects, Time Capsule, Quiet Mode, Ask Me), konto
-(e-mail/OAuth/2FA/multi-account/prywatność), panel /admin, Design v3.
+## Done in code (not verified e2e)
+Stages 1–7: chat reliability (scheduler/jobs/Redis/QR/comments/GIF/
+stickers/private attachments/push), compose+LiveKit infra, community
+(friends/Stories 2.0/Profile 3.0/editor), unique features (Daily Question,
+Common Ground 2.0, Projects, Time Capsule, Quiet Mode, Ask Me), account
+(email/OAuth/2FA/multi-account/privacy), /admin panel, Design v3.
 
-## Następne kroki (kolejność)
-1. **Weryfikacja produkcyjna (Etap 8)**: docker compose, migracje na czystej
-   bazie (`scripts/verify-migrations.sh`), E2E Playwright, WebRTC/LiveKit
-   między przeglądarkami, multi-instance z Redisem. Instrukcja:
+## Next steps (order)
+1. **Production verification (Stage 8)**: docker compose, migrations on a clean
+   database (`scripts/verify-migrations.sh`), Playwright E2E, WebRTC/LiveKit
+   between browsers, multi-instance with Redis. Instructions:
    `docs/verification.md`.
-2. Passkeys (`@better-auth/passkey`), filtrowanie ukrytych postów w feedach,
-   job otwierania kapsuł czasu, powiadomienia odliczania Stories,
-   soft-delete postów dla pełnego undo.
-3. E2EE jako osobny projekt bezpieczeństwa (`docs/e2ee-plan.md`) — bez
-   deklaracji przed wdrożeniem i audytem.
-4. Skalowanie: agregaty SQL dla admina, GC obiektów S3, przypięcie wersji
-   obrazów compose, hasło Redisa.
+2. Passkeys (`@better-auth/passkey`), filtering hidden posts in feeds,
+   a time capsule opening job, Stories countdown notifications,
+   post soft-delete for full undo.
+3. E2EE as a separate security project (`docs/e2ee-plan.md`) — no
+   declaration before deployment and audit.
+4. Scaling: SQL aggregates for admin, S3 object GC, pinning compose
+   image versions, Redis password.
 
-## Beta (2026-12-14) — zrobione w kodzie
-Zaległości (passkeys, admin-hidden wszędzie, soft-delete, scheduler kapsuł
-i odliczania, S3 GC, admin SQL, piny Docker + Redis auth, baseline migracji),
-GitHub Actions CI, audyt + wydajność (entry 1347→296 kB), Notification/
-Search/Media Center, personalizacja, Common Goals/Polls/Map/Journal/
-Challenges/Rewind, zaproszenia bety/waitlist/feedback/changelog/help/tour/
-status/backup. Statusy: docs/IMPLEMENTATION_STATUS.md.
-Następny krok: pierwszy przebieg CI na GitHubie, migracje na czystej bazie,
-E2E i Lighthouse na żywym środowisku — dopiero potem zamknięta beta.
+## Beta (2026-12-14) — done in code
+Backlog (passkeys, admin-hidden everywhere, soft-delete, capsule
+and countdown scheduler, S3 GC, admin SQL, Docker pins + Redis auth, migration baseline),
+GitHub Actions CI, audit + performance (entry 1347→296 kB), Notification/
+Search/Media Center, personalization, Common Goals/Polls/Map/Journal/
+Challenges/Rewind, beta invitations/waitlist/feedback/changelog/help/tour/
+status/backup. Statuses: docs/IMPLEMENTATION_STATUS.md.
+Next step: the first CI run on GitHub, migrations on a clean database,
+E2E and Lighthouse in a live environment — only then a closed beta.
 
 ## Beta RC1
-Stabilizacja i lokalna weryfikacja ukończone w kodzie (`docs/RC1_REPORT.md`).
-Następny krok: `pnpm verify:all` z Dockerem, migracje od pustej bazy,
-scenariusze E2E A–H, backup+restore, staging HTTPS. Potem RC2 (poprawki
-wizualne/wydajnościowe z żywego renderu) i Beta 1.0 dla 10–20 testerów.
+Stabilization and local verification completed in code (`docs/RC1_REPORT.md`).
+Next step: `pnpm verify:all` with Docker, migrations from an empty database,
+E2E scenarios A–H, backup+restore, staging HTTPS. Then RC2 (visual/
+performance fixes from a live render) and Beta 1.0 for 10–20 testers.

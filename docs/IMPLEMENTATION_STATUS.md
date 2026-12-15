@@ -1,161 +1,161 @@
-# Status wdrożenia — etapy 1–8 (po commicie 544f5ed)
+# Implementation status — stages 1–8 (after commit 544f5ed)
 
-Legenda: ✅ zweryfikowane end-to-end · 🟡 kod, niezweryfikowane na żywo ·
-🟠 częściowe · 🔵 wymaga konfiguracji zewnętrznej · 🔴 niewdrożone.
+Legend: ✅ verified end-to-end · 🟡 code, not verified live ·
+🟠 partial · 🔵 requires external configuration · 🔴 not implemented.
 
-**Nic nie ma statusu ✅**: środowisko wykonawcze nie ma Dockera, Postgresa,
-Redisa, LiveKita ani bucketa, a silnik Prismy się nie pobiera (ECONNRESET).
-Dowody poniżej to testy jednostkowe/integracyjne na atrapach, build i audyt
-i18n. Weryfikacja e2e: `docs/verification.md`.
+**Nothing has the ✅ status**: the execution environment has no Docker, Postgres,
+Redis, LiveKit or bucket, and the Prisma engine does not download (ECONNRESET).
+The evidence below is unit/integration tests on mocks, the build and an i18n
+audit. E2E verification: `docs/verification.md`.
 
-Weryfikacja wykonana 2026-12-14: vitest web **143/143**, node:test API
+Verification performed 2026-12-14: vitest web **143/143**, node:test API
 **136/136**, `vite build` OK, `scripts/check-i18n.mjs` clean,
-docker-compose.yml parsuje się (8 usług). Słowniki: ~2000 kluczy × 6 języków.
+docker-compose.yml parses (8 services). Dictionaries: ~2000 keys × 6 languages.
 
-## Etap 1 — dokończenie czatu
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 1 — finishing chat
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Scheduler wiadomości i publikacji | 🟡 | worker 15 s, atomowy claim, testy jobs/worker |
-| Czyszczenie wygasłych + S3 GC | 🟡 | tylko klucze uploads/ bez referencji; żywy bucket niezweryfikowany |
-| Redis Pub/Sub | 🟡🔵 | ioredis, REDIS_URL; fallback in-memory; żywy Redis niezweryfikowany |
-| Kolejka zadań z retry | 🟡 | tabela Job, backoff, testy |
-| QR zaproszeń | 🟡 | zależność qrcode, UI przy linku; skan niezweryfikowany |
-| Komentarze kanałów | 🟡 | model+API+UI+SSE |
-| Wyszukiwarka GIF | 🔵 | Tenor/Giphy przez klucz env; bez klucza brak przycisku |
-| Własne zestawy naklejek | 🟡 | CRUD+upload+instalacja linkiem |
-| Prywatne załączniki | 🟡 | mediaKey + presigned GET 1 h; pełna prywatność wymaga prywatnego bucketa |
-| Sync między urządzeniami | 🟡 | SSE delivered/read/edited/deleted + resync |
-| Web Push | 🔵 | VAPID env, SW handler, job; bez kluczy configured:false |
-| Reconnect + dedup + optymistyczne + statusy + retry | 🟡 | backoff+jitter, clientMessageId idempotentne, testy klienta |
-| Wirtualizacja historii | 🟡 | windowing >40 grup |
+| Message and publication scheduler | 🟡 | 15 s worker, atomic claim, jobs/worker tests |
+| Cleanup of expired items + S3 GC | 🟡 | only uploads/ keys without references; live bucket not verified |
+| Redis Pub/Sub | 🟡🔵 | ioredis, REDIS_URL; in-memory fallback; live Redis not verified |
+| Job queue with retry | 🟡 | Job table, backoff, tests |
+| Invitation QR | 🟡 | qrcode dependency, UI next to the link; scan not verified |
+| Channel comments | 🟡 | model+API+UI+SSE |
+| GIF search | 🔵 | Tenor/Giphy via an env key; without a key no button |
+| Custom sticker sets | 🟡 | CRUD+upload+installation by link |
+| Private attachments | 🟡 | mediaKey + presigned GET 1 h; full privacy requires a private bucket |
+| Sync between devices | 🟡 | SSE delivered/read/edited/deleted + resync |
+| Web Push | 🔵 | VAPID env, SW handler, job; without keys configured:false |
+| Reconnect + dedup + optimistic + statuses + retry | 🟡 | backoff+jitter, idempotent clientMessageId, client tests |
+| History virtualization | 🟡 | windowing >40 groups |
 
-## Etap 2 — infrastruktura
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 2 — infrastructure
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Docker Compose (PG/Redis/MinIO/coturn/LiveKit) | 🟡 | YAML zwalidowany, nie bootowany (brak Dockera) |
-| Grupowe audio/wideo, Live Rooms media, transmisje, ekran w grupie | 🟡🔵 | livekit-client UI + tokeny JWT testy 9/9; SFU niezweryfikowane |
-| Wybór urządzeń, jakość, wskaźnik, redukcja szumów | 🟡 | enumerateDevices/constraints w UI |
-| Poczekalnia i kontrola uczestników | 🟡 | waiting/approve/role; awans mówcy po rejoin |
-| Krótkotrwałe poświadczenia TURN | 🟡 | coturn REST HMAC, testy wektora |
-| Konfiguracja produkcyjna | 🟡 | docs/production.md, do potwierdzenia na hoście |
-| E2EE | 🔴 | osobny projekt, docs/e2ee-plan.md; zero deklaracji |
+| Docker Compose (PG/Redis/MinIO/coturn/LiveKit) | 🟡 | YAML validated, not booted (no Docker) |
+| Group audio/video, Live Rooms media, broadcasts, screen in a group | 🟡🔵 | livekit-client UI + JWT token tests 9/9; SFU not verified |
+| Device selection, quality, indicator, noise reduction | 🟡 | enumerateDevices/constraints in the UI |
+| Waiting room and participant control | 🟡 | waiting/approve/role; speaker promotion after rejoin |
+| Short-lived TURN credentials | 🟡 | coturn REST HMAC, vector tests |
+| Production configuration | 🟡 | docs/production.md, to be confirmed on the host |
+| E2EE | 🔴 | a separate project, docs/e2ee-plan.md; zero declarations |
 
-## Etap 3 — społeczność
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 3 — community
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Przyjaciele, najbliżsi, listy, rocznice, urodziny, wspomnienia | 🟡 | social.* API+UI /friends, testy 19/19 |
-| Posty tylko dla znajomych | 🟡 | widoczność egzekwowana w feedach, extras i embedach |
-| Stories 2.0 (edytor, ankiety/quizy/pytania, odliczanie, DM reakcje, wyróżnione, archiwum, bliscy, współtworzone, wideo, odbiorcy) | 🟡 | canvas editor, audience serwerowo; odliczanie bez powiadomienia |
-| Profile 3.0 (układ, About, muzyka, wyróżnione, motyw, księga gości, zainteresowania, zaimki, odznaki, QR, podgląd jako inny) | 🟡 | ProfileMeta + UI |
-| Weryfikacja domeny | 🔵 | DNS TXT/metatag z ochroną SSRF; wymaga domeny użytkownika |
-| Edytor (wątki, artykuły, galerie, spoilery, ostrzeżenia, autosave, czas czytania, podgląd, polityki odpowiedzi/cytowania, zamykanie, pin odpowiedzi, diff) | 🟡 | markdown-lite własny renderer, escape testy |
-| Tłumaczenie posta | 🔵 | LibreTranslate env; bez klucza przycisk ukryty |
+| Friends, close friends, lists, anniversaries, birthdays, memories | 🟡 | social.* API+UI /friends, tests 19/19 |
+| Friends-only posts | 🟡 | visibility enforced in feeds, extras and embeds |
+| Stories 2.0 (editor, polls/quizzes/questions, countdown, DM reactions, highlights, archive, close friends, co-created, video, audiences) | 🟡 | canvas editor, audience server-side; countdown without a notification |
+| Profile 3.0 (layout, About, music, highlights, theme, guestbook, interests, pronouns, badges, QR, view as someone else) | 🟡 | ProfileMeta + UI |
+| Domain verification | 🔵 | DNS TXT/metatag with SSRF protection; requires the user's domain |
+| Editor (threads, articles, galleries, spoilers, warnings, autosave, reading time, preview, reply/quote policies, closing, pinning replies, diff) | 🟡 | custom markdown-lite renderer, escape tests |
+| Post translation | 🔵 | LibreTranslate env; without a key the button is hidden |
 
-## Etap 4 — unikalne
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 4 — unique features
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Daily Question | 🟡 | odpowiedzi, archiwum, propozycje, moderacja staff, podobni (scoring testy) |
-| Common Ground 2.0 | 🟡 | katalog+24, własne zainteresowania, wyjaśnienia, startery rozmowy, cele, ukrycie/widoczność |
-| Common Projects | 🟡 | role, zgłoszenia, tablica zadań, czat projektu, pliki, aktualizacje |
-| Time Capsule | 🟠 | treść zapieczętowana w API do terminu; otwieranie lazy przy odczycie, media publiczne URL-e |
-| Quiet Mode | 🟡 | statystyki/trendy/chronologia/infinite scroll/harmonogram/limit |
-| Ask Me | 🟡 | anonimowe z limitami i block-check, moderacja, publiczne odpowiedzi |
+| Daily Question | 🟡 | answers, archive, suggestions, staff moderation, similar people (scoring tests) |
+| Common Ground 2.0 | 🟡 | catalog+24, own interests, explanations, conversation starters, goals, hiding/visibility |
+| Common Projects | 🟡 | roles, applications, task board, project chat, files, updates |
+| Time Capsule | 🟠 | content sealed in the API until the deadline; lazy opening on read, public media URLs |
+| Quiet Mode | 🟡 | statistics/trends/timeline/infinite scroll/schedule/limit |
+| Ask Me | 🟡 | anonymous with limits and block-check, moderation, public answers |
 
-## Etap 5 — konto
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 5 — account
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Weryfikacja e-mail, reset hasła | 🔵 | better-auth + własny klient SMTP (smoke na fake SMTP); bez SMTP link w logu |
-| OAuth Google/GitHub/Apple | 🔵 | providery tylko z kluczami env |
-| 2FA TOTP + kody odzyskiwania | 🟡 | plugin better-auth, krok logowania w UI |
-| Passkeys | 🔴 | brak w better-auth core 1.7.30; wymaga @better-auth/passkey |
-| Urządzenia, alerty logowań, multi-account | 🟡 | LoginEvent, multiSession plugin |
-| Dezaktywacja, usuwanie z grace 30 dni | 🟡 | job account-delete + sweep; posty dezaktywowanego nadal w feedach 🟠 |
-| Centrum prywatności, widoczność pól, eksport z mediami | 🟡 | egzekwowane w DTO i embedach |
+| Email verification, password reset | 🔵 | better-auth + custom SMTP client (smoke test on fake SMTP); without SMTP the link is in the log |
+| OAuth Google/GitHub/Apple | 🔵 | providers only with env keys |
+| 2FA TOTP + recovery codes | 🟡 | better-auth plugin, login step in the UI |
+| Passkeys | 🔴 | absent in better-auth core 1.7.30; requires @better-auth/passkey |
+| Devices, login alerts, multi-account | 🟡 | LoginEvent, multiSession plugin |
+| Deactivation, deletion with a 30-day grace | 🟡 | account-delete job + sweep; a deactivated user's posts still in feeds 🟠 |
+| Privacy center, field visibility, export with media | 🟡 | enforced in DTOs and embeds |
 
-## Etap 6 — admin
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 6 — admin
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Dashboard DAU/WAU/MAU/retencja, użytkownicy, posty, społeczności | 🟡 | prawdziwe zapytania DB, testy uprawnień 16/16 |
-| Zgłoszenia, ostrzeżenia, zawieszenia, odwołania | 🟡 | zawieszenie egzekwowane w protectedProcedure |
-| Role/uprawnienia, audit log, odznaki, weryfikacja, ogłoszenia, pytania dnia, flagi, konserwacja, błędy, stan usług, storage, wersje | 🟡 | 40 procedur admin.* |
-| Ukrywanie postów przez moderację | 🟠 | decyzja zapisana, feedy nie filtrują ukrytych (usuwanie działa) |
+| DAU/WAU/MAU/retention dashboard, users, posts, communities | 🟡 | real DB queries, permission tests 16/16 |
+| Reports, warnings, suspensions, appeals | 🟡 | suspension enforced in protectedProcedure |
+| Roles/permissions, audit log, badges, verification, announcements, questions of the day, flags, maintenance, errors, service status, storage, versions | 🟡 | 40 admin.* procedures |
+| Hiding posts by moderation | 🟠 | decision saved, feeds do not filter hidden posts (deletion works) |
 
-## Etap 7 — Design v3
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 7 — Design v3
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Tokeny, typografia, onboarding, tablet, dolna nawigacja, gesty | 🟡 | testy logiki swipe/onboardingu |
-| Command palette Ctrl/Cmd+K, hover card, interaktywne powiadomienia, skeletony, undo, empty states, ilustracje SVG | 🟡 | undo usuwania odroczone (brak soft-delete) |
-| WCAG 2.2 AA | 🟠 | focus/cele/aria w kodzie; brak audytu na żywo, nie deklarujemy AA |
+| Tokens, typography, onboarding, tablet, bottom navigation, gestures | 🟡 | swipe/onboarding logic tests |
+| Command palette Ctrl/Cmd+K, hover card, interactive notifications, skeletons, undo, empty states, SVG illustrations | 🟡 | deletion undo deferred (no soft-delete) |
+| WCAG 2.2 AA | 🟠 | focus/targets/aria in code; no live audit, we do not declare AA |
 
-## Etap 8 — weryfikacja
-| Funkcja | Status | Dowód / ograniczenie |
+## Stage 8 — verification
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Testy jednostkowe/API/build/audyt i18n | 🟡 | 143/143 + 136/136 + build + audyt clean |
-| E2E Playwright (auth, post, chat 2 konta, upload, offline, języki, viewporty) | 🟠 | scenariusze w e2e/, wymagają compose + @playwright/test |
-| Migracje na czystej bazie, WebRTC 2 przeglądarki, multi-instance, wydajność/a11y na żywo | 🔴 | scripts/verify-migrations.sh przygotowany; wymaga środowiska z Dockerem |
+| Unit/API tests/build/i18n audit | 🟡 | 143/143 + 136/136 + build + audit clean |
+| Playwright E2E (auth, post, chat 2 accounts, upload, offline, languages, viewports) | 🟠 | scenarios in e2e/, require compose + @playwright/test |
+| Migrations on a clean database, WebRTC 2 browsers, multi-instance, live performance/a11y | 🔴 | scripts/verify-migrations.sh prepared; requires an environment with Docker |
 
-## Migracje do zastosowania (kolejność)
+## Migrations to apply (order)
 20261213120000_mega_update, 20261214010000_sixty_seven,
 20261214160000_banner_url, 20261214210000_chat, 20261215010000_etap1,
 20261215020000_live, 20261215030000_admin, 20261215040000_unique,
 20261215050000_social, 20261215060000_account.
-Przed deployem: `pnpm install`, `pnpm run db:generate`, migracje.
+Before deploying: `pnpm install`, `pnpm run db:generate`, migrations.
 
-## Beta 1+2 — zaległości + CI (2026-12-16, docs/beta1-notes.md)
-| Funkcja | Status | Dowód / ograniczenie |
+## Beta 1+2 — backlog + CI (2026-12-16, docs/beta1-notes.md)
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Passkeys (@better-auth/passkey, UI ustawień + logowanie) | 🔵 | plugin+klient+UI; ceremonia wymaga HTTPS/localhost, niezweryfikowana na żywo |
-| Posty ukryte przez admina filtrowane wszędzie | 🟡 | helper post-visibility, relacje FK PostModeration/ReportReview; feedy/search/RSS/embedy/extras |
-| Soft-delete postów + kosz + purge 30d | 🟡 | deletedAt, UI kosza, scheduler trash-purge; purge kasuje odpowiedzi (cascade) |
-| Time Capsule scheduler + powiadomienie | 🟡 | worker tick + job capsule-open, lazy-open jako safety net; testy atrapowe |
-| Powiadomienie o końcu odliczania Stories | 🟡 | story_interaction.notifiedAt claim, powiadomienie+realtime+push |
-| S3 GC: 20 źródeł referencji, dry-run | 🟡 | S3_GC_DRY_RUN, tylko uploads/, błąd źródła = nie kasować |
-| Optymalizacja zapytań admina | 🟡 | agregacje/paginacja w SQL, koniec capa 500 zgłoszeń |
-| Docker: piny obrazów, Redis requirepass, silo zamiast MinIO | 🟡 | obrazy MinIO usunięte z Docker Huba (2026); boot niezweryfikowany (brak Dockera) |
-| Audyt migracji + baseline + verify-migrations.sh | 🟡 | scripts/audit-migrations.mjs 118/118; baseline naprawia deploy od pustej bazy |
-| GitHub Actions CI (typecheck/testy/build/migracje/e2e) | 🟡 | .github/workflows/ci.yml; pierwszy przebieg na GitHubie niezweryfikowany |
+| Passkeys (@better-auth/passkey, settings UI + login) | 🔵 | plugin+client+UI; the ceremony requires HTTPS/localhost, not verified live |
+| Admin-hidden posts filtered everywhere | 🟡 | post-visibility helper, FK relations PostModeration/ReportReview; feeds/search/RSS/embeds/extras |
+| Post soft-delete + trash + 30d purge | 🟡 | deletedAt, trash UI, trash-purge scheduler; purge deletes replies (cascade) |
+| Time Capsule scheduler + notification | 🟡 | worker tick + capsule-open job, lazy-open as a safety net; mock tests |
+| Stories countdown-end notification | 🟡 | story_interaction.notifiedAt claim, notification+realtime+push |
+| S3 GC: 20 reference sources, dry-run | 🟡 | S3_GC_DRY_RUN, uploads/ only, source error = do not delete |
+| Admin query optimization | 🟡 | aggregations/pagination in SQL, end of the 500-report cap |
+| Docker: image pins, Redis requirepass, silo instead of MinIO | 🟡 | MinIO images removed from Docker Hub (2026); boot not verified (no Docker) |
+| Migration audit + baseline + verify-migrations.sh | 🟡 | scripts/audit-migrations.mjs 118/118; the baseline fixes deployment from an empty database |
+| GitHub Actions CI (typecheck/tests/build/migrations/e2e) | 🟡 | .github/workflows/ci.yml; the first run on GitHub not verified |
 
-## Beta 3+4 — audyt i wydajność (docs/audit-beta.md, docs/performance.md)
-| Funkcja | Status | Dowód / ograniczenie |
+## Beta 3+4 — audit and performance (docs/audit-beta.md, docs/performance.md)
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Audyt aplikacji + naprawy (deep-linki returnTo, martwy endpoint, 404 Link, zależności) | 🟡 | lista napraw w audit-beta.md; API bez UI udokumentowane |
-| Bundle: entry 1347→296 kB, lazy słowniki de/es/fr/uk, livekit lazy, vendor chunki | 🟡 | vite build liczby w performance.md |
-| N+1 chat (listConversations/unread/catalog) | 🟡 | batch/groupBy, kształty odpowiedzi bez zmian, testy chat |
-| Indeksy DB + pg_trgm | 🟡 | migracja 20261216040000_perf_indexes, niezastosowana, brak EXPLAIN |
-| Kompresja obrazów klienta WebP, React Query staleTime, memo PostCard | 🟡 | testy jednostkowe kompresji |
-| Core Web Vitals pomiar | 🟡🔵 | PerformanceObserver; raportowanie tylko z VITE_WEB_VITALS_ENDPOINT |
-| Lighthouse | 🔴 | skrypt przygotowany, wyników NIE zmierzono (brak przeglądarki) |
+| Application audit + fixes (returnTo deep links, dead endpoint, 404 Link, dependencies) | 🟡 | list of fixes in audit-beta.md; API without UI documented |
+| Bundle: entry 1347→296 kB, lazy de/es/fr/uk dictionaries, lazy livekit, vendor chunks | 🟡 | vite build numbers in performance.md |
+| Chat N+1 (listConversations/unread/catalog) | 🟡 | batch/groupBy, response shapes unchanged, chat tests |
+| DB indexes + pg_trgm | 🟡 | migration 20261216040000_perf_indexes, not applied, no EXPLAIN |
+| Client-side WebP image compression, React Query staleTime, PostCard memo | 🟡 | compression unit tests |
+| Core Web Vitals measurement | 🟡🔵 | PerformanceObserver; reporting only with VITE_WEB_VITALS_ENDPOINT |
+| Lighthouse | 🔴 | script prepared, results NOT measured (no browser) |
 
-## Beta 5+6 — codzienne i wyróżniające (docs/beta5-6.md)
-| Funkcja | Status | Dowód / ograniczenie |
+## Beta 5+6 — everyday and distinguishing features (docs/beta5-6.md)
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Notification Center 2.0, Search 2.0, Media Center, Personalizacja | 🟡 | backend+UI+i18n 185 kluczy ×6; migracja 20261216050000_beta_daily niezastosowana |
-| Common Goals/Polls/Map/Journal/Challenges/Rewind | 🟡 | /common, testy helperów 13/13; mapa = lista regionów świadomie |
+| Notification Center 2.0, Search 2.0, Media Center, Personalization | 🟡 | backend+UI+i18n 185 keys ×6; migration 20261216050000_beta_daily not applied |
+| Common Goals/Polls/Map/Journal/Challenges/Rewind | 🟡 | /common, helper tests 13/13; the map is deliberately a list of regions |
 
-## Beta 7 — premiera (docs/beta-readiness.md, docs/deployment.md)
-| Funkcja | Status | Dowód / ograniczenie |
+## Beta 7 — launch (docs/beta-readiness.md, docs/deployment.md)
+| Feature | Status | Evidence / limitation |
 |---|---|---|
-| Zaproszenia zamkniętej bety, waitlist, invite-only, odznaka Beta Tester | 🟡🔵 | atomowe zużycie kodów, testy 8/8; wymaga migracji 20261216070000_beta_launch |
-| Feedback w aplikacji, changelog, help, tour, status usług, PWA update prompt | 🟡 | UI+API, build OK; e2e niezweryfikowane |
-| Backup/restore skrypty, rollback plan | 🟡 | scripts/backup.sh, restore.sh; test przywracania wymaga bazy |
+| Closed beta invitations, waitlist, invite-only, Beta Tester badge | 🟡🔵 | atomic code consumption, tests 8/8; requires migration 20261216070000_beta_launch |
+| In-app feedback, changelog, help, tour, service status, PWA update prompt | 🟡 | UI+API, build OK; e2e not verified |
+| Backup/restore scripts, rollback plan | 🟡 | scripts/backup.sh, restore.sh; a restore test requires a database |
 
-## Weryfikacja Beta (2026-12-14)
+## Beta verification (2026-12-14)
 vitest web **164/164**, API node:test **167/167**, vite build OK,
-check-i18n clean, audyt migracji 118/118. Nic ✅ — CI na GitHubie,
-migracje na żywej bazie, passkey ceremony i Lighthouse niezweryfikowane.
-Nowe migracje Beta: 20261213000000_baseline_initial,
+check-i18n clean, migration audit 118/118. Nothing ✅ — CI on GitHub,
+migrations on a live database, passkey ceremony and Lighthouse not verified.
+New Beta migrations: 20261213000000_baseline_initial,
 20261216040000_perf_indexes, 20261216050000_beta_daily,
 20261216070000_beta_launch, 20261216100000_beta1_passkeys_soft_delete
-(łącznie z wcześniejszymi 10 — wszystkie do zastosowania przed betą).
+(together with the earlier 10 — all to be applied before the beta).
 
-## Beta RC1 (po b752e33 + 6667809)
+## Beta RC1 (after b752e33 + 6667809)
 
-Raport: `docs/RC1_REPORT.md`. Lokalna weryfikacja bez GitHub Actions
-(`pnpm verify:all`, `beta:check`, compose testowy z Mailpit), atomowe
-zaproszenia z rezerwacjami, rate limity Redis, kolejka e-maili, S3 doctor,
-circuit breakery, scheduler lease + graceful shutdown, seed demo
-(50/500/1020, tylko local/test), scenariusze Playwright A–H (204 testy,
-niewykonane), statyczny audyt wizualny, deploy jednym poleceniem z Caddy,
-monitoring admina, `docs/START-HERE.md`. Testy: web 164/164, API 190/190,
-build OK, audyt i18n czysty. Status całości 🟡 — brak weryfikacji e2e
-na żywej infrastrukturze; Lighthouse niezmierzony; E2EE 🔴 (osobny projekt).
+Report: `docs/RC1_REPORT.md`. Local verification without GitHub Actions
+(`pnpm verify:all`, `beta:check`, test compose with Mailpit), atomic
+invitations with reservations, Redis rate limits, email queue, S3 doctor,
+circuit breakers, scheduler lease + graceful shutdown, demo seed
+(50/500/1020, local/test only), Playwright scenarios A–H (204 tests,
+not executed), static visual audit, one-command deployment with Caddy,
+admin monitoring, `docs/START-HERE.md`. Tests: web 164/164, API 190/190,
+build OK, i18n audit clean. Overall status 🟡 — no e2e verification
+on live infrastructure; Lighthouse unmeasured; E2EE 🔴 (a separate project).

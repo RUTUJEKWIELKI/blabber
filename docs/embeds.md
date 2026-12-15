@@ -1,37 +1,37 @@
-# Embedy i udostępnianie (Discord, Facebook, X, strony WWW)
+# Embeds and sharing (Discord, Facebook, X, websites)
 
-incommon ma publiczne powierzchnie share/embed serwowane przez serwer
-(`apps/server/src/embed.ts`). Dzięki nim link do posta lub profilu
-wklejony na Discordzie, Facebooku, X, Telegramie itd. renderuje się jako
-karta z treścią, a post lub profil można osadzić na dowolnej stronie.
+incommon has public share/embed surfaces served by the server
+(`apps/server/src/embed.ts`). Thanks to them, a link to a post or profile
+pasted on Discord, Facebook, X, Telegram, etc. renders as
+a card with content, and a post or profile can be embedded on any site.
 
-W aplikacji: przycisk **Share** przy poście i na profilu otwiera dialog
-z podglądem karty, kopiowaniem linku, przyciskami Facebook / X /
-Telegram / WhatsApp / LinkedIn / Email oraz kodem embeda (iframe albo
-script) z wyborem motywu light / dark / auto. Discord nie ma przycisku
-share — dialog kopiuje link i podpowiada wklejenie go na kanale; embed
-renderuje wtedy sam Discord na podstawie meta Open Graph.
+In the app: the **Share** button on a post and on a profile opens a dialog
+with a card preview, link copying, Facebook / X /
+Telegram / WhatsApp / LinkedIn / Email buttons, and embed code (iframe or
+script) with a light / dark / auto theme choice. Discord has no share
+button — the dialog copies the link and suggests pasting it in a channel; the embed
+is then rendered by Discord itself based on the Open Graph meta.
 
-## Linki share (Open Graph + Twitter Card)
+## Share links (Open Graph + Twitter Card)
 
-| URL | Co pokazuje |
+| URL | What it shows |
 | --- | --- |
-| `GET /s/posts/:id` | Karta posta: `og:type=article`, treść jako opis, autor, data, obraz OG, link oEmbed. Człowiek jest przekierowany na `/posts/:id` w aplikacji. |
-| `GET /s/users/:username` | Karta profilu: `og:type=profile`, bio jako opis, avatar albo obraz OG. Przekierowanie na profil w aplikacji. |
-| `GET /s/` (też `/s`, `/s/home`) | Karta strony głównej. |
+| `GET /s/posts/:id` | Post card: `og:type=article`, content as the description, author, date, OG image, oEmbed link. A human is redirected to `/posts/:id` in the app. |
+| `GET /s/users/:username` | Profile card: `og:type=profile`, bio as the description, avatar or OG image. Redirect to the profile in the app. |
+| `GET /s/` (also `/s`, `/s/home`) | Home page card. |
 
-To te linki (`/s/...`, na originie serwera) należy wklejać na Discordzie
-i Facebooku — nie linki do SPA, która wymaga logowania i nie ma meta
-dla crawlerów. Nieistniejący post/profil zwraca 404 z `noindex`.
+These are the links (`/s/...`, on the server origin) to paste on Discord
+and Facebook — not links to the SPA, which requires login and has no meta
+for crawlers. A nonexistent post/profile returns 404 with `noindex`.
 
-Obraz OG: jeśli autor ma avatar (raster pod URL), jest używany jako
-`og:image`. W przeciwnym razie serwer generuje kartę SVG 1200×630:
+OG image: if the author has an avatar (a raster at a URL), it is used as
+`og:image`. Otherwise the server generates a 1200×630 SVG card:
 `/og/posts/:id.svg`, `/og/users/:username.svg`, `/og/default.svg`.
-**Ograniczenie:** Facebook słabo obsługuje SVG w `og:image` i może
-pokazać kartę bez obrazu (tytuł i opis działają normalnie). Discord i X
-radzą sobie z tym lepiej, ale też nie jest to gwarantowane. Rasterowy
-PNG wymagałby zależności graficznej albo pliku binarnego w repo —
-świadomie odłożone; avatar użytkownika ma pierwszeństwo, gdy istnieje.
+**Limitation:** Facebook handles SVG in `og:image` poorly and may
+show the card without an image (title and description work normally). Discord and X
+handle it better, but that is not guaranteed either. A raster
+PNG would require a graphics dependency or a binary file in the repo —
+deliberately deferred; the user's avatar takes precedence when it exists.
 
 ## oEmbed
 
@@ -39,161 +39,161 @@ PNG wymagałby zależności graficznej albo pliku binarnego w repo —
 GET /oembed?url=<share-url>&format=json[&maxwidth=560]
 ```
 
-Zwraca oEmbed 1.0 `type: "rich"` z `provider_name`, `author_name`,
-`author_url` oraz `html` zawierającym iframe embeda. Akceptowane są
-tylko własne ścieżki `/s/posts/:id` i `/s/users/:username` (host może
-być originem weba albo serwera). Inny format niż `json` → 501.
-Strony share deklarują endpoint przez
-`<link rel="alternate" type="application/json+oembed">`, więc narzędzia
-obsługujące oEmbed discovery (np. WordPress) znajdą go same.
+Returns oEmbed 1.0 `type: "rich"` with `provider_name`, `author_name`,
+`author_url`, and `html` containing the embed iframe. Only our own
+`/s/posts/:id` and `/s/users/:username` paths are accepted (the host can
+be the web or server origin). A format other than `json` → 501.
+Share pages declare the endpoint via
+`<link rel="alternate" type="application/json+oembed">`, so tools
+supporting oEmbed discovery (e.g. WordPress) will find it themselves.
 
-## Embed na stronę (iframe)
+## Embed on a site (iframe)
 
 ```html
 <iframe
-  src="https://api.twoja-domena.pl/embed/posts/POST_ID?theme=auto"
+  src="https://api.your-domain.com/embed/posts/POST_ID?theme=auto"
   title="Post on incommon"
   width="560" height="240"
   style="border:0;max-width:100%"
   loading="lazy" allowfullscreen></iframe>
 
 <iframe
-  src="https://api.twoja-domena.pl/embed/users/NAZWA?theme=dark"
+  src="https://api.your-domain.com/embed/users/USERNAME?theme=dark"
   title="Profile on incommon"
   width="560" height="220"
   style="border:0;max-width:100%"
   loading="lazy" allowfullscreen></iframe>
 ```
 
-Parametr `theme`: `light`, `dark` albo `auto` (domyślnie, podąża za
-`prefers-color-scheme`). Widget to samodzielny HTML z inline CSS
-(design v2), bez wymaganego JS do renderu; wysyła do rodzica
-`postMessage` `{type: "incommon:embed-resize", height}`. Odpowiedzi
-mają `Content-Security-Policy: frame-ancestors *`, krótki publiczny
-cache i `noindex`.
+The `theme` parameter: `light`, `dark`, or `auto` (default, follows
+`prefers-color-scheme`). The widget is standalone HTML with inline CSS
+(design v2), with no JS required to render; it sends the parent a
+`postMessage` `{type: "incommon:embed-resize", height}`. Responses
+have `Content-Security-Policy: frame-ancestors *`, a short public
+cache, and `noindex`.
 
-## Embed przez script (auto-resize)
+## Embed via script (auto-resize)
 
 ```html
 <blockquote class="incommon-embed" data-post-id="POST_ID" data-theme="auto">
-  <a href="https://api.twoja-domena.pl/s/posts/POST_ID">Post on incommon</a>
+  <a href="https://api.your-domain.com/s/posts/POST_ID">Post on incommon</a>
 </blockquote>
-<script async src="https://api.twoja-domena.pl/embed.js"></script>
+<script async src="https://api.your-domain.com/embed.js"></script>
 ```
 
-Dla profilu: `data-username="NAZWA"` zamiast `data-post-id`.
-`embed.js` podmienia takie blockquote (oraz elementy z
-`data-incommon-post` / `data-incommon-user`) na iframe i dopasowuje
-wysokość na podstawie `postMessage`, walidując origin nadawcy.
+For a profile: `data-username="USERNAME"` instead of `data-post-id`.
+`embed.js` replaces such blockquotes (and elements with
+`data-incommon-post` / `data-incommon-user`) with an iframe and adjusts the
+height based on `postMessage`, validating the sender's origin.
 
-## Model prywatności — ważne
+## Privacy model — important
 
-Posty i profile są w aplikacji za logowaniem, ale powierzchnie
-share/embed są **publiczne i read-only**, bo crawler Discorda ani obca
-strona nie mają sesji. Udostępniane są wyłącznie dane już widoczne
-zalogowanym użytkownikom:
+Posts and profiles in the app are behind login, but the share/embed
+surfaces are **public and read-only**, because Discord's crawler and an external
+site have no session. Only data already visible to
+logged-in users is shared:
 
-- post: treść, autor (nazwa, @username, avatar), data, liczniki
-  polubień i odpowiedzi;
-- profil: nazwa, @username, avatar, bio, strona WWW, miasto/kraj,
-  liczniki postów/obserwujących/obserwowanych.
+- post: content, author (name, @username, avatar), date, like
+  and reply counts;
+- profile: name, @username, avatar, bio, website, city/country,
+  post/follower/following counts.
 
-**Nigdy** nie są wystawiane: e-mail, data urodzenia, płeć ani numer
-telefonu (zapytania w `embed.ts` wybierają tylko publiczne pola).
-Konsekwencja: kto zna link `/s/posts/:id` albo nazwę użytkownika, może
-zobaczyć treść bez konta. Konta prywatne (`User.isPrivate`) są z tych
-powierzchni wykluczone: ich posty i profile zwracają 404, nie ma ich
-w sitemapie ani feedach, a cytat z prywatnego konta jest pomijany
-w widgecie. Posty zaplanowane na przyszłość (`Post.scheduledAt`)
-też są ukryte do czasu publikacji.
+**Never** exposed: email, date of birth, gender, or phone
+number (the queries in `embed.ts` select only public fields).
+Consequence: anyone who knows a `/s/posts/:id` link or a username can
+see the content without an account. Private accounts (`User.isPrivate`) are
+excluded from these surfaces: their posts and profiles return 404, they are not
+in the sitemap or feeds, and a quote from a private account is skipped
+in the widget. Posts scheduled for the future (`Post.scheduledAt`)
+are also hidden until publication.
 
-## Wymagania produkcyjne (env)
+## Production requirements (env)
 
-Bez nowych zmiennych. Serwer używa istniejących:
+No new variables. The server uses the existing ones:
 
-- `CORS_ORIGIN` — publiczny origin aplikacji web (przekierowania,
-  linki w widgetach, `provider_url`);
-- `BETTER_AUTH_URL` — publiczny origin serwera (linki `/s/...`,
-  `/embed/...`, `/oembed`, obrazy OG);
-- web: `VITE_SERVER_URL` — ten sam origin serwera, z niego budowane są
-  linki share w dialogu.
+- `CORS_ORIGIN` — the public origin of the web app (redirects,
+  links in widgets, `provider_url`);
+- `BETTER_AUTH_URL` — the public origin of the server (`/s/...`,
+  `/embed/...`, `/oembed` links, OG images);
+- web: `VITE_SERVER_URL` — the same server origin, from which the share
+  links in the dialog are built.
 
-W produkcji wszystkie trzy muszą być publicznymi adresami HTTPS,
-inaczej crawlery nie pobiorą meta ani obrazów.
+In production all three must be public HTTPS addresses,
+otherwise crawlers will not fetch the meta or images.
 
-## Cytaty i ankiety w widgecie
+## Quotes and polls in the widget
 
-Widget `/embed/posts/:id` pokazuje też — read-only, bez możliwości
-głosowania — cytowany post (autor + treść, link do posta) oraz ankietę:
-opcje z paskiem, procentem i liczbą głosów, łączną liczbą głosów i datą
-zakończenia („Ends …” / „Poll ended …”). Cytat z konta prywatnego albo
-post zaplanowany na przyszłość nie jest pokazywany.
+The `/embed/posts/:id` widget also shows — read-only, with no way to
+vote — the quoted post (author + content, link to the post) and the poll:
+options with a bar, percentage, and vote count, the total vote count, and the
+end date ("Ends …" / "Poll ended …"). A quote from a private account or a
+post scheduled for the future is not shown.
 
-## Explore i tagi (share)
+## Explore and tags (share)
 
-| URL | Co pokazuje |
+| URL | What it shows |
 | --- | --- |
-| `GET /s/explore` | Karta OG strony Explore; człowiek trafia na `/explore` w aplikacji. |
-| `GET /s/tags/:tag` | Karta OG `#tag`; człowiek trafia na `/tags/:tag`. Nieprawidłowy tag → 404 z `noindex`. |
+| `GET /s/explore` | OG card of the Explore page; a human lands on `/explore` in the app. |
+| `GET /s/tags/:tag` | OG card of `#tag`; a human lands on `/tags/:tag`. An invalid tag → 404 with `noindex`. |
 
-## Sitemap i robots
+## Sitemap and robots
 
-- `GET /sitemap.xml` — strona główna aplikacji web, `/s/explore`,
-  publiczne profile (`/s/users/:username`, bez kont prywatnych, limit
-  5000) i ostatnie 500 publicznych postów najwyższego poziomu
-  (`/s/posts/:id`) z `lastmod`.
-- `GET /robots.txt` — `Allow: /`, `Disallow: /embed/` i `/oembed`
-  (widgety i endpoint oEmbed nie mają być indeksowane) oraz link
-  `Sitemap:` do sitemapy na originie serwera.
+- `GET /sitemap.xml` — the web app home page, `/s/explore`,
+  public profiles (`/s/users/:username`, without private accounts, limit
+  5000), and the latest 500 public top-level posts
+  (`/s/posts/:id`) with `lastmod`.
+- `GET /robots.txt` — `Allow: /`, `Disallow: /embed/` and `/oembed`
+  (widgets and the oEmbed endpoint are not to be indexed), and a
+  `Sitemap:` link to the sitemap on the server origin.
 
-## Feed RSS i JSON
+## RSS and JSON feeds
 
 | URL | Format |
 | --- | --- |
-| `GET /rss/users/:username.xml` | RSS 2.0, ostatnie 50 publicznych postów użytkownika (najwyższy poziom). |
-| `GET /rss/tags/:tag.xml` | RSS 2.0, ostatnie 50 publicznych postów z dokładnym hashtagiem `#tag` (nie `#taggy`). |
-| `GET /feed/users/:username.json` | JSON Feed 1.1, te same posty co RSS użytkownika. |
+| `GET /rss/users/:username.xml` | RSS 2.0, the user's latest 50 public posts (top level). |
+| `GET /rss/tags/:tag.xml` | RSS 2.0, the latest 50 public posts with the exact hashtag `#tag` (not `#taggy`). |
+| `GET /feed/users/:username.json` | JSON Feed 1.1, the same posts as the user's RSS. |
 
-Kanał RSS ma `atom:link rel="self"`, każdy wpis `guid` (link share),
-`pubDate` i autora; link wpisu prowadzi do posta w aplikacji.
-Prywatny albo nieistniejący użytkownik → 404. Hashtagi są wyliczane
-z treści posta (nie ma osobnej tabeli hashtagów).
+The RSS channel has `atom:link rel="self"`, each entry has a `guid` (share link),
+`pubDate`, and author; the entry link leads to the post in the app.
+A private or nonexistent user → 404. Hashtags are computed
+from post content (there is no separate hashtag table).
 
-## Podgląd linków (`/link-preview`)
+## Link preview (`/link-preview`)
 
 ```
 GET /link-preview?url=<https://…>
-→ { "url": "<finalny URL>", "title": …, "description": …, "image": …, "siteName": … }
+→ { "url": "<final URL>", "title": …, "description": …, "image": …, "siteName": … }
 ```
 
-Serwer pobiera stronę i zwraca metadane Open Graph (z fallbackami
-Twitter Card / `<title>` / meta description); pola mogą być `null`.
-CORS: tylko origin aplikacji web (`CORS_ORIGIN`), nigdy `*`.
+The server fetches the page and returns Open Graph metadata (with Twitter Card /
+`<title>` / meta description fallbacks); fields can be `null`.
+CORS: only the web app origin (`CORS_ORIGIN`), never `*`.
 
-Ochrona SSRF: tylko `http`/`https`, URL z danymi logowania odrzucany,
-blokowane są `localhost`, `*.localhost`, `*.local`, nazwy jednopoziomowe
-(intranet) oraz literały IP prywatne/loopback/link-local/zastrzeżone —
+SSRF protection: only `http`/`https`, a URL with credentials is rejected,
+blocked are `localhost`, `*.localhost`, `*.local`, single-label names
+(intranet), and private/loopback/link-local/reserved IP literals —
 IPv4 (`0/8`, `10/8`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`,
-CGNAT `100.64/10`, multicast/zastrzeżone) i IPv6 (`::1`, `::`,
-`fc00::/7`, `fe80::/10`, multicast, adresy IPv4-mapped). Maksymalnie
-3 przekierowania, każde ponownie walidowane; timeout 4 s; tylko
-`text/html`; odpowiedź czytana strumieniowo do 512 KB. Błędy: 400
-(niedozwolony/brakujący URL), 502 (upstream), 504 (timeout).
+CGNAT `100.64/10`, multicast/reserved) and IPv6 (`::1`, `::`,
+`fc00::/7`, `fe80::/10`, multicast, IPv4-mapped addresses). At most
+3 redirects, each revalidated; 4 s timeout; only
+`text/html`; the response is read as a stream up to 512 KB. Errors: 400
+(disallowed/missing URL), 502 (upstream), 504 (timeout).
 
-**Ograniczenie:** nazwy hostów nie są rozwiązywane przez DNS przed
-pobraniem, więc publiczna nazwa wskazująca na adres prywatny
-(DNS rebinding) nie jest wykrywana — blokowane są literały IP i nazwy
-lokalne, nie wyniki DNS.
+**Limitation:** hostnames are not resolved via DNS before
+fetching, so a public name pointing to a private address
+(DNS rebinding) is not detected — IP literals and local names
+are blocked, not DNS results.
 
 ## Health
 
 ```
 GET /health
-→ { "status": "ok", "version": "0.1.0", "uptime": <sekundy>, "db": "ok", "timestamp": "<ISO>" }
+→ { "status": "ok", "version": "0.1.0", "uptime": <seconds>, "db": "ok", "timestamp": "<ISO>" }
 ```
 
-`db` jest sprawdzane zapytaniem `SELECT 1` z timeoutem 2 s; przy błędzie
-bazy odpowiedź to 503 ze `status: "degraded"` i `db: "error"`. Endpoint
-nie ujawnia zmiennych środowiskowych ani sekretów. Wersja jest stałą
-`SERVER_VERSION` w `apps/server/src/platform.ts` (`package.json` serwera
-nie ma pola `version`).
+`db` is checked with a `SELECT 1` query with a 2 s timeout; on a database
+error the response is 503 with `status: "degraded"` and `db: "error"`. The endpoint
+does not reveal environment variables or secrets. The version is the
+`SERVER_VERSION` constant in `apps/server/src/platform.ts` (the server's `package.json`
+has no `version` field).

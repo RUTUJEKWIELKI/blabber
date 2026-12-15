@@ -1,126 +1,130 @@
-# Beta 1+2 — notatki wdrożeniowe (2026-12-16)
+# Beta 1+2 — implementation notes (2026-12-16)
 
-Zakres: zaległości etapów 1–8 w obszarze auth/postów/workera/admina/
-infrastruktury + GitHub Actions. Nic z tego nie było testowane na żywej
-bazie/HTTPS/Dockerze w środowisku autora (brak Dockera, silnik Prismy
-nie pobiera się — ECONNRESET); dowody to testy jednostkowe z atrapami,
-build i audyty statyczne. Statusy w `docs/IMPLEMENTATION_STATUS.md`.
+Scope: backlogs from stages 1–8 in the auth/posts/worker/admin/
+infrastructure area + GitHub Actions. None of this was tested on a live
+database/HTTPS/Docker in the author's environment (no Docker, the Prisma
+engine does not download — ECONNRESET); the evidence is unit tests with
+mocks, the build, and static audits. Statuses in
+`docs/IMPLEMENTATION_STATUS.md`.
 
 ## Passkeys 🔵
 
-- `@better-auth/passkey@1.7.30` w `packages/auth` (plugin) i `apps/web`
-  (klient). UI: ustawienia → dodaj/usuń passkey, przycisk logowania
-  passkey na `/login` (ukryty, gdy przeglądarka/kontekst nie wspiera).
-- RP ID domyślnie = hostname z `BETTER_AUTH_URL`, nazwa `incommon`
-  (`PASSKEY_RP_NAME`), originy = origin API + origin `CORS_ORIGIN`.
-  Gdy web jest na innej domenie niż API (np. `example.com` vs
-  `api.example.com`), ustaw `PASSKEY_RP_ID=example.com` — RP ID musi być
-  sufiksem originu strony logowania.
-- **Wymaga HTTPS** (albo `localhost`). Bez HTTPS ceremonii nie da się
-  zweryfikować — stąd 🔵, nie ✅.
-- Tabela `passkey` w migracji `20261216100000_beta1_passkeys_soft_delete`.
-- Przy okazji naprawiono brakujące pluginy klienckie `twoFactorClient()`
-  i `multiSessionClient()` w `auth-client.ts` (akcje 2FA/sesji w
-  ustawieniach nie miały odpowiedników po stronie klienta).
+- `@better-auth/passkey@1.7.30` in `packages/auth` (plugin) and `apps/web`
+  (client). UI: settings → add/remove a passkey, a passkey login button on
+  `/login` (hidden when the browser/context does not support it).
+- RP ID by default = the hostname from `BETTER_AUTH_URL`, name `incommon`
+  (`PASSKEY_RP_NAME`), origins = the API origin + the `CORS_ORIGIN` origin.
+  When the web app is on a different domain than the API (e.g. `example.com`
+  vs `api.example.com`), set `PASSKEY_RP_ID=example.com` — the RP ID must be
+  a suffix of the login page's origin.
+- **Requires HTTPS** (or `localhost`). Without HTTPS, the ceremony cannot be
+  verified — hence 🔵, not ✅.
+- The `passkey` table in the `20261216100000_beta1_passkeys_soft_delete`
+  migration.
+- Along the way, the missing client plugins `twoFactorClient()` and
+  `multiSessionClient()` in `auth-client.ts` were fixed (2FA/session actions
+  in settings had no client-side counterparts).
 
-## Widoczność postów: admin-hidden + soft-delete
+## Post visibility: admin-hidden + soft-delete
 
-Jeden helper `packages/api/src/lib/post-visibility.ts`:
+One helper, `packages/api/src/lib/post-visibility.ts`:
 `VISIBLE_POST_WHERE = { deletedAt: null, moderation: { is: null } }`.
-`PostModeration` i `ReportReview` dostały prawdziwe relacje FK
-(CASCADE; migracja usuwa ewentualne sieroty przed założeniem FK), więc
-filtrowanie dzieje się w SQL, nie przez listy id.
+`PostModeration` and `ReportReview` got real FK relations (CASCADE; the
+migration deletes any orphans before adding the FKs), so filtering happens
+in SQL, not via id lists.
 
-Zastosowane wszędzie: feedy (home/following/trending/explore), profil,
-wyszukiwanie i autocomplete, odpowiedzi/cytaty (cytowany ukryty post =
-`null`), liczniki postów i odpowiedzi, powiadomienia (post = `null`),
-RSS/JSON Feed/sitemap, share/OG/oEmbed/embed, extras (dyskusje, boardy,
-kolekcje, Wrapped, statystyki autora), planowane publikacje. Ukryty/
-skasowany post jest niewidoczny także dla autora; wyjątki: panel admina
-i kosz autora. Eksport własnych danych zawiera takie posty z polem
-`deletedAt` (prawo do danych), statystyki i feedy nie.
+Applied everywhere: feeds (home/following/trending/explore), profile,
+search and autocomplete, replies/quotes (a quoted hidden post = `null`),
+post and reply counters, notifications (post = `null`), RSS/JSON
+Feed/sitemap, share/OG/oEmbed/embed, extras (discussions, boards,
+collections, Wrapped, author statistics), scheduled publications. A
+hidden/deleted post is invisible also to its author; exceptions: the admin
+panel and the author's trash. Exporting one's own data includes such posts
+with the `deletedAt` field (right to one's data); statistics and feeds do
+not.
 
-Soft-delete: `post.deletedAt`, usuwanie = przeniesienie do kosza
-(ustawienia → Kosz: przywróć / usuń na zawsze), trwałe usunięcie po
-30 dniach przez scheduler workera (`trash-purge`, co godzinę; media
-idą do S3 GC). Uwaga: purge rodzica kasuje też odpowiedzi (FK cascade),
-jak dawne twarde usuwanie. Istniejący undo-toast w karcie posta działa
-bez zmian.
+Soft-delete: `post.deletedAt`, deleting = moving to the trash (settings →
+Trash: restore / delete forever), permanent deletion after 30 days by the
+worker scheduler (`trash-purge`, hourly; media goes to S3 GC). Note:
+purging a parent also deletes replies (FK cascade), like the former hard
+deletion. The existing undo toast on the post card works unchanged.
 
-## Scheduler: kapsuły i odliczanie Stories
+## Scheduler: capsules and Stories countdown
 
-- Time Capsule: worker otwiera kapsuły po `opensAt` (tick co 15 s +
-  job `capsule-open` planowany przy tworzeniu), powiadomienie
-  `capsule_opened` + realtime + push. Lazy-open przy odczycie zostaje
-  jako siatka bezpieczeństwa; wspólny atomowy claim zapobiega dubletom.
-- Stories countdown: subskrypcje „remind” dostają powiadomienie
-  `story_countdown_ended` + realtime + push po `endsAt`
-  (`story_interaction.notifiedAt` jako claim; zniknięty element jest
-  oznaczany po cichu).
+- Time Capsule: the worker opens capsules after `opensAt` (a tick every
+  15 s + a `capsule-open` job scheduled at creation), a `capsule_opened`
+  notification + realtime + push. Lazy-open on read remains as a safety net;
+  a shared atomic claim prevents duplicates.
+- Stories countdown: "remind" subscriptions get a
+  `story_countdown_ended` notification + realtime + push after `endsAt`
+  (`story_interaction.notifiedAt` as the claim; a vanished item is marked
+  silently).
 
 ## S3 GC
 
-`countObjectReferences` sprawdza 20 źródeł referencji przed usunięciem
-obiektu: załączniki czatu, naklejki, media wiadomości, posty
-(image/link/treść; posty w koszu celowo trzymają referencje do purge),
-awatar/banner, stories i wyróżnione, boardy, rozmowy i tapety, eventy,
-projekty, kapsuły oraz skany JSON (galerie, featured media, elementy
-stories, linki profilu) partiami. Błąd sprawdzenia źródła = obiekt
-zostaje. Tylko klucze `uploads/`. `S3_GC_DRY_RUN=true` = tryb log-only
-(„would delete”). Wygasłe stories też zgłaszają media do GC.
+`countObjectReferences` checks 20 reference sources before deleting an
+object: chat attachments, stickers, message media, posts (image/link/
+content; posts in the trash deliberately hold references until purge),
+avatar/banner, stories and highlights, boards, conversations and
+wallpapers, events, projects, capsules, and JSON scans (galleries, featured
+media, story items, profile links) in batches. An error checking a source =
+the object stays. Only `uploads/` keys. `S3_GC_DRY_RUN=true` = log-only mode
+("would delete"). Expired stories also report media to GC.
 
-## Admin: optymalizacje zapytań
+## Admin: query optimizations
 
-- `openReports` liczone w SQL po relacji `review` (koniec pobierania
-  wszystkich id), lista zgłoszeń z paginacją w SQL (koniec cichego
-  limitu 500), lista postów bez ładowania całej `post_moderation`
-  (relacja + filtry `hiddenOnly`/`trashedOnly`), aktywność 56 dni
-  pobierana raz (30 dni wyliczane w pamięci), statystyki storage jedną
-  agregacją użytkownika. Dashboard pokazuje też liczby ukrytych i
-  postów w koszu.
+- `openReports` counted in SQL via the `review` relation (no more fetching
+  all ids), the report list with SQL pagination (no more silent 500 limit),
+  the post list without loading all of `post_moderation` (relation +
+  `hiddenOnly`/`trashedOnly` filters), 56 days of activity fetched once (30
+  days computed in memory), storage statistics with a single user
+  aggregation. The dashboard also shows the counts of hidden posts and posts
+  in the trash.
 
-## Docker: piny, Redis requirepass, silo zamiast MinIO
+## Docker: pins, Redis requirepass, silo instead of MinIO
 
-- Wszystkie obrazy przypięte do dokładnych wersji (nadpisywalne przez
-  `*_IMAGE`): `postgres:16.9`, `redis:7.4.5`, `coturn/coturn:4.19.2-r0`,
+- All images pinned to exact versions (overridable via `*_IMAGE`):
+  `postgres:16.9`, `redis:7.4.5`, `coturn/coturn:4.19.2-r0`,
   `livekit/livekit-server:v1.13.11`,
   `pgsty/silo:RELEASE.2026-11-12T00-00-00Z`.
-- **MinIO community zniknęło z Docker Huba we wrześniu 2026** (obrazy
-  `minio/minio` i `minio/mc` usunięte, repo zarchiwizowane) — pinowanie
-  starych tagów nie zadziała. Silo to utrzymywany fork: ten sam S3 API,
-  zmienne `MINIO_*`, format danych i klient `mcli`. Usługa nadal nazywa
-  się `minio`, więc `S3_ENDPOINT` i reszta konfiguracji bez zmian.
-- Redis zawsze z `--requirepass $REDIS_PASSWORD` (domyślne hasło dev;
-  to samo hasło trafia do `REDIS_URL` serwera i konfiguracji LiveKit).
+- **MinIO community disappeared from Docker Hub in September 2026** (the
+  `minio/minio` and `minio/mc` images removed, the repo archived) — pinning
+  old tags will not work. Silo is a maintained fork: the same S3 API,
+  `MINIO_*` variables, data format, and `mcli` client. The service is still
+  called `minio`, so `S3_ENDPOINT` and the rest of the configuration are
+  unchanged.
+- Redis always with `--requirepass $REDIS_PASSWORD` (a default dev
+  password; the same password goes into the server's `REDIS_URL` and the
+  LiveKit configuration).
 
-## Migracje
+## Migrations
 
-- Nowa migracja baseline `20261213000000_baseline_initial` — bez niej
-  `migrate deploy` na pustej bazie padał (tabele początkowe nie były
-  tworzone przez żadną migrację). Szczegóły: `docs/migrations-audit.md`.
-- `scripts/audit-migrations.mjs` — statyczny audyt schemat vs migracje
-  (118/118 tabel, brak brakujących kolumn/indeksów/FK), w CI.
-- `scripts/verify-migrations.sh` poprawiony: właściwy użytkownik
-  (`blabber`), jednorazowa baza `*_verify`, `migrate deploy` zamiast
-  destrukcyjnego resetu, guard nazwy bazy, timeout z kodem błędu.
-- Do zastosowania na żywej bazie: baseline (no-op albo
+- The new baseline migration `20261213000000_baseline_initial` — without it,
+  `migrate deploy` on an empty database failed (the initial tables were not
+  created by any migration). Details: `docs/migrations-audit.md`.
+- `scripts/audit-migrations.mjs` — a static schema-vs-migrations audit
+  (118/118 tables, no missing columns/indexes/FKs), in CI.
+- `scripts/verify-migrations.sh` fixed: the correct user (`blabber`), a
+  one-off `*_verify` database, `migrate deploy` instead of a destructive
+  reset, a database-name guard, a timeout with an error code.
+- To apply on the live database: the baseline (a no-op or
   `migrate resolve --applied`) + `20261216100000_beta1_passkeys_soft_delete`
-  oraz wcześniejsze niezastosowane migracje etapów/bety.
+  and earlier unapplied stage/beta migrations.
 
 ## CI (.github/workflows/ci.yml)
 
-Joby: `static` (typecheck turbo, audyt i18n, audyt migracji), `unit`
-(vitest web z coverage jako artefakt + testy API `node:test`),
-`build`, `migrations` (services Postgres+Redis, `migrate deploy` od
-pustej bazy), `e2e` (Postgres service + Redis requirepass i Silo przez
-`docker run`, migracje, build, serwer+preview, Playwright
-chromium/firefox/webkit/mobile, artefakty przy błędzie). Cache pnpm
-i przeglądarek Playwright, concurrency cancel-in-progress, timeouty
-per job, wyłącznie testowe sekrety w env. Nowe skrypty: root
-`test:web`/`test:api`/`test:e2e`/`audit:migrations`, `@blabber/api`
-`test`. `@playwright/test` jest teraz devDependency roota,
-`@vitest/coverage-v8` devDependency weba, `tsx` devDependency api.
+Jobs: `static` (turbo typecheck, i18n audit, migration audit), `unit`
+(vitest web with coverage as an artifact + API `node:test` tests), `build`,
+`migrations` (Postgres+Redis services, `migrate deploy` from an empty
+database), `e2e` (a Postgres service + Redis requirepass and Silo via
+`docker run`, migrations, build, server+preview, Playwright
+chromium/firefox/webkit/mobile, artifacts on failure). pnpm and Playwright
+browser caches, concurrency cancel-in-progress, per-job timeouts, only test
+secrets in env. New scripts: root
+`test:web`/`test:api`/`test:e2e`/`audit:migrations`, `@blabber/api` `test`.
+`@playwright/test` is now a root devDependency, `@vitest/coverage-v8` a web
+devDependency, `tsx` an api devDependency.
 
-CI nie było uruchomione na GitHubie w tym środowisku — pierwszy przebieg
-zweryfikuje m.in. pobranie silnika Prismy, obrazy silo/redis i scenariusze
-e2e na żywym stacku.
+CI was not run on GitHub in this environment — the first run will verify,
+among other things, downloading the Prisma engine, the silo/redis images,
+and e2e scenarios on a live stack.

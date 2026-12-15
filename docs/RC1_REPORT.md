@@ -1,51 +1,51 @@
-# incommon Beta RC1 — raport
+# incommon Beta RC1 — report
 
-Baza: `b752e33` + CI `6667809`. Środowisko wykonawcze: brak Dockera,
-Postgresa, Redisa, MinIO i żywych przeglądarek; silnik Prismy niedostępny.
-Dlatego **nic nie ma statusu ✅** — ✅ wymaga dowodu end-to-end, którego tu
-nie da się wykonać. GitHub Actions nadal zablokowane billingiem konta
-(przebieg #1 nie wystartował); RC1 usuwa zależność weryfikacji od CI przez
-lokalną ścieżkę `pnpm verify:all`.
+Base: `b752e33` + CI `6667809`. Execution environment: no Docker,
+Postgres, Redis, MinIO or live browsers; Prisma engine unavailable.
+That is why **nothing has the ✅ status** — ✅ requires end-to-end evidence, which cannot
+be produced here. GitHub Actions is still blocked by account billing
+(run #1 did not start); RC1 removes verification's dependence on CI through
+the local `pnpm verify:all` path.
 
-## Statusy per obszar
+## Statuses per area
 
-| Obszar | Status | Dowód / ograniczenie |
+| Area | Status | Evidence / limitation |
 |---|---|---|
-| Lokalna weryfikacja (`setup:local`, `dev:full`, `verify:all`, `test:integration/e2e/load/accessibility`, `beta:check`, `doctor`, `healthcheck`) | 🟡 | Skrypty Node cross-platform; `beta:check` tutaj: PASS=11 FAIL=0 SKIP=12; `verify:all` raportuje SKIP z powodami zamiast fałszywego sukcesu. Pełne przejście wymaga Dockera |
-| `docker-compose.test.yml` (Postgres, Redis-auth, Silo/MinIO, Mailpit, LiveKit, coturn, profile app/e2e) | 🟡 | YAML zwalidowany, piny i healthchecki; boot niezweryfikowany |
-| Zaproszenia atomowe + rezerwacje + wygasanie | 🟡 | Claim warunkowy przed kontem, TTL 15 min, test wyścigu o ostatnie miejsce; migracja `20261217010000_rc1_backend` niezastosowana |
-| Rate limity Redis + fallback | 🟡 | Lua INCR/PEXPIRE, timeout 250 ms, breaker; żywy Redis niezweryfikowany |
-| Kolejka e-maili i ponawianie powiadomień | 🟡 | Job `email`/push retry z backoffem; żywy SMTP/push niezweryfikowane |
-| S3 doctor / prywatne załączniki | 🟡 | HeadBucket, presign, wykrywanie publicznego `private/`; polityka bucketa po stronie operatora |
-| Awarie usług, circuit breaker, degradacja | 🟡 | Timeouty i breakery Redis/SMTP/S3/LiveKit/GIF/tłumaczeń; testy helperów |
-| Scheduler lease, brak podwójnego wykonania, graceful shutdown, DB 503 | 🟡 | Atomowy claim + heartbeat + fencing, test dwóch instancji na atrapie |
-| Seed demo (50 userów, 500 postów, 1020 interakcji) | 🟡 | Dry-run i guardy przetestowane; insert i logowanie kont demo wymagają bazy po `db:generate` |
-| Scenariusze E2E A–H + audyt wizualny Playwright | 🟡 | 204 testy, `tsc` e2e 0 błędów, `--list` OK; **żaden scenariusz nie wykonany** |
-| Audyt wizualny statyczny (5 rozdzielczości, motywy, języki) | 🟠 | 34 pliki poprawek CSS/kontrastu; wymaga żywego renderu (lista w `docs/rc1-visual-audit.md`) |
-| Wdrożenie jednym poleceniem (compose production, Caddy HTTPS, setup/deploy/rollback/backup/restore/doctor .sh/.ps1) | 🟡 | `bash -n` OK, YAML OK; deploy na VPS niezweryfikowany |
-| Monitoring admina (usługi, metryki API, SSE, kolejki, błędy, migracje, env bez sekretów) | 🟡 | Rzeczywiste sondy i metryki per instancja; żywe usługi niezweryfikowane |
-| `docs/START-HERE.md` (PL, nie-admin) | 🟡 | Kompletna instrukcja; do przejścia przez właściciela na Windows/VPS |
-| Migracje (16 katalogów, w tym nowa RC1) | 🟡 | Audyt statyczny: 0 brakujących tabel/kolumn/indeksów/FK; od pustej bazy niezweryfikowane |
-| Lighthouse | 🔴 | **Niezmierzony** — brak przeglądarki; `pnpm lighthouse` przygotowany |
-| Backup i przywracanie | 🟡 | Skrypty rozszerzone o tryb docker, pusty backup = błąd; restore niezweryfikowany |
-| E2EE | 🔴 | Osobny projekt, tylko `docs/e2ee-plan.md`; bez deklaracji |
+| Local verification (`setup:local`, `dev:full`, `verify:all`, `test:integration/e2e/load/accessibility`, `beta:check`, `doctor`, `healthcheck`) | 🟡 | Cross-platform Node scripts; `beta:check` here: PASS=11 FAIL=0 SKIP=12; `verify:all` reports SKIP with reasons instead of a false success. A full pass requires Docker |
+| `docker-compose.test.yml` (Postgres, Redis-auth, Silo/MinIO, Mailpit, LiveKit, coturn, app/e2e profiles) | 🟡 | YAML validated, pins and healthchecks; boot not verified |
+| Atomic invitations + reservations + expiry | 🟡 | Conditional claim before the account, 15 min TTL, race test for the last spot; migration `20261217010000_rc1_backend` not applied |
+| Redis rate limits + fallback | 🟡 | Lua INCR/PEXPIRE, 250 ms timeout, breaker; live Redis not verified |
+| Email queue and notification retries | 🟡 | `email` job/push retry with backoff; live SMTP/push not verified |
+| S3 doctor / private attachments | 🟡 | HeadBucket, presign, detection of a public `private/`; bucket policy on the operator's side |
+| Service failures, circuit breaker, degradation | 🟡 | Timeouts and breakers for Redis/SMTP/S3/LiveKit/GIF/translations; helper tests |
+| Scheduler lease, no double execution, graceful shutdown, DB 503 | 🟡 | Atomic claim + heartbeat + fencing, two-instance test on a mock |
+| Demo seed (50 users, 500 posts, 1020 interactions) | 🟡 | Dry-run and guards tested; insert and demo account login require a database after `db:generate` |
+| E2E scenarios A–H + Playwright visual audit | 🟡 | 204 tests, e2e `tsc` 0 errors, `--list` OK; **no scenario executed** |
+| Static visual audit (5 resolutions, themes, languages) | 🟠 | 34 files of CSS/contrast fixes; requires a live render (list in `docs/rc1-visual-audit.md`) |
+| One-command deployment (production compose, Caddy HTTPS, setup/deploy/rollback/backup/restore/doctor .sh/.ps1) | 🟡 | `bash -n` OK, YAML OK; deployment to a VPS not verified |
+| Admin monitoring (services, API metrics, SSE, queues, errors, migrations, env without secrets) | 🟡 | Real probes and per-instance metrics; live services not verified |
+| `docs/START-HERE.md` (non-admin) | 🟡 | Complete instructions; to be walked through by the owner on Windows/VPS |
+| Migrations (16 directories, including the new RC1 one) | 🟡 | Static audit: 0 missing tables/columns/indexes/FKs; from an empty database not verified |
+| Lighthouse | 🔴 | **Unmeasured** — no browser; `pnpm lighthouse` prepared |
+| Backup and restore | 🟡 | Scripts extended with docker mode, empty backup = error; restore not verified |
+| E2EE | 🔴 | A separate project, only `docs/e2ee-plan.md`; no declaration |
 
-## Rzeczywiste wyniki testów (to środowisko, 2026-12-14)
+## Actual test results (this environment, 2026-12-14)
 
-- Vitest web: **164/164** (19 plików).
-- Testy API node:test: **190/190** (było 167; +13 RC1 backend, +10 monitoring).
-- `vite build` web: OK (ostrzeżenie o chunku >500 kB, istniejące).
-- `node scripts/check-i18n.mjs`: clean (zero hardcoded, +115 kluczy
-  `monitoring.*` × 6 języków).
-- `node scripts/audit-migrations.mjs`: brak braków.
-- E2E: `tsc --noEmit -p e2e/tsconfig.json` 0 błędów;
-  `playwright test --list`: 204 testy / 12 plików. Wykonanych: **0**.
-- `beta:check`: PASS=11 FAIL=0 SKIP=12 (SKIP = Docker/kryteria ludzkie).
-- Seed: dry-run OK (50/500/1020), guardy odmowy przetestowane.
-- Typecheck całości: pada na brakującym wygenerowanym kliencie Prismy
-  (stan środowiska); nowe pliki bez błędów typów wg pakietów.
+- Vitest web: **164/164** (19 files).
+- API node:test tests: **190/190** (was 167; +13 RC1 backend, +10 monitoring).
+- Web `vite build`: OK (warning about a chunk >500 kB, pre-existing).
+- `node scripts/check-i18n.mjs`: clean (zero hardcoded, +115 `monitoring.*` keys
+  × 6 languages).
+- `node scripts/audit-migrations.mjs`: no gaps.
+- E2E: `tsc --noEmit -p e2e/tsconfig.json` 0 errors;
+  `playwright test --list`: 204 tests / 12 files. Executed: **0**.
+- `beta:check`: PASS=11 FAIL=0 SKIP=12 (SKIP = Docker/human criteria).
+- Seed: dry-run OK (50/500/1020), refusal guards tested.
+- Whole-project typecheck: fails on the missing generated Prisma client
+  (environment state); new files without type errors per package.
 
-## Dokładne komendy do wykonania w środowisku z Dockerem
+## Exact commands to run in an environment with Docker
 
 ```bash
 pnpm setup:local
@@ -60,24 +60,24 @@ pnpm lighthouse
 pnpm beta:check
 ```
 
-Szczegóły: `docs/START-HERE.md`, `docs/rc1-verify.md`, `docs/rc1-e2e.md`.
+Details: `docs/START-HERE.md`, `docs/rc1-verify.md`, `docs/rc1-e2e.md`.
 
-## Ograniczenia i ryzyka RC1
+## RC1 limitations and risks
 
-- Akceptacja odwołania moderacyjnego nie przywraca posta automatycznie
-  (osobny Unhide) — zachowanie produktu do decyzji.
-- Metryki API i licznik SSE per instancja, w pamięci.
-- Stare załączniki czatu pod `uploads/` wymagają polityki/migracji obiektów.
-- Payload e-maila z linkiem resetu leży w tabeli `job` do dostarczenia,
-  potem czyszczony.
-- Piny obrazów (Mailpit, Caddy, Playwright) do potwierdzenia przy
-  pierwszym pullu; healthchecki usług niezweryfikowane bootem.
-- Lokalny Postgres z compose wymaga `@prisma/adapter-pg` do seeda
-  (instrukcja w `docs/rc1-seed-monitoring.md`).
+- Accepting a moderation appeal does not restore the post automatically
+  (a separate Unhide) — product behavior to be decided.
+- API metrics and the SSE counter per instance, in memory.
+- Old chat attachments under `uploads/` require an object policy/migration.
+- The email payload with the reset link sits in the `job` table until delivery,
+  then is cleaned up.
+- Image pins (Mailpit, Caddy, Playwright) to be confirmed at the
+  first pull; service healthchecks not verified by boot.
+- Local Postgres from compose requires `@prisma/adapter-pg` for the seed
+  (instructions in `docs/rc1-seed-monitoring.md`).
 
-## Ocena gotowości
+## Readiness assessment
 
-**RC1 kodowo kompletne, niegotowe do zaproszenia testerów** do czasu:
-zielonego `verify:all` z Dockerem, migracji od pustej bazy, wykonanych
-scenariuszy E2E A–H, przetestowanego backup+restore i HTTPS na stagingu.
-Kryteria: `docs/beta-readiness.md`, sprawdzane przez `pnpm beta:check`.
+**RC1 complete in code, not ready to invite testers** until:
+a green `verify:all` with Docker, migrations from an empty database, executed
+E2E scenarios A–H, a tested backup+restore and HTTPS on staging.
+Criteria: `docs/beta-readiness.md`, checked by `pnpm beta:check`.

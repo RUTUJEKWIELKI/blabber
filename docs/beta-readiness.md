@@ -1,109 +1,109 @@
-# Zamknięta beta: mechanika i kryteria
+# Closed beta: mechanics and criteria
 
-Status na 2026-12-16 (Etap Beta 7). Ten dokument **nie deklaruje
-gotowości** do uruchomienia bety — to checklista kryteriów do odhaczenia
-na żywym środowisku oraz opis mechaniki. Wiele pozycji zależy od
-wcześniejszych etapów (migracje, Docker, SMTP, S3, LiveKit), których
-stan opisuje [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Status as of 2026-12-16 (Beta Stage 7). This document **does not declare
+readiness** to launch the beta — it is a checklist of criteria to tick off
+on a live environment and a description of the mechanics. Many items depend on
+earlier stages (migrations, Docker, SMTP, S3, LiveKit), whose
+state is described in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
-## Mechanika (zaimplementowana w kodzie)
+## Mechanics (implemented in code)
 
-- **Tryb invite-only:** `BETA_INVITE_ONLY=true` na serwerze. Rejestracja
-  e-mailem wymaga ważnego kodu (`betaInviteCode` w formularzu / link
-  `/register?invite=BETA-XXXXX-XXXXX`); egzekwowanie w hooku tworzenia
-  użytkownika Better Auth, więc pierwsze logowanie OAuth (nowe konto)
-  też jest blokowane, a istniejące konta logują się normalnie.
-- **Kody:** panel admina → Beta. Limit użyć, data wygaśnięcia, etykieta,
-  unieważnianie. Zużycie jest atomowe (warunkowy update), jedno
-  wykorzystanie na konto, odznaka **Beta Tester** (`beta-tester`)
-  przyznawana automatycznie.
-- **Lista oczekujących:** formularz na landingu (widoczny w trybie
-  invite-only). Admin zaprasza z listy — powstaje kod jednorazowy na
-  14 dni; e-mail wychodzi tylko przy skonfigurowanym SMTP, panel mówi
-  wprost, czy wysyłka się udała.
-- **Feedback:** przycisk w aplikacji → tabela `feedback` → panel admina
+- **Invite-only mode:** `BETA_INVITE_ONLY=true` on the server. Email
+  registration requires a valid code (`betaInviteCode` in the form / link
+  `/register?invite=BETA-XXXXX-XXXXX`); enforcement in the Better Auth user
+  creation hook, so a first OAuth sign-in (new account)
+  is also blocked, while existing accounts sign in normally.
+- **Codes:** admin panel → Beta. Use limit, expiry date, label,
+  revocation. Consumption is atomic (conditional update), one
+  use per account, **Beta Tester** badge (`beta-tester`)
+  awarded automatically.
+- **Waitlist:** form on the landing page (visible in invite-only mode).
+  The admin invites from the list — a one-time code for
+  14 days is created; the email only goes out with SMTP configured, and the panel says
+  plainly whether sending succeeded.
+- **Feedback:** button in the app → `feedback` table → admin panel
   → Beta (triage open/reviewed/closed).
-- **Changelog / pomoc:** publiczne `/changelog` (dane w
-  `apps/web/src/lib/beta7.ts`, treści i18n ×6) i `/help` (FAQ i18n ×6).
-- **Przewodnik:** tour po zalogowaniu, pomijalny, stan per konto
-  (`beta_tour_state`) + fallback localStorage, restart z `/help`.
-- **Status:** `/status` (po zalogowaniu) + `GET /health` z usługami
+- **Changelog / help:** public `/changelog` (data in
+  `apps/web/src/lib/beta7.ts`, i18n content ×6) and `/help` (FAQ i18n ×6).
+- **Guide:** tour after signing in, skippable, state per account
+  (`beta_tour_state`) + localStorage fallback, restart from `/help`.
+- **Status:** `/status` (after signing in) + `GET /health` with services
   database/redis/storage/jobs (`ok`/`error`/`not_configured`).
-- **PWA:** prompt aktualizacji — nowy service worker czeka na zgodę
-  użytkownika zamiast podmieniać assety w trakcie sesji.
-- **Błędy klienta:** `window.onerror` + unhandledrejection →
-  `beta.reportClientError` → `ErrorLog` (`source: "client"`), z
-  deduplikacją, rate limitem i czyszczeniem sekretów z URL-i.
-- **Backupy:** `scripts/backup.sh` / `scripts/restore.sh`,
-  procedury w [deployment.md](deployment.md).
+- **PWA:** update prompt — the new service worker waits for the user's
+  consent instead of swapping assets mid-session.
+- **Client errors:** `window.onerror` + unhandledrejection →
+  `beta.reportClientError` → `ErrorLog` (`source: "client"`), with
+  deduplication, a rate limit and scrubbing secrets from URLs.
+- **Backups:** `scripts/backup.sh` / `scripts/restore.sh`,
+  procedures in [deployment.md](deployment.md).
 
-Migracja: `20261216070000_beta_launch` (addytywna, **niezastosowana**
-na żadnej żywej bazie w ramach tego etapu; przed włączeniem trybu
-invite-only wymagane `db:generate` + migracja).
+Migration: `20261216070000_beta_launch` (additive, **not applied**
+to any live database as part of this stage; before enabling invite-only
+mode, `db:generate` + migration are required).
 
-## Kryteria zamkniętej bety (checklista)
+## Closed beta criteria (checklist)
 
-### Infrastruktura i dane
-- [ ] Żywe środowisko wstaje z docker-compose (postgres, redis, minio,
-      coturn, livekit) i przechodzi smoke test z deployment.md.
-- [ ] Wszystkie migracje zastosowane, w tym `20261216070000_beta_launch`;
-      `db:generate` wykonane, typy się zgadzają.
-- [ ] Backup wykonany i **przetestowany restore** na bazie scratch
-      (data + wynik zapisane); harmonogram backupów działa poza hostem.
-- [ ] `/health` monitorowane z zewnątrz, alarm na 503/degraded działa.
-- [ ] TLS na web/api, poprawne `BETTER_AUTH_URL`/`CORS_ORIGIN`.
+### Infrastructure and data
+- [ ] A live environment comes up from docker-compose (postgres, redis, minio,
+      coturn, livekit) and passes the smoke test from deployment.md.
+- [ ] All migrations applied, including `20261216070000_beta_launch`;
+      `db:generate` done, types agree.
+- [ ] Backup made and **restore tested** on a scratch database
+      (date + result recorded); the backup schedule works off-host.
+- [ ] `/health` monitored externally, the 503/degraded alarm works.
+- [ ] TLS on web/api, correct `BETTER_AUTH_URL`/`CORS_ORIGIN`.
 
-### Konta i zaproszenia
-- [ ] `BETA_INVITE_ONLY=true` przetestowane na żywo: rejestracja bez kodu
-      odrzucona, z kodem działa, kod jednorazowy nie działa drugi raz,
-      OAuth nowego konta zablokowane, istniejące konto loguje się.
-- [ ] SMTP działa: maile weryfikacji/resetu i zaproszenia z listy
-      oczekujących dochodzą (nie do spamu) z poprawną domeną nadawcy.
-- [ ] Pierwszy admin przez `ADMIN_EMAILS`, panel Beta dostępny tylko dla
-      adminów (moderator nie widzi zakładki).
-- [ ] Decyzja: limit miejsc bety i tempo zapraszania z listy.
+### Accounts and invitations
+- [ ] `BETA_INVITE_ONLY=true` tested live: registration without a code
+      rejected, with a code works, a one-time code does not work a second time,
+      OAuth for a new account blocked, an existing account signs in.
+- [ ] SMTP works: verification/reset emails and waitlist invitations
+      arrive (not in spam) with the correct sender domain.
+- [ ] First admin via `ADMIN_EMAILS`, Beta panel available only to
+      admins (a moderator does not see the tab).
+- [ ] Decision: beta seat limit and the pace of inviting from the list.
 
-### Produkt
-- [ ] Feedback z aplikacji dociera do panelu i ktoś go przegląda
-      (właściciel + rytm triage).
-- [ ] Tour, changelog i help sprawdzone w przeglądarce (PL + EN min.),
-      landing z formularzem listy oczekujących działa na mobile.
-- [ ] Status page pokazuje prawdziwy stan usług; celowe wyłączenie
-      redisa/S3 daje `error`, brak konfiguracji daje `not_configured`.
-- [ ] PWA: deploy nowej wersji pokazuje prompt aktualizacji, reload
-      nie gubi szkicu wpisu.
-- [ ] Błędy klienta widoczne w admin → Errors po celowym błędzie testowym.
+### Product
+- [ ] Feedback from the app reaches the panel and someone reviews it
+      (owner + triage rhythm).
+- [ ] Tour, changelog and help checked in the browser (Polish + English at minimum),
+      landing page with the waitlist form works on mobile.
+- [ ] The status page shows the real state of services; deliberately turning off
+      redis/S3 gives `error`, missing configuration gives `not_configured`.
+- [ ] PWA: deploying a new version shows the update prompt, reload
+      does not lose a post draft.
+- [ ] Client errors visible in admin → Errors after a deliberate test error.
 
-### Bezpieczeństwo i prawo
-- [ ] Rate limity (lista oczekujących, feedback, błędy klienta) — świadoma
-      decyzja, że in-memory per instancja wystarcza na skalę bety.
-- [ ] Prywatność: użytkownicy bety wiedzą, że DM nie mają jeszcze E2EE
-      (help Q4 mówi to wprost); polityka prywatności i regulamin
-      opublikowane przed zaproszeniami spoza kręgu znajomych.
-- [ ] Eksport i usunięcie konta działają na żywej bazie (Etap 5).
-- [ ] Sekrety produkcyjne poza repo, rotacja po osobach z dostępem.
+### Security and law
+- [ ] Rate limits (waitlist, feedback, client errors) — a conscious
+      decision that in-memory per instance is enough at beta scale.
+- [ ] Privacy: beta users know that DMs do not have E2EE yet
+      (help Q4 says this plainly); privacy policy and terms
+      published before invitations beyond the circle of friends.
+- [ ] Account export and deletion work on a live database (Stage 5).
+- [ ] Production secrets outside the repo, rotation after people with access.
 
-### Operacje
-- [ ] Plan rollbacku przećwiczony lub przynajmniej przeczytany przez
-      osobę dyżurną (deployment.md).
-- [ ] Kanał komunikacji z testerami (gdzie zgłaszać awarie poza feedbackiem).
-- [ ] Kryteria zakończenia bety ustalone z góry (liczba użytkowników,
-      stabilność, lista funkcji) — decyzja właściciela, nie tego dokumentu.
+### Operations
+- [ ] Rollback plan rehearsed or at least read by
+      the person on duty (deployment.md).
+- [ ] Communication channel with testers (where to report outages besides feedback).
+- [ ] Beta end criteria set in advance (number of users,
+      stability, feature list) — the owner's decision, not this document's.
 
-## Znane ograniczenia mechaniki
+## Known limitations of the mechanics
 
-- Wyścig o ostatnie użycie kodu: walidacja przy rejestracji i zużycie po
-  utworzeniu konta są dwoma krokami. Przy równoczesnej rejestracji na
-  ostatnie użycie konto powstanie, ale bez odznaki (log serwera
-  `[beta] invite no longer redeemable`). Kody jednorazowe z listy
-  oczekujących nie są współdzielone, więc dotyczy to głównie kodów
-  wielokrotnych na granicy limitu.
-- Zatwierdzenia rejestracji i rate limity są w pamięci instancji;
-  przy wielu instancjach serwera rejestracja musi trafiać na tę samą
-  instancję w ramach jednego żądania (spełnione — jeden request HTTP),
-  a rate limity liczą się per instancja.
-- E-mail z zaproszeniem wysyła się synchronicznie w mutacji admina;
-  brak kolejki ponowień — przy błędzie SMTP kod zostaje w panelu.
-- `/health` storage sprawdza tylko osiągalność endpointu (HEAD bez
-  poświadczeń), nie poprawność kluczy ani zapisywalność bucketa.
-- Feedback wymaga zalogowania; niezalogowani mają tylko listę oczekujących.
+- Race for the last use of a code: validation at registration and consumption after
+  account creation are two steps. With simultaneous registration for the
+  last use, the account will be created, but without the badge (server log
+  `[beta] invite no longer redeemable`). One-time codes from the
+  waitlist are not shared, so this mainly concerns multi-use
+  codes at the limit boundary.
+- Registration approvals and rate limits are in instance memory;
+  with multiple server instances, registration must hit the same
+  instance within a single request (satisfied — one HTTP request),
+  and rate limits count per instance.
+- The invitation email is sent synchronously in the admin mutation;
+  no retry queue — on an SMTP error the code stays in the panel.
+- `/health` storage only checks endpoint reachability (HEAD without
+  credentials), not key correctness or bucket writability.
+- Feedback requires signing in; signed-out users only have the waitlist.

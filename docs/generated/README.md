@@ -1,5 +1,10 @@
-# Wygenerowany schemat referencyjny Better Auth
+# Generated Better Auth reference schema
 
-Ten katalog jest celem `pnpm auth:generate`. Plik `auth-reference.prisma` służy wyłącznie do porównania po zmianie pluginów auth.
+This directory is the target of `pnpm auth:generate`. The
+`auth-reference.prisma` file exists only for comparison after changing auth
+plugins.
 
-NIE kopiuj go na `packages/db/prisma/schema/auth.prisma`: ten plik jest utrzymywany ręcznie (dodatkowe pola profilu i relacje), a modele `TwoFactor` i `Passkey` są zdefiniowane w `account.prisma` i `beta1.prisma`. Nadpisanie powoduje duplikaty modeli i błąd walidacji Prismy.
+Do NOT copy it over `packages/db/prisma/schema/auth.prisma`: that file is
+maintained by hand (extra profile fields and relations), and the `TwoFactor`
+and `Passkey` models are defined in `account.prisma` and `beta1.prisma`.
+Overwriting it creates duplicate models and a Prisma validation error.
