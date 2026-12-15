@@ -1,11 +1,11 @@
-import { ENV } from "../env";
 import { translate } from "./i18n";
 import { getLanguage } from "./preferences";
+import { getServerOrigin } from "./server-url";
 
 export type EmbedThemeChoice = "light" | "dark" | "auto";
 
 export function serverOrigin(): string {
-  return (ENV.VITE_SERVER_URL ?? "").replace(/\/+$/, "");
+  return getServerOrigin();
 }
 
 export function postShareUrl(postId: string, origin = serverOrigin()): string {

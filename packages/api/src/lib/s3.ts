@@ -100,6 +100,7 @@ export function allowedTypesForPurpose(
 
 export type S3Config = {
   bucket: string;
+  privateBucket?: string;
   /** Custom endpoint for S3-compatible storage; undefined means AWS S3. */
   endpoint?: string;
   /** S3_REGION, falling back to AWS_REGION. */
@@ -123,9 +124,11 @@ const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, "");
 /** Parse S3 config from an env map. Pure; `env` defaults to process.env. */
 export function readS3Config(env: Record<string, string | undefined> = process.env): S3Config {
   const maxMb = Number.parseFloat(env.S3_UPLOAD_MAX_MB ?? "");
+  const privateBucket = clean(env.S3_PRIVATE_BUCKET);
   return {
     bucket: clean(env.S3_BUCKET) ?? "assets",
-    endpoint: clean(env.S3_ENDPOINT),
+    ...(privateBucket ? { privateBucket } : {}),
+    endpoint: clean(env.S3_ENDPOINT) ?? clean(env.AWS_ENDPOINT_URL_S3),
     region: clean(env.S3_REGION) ?? clean(env.AWS_REGION),
     accessKeyId: clean(env.AWS_ACCESS_KEY_ID),
     secretAccessKey: clean(env.AWS_SECRET_ACCESS_KEY),
@@ -204,12 +207,17 @@ export function isPrivateUploadKey(key: string | null | undefined): boolean {
  *    S3_REGION/AWS_REGION to the bucket's real region on AWS.
  */
 export function buildPublicUrl(
-  config: Pick<S3Config, "publicBase" | "endpoint" | "bucket" | "region">,
+  config: Pick<S3Config, "publicBase" | "endpoint" | "bucket" | "privateBucket" | "region">,
   key: string,
 ): string {
-  if (config.publicBase) return `${stripTrailingSlash(config.publicBase)}/${key}`;
-  if (config.endpoint) return `${stripTrailingSlash(config.endpoint)}/${config.bucket}/${key}`;
-  return `https://${config.bucket}.s3.${config.region ?? "us-east-1"}.amazonaws.com/${key}`;
+  const bucket = bucketForKey(config, key);
+  if (config.publicBase && bucket === config.bucket) return `${stripTrailingSlash(config.publicBase)}/${key}`;
+  if (config.endpoint) return `${stripTrailingSlash(config.endpoint)}/${bucket}/${key}`;
+  return `https://${bucket}.s3.${config.region ?? "us-east-1"}.amazonaws.com/${key}`;
+}
+
+function bucketForKey(config: Pick<S3Config, "bucket" | "privateBucket">, key: string): string {
+  return (key.startsWith("private/") ? config.privateBucket : undefined) ?? config.bucket;
 }
 
 /** Build an S3 client for a config. Path-style addressing, as per owner pattern. */
@@ -378,7 +386,7 @@ export async function createPresignedUploadUrl(options: {
   sign?: PresignSigner;
 }): Promise<string> {
   const command = new PutObjectCommand({
-    Bucket: options.config.bucket,
+    Bucket: bucketForKey(options.config, options.key),
     Key: options.key,
     ContentType: options.contentType,
     ContentLength: options.size,
@@ -403,7 +411,7 @@ export async function createPresignedDownloadUrl(options: {
   client?: S3Client;
   sign?: PresignSigner;
 }): Promise<string> {
-  const command = new GetObjectCommand({ Bucket: options.config.bucket, Key: options.key });
+  const command = new GetObjectCommand({ Bucket: bucketForKey(options.config, options.key), Key: options.key });
   return (options.sign ?? defaultSigner)(
     options.client ?? getS3Client(options.config),
     command,
@@ -461,7 +469,7 @@ export async function deleteObject(options: {
 }): Promise<boolean> {
   const config = options.config ?? readS3Config();
   if (!isSafeUploadKey(options.key) || !isS3Configured(config)) return false;
-  const command = new DeleteObjectCommand({ Bucket: config.bucket, Key: options.key });
+  const command = new DeleteObjectCommand({ Bucket: bucketForKey(config, options.key), Key: options.key });
   const client = options.client ?? getS3Client(config);
   if (options.send) {
     await options.send(client, command);
@@ -731,7 +739,7 @@ export async function checkS3Health(
         send(
           client,
           new PutObjectCommand({
-            Bucket: config.bucket,
+            Bucket: bucketForKey(config, key),
             Key: key,
             Body: "incommon healthcheck",
             ContentType: "text/plain",
@@ -762,7 +770,7 @@ export async function checkS3Health(
       fail(error);
     } finally {
       await withTimeout(
-        send(client, new DeleteObjectCommand({ Bucket: config.bucket, Key: key })),
+        send(client, new DeleteObjectCommand({ Bucket: bucketForKey(config, key), Key: key })),
         S3_OPERATION_TIMEOUT_MS,
         "s3 healthcheck delete",
       ).catch(() => undefined);

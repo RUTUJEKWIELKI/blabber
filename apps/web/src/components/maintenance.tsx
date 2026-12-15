@@ -4,7 +4,7 @@ import { RefreshCw, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { trpc } from "@/utils/trpc";
-import { ENV } from "@/env";
+import { getServerOrigin } from "@/lib/server-url";
 import { useI18n } from "@/lib/i18n";
 import { maintenanceKey, readMaintenance } from "@/lib/maintenance";
 
@@ -37,7 +37,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
     queryKey: maintenanceKey,
     // Public, read-only and unlike /health subject to the maintenance hook.
     queryFn: async ({ signal }) => {
-      const response = await fetch(ENV.VITE_SERVER_URL.replace(/\/$/, "") + "/trpc/beta.config", { signal, cache: "no-store" });
+      const response = await fetch(`${getServerOrigin()}/trpc/beta.config`, { signal, cache: "no-store" });
       const notice = await readMaintenance(response);
       if (notice) return notice;
       if (!response.ok || !(await response.json()).result) throw new Error("Status unavailable");

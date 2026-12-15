@@ -1,6 +1,7 @@
 import { subscribe, type RealtimeEvent } from "@blabber/api/lib/realtime";
+import { createRealtime, rawSql } from "@neon/realtime/server";
 import { fromNodeHeaders } from "better-auth/node";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { auth } from "./services";
 
@@ -12,9 +13,24 @@ import { auth } from "./services";
 // stream out. Single-instance only (see the bus module for the caveat).
 export type RealtimeHandle = { closeAll: () => void; connectionCount: () => number };
 
+export function unreadNotificationsQuery(userId: string) {
+  return rawSql<{ count: number }>(
+    'SELECT count(*)::int AS count FROM public.notification WHERE "recipientId" = $1 AND "readAt" IS NULL',
+    [userId],
+  );
+}
+
 export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle {
   const openStreams = new Set<() => void>();
-  fastify.get("/events", async (request, reply) => {
+  const { DATABASE_URL, NEON_REALTIME_SECRET, NEON_REALTIME_URL } = process.env;
+  const neon = DATABASE_URL && NEON_REALTIME_SECRET && NEON_REALTIME_URL
+    ? createRealtime({
+        db: decodeURIComponent(new URL(DATABASE_URL).pathname.slice(1)),
+        secret: NEON_REALTIME_SECRET,
+        url: NEON_REALTIME_URL,
+      })
+    : null;
+  const streamHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
     });
@@ -40,11 +56,13 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
     const heartbeat = setInterval(() => raw.write(":ping\n\n"), 25_000);
 
     let cleaned = false;
+    let unsubscribeNotifications: (() => void) | undefined;
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
       clearInterval(heartbeat);
       unsubscribe();
+      unsubscribeNotifications?.();
       openStreams.delete(closeStream);
     };
     const closeStream = () => {
@@ -58,12 +76,28 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
     openStreams.add(closeStream);
     request.raw.on("close", cleanup);
     raw.on("close", cleanup);
-  });
+    if (neon) {
+      void neon.subscribe(unreadNotificationsQuery(session.user.id)).then((subscription) => {
+        if (cleaned) {
+          subscription.unsubscribe();
+          return;
+        }
+        unsubscribeNotifications = () => subscription.unsubscribe();
+        subscription.onChange(() => send({ type: "notifications-changed" }));
+        subscription.onStateChange((state) => {
+          if (state.status === "error") request.log.warn("Neon notification subscription stopped");
+        });
+      }).catch(() => request.log.warn("Neon notification subscription unavailable"));
+    }
+  };
+  fastify.get("/events", streamHandler);
+  fastify.get("/api/events", streamHandler);
   return {
     // Graceful shutdown: hijacked SSE sockets would otherwise block
     // fastify.close() forever.
     closeAll: () => {
       for (const close of [...openStreams]) close();
+      neon?.close();
     },
     connectionCount: () => openStreams.size,
   };

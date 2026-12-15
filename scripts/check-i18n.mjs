@@ -54,6 +54,7 @@ const fail = (where, message) => {
 /** Exact string values that are not user copy, with the reason. */
 const ALLOWLIST = new Map([
   ["incommon", "brand name"],
+  ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],
   ["Telegram", "service name in share dialog"],
   ["WhatsApp", "service name in share dialog"],
