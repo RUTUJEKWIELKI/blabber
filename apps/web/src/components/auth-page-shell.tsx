@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
-import { ModeToggle } from "@/components/mode-toggle";
+import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const PANEL_POINTS = ["auth.shellFeature1", "auth.shellFeature2", "auth.shellFeature3"] as const;
@@ -19,9 +19,7 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
         >
           <BrandWordmark />
         </Link>
-        <div className="[&_button]:min-h-11 [&_button]:min-w-11">
-          <ModeToggle />
-        </div>
+        <PublicPreferences />
       </header>
 
       <section className="flex flex-1 items-center justify-center px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8">

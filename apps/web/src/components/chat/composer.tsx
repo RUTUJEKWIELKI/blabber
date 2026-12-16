@@ -529,6 +529,8 @@ export function ChatComposer({
             onBlur={() => setEditorFocused(false)}
             onChange={(event) => richEditor.onValueChange(event.target.value)}
             onKeyDown={(event) => {
+              // Some IMEs clear isComposing before the final Enter (keyCode 229).
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               if (richEditor.handleKeyDown(event)) return;
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();

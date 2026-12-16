@@ -47,6 +47,33 @@ afterEach(() => {
 });
 
 describe("post composer", () => {
+  it("keeps inserted emoji intact across editing, preview, draft storage and publishing", async () => {
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ onPosted, initialContent: "hi!" });
+    const text = screen.getByLabelText<HTMLTextAreaElement>("Write a post");
+    await user.click(text);
+    text.setSelectionRange(2, 2);
+    const emoji = "👩🏽‍💻🇵🇱";
+    const content = `hi${emoji}!`;
+    await user.paste(emoji);
+    expect(text).toHaveValue(content);
+    expect(text.selectionStart).toBe(2 + emoji.length);
+    expect(text).toHaveFocus();
+    expect(readDraft(localStorage, draftStorageKey(author.id))?.content).toBe(content);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(text).toHaveValue("hi!");
+    await user.keyboard("{Control>}y{/Control}");
+    expect(text).toHaveValue(content);
+    await user.click(button("Preview"));
+    const preview = screen.getByRole("region", { name: "Preview" });
+    expect(preview).toHaveTextContent(content);
+    await user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const publish = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("post.create"));
+    expect(JSON.parse(String(publish?.[1]?.body))[0]).toMatchObject({ content });
+    expect(text).toHaveValue("");
+  });
+
   it("offers modes before focus, keeps one body, and previews the right format and limit", async () => {
     const { user } = renderComposer();
     const text = screen.getByLabelText("Write a post");
@@ -164,6 +191,7 @@ describe("post composer", () => {
     const server = vi.mocked(fetch);
     server.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(success({ id: "new" }));
     fireEvent.keyDown(text, { key: "Enter", ctrlKey: true, isComposing: true });
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true, keyCode: 229 });
     expect(server).not.toHaveBeenCalled();
     await user.click(button("Reply"));
     expect(await screen.findByRole("alert")).toBeVisible();

@@ -5,7 +5,8 @@
  * Fails (exit 1) when any of these is true:
  *  1. A web dictionary (pl/en/de/es/fr/uk) or the server dictionary is
  *     missing a key, has an extra/duplicate/empty key, or its {params}
- *     differ from the English base.
+ *     differ from the English base. Public-entry dictionaries must pass
+ *     the same checks against their smaller English subset.
  *  2. Code uses a key that does not exist in the base dictionary:
  *     t("…") / translate(…, "…") / label-style properties / Record values /
  *     return-or-ternary key literals, and translateServer(…, "…") plus
@@ -235,13 +236,13 @@ function parseDictionary(source, where) {
 const paramsOf = (value) =>
   [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 
-function checkParity(dictionaries, where) {
+function checkParity(dictionaries, where, languages = LANGUAGES) {
   const base = dictionaries.get("en");
   if (!base || base.size === 0) {
     fail(where, "English base dictionary is missing or empty");
     return base ?? new Map();
   }
-  for (const language of LANGUAGES) {
+  for (const language of languages) {
     const dict = dictionaries.get(language);
     if (!dict) {
       fail(where, `missing ${language} dictionary`);
@@ -302,6 +303,48 @@ const pluralBases = new Set(
   [...webBase.keys()].filter((k) => k.endsWith(".one")).map((k) => k.slice(0, -4)),
 );
 const webKeyExists = (key) => webBase.has(key) || pluralBases.has(key);
+
+// Keep the full six-language checks independent from the smaller, lazy
+// public dictionaries. Include literal keys used by public components so
+// reusing an existing key there cannot silently introduce English fallback.
+const preferences = read("apps/web/src/lib/preferences.ts");
+const entryCodes = /\bENTRY_LANGUAGES\s*=\s*\[([^\]]*)\]/.exec(preferences)?.[1] ?? "";
+const entryLanguages = [...entryCodes.matchAll(/"([\w-]+)"/g)].map((match) => match[1]);
+const publicDir = "apps/web/src/lib/i18n/public";
+const entryBase = new Map();
+if (preferences !== null && !entryLanguages.length) {
+  fail("apps/web/src/lib/preferences.ts", "missing public-entry language list");
+}
+if (entryLanguages.length) {
+  const entryDicts = new Map([["en", entryBase]]);
+  const publicKeys = new Set(["settings.language"]);
+  for (const key of webBase.keys()) {
+    if (/^(?:landing|auth|validation|kind|meta)\./.test(key)) publicKeys.add(key);
+  }
+  for (const path of walk(join(root, "apps/web/src"))) {
+    const rel = relative(root, path).replaceAll("\\", "/");
+    if (isSkipped(rel)) continue;
+    if (!/\/(?:routes\/(?:index|login|register)|components\/(?:landing[^.]*|sign-(?:in|up)-form|auth-page-shell|account-kind|account\/oauth-buttons|beta7\/beta-section|mode-toggle|loader))\.tsx$/.test(rel)) continue;
+    for (const [, key] of stripComments(read(rel)).matchAll(/"([\w.]+)"/g)) {
+      if (webBase.has(key)) publicKeys.add(key);
+    }
+  }
+  for (const code of entryLanguages) {
+    const rel = `${publicDir}/${code}.ts`;
+    const source = read(rel);
+    if (source === null) {
+      fail(rel, "dictionary file is missing");
+      continue;
+    }
+    const dict = parseDictionary(source, rel);
+    entryDicts.set(code, dict);
+    for (const key of dict.keys()) publicKeys.add(key);
+  }
+  for (const key of publicKeys) {
+    if (webBase.has(key)) entryBase.set(key, webBase.get(key));
+  }
+  checkParity(entryDicts, publicDir, entryLanguages);
+}
 
 const serverDicts = new Map();
 {
@@ -620,5 +663,6 @@ if (findings.length > 0) {
 }
 console.log(
   `check-i18n: clean (${webBase.size} web keys + ${serverBase.size} server keys, ` +
-    `${LANGUAGES.length} languages, 0 missing keys, 0 hardcoded strings outside the allowlist)`,
+    `${LANGUAGES.length} full languages, ${entryBase.size} keys × ${entryLanguages.length} public-entry languages, ` +
+    "0 missing keys, 0 hardcoded strings outside the allowlist)",
 );

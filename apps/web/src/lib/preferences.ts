@@ -4,7 +4,9 @@ export type FeedDensity = "comfortable" | "compact";
 export type ContrastPreference = "normal" | "high";
 export type TextSizePreference = "s" | "m" | "l";
 export type AccentPreference = "blue" | "clay" | "ink";
-export const SUPPORTED_LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"] as const;
+export const FULL_LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"] as const;
+export const ENTRY_LANGUAGES = ["it", "pt-BR", "nl", "cs", "sv", "tr", "ja", "ko"] as const;
+export const SUPPORTED_LANGUAGES = [...FULL_LANGUAGES, ...ENTRY_LANGUAGES] as const;
 export type LanguagePreference = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** Native names, shown in the language selector regardless of UI language. */
@@ -15,6 +17,14 @@ export const LANGUAGE_NAMES: Record<LanguagePreference, string> = {
   es: "Español",
   fr: "Français",
   uk: "Українська",
+  it: "Italiano",
+  "pt-BR": "Português (Brasil)",
+  nl: "Nederlands",
+  cs: "Čeština",
+  sv: "Svenska",
+  tr: "Türkçe",
+  ja: "日本語",
+  ko: "한국어",
 };
 
 export function isSupportedLanguage(value: string): value is LanguagePreference {
@@ -28,6 +38,9 @@ export function isSupportedLanguage(value: string): value is LanguagePreference 
 export function detectLanguage(candidates: readonly string[] | undefined | null): LanguagePreference {
   for (const candidate of candidates ?? []) {
     const prefix = candidate.toLowerCase().split("-")[0] ?? "";
+    // A single Portuguese variant is available. Preserve its regional
+    // tag for formatting, document language and the saved preference.
+    if (prefix === "pt") return "pt-BR";
     if (isSupportedLanguage(prefix)) return prefix;
   }
   return "en";
@@ -66,8 +79,10 @@ function read(key: string): string | null {
 function write(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
+    if (key === KEYS.language) volatileLanguage = undefined;
   } catch {
-    // Storage can be unavailable (private mode); the value still applies for the session.
+    // Keep an explicit selection usable on pages where storage is blocked.
+    if (key === KEYS.language && isSupportedLanguage(value)) volatileLanguage = value;
   }
   try {
     window.dispatchEvent(new CustomEvent(PREFERENCES_EVENT, { detail: { key } }));
@@ -269,8 +284,10 @@ export function setAccent(accent: AccentPreference) {
 
 // --- Language ---
 
+let volatileLanguage: LanguagePreference | undefined;
+
 export function getLanguage(): LanguagePreference {
-  return parseLanguage(read(KEYS.language));
+  return volatileLanguage ?? parseLanguage(read(KEYS.language));
 }
 
 export function setLanguage(language: LanguagePreference) {

@@ -3,6 +3,14 @@
 @import "@blabber/ui/globals.css";
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
+/* Self-host the subsetted Twemoji font, not a per-message image service.
+   Engines without COLRv0 support keep their platform emoji. */
+@import "@emoji-components/twemoji-font/twemoji.css" supports(font-tech(color-COLRv0));
+
+/* RichText code keeps the normal monospace face for non-emoji glyphs. */
+@utility font-mono-emoji {
+  font-family: var(--font-mono), Twemoji;
+}
 
 /*
  * Shell/type aliases on top of the design tokens in packages/ui
@@ -37,6 +45,12 @@
 }
 
 @layer components {
+  /* Match the portal/root text stack to the themed app below. */
+  html,
+  body {
+    font-family: var(--font-sans), Twemoji;
+  }
+
   /* The public noticeboard is paper in daylight and graphite after dark.
      Inherit the reader's accent and contrast choices from the app. */
   .landing-page {
@@ -73,7 +87,7 @@
   }
 
   .v3-title {
-    font-family: var(--font-display);
+    font-family: var(--font-display), Twemoji;
     font-size: var(--v3-text-title);
     font-weight: 650;
     line-height: var(--v3-leading-title);
@@ -90,7 +104,7 @@
   }
 
   .v3-section-title {
-    font-family: var(--font-display);
+    font-family: var(--font-display), Twemoji;
     font-size: var(--v3-text-section);
     font-weight: 600;
     line-height: 1.35;
@@ -104,6 +118,15 @@
    * light/dark/accent/contrast like everything else. The components
    * layer is declared after astryx-theme, so these win.
    */
+  /* Keep the Neutral theme's text fonts first: the Twemoji keycap
+     subset also maps spaces, digits, # and *. Native inputs inherit this
+     stack without rewriting Unicode, moving the caret or losing undo. */
+  [data-astryx-theme="neutral"] {
+    --font-family-body: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      Helvetica, Arial, sans-serif, Twemoji;
+    --font-family-heading: var(--font-family-body);
+  }
+
   [data-astryx-theme] {
     --color-background-body: var(--background);
     --color-background-surface: var(--surface);
@@ -616,7 +639,7 @@ html[data-reduce-motion="true"] *::after {
     box-shadow: var(--shadow-card);
   }
   #settings-panel-account > section > h2 {
-    font-family: var(--font-display);
+    font-family: var(--font-display), Twemoji;
     font-size: var(--v3-text-section);
     line-height: 1.35;
   }

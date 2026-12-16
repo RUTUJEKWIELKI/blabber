@@ -16,8 +16,21 @@ test("composer: restore a draft and its audience, then publish and edit on mobil
   await editor.fill("   ");
   await expect(submit).toBeDisabled();
 
-  const text = uniqueText("Mobile draft");
-  await editor.fill(text);
+  const draft = uniqueText("Mobile draft");
+  const emoji = "👩🏽‍💻🇵🇱";
+  const text = draft + emoji;
+  await editor.fill(draft);
+  // Like an OS picker, insert Unicode through input, without a keydown.
+  await editor.press("End");
+  await page.keyboard.insertText(emoji);
+  await expect(editor).toHaveValue(text);
+  await expect(editor).toBeFocused();
+  if (await page.evaluate(() => CSS.supports("font-tech(color-COLRv0)"))) {
+    await expect(editor).toHaveCSS("font-family", /Twemoji/i);
+    await expect.poll(() => page.evaluate(() =>
+      Array.from(document.fonts).some(face => /twemoji/i.test(face.family) && face.status === "loaded"),
+    )).toBe(true);
+  }
   const preview = form.getByRole("button", { name: "Preview", exact: true });
   await preview.click();
   await expect(form.getByRole("region", { name: "Preview" })).toContainText(text);

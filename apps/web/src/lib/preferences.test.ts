@@ -13,6 +13,7 @@ import {
   setWallpaper,
   setWallpaperEnabled,
   getContrast,
+  FULL_LANGUAGES,
   getFeedDensity,
   getFeedTab,
   getLanguage,
@@ -307,9 +308,10 @@ describe("notification sound", () => {
 });
 
 describe("i18n labels", () => {
-  it("covers the same keys in every language", () => {
+  it("covers the same keys in every full dictionary", () => {
     const englishKeys = Object.keys(dictionaries.en!).sort();
-    for (const dictionary of Object.values(dictionaries)) {
+    for (const language of FULL_LANGUAGES) {
+      const dictionary = dictionaries[language]!;
       expect(Object.keys(dictionary).sort()).toEqual(englishKeys);
       for (const value of Object.values(dictionary)) expect(value.length).toBeGreaterThan(0);
     }

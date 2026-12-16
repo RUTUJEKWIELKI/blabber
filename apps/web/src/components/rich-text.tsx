@@ -100,7 +100,9 @@ function Spoiler({
       {revealed ? (
         children(true)
       ) : (
-        <span aria-hidden="true" className="pointer-events-none">
+        // Color font glyphs and nested link styles can paint even when
+        // their parent's text color is transparent. Hide the entire run.
+        <span aria-hidden="true" className="pointer-events-none opacity-0">
           {children(false)}
         </span>
       )}
@@ -135,7 +137,7 @@ function renderInline(nodes: RichInlineNode[], ctx: RenderContext, keyPrefix: st
         );
       case "code":
         return (
-          <code key={key} className="rounded-[4px] bg-foreground/10 px-1 py-0.5 font-mono text-[0.85em] break-words">
+          <code key={key} className="rounded-[4px] bg-foreground/10 px-1 py-0.5 font-mono-emoji text-[0.85em] break-words">
             {node.value}
           </code>
         );
@@ -232,7 +234,7 @@ function renderBlocks(blocks: RichBlockNode[], ctx: RenderContext, keyPrefix: st
             data-language={block.language ?? undefined}
             className="overflow-x-auto rounded-[12px] bg-foreground/[0.06] p-3 font-mono text-[13px] leading-6 whitespace-pre"
           >
-            <code>{block.value}</code>
+            <code className="font-mono-emoji">{block.value}</code>
           </pre>
         );
       case "blockquote":
@@ -274,7 +276,7 @@ function renderInlineBlocks(blocks: RichBlockNode[], ctx: RenderContext): ReactN
         break;
       case "codeBlock":
         out.push(
-          <code key={`b${index}`} className="rounded-[4px] bg-foreground/10 px-1 py-0.5 font-mono text-[0.85em] whitespace-pre-wrap break-words">
+          <code key={`b${index}`} className="rounded-[4px] bg-foreground/10 px-1 py-0.5 font-mono-emoji text-[0.85em] whitespace-pre-wrap break-words">
             {block.value}
           </code>,
         );

@@ -8,10 +8,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { negotiateLanguage, translateServer } from "../../../../server/src/i18n";
 import { formatDate, formatRelativeTime } from "../format";
-import { detectLanguage, parseLanguage, SUPPORTED_LANGUAGES } from "../preferences";
+import {
+  detectLanguage, ENTRY_LANGUAGES, FULL_LANGUAGES, LANGUAGE_NAMES, parseLanguage, SUPPORTED_LANGUAGES,
+} from "../preferences";
+import { en, type MessageKey } from "./en";
 import { dictionaries, loadAllDictionaries, localizeMessage, translate } from "./index";
 
-// de/es/fr/uk dictionaries are code-split; load them before asserting.
+// Load all code-split dictionaries before checking their contents.
 beforeAll(async () => {
   await loadAllDictionaries();
 });
@@ -24,17 +27,51 @@ describe("dictionary completeness", () => {
   it("has the same non-empty keys with the same {params} in all six languages", () => {
     const englishKeys = Object.keys(dictionaries.en!).sort();
     expect(englishKeys.length).toBeGreaterThan(600);
-    for (const language of SUPPORTED_LANGUAGES) {
+    for (const language of FULL_LANGUAGES) {
       const dictionary = dictionaries[language]!;
       expect(Object.keys(dictionary).sort()).toEqual(englishKeys);
       for (const key of englishKeys) {
-        const value = dictionary[key as keyof typeof dictionary];
+        const value = dictionary[key as MessageKey]!;
         expect(value.trim().length, `${language}:${key}`).toBeGreaterThan(0);
         expect(paramsOf(value), `${language}:${key}`).toEqual(
-          paramsOf(dictionaries.en![key as keyof NonNullable<typeof dictionaries.en>]),
+          paramsOf(en[key as MessageKey]),
         );
       }
     }
+  });
+
+  it("lists every supported language once, with a native name and a loaded dictionary", () => {
+    expect(new Set(SUPPORTED_LANGUAGES).size).toBe(SUPPORTED_LANGUAGES.length);
+    for (const language of SUPPORTED_LANGUAGES) {
+      expect(LANGUAGE_NAMES[language].trim()).toBeTruthy();
+      expect(dictionaries[language]).toBeDefined();
+      expect(parseLanguage(language, ["en"])).toBe(language);
+    }
+  });
+
+  it.each(ENTRY_LANGUAGES)("covers public entry points and preserves placeholders in %s", (code) => {
+    const dictionary = dictionaries[code]!;
+    expect(Object.keys(dictionary).sort()).toEqual(Object.keys(dictionaries.it!).sort());
+    for (const [key, value] of Object.entries(dictionary)) {
+      expect(value.trim().length, key).toBeGreaterThan(0);
+      expect(paramsOf(value), key).toEqual(paramsOf(en[key as MessageKey]));
+    }
+    for (const key of Object.keys(en) as MessageKey[]) {
+      if (/^(landing|auth|validation|kind|meta)\./.test(key)) expect(dictionary[key], key).toBeTruthy();
+    }
+    for (const key of [
+      "landing.heroTitle1", "landing.story.title", "auth.signInButton", "auth.signUpButton",
+      "settings.language", "validation.email", "error.invalidCredentials", "beta7.waitlistNote",
+      "account.twoFactorVerifyBody", "account.oauthApple", "beta1.passkeySignIn",
+    ] as const) {
+      expect(translate(code, key), key).not.toEqual(en[key]);
+    }
+    expect(localizeMessage(code, "Invalid email or password")).toBe(dictionary["error.invalidCredentials"]);
+    expect(localizeMessage(code, "User already exists")).toBe(dictionary["error.emailRegistered"]);
+    expect(localizeMessage(code, "validation.maxChars:160")).toContain("160");
+    expect(translate(code, "nav.bookmarks")).toBe(en["nav.bookmarks"]);
+    expect(translate(code, "count.posts", { count: 1 })).toBe("1 post");
+    expect(translate(code, "count.posts", { count: 0 })).toBe("0 posts");
   });
 
   it("defines one/few/many/other for every plural base", () => {
@@ -82,8 +119,12 @@ describe("translate", () => {
 describe("language detection", () => {
   it("matches BCP-47 prefixes in order and falls back to English", () => {
     expect(detectLanguage(["de-AT", "pl"])).toBe("de");
-    expect(detectLanguage(["pt-BR", "uk-UA"])).toBe("uk");
-    expect(detectLanguage(["pt-BR"])).toBe("en");
+    expect(detectLanguage(["fi-FI", "uk-UA"])).toBe("uk");
+    expect(detectLanguage(["fi-FI"])).toBe("en");
+    expect(detectLanguage(["pt-BR", "uk-UA"])).toBe("pt-BR");
+    expect(detectLanguage(["pt-br"])).toBe("pt-BR");
+    expect(detectLanguage(["pt-PT"])).toBe("pt-BR");
+    expect(detectLanguage(["JA-jp", "it"])).toBe("ja");
     expect(detectLanguage(undefined)).toBe("en");
   });
 
@@ -229,6 +270,16 @@ describe("check-i18n audit script", () => {
     const { status, output } = runAudit(() => {});
     expect(output).toContain("clean");
     expect(status).toBe(0);
+  });
+
+  it("rejects a public translation missing from every entry dictionary", () => {
+    const { status, output } = runAudit((files) => {
+      files.set("apps/web/src/lib/preferences.ts", 'export const ENTRY_LANGUAGES = ["it"] as const;');
+      files.set("apps/web/src/lib/i18n/public/it.ts", 'export default { "meta.title": "Titolo" };');
+      files.set("apps/web/src/routes/login.tsx", 'export const SignIn = () => <h1>{t("home.title")}</h1>;');
+    });
+    expect(status).toBe(1);
+    expect(output).toContain('it is missing key "home.title"');
   });
 
   it("fails when a key is missing in one language", () => {

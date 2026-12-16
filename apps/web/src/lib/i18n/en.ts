@@ -1,5 +1,4 @@
-// en dictionary. Keys are defined by en.ts; every language must
-// provide every key (enforced by the Record type in index.ts).
+// English is the key source for both full and public-entry dictionaries.
 export const en = {
   "meta.title": "incommon — Short posts. Real conversations.",
   "meta.description": "A calm microblog: short posts, replies, likes, bookmarks, notifications, hashtags, and follows.",

@@ -392,6 +392,9 @@ importers:
       '@blabber/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@emoji-components/twemoji-font':
+        specifier: 1.0.0-alpha.4
+        version: 1.0.0-alpha.4
       '@neon/auth':
         specifier: ^0.8.2
         version: 0.8.2(@opentelemetry/api@1.9.1)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(kysely@0.29.9)(mysql2@3.24.4(@types/node@26.6.12))(nanostores@1.5.5)(next@16.5.1(@babel/core@7.29.19)(@opentelemetry/api@1.9.1)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.21)(vitest@5.1.2)
@@ -1164,6 +1167,9 @@ packages:
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
+
+  '@emoji-components/twemoji-font@1.0.0-alpha.4':
+    resolution: {integrity: sha512-+rVK8BAiTuQRcIbQcnaFvHKarmD9cmHR67aaWRioInYFXVo9xeGgQrOaK/KC5GGFIi9Wj6EPoDvaqvbT70+o4g==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -7043,6 +7049,8 @@ snapshots:
     dependencies:
       tslib: 2.9.1
     optional: true
+
+  '@emoji-components/twemoji-font@1.0.0-alpha.4': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

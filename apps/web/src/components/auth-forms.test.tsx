@@ -98,6 +98,27 @@ beforeEach(() => {
 });
 
 describe("auth routes", () => {
+  it.each(["/login", "/register"])("keeps typed fields and the destination when switching language on %s", async (path) => {
+    const invite = path === "/register" ? "&invite=demo" : "";
+    const { router, user } = renderAt(`${path}?returnTo=%2Fdevelopers${invite}`);
+    const email = await screen.findByLabelText("Email");
+    const password = screen.getByLabelText("Password");
+    const href = router.state.location.href;
+    await user.type(email, "someone@example.test");
+    await user.type(password, "sample-password");
+
+    await user.click(screen.getByRole("button", { name: "Language: English" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Polski" }));
+    expect(await screen.findByRole("button", { name: "Język: Polski" })).toBeVisible();
+    expect(screen.getByLabelText("E-mail")).toHaveValue("someone@example.test");
+    expect(screen.getByLabelText("Hasło")).toHaveValue("sample-password");
+    if (path === "/register") expect(screen.getByDisplayValue("demo")).toBeVisible();
+    expect(router.state.location.href).toBe(href);
+    expect(document.documentElement.lang).toBe("pl");
+    expect(authMocks.signInEmail).not.toHaveBeenCalled();
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+  });
+
   it("auth shell renders the accessible brand wordmark", async () => {
     await renderAt("/login");
 

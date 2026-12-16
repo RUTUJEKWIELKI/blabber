@@ -593,7 +593,8 @@ export function PostComposer({
                 void handleImageFile(file);
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
+                // Some IMEs clear isComposing before the final Enter (keyCode 229).
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 if (richEditor.handleKeyDown(event)) {
                   dismissSuggestions();
                   return;
