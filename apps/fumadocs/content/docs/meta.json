@@ -8,6 +8,8 @@
     "realtime",
     "first-bot",
     "bot-api",
+    "sdk",
+    "bot-oauth",
     "integration-recipes",
     "ranking",
     "architecture",

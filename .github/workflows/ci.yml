@@ -79,6 +79,8 @@ jobs:
         run: pnpm run test:api
       - name: Server HTTP tests (including bot API)
         run: pnpm --filter server test
+      - name: Node SDK tests
+        run: pnpm --filter incommon.js test
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v7
@@ -154,6 +156,8 @@ jobs:
   e2e:
     name: Playwright e2e (chromium, firefox, webkit)
     runs-on: ubuntu-latest
+    env:
+      BOT_OAUTH_ENABLED: "true"
     timeout-minutes: 30
     services:
       postgres:

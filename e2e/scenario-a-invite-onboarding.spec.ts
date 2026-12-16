@@ -31,7 +31,7 @@ test("A: invite registration, email verification, onboarding, first post", async
     });
 
     await test.step("verify email through the Mailpit link", async () => {
-      await page.goto("/settings");
+      await page.goto("/settings?section=account");
       const account = page.getByRole("region", { name: "Account security" });
       await expect(account.getByText("Not verified")).toBeVisible({ timeout: 15_000 });
       await account.getByRole("button", { name: "Resend verification email" }).click();
@@ -39,7 +39,7 @@ test("A: invite registration, email verification, onboarding, first post", async
 
       const link = await waitForMailLink(user.email, /verify/i);
       await page.goto(link);
-      await page.goto("/settings");
+      await page.goto("/settings?section=account");
       await expect(
         page.getByRole("region", { name: "Account security" }).getByText("Verified", { exact: true }),
       ).toBeVisible({ timeout: 15_000 });

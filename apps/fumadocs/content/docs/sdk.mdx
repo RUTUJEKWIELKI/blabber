@@ -1,0 +1,107 @@
+---
+title: incommon.js SDK
+description: Install the local npm package, check your bot identity and read public posts with the typed Node.js client.
+---
+
+Use **incommon.js** for a Node.js bot that works with [Bot API v1](./bot-api.mdx).
+The SDK uses HTTP. It does not create a separate account, read DMs, open a WebSocket or receive webhooks.
+
+- **Your own automation:** [create a personal token](./first-bot.mdx).
+- **An integration other people authorize:** [register an OAuth app](./bot-oauth.mdx). Never ask users to paste personal tokens into your app.
+
+## Install from a local build
+
+The SDK in this revision is a **source preview**, not a published npm release.
+Use a tarball from this checkout, not a similarly named registry package.
+The SDK requires Node.js 22 or newer and uses ES modules. For development in the monorepo, use Node.js 24 and the pinned pnpm version.
+
+From the repository root, with workspace dependencies installed as in the
+[local quickstart](./quickstart.mdx), run:
+
+```bash
+pnpm --filter incommon.js build
+cd packages/incommon-js
+npm pack
+```
+
+Copy the resulting `incommon.js-0.1.0.tgz` into a separate, empty bot project.
+From that folder:
+
+```bash
+npm init -y
+npm install ./incommon.js-0.1.0.tgz
+```
+
+## Read public posts
+
+Follow the [first bot guide](./first-bot.mdx) to create a private
+`.env` with `INCOMMON_ORIGIN` and a read-only `INCOMMON_TOKEN`. Use the trusted
+**API origin**, not the docs URL. Keep credentials out of Git, command arguments,
+browser bundles and logs. In deployment, inject them from a secret manager.
+
+Save the following as `check.mjs` beside `.env`:
+
+```js
+import { IncommonClient, IncommonError } from "incommon.js";
+
+const { INCOMMON_ORIGIN: origin, INCOMMON_TOKEN: token } = process.env;
+if (!origin || !token) throw new Error("Missing API origin or bot token");
+
+try {
+  const client = new IncommonClient({ origin, token, timeoutMs: 10_000 });
+  const { owner, credential } = await client.me();
+  if (credential.scopes.length !== 1 || credential.scopes[0] !== "posts:read") {
+    throw new Error("Use a read-only token");
+  }
+  const posts = await client.listPosts();
+  console.log("Account:", owner.username ?? owner.id);
+  console.log("Eligible posts:", posts.length);
+  console.log("Latest:", posts[0]?.createdAt ?? "none yet");
+} catch (error) {
+  if (error instanceof IncommonError) {
+    console.error("Request failed:", error.status ?? "no HTTP status", error.code);
+    if (error.retryAfterSeconds !== undefined) {
+      console.error("Wait at least this many seconds:", error.retryAfterSeconds);
+    }
+  } else {
+    console.error("Check the account and read-only token configuration.");
+  }
+  process.exitCode = 1;
+}
+```
+
+```bash
+node --env-file=.env check.mjs
+```
+
+A result of `0` is valid. The API returns at most 20 eligible original posts
+with an explicit public audience, newest first. It does not return the full
+timeline. See [eligibility rules](./bot-api.mdx#why-is-the-list-empty) and
+[monitoring on a schedule](./integration-recipes.mdx#monitor-an-account-on-a-schedule).
+
+## Client methods
+
+| Method | Required access | Resolves to |
+| --- | --- | --- |
+| `client.me()` | Valid token | `{ owner, credential }` with identity, granted scopes and expiry. |
+| `client.listPosts()` | `posts:read` | An array of posts, not the HTTP wrapper object. |
+| `client.publishPost(content)` | `posts:write` | The published post, including its `id`. |
+
+A post has `id`, `content` and `createdAt`. A write token does not imply
+read access. For a public write, verify the expected owner ID with `me()`,
+show the audience and exact text to the operator, and publish **only after
+confirmation**. There is no edit or delete method in Bot API v1.
+See [an interactive confirmation example](./integration-recipes.mdx#confirm-a-one-off-public-post).
+
+## Recover from errors
+
+The client does not follow redirects or automatically retry requests.
+`IncommonError` carries `code`, an HTTP `status` when available, and
+`retryAfterSeconds` when provided by the server.
+
+- **401:** replace an expired or revoked personal token, or start a fresh OAuth consent flow.
+- **403:** check that the granting account is active and public and that the token has the required scope.
+- **429:** respect the retry delay. Do not start overlapping jobs.
+- **Timeout after publishing:** check the account's timeline before retrying. The server may already have published the post. There is no idempotency key.
+
+When testing is complete, revoke your credential in **Settings → Account → Bot API** and remove the test `.env`.

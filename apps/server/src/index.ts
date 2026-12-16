@@ -14,6 +14,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 
 import { registerBotRoutes } from "./bots";
+import { registerBotOAuthRoutes } from "./bot-oauth";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
@@ -32,7 +33,7 @@ const configuredOrigins = parseOrigins(webOrigins);
 function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
   const normalized = origin.replace(/\/$/, "");
-  if (configuredOrigins.includes(normalized)) return true;
+  if (configuredOrigins.includes(normalized) || normalized === new URL(authOrigin).origin) return true;
   if (ENV.NODE_ENV === "production") return false;
   try {
     const url = new URL(normalized);
@@ -53,7 +54,13 @@ const baseCorsConfig = {
 };
 
 const fastify = Fastify({
-  logger: true,
+  logger: {
+    serializers: {
+      req(request) {
+        return { method: request.method, url: request.url?.split("?")[0] };
+      },
+    },
+  },
   // tRPC batches procedure names into the URL path
   // (/trpc/a.b,c.d,e.f?batch=1), which exceeds Fastify's default
   // 100-char param limit and returns 414 without CORS headers.
@@ -65,14 +72,30 @@ fastify.register(fastifyCors, baseCorsConfig);
 // Maintenance mode (feature flag) + ErrorLog capture. See docs/admin.md.
 registerMaintenance(fastify, db as never);
 
+const botOAuthEnabled = process.env.BOT_OAUTH_ENABLED === "true";
+
 registerBotRoutes(fastify, {
   db,
   webOrigins: configuredOrigins,
+  allowOAuth: botOAuthEnabled,
   sessionUserId: async (req) => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     return session?.user.id ?? null;
   },
 });
+
+if (botOAuthEnabled) {
+  registerBotOAuthRoutes(fastify, {
+    db,
+    webOrigins: configuredOrigins,
+    apiOrigin: new URL(authOrigin).origin,
+    allowLocalRedirects: ENV.NODE_ENV !== "production",
+    session: async (req) => {
+      const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+      return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+    },
+  });
+}
 
 fastify.route({
   method: ["GET", "POST"],

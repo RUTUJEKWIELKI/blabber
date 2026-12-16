@@ -1,5 +1,4 @@
 import { Button } from "@blabber/ui/components/button";
-import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
@@ -7,6 +6,7 @@ import { useState } from "react";
 
 import { ProfileHeader } from "@/components/profile-header";
 import { ProfileTabs } from "@/components/profile-tabs";
+import { ProfileSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -22,28 +22,29 @@ function UserByUsernamePage() {
   const { username } = Route.useParams();
   const { session } = Route.useRouteContext();
   const viewer = session.data!.user;
-  const [previewAsOther, setPreviewAsOther] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState<string | null>(null);
+  const previewAsOther = previewTarget === username;
+  const setPreviewAsOther = (preview: boolean) => setPreviewTarget(preview ? username : null);
   const profileQuery = useQuery(
     trpc.user.profile.queryOptions({ username, previewAsOther: previewAsOther || undefined }),
   );
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-4 sm:py-6">
+      <section className="min-w-0 py-3 sm:py-5">
+        <h1 className="sr-only">{t("profilePage.title")}</h1>
         <Link
           to="/home"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
         </Link>
 
-        <div className="mt-3">
+        <div className="mt-1 wrap-anywhere">
           {profileQuery.isPending ? (
-            <div className="space-y-3 rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) p-4 sm:p-5">
-              <Skeleton className="size-20 rounded-full" />
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-4 w-64" />
+            <div className="rounded-2xl border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) sm:px-5">
+              <ProfileSkeleton />
             </div>
           ) : profileQuery.isError ? (
             <div className="rounded-[16px] border border-destructive/40 bg-destructive/5 px-4 py-6 text-center" role="alert">
@@ -66,6 +67,18 @@ function UserByUsernamePage() {
           )}
         </div>
 
+        {previewAsOther && !profileQuery.isSuccess && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed
+            className="mt-3"
+            onClick={() => setPreviewAsOther(false)}
+          >
+            {t("social.previewAsOther")}
+          </Button>
+        )}
+
         {profileQuery.isSuccess && (
           <ProfileTabs
             key={profileQuery.data.id}
@@ -73,8 +86,6 @@ function UserByUsernamePage() {
             profileName={profileQuery.data.name}
             currentUserId={viewer.id}
             isSelf={profileQuery.data.isSelf && !previewAsOther}
-            followersVisible={profileQuery.data.followerCount !== null}
-            previewAsOther={previewAsOther}
           />
         )}
       </section>

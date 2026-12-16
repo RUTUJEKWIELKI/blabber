@@ -114,4 +114,6 @@ next to `Post checker`. Check the name and confirm with **Revoke**. Run the
 bot again to see `/me: HTTP 401`, then delete the test `.env`. Closing the
 browser or deleting the file alone does not revoke a token.
 
+For a reusable typed client, try [incommon.js](./sdk.mdx).
+
 To [run on a schedule](./integration-recipes.mdx#monitor-an-account-on-a-schedule) or [publish a post with confirmation](./integration-recipes.mdx#confirm-a-one-off-public-post), start with the [shared client](./integration-recipes.mdx#prepare-a-bot-client). Keep publishing on a separate write-only token. See [realtime options for bots](./realtime.mdx#what-bots-can-do-instead) for what polling can and cannot recover.

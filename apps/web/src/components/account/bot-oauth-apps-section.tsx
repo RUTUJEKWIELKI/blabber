@@ -1,0 +1,143 @@
+import { Button } from "@blabber/ui/components/button";
+import { Input } from "@blabber/ui/components/input";
+import { useEffect, useState } from "react";
+import z from "zod";
+
+import { useI18n } from "@/lib/i18n";
+import { getServerOrigin } from "@/lib/server-url";
+
+const appSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  name: z.string(),
+  redirectUri: z.string(),
+  createdAt: z.string(),
+});
+const listSchema = z.object({ apps: z.array(appSchema) });
+const createdSchema = z.object({ app: appSchema });
+type App = z.infer<typeof appSchema>;
+
+function request(path = "", init?: RequestInit) {
+  return fetch(getServerOrigin() + "/api/oauth/apps" + path, {
+    ...init,
+    credentials: "include",
+    cache: "no-store",
+    redirect: "error",
+  });
+}
+
+export function BotOAuthAppsSection({ ownerId }: { ownerId: string }) {
+  return <AppPanel key={ownerId} />;
+}
+
+function AppPanel() {
+  const { t } = useI18n();
+  const [apps, setApps] = useState<App[] | null>(null);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
+  const [redirectUri, setRedirectUri] = useState("");
+  const [removingId, setRemovingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void request("", { signal: controller.signal }).then(async (res) => {
+      if (res.status === 404) return; // Server feature disabled.
+      if (!res.ok) throw new Error("load");
+      const data = listSchema.parse(await res.json());
+      if (!controller.signal.aborted) {
+        setApps(data.apps);
+        setError(false);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => controller.abort();
+  }, [revision]);
+
+  async function create() {
+    setBusy(true);
+    setError(false);
+    try {
+      const res = await request("", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), redirectUri: redirectUri.trim() }),
+      });
+      if (res.status !== 201) throw new Error("create");
+      const { app } = createdSchema.parse(await res.json());
+      setApps((items) => [app, ...(items ?? [])]);
+      setName("");
+      setRedirectUri("");
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    setBusy(true);
+    setError(false);
+    try {
+      const res = await request("/" + encodeURIComponent(id), { method: "DELETE" });
+      if (res.status !== 204) throw new Error("remove");
+      setApps((items) => items?.filter((item) => item.id !== id) ?? []);
+      setRemovingId(null);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (apps === null && !error) return null;
+  return (
+    <section className="mt-4 rounded-xl border border-border p-4" aria-labelledby="bot-oauth-apps-title">
+      <h2 className="font-semibold" id="bot-oauth-apps-title">{t("botOAuth.title")}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t("botOAuth.body")}</p>
+      {error && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm">{t("botOAuth.failed")}</p>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setRevision((n) => n + 1)}>
+            {t("botOAuth.reload")}
+          </Button>
+        </div>
+      )}
+      {apps && (
+        <>
+          <form className="mt-3 grid gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && name.trim() && redirectUri.trim()) void create();
+          }}>
+            <label className="text-sm" htmlFor="bot-oauth-name">{t("botOAuth.name")}</label>
+            <Input required id="bot-oauth-name" maxLength={64} value={name} onChange={(event) => setName(event.target.value)} />
+            <label className="text-sm" htmlFor="bot-oauth-redirect">{t("botOAuth.redirect")}</label>
+            <Input required id="bot-oauth-redirect" type="url" maxLength={512} value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} />
+            <Button className="justify-self-start" type="submit" disabled={busy}>{t("botOAuth.create")}</Button>
+          </form>
+          <ul className="mt-4 grid gap-3">
+            {apps.map((app) => (
+              <li key={app.id} className="min-w-0 rounded-lg bg-muted p-3">
+                <p className="break-all font-medium">{app.name}</p>
+                <p className="mt-1 break-all text-sm">{t("botOAuth.clientId")} <code dir="ltr" translate="no">{app.id}</code></p>
+                <p className="break-all text-sm">{t("botOAuth.redirect")}: {app.redirectUri}</p>
+                {removingId === app.id ? (
+                  <div className="mt-2 grid gap-2">
+                    <p role="status" className="text-sm">{t("botOAuth.confirm")}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove(app.id)}>{t("botOAuth.remove")}</Button>
+                      <Button type="button" variant="outline" disabled={busy} onClick={() => setRemovingId(null)}>{t("common.cancel")}</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button className="mt-2" type="button" variant="outline" disabled={busy} onClick={() => setRemovingId(app.id)}>{t("botOAuth.remove")}</Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

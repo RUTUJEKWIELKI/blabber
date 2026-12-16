@@ -30,9 +30,9 @@ export function ProfileHoverCard({
   align?: "start" | "end";
   children: ReactNode;
 }) {
-  const { t, language } = useI18n();
+  const { t, formatNumber } = useI18n();
   const [open, setOpen] = useState(false);
-  const timers = useRef<number[]>([]);
+  const timer = useRef<number | undefined>(undefined);
   const anchorRef = useRef<HTMLSpanElement>(null);
 
   const profileQuery = useQuery({
@@ -41,14 +41,16 @@ export function ProfileHoverCard({
     staleTime: 60_000,
   });
 
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((timer) => window.clearTimeout(timer));
-  }, []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function schedule(action: () => void, delay: number) {
-    timers.current.forEach((timer) => window.clearTimeout(timer));
-    timers.current = [window.setTimeout(action, delay)];
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(action, delay);
+  }
+
+  function dismiss() {
+    window.clearTimeout(timer.current);
+    setOpen(false);
   }
 
   const profile = profileQuery.data;
@@ -57,16 +59,20 @@ export function ProfileHoverCard({
     <span
       ref={anchorRef}
       className="relative inline-flex min-w-0"
-      onMouseEnter={() => schedule(() => setOpen(true), OPEN_DELAY_MS)}
-      onMouseLeave={() => schedule(() => setOpen(false), CLOSE_DELAY_MS)}
-      onFocus={() => schedule(() => setOpen(true), OPEN_DELAY_MS)}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") schedule(() => setOpen(true), OPEN_DELAY_MS);
+      }}
+      onPointerLeave={() => schedule(() => setOpen(false), CLOSE_DELAY_MS)}
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) schedule(() => setOpen(true), OPEN_DELAY_MS);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           schedule(() => setOpen(false), CLOSE_DELAY_MS);
         }
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
+        if (event.key === "Escape") dismiss();
       }}
     >
       {children}
@@ -75,7 +81,7 @@ export function ProfileHoverCard({
           under later posts. Flip/shift keep it in the viewport. */}
       <AnchoredOverlay
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={dismiss}
         anchor={anchorRef}
         side="bottom"
         align={align}
@@ -85,21 +91,21 @@ export function ProfileHoverCard({
         restoreFocus={false}
         onMouseEnter={() => schedule(() => setOpen(true), 0)}
         onMouseLeave={() => schedule(() => setOpen(false), CLOSE_DELAY_MS)}
-        className="v3-enter block w-72 rounded-[16px] border border-border bg-popover p-4 text-left text-popover-foreground shadow-(--shadow-popover)"
+        className="v3-enter w-80 rounded-2xl border border-border bg-popover text-left text-popover-foreground shadow-(--shadow-popover)"
       >
           {profileQuery.isPending || !profile ? (
-            <span className="block text-sm text-muted-foreground" role="status">
-              {t("design.loadingProfile")}
+            <span className="block p-4 text-sm text-muted-foreground" role="status">
+              {profileQuery.isError ? t("extras.loadError") : t("design.loadingProfile")}
             </span>
           ) : (
             <>
-              <span className="flex items-start gap-3">
-                <UserAvatar name={profile.name} image={profile.image} size="lg" />
-                <span className="min-w-0 flex-1">
+              <section className="flex flex-wrap items-center gap-3 p-4 [&>button]:grow">
+                <UserAvatar name={profile.name} image={profile.image} />
+                <span className="min-w-0 grow basis-24">
                   <Link
                     to="/users/$userId"
                     params={{ userId: profile.id }}
-                    className="block truncate rounded-sm text-[15px] leading-5 font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="block truncate rounded-sm font-semibold text-popover-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {profile.name}
                   </Link>
@@ -114,19 +120,27 @@ export function ProfileHoverCard({
                     userId={profile.id}
                     name={profile.name}
                     isFollowing={profile.isFollowing}
+                    requested={profile.followRequested}
                   />
                 )}
-              </span>
+              </section>
               {profile.bio && (
-                <span className="mt-3 line-clamp-3 block text-[15px] leading-[1.45] font-normal text-foreground">
+                <p className="mb-4 line-clamp-3 px-4 text-sm leading-relaxed wrap-anywhere">
                   <RichText content={profile.bio} mode="snippet" />
-                </span>
+                </p>
               )}
-              <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <span>{t("count.posts", { count: profile.postCount })}</span>
-                <span>{t("count.followers", { count: profile.followerCount })}</span>
-                <span>{new Intl.NumberFormat(language).format(profile.followingCount)} {t("profile.statsFollowing")}</span>
-              </span>
+              <ul className="flex flex-wrap gap-y-2 border-t border-border bg-muted/40 py-3 text-center wrap-anywhere">
+                {([
+                  [t("profile.statsPosts"), profile.postCount],
+                  [t("profile.statsFollowers"), profile.followerCount],
+                  [t("profile.statsFollowing"), profile.followingCount],
+                ] as const).map(([label, count]) => count != null && (
+                  <li key={label} className="flex max-w-full grow flex-col px-2">
+                    <strong className="text-sm font-semibold tabular-nums">{formatNumber(count)}</strong>
+                    <small className="text-xs text-muted-foreground">{label}</small>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
       </AnchoredOverlay>

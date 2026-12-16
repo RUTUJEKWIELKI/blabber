@@ -1,5 +1,6 @@
 import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
+import { useMediaQuery } from "@blabber/ui/components/overlay";
 import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
 import { Label } from "@blabber/ui/components/label";
@@ -12,18 +13,18 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
+import { UserAvatar } from "@/components/user-avatar";
 import { AccountSecuritySection } from "@/components/account/account-section";
+import { BotOAuthAppsSection } from "@/components/account/bot-oauth-apps-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
 import { PasskeySection } from "@/components/account/passkey-section";
 import { TrashSection } from "@/components/account/trash-section";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
-import { WallpaperSettings } from "@/components/wallpaper-settings";
 import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { getSessionCached } from "@/lib/auth-client";
-import { getFeedDensity, setFeedDensity, type FeedDensity } from "@/lib/preferences";
 import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } from "@/lib/profile-form";
 import { isHttpUrl } from "@/lib/safe-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -52,7 +53,7 @@ const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
   discovery: "extras.discoverSettingsTitle",
   safety: "settings.safetyTitle",
   account: "settings.accountTitle",
-  activity: "settings.statsTitle",
+  activity: "service.activity",
 };
 
 export const Route = createFileRoute("/_auth/settings")({
@@ -145,33 +146,34 @@ function BioEditor({
   return (
     <div
       ref={fullscreen.ref}
-      className={`${fullscreen.className} ${fullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : ""}`}
+      className={`${fullscreen.className} ${fullscreen.isFullscreen ? "overflow-y-auto bg-card p-4" : "rounded-xl border border-input bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"}`}
     >
       <RichTextToolbar
         editor={editor}
         disabled={disabled}
-        className="-ml-2"
+        className="border-b border-border p-1"
         fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
       />
       <Textarea
         id="settings-bio"
         name="bio"
         ref={textareaRef}
-        className="min-h-24 px-3 py-2 text-base placeholder:italic placeholder:opacity-60"
+        className="min-h-24 px-3 py-3 text-base border-transparent focus-visible:ring-inset"
         placeholder={t("auth.bioPlaceholder")}
         maxLength={160}
         disabled={disabled}
         aria-invalid={hasErrors}
-        aria-describedby={hasErrors ? "settings-bio-error" : undefined}
+        aria-describedby={hasErrors ? "settings-bio-error" : "settings-bio-hint"}
         value={value}
         onBlur={onBlur}
         onChange={(event) => editor.onValueChange(event.target.value)}
         onKeyDown={(event) => editor.handleKeyDown(event)}
       />
       {value.trim() && (
-        <div className="mt-2 rounded-[12px] bg-muted/50 px-3 py-2 text-[15px] leading-[1.45]" aria-label={t("social.preview")}>
+        <figure className="rounded-b-xl border-t border-border bg-muted/50 px-3 py-3 text-body">
+          <figcaption className="mb-1 text-xs font-medium text-muted-foreground">{t("social.preview")}</figcaption>
           <RichText content={value} mode="inline" />
-        </div>
+        </figure>
       )}
     </div>
   );
@@ -186,8 +188,14 @@ function SettingsPage() {
   const { section: sectionParam } = Route.useSearch();
   const section: SettingsSection = sectionParam ?? "profile";
   const sectionNavigate = Route.useNavigate();
+  // Mirrors the two/three-column switcher and desktop rail in index.css.
+  const rail = useMediaQuery("(min-width: 64rem)");
+  const wideGrid = useMediaQuery("(min-width: 36rem)");
+  const columns = rail ? 1 : wideGrid ? 3 : 2;
+  const selectSection = (id: SettingsSection) => {
+    void sectionNavigate({ search: { section: id }, replace: true });
+  };
   const user = session.data!.user;
-  const [density, setDensity] = useState<FeedDensity>(() => getFeedDensity());
 
   const updateProfile = useMutation(
     trpc.user.updateProfile.mutationOptions({
@@ -283,15 +291,15 @@ function SettingsPage() {
               autoComplete={options.autoComplete}
               maxLength={options.maxLength}
               disabled={!profileLoaded}
-              className="min-h-11 text-base placeholder:italic placeholder:opacity-60"
+              className="min-h-11 text-base"
               aria-invalid={hasErrors}
-              aria-describedby={hasErrors ? `settings-${name}-error` : undefined}
+              aria-describedby={hasErrors ? `settings-${name}-error` : options.hint ? `settings-${name}-hint` : undefined}
               value={String(field.state.value ?? "")}
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
             />
             {options.hint && (
-              <p className="text-sm text-muted-foreground">{options.hint}</p>
+              <p id={`settings-${name}-hint`} className="text-sm text-muted-foreground">{options.hint}</p>
             )}
             {hasErrors && (
               <p id={`settings-${name}-error`} className="text-sm text-destructive" role="alert">
@@ -307,32 +315,45 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section className="settings-layout">
-        <h1 className="settings-heading v3-title">{t("nav.settings")}</h1>
-        <nav
-            className="settings-tabs"
-            role="tablist"
-            aria-label={t("settingsPage.sectionsLabel")}
-            onKeyDown={(event) => {
-              const keys = ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"];
-              if (!keys.includes(event.key)) return;
-              event.preventDefault();
-              const index = SETTINGS_SECTIONS.indexOf(section);
-              const next =
-                event.key === "Home"
-                  ? SETTINGS_SECTIONS[0]
-                  : event.key === "End"
-                    ? SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1]
-                    : SETTINGS_SECTIONS[
-                        (index + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) + SETTINGS_SECTIONS.length) %
-                          SETTINGS_SECTIONS.length
-                      ];
-              void sectionNavigate({ search: { section: next }, replace: true });
-              document.getElementById(`settings-tab-${next}`)?.focus();
-            }}
+        <header className="settings-heading flex items-center justify-between gap-3">
+          <h1 className="v3-title">{t("nav.settings")}</h1>
+          <Link
+            to="/profile"
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-full p-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:pr-3"
           >
-            {SETTINGS_SECTIONS.map((id) => {
-              const Icon = SETTINGS_ICONS[id];
-              return (
+            <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
+            <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
+        </header>
+        <nav
+          className="settings-tabs"
+          role="tablist"
+          aria-orientation={rail ? "vertical" : "horizontal"}
+          aria-label={t("settingsPage.sectionsLabel")}
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            const count = SETTINGS_SECTIONS.length;
+            const index = SETTINGS_SECTIONS.indexOf(section);
+            let target: number;
+            switch (event.key) {
+              case "Home": target = 0; break;
+              case "End": target = count - 1; break;
+              case "ArrowLeft": target = index - 1; break;
+              case "ArrowRight": target = index + 1; break;
+              case "ArrowUp": target = index - columns; break;
+              case "ArrowDown": target = index + columns; break;
+              default: return;
+            }
+            event.preventDefault();
+            const next = SETTINGS_SECTIONS[(target + count) % count]!;
+            selectSection(next);
+            document.getElementById(`settings-tab-${next}`)?.focus();
+          }}
+        >
+          {SETTINGS_SECTIONS.map((id) => {
+            const Icon = SETTINGS_ICONS[id];
+            return (
               <button
                 key={id}
                 type="button"
@@ -340,18 +361,16 @@ function SettingsPage() {
                 id={`settings-tab-${id}`}
                 aria-selected={section === id}
                 aria-controls={`settings-panel-${id}`}
-                onClick={() =>
-                  void sectionNavigate({ search: { section: id }, replace: true })
-                }
+                onClick={() => selectSection(id)}
                 tabIndex={section === id ? 0 : -1}
-                className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium text-muted-foreground hover:bg-muted aria-selected:bg-accent aria-selected:font-semibold aria-selected:text-primary-text"
+                className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:gap-3 lg:px-3"
               >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <Icon className="size-4 shrink-0 lg:size-5" aria-hidden="true" />
                 {t(SETTINGS_SECTION_LABELS[id])}
               </button>
-              );
-            })}
-          </nav>
+            );
+          })}
+        </nav>
 
         <div
           role="tabpanel"
@@ -361,16 +380,16 @@ function SettingsPage() {
         >
         <form
           noValidate
-          className="mt-6 space-y-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
+          className="settings-panel space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
             void form.handleSubmit();
           }}
         >
-          <header>
+          <header className="border-b border-border pb-4">
             <h2 className="v3-section-title">{t("settingsPage.title")}</h2>
-            <p className="v3-subtitle">{t("settingsPage.subtitle")}</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("settingsPage.subtitle")}</p>
           </header>
           {!profileLoaded && !profileQuery.isError && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -388,13 +407,15 @@ function SettingsPage() {
           <form.Field name="isBusiness">
             {field => <AccountKind business={field.state.value} onChange={field.handleChange} disabled={!profileLoaded} />}
           </form.Field>
-          {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
-          {renderField("username", t("common.username"), {
-            autoComplete: "username",
-            placeholder: t("auth.usernamePlaceholder"),
-            maxLength: 20,
-            hint: t("auth.usernameHint"),
-          })}
+          <section className="grid gap-5 sm:grid-cols-2">
+            {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
+            {renderField("username", t("common.username"), {
+              autoComplete: "username",
+              placeholder: t("auth.usernamePlaceholder"),
+              maxLength: 20,
+              hint: t("auth.usernameHint"),
+            })}
+          </section>
 
           <form.Field name="bio">
             {(field) => {
@@ -410,8 +431,8 @@ function SettingsPage() {
                     hasErrors={hasErrors}
                   />
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm text-muted-foreground">{t("auth.bioHint")}</p>
-                    <p className="text-xs tabular-nums text-muted-foreground" aria-hidden="true">
+                    <p id="settings-bio-hint" className="text-sm text-muted-foreground">{t("auth.bioHint")}</p>
+                    <p className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-hidden="true">
                       {formatNumber(String(field.state.value ?? "").length)}/{formatNumber(160)}
                     </p>
                   </div>
@@ -431,7 +452,7 @@ function SettingsPage() {
             placeholder: "https://example.com",
           })}
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 border-t border-border pt-5 sm:grid-cols-2">
             {renderField("country", t("common.country"), {
               autoComplete: "country-name",
               placeholder: t("auth.countryPlaceholder"),
@@ -454,7 +475,7 @@ function SettingsPage() {
                     <Select
                       id="settings-gender"
                       name="gender"
-                      className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none disabled:opacity-60"
+                      className="min-h-11 w-full min-w-0 border-input text-base"
                       disabled={!profileLoaded}
                       aria-invalid={hasErrors}
                       aria-describedby={hasErrors ? "settings-gender-error" : undefined}
@@ -491,17 +512,10 @@ function SettingsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
             <form.Subscribe selector={(state) => [state.isSubmitting, state.isDirty] as const}>
               {([isSubmitting, isDirty]) => (
                 <>
-                  <Button
-                    type="submit"
-                    className="min-h-11 px-5 rounded-full font-semibold"
-                    disabled={!profileLoaded || isSubmitting || updateProfile.isPending}
-                  >
-                    {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
-                  </Button>
                   <Button
                     variant="ghost"
                     className="min-h-11 rounded-full font-semibold"
@@ -515,13 +529,20 @@ function SettingsPage() {
                   >
                     {t("common.cancel")}
                   </Button>
+                  <Button
+                    type="submit"
+                    className="min-h-11 rounded-full px-4 font-semibold sm:px-5"
+                    disabled={!profileLoaded || isSubmitting || updateProfile.isPending}
+                  >
+                    {isSubmitting || updateProfile.isPending ? t("common.saving") : t("settingsPage.saveChanges")}
+                  </Button>
                 </>
               )}
             </form.Subscribe>
           </div>
         </form>
 
-        <ProfileExtrasSection user={user} />
+        <ProfileExtrasSection key={user.id} user={user} />
         </div>
         <div
           role="tabpanel"
@@ -529,43 +550,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-appearance"
           hidden={section !== "appearance"}
         >
-        <WallpaperSettings />
-        <section
-          aria-labelledby="appearance-title"
-          className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
-        >
-          <h2 id="appearance-title" className="v3-section-title">
-            {t("settingsPage.feedDensity")}
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            {t("settingsPage.densityBody")}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t("settingsPage.feedDensity")}>
-            {(
-              [
-                { value: "comfortable", label: t("settingsPage.densityComfortable") },
-                { value: "compact", label: t("settingsPage.densityCompact") },
-              ] as const
-            ).map((option) => (
-              <Button
-                key={option.value}
-                type="button"
-                variant={density === option.value ? "default" : "outline"}
-                className="min-h-11 rounded-full font-semibold"
-                aria-pressed={density === option.value}
-                onClick={() => {
-                  setDensity(option.value);
-                  setFeedDensity(option.value);
-                  toast.success(t("settingsPage.densityToast", { label: option.label.toLocaleLowerCase() }));
-                }}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
-
-        </section>
-        <AppearanceSection />
+          <AppearanceSection />
         </div>
         <div
           role="tabpanel"
@@ -601,7 +586,10 @@ function SettingsPage() {
           <AccountSecuritySection user={user} />
           <PasskeySection />
           {section === "account" && (
-            <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
+            <>
+              <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
+              <BotOAuthAppsSection ownerId={user.id} />
+            </>
           )}
           <TrashSection />
         </div>

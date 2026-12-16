@@ -1,0 +1,137 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { trpc } from "@/utils/trpc";
+import { routeTree } from "../routeTree.gen";
+import { ProfileBanner } from "./profile-banner";
+
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null }) },
+  getSessionCached: async () => ({ data: { user: { id: "me", name: "Alex", email: "private@example.test" } } }),
+}));
+vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
+
+// Keep the real route, query keys, profile sections and disclosure controls.
+// Only the session, shell and HTTP responses are fixtures.
+function openProfile(path: string) {
+  window.localStorage.setItem("incommon:language", "en");
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
+    const input = JSON.parse(searchParams.get("input") ?? "{}");
+    const results = pathname.split("/").at(-1)!.split(",").map((method, i) => {
+      calls.push(input[i]?.previewAsOther ? method + ":preview" : method);
+      const isSelf = path === "/profile" && !input[i]?.previewAsOther;
+      let data: unknown = [];
+      if (method === "user.profile") {
+        data = {
+          id: path === "/profile" ? "me" : "other",
+          name: path === "/profile" ? "Alex" : "Sam",
+          username: path === "/profile" ? "alex" : "sam",
+          joinedAt: "2026-03-19T13:00:00Z",
+          isSelf,
+          isFollowing: false,
+          postCount: 6,
+          followingCount: 2,
+          followerCount: isSelf ? 3 : null,
+          email: isSelf ? "private@example.test" : null,
+          bio: "Loves photography",
+        };
+      }
+      if (method === "social.profileMeta") {
+        data = { badges: [], featuredMedia: [], interests: [], guestbookEnabled: true, guestbook: [] };
+      }
+      if (method === "user.followers") {
+        const second = input[i].offset > 0;
+        data = { items: [{ id: "fan", name: second ? "Second fan" : "First fan", isSelf: true }], nextOffset: second ? null : 20 };
+      }
+      if (method === "user.following" || method === "post.list" || method === "social.listHighlights") {
+        data = { items: [], nextOffset: null, nextCursor: null };
+      }
+      return { result: { data } };
+    });
+    return Response.json(results);
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { queryClient, trpc },
+  });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  return { calls, user: userEvent.setup() };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.removeItem("incommon:language");
+});
+
+describe("profile pages", () => {
+  it("keeps contact details behind a disclosure and resets private panels in visitor preview", async () => {
+    const { user, calls } = openProfile("/profile");
+    await screen.findByText("Loves photography");
+    const details = screen.getByText("Profile details").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    await user.click(screen.getByText("Profile details"));
+    expect(details).toHaveAttribute("open");
+    expect(screen.getByText("private@example.test")).toBeVisible();
+
+    expect(calls).not.toContain("user.followers");
+    await user.click(screen.getByRole("button", { name: /Followers/ }));
+    await screen.findByText("First fan");
+    await user.click(screen.getByRole("button", { name: "Show more people" }));
+    await screen.findByText("Second fan");
+    await user.click(screen.getByRole("button", { name: /Following/ }));
+    expect(screen.queryByText("Second fan")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Followers/ }));
+    await screen.findByText("First fan");
+
+    await user.click(screen.getByRole("tab", { name: "Bookmarks" }));
+    await user.click(screen.getByRole("button", { name: "View as someone else" }));
+    await screen.findByRole("button", { name: "View as someone else", pressed: true });
+    expect(screen.queryByText("private@example.test")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Followers/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("First fan")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Bookmarks" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Posts");
+    expect(screen.queryByRole("button", { name: "Block" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit profile" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Following/ }));
+    await screen.findByText("Alex is not following anyone yet.");
+    expect(calls).toContain("user.following:preview");
+  });
+
+  it("supports roving focus and separates visitor actions from the content tabs", async () => {
+    const { user } = openProfile("/users/other");
+    const list = await screen.findByRole("tablist", { name: "Profile content" });
+    expect(within(list).getAllByRole("tab")).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: /Followers/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Message" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Block" })).toBeVisible();
+    await user.click(await screen.findByText("Guestbook"));
+    expect(screen.getByRole("textbox", { name: "Sign the guestbook" })).toBeVisible();
+    await user.click(screen.getByText("Ask Me"));
+    expect(screen.getByRole("textbox", { name: "Your question" })).toBeVisible();
+
+    screen.getByRole("tab", { name: "Posts" }).focus();
+    for (const [key, name] of [["ArrowRight", "Replies"], ["End", "Reposts"], ["ArrowRight", "Posts"], ["ArrowLeft", "Reposts"], ["Home", "Posts"]]) {
+      await user.keyboard(`{${key}}`);
+      expect(screen.getByRole("tab", { name, selected: true })).toHaveFocus();
+    }
+  });
+
+  it("restores the chosen banner preset on load failure and retries a changed URL", () => {
+    const { container, rerender } = render(<ProfileBanner bannerStyle="clay" bannerUrl="/missing.png" />);
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("figure")).toHaveClass("bg-[#9A3B1E]");
+    rerender(<ProfileBanner bannerStyle="clay" bannerUrl="/new.png" />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "/new.png");
+  });
+});

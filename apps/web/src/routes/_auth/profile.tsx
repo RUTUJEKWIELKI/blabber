@@ -1,6 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { ProfileTabs } from "@/components/profile-tabs";
@@ -87,11 +87,8 @@ function ProfilePage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-4 sm:py-6">
-        <h1 className="text-[20px] leading-6 font-semibold tracking-[-0.01em]">{t("profilePage.title")}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("profilePage.subtitle")}
-        </p>
+      <section className="min-w-0 py-3 sm:py-5">
+        <h1 className="text-xl font-semibold tracking-tight">{t("profilePage.title")}</h1>
 
         <div className="mt-3">
           {profile ? (
@@ -101,16 +98,10 @@ function ProfilePage() {
               showPrivateDetails={!previewAsOther}
               previewAsOther={previewAsOther}
               onPreviewAsOtherChange={setPreviewAsOther}
-              action={
-                previewAsOther ? undefined : (
-                  <Button render={<Link to="/settings" />} variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium text-foreground hover:bg-muted">
-                    {t("profilePage.editProfile")}
-                  </Button>
-                )
-              }
+              showProfileLink={false}
             />
           ) : (
-            <div className="rounded-[16px] border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) sm:px-5" role="status" aria-label={t("design.loadingProfile")}>
+            <div className="rounded-[16px] border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) sm:px-5">
               <ProfileSkeleton />
             </div>
           )}
@@ -149,13 +140,11 @@ function ProfilePage() {
             profileName={profile.name}
             currentUserId={user.id}
             isSelf={!previewAsOther}
-            followersVisible={profile.followerCount !== null}
-            previewAsOther={previewAsOther}
           />
         )}
 
         {!previewAsOther && (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col items-center">
           {signOutError && (
             <p
               className="mb-4 rounded-[14px] border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
