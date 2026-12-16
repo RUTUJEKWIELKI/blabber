@@ -28,7 +28,6 @@ env:
   POLAR_ACCESS_TOKEN: ci-test-polar-token
   POLAR_SUCCESS_URL: http://localhost:3001
   VITE_SERVER_URL: http://localhost:3000
-  REDIS_URL: redis://:blabber-ci-redis@localhost:6379
   S3_BUCKET: assets
   S3_ENDPOINT: http://localhost:9000
   S3_REGION: us-east-1
@@ -158,6 +157,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BOT_OAUTH_ENABLED: "true"
+      # Only the end-to-end job starts an authenticated Redis instance.
+      REDIS_URL: redis://:blabber-ci-redis@localhost:6379
     timeout-minutes: 30
     services:
       postgres:

@@ -31,7 +31,7 @@ export function registerBotInbox(app: FastifyInstance, db: Database) {
     incr(key: string, callback: Parameters<FastifyRateLimitStore["incr"]>[1]) {
       void traffic.allow(key).then(
         allowed => callback(null, { current: allowed ? 1 : inboxLimit + 1, ttl: inboxWindowMs }),
-        () => callback(new Error("Inbox rate limiter unavailable")),
+        () => callback(new Error("BOT_INBOX_RATE_LIMIT_UNAVAILABLE")),
       );
     }
     child() { return this; }
