@@ -1,22 +1,21 @@
-# incommon — środowisko TESTOWE (RC1). Izolowane od dev/prod:
-# osobny projekt, sieć i wolumeny, porty testowe (5xxxx/3x00).
+# incommon — RC1 test environment. Isolated from development and production
+# with a separate project, network, volumes and ports (5xxxx/3x00).
 #
 #   docker compose -f docker-compose.test.yml up -d
-#       # infra: postgres, redis, minio(+init), mailpit, livekit, coturn
+#       # Infrastructure: postgres, redis, minio (+init), mailpit, livekit, coturn
 #   docker compose -f docker-compose.test.yml --profile app up -d --build
-#       # + server (:3300) i web (:3301)
+#       # Add the server (:3300) and web app (:3301).
 #   docker compose -f docker-compose.test.yml --profile e2e run --rm playwright
-#       # e2e w kontenerze (wymaga profilu app)
+#       # Run Playwright in a container (requires the app profile).
 #   docker compose -f docker-compose.test.yml down -v
-#       # sprzątanie Z DANYMI (wolumeny testowe)
+#       # Remove the stack AND its test data volumes.
 #
-# Poświadczenia poniżej są jawnie testowe i działają tylko w tej sieci;
-# porty wiążemy do 127.0.0.1, żeby testowa baza nie wystawała do LAN.
-# Obrazy: te same piny co docker-compose.yml (MinIO = fork pgsty/silo,
-# bo obrazy community MinIO usunięto z Docker Huba). Mailpit i Playwright:
-# piny nadpisywalne env — przy pierwszym uruchomieniu potwierdź tagi
-# (docs/rc1-verify.md). Playwright musi zgadzać się z @playwright/test
-# w package.json (1.66.0), inaczej przeglądarki w obrazie nie pasują.
+# These credentials are for this test network only. Bind ports to 127.0.0.1
+# to keep the test database off the LAN. Use the same image pins as
+# docker-compose.yml, including the pgsty/silo fork of MinIO. Mailpit and
+# Playwright versions can be overridden with environment variables. Verify
+# image tags on first use (docs/rc1-verify.md). Match the Playwright image
+# to @playwright/test in package.json so the browser binaries are compatible.
 
 name: blabber-test
 
@@ -130,9 +129,9 @@ services:
     restart: "no"
 
   mailpit:
-    # Lokalna skrzynka testowa: SMTP :51025, UI/API :58025.
-    # Serwer testowy: SMTP_HOST=mailpit SMTP_PORT=51025 (wewnątrz sieci:
-    # port kontenera 1025; z hosta 51025).
+    # Local test inbox: SMTP :51025, UI/API :58025.
+    # Use mailpit:1025 inside the Compose network or localhost:51025
+    # from the host.
     image: ${MAILPIT_IMAGE:-axllent/mailpit:v1.22.3}
     ports:
       - "127.0.0.1:${TEST_MAILPIT_SMTP_PORT:-51025}:1025"
@@ -196,7 +195,7 @@ services:
       retries: 6
       start_period: 10s
 
-  # --- Profil app: aplikacja na usługach testowych ---
+  # --- App profile: run the application against test services ---
   server:
     profiles: [app]
     build:
@@ -267,7 +266,7 @@ services:
         - web_env
         - server_env
       args:
-        # Przeglądarka na hoście łączy się z API przez port testowy.
+        # The host browser reaches the API on the test port.
         VITE_SERVER_URL: http://localhost:3300
     init: true
     ports:
@@ -283,11 +282,11 @@ services:
       retries: 5
       start_period: 10s
 
-  # --- Profil e2e: Playwright w kontenerze (przeglądarki z obrazu) ---
-  # Web/API osiągalne po nazwach usług; bundle web ma jednak VITE_SERVER_URL
-  # na localhost:3300 (host), więc w kontenerze testy UI wymagają buildu web
-  # z VITE_SERVER_URL=http://server:3000 — patrz docs/rc1-verify.md.
-  # Domyślnie zalecane: e2e z hosta (pnpm test:e2e) przeciwko profilowi app.
+  # --- E2E profile: Playwright and its browsers run in a container ---
+  # The default web bundle targets localhost:3300 on the host. For tests
+  # running in this container, rebuild it with VITE_SERVER_URL=http://server:3000
+  # so the browser can resolve the API by service name (docs/rc1-verify.md).
+  # Prefer running pnpm test:e2e on the host against the app profile.
   playwright:
     profiles: [e2e]
     image: ${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.66.0-noble}

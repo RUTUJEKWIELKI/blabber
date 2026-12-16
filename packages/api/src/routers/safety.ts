@@ -78,6 +78,18 @@ export const safetyRouter = router({
     try {
       await ctx.db.$transaction([
         ctx.db.blockedUser.create({ data: { blockerId: me, blockedId: input.userId } }),
+        // An unblock is not a new opt-in. Clear any outstanding reply
+        // grant for bots owned by either account in the same transaction.
+        ctx.db.botConversation.updateMany({
+          where: {
+            replyUntil: { not: null },
+            OR: [
+              { userId: me, bot: { ownerId: input.userId } },
+              { userId: input.userId, bot: { ownerId: me } },
+            ],
+          },
+          data: { replyUntil: null },
+        }),
         ctx.db.follow.deleteMany({ where: { OR: [{ followerId: me, followingId: input.userId }, { followerId: input.userId, followingId: me }] } }),
         ctx.db.followRequest.deleteMany({ where: { OR: [{ requesterId: me, targetId: input.userId }, { requesterId: input.userId, targetId: me }] } }),
       ]);

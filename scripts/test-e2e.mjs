@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * test:e2e — wrapper na Playwright z jasnym komunikatem, gdy środowisko
- * nie działa (zamiast ściany błędów timeoutów).
+ * test:e2e — check whether the web app is reachable before running Playwright.
  *
- *   pnpm test:e2e                      # wymaga działającego web (E2E_BASE_URL)
+ *   pnpm test:e2e                      # requires a running app at E2E_BASE_URL
  *   pnpm test:e2e -- --project=chromium
- *   pnpm test:e2e -- --force           # pomiń kontrolę osiągalności
+ *   pnpm test:e2e -- --force           # skip the reachability check
  *
- * Środowisko: docker compose -f docker-compose.test.yml --profile app up -d --build
- * albo lokalnie pnpm dev:full. W CI serwery wstają przed tym krokiem.
+ * Start with docker compose -f docker-compose.test.yml --profile app up -d --build
+ * or run pnpm dev:full locally. CI starts both servers before this step.
  */
 import { parseArgs, probeHttp, resolvePnpm, run } from "./lib/common.mjs";
 
@@ -19,12 +18,12 @@ if (!args.force) {
   const probe = await probeHttp(baseUrl, { timeoutMs: 5000 });
   if (!probe.ok) {
     console.error(
-      `E2E NIE URUCHOMIONE: ${baseUrl} nie odpowiada (${probe.error}).\n` +
-        "Postaw środowisko:\n" +
+      `E2E NOT STARTED: ${baseUrl} is not responding (${probe.error}).\n` +
+        "Start the test environment:\n" +
         "  docker compose -f docker-compose.test.yml --profile app up -d --build\n" +
         "  E2E_BASE_URL=http://localhost:3301 pnpm test:e2e\n" +
-        "albo lokalnie: pnpm dev:full (w drugim terminalu pnpm test:e2e).\n" +
-        "Przeglądarki Playwrighta: pnpm exec playwright install chromium firefox webkit",
+        "Or run pnpm dev:full locally, then pnpm test:e2e in a second terminal.\n" +
+        "Install Playwright browsers: pnpm exec playwright install chromium firefox webkit",
     );
     process.exit(2);
   }

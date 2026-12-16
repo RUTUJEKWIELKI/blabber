@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * test:integration — proste testy HTTP przeciwko żywym usługom testowym.
+ * test:integration — read-only probes against a running test stack.
  *
- * Oczekuje środowiska z docker-compose.test.yml (porty testowe) albo
- * lokalnego dev (porty domyślne). Adresy nadpisywalne env:
- *   SERVER_URL, WEB_URL, MAILPIT_URL, MINIO_URL, LIVEKIT_URL,
- *   DATABASE_URL (tylko host:port do próby TCP), REDIS_URL (host:port).
+ * Use docker-compose.test.yml or a local development environment.
+ * Override endpoints with SERVER_URL, WEB_URL, MAILPIT_URL, MINIO_URL,
+ * LIVEKIT_HTTP_URL, DATABASE_URL or REDIS_URL. Database and Redis probes
+ * use only the hostname and port, never the credentials.
  *
- * Bez żadnych usług: SKIP z instrukcją, exit 0 (to nie jest zaliczenie).
- * Usługa osiągalna, ale zgłasza błąd (np. /health degraded): FAIL, exit 1.
- * Nie tworzy kont ani danych — tylko odczyty.
+ * If no service responds, report SKIP and exit 0. If a reachable service
+ * reports an error (such as degraded health), report FAIL and exit 1.
  */
 import { Reporter, loadDotEnv, parseArgs, probeHttp, probeTcp } from "./lib/common.mjs";
 
@@ -34,24 +33,24 @@ function hostPort(url, fallbackPort) {
 
 let reachable = 0;
 
-// --- API /health: najważniejszy sygnał (database/redis/storage/jobs) ---
+// --- API /health: database, Redis, storage and jobs ---
 const health = await probeHttp(`${serverUrl}/health`);
 if (!health.ok) {
-  r.skip("API /health", `${serverUrl} nie odpowiada (${health.error})`);
+  r.skip("API /health", `${serverUrl} is not responding (${health.error})`);
 } else {
   reachable++;
   let body = null;
-  try { body = JSON.parse(health.text); } catch { /* nie-JSON */ }
+  try { body = JSON.parse(health.text); } catch { /* not JSON */ }
   if (health.status === 200 && body?.status === "ok")
-    r.pass("API /health", `status=ok, usługi: ${JSON.stringify(body.services ?? {})}`);
+    r.pass("API /health", `status=ok, services: ${JSON.stringify(body.services ?? {})}`);
   else if (body)
-    r.fail("API /health", `HTTP ${health.status}, status=${body.status}, usługi: ${JSON.stringify(body.services ?? {})}`);
-  else r.fail("API /health", `HTTP ${health.status}, odpowiedź nie jest JSON-em health`);
+    r.fail("API /health", `HTTP ${health.status}, status=${body.status}, services: ${JSON.stringify(body.services ?? {})}`);
+  else r.fail("API /health", `HTTP ${health.status}, expected a JSON health response`);
 }
 
-// --- Web: strona główna ---
+// --- Web: home page ---
 const web = await probeHttp(`${webUrl}/`);
-if (!web.ok) r.skip("Web /", `${webUrl} nie odpowiada (${web.error})`);
+if (!web.ok) r.skip("Web /", `${webUrl} is not responding (${web.error})`);
 else {
   reachable++;
   web.status < 400 && /<html/i.test(web.text)
@@ -59,34 +58,34 @@ else {
     : r.fail("Web /", `HTTP ${web.status}`);
 }
 
-// --- Postgres / Redis: próba TCP (bez logowania, bez sekretów w logu) ---
+// --- Postgres / Redis: TCP checks without authentication or logging secrets ---
 const db = process.env.DATABASE_URL ? hostPort(process.env.DATABASE_URL, "5432") : { host: "127.0.0.1", port: "55432" };
 if (db && (await probeTcp(db.host, db.port))) { reachable++; r.pass("Postgres TCP", `${db.host}:${db.port}`); }
-else r.skip("Postgres TCP", `${db?.host}:${db?.port} niedostępny`);
+else r.skip("Postgres TCP", `${db?.host}:${db?.port} unavailable`);
 
 const redis = process.env.REDIS_URL ? hostPort(process.env.REDIS_URL, "6379") : { host: "127.0.0.1", port: "56379" };
 if (redis && (await probeTcp(redis.host, redis.port))) { reachable++; r.pass("Redis TCP", `${redis.host}:${redis.port}`); }
-else r.skip("Redis TCP", `${redis?.host}:${redis?.port} niedostępny (opcjonalny w dev)`);
+else r.skip("Redis TCP", `${redis?.host}:${redis?.port} unavailable (optional in development)`);
 
-// --- MinIO/Silo: health endpoint S3 ---
+// --- MinIO/Silo: S3 health endpoint ---
 const minio = await probeHttp(`${minioUrl}/minio/health/live`);
-if (!minio.ok) r.skip("MinIO/Silo health", `${minioUrl} nie odpowiada (${minio.error})`);
+if (!minio.ok) r.skip("MinIO/Silo health", `${minioUrl} is not responding (${minio.error})`);
 else {
   reachable++;
   minio.status === 200 ? r.pass("MinIO/Silo health", "HTTP 200") : r.fail("MinIO/Silo health", `HTTP ${minio.status}`);
 }
 
-// --- Mailpit: API skrzynki testowej ---
+// --- Mailpit: test inbox API ---
 const mail = await probeHttp(`${mailpitUrl}/api/v1/messages?limit=1`);
-if (!mail.ok) r.skip("Mailpit API", `${mailpitUrl} nie odpowiada (${mail.error}) — tylko środowisko testowe`);
+if (!mail.ok) r.skip("Mailpit API", `${mailpitUrl} is not responding (${mail.error}) — test environments only`);
 else {
   reachable++;
   mail.status === 200 ? r.pass("Mailpit API", "HTTP 200") : r.fail("Mailpit API", `HTTP ${mail.status}`);
 }
 
-// --- LiveKit: HTTP root odpowiada (sygnalizacja WS na tym samym porcie) ---
+// --- LiveKit: HTTP root and WebSocket signaling share a port ---
 const lk = await probeHttp(`${livekitUrl}/`);
-if (!lk.ok) r.skip("LiveKit HTTP", `${livekitUrl} nie odpowiada (${lk.error}) — opcjonalny`);
+if (!lk.ok) r.skip("LiveKit HTTP", `${livekitUrl} is not responding (${lk.error}) (optional)`);
 else {
   reachable++;
   lk.status < 500 ? r.pass("LiveKit HTTP", `HTTP ${lk.status}`) : r.fail("LiveKit HTTP", `HTTP ${lk.status}`);
@@ -94,12 +93,12 @@ else {
 
 if (reachable === 0) {
   console.log(`
-Żadna usługa nie odpowiada — testy integracyjne POMINIĘTE (SKIP), nie zaliczone.
-Postaw środowisko testowe:
+No services responded. Integration tests were SKIPPED, not passed.
+Start the test environment:
   docker compose -f docker-compose.test.yml up -d
-  # migracje na bazę testową + aplikacja: patrz docs/rc1-verify.md
+  # For test database migrations and app setup, see docs/rc1-verify.md
   pnpm test:integration
-Albo lokalny dev: pnpm dev:full, potem pnpm test:integration`);
+Or run pnpm dev:full locally, then pnpm test:integration.`);
   process.exit(0);
 }
 

@@ -1,3 +1,5 @@
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
+
 import { fetchWithTimeout, getBreaker } from "./resilience";
 
 /**
@@ -34,6 +36,7 @@ type GiphyResponse = {
   data?: {
     id?: string;
     title?: string;
+    rating?: string;
     images?: Record<string, { url?: string } | undefined>;
   }[];
 };
@@ -43,13 +46,9 @@ export function parseTenorResults(body: unknown): GifResult[] {
   const items: GifResult[] = [];
   for (const item of results) {
     const url = item.media_formats?.gif?.url;
-    if (!item.id || !url) continue;
-    items.push({
-      id: item.id,
-      title: item.content_description ?? "",
-      url,
-      previewUrl: item.media_formats?.tinygif?.url ?? url,
-    });
+    const previewUrl = item.media_formats?.tinygif?.url ?? url;
+    if (!item.id || !url || !previewUrl || violatesContentPolicy(item.content_description, url, previewUrl)) continue;
+    items.push({ id: item.id, title: item.content_description ?? "", url, previewUrl });
   }
   return items;
 }
@@ -59,13 +58,10 @@ export function parseGiphyResults(body: unknown): GifResult[] {
   const items: GifResult[] = [];
   for (const item of data) {
     const url = item.images?.original?.url;
-    if (!item.id || !url) continue;
-    items.push({
-      id: item.id,
-      title: item.title ?? "",
-      url,
-      previewUrl: item.images?.fixed_width_small?.url ?? item.images?.preview_gif?.url ?? url,
-    });
+    const previewUrl = item.images?.fixed_width_small?.url ?? item.images?.preview_gif?.url ?? url;
+    if (!item.id || !url || !previewUrl || item.rating !== "g") continue;
+    if (violatesContentPolicy(item.title, url, previewUrl)) continue;
+    items.push({ id: item.id, title: item.title ?? "", url, previewUrl });
   }
   return items;
 }
@@ -73,9 +69,9 @@ export function parseGiphyResults(body: unknown): GifResult[] {
 export function gifSearchUrl(config: GifConfig, query: string, limit: number): string {
   const q = encodeURIComponent(query);
   if (config.provider === "tenor") {
-    return `https://tenor.googleapis.com/v2/search?q=${q}&key=${encodeURIComponent(config.apiKey)}&limit=${limit}&media_filter=gif,tinygif&contentfilter=medium`;
+    return `https://tenor.googleapis.com/v2/search?q=${q}&key=${encodeURIComponent(config.apiKey)}&limit=${limit}&media_filter=gif,tinygif&contentfilter=high`;
   }
-  return `https://api.giphy.com/v1/gifs/search?q=${q}&api_key=${encodeURIComponent(config.apiKey)}&limit=${limit}&rating=pg-13`;
+  return `https://api.giphy.com/v1/gifs/search?q=${q}&api_key=${encodeURIComponent(config.apiKey)}&limit=${limit}&rating=g`;
 }
 
 export const GIF_TIMEOUT_MS = 5_000;
@@ -92,6 +88,7 @@ export async function searchGifs(
 ): Promise<{ configured: boolean; provider?: GifProvider; items: GifResult[]; degraded?: boolean }> {
   const config = deps?.config === undefined ? readGifConfig() : deps.config;
   if (!config) return { configured: false, items: [] };
+  if (violatesContentPolicy(query)) return { configured: true, provider: config.provider, items: [] };
   const limit = Math.min(Math.max(deps?.limit ?? 24, 1), 50);
   try {
     const body = await getBreaker(`gif:${config.provider}`, {

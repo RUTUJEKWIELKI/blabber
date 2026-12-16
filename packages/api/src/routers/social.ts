@@ -31,6 +31,7 @@ import {
   type StoryElement,
 } from "../lib/social";
 import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
+import { assertOwnedPostAudience, publishPostMetaSchema } from "../lib/publish-post-meta";
 
 // Social layer (Etap 3, docs/social.md): friends + lists + post
 // visibility, Stories 2.0, Profile 3.0, publishing editor (threads,
@@ -536,36 +537,37 @@ export const socialRouter = router({
 
   createThread: protectedProcedure
     .input(
-      z.object({
-        text: z.string().trim().min(1).max(5600),
-        ...metaInput,
-      }),
+      z.object({ text: z.string().trim().min(1).max(5600), ...metaInput }).refine(
+        ({ text: _text, ...meta }) => publishPostMetaSchema.safeParse(meta).success,
+        { message: "Invalid publication settings" },
+      ),
     )
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
       const parts = splitThread(input.text, 280);
       if (!parts.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
       if (parts.length > 20) throw new TRPCError({ code: "BAD_REQUEST", message: "Threads can have at most 20 posts" });
       const { text: _text, ...metaData } = input;
-      const created: Array<{ id: string; position: number }> = [];
-      let threadId = "";
-      for (const [index, part] of parts.entries()) {
-        const post = await db.post.create({
-          data: { content: part, authorId: me, parentId: null },
-          select: { id: true },
-        });
-        if (index === 0) threadId = post.id;
-        await upsertPostMeta(db, me, post.id, {
-          ...metaData,
-          kind: "thread",
-          threadId,
-          threadPosition: index + 1,
-          threadTotal: parts.length,
-        });
-        created.push({ id: post.id, position: index + 1 });
-      }
-      return { threadId, posts: created };
+      const publication = publishPostMetaSchema.parse(metaData);
+      return ctx.db.$transaction(async (tx) => {
+        await assertOwnedPostAudience(tx, me, publication);
+        const created: Array<{ id: string; position: number }> = [];
+        let threadId = "";
+        for (const [index, part] of parts.entries()) {
+          const post = await tx.post.create({
+            data: { content: part, authorId: me, parentId: null },
+            select: { id: true },
+          });
+          if (index === 0) threadId = post.id;
+          await tx.postMetaSocial.create({ data: {
+            ...publication,
+            authorId: me, postId: post.id, kind: "thread",
+            threadId, threadPosition: index + 1, threadTotal: parts.length,
+          } });
+          created.push({ id: post.id, position: index + 1 });
+        }
+        return { threadId, posts: created };
+      }, { timeout: 15_000 });
     }),
 
   createArticle: protectedProcedure
@@ -575,18 +577,25 @@ export const socialRouter = router({
         content: z.string().trim().min(1).max(20000),
         imageUrl: urlSchema.nullish(),
         ...metaInput,
-      }),
+      }).refine(({ title: _title, content: _content, imageUrl: _image, ...meta }) => publishPostMetaSchema.safeParse(meta).success,
+        { message: "Invalid publication settings" },
+      ),
     )
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
       const { title, content, imageUrl, ...metaData } = input;
-      const post = await db.post.create({
-        data: { content, authorId: me, parentId: null, imageUrl: imageUrl ?? metaData.gallery?.[0] ?? null },
-        select: { id: true },
+      const publication = publishPostMetaSchema.parse(metaData);
+      return ctx.db.$transaction(async (tx) => {
+        await assertOwnedPostAudience(tx, me, publication);
+        const post = await tx.post.create({
+          data: { content, authorId: me, parentId: null, imageUrl: imageUrl ?? publication.gallery?.[0] ?? null },
+          select: { id: true },
+        });
+        const meta = await tx.postMetaSocial.create({
+          data: { ...publication, authorId: me, postId: post.id, kind: "article", title },
+        });
+        return { id: post.id, meta: serializePostMeta(meta), readingTimeMinutes: readingTimeMinutes(content) };
       });
-      const meta = await upsertPostMeta(db, me, post.id, { ...metaData, kind: "article", title });
-      return { id: post.id, meta, readingTimeMinutes: readingTimeMinutes(content) };
     }),
 
   threadPosts: protectedProcedure

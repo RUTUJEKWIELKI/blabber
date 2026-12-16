@@ -129,7 +129,7 @@ All settings below are server-side and optional at startup. See
 | Feature | Settings and defaults |
 | --- | --- |
 | Closed beta | `BETA_INVITE_ONLY=true` requires an invite reservation for new accounts. Existing accounts can sign in. The gate also recognizes `1` or `yes`; use literal `true` for consistency with operator checks. Unset means open registration. |
-| Bootstrap admin | `ADMIN_EMAILS` grants an effective admin role to matching accounts, not a stored database role. Use controlled addresses only. The parser accepts commas, semicolons or whitespace and ignores case. Confirm a stored administrator before removing this grant. |
+| Bootstrap admin | `ADMIN_EMAILS` grants an effective admin role to matching email-verified accounts, not a stored database role. Use controlled addresses only. The parser accepts commas, semicolons or whitespace and ignores case. Confirm a stored administrator before removing this grant. |
 | Passkeys | `PASSKEY_RP_NAME` defaults to `incommon`. `PASSKEY_RP_ID` defaults to the configured auth hostname. For a separate API host, set the web hostname or a valid parent domain, without scheme or port. Use HTTPS or localhost. |
 | OAuth | Set both variables for each provider: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, or `APPLE_CLIENT_ID` and `APPLE_CLIENT_SECRET`. An incomplete pair leaves that provider off. |
 
@@ -141,7 +141,7 @@ the mailer skips real delivery. An accepted API request is not a receipt.
 - `SMTP_PORT` defaults to `587`. Port `465` or `SMTP_SECURE=true`
   selects implicit TLS. Otherwise the client upgrades with STARTTLS
   when advertised by the server.
-- Set `SMTP_USER` and `SMTP_PASS` together if the relay requires login.
+- Set `SMTP_USER` and `SMTP_PASS` together if the relay requires login. Authentication requires TLS or STARTTLS.
 - Verification and reset messages normally enter the job queue. Keep a
   worker running and verify delivery to a controlled test inbox. An
   enqueue failure can trigger direct delivery instead.

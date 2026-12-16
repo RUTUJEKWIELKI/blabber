@@ -117,6 +117,10 @@ export async function register(
   await page.getByLabel(/Username/).fill(user.username);
   await page.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL(/\/(home|onboarding)/, { timeout: 20_000 });
+  // /home renders briefly while the new account's interests are loading.
+  // Wait for the actual first-run page before using any signed-in route.
+  await page.getByRole("button", { name: "Skip for now", exact: true }).click({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
   await dismissTour(page);
   return user;
 }
@@ -220,6 +224,8 @@ export async function adminAccount(browser: Browser): Promise<Account> {
     await login(page, user);
   } catch {
     await register(page, user, { inviteCode: process.env.E2E_INVITE_CODE });
+    // The bootstrap grant requires an independently verified mailbox.
+    await page.goto(await waitForMailLink(email, /\/verify-email\?/i));
   }
   return { context, page, user };
 }
@@ -267,9 +273,11 @@ export function postCard(page: Page, text: string): Locator {
 export async function publishPost(page: Page, text: string): Promise<void> {
   await page.goto("/home");
   await dismissTour(page);
-  await page.getByPlaceholder("What's on your mind?").fill(text);
-  await page.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
+  const editor = page.getByRole("textbox", { name: "Write a post", exact: true });
+  const form = page.locator("form").filter({ has: editor });
+  await editor.fill(text);
+  await form.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(postCard(page, text)).toBeVisible({ timeout: 15_000 });
 }
 
 export async function gotoProfile(page: Page, username: string): Promise<void> {
@@ -289,10 +297,21 @@ export async function openDm(page: Page, username: string): Promise<void> {
   await expect(page.getByPlaceholder("Write a message…")).toBeVisible({ timeout: 15_000 });
 }
 
-export async function sendChat(page: Page, text: string): Promise<void> {
-  await page.getByPlaceholder("Write a message…").fill(text);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
+export async function sendChat(
+  page: Page,
+  text: string,
+  submit: "button" | "enter" = "button",
+): Promise<void> {
+  const editor = page.getByRole("textbox", { name: "Write a message…", exact: true });
+  await editor.fill(text);
+  if (submit === "enter") await editor.press("Enter");
+  else await page.getByRole("button", { name: "Send", exact: true }).click();
+
+  // A draft, an optimistic bubble and an inbox preview can all show the
+  // same text. Wait for the thread to acknowledge the send before navigating.
+  await expect(messageRow(page, text).getByRole("status")).toHaveText(/^(Sent|Delivered|Read)$/, {
+    timeout: 15_000,
+  });
 }
 
 /**

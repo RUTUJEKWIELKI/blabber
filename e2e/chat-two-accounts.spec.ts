@@ -1,30 +1,25 @@
 import { expect, test } from "@playwright/test";
-import { register, uniqueUser } from "./helpers";
+import { closeAccounts, messageRow, newAccount, openDm, sendChat, uniqueText } from "./helpers";
 
-// Dwa konta, DM w obie strony (SSE/polling), reakcja, odczyt.
-test("chat między dwoma kontami", async ({ browser }) => {
-  const ctxA = await browser.newContext();
-  const ctxB = await browser.newContext();
-  const a = await ctxA.newPage();
-  const b = await ctxB.newPage();
-  const userA = await register(a, uniqueUser("alice"));
-  const userB = await register(b, uniqueUser("bob"));
+test("two accounts exchange direct messages", async ({ browser }) => {
+  const alice = await newAccount(browser, "alice");
+  const bob = await newAccount(browser, "bob");
+  try {
+    await openDm(alice.page, bob.user.username);
+    const hello = uniqueText("Hello");
+    await sendChat(alice.page, hello, "enter");
 
-  await a.goto(`/users/by-username/${userB.username}`);
-  await a.getByRole("button", { name: /message|wiadomość/i }).click();
-  const hello = `Cześć ${Date.now()}`;
-  await a.getByPlaceholder(/message|wiadomość|napisz/i).last().fill(hello);
-  await a.keyboard.press("Enter");
+    await bob.page.goto("/messages");
+    const incoming = bob.page.getByRole("link").filter({ hasText: hello });
+    await expect(incoming).toBeVisible({ timeout: 20_000 });
+    await incoming.click();
+    await expect(bob.page).toHaveURL(/\/messages\//);
+    await expect(messageRow(bob.page, hello)).toBeVisible();
 
-  await b.goto("/messages");
-  await expect(b.getByText(hello)).toBeVisible({ timeout: 20_000 });
-  await b.getByText(hello).click();
-  const reply = `Odpowiedź ${Date.now()}`;
-  await b.getByPlaceholder(/message|wiadomość|napisz/i).last().fill(reply);
-  await b.keyboard.press("Enter");
-
-  await expect(a.getByText(reply)).toBeVisible({ timeout: 20_000 });
-  await ctxA.close();
-  await ctxB.close();
-  void userA;
+    const reply = uniqueText("Reply");
+    await sendChat(bob.page, reply, "enter");
+    await expect(messageRow(alice.page, reply)).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await closeAccounts(alice, bob);
+  }
 });

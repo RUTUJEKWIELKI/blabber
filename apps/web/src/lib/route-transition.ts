@@ -43,6 +43,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   personalize: "beta5.titlePersonalize",
   onboarding: "design.onboardingTitle",
   users: "title.profile",
+  bots: "botAccounts.pageTitle",
   login: "title.signIn",
   register: "title.createAccount",
   "forgot-password": "title.forgotPassword",

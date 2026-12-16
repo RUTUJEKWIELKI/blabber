@@ -238,7 +238,6 @@ export function PostComposer({
       onSettled: () => { submittingRef.current = false; },
     }),
   );
-  const setMeta = useMutation(trpc.social.setPostMeta.mutationOptions({}));
   const createThread = useMutation(
     trpc.social.createThread.mutationOptions({
       onSuccess: async (result) => {
@@ -374,17 +373,7 @@ export function PostComposer({
       linkImage: linkPreview?.image ?? null,
       scheduledAt: schedule ? new Date(schedule).toISOString() : null,
       pollOptions: options.length >= 2 ? options : undefined,
-    }, {
-      onSuccess: async (post: any) => {
-        if (!parentId && !metaIsDefault && post?.id) {
-          try {
-            await setMeta.mutateAsync({ postId: post.id, ...socialMeta() });
-            await queryClient.invalidateQueries();
-          } catch (metaError) {
-            setError(metaError instanceof Error ? metaError.message : "social.metaSaveFailed");
-          }
-        }
-      },
+      meta: !parentId && !metaIsDefault ? socialMeta() : undefined,
     });
   }
 

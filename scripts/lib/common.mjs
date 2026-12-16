@@ -1,7 +1,6 @@
-// Wspólne helpery skryptów RC1 (setup/dev/verify/beta/doctor/...).
-// Cross-platform: Windows / Linux / macOS, tylko Node >= 20, zero zależności.
-// Zasada: nigdy nie wypisujemy wartości sekretów — tylko nazwy zmiennych
-// i werdykty (ustawiona / brak / wygląda na dev / za krótka).
+// Shared utilities for RC1 setup, development, verification and diagnostics.
+// Windows, Linux and macOS. Node >= 20, no extra dependencies.
+// Never print secret values. Report only variable names and validation results.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
@@ -11,7 +10,7 @@ import { fileURLToPath } from "node:url";
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const isWin = process.platform === "win32";
 
-/** Czy polecenie istnieje w PATH (bez uruchamiania go z argumentami usera). */
+/** Find a command on PATH without running it with user-supplied arguments. */
 export function which(cmd) {
   const probe = isWin ? "where" : "which";
   const r = spawnSync(probe, [cmd], { encoding: "utf8" });
@@ -19,8 +18,8 @@ export function which(cmd) {
 }
 
 /**
- * Uruchom polecenie. Na Windows .cmd/.bat (pnpm, npm) wymagają shella.
- * Zwraca { status, stdout, stderr, error } — nigdy nie rzuca.
+ * Run a command. Windows .cmd/.bat wrappers (pnpm, npm) require a shell.
+ * Return { status, stdout, stderr, error } instead of throwing.
  */
 export function run(cmd, args = [], opts = {}) {
   const r = spawnSync(cmd, args, {
@@ -48,9 +47,8 @@ export function versionOf(cmd, args = ["--version"]) {
 }
 
 /**
- * Rozwiąż pnpm: $PNPM -> pnpm w PATH -> corepack pnpm.
- * Celowo NIE używamy `npx pnpm` (pobiera pakiet z sieci) bez jawnej zgody
- * ALLOW_NPX_PNPM=1.
+ * Resolve pnpm: $PNPM -> pnpm on PATH -> corepack pnpm.
+ * Only use `npx pnpm` when ALLOW_NPX_PNPM=1 explicitly permits a download.
  */
 export function resolvePnpm() {
   if (process.env.PNPM) return { cmd: process.env.PNPM, prefix: [], label: process.env.PNPM };
@@ -67,15 +65,15 @@ export function runPnpm(args, opts = {}) {
   return run(pnpm.cmd, [...pnpm.prefix, ...args], opts);
 }
 
-/** Lokalny bin z node_modules/.bin (fallback, gdy brak pnpm w PATH). */
+/** Find a local executable in node_modules/.bin when pnpm is not on PATH. */
 export function localBin(name) {
   const p = join(root, "node_modules", ".bin", isWin ? `${name}.cmd` : name);
   return existsSync(p) ? p : null;
 }
 
-/** Stan Dockera: { cli, compose, daemon, detail } — rozróżnia brak CLI od martwego demona. */
+/** Distinguish a missing Docker CLI from an unreachable daemon. */
 export function dockerState() {
-  if (!which("docker")) return { cli: false, compose: false, daemon: false, detail: "brak docker w PATH" };
+  if (!which("docker")) return { cli: false, compose: false, daemon: false, detail: "docker not found on PATH" };
   const compose = run("docker", ["compose", "version"]);
   const info = run("docker", ["info", "--format", "{{.ServerVersion}}"], { timeoutMs: 15_000 });
   return {
@@ -85,11 +83,11 @@ export function dockerState() {
     detail:
       info.status === 0
         ? `daemon ${info.stdout.trim()}`
-        : "CLI jest, ale daemon nie odpowiada (Docker Desktop / usługa docker wyłączona?)",
+        : "Docker CLI found, but the daemon is not responding. Is Docker Desktop or the Docker service running?",
   };
 }
 
-/** Parsuj plik .env do Mapy. Wartości NIE są nigdzie wypisywane przez helpery. */
+/** Parse an .env file into a Map without printing its values. */
 export function parseEnvFile(path) {
   const map = new Map();
   if (!existsSync(path)) return map;
@@ -107,7 +105,7 @@ export function parseEnvFile(path) {
   return map;
 }
 
-/** Wczytaj .env (i opcjonalnie drugi plik) do process.env, bez nadpisywania ustawionych. */
+/** Load environment files without overriding values already set in process.env. */
 export function loadDotEnv(...files) {
   for (const file of files.length ? files : [".env"]) {
     for (const [k, v] of parseEnvFile(join(root, file)))
@@ -115,7 +113,7 @@ export function loadDotEnv(...files) {
   }
 }
 
-// Wzorce wartości deweloperskich / placeholderów. Produkcja ma je odrzucać.
+// Development values and placeholders that production must reject.
 const DEV_PATTERNS = [
   /dev[-_]?(password|secret|only)/i,
   /change[-_ ]?me/i,
@@ -144,12 +142,12 @@ export function isLocalhostUrl(value) {
   }
 }
 
-/** Werdykt o sekrecie bez ujawniania wartości. */
+/** Validate a secret without revealing it. */
 export function secretVerdict(value, { minLength = 16 } = {}) {
-  if (!value) return { ok: false, reason: "brak" };
-  if (looksLikeDevSecret(value)) return { ok: false, reason: "wygląda na wartość dev/placeholder" };
-  if (value.length < minLength) return { ok: false, reason: `za krótki (< ${minLength} znaków)` };
-  return { ok: true, reason: "ustawiony" };
+  if (!value) return { ok: false, reason: "missing" };
+  if (looksLikeDevSecret(value)) return { ok: false, reason: "looks like a development value or placeholder" };
+  if (value.length < minLength) return { ok: false, reason: `too short (< ${minLength} characters)` };
+  return { ok: true, reason: "set" };
 }
 
 export async function probeHttp(url, { timeoutMs = 4000, method = "GET" } = {}) {
@@ -176,7 +174,7 @@ export function probeTcp(host, port, timeoutMs = 3000) {
   });
 }
 
-/** --flag, --key=value, --key value; reszta w _. */
+/** --flag, --key=value, --key value; other arguments go in _. */
 export function parseArgs(argv = process.argv.slice(2)) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -191,7 +189,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
   return out;
 }
 
-/** Zbieracz wyników PASS/FAIL/SKIP/WARN z podsumowaniem. Exit code tylko od FAIL. */
+/** Report PASS/FAIL/SKIP/WARN results. Only failures affect the exit code. */
 export class Reporter {
   constructor(title) {
     this.title = title;
@@ -212,12 +210,12 @@ export class Reporter {
   summary() {
     const c = (s) => this.rows.filter((r) => r.status === s).length;
     console.log(
-      `\nPodsumowanie: PASS=${c("PASS")} FAIL=${c("FAIL")} SKIP=${c("SKIP")} WARN=${c("WARN")}`,
+      `\nSummary: PASS=${c("PASS")} FAIL=${c("FAIL")} SKIP=${c("SKIP")} WARN=${c("WARN")}`,
     );
     if (this.failed.length)
-      console.log(`Nie przeszły: ${this.failed.map((r) => r.name).join("; ")}`);
+      console.log(`Failed: ${this.failed.map((r) => r.name).join("; ")}`);
     if (c("SKIP"))
-      console.log("SKIP = nie wykonano (powód wyżej). To NIE jest zaliczenie tych kroków.");
+      console.log("Skipped checks did not run and do not count as passes. See the reasons above.");
     return this.failed.length ? 1 : 0;
   }
 }

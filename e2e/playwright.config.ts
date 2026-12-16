@@ -1,13 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// E2E wymaga żywego środowiska: docker compose up -d (postgres/redis/minio/
-// livekit/coturn) + migracje + serwer i web. Scenariusze RC1 (A-H) i audyt
-// wizualny: docs/rc1-e2e.md. W CI (.github/workflows/ci.yml) środowisko
-// stawia job `e2e`: services Postgres + docker run Redis/Silo, migracje od
-// pustej bazy, build, serwer na :3000 i vite preview na :3001.
+// E2E requires a running stack: Docker Compose services, migrations,
+// the API server and the web app. See docs/rc1-e2e.md for RC1 scenarios
+// A–H and the visual audit. In CI, the e2e job starts PostgreSQL, Redis
+// and Silo, applies migrations to an empty database, builds both apps,
+// then starts the server on :3000 and Vite preview on :3001.
 //
-// Artefakty przy błędzie: screenshot + trace + video (retain-on-failure)
-// lądują w test-results/ (outputDir), raport HTML w playwright-report/.
+// Screenshots, traces and videos from failed tests go to test-results/;
+// the HTML report goes to playwright-report/.
 const fakeMedia = {
   launchOptions: {
     args: [

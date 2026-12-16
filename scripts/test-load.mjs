@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * test:load — lekki test obciążeniowy HTTP (tylko node fetch, zero zależności).
+ * test:load — lightweight HTTP load test using Node fetch only.
  *
  *   pnpm test:load
  *   pnpm test:load -- --url=http://localhost:3000/health --concurrency=20 --duration=30
  *   pnpm test:load -- --url=http://localhost:3001/ --requests=500 --concurrency=10
  *
- * Opcje: --url, --concurrency (10), --duration s (10), --requests (zamiast duration),
+ * Options: --url, --concurrency (10), --duration s (10), --requests (instead of duration),
  *        --method GET, --max-error-rate % (1), --allow-remote.
- * Bez --allow-remote odmawia adresów innych niż localhost — nie obciążaj
- * cudzych/produkcyjnych serwerów przez pomyłkę.
+ * Reject non-local targets unless --allow-remote is explicit to avoid
+ * accidentally sending traffic to third-party or production servers.
  */
 import { isLocalhostUrl, parseArgs, probeHttp } from "./lib/common.mjs";
 
@@ -22,13 +22,13 @@ const method = String(args.method ?? "GET").toUpperCase();
 const maxErrorRate = Number(args["max-error-rate"] ?? 1);
 
 if (!isLocalhostUrl(url) && !args["allow-remote"]) {
-  console.error(`ODMAWIAM: ${url} nie jest localhost. Jeśli to Twój serwer i masz zgodę: --allow-remote`);
+  console.error(`Refusing non-local target: ${url}. Use --allow-remote only with permission to test this server.`);
   process.exit(2);
 }
 
 const warm = await probeHttp(url, { timeoutMs: 5000, method: "GET" });
 if (!warm.ok) {
-  console.error(`BŁĄD: ${url} nie odpowiada (${warm.error}). Uruchom serwer (pnpm dev:full) i ponów.`);
+  console.error(`ERROR: ${url} is not responding (${warm.error}). Start the server (pnpm dev:full) and try again.`);
   process.exit(2);
 }
 console.log(`Load: ${method} ${url}  concurrency=${concurrency}  ` +
@@ -65,12 +65,12 @@ latencies.sort((a, b) => a - b);
 const pct = (p) => latencies[Math.min(latencies.length - 1, Math.floor((latencies.length * p) / 100))] ?? 0;
 const errorRate = latencies.length ? (errors / latencies.length) * 100 : 100;
 
-console.log(`\nWynik: ${latencies.length} żądań w ${elapsedS.toFixed(1)} s (${(latencies.length / elapsedS).toFixed(1)} req/s)`);
-console.log(`Statusy: ${[...statuses.entries()].map(([k, v]) => `${k}=${v}`).join("  ")}`);
-console.log(`Błędy (5xx/sieć): ${errors} (${errorRate.toFixed(2)}%, limit ${maxErrorRate}%)`);
+console.log(`\nResult: ${latencies.length} requests in ${elapsedS.toFixed(1)} s (${(latencies.length / elapsedS).toFixed(1)} req/s)`);
+console.log(`Status codes: ${[...statuses.entries()].map(([k, v]) => `${k}=${v}`).join("  ")}`);
+console.log(`Errors (5xx/network): ${errors} (${errorRate.toFixed(2)}%, limit ${maxErrorRate}%)`);
 console.log(
-  `Latencja ms: p50=${pct(50).toFixed(1)} p95=${pct(95).toFixed(1)} p99=${pct(99).toFixed(1)} ` +
+  `Latency (ms): p50=${pct(50).toFixed(1)} p95=${pct(95).toFixed(1)} p99=${pct(99).toFixed(1)} ` +
     `max=${(latencies.at(-1) ?? 0).toFixed(1)}`,
 );
-console.log("Uwaga: to pomiar z jednej maszyny, bez TLS i bez logowania — orientacyjny, nie benchmark produkcyjny.");
+console.log("Single-machine measurements are indicative only, not a production benchmark.");
 process.exit(errorRate > maxErrorRate ? 1 : 0);

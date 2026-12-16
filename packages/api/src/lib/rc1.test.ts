@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { test } from "node:test";
+
+import { sendMail } from "@blabber/auth";
 
 import {
   claimInviteForSignup,
@@ -21,7 +25,7 @@ import {
 } from "./s3";
 import { runJobsOnce, runPushSend } from "./worker";
 
-// RC1 backend hardening tests. All fakes: no DB/Redis/SMTP/S3 contacted.
+// RC1 backend hardening tests. Fakes and a loopback-only SMTP stub, no external services.
 // Run with the package test command (tsx --test "src/**/*.test.ts").
 
 const now = new Date("2026-12-17T12:00:00Z");
@@ -252,6 +256,28 @@ test("redis outage/timeout falls back to memory, never throws", async () => {
 /* 3+6. Email queue                                                    */
 /* ------------------------------------------------------------------ */
 
+test("SMTP never sends credentials to a plaintext-only relay", { timeout: 5000 }, async (t) => {
+  const commands: string[] = [];
+  const stub = createServer((client) => {
+    client.write("220 test.local ready\r\n");
+    client.on("data", (chunk) => {
+      const command = chunk.toString().trim();
+      commands.push(command);
+      client.write(command.startsWith("EHLO ") ? "250 test.local\r\n" : "500 unexpected\r\n");
+    });
+  });
+  t.after(() => { stub.close(); });
+  stub.listen(0, "127.0.0.1");
+  await once(stub, "listening");
+  const address = stub.address();
+  assert.ok(address && typeof address !== "string");
+  await assert.rejects(sendMail({
+    host: "127.0.0.1", port: address.port, from: "sender@example.test", secure: false,
+    user: "fixture", pass: "fixture",
+  }, { to: "user@example.test", subject: "Reset", text: "not-sent" }), /requires TLS/);
+  assert.deepEqual(commands, ["EHLO incommon"]);
+});
+
 test("email job payload parsing, scrubbing and delivery outcomes", async () => {
   resetBreakers();
   assert.equal(parseEmailJobPayload({ to: "nope", subject: "s", text: "t" }), null);
@@ -279,13 +305,21 @@ test("email job payload parsing, scrubbing and delivery outcomes", async () => {
     runEmailJob(jobs[0].payload, { env, send: async () => { throw new Error("SMTP 451"); } }),
     /SMTP 451/,
   );
-  // Unconfigured SMTP: terminal skip, link logged, never claimed sent.
+  // Unconfigured SMTP: terminal skip, no credentials logged, never claimed sent.
   const logs: string[] = [];
   assert.deepEqual(await runEmailJob(jobs[0].payload, { env: {}, log: (m) => logs.push(m) }), {
     sent: false,
     skipped: true,
   });
-  assert.match(logs[0]!, /SMTP not configured/);
+  await runEmailJob(
+    { kind: "auth-reset", to: "reset@example.test", subject: "Recovery", text: "reset-sentinel" },
+    { env: { NODE_ENV: "production" }, log: (m) => logs.push(m) },
+  );
+  assert.equal(logs.length, 2);
+  for (const log of logs) {
+    assert.match(log, /SMTP not configured/);
+    assert.doesNotMatch(log, /a@b\.co|reset@example\.test|Recovery|reset-sentinel/);
+  }
 });
 
 /* ------------------------------------------------------------------ */

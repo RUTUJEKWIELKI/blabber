@@ -9,7 +9,7 @@ import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { useI18n } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
-import { trpcClient } from "@/utils/trpc";
+import { uploadToStorage } from "@/lib/upload";
 
 import { etap1, etap1Client } from "./chat-api";
 
@@ -152,22 +152,7 @@ export function CustomStickerPacks({
 
   async function uploadSticker(packId: string, file: File) {
     try {
-      const presign = (trpcClient as never as { upload: { createPresignedUpload: { mutate: (input: unknown) => Promise<{ uploadUrl: string; publicUrl: string; key: string }> } } })
-        .upload.createPresignedUpload.mutate;
-      const { uploadUrl, publicUrl, key } = await presign({
-        contentType: file.type,
-        size: file.size,
-        purpose: "sticker",
-      });
-      const response = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type,
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-        body: file,
-      });
-      if (!response.ok) throw new Error("upload");
+      const { publicUrl, key } = await uploadToStorage(file, "sticker", file.type);
       addSticker.mutate({ packId, imageUrl: publicUrl, imageKey: key });
     } catch (error) {
       toast.error(tError(error));

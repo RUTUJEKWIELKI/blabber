@@ -13,7 +13,6 @@ test("registered app uses consent and PKCE; removing the app revokes access", as
   const developer = uniqueUser("oauthdev");
   const grantingUser = uniqueUser("oauthuser");
   await register(page, developer);
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
   await page.goto("/settings?section=account");
   const apps = page.getByRole("region", { name: "OAuth apps" });
   await apps.getByLabel("App name").fill("Read-only verifier");
@@ -33,7 +32,6 @@ test("registered app uses consent and PKCE; removing the app revokes access", as
   try {
     const grantPage = await grantContext.newPage();
     await register(grantPage, grantingUser);
-    await grantPage.getByRole("button", { name: "Skip for now", exact: true }).click();
     const verifier = randomBytes(32).toString("base64url");
     const state = randomBytes(32).toString("base64url");
     const authorize = new URL("/api/oauth/authorize", api);

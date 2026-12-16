@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -224,6 +225,7 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
       }
       const input = registration.safeParse(req.body);
       if (!input.success) return fail(reply, 400, "invalid_app");
+      if (violatesContentPolicy(input.data.name, input.data.redirectUri)) return fail(reply, 400, "content_policy");
       const ownerId = current.userId;
       if (!await active(db, ownerId)) return fail(reply, 403, "account_unavailable");
       const created = await db.$transaction(async (tx) => {

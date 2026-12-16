@@ -109,7 +109,7 @@ describe("rich text parser — exact examples", () => {
     ]);
   });
 
-  it("**Polskie znaki: ąęśćźżółń**", () => {
+  it("preserves Polish diacritics in bold and plain text", () => {
     expect(inline("**Polskie znaki: ąęśćźżółń**")).toEqual([
       { type: "bold", children: [{ type: "text", value: "Polskie znaki: ąęśćźżółń" }] },
     ]);

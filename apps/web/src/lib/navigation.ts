@@ -163,6 +163,7 @@ export const ROUTE_NAV_PAGES: ReadonlyArray<readonly [string, NavPage | null]> =
   ["/admin", "admin"],
   ["/tags/fotografia", "explore"],
   ["/posts/post-1", null],
+  ["/bots/bot-1", null],
   ["/users/user-1", null],
   ["/users/by-username/ktos", null],
 ];

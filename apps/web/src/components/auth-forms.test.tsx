@@ -361,6 +361,45 @@ describe("auth routes", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
   });
 
+  it.each([true, false])("keeps invitation tokens out of URLs and accepts only after opt-in: %s", async (optIn) => {
+    const token = "a".repeat(43);
+    const accept = vi.fn();
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      expect(url.href).not.toContain(token);
+      const responses = url.pathname.split("/").pop()!.split(",").map((name) => {
+        if (name === "beta.community.preview") {
+          expect(init?.method).toBe("POST");
+          return { result: { data: { aurora: true, expiresAt: "2030-01-01T00:00:00Z" } } };
+        }
+        if (name === "beta.community.accept") {
+          accept(init?.body);
+          return { result: { data: { accepted: true } } };
+        }
+        return { result: { data: null } };
+      });
+      return Response.json(responses);
+    });
+    try {
+      authMocks.signUpEmail.mockImplementation(async (_credentials, callbacks) => {
+        await callbacks.onSuccess({ data: { user: { id: "just-created" } } });
+      });
+      const { router, user } = renderAt("/register#join=" + token);
+      const checkbox = await screen.findByRole("checkbox", { name: /accept this invitation/i });
+      expect(checkbox).not.toBeChecked();
+      expect(router.state.location.hash).toBe("");
+      if (optIn) await user.click(checkbox);
+      await fillRegistrationForm(user);
+      await user.click(screen.getByRole("button", { name: "Sign Up" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
+      expect(authMocks.signUpEmail).toHaveBeenCalledWith(expectedSignUpPayload, expect.any(Object));
+      expect(accept).toHaveBeenCalledTimes(optIn ? 1 : 0);
+      if (optIn) expect(accept.mock.calls[0]?.[0]).toContain("just-created");
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it("successful sign-up navigates to /home", async () => {
     authMocks.signUpEmail.mockImplementation(async (_credentials, callbacks) => {
       callbacks.onSuccess({});
