@@ -802,6 +802,7 @@ export const uk: Record<MessageKey, string> = {
   "status.couldNotReach": "Не вдалося зв'язатися із сервером.",
   "status.checkedAt": "Перевірено о {time}.",
   "status.refresh": "Оновити",
+  "status.publicPage": "Публічна сторінка стану",
   "status.server": "Сервер",
   "status.reachable": "Доступний",
   "status.respondingError": "Відповідає помилкою",

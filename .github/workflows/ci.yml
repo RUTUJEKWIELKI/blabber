@@ -81,6 +81,8 @@ jobs:
         run: pnpm --filter server test
       - name: Node SDK tests
         run: pnpm --filter incommon.js test
+      - name: Standalone status parser tests
+        run: node --test apps/status/status-data.test.mjs
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v7

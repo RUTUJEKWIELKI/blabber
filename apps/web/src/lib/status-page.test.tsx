@@ -35,11 +35,26 @@ function openStatus(respond: (url: string) => Response) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   setLanguage("en");
   localStorage.removeItem("incommon:language");
 });
 
 describe("server status", () => {
+  it("offers a public status link when an HTTPS deployment is configured", async () => {
+    vi.stubEnv("VITE_PUBLIC_STATUS_URL", "https://status.example.test");
+    openStatus(() => Response.json({ status: "ok" }));
+    expect(await screen.findByRole("link", { name: translate("pl", "status.publicPage") }))
+      .toHaveAttribute("href", "https://status.example.test/");
+  });
+
+  it("never renders an unsafe public status link", async () => {
+    vi.stubEnv("VITE_PUBLIC_STATUS_URL", "https://user:password@status.example.test");
+    openStatus(() => Response.json({ status: "ok" }));
+    await screen.findByText(translate("pl", "beta7.statusOk"));
+    expect(screen.queryByRole("link", { name: translate("pl", "status.publicPage") })).toBeNull();
+  });
+
   it("relabels live health data and dates after a language change, then retries safely", async () => {
     const user = userEvent.setup();
     const timestamp = "2026-05-01T22:10:00.000Z";

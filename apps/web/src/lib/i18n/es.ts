@@ -802,6 +802,7 @@ export const es: Record<MessageKey, string> = {
   "status.couldNotReach": "No se pudo contactar con el servidor.",
   "status.checkedAt": "Comprobado a las {time}.",
   "status.refresh": "Actualizar",
+  "status.publicPage": "Página pública de estado",
   "status.server": "Servidor",
   "status.reachable": "Disponible",
   "status.respondingError": "Responde con un error",

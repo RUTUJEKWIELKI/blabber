@@ -799,6 +799,7 @@ export const en = {
   "status.couldNotReach": "The server could not be reached.",
   "status.checkedAt": "Checked at {time}.",
   "status.refresh": "Refresh",
+  "status.publicPage": "Public status page",
   "status.server": "Server",
   "status.reachable": "Reachable",
   "status.respondingError": "Responding with an error",
