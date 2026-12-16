@@ -4,6 +4,9 @@ import { register, uniqueUser } from "./helpers";
 
 test("Appearance: deep link, saved preferences and narrow to wide layouts", async ({ page }) => {
   await register(page, uniqueUser("look"));
+  // Registration can briefly show /home before the first-run redirect.
+  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+  await expect(page).toHaveURL(/\/home/);
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/settings?section=appearance");
 
