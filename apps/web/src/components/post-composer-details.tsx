@@ -5,7 +5,9 @@ import { cn } from "@blabber/ui/lib/utils";
 import { BarChart3, CalendarClock, Images, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
-import { useI18n } from "@/lib/i18n";
+import { FEED_LANGUAGES, type FeedLanguage } from "@blabber/api/lib/feed-languages";
+import { previewFeedPreferences } from "@/lib/feed-preview";
+import { LANGUAGE_NAMES, useI18n } from "@/lib/i18n";
 import { IMAGE_ACCEPT, uploadErrorKey, uploadImage, validateImageFile } from "@/lib/upload";
 import { ImageUploadButton } from "./image-upload-button";
 import type { ComposerMode } from "./post-composer";
@@ -28,6 +30,8 @@ type OptionsProps = {
   setReplyPolicy: (value: ReplyPolicy) => void;
   quotePolicy: QuotePolicy;
   setQuotePolicy: (value: QuotePolicy) => void;
+  language?: FeedLanguage;
+  setLanguage: (value: FeedLanguage | undefined) => void;
   spoiler: boolean;
   setSpoiler: (value: boolean) => void;
   contentWarning: string;
@@ -89,6 +93,13 @@ function PostOptions(props: OptionsProps) {
   return (
     <section id={props.optionsPanelId} role="group" aria-label={t("composer.options")} className={panel}>
       <h3 className={heading}><SlidersHorizontal aria-hidden="true" />{t("composer.options")}</h3>
+      {previewFeedPreferences() && (
+        <label className={field}>{t("feedPrefs.postLanguage")}
+          <Select aria-label={t("feedPrefs.postLanguage")} value={props.language ?? ""}
+            onValueChange={value => props.setLanguage(FEED_LANGUAGES.find(item => item === value))}
+            options={[{ value: "", label: t("feedPrefs.unspecified") }, ...FEED_LANGUAGES.map(item => ({ value: item, label: LANGUAGE_NAMES[item] }))]} />
+        </label>
+      )}
       {!props.hasQuote && (
         <>
           <fieldset className={row}>

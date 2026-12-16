@@ -19,6 +19,7 @@ import { RichText } from "@/components/rich-text";
 const TYPE_VERB: Record<string, MessageKey> = {
   LIKE: "notifications.likedPost",
   REPLY: "notifications.repliedPost",
+  HELPFUL: "askFeed.alert",
   FOLLOW: "notifications.startedFollowing",
   MENTION: "notifications.mentionedYou",
   QUOTE: "notifications.quotedPost",
@@ -29,6 +30,7 @@ const TYPE_VERB: Record<string, MessageKey> = {
 const TYPE_LABEL: Record<string, MessageKey> = {
   LIKE: "notifications.filterLikes",
   REPLY: "notifications.filterReplies",
+  HELPFUL: "askFeed.helpful",
   FOLLOW: "notifications.filterFollows",
   MENTION: "notifications.filterMentions",
   QUOTE: "notifications.filterQuotes",

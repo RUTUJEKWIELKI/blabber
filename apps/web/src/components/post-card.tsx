@@ -25,6 +25,7 @@ import { RichTextToolbar, useRichTextEditor } from "./rich-text-toolbar";
 import { useFullscreen } from "./fullscreen-overlay";
 import { undoToast } from "./undo-toast";
 import { EditHistoryDialog, LikersDialog, PollView, PostMedia, QuotedPost, ReportDialog, downloadPostCard } from "./post-extras";
+import { ReplyImage } from "./reply-image";
 import { PostComposer } from "./post-composer";
 import { ShareDialog } from "./share-dialog";
 import { UserAvatar } from "./user-avatar";
@@ -51,6 +52,7 @@ export type FeedPost = {
   hashtags?: string[];
   scheduledAt?: string | null;
   viewCount?: number;
+  hasReplyImage?: boolean;
   imageUrl?: string | null;
   imageAlt?: string | null;
   linkUrl?: string | null;
@@ -67,6 +69,7 @@ export type FeedPost = {
   social?: PostSocialMeta | null;
   parentAuthorId?: string | null;
   isBestReply?: boolean;
+  isAskReply?: boolean;
 };
 
 // Memoized: feed pages append/re-render often; a card only re-renders
@@ -264,7 +267,7 @@ export const PostCard = memo(function PostCard({
   const bestReplyMutation = useMutation(
     trpc.social.pinBestReply.mutationOptions({
       onSuccess: async () => {
-        toast.success(t("social.bestReplySaved"));
+        toast.success(post.isAskReply ? t("askFeed.saved") : t("social.bestReplySaved"));
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -474,7 +477,7 @@ export const PostCard = memo(function PostCard({
               {social?.kind === "article" && <span>{t("social.readingTime", { count: readingTimeMinutes(post.content) })}</span>}
               {post.isBestReply && (
                 <span className="inline-flex items-center gap-1 text-primary-text">
-                  <Trophy className="size-3.5" aria-hidden="true" /> {t("social.bestReply")}
+                  <Trophy className="size-3.5" aria-hidden="true" /> {post.isAskReply ? t("askFeed.helpful") : t("social.bestReply")}
                 </span>
               )}
               {social?.discussionClosed && (
@@ -531,9 +534,26 @@ export const PostCard = memo(function PostCard({
               ) : (
                 <PostMedia post={post} />
               )}
+              {post.parentId && post.hasReplyImage && (
+                <ReplyImage key={JSON.stringify([currentUserId, post.id])} id={post.id} viewerId={currentUserId} />
+              )}
               {post.quotedPost && <QuotedPost post={post.quotedPost} />}
               <PollView post={post} />
             </>
+          )}
+          {post.isAskReply && post.parentId && post.parentAuthorId === currentUserId &&
+            (!isOwnPost || post.isBestReply) && (revealed || !(social?.contentWarning || social?.spoiler)) && (
+            <button type="button" disabled={bestReplyMutation.isPending}
+              className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-primary-text hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              onClick={() => guardAction("bestReply", done =>
+                bestReplyMutation.mutate(
+                  { postId: post.parentId!, replyId: post.isBestReply ? null : post.id },
+                  { onSettled: done },
+                ),
+              )}>
+              <Trophy aria-hidden="true" className="size-4 shrink-0" />
+              {post.isBestReply ? t("askFeed.reopen") : t("askFeed.mark")}
+            </button>
           )}
           {post.scheduledAt && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => guardAction("publishNow", (done) => publishNowMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => guardAction("cancelScheduled", (done) => cancelScheduledMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.cancelScheduled")}</Button></>}</div>}
           {post.bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} <RichText content={post.bookmarkNote} mode="snippet" /></p>}
@@ -814,7 +834,7 @@ export const PostCard = memo(function PostCard({
                         {social?.discussionClosed ? t("social.discussionOpen") : t("social.discussionClose")}
                       </DropdownMenuCheckboxItem>
                     )}
-                    {post.parentId && post.parentAuthorId === currentUserId && (
+                    {post.parentId && !post.isAskReply && post.parentAuthorId === currentUserId && (
                       <DropdownMenuCheckboxItem
                         className={menuItemClass}
                         checked={Boolean(post.isBestReply)}

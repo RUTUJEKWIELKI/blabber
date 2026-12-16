@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Orbit, Plus } from "lucide-react";
+import { ArrowLeft, Orbit, Pin, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -36,22 +36,32 @@ type Space = {
   channelCount: number;
   mine: boolean;
 };
-type SpaceChannel = {
-  id: string;
-  name: string | null;
-  type: string;
-  description: string | null;
-  imageUrl: string | null;
-  memberCount: number;
-};
 
 function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void }) {
-  const { t, tError } = useI18n();
+  const { t } = useI18n();
   const invalidate = useInvalidate();
-  const query = useQuery(trpc.extras.getSpace.queryOptions({ id: spaceId }));
+  const [draft, setDraft] = useState<string | null>(null);
+  // A membership may have ended since this detail was last opened.
+  const query = useQuery({
+    ...trpc.extras.getSpace.queryOptions({ id: spaceId }),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchInterval: 30_000,
+  });
+  const guide = useMutation(
+    trpc.extras.updateSpaceGuide.mutationOptions({
+      onSuccess: async (_, action) => {
+        if (action.action === "rules") setDraft(null);
+        await query.refetch();
+        toast.success(t("extras.spaceUpdated"));
+      },
+      onError: () => toast.error(t("extras.spaceUpdateError")),
+    }),
+  );
   const conversations = useQuery({
     ...trpc.chat.listConversations.queryOptions(undefined),
     enabled: Boolean(query.data?.space.mine),
+    refetchOnMount: "always",
   });
   const add = useMutation(
     trpc.extras.addConversationToSpace.mutationOptions({
@@ -59,17 +69,18 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
         toast.success(t("extras.spaceAdded"));
         await invalidate();
       },
-      onError: (error) => toast.error(tError(error)),
+      onError: () => toast.error(t("extras.spaceUpdateError")),
     }),
   );
 
-  if (query.isPending) return <LoadingLine />;
+  if (query.isPending || !query.isFetchedAfterMount) return <LoadingLine />;
   if (query.isError || !query.data) return <ErrorLine />;
   const { space } = query.data;
-  const channels = query.data.channels as SpaceChannel[];
-  const channelIds = new Set(channels.map((channel) => channel.id));
-  const mine = ((conversations.data?.items ?? []) as Array<{ id: string; type: string; name: string | null }>)
-    .filter((item) => item.type !== "dm" && !channelIds.has(item.id));
+  const channels = [...query.data.channels].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  const mine = (conversations.data?.items ?? []).filter((item) =>
+    (item.type === "channel" || item.type === "group") && item.spaceId == null &&
+    item.myStatus === "active" && (item.myRole === "owner" || item.myRole === "admin"),
+  );
 
   return (
     <div className="mt-6">
@@ -88,20 +99,78 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
         {space.mine ? ` · ${t("extras.spaceMine")}` : ""}
       </p>
 
+      {(space.rules || space.mine) && (
+        <section className={`${panelCls} mt-5`} aria-labelledby="space-rules">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="space-rules" className="text-[17px] font-semibold">{t("extras.spaceRules")}</h3>
+            {space.mine && draft === null && (
+              <Button
+                variant="outline"
+                className="min-h-11 rounded-full"
+                disabled={guide.isPending}
+                onClick={() => setDraft(space.rules ?? "")}
+              >
+                {t("extras.spaceEditRules")}
+              </Button>
+            )}
+          </div>
+          {space.mine && draft !== null ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!guide.isPending) guide.mutate({ action: "rules", spaceId, rules: draft.trim() });
+              }}
+            >
+              <p id="space-rules-help" className="mt-1 text-sm text-muted-foreground">{t("extras.spaceRulesHint")}</p>
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                maxLength={2000}
+                rows={5}
+                dir="auto"
+                disabled={guide.isPending}
+                className={`${inputCls} py-2`}
+                aria-labelledby="space-rules"
+                aria-describedby="space-rules-help"
+              />
+              <div className="mt-2 flex flex-wrap justify-end gap-2">
+                <Button type="button" className="min-h-11 rounded-full" variant="outline"
+                  disabled={guide.isPending} onClick={() => setDraft(null)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" className="min-h-11 rounded-full"
+                  disabled={guide.isPending || draft.trim() === (space.rules ?? "")}>
+                  {t("common.save")}
+                </Button>
+              </div>
+            </form>
+          ) : space.rules ? (
+            <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{space.rules}</p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">{t("extras.spaceRulesHint")}</p>
+          )}
+        </section>
+      )}
+
       {channels.length ? (
         <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {channels.map((channel) => (
-            <li key={channel.id}>
+            <li key={channel.id} className="flex flex-wrap items-center">
               <Link
                 to="/messages/$conversationId"
                 params={{ conversationId: channel.id }}
-                className="flex min-h-11 items-center gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-11 min-w-0 flex-[1_1_14rem] items-center gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
                 <UserAvatar
                   name={channel.name ?? t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup")}
                   image={channel.imageUrl}
                 />
                 <span className="min-w-0 flex-1">
+                  {channel.pinned && (
+                    <span className="flex items-center gap-1 text-xs font-medium text-primary-text">
+                      <Pin className="size-3 shrink-0" aria-hidden="true" /> {t("extras.spacePinned")}
+                    </span>
+                  )}
                   <span className="block truncate text-sm font-semibold">{channel.name}</span>
                   {channel.description && (
                     <span className="block truncate text-sm text-muted-foreground">{channel.description}</span>
@@ -109,9 +178,26 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
                   <span className="block text-xs text-muted-foreground">
                     {t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup")} ·{" "}
                     {t("extras.cgMembers", { count: channel.memberCount })}
+                    {channel.joined === true && <> · {t("extras.spaceJoined")}</>}
+                    {channel.joined === false && channel.type === "channel" && channel.isPublic && (
+                      <> · {t("extras.spacePreview")}</>
+                    )}
                   </span>
                 </span>
               </Link>
+              {space.mine && channel.canPin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mx-4 my-2 min-h-11 rounded-full"
+                  aria-label={t(channel.pinned ? "extras.spaceUnpinName" : "extras.spacePinName", { name: channel.name ?? "" })}
+                  disabled={guide.isPending}
+                  onClick={() => guide.mutate({ action: "pin", spaceId, conversationId: channel.pinned ? null : channel.id })}
+                >
+                  {t(channel.pinned ? "extras.spaceUnpin" : "extras.spacePin")}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

@@ -22,11 +22,12 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
   try {
     await test.step("guest follows the public fan account instantly", async () => {
       await gotoProfile(guest.page, fan.user.username);
-      await guest.page
+      const profile = guest.page.getByRole("region", { name: /'s profile$/ });
+      await profile
         .getByRole("button", { name: `Follow ${fan.user.name}`, exact: true })
         .click();
       await expect(
-        guest.page.getByRole("button", { name: `Unfollow ${fan.user.name}`, exact: true }),
+        profile.getByRole("button", { name: `Unfollow ${fan.user.name}`, exact: true }),
       ).toBeVisible({ timeout: 15_000 });
     });
 
@@ -44,12 +45,13 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
 
     await test.step("fan requests to follow the private author", async () => {
       await gotoProfile(fan.page, author.user.username);
-      await expect(fan.page.getByText("Private account")).toBeVisible();
-      await fan.page
+      const profile = fan.page.getByRole("region", { name: /'s profile$/ });
+      await expect(profile.getByText("Private account")).toBeVisible();
+      await profile
         .getByRole("button", { name: `Follow ${author.user.name}`, exact: true })
         .click();
       await expect(
-        fan.page.getByRole("button", {
+        profile.getByRole("button", {
           name: `Cancel follow request to ${author.user.name}`,
           exact: true,
         }),
@@ -84,7 +86,7 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
 
     const replyText = uniqueText("B reply");
     await test.step("fan replies on the post page", async () => {
-      await postCard(fan.page, postText).getByRole("link", { name: "Open post" }).click();
+      await postCard(fan.page, postText).getByRole("link", { name: `View post by ${author.user.name}`, exact: true }).click();
       await expect(fan.page).toHaveURL(/\/posts\//, { timeout: 15_000 });
       await fan.page.getByPlaceholder(`Reply to ${author.user.name}`).fill(replyText);
       await fan.page.getByRole("button", { name: "Reply", exact: true }).click();
@@ -97,26 +99,36 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
     await test.step("fan quotes the post", async () => {
       await gotoProfile(fan.page, author.user.username);
       const card = postCard(fan.page, postText);
-      await card.getByRole("button", { name: "Quote post", exact: true }).click();
+      await card.getByRole("button", { name: "Repost", exact: true }).click();
+      await fan.page.getByRole("menuitem", { name: "Quote", exact: true }).click();
       await fan.page.getByPlaceholder("Add your comment").fill(quoteText);
-      await fan.page.getByRole("button", { name: "Post", exact: true }).click();
+      await card.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(fan.page.getByText("Post published", { exact: true })).toBeVisible();
       await gotoProfile(fan.page, fan.user.username);
       await expect(fan.page.getByText(quoteText, { exact: true })).toBeVisible({
         timeout: 15_000,
       });
     });
 
-    await test.step("author sees like/reply/quote/follow notifications", async () => {
+    await test.step("each notification reaches the right recipient", async () => {
       await author.page.goto("/notifications");
       await expect(author.page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+      const fromFan = author.page.getByRole("listitem").filter({ hasText: fan.user.name });
       for (const verb of [
         "liked your post",
         "replied to your post",
         "quoted your post",
-        "started following you",
+        "requested to follow you",
       ]) {
-        await expect(author.page.getByText(verb).first()).toBeVisible({ timeout: 20_000 });
+        await expect(fromFan.filter({ hasText: verb })).toBeVisible({ timeout: 20_000 });
       }
+
+      // The public follow was guest → fan. The private author received a
+      // request, and approving it notified the requester, not the author.
+      await fan.page.goto("/notifications");
+      const received = fan.page.getByRole("listitem");
+      await expect(received.filter({ hasText: guest.user.name }).filter({ hasText: "started following you" })).toBeVisible();
+      await expect(received.filter({ hasText: author.user.name }).filter({ hasText: "accepted your follow request" })).toBeVisible();
     });
   } finally {
     await closeAccounts(author, fan, guest);

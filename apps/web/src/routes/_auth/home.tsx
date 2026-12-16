@@ -1,7 +1,6 @@
-import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -9,14 +8,16 @@ import { useEffect, useRef, useState } from "react";
 import { moveContentTab } from "@/components/content-tabs";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
+import { FollowingStarter } from "@/components/following-starter";
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed, type FeedSort } from "@/components/post-feed";
-import { useQuiet } from "@/components/unique/quiet";
+import { isQuietActive, quietPrefsFromServer, setQuietPrefs, useQuiet } from "@/components/unique/quiet";
 import SocialAppShell from "@/components/social-app-shell";
 import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
-import { getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
+import { getAccountScope, getFeedTab, getLanguage, setFeedTab } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/home")({
   component: HomePage,
@@ -29,58 +30,51 @@ const TABS = [
 ] as const;
 
 function HomePage() {
-  const { t } = useI18n();
+  const { t, tError } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
   const [panel, setPanel] = useState<"stories" | "notes" | "filters" | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() => (getFeedTab() === "following" ? "following" : "for-you"));
-  const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "poll" | "hashtag">("all");
-  useEffect(() => { setFeedTab(tab); }, [tab]);
-  useEffect(() => {
-    let scroller = pageScroller();
-    const y = getScrollPosition("home");
-    if (y > 0) scroller.scrollTo(0, y);
-    const onScroll = () => { setScrollPosition("home", scroller instanceof HTMLElement ? scroller.scrollTop : window.scrollY); };
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    const layout = window.matchMedia?.("(min-width: 48rem)");
-    function switchScroller() {
-      const next = pageScroller();
-      if (next === scroller) return;
-      scroller.removeEventListener("scroll", onScroll);
-      scroller = next;
-      scroller.scrollTo(0, getScrollPosition("home"));
-      scroller.addEventListener("scroll", onScroll, { passive: true });
-    }
-    layout?.addEventListener("change", switchScroller);
-    return () => {
-      scroller.removeEventListener("scroll", onScroll);
-      layout?.removeEventListener("change", switchScroller);
-    };
-  }, []);
-  // Keep the user's sort for each stream independent. Quiet Mode overrides
-  // display only; it must not overwrite those choices when its schedule ends.
-  const [sorts, setSorts] = useState<Record<typeof tab, FeedSort>>({
+  type Tab = (typeof TABS)[number]["id"];
+  type Selection = { tab: Tab; mediaFilter: "all" | "image" | "poll" | "hashtag"; sorts: Record<Tab, FeedSort> };
+  const [prior] = useState(() => queryClient.getQueryData<Selection>(["home-selection", user.id]));
+  const [tab, setTab] = useState<Tab>(() => prior?.tab ??
+    (getAccountScope() === user.id && getFeedTab() === "following" ? "following" : "for-you"));
+  const [mediaFilter, setMediaFilter] = useState<Selection["mediaFilter"]>(prior?.mediaFilter ?? "all");
+  // Remember deliberate choices across detail visits, never Quiet's overrides.
+  const [sorts, setSorts] = useState<Selection["sorts"]>(prior?.sorts ?? {
     "for-you": "recommended",
     following: "latest",
   });
+  useEffect(() => { setFeedTab(tab); }, [tab]);
+  useEffect(() => () => {
+    if (cachedViewer(queryClient) === user.id) {
+      queryClient.setQueryData<Selection>(["home-selection", user.id], { tab, mediaFilter, sorts });
+    }
+  }, [queryClient, user.id, tab, mediaFilter, sorts]);
   const quiet = useQuiet();
+  const scheduledQuiet = isQuietActive({ ...quiet.prefs, quietEnabled: false });
+  const exitQuiet = useMutation(trpc.unique.setPrefs.mutationOptions({
+    onSuccess: (saved) => {
+      if (getAccountScope() !== user.id) return;
+      setQuietPrefs(quietPrefsFromServer(saved), user.id);
+      queryClient.setQueryData(trpc.unique.prefs.queryKey(), saved);
+    },
+  }));
   const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
   const effectiveTab = quietNoRecs ? "following" : tab;
   const forceLatest = quietNoRecs || (quiet.active && quiet.prefs.quietChronological);
   const sort = forceLatest ? "latest" : sorts[effectiveTab];
   const defaultSort = forceLatest || effectiveTab === "following" ? "latest" : "recommended";
+  const stream = `${effectiveTab}-${sort}-${mediaFilter}-${quiet.active ? "quiet" : "normal"}`;
+  const refresh = useRef<() => Promise<void>>(null);
   const [refreshing, setRefreshing] = useState(false);
   const touchStart = useRef<SwipePoint | null>(null);
 
   async function refreshFeed() {
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries(trpc.post.list.infiniteQueryFilter({
-        following: effectiveTab === "following",
-        sort,
-        mediaFilter,
-      }));
+      await refresh.current?.();
     } finally {
       setRefreshing(false);
     }
@@ -204,17 +198,37 @@ function HomePage() {
           }}
         >
           {quiet.active && (
-            <p className="mb-2.5 rounded-[12px] bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
-              {t("unique.quietActiveNote")}
-            </p>
+            <div className="mb-2.5 rounded-[12px] bg-accent px-4 py-2 text-sm font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <p role="status">{t("unique.quietActiveNote")}</p>
+                {scheduledQuiet ? (
+                  <Link to="/settings" search={{ section: "discovery" }} hash="quiet-mode"
+                    className="inline-flex min-h-11 items-center rounded-sm text-primary-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("unique.quietSchedule")}
+                  </Link>
+                ) : (
+                  <Button type="button" variant="outline" className="min-h-11" disabled={exitQuiet.isPending}
+                    onClick={() => exitQuiet.mutate({ quietEnabled: false })}>
+                    {t("unique.quietExit")}
+                  </Button>
+                )}
+              </div>
+              {exitQuiet.error && <p role="alert" className="mt-1 text-destructive">{tError(exitQuiet.error)}</p>}
+            </div>
           )}
           <PostFeed
-            key={`${effectiveTab}-${sort}-${mediaFilter}`}
+            key={`${user.id}-${stream}`}
             currentUserId={user.id}
             following={effectiveTab === "following"}
             sort={sort}
             mediaFilter={mediaFilter}
-            showNewBanner
+            homeStream={stream}
+            refreshRef={refresh}
+            emptyAction={
+              effectiveTab === "following" && sort === "latest" && mediaFilter === "all" && !quiet.active
+                ? <FollowingStarter key={user.id} />
+                : undefined
+            }
             emptyTitle={effectiveTab === "following" ? t("home.followingQuiet") : t("feed.noPostsYet")}
             emptyDescription={
               effectiveTab === "following" ? (

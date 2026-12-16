@@ -1,5 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -43,6 +43,7 @@ export const Route = createFileRoute("/_auth/onboarding")({
 function OnboardingPage() {
   const { t, tError, formatNumber } = useI18n();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const interestName = useInterestName();
@@ -66,7 +67,12 @@ function OnboardingPage() {
   const saveProfile = useMutation(trpc.user.updateProfile.mutationOptions({}));
 
   // People
-  const suggestions = useQuery(trpc.user.suggestions.queryOptions({ limit: 6 }));
+  // Do not fetch a popularity list while the new user is still choosing
+  // interests. Recheck access every time the People step opens.
+  const suggestions = useQuery(trpc.user.suggestions.queryOptions(
+    { basis: "interests", limit: 6 },
+    { enabled: step === 2, staleTime: 0, gcTime: 0 },
+  ));
 
   // Preferences (applied immediately, like Settings)
   const [accent, setAccentState] = useState<AccentPreference>(() => getAccent());
@@ -93,7 +99,10 @@ function OnboardingPage() {
         const before = mine.data?.slugs ?? [];
         const dirty =
           selected.length !== before.length || selected.some((slug) => !before.includes(slug));
-        if (dirty) await saveInterests.mutateAsync({ slugs: selected });
+        if (dirty) {
+          await saveInterests.mutateAsync({ slugs: selected });
+          await queryClient.invalidateQueries(trpc.unique.myInterests2.queryFilter());
+        }
       }
       if (step === 1) {
         const trimmedName = name.trim();
@@ -143,6 +152,7 @@ function OnboardingPage() {
           type="button"
           variant="ghost"
           className="min-h-11 text-muted-foreground rounded-full font-semibold"
+          disabled={busy}
           onClick={() => finish("dismissed")}
         >
           {t("design.onboardingSkipAll")}
@@ -195,7 +205,7 @@ function OnboardingPage() {
                       key={slug}
                       type="button"
                       aria-pressed={active}
-                      disabled={!active && currentInterests.length >= maxInterests}
+                      disabled={busy || (!active && currentInterests.length >= maxInterests)}
                       onClick={() =>
                         setSelected((previous) => {
                           const list = previous ?? [];
@@ -240,7 +250,7 @@ function OnboardingPage() {
           )}
 
           {step === 2 && (
-            suggestions.isPending ? (
+            suggestions.isPending || suggestions.fetchStatus !== "idle" ? (
               <PeopleSkeleton />
             ) : suggestions.isError ? (
               <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
@@ -319,7 +329,7 @@ function OnboardingPage() {
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {step > 0 && (
-          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => goTo(step - 1)}>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => goTo(step - 1)}>
             {t("design.onboardingBack")}
           </Button>
         )}
@@ -327,6 +337,7 @@ function OnboardingPage() {
           type="button"
           variant="ghost"
           className="min-h-11 text-muted-foreground rounded-full font-semibold"
+          disabled={busy}
           onClick={() => (step >= ONBOARDING_STEPS.length - 1 ? finish("dismissed") : goTo(step + 1))}
         >
           {t("design.onboardingSkip")}

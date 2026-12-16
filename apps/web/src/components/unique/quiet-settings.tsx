@@ -121,7 +121,7 @@ export function QuietSettingsSection() {
 
   if (!quiet || !prefs) {
     return (
-      <section aria-label={t("unique.quietTitle")}>
+      <section id="quiet-mode" className="scroll-mt-20" aria-label={t("unique.quietTitle")}>
         <h3 className="text-base font-semibold">{t("unique.quietTitle")}</h3>
         {prefsQuery.isError ? (
           <div role="alert" className="mt-2">
@@ -151,7 +151,7 @@ export function QuietSettingsSection() {
 
   return (
     <div className="space-y-8">
-      <section aria-label={t("unique.quietTitle")}>
+      <section id="quiet-mode" className="scroll-mt-20" aria-label={t("unique.quietTitle")}>
         <h3 className="text-base font-semibold">{t("unique.quietTitle")}</h3>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("unique.quietBody")}</p>
         {isQuietActive(quiet) && (

@@ -2,8 +2,10 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
-import { useState } from "react";
+import { z } from "zod";
+import { optionalEnumParam } from "@/lib/search-params";
 import { toast } from "sonner";
+import { AskFeedbackList } from "@/components/ask-feedback";
 import { ContentTabs } from "@/components/content-tabs";
 import { FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
@@ -19,6 +21,7 @@ import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/explore")({
+  validateSearch: z.object({ tab: optionalEnumParam(["top", "latest", "respond", "mine"]) }),
   component: ExplorePage,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.explore") }] }),
 });
@@ -28,10 +31,14 @@ function ExplorePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"top" | "latest">("top");
+  const tab = Route.useSearch().tab ?? "top";
+  const navigate = Route.useNavigate();
+  const setTab = (next: typeof tab) => {
+    void navigate({ search: { tab: next }, replace: true, resetScroll: false });
+  };
   const quiet = useQuiet();
   const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
-  const effectiveTab = quietNoRecs ? "latest" : tab;
+  const effectiveTab = quietNoRecs && (tab === "top" || tab === "respond") ? "latest" : tab;
   const trending = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 10 }));
   const people = useQuery(trpc.user.trendingPeople.queryOptions({ limit: 8 }));
   const topWeek = useQuery(trpc.post.topWeek.queryOptions({ limit: 10 }));
@@ -63,10 +70,13 @@ function ExplorePage() {
           tabs={[
             { id: "top", label: t("explore.topWeek"), disabled: quietNoRecs },
             { id: "latest", label: t("common.latest") },
+            { id: "respond", label: t("askFeed.respond"), disabled: quietNoRecs },
+            { id: "mine", label: t("askFeed.mine") },
           ]}
         />
         <div className="mt-4" id="explore-posts" role="tabpanel" aria-labelledby={`explore-posts-${effectiveTab}`}>
-          {effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
+          {effectiveTab === "respond" || effectiveTab === "mine" ? <AskFeedbackList key={user.id + effectiveTab} mode={effectiveTab} />
+          : effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
           : topWeek.isPending ? <FeedSkeleton />
           : topWeek.isError ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
           : !topWeek.data?.length ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{t("explore.noPostsWeek")}</p>

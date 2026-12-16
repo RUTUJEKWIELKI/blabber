@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+import { getAuthDestination } from "@/lib/auth-destination";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
@@ -206,7 +207,7 @@ export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
     try {
       const result: any = await (authClient as any).signIn.passkey();
       if (result?.error) throw new Error(result.error.message);
-      window.location.assign(returnTo || "/home");
+      window.location.assign(getAuthDestination(returnTo));
     } catch (error) {
       toast.error(tError(error));
       setBusy(false);

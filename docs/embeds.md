@@ -16,7 +16,7 @@ is then rendered by Discord itself based on the Open Graph meta.
 
 | URL | What it shows |
 | --- | --- |
-| `GET /s/posts/:id` | Post card: `og:type=article`, content as the description, author, date, OG image, oEmbed link. A human is redirected to `/posts/:id` in the app. |
+| `GET /s/posts/:id` | Post card: `og:type=article`, content as the description, author, date, OG image, oEmbed link. Readers can preview the public post, open it in the app or sign up to join its discussion. |
 | `GET /s/users/:username` | Profile card: `og:type=profile`, bio as the description, avatar or OG image. Redirect to the profile in the app. |
 | `GET /s/` (also `/s`, `/s/home`) | Home page card. |
 

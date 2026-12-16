@@ -4,6 +4,8 @@
  * unit-testable; storage access is injected or guarded.
  */
 
+import { isDiscussionPath } from "./auth-destination";
+
 export type SwipeDirection = "left" | "right" | "up" | "down" | null;
 
 export interface SwipePoint {
@@ -105,7 +107,9 @@ export function shouldRedirectToOnboarding(input: {
   state: OnboardingState;
   interests: readonly string[] | null | undefined;
 }): boolean {
-  if (input.pathname === "/onboarding") return false;
+  // Let signed-in readers finish a shared discussion before offering
+  // optional setup. Do not mark the wizard as dismissed or persist a URL.
+  if (input.pathname === "/onboarding" || isDiscussionPath(input.pathname)) return false;
   if (input.state.status !== "pending") return false;
   if (!input.interests) return false;
   return input.interests.length === 0;

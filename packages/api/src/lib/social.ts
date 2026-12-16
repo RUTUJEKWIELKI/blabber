@@ -551,6 +551,7 @@ export type PostSocialMeta = {
   contentWarning: string | null;
   replyPolicy: string;
   quotePolicy: string;
+  language?: string | null;
   discussionClosed: boolean;
   bestReplyId: string | null;
 };
@@ -571,6 +572,7 @@ export function serializePostMeta(row: any): PostSocialMeta {
     contentWarning: row.contentWarning ?? null,
     replyPolicy: row.replyPolicy ?? "everyone",
     quotePolicy: row.quotePolicy ?? "everyone",
+    ...(row.language ? { language: row.language } : {}),
     discussionClosed: Boolean(row.discussionClosed),
     bestReplyId: row.bestReplyId ?? null,
   };

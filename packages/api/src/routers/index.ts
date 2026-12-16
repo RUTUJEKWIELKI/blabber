@@ -6,6 +6,7 @@ import { beta5Router } from "./beta5";
 import { chatRouter } from "./chat";
 import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
+import { feedPreferencesRouter } from "./feed-preferences";
 import { liveRouter } from "./live";
 import { monitoringRouter } from "./monitoring";
 import { botAccountRouter } from "./bot-account";
@@ -29,6 +30,7 @@ export const appRouter = router({
   etap1: etap1Router,
   live: liveRouter,
   extras: extrasRouter,
+  feedPreferences: feedPreferencesRouter,
   admin: adminRouter,
   unique: uniqueRouter,
   social: socialRouter,

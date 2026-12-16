@@ -9,6 +9,19 @@ describe("getAuthDestination", () => {
     expect(getAuthDestination("/users/by-username/ala")).toBe("/users/by-username/ala");
   });
 
+  it("keeps the original discussion across authentication without forwarding parameters", () => {
+    expect(getAuthDestination("/posts/post_1-2?lang=en#reply")).toBe("/posts/post_1-2");
+    expect(getAuthDestination("/posts/post_1-2/")).toBe("/posts/post_1-2");
+    expect(getAuthDestination("/developers")).toBe("/developers");
+    expect(getAuthDestination("/tags/%C5%82%C3%B3d%C5%BA")).toBe("/tags/%C5%82%C3%B3d%C5%BA");
+  });
+
+  it.each(["/api/auth", "/register/", "/posts/", "/posts/bad/id", "/posts/bad%20id", "/tags/%"])(
+    "only allows app destinations (%s)", (path) => {
+      expect(getAuthDestination(path)).toBe("/home");
+    },
+  );
+
   it("rejects anything that could leave the origin", () => {
     expect(getAuthDestination(undefined)).toBe("/home");
     expect(getAuthDestination("https://evil.example")).toBe("/home");

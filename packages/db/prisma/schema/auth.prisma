@@ -83,6 +83,7 @@ model User {
   eventsOrganized Event[] @relation("EventOrganizer")
   eventRsvps EventRsvp[]
   interests UserInterest[]
+  feedPreference FeedPreference?
   customFeeds CustomFeed[]
   boards Board[]
   postCollaborations PostCollaborator[]

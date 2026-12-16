@@ -133,10 +133,11 @@ if (process.argv.includes("--write")) {
   throw new Error("The procedure inventory is stale; run with --write.");
 }
 const guideDirectory = dirname(target);
-const guides = readdirSync(guideDirectory)
+const guidePaths = readdirSync(guideDirectory)
   .filter((name) => name.endsWith(".mdx") && name !== "procedures.mdx")
-  .map((name) => readFileSync(join(guideDirectory, name), "utf8"))
-  .join("\n");
+  .map((name) => join(guideDirectory, name));
+guidePaths.push(join(guideDirectory, "..", "bot-accounts.mdx"));
+const guides = guidePaths.map((path) => readFileSync(path, "utf8")).join("\n");
 const guideNames = new Set(guides.match(/\b[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*\b/g) ?? []);
 const missing = procedures.filter((item) => !guideNames.has(item.path));
 if (missing.length && !process.argv.includes("--write")) {

@@ -1,8 +1,45 @@
-# Image upload (S3, presigned PUT)
+# Image uploads
 
-Images (posts, avatar, profile banner) go directly from the browser
+## Reply images (optional, independent of S3)
+
+Apply migration `20261218030000_private_reply_media` before setting
+`REPLY_MEDIA_SECRET` on any server replica. Generate a dedicated random
+32-byte secret encoded as standard Base64 in a secret manager. Keep the
+same secret on every replica and back it up separately from the database.
+Missing or malformed keys disable the feature, not text replies. Replacing
+a key makes earlier photos unreadable unless their envelopes are re-encrypted
+using the old key. This version does not implement automatic rotation.
+Keep request and response body capture off in your reverse proxy and APM.
+
+The authenticated reply mutation receives one still PNG, JPEG or WebP
+(maximum 512 KiB before Base64, 8 MP decoded), a caption in the reply and
+1–300 characters of alt text. It checks signatures, decodes and strips
+metadata with Sharp, and stores a WebP (at most 1280 px on its longest
+side and 256 KiB) and alt text in one AES-256-GCM envelope. Version 1 binds
+the reply ID, author and parent. This is **server-side protection, not
+end-to-end encryption**. No public object, pre-signed URL or separate
+upload token is created.
+
+The envelope commits with the post and audience. Every explicit reveal
+requires a new authenticated, non-cacheable request and a current read
+decision on both reply and parent. Audience expansion can grant future
+access; narrowing cannot recall previously delivered copies. Soft deletion
+prevents retrieval; hard deletion cascades to the envelope. Database backups
+remain subject to the operator's retention policy.
+
+Budget for database, WAL and backup growth: 1,000 full-size images consume
+about 250 MiB before overhead. The shared limiter permits 12 write attempts
+per hour and 60 reads per minute per account; without Redis those budgets
+are per instance. Measure growth and cold-start decoding before a broad
+rollout. In staging, verify Sharp's native binary is present, upload from
+one account, reveal from a second and revoke its access. Never test with
+real private photos.
+
+## Public image upload (S3, presigned PUT)
+
+Public images (top-level posts, avatar, profile banner) go directly from the browser
 to an S3 or compatible bucket (MinIO, Cloudflare R2, Supabase Storage).
-The server does not accept file bytes — it only issues a short-lived, signed
+This public upload path does not accept file bytes; it issues a short-lived, signed
 URL for writing. Implementation: `packages/api/src/lib/s3.ts` +
 `packages/api/src/routers/upload.ts`.
 

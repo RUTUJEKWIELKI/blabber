@@ -3,7 +3,7 @@ import { viewerExclusions } from "./features";
 import { readablePostPreviews } from "./social";
 import { parseMentions, plainTextSnippet } from "./text";
 
-export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED";
+export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED" | "HELPFUL";
 
 type NotificationDb = Pick<Context["db"], "user" | "post" | "notification" | "threadMute"> & {
   postMetaSocial?: Pick<Context["db"]["postMetaSocial"], "findUnique">;

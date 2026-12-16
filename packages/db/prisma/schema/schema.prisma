@@ -28,6 +28,8 @@ model Post {
   pollVotes PollVote[]
   editHistory PostEditHistory[]
   publishReceipt PostPublishReceipt?
+  askFeedbackReceipt AskFeedbackReceipt?
+  privateReplyMedia PrivateReplyMedia?
   hiddenBy HiddenPost[]
   reports Report[]
   // Beta 1: moderation hide (row exists = hidden everywhere) + soft delete.
@@ -61,6 +63,15 @@ model Post {
   @@index([scheduledAt])
   @@index([deletedAt])
   @@map("post")
+}
+
+/// Only an authenticated, current-audience read may open the envelope.
+model PrivateReplyMedia {
+  postId String @id
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  sealed Bytes
+
+  @@map("private_reply_media")
 }
 
 model Like {
@@ -115,6 +126,7 @@ enum NotificationType {
   REPOST
   FOLLOW_REQUEST
   FOLLOW_ACCEPTED
+  HELPFUL
 }
 
 model Notification {
@@ -264,9 +276,13 @@ model Space {
   description String?
   ownerId     String
   owner       User     @relation("SpaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  conversations Conversation[]
+  rules       String?
+  pinnedConversationId String?
+  pinnedConversation Conversation? @relation("SpacePin", fields: [pinnedConversationId], references: [id], onDelete: SetNull)
+  conversations Conversation[] @relation("SpaceDiscussions")
   createdAt   DateTime @default(now())
 
+  @@index([pinnedConversationId])
   @@index([ownerId])
   @@map("space")
 }
@@ -283,7 +299,8 @@ model Conversation {
   announcement        String?
   disappearingSeconds Int?
   spaceId             String?
-  space               Space?    @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  space               Space?    @relation("SpaceDiscussions", fields: [spaceId], references: [id], onDelete: SetNull)
+  pinnedBySpaces      Space[]   @relation("SpacePin")
   createdById         String
   createdBy           User      @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: Cascade)
   participants        ConversationParticipant[]
@@ -644,4 +661,13 @@ model PostPublishReceipt {
 
   @@id([authorId, keyHash])
   @@map("post_publish_receipt")
+}
+
+// Keep bestReplyId as the sole answer. Reopening does not reset delivery.
+model AskFeedbackReceipt {
+  postId    String   @id
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@map("ask_feedback_receipt")
 }

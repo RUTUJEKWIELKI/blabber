@@ -181,23 +181,55 @@ const PAGE_CSS = `
   a.btn{display:inline-block;margin-top:8px;padding:12px 18px;border-radius:6px;background:#1D9BF0;color:#fff;text-decoration:none;font-weight:600}
 `;
 
-export function renderSharePage(meta: Meta, redirectTo: string, bodyText: string, language: SupportedLanguage = "en"): string {
+const DISCUSSION_CSS = `
+  main{min-width:0;width:min(34rem,100%);overflow-wrap:anywhere}
+  article{padding:1.25rem;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);border-radius:1rem}
+  h1{margin:0;font-size:1.125rem;line-height:1.4}
+  .excerpt{white-space:pre-wrap;opacity:1;font-size:1.125rem;line-height:1.5}
+  .details{margin:0;font-size:.875rem}
+  nav{margin-top:1.25rem;display:flex;flex-wrap:wrap;gap:.75rem}
+  nav a.btn{margin:0;display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;box-sizing:border-box;flex:1 1 auto;border-radius:2rem;color:Canvas;background:CanvasText}
+  nav a.btn:last-child{color:CanvasText;background:Canvas;border:1px solid currentColor}
+  nav a:focus-visible{outline:3px solid Highlight;outline-offset:4px}
+`;
+
+type DiscussionPreview = { signupUrl: string; createdAt: Date; replyCount: number };
+
+export function renderSharePage(
+  meta: Meta,
+  redirectTo: string,
+  bodyText: string,
+  language: SupportedLanguage = "en",
+  discussion?: DiscussionPreview,
+): string {
   const e = escapeHtml;
+  // No session data or reply bodies: a shared link can be opened outside
+  // the app. Signed-in access is checked again on the discussion route.
+  const body = discussion ? `
+      <article>
+        <h1 dir="auto">${e(meta.title)}</h1>
+        <p dir="auto" class="excerpt">${e(bodyText)}</p>
+        <p class="details"><time datetime="${discussion.createdAt.toISOString()}">${e(formatServerDate(language, discussion.createdAt))}</time> · ${e(translateServer(language, "replies", { count: discussion.replyCount }))}</p>
+      </article>
+      <nav>
+        <a class="btn" href="${e(redirectTo)}">${e(translateServer(language, "openPost"))}</a>
+        <a class="btn" href="${e(discussion.signupUrl)}">${e(translateServer(language, "joinDiscussion"))}</a>
+      </nav>` : `
+      <p>${e(bodyText)}</p>
+      <p><a class="btn" href="${e(redirectTo)}">${e(translateServer(language, "openIn"))}</a></p>`;
   return `<!doctype html>
 <html lang="${language}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     ${metaTags(meta)}
-    <style>${PAGE_CSS}</style>
+    <style>${PAGE_CSS}${discussion ? DISCUSSION_CSS : ""}</style>
   </head>
   <body>
     <main>
-      <p class="wordmark">incommon<i>.</i></p>
-      <p>${e(bodyText)}</p>
-      <p><a class="btn" href="${e(redirectTo)}">${e(translateServer(language, "openIn"))}</a></p>
+      <p class="wordmark">incommon<i>.</i></p>${body}
     </main>
-    <script>location.replace(${JSON.stringify(redirectTo)});</script>
+    ${discussion ? "" : `<script>location.replace(${JSON.stringify(redirectTo)});</script>`}
   </body>
 </html>
 `;
@@ -667,7 +699,8 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const language = requestLanguage(req);
     const post = await postById(req.params.id ?? "");
     if (!post) return html(reply, renderNotFoundPage("post", server, language), 404);
-    const shareUrl = `${server}/s/posts/${encodeURIComponent(post.id)}`;
+    const destination = `/posts/${encodeURIComponent(post.id)}`;
+    const shareUrl = `${server}/s${destination}`;
     const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
     const title = post.author.username
       ? translateServer(language, "onIncommonHandle", { name: post.author.name, handle: `@${post.author.username}` })
@@ -684,9 +717,14 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         publishedTime: post.createdAt.toISOString(),
         oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
       },
-      `${web}/posts/${encodeURIComponent(post.id)}`,
+      `${web}${destination}`,
       plainTextSnippet(post.content, 280),
       language,
+      {
+        signupUrl: `${web}/register?returnTo=${encodeURIComponent(destination)}`,
+        createdAt: post.createdAt,
+        replyCount: post.replyCount,
+      },
     ));
   });
 

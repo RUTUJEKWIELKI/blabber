@@ -73,6 +73,20 @@ export async function preparePage(page: Page, language = "en"): Promise<void> {
   await page.addInitScript(preferenceScript(), { language, theme: "light" });
 }
 
+/** The first load registers the production worker; wait for its cache and client claim. */
+export async function openControlledLanding(page: Page): Promise<void> {
+  await preparePage(page);
+  await page.goto("/");
+  await expect(page.locator("#landing-title")).toBeVisible();
+  await expect.poll(
+    () => page.evaluate(() => {
+      const worker = navigator.serviceWorker?.controller;
+      return worker?.state === "activated" && worker.scriptURL === new URL("/sw.js", location.origin).href;
+    }),
+    { message: "Expected the production /sw.js to control the landing page" },
+  ).toBe(true);
+}
+
 /** New isolated context (own cookies/storage) pinned to English. */
 export async function newContext(
   browser: Browser,

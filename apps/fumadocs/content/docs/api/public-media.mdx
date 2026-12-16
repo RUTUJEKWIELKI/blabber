@@ -38,9 +38,13 @@ For localized pages, feeds and messages, `?lang=` takes precedence over
 
 A successful share request returns **200 HTML**, not an HTTP redirect.
 Crawlers see the canonical URL, Open Graph metadata and Twitter Card tags.
-Browsers run `location.replace` to open the web app. Without JavaScript,
-the page still offers a link. Post and profile pages also advertise an
-`application/json+oembed` discovery link.
+Post shares stay on the preview without running JavaScript. **Open post**
+opens the discussion, and **Sign up to join the discussion** carries just
+its internal path through registration. The app checks access again and
+defers optional onboarding until readers leave the post. Other share pages
+use `location.replace` and provide an ordinary link without JavaScript.
+Post and profile pages also advertise an `application/json+oembed`
+discovery link.
 
 | GET on the API | Destination on the web app |
 | --- | --- |

@@ -64,7 +64,7 @@ export const notificationRouter = router({
       z.object({
         limit: z.number().int().min(1).max(50).default(20),
         cursor: z.string().nullish(),
-        type: z.enum(["LIKE","REPLY","FOLLOW","MENTION","QUOTE","REPOST","FOLLOW_REQUEST","FOLLOW_ACCEPTED"]).optional(),
+        type: z.enum(["LIKE","REPLY","FOLLOW","MENTION","QUOTE","REPOST","FOLLOW_REQUEST","FOLLOW_ACCEPTED","HELPFUL"]).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {

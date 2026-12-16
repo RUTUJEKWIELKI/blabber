@@ -278,6 +278,24 @@ async function customFeedPostsPage(
   );
 }
 
+// Keep the directory count and the bounded detail query on the same
+// membership policy. Space ownership is not conversation membership.
+function visibleSpaceConversations(userId: string) {
+  return {
+    type: { in: ["group", "channel"] },
+    OR: [
+      { type: "channel", isPublic: true },
+      { participants: { some: { userId, status: "active" } } },
+    ],
+  };
+}
+
+// Both permissions are required: owning a Space alone does not grant
+// administrative control over a group attached to it.
+function activeSpaceHost(userId: string) {
+  return { userId, status: "active", role: { in: ["owner", "admin"] } };
+}
+
 export const extrasRouter = router({
   // -------------------------------------------------------------------------
   // Stories (24h)
@@ -1472,13 +1490,17 @@ export const extrasRouter = router({
   listSpaces: protectedProcedure.query(async ({ ctx }) => {
     const db = ctx.db as any;
     const me = ctx.session.user.id;
-    const spaces = await db.space.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
+    const spaces = await db.space.findMany({
+      select: { id: true, name: true, description: true, ownerId: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
     if (!spaces.length) return { items: [] };
     const [owners, channelCounts] = await Promise.all([
       usersById(db, spaces.map((space: any) => space.ownerId)),
       db.conversation.groupBy({
         by: ["spaceId"],
-        where: { spaceId: { in: spaces.map((space: any) => space.id) } },
+        where: { spaceId: { in: spaces.map((space: any) => space.id) }, ...visibleSpaceConversations(me) },
         _count: { spaceId: true },
       }),
     ]);
@@ -1526,59 +1548,69 @@ export const extrasRouter = router({
   getSpace: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+      const db = ctx.db;
       const me = ctx.session.user.id;
       const space = await db.space.findUnique({ where: { id: input.id } });
       if (!space) throw new TRPCError({ code: "NOT_FOUND", message: "That space does not exist" });
+      const where = { spaceId: space.id, ...visibleSpaceConversations(me) };
+      const select = {
+        id: true, name: true, type: true, description: true, imageUrl: true, isPublic: true,
+        participants: { where: activeSpaceHost(space.ownerId), select: { userId: true }, take: 1 },
+      } as const;
       const [owners, conversations] = await Promise.all([
         usersById(db, [space.ownerId]),
-        db.conversation.findMany({
-          where: { spaceId: space.id, type: { in: ["group", "channel"] } },
-          select: { id: true, name: true, type: true, description: true, imageUrl: true, isPublic: true },
-          orderBy: { createdAt: "asc" },
-          take: 100,
-        }),
+        db.conversation.findMany({ where, select, orderBy: { createdAt: "asc" }, take: 100 }),
       ]);
+      // A member's first 100 discussions need not match the host's. Include
+      // an eligible pin even if it is newer than the bounded first page.
+      if (space.pinnedConversationId && conversations.length === 100 &&
+          !conversations.some((c) => c.id === space.pinnedConversationId)) {
+        const pin = await db.conversation.findFirst({
+          where: { ...where, id: space.pinnedConversationId }, select,
+        });
+        if (pin?.participants.length) conversations.unshift(pin);
+      }
       // Private groups/private channels are listed only for their
       // active members; public channels are discoverable by anyone.
       const myMemberships = conversations.length
         ? await db.conversationParticipant.findMany({
             where: {
-              conversationId: { in: conversations.map((c: any) => c.id) },
+              conversationId: { in: conversations.map((c) => c.id) },
               userId: me,
               status: "active",
             },
             select: { conversationId: true },
           })
         : [];
-      const myConversationIds = new Set(myMemberships.map((row: any) => row.conversationId));
-      const visibleConversations = conversations.filter((conversation: any) =>
+      const myConversationIds = new Set(myMemberships.map((row) => row.conversationId));
+      const visibleConversations = conversations.filter((conversation) =>
         isSpaceConversationVisible(conversation, myConversationIds.has(conversation.id)),
-      );
+      ).slice(0, 100);
       const memberCounts = visibleConversations.length
         ? await db.conversationParticipant.groupBy({
             by: ["conversationId"],
             where: {
-              conversationId: { in: visibleConversations.map((c: any) => c.id) },
+              conversationId: { in: visibleConversations.map((c) => c.id) },
               status: "active",
             },
             _count: { conversationId: true },
           })
         : [];
       const countByConversation = new Map(
-        memberCounts.map((row: any) => [row.conversationId, row._count.conversationId]),
+        memberCounts.map((row) => [row.conversationId, row._count.conversationId]),
       );
       return {
         space: {
           id: space.id,
           name: space.name,
           description: space.description ?? null,
+          rules: space.rules ?? null,
           owner: owners.get(space.ownerId) ?? { id: space.ownerId, name: "", username: null, image: null },
           channelCount: visibleConversations.length,
           mine: space.ownerId === me,
           createdAt: space.createdAt.toISOString(),
         },
-        channels: visibleConversations.map((conversation: any) => ({
+        channels: visibleConversations.map((conversation) => ({
           id: conversation.id,
           name: conversation.name ?? null,
           type: conversation.type,
@@ -1586,14 +1618,53 @@ export const extrasRouter = router({
           imageUrl: conversation.imageUrl ?? null,
           isPublic: Boolean(conversation.isPublic),
           memberCount: countByConversation.get(conversation.id) ?? 0,
+          joined: myConversationIds.has(conversation.id),
+          // Never serialize the raw pin ID. A removed viewer or a demoted
+          // host must not reveal a hidden discussion through the Space.
+          pinned: conversation.id === space.pinnedConversationId && conversation.participants.length > 0,
+          canPin: space.ownerId === me && myConversationIds.has(conversation.id) && conversation.participants.length > 0,
         })),
       };
+    }),
+
+  updateSpaceGuide: protectedProcedure
+    .input(z.discriminatedUnion("action", [
+      z.object({
+        action: z.literal("rules"), spaceId: z.string().min(1),
+        rules: z.string().trim().max(2000).refine((value) => !value.includes("\0")),
+      }).strict(),
+      z.object({
+        action: z.literal("pin"), spaceId: z.string().min(1), conversationId: z.string().min(1).nullable(),
+      }).strict(),
+    ]))
+    .mutation(async ({ ctx, input }) => {
+      const me = ctx.session.user.id;
+      // Guard the write itself. Never trust a cached picker, cross-Space
+      // ID, or previously held administrative role.
+      const result = await ctx.db.space.updateMany({
+        where: {
+          id: input.spaceId,
+          ownerId: me,
+          ...(input.action === "pin" && input.conversationId !== null ? {
+            conversations: { some: {
+              id: input.conversationId,
+              type: { in: ["group", "channel"] },
+              participants: { some: activeSpaceHost(me) },
+            } },
+          } : {}),
+        },
+        data: input.action === "rules"
+          ? { rules: input.rules || null }
+          : { pinnedConversationId: input.conversationId },
+      });
+      if (!result.count) throw new TRPCError({ code: "FORBIDDEN" });
+      return { spaceId: input.spaceId };
     }),
 
   addConversationToSpace: protectedProcedure
     .input(z.object({ spaceId: z.string().min(1), conversationId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+      const db = ctx.db;
       const me = ctx.session.user.id;
       const space = await db.space.findUnique({
         where: { id: input.spaceId },
@@ -1603,30 +1674,18 @@ export const extrasRouter = router({
       if (space.ownerId !== me) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the space owner can add channels" });
       }
-      const conversation = await db.conversation.findUnique({
-        where: { id: input.conversationId },
-        select: { id: true, type: true },
-      });
-      if (!conversation) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "That conversation does not exist" });
-      }
-      if (conversation.type === "dm") {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Direct messages cannot be added to a space" });
-      }
-      // Only a member may place a conversation in a space; otherwise a
-      // space owner could pull someone else's private group into a
-      // public listing (and out of its current space) by id alone.
-      const membership = await db.conversationParticipant.findUnique({
-        where: { conversationId_userId: { conversationId: conversation.id, userId: me } },
-        select: { status: true },
-      });
-      if (membership?.status !== "active") {
-        throw new TRPCError({ code: "FORBIDDEN", message: "You are not a member of this conversation" });
-      }
-      await db.conversation.update({
-        where: { id: conversation.id },
+      // A member cannot move someone else's group into a Space, or
+      // detach a conversation (and therefore a pin) from another Space.
+      const result = await db.conversation.updateMany({
+        where: {
+          id: input.conversationId,
+          type: { in: ["group", "channel"] },
+          spaceId: null,
+          participants: { some: activeSpaceHost(me) },
+        },
         data: { spaceId: space.id },
       });
-      return { spaceId: space.id, conversationId: conversation.id };
+      if (!result.count) throw new TRPCError({ code: "FORBIDDEN" });
+      return { spaceId: space.id, conversationId: input.conversationId };
     }),
 });

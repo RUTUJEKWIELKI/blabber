@@ -5,6 +5,7 @@ import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
 import { applyProfilePrivacy } from "../lib/account";
 import { notify } from "../lib/notifications";
+import { onboardingPeople } from "../lib/onboarding-people";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import {
   accountSelect, canReadNetwork, peopleAccess, personSelect, projectPeople, publicPostCounts,
@@ -419,10 +420,16 @@ export const userRouter = router({
     }),
 
   suggestions: protectedProcedure
-    .input(z.object({ limit: z.number().int().min(1).max(20).default(5) }).optional())
+    .input(z.object({
+      limit: z.number().int().min(1).max(20).default(5),
+      basis: z.literal("interests").optional(),
+    }).optional())
     .query(async ({ ctx, input }) => {
       const viewerId = ctx.session.user.id;
       const limit = input?.limit ?? 5;
+      if (input?.basis === "interests") {
+        return onboardingPeople(ctx.db, viewerId, limit);
+      }
       const users = await ctx.db.user.findMany({
         where: { id: { not: viewerId }, isPrivate: false, followers: { none: { followerId: viewerId } } },
         select: personSelect,

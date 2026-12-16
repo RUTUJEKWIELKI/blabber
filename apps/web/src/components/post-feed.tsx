@@ -1,13 +1,14 @@
 import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { useI18n } from "@/lib/i18n";
 import { shouldRetryQuery } from "@/lib/query-retry";
 import { trpc } from "@/utils/trpc";
 
 import { EmptyState } from "./empty-state";
+import { useFeedReading } from "./feed-reading";
 import { PostCard } from "./post-card";
 import { FeedSkeleton } from "./skeletons";
 import { useQuiet, useQuietUsageTracker, useQuietUsedMinutes } from "./unique/quiet";
@@ -30,7 +31,8 @@ export function PostFeed({
   collectionId,
   repostedById,
   scheduledOnly = false,
-  showNewBanner = false,
+  homeStream,
+  refreshRef,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -51,7 +53,8 @@ export function PostFeed({
   collectionId?: string;
   repostedById?: string;
   scheduledOnly?: boolean;
-  showNewBanner?: boolean;
+  homeStream?: string;
+  refreshRef?: Ref<() => Promise<void>>;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
   emptyAction?: ReactNode;
@@ -83,6 +86,8 @@ export function PostFeed({
         scheduledOnly,
       },
       {
+        // Never paint a cached home card on return before rechecking access.
+        ...(homeStream && { refetchOnMount: "always" as const }),
         getNextPageParam: (lastPage, _pages, _lastParam, pageParams) => {
           const cursor = lastPage.nextCursor;
           return cursor && !pageParams.includes(cursor) ? cursor : undefined;
@@ -95,7 +100,7 @@ export function PostFeed({
   const pages = feedQuery.data?.pages;
   // A post can cross a cursor boundary as rankings change. Keep its first
   // position and let a refresh (not a later page) reorder visible cards.
-  const posts = useMemo(() => {
+  const fresh = useMemo(() => {
     const seen = new Set<string>();
     return pages?.flatMap((page) => page.items.filter((post) => {
       if (seen.has(post.id)) return false;
@@ -104,9 +109,19 @@ export function PostFeed({
     })) ?? [];
   }, [pages]);
 
+  // A soft refresh can keep cards confirmed in this mount. A failed
+  // revalidation on return, or any denial, must not reveal stale bodies.
+  const [confirmed, setConfirmed] = useState(false);
+  const verified = !homeStream || confirmed || (feedQuery.isFetchedAfterMount && feedQuery.isSuccess);
+  useEffect(() => {
+    if (!homeStream) return;
+    if (feedQuery.isFetchedAfterMount && feedQuery.isSuccess) setConfirmed(true);
+    else if (isError && !shouldRetryQuery(0, feedQuery.error)) setConfirmed(false);
+  }, [homeStream, feedQuery.isFetchedAfterMount, feedQuery.isSuccess, isError, feedQuery.error]);
+
   // A fully filtered window can still have a cursor. In that case leave
   // the next scan to the reader instead of pulling unbounded empty pages.
-  const autoLoad = infiniteScroll && hasNextPage && !isFetching && !isError &&
+  const autoLoad = verified && infiniteScroll && hasNextPage && !isFetching && !isError &&
     Boolean(pages?.at(-1)?.items.length);
   useEffect(() => {
     const node = sentinelRef.current;
@@ -128,13 +143,30 @@ export function PostFeed({
   // no matching newSince count; never show that badge for them.
   const newestAt = pages?.[0]?.items.reduce<string>((latest, post) =>
     post.createdAt > latest ? post.createdAt : latest, "");
-  const checkNew = showNewBanner && Boolean(newestAt) && effectiveSort !== "top" && mediaFilter === "all";
+  const allowNew = Boolean(homeStream) && effectiveSort !== "top" && mediaFilter === "all";
+  const canKeepPosts = verified && Boolean(feedQuery.data) && shouldRetryQuery(0, feedQuery.error);
+  const reading = useFeedReading({
+    stream: homeStream, viewer: currentUserId, fresh, newest: newestAt ?? "",
+    ranked: effectiveSort === "recommended" && !following,
+    deferNew: allowNew, verified: verified && (!isError || canKeepPosts),
+  });
+  const { posts, since } = reading;
+  const checkNew = verified && !isError && allowNew && Boolean(since);
   const newQuery = useQuery({
-    ...trpc.post.newSince.queryOptions({ since: newestAt || new Date(0).toISOString(), following }),
+    ...trpc.post.newSince.queryOptions({ since: since || new Date(0).toISOString(), following }),
     enabled: checkNew,
     refetchInterval: 60_000,
   });
-  if (feedQuery.isPending) {
+  const count = Math.max(reading.held, newQuery.data?.count ?? 0);
+  async function refresh(scroll: boolean) {
+    const node = reading.list.current;
+    const result = await feedQuery.refetch();
+    if (!result.isSuccess || !node?.isConnected || node !== reading.list.current) return;
+    reading.reset();
+    if (scroll) pageScroller().scrollTo({ top: 0, behavior: "instant" });
+  }
+  useImperativeHandle(refreshRef, () => () => refresh(false));
+  if (feedQuery.isPending || (!verified && !isError)) {
     return (
       <div className={className}>
         <FeedSkeleton />
@@ -144,7 +176,6 @@ export function PostFeed({
 
   // Keep the list mounted on transient network failures, but do not
   // keep rendering cached posts after an authorization/visibility error.
-  const canKeepPosts = feedQuery.data && shouldRetryQuery(0, feedQuery.error);
   const retryPage = isFetchNextPageError && canKeepPosts;
   const retry = isError && (
     <div className="px-4 py-4 text-center sm:px-5">
@@ -182,17 +213,16 @@ export function PostFeed({
   return (
     <div className={className}>
       {!retryPage && retry}
-      {checkNew && !isError && (newQuery.data?.count ?? 0) > 0 && (
-        <button
-          type="button"
-          disabled={isFetching}
-          onClick={() => {
-            void feedQuery.refetch();
-            pageScroller().scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className="mb-2.5 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-medium text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {t("count.newPosts", { count: newQuery.data!.count })}
-        </button>
+      {checkNew && count > 0 && (
+        <aside className="pointer-events-none sticky top-16 z-(--layer-sticky) flex h-0 justify-center">
+          <button
+            type="button"
+            disabled={isFetching}
+            onClick={() => void refresh(true)}
+            className="pointer-events-auto flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-md hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            {t("count.newPosts", { count })}
+          </button>
+        </aside>
       )}
       {quiet.prefs.quietDailyLimitMin !== null &&
         quietUsedMinutes >= quiet.prefs.quietDailyLimitMin && (
@@ -200,7 +230,8 @@ export function PostFeed({
             {t("unique.quietLimitReached")}
           </p>
         )}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5" ref={reading.list}
+        onClickCapture={homeStream ? event => reading.remember(event.target) : undefined}>
         {posts.map((post) => (
           // content-visibility lets the browser skip layout/paint for
           // off-screen cards in long infinite feeds (cheap virtualization

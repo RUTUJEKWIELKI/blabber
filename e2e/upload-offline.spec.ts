@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PNG_1X1, gotoProfile, postCard, register, uniqueText } from "./helpers";
+import { PNG_1X1, gotoProfile, openControlledLanding, postCard, register, uniqueText } from "./helpers";
 
 test("publish an uploaded image and read it back from storage", { tag: "@p0-upload" }, async ({ page }) => {
   const user = await register(page);
@@ -29,10 +29,21 @@ test("publish an uploaded image and read it back from storage", { tag: "@p0-uplo
   expect(src.pathname.split("/uploads/")[1]).toBe(new URL(response.url()).pathname.split("/uploads/")[1]);
 });
 
-test("Show the offline page after losing the network connection", async ({ page, context }) => {
-  await page.goto("/");
-  await context.setOffline(true);
+test("The cached landing page survives an offline reload", async ({ page, context }) => {
+  await openControlledLanding(page);
+  // Only a controlled visit passes the hashed JS and CSS through the asset cache.
   await page.reload();
-  await expect(page.locator("body")).toContainText(/offline|brak połączenia|no connection/i);
-  await context.setOffline(false);
+  const heading = page.locator("#landing-title");
+  await expect(heading).toBeVisible();
+  const title = await heading.innerText();
+  try {
+    await context.setOffline(true);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText(title);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });

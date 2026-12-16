@@ -299,14 +299,29 @@ organizer can call `extras.deleteEvent({ eventId })`.
 takes `{ name, description? }` with the same length limits as boards.
 `extras.getSpace({ id })` returns `{ space, channels }`. Active members can
 see their groups and channels. Other viewers see only public channels.
-Use the detail response for the channel list: its visible count can differ
-from the directory total.
+The directory counts only discussions visible to the caller. Detail returns
+at most 100 discussions, including an eligible pin, so the counts may differ.
+`space.rules` is nullable plain text visible to every signed-in visitor.
+A channel's `joined`, `canPin` and `pinned` flags reflect current permissions.
+The raw pin ID and conversation contents are not part of the guide.
 
 The space owner calls `extras.addConversationToSpace({ spaceId, conversationId })`.
-They must also be an active participant in that conversation. A direct
-message is rejected with `BAD_REQUEST`. The mutation assigns a single
-space to the conversation and returns both IDs. It does not create a new
-group or subscribe the space's visitors.
+Only an unassigned group or channel in which the caller is an active owner
+or admin is eligible. DMs, membership alone and moving a discussion between
+spaces are rejected with `FORBIDDEN`. Success returns both IDs. This does
+not create a group or subscribe visitors.
+
+Only the space owner can call `extras.updateSpaceGuide`. Send one action:
+
+- `{ action: "rules", spaceId, rules }`: trim plain text (up to 2,000 UTF-16
+  code units). An empty string clears the rules.
+- `{ action: "pin", spaceId, conversationId }`: feature one existing group
+  or channel in this space. The caller must actively own or administer the
+  discussion. Use `null` to clear the pin. This does not pin a message.
+
+Success returns `{ spaceId }`. Refetch detail after each write. The reader
+still needs access to a private discussion, and the pin is suppressed if the
+host loses their role. Deleting the discussion clears its reference.
 
 ## Interests, matching and preferences
 
@@ -374,6 +389,30 @@ with `{ proposalId, decision, note?, scheduledFor? }`. A decision is
 uses a UTC day; a scheduling clash is `BAD_REQUEST`. Omitting the date
 selects a free day starting tomorrow. The result includes `id`, `status`
 and nullable `scheduledFor`.
+
+## Feedback on #Ask posts
+
+The protected query `social.askFeedback({ mode: "respond" | "mine" })`
+scans the latest 150 matching top-level prefix candidates and returns up to
+20 recent questions. It is not a full archive or an unanswered reply count.
+A question begins with `#Ask`, whitespace and nonempty text. The responder
+view is opt-in and limited to other people's open public posts from public
+accounts with replies allowed for everyone. It excludes muted threads and
+requires current preview access. The author's view can include posts with
+narrower audiences without changing their visibility. Closed discussions,
+spoilers, warning-gated posts and posts with replies disabled are excluded.
+
+The author uses `social.pinBestReply({ postId, replyId })` to select a
+direct, visible answer from another account, or passes `replyId: null`
+to reopen. The best-answer field is the single source of truth. If an
+answer is no longer visible, the author can clear an obsolete selection
+without receiving the answer ID in this query. It stays out of discovery
+until cleared. A unique receipt per question permits one in-app
+`HELPFUL` alert to the first chosen **reply author**, subject to the
+same block, mute and preview checks as other notifications. It does not
+replace ordinary reply alerts or send email or push. A suppressed first
+alert is never replayed. Apply the `20261218020000_ask_feedback` migration
+and regenerate Prisma before deploying this API.
 
 ## Ask inbox and anonymity
 

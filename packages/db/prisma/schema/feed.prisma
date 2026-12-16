@@ -1,0 +1,11 @@
+// Private, explicit choices only. Never include these in public profile data.
+model FeedPreference {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revision  String
+  languages String[] @default([])
+  more      String[] @default([])
+  less      String[] @default([])
+
+  @@map("feed_preference")
+}

@@ -22,7 +22,7 @@ function RouteComponent() {
     <AuthPageShell>
       <SignInForm returnTo={returnTo} />
       <PasskeySignInButton returnTo={returnTo} />
-      <OAuthButtons />
+      <OAuthButtons returnTo={returnTo} />
       <ForgotPasswordLink />
     </AuthPageShell>
   );

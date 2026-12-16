@@ -31,6 +31,7 @@ export type DraftOptions = {
   contentWarning?: string;
   replyPolicy?: string;
   quotePolicy?: string;
+  language?: string;
 };
 
 export type DraftSnapshot = {

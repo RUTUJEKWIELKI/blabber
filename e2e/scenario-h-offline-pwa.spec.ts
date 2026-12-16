@@ -6,7 +6,7 @@ import {
   newAccount,
   newContext,
   openDm,
-  preparePage,
+  openControlledLanding,
   uniqueText,
 } from "./helpers";
 
@@ -76,26 +76,26 @@ test("H2: offline send is marked, retry after reconnect delivers once", async ({
 });
 
 test("H3: offline fallback page from the service worker (prod build)", async ({ page, context }) => {
-  await preparePage(page);
-  await page.goto("/");
-  // Wait until the SW controls the page; in a dev build it never does,
-  // which fails here with a clear signal instead of a flaky reload.
-  const controlled = await page
-    .waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, {
-      timeout: 15_000,
-    })
-    .then(() => true)
-    .catch(() => false);
-  test.skip(
-    !controlled,
-    "no controlling service worker — run against a production build (vite preview), SW is prod-only",
-  );
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: /offline/i })).toBeVisible({
-    timeout: 15_000,
+  await openControlledLanding(page);
+  // Evict only the shell entry in this isolated context to force the worker's
+  // fallback path. Normal cached navigation is covered by upload-offline.
+  const evicted = await page.evaluate(async () => {
+    const names = (await caches.keys()).filter((key) => key.startsWith("incommon-shell-"));
+    if (names.length !== 1 || !names[0]) return false;
+    const cache = await caches.open(names[0]);
+    return cache.delete("/index.html");
   });
-  await context.setOffline(false);
+  expect(evicted, "An installed worker must cache the app shell").toBe(true);
+  try {
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#landing-title")).toBeVisible();
 });
 
 test("H4: PWA update prompt (MOCK service worker)", async ({ browser }) => {

@@ -453,7 +453,7 @@ export const etap1Router = router({
         where: { id: me(ctx) },
         select: { chatReadReceipts: true },
       });
-      if (user?.chatReadReceipts !== false) {
+      if (participant.status === "active" && user?.chatReadReceipts === true) {
         const recipients = (await activeParticipantIds(ctx, input.conversationId)).filter(
           (id) => id !== me(ctx),
         );
@@ -478,18 +478,19 @@ export const etap1Router = router({
         ctx.db.participantSync.findMany({ where: { conversationId: input.conversationId } }),
         ctx.db.conversationParticipant.findMany({
           where: { conversationId: input.conversationId, status: "active" },
-          select: { userId: true, lastReadAt: true },
+          select: { userId: true, lastReadAt: true, user: { select: { chatReadReceipts: true } } },
         }),
       ]);
       const syncByUser = new Map<string, any>(syncRows.map((row: any) => [row.userId, row]));
       return {
         items: participants.map((row: any) => {
+          const canSeeReceipt = row.userId === me(ctx) || row.user?.chatReadReceipts === true;
           const sync = syncByUser.get(row.userId);
           const lastReadAt = row.lastReadAt ?? sync?.lastReadAt ?? null;
           return {
             userId: row.userId,
-            lastDeliveredAt: sync?.lastDeliveredAt?.toISOString() ?? null,
-            lastReadAt: lastReadAt?.toISOString() ?? null,
+            lastDeliveredAt: canSeeReceipt ? sync?.lastDeliveredAt?.toISOString() ?? null : null,
+            lastReadAt: canSeeReceipt ? lastReadAt?.toISOString() ?? null : null,
           };
         }),
       };
