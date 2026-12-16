@@ -1,7 +1,7 @@
 # Standalone service status
 
 This is a second, public entry point, not a redirect to the signed-in web app.
-It serves the static files in `public/` and only needs the public `GET /health`
+It builds its static files from `public/` and reads the public `GET /health`
 response from incommon. Each service has a shareable fragment, for example
 `/#database`. The app's own `/status` route stays in the web project.
 
@@ -11,8 +11,8 @@ response from incommon. Each service has a shareable fragment, for example
    Select the branch containing these files. Do not change the root of the
    existing web/API project.
 2. Select **Root Directory: `apps/status`** and **Framework Preset: Other**.
-   The local `vercel.json` skips installation and compilation and publishes
-   only `public/`. No database, environment secrets or extra integrations are
+   The local `vercel.json` skips installation, runs `node build.mjs`, and
+   publishes only `dist/`. The build needs Node.js (no packages). No database, environment secrets or extra integrations are
    required. Keep the project's public production URL available to guests.
 3. For a fork, first replace the rewrite destination with your own canonical
    HTTPS health URL. Never target this status site itself. Only the exact
@@ -25,7 +25,10 @@ response from incommon. Each service has a shareable fragment, for example
 
 ## Other hosts
 
-Publish `apps/status/public/` as the document root. Configure an exact,
+Run `node apps/status/build.mjs` from the repository root, then publish
+`apps/status/dist/` as the document root. Set `Cache-Control: no-store` on
+`/` and `/index.html`, and `Cache-Control: public, max-age=31536000, immutable`
+on `/assets/*`. Deploy the entry and assets together. Configure an exact,
 same-origin reverse proxy for `/health` to the public API origin. Preserve
 HTTP status, JSON content type and body, disable caching, and do not forward
 cookies or authorization headers. Do not route failures to `index.html`.
@@ -39,8 +42,9 @@ can use the standalone site without a new web deployment.
 
 ## Verify the deployment
 
-- Open `/`, follow a service link, reload, and confirm the same service is
-  selected. The page and its assets must load without signing in to incommon.
+- Open `/`, confirm the HTML is not stored, and check that its CSS, icon and
+  JavaScript URLs contain content fingerprints. Follow a service link, reload,
+  and confirm the same service is selected. The page and its assets must load without signing in to incommon.
 - Inspect `/health`: expect fresh JSON with an ISO timestamp and
   `services.database`, `redis`, `storage` and `jobs`. HTTP 200 can still mean
   degraded service. A database outage can return valid JSON with HTTP 503.
@@ -54,6 +58,13 @@ It relies on the main API for observations. A shared hosting or DNS outage can
 affect both projects. The API's `uptime` field is **process age in seconds**,
 not an availability percentage. Do not infer incident-free days from missing
 samples.
+
+## Local asset build
+
+Run `node --test apps/status/build.test.mjs` to check the build. CSS, the
+icon and JavaScript modules use content fingerprints, including their
+rewritten dependencies; the unversioned HTML entry is never stored.
+Do not publish `public/` directly for a release.
 
 ## Background history
 
