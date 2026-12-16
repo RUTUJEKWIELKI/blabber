@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import test, { type TestContext } from "node:test";
+
+import type { Database } from "@blabber/db";
+import Fastify from "fastify";
+
+import { registerBotRoutes } from "./bots";
+
+const prefix = "/api/bots/v1";
+const origin = "https://web.example.test";
+const session = { cookie: "test=owner", origin };
+const bearer = (token: string) => ({ authorization: "Bearer " + token });
+
+type Token = {
+  id: string;
+  ownerId: string;
+  name: string;
+  tokenHash: string;
+  scopes: string[];
+  expiresAt: Date;
+  createdAt: Date;
+};
+function metadata(row: Token) {
+  const { id, name, scopes, createdAt, expiresAt } = row;
+  return { id, name, scopes, createdAt, expiresAt };
+}
+
+function fixture(t: TestContext) {
+  const app = Fastify({ logger: false });
+  t.after(() => app.close());
+  const tokens: Token[] = [];
+  const posts: { authorId: string; content: string }[] = [];
+  const owner = { id: "owner", username: "test", isPrivate: false, suspendedUntil: null as Date | null };
+  const state = { deactivatedAt: null as Date | null, deleting: false };
+  const safeSelect = { id: true, name: true, scopes: true, createdAt: true, expiresAt: true };
+  const db = {
+    $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
+    user: { findUnique: async () => owner },
+    accountState: { findUnique: async () => state },
+    accountDeletion: { findFirst: async () => state.deleting ? { id: "pending" } : null },
+    botToken: {
+      deleteMany: async ({ where }: { where: { ownerId: string; id?: string; expiresAt?: { lte: Date } } }) => {
+        const index = tokens.findIndex((row) => row.ownerId === where.ownerId &&
+          (where.expiresAt ? row.expiresAt <= where.expiresAt.lte : where.id === row.id));
+        return { count: index < 0 ? 0 : tokens.splice(index, 1).length };
+      },
+      count: async () => tokens.length,
+      create: async ({ data, select }: { data: Omit<Token, "id" | "createdAt">; select: unknown }) => {
+        assert.deepEqual(select, safeSelect);
+        const row = { ...data, id: randomUUID(), createdAt: new Date() };
+        tokens.push(row);
+        return metadata(row);
+      },
+      findMany: async ({ where, select }: { where: { ownerId: string; expiresAt: { gt: Date } }; select: unknown }) => {
+        assert.deepEqual(select, safeSelect);
+        return tokens.filter((row) => row.ownerId === where.ownerId && row.expiresAt > where.expiresAt.gt).map(metadata);
+      },
+      findUnique: async ({ where, select }: { where: { tokenHash: string }; select: unknown }) => {
+        assert.deepEqual(select, { ...safeSelect, ownerId: true });
+        const row = tokens.find((entry) => entry.tokenHash === where.tokenHash);
+        return row ? { ...metadata(row), ownerId: row.ownerId } : null;
+      },
+    },
+    post: {
+      create: async ({ data }: { data: { authorId: string; content: string } }) => {
+        posts.push(data);
+        return { id: "post", content: data.content, createdAt: new Date() };
+      },
+    },
+    postMetaSocial: {
+      create: async ({ data }: { data: unknown }) => {
+        assert.deepEqual(data, { postId: "post", authorId: "owner", visibility: "public" });
+      },
+    },
+    $queryRaw: async (_query: TemplateStringsArray, ownerId: string) => {
+      assert.equal(ownerId, owner.id);
+      return [{ id: "published", content: "Published" }];
+    },
+  };
+  registerBotRoutes(app, {
+    db: db as unknown as Database, redis: null, webOrigins: [origin],
+    sessionUserId: async (req) => req.headers.cookie?.split("=")[1] ?? null,
+  });
+  const issue = async (scopes = ["posts:read"]) => {
+    const response = await app.inject({
+      method: "POST", url: prefix + "/tokens", headers: session,
+      payload: { name: "  Reader  ", scopes },
+    });
+    assert.equal(response.statusCode, 201);
+    assert.match(response.headers["cache-control"] as string, /no-store/);
+    return response.json<{ token: string; credential: { id: string; name: string; expiresAt: string } }>();
+  };
+  return { app, tokens, posts, owner, state, issue };
+}
+
+test("session-only issue, one-time secret, owner-only list and revocation", async (t) => {
+  const { app, issue, tokens } = fixture(t);
+  const { token, credential } = await issue();
+  assert.match(token, /^ibot_[A-Za-z0-9_-]{43}$/);
+  assert.equal(credential.name, "Reader");
+  assert.equal(tokens[0]?.tokenHash, createHash("sha256").update(token).digest("hex"));
+  assert.ok(!JSON.stringify(tokens).includes(token));
+  const remaining = Date.parse(credential.expiresAt) - Date.now();
+  assert.ok(remaining > 29 * 86400_000 && remaining <= 30 * 86400_000);
+  const url = prefix + "/tokens";
+  const list = await app.inject({ url, headers: session });
+  assert.deepEqual(list.json(), { tokens: [credential] });
+  assert.doesNotMatch(list.body, /tokenHash|ibot_/);
+  const other = { ...session, cookie: "test=other" };
+  assert.deepEqual((await app.inject({ url, headers: other })).json(), { tokens: [] });
+  const me = await app.inject({ url: prefix + "/me", headers: bearer(token) });
+  assert.deepEqual(me.json(), { owner: { id: "owner", username: "test" }, credential });
+  assert.equal((await app.inject({ url, headers: { ...session, ...bearer(token) } })).statusCode, 401);
+  const revoke = { method: "DELETE", url: url + "/" + credential.id } as const;
+  assert.equal((await app.inject({ ...revoke, headers: other })).statusCode, 404);
+  assert.equal((await app.inject({ ...revoke, headers: { ...session, origin: "https://other.test" } })).statusCode, 403);
+  assert.equal((await app.inject({ ...revoke, headers: session })).statusCode, 204);
+  assert.equal((await app.inject({ url: prefix + "/me", headers: bearer(token) })).statusCode, 401);
+});
+
+test("creation requires session, trusted Origin and an explicit, unique scope list", async (t) => {
+  const { app, tokens } = fixture(t);
+  const create = { method: "POST", url: prefix + "/tokens" } as const;
+  const payload = { name: "Reader", scopes: ["posts:read"] };
+  assert.equal((await app.inject({ ...create, payload, headers: { origin } })).statusCode, 401);
+  assert.equal((await app.inject({ ...create, payload, headers: { cookie: session.cookie } })).statusCode, 403);
+  for (const invalid of [{ scopes: [] }, { scopes: ["admin"] }, { scopes: ["posts:read", "posts:read"] },
+    { ownerId: "other" }, { name: "  " }]) {
+    const res = await app.inject({ ...create, headers: session, payload: { ...payload, ...invalid } });
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(tokens.length, 0);
+});
+
+test("bearer never falls back to cookies; scope checks are independent", async (t) => {
+  const { app, issue, posts } = fixture(t);
+  const url = prefix + "/posts";
+  const read = bearer((await issue()).token);
+  const write = bearer((await issue(["posts:write"])).token);
+  assert.equal((await app.inject({ url, headers: session })).statusCode, 401);
+  assert.equal((await app.inject({ url: url + "?author=other", headers: read })).statusCode, 400);
+  assert.equal((await app.inject({ url, headers: write })).statusCode, 403);
+  assert.deepEqual((await app.inject({ url, headers: read })).json(), { posts: [{ id: "published", content: "Published" }] });
+  const create = { method: "POST", url, payload: { content: "  New  " } } as const;
+  assert.equal((await app.inject({ ...create, headers: read })).statusCode, 403);
+  const ok = await app.inject({ ...create, headers: write });
+  assert.equal(ok.statusCode, 201);
+  assert.equal(ok.json().post.content, "New");
+  assert.deepEqual(posts, [{ authorId: "owner", content: "New" }]);
+});
+
+test("strict text-only publishing rejects targeting and limits writes per owner across tokens", async (t) => {
+  const { app, issue, posts } = fixture(t);
+  const write = { method: "POST", url: prefix + "/posts", headers: bearer((await issue(["posts:write"])).token) } as const;
+  for (const payload of [{ content: "@someone" }, { content: " " }, { content: "x".repeat(281) },
+    { content: "Hi", parentId: "other" }, { content: "Hi", authorId: "other" }]) {
+    assert.equal((await app.inject({ ...write, payload })).statusCode, 400);
+  }
+  const headers = bearer((await issue(["posts:write"])).token);
+  const res = await app.inject({ ...write, headers, payload: { content: "Retry" } });
+  assert.equal(res.statusCode, 429);
+  assert.equal(res.headers["retry-after"], "60");
+  assert.equal(posts.length, 0);
+});
+
+test("privacy, suspension, deactivation, deletion and expiry are checked on each use", async (t) => {
+  const { app, issue, tokens, owner, state } = fixture(t);
+  const { token } = await issue();
+  const status = async () => (await app.inject({ url: prefix + "/posts", headers: bearer(token) })).statusCode;
+  owner.isPrivate = true;
+  assert.equal(await status(), 403);
+  owner.isPrivate = false;
+  owner.suspendedUntil = new Date(Date.now() + 60_000);
+  assert.equal(await status(), 403);
+  owner.suspendedUntil = null;
+  state.deactivatedAt = new Date();
+  assert.equal(await status(), 403);
+  state.deactivatedAt = null;
+  state.deleting = true;
+  assert.equal(await status(), 403);
+  state.deleting = false;
+  assert.equal(await status(), 200);
+  tokens[0]!.expiresAt = new Date(0);
+  assert.equal(await status(), 401);
+});
+
+test("an owner can retire credentials at the cap, even while private", async (t) => {
+  const { app, issue, owner, tokens } = fixture(t);
+  const { credential } = await issue();
+  while (tokens.length < 10) tokens.push({ ...tokens[0]!, id: randomUUID() });
+  const create = { method: "POST", url: prefix + "/tokens", headers: session,
+    payload: { name: "One more", scopes: ["posts:read"] } } as const;
+  const full = await app.inject(create);
+  assert.equal(full.statusCode, 409);
+  assert.equal(full.json().error, "token_limit");
+  owner.isPrivate = true;
+  const revoke = await app.inject({
+    method: "DELETE", url: prefix + "/tokens/" + credential.id, headers: session,
+  });
+  assert.equal(revoke.statusCode, 204);
+  assert.equal((await app.inject(create)).statusCode, 403);
+  owner.isPrivate = false;
+  assert.equal((await app.inject(create)).statusCode, 201);
+});

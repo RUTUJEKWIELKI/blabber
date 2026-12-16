@@ -1,7 +1,9 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
+import { rankFeed, rankTrendingTags } from "../lib/feed-ranking";
 import { notify, notifyPostPublished } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags } from "../lib/text";
@@ -75,7 +77,7 @@ function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
     moderation: { select: { postId: true } },
-    quotedPost: { select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
+    quotedPost: { select: { id: true, authorId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
     _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
@@ -84,6 +86,80 @@ function postInclude(currentUserId: string) {
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
   } as const;
 }
+
+type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
+type FeedRow = {
+  id: string;
+  authorId: string;
+  content: string;
+  scheduledAt: Date | null;
+  author: { isPrivate: boolean };
+};
+const newestFirst = [{ createdAt: "desc" as const }, { id: "desc" as const }];
+
+/**
+ * SQL already restricts parent rows, but a nested quote is a to-one
+ * relation with its own audience. Check both in the same visibility
+ * batch and redact an unavailable quote without dropping its parent.
+ */
+async function visibleFeedRows<T extends FeedRow & { quotedPost: FeedRow | null }>(
+  db: Context["db"], rows: T[], viewerId: string, exclusions: Exclusions, now: Date,
+) {
+  const hidden = new Set(exclusions.hiddenPostIds);
+  const excluded = new Set(exclusions.authorIds);
+  const following = new Set(exclusions.followingIds);
+  function allowed(row: FeedRow) {
+    return !hidden.has(row.id) && !excluded.has(row.authorId) &&
+      (row.authorId === viewerId ||
+        ((!row.author.isPrivate || following.has(row.authorId)) &&
+          !containsMutedWord(row.content, exclusions.mutedWords) &&
+          (!row.scheduledAt || row.scheduledAt <= now)));
+  }
+  const parents = rows.filter(allowed);
+  const quotes = parents.flatMap(({ quotedPost }) => quotedPost && allowed(quotedPost) ? [quotedPost] : []);
+  const visible = await filterPostsByVisibility<FeedRow>(db, [...parents, ...quotes], viewerId);
+  const social = new Map(visible.map((row) => [row.id, row._social]));
+  // The compact quote card cannot display a separate reveal control.
+  // Never strip a spoiler or warning while embedding its contents.
+  const quotable = new Set(visible
+    .filter((row) => !row._social?.spoiler && !row._social?.contentWarning)
+    .map((row) => row.id));
+  return parents.filter((row) => social.has(row.id)).map((row) => ({
+    ...row,
+    _social: social.get(row.id) ?? null,
+    quotedPost: row.quotedPost && quotable.has(row.quotedPost.id) ? row.quotedPost : null,
+  }));
+}
+
+// A case-insensitive substring is a first pass for Following,
+// but #art must not also subscribe someone to #artificial.
+async function followingFilter(db: Context["db"], viewerId: string, exclusions: Exclusions) {
+  const followed = await db.followedHashtag.findMany({ where: { userId: viewerId }, select: { tag: true } });
+  const tags = new Set(followed.map(({ tag }) => tag));
+  const authors = new Set<string>([viewerId, ...exclusions.followingIds]);
+  return {
+    where: {
+      OR: [
+        { authorId: { in: [...authors] } },
+        ...followed.map(({ tag }) => ({ content: { contains: "#" + tag, mode: "insensitive" as const } })),
+      ],
+    },
+    matches: (post: { authorId: string; content: string }) =>
+      authors.has(post.authorId) || parseHashtags(post.content).some((tag) => tags.has(tag)),
+  };
+}
+
+function weeklyWhere(exclusions: Exclusions, now: Date) {
+  return {
+    ...VISIBLE_POST_WHERE,
+    createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) },
+    author: { isPrivate: false },
+    authorId: { notIn: exclusions.authorIds },
+    id: { notIn: exclusions.hiddenPostIds },
+    OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+  };
+}
+
 const urlSchema = z.string().trim().max(500).refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL starting with https://");
 
 const postContentSchema = z
@@ -147,7 +223,7 @@ export const postRouter = router({
         likedById: z.string().nullish(),
         bookmarkedOnly: z.boolean().default(false),
         repliesByAuthorId: z.string().nullish(),
-        sort: z.enum(["latest", "top"]).default("latest"),
+        sort: z.enum(["latest", "top", "recommended"]).default("latest"),
         pinnedOnly: z.boolean().default(false),
         mediaFilter: z.enum(["all", "image", "poll", "hashtag"]).default("all"),
         collectionId: z.string().nullish(),
@@ -159,13 +235,20 @@ export const postRouter = router({
     .query(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
       const exclusions = await viewerExclusions(ctx.db, currentUserId);
-      const where: Record<string, unknown> = { ...VISIBLE_POST_WHERE };
       const now = new Date();
+      // Compose, never overwrite, author filters. In particular Following
+      // must not restore a blocked/muted author who is still followed.
+      const and: unknown[] = [
+        { OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] },
+      ];
+      if (exclusions.authorIds.length) and.push({ authorId: { notIn: exclusions.authorIds } });
+      const where: Record<string, unknown> = { ...VISIBLE_POST_WHERE, AND: and };
+      if (exclusions.hiddenPostIds.length) where.id = { notIn: exclusions.hiddenPostIds };
       if (input.scheduledOnly) {
-        where.authorId = currentUserId;
+        and.push({ authorId: currentUserId });
         where.scheduledAt = { gt: now };
       } else {
-        where.OR = [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { authorId: currentUserId }];
+        where.OR = [{ scheduledAt: null }, { scheduledAt: { lte: now } }];
       }
 
       // Search (free text or hashtag) matches in JS over a bounded
@@ -199,39 +282,19 @@ export const postRouter = router({
         where.authorId = input.authorId;
       }
 
-      if (input.following) {
-        const followedTags = await ctx.db.followedHashtag.findMany({ where: { userId: currentUserId }, select: { tag: true } });
-        const authorIds = [currentUserId, ...exclusions.followingIds];
-        if (followedTags.length) {
-          const or: unknown[] = [{ authorId: { in: authorIds } }];
-          for (const { tag } of followedTags) or.push({ content: { contains: `#${tag}`, mode: "insensitive" } });
-          where.AND = [{ OR: or }];
-        } else {
-          where.authorId = { in: authorIds };
-        }
-      }
+      const following = input.following ? await followingFilter(ctx.db, currentUserId, exclusions) : null;
+      if (following) and.push(following.where);
+      const matchesFilters = (post: { authorId: string; content: string }) =>
+        (!following || following.matches(post)) &&
+        (input.mediaFilter !== "hashtag" || parseHashtags(post.content).length > 0);
 
       if (input.mediaFilter === "image") where.imageUrl = { not: null };
       if (input.mediaFilter === "poll") where.pollOptions = { some: {} };
-      // mediaFilter "hashtag" is applied during JS matching below; as a
-      // `where.content` assignment it used to clobber the search filter.
-      // Safety + privacy filters (own posts always visible to self).
-      // In search they apply even with an explicit authorId: a blocked or
-      // private author must not leak through a crafted query.
-      const notAuthor = exclusions.authorIds.filter((id: string) => id !== (input.authorId ?? ""));
-      if (isSearch && input.authorId && exclusions.authorIds.includes(input.authorId)) {
-        return { items: [], nextCursor: null };
-      }
-      if (notAuthor.length && !input.authorId) where.authorId = where.authorId ?? { notIn: notAuthor };
-      if (exclusions.hiddenPostIds.length) where.id = { notIn: exclusions.hiddenPostIds };
-      if ((!input.authorId || isSearch) && !input.bookmarkedOnly && input.authorId !== currentUserId) {
-        where.AND = [...((where.AND as unknown[]) ?? []), { OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] }];
-      }
+      if (input.mediaFilter === "hashtag") where.content = { contains: "#" };
 
-      const orderBy =
-        input.sort === "top"
-          ? [{ likes: { _count: "desc" } }, { replies: { _count: "desc" } }, { createdAt: "desc" }, { id: "desc" }]
-          : [{ createdAt: "desc" }, { id: "desc" }];
+      const orderBy = input.sort === "top"
+        ? [{ likes: { _count: "desc" as const } }, { replies: { _count: "desc" as const } }, ...newestFirst]
+        : newestFirst;
 
       if (isSearch) {
         // Scan newest-first in batches until a page of matches is filled
@@ -254,15 +317,11 @@ export const postRouter = router({
           });
           if (!batch.length) { exhausted = true; break; }
           scanned += batch.length;
-          lastScannedId = batch.at(-1).id;
+          lastScannedId = batch.at(-1)!.id;
           cursor = lastScannedId ?? undefined;
           if (batch.length < 100) exhausted = true;
-          const hits = batch.filter((post: any) =>
-            postMatchesSearch(post, parsed, searchHashtag) &&
-            (input.mediaFilter !== "hashtag" || post.content.includes("#")) &&
-            (post.authorId === currentUserId || !containsMutedWord(post.content, exclusions.mutedWords)),
-          );
-          matched.push(...(await filterPostsByVisibility(ctx.db, hits, currentUserId)));
+          const hits = batch.filter((post) => matchesFilters(post) && postMatchesSearch(post, parsed, searchHashtag));
+          matched.push(...(await visibleFeedRows(ctx.db, hits, currentUserId, exclusions, now)));
           if (exhausted) break;
         }
         const page = matched.slice(0, input.limit);
@@ -282,12 +341,24 @@ export const postRouter = router({
         ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
       });
 
-      const unmuted = posts.filter((post: any) => post.authorId === currentUserId || !containsMutedWord(post.content, exclusions.mutedWords));
-      // Etap 3: friends/list/close-friends visibility (no meta table yet =
-      // everything public). Filtering after `take` can shorten a page.
-      const visible = await filterPostsByVisibility(ctx.db, unmuted, currentUserId);
+      const visible = await visibleFeedRows(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, now);
       const hasMore = posts.length > input.limit;
-      const page = visible.slice(0, input.limit);
+      // Do not rank the lookahead or compute the cursor from display order:
+      // each chronological slice is consumed once, even if likes change.
+      let page = visible.slice(0, input.limit);
+      const recommended = input.sort === "recommended" && !input.following && !input.authorId &&
+        !input.likedById && !input.bookmarkedOnly && !input.repliesByAuthorId && !input.pinnedOnly &&
+        !input.repostedById && !input.scheduledOnly;
+      if (recommended && page.length > 1) {
+        const tags = [...new Set(page.flatMap((post) => parseHashtags(post.content)))];
+        const followed = tags.length ? await ctx.db.followedHashtag.findMany({
+          where: { userId: currentUserId, tag: { in: tags } }, select: { tag: true },
+        }) : [];
+        page = rankFeed(page, {
+          mode: "recommended", now, followingIds: new Set(exclusions.followingIds),
+          followedTags: new Set(followed.map(({ tag }) => tag)),
+        });
+      }
 
       return {
         items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
@@ -305,22 +376,17 @@ export const postRouter = router({
   trendingHashtags: protectedProcedure
     .input(z.object({ limit: z.number().int().min(1).max(20).default(8) }).optional())
     .query(async ({ ctx, input }) => {
-      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const viewerId = ctx.session.user.id;
+      const exclusions = await viewerExclusions(ctx.db, viewerId);
       const recent = await ctx.db.post.findMany({
-        where: { ...VISIBLE_POST_WHERE, createdAt: { gte: since }, author: { isPrivate: false }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
-        select: { content: true },
-        orderBy: { createdAt: "desc" },
+        where: weeklyWhere(exclusions, new Date()),
+        select: { id: true, content: true, authorId: true },
+        orderBy: newestFirst,
         take: 500,
       });
-      const counts = new Map<string, number>();
-      for (const post of recent) {
-        for (const tag of parseHashtags(post.content)) {
-          counts.set(tag, (counts.get(tag) ?? 0) + 1);
-        }
-      }
-      return [...counts.entries()]
-        .map(([tag, count]) => ({ tag, count }))
-        .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      const unmuted = recent.filter((post) => !containsMutedWord(post.content, exclusions.mutedWords));
+      const visible = await filterPostsByVisibility(ctx.db, unmuted, viewerId);
+      return rankTrendingTags(visible.filter((post) => !post._social || post._social.visibility === "public"))
         .slice(0, input?.limit ?? 8);
     }),
 
@@ -336,15 +402,11 @@ export const postRouter = router({
       if (!post || !isPostVisible(post)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
-      if (post.scheduledAt && post.scheduledAt > new Date() && post.authorId !== currentUserId) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
-      if (post.author?.isPrivate && post.authorId !== currentUserId) {
-        const follow = await ctx.db.follow.findUnique({ where: { followerId_followingId: { followerId: currentUserId, followingId: post.authorId } } });
-        if (!follow) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
-      // Etap 3: visibility gate (friends/list/only-me posts 404 for others).
-      const [visiblePost] = await filterPostsByVisibility(ctx.db, [post], currentUserId);
+      // Opening the detail view must not reveal a quote that the feed
+      // redacted, or a reply outside this viewer's audience.
+      const exclusions = await viewerExclusions(ctx.db, currentUserId);
+      const now = new Date();
+      const [visiblePost] = await visibleFeedRows(ctx.db, [post], currentUserId, exclusions, now);
       if (!visiblePost) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
@@ -362,7 +424,7 @@ export const postRouter = router({
         // readable; replyCount still reports the true total.
         take: 500,
       });
-      const visibleReplies = await filterPostsByVisibility(ctx.db, replyRows, currentUserId);
+      const visibleReplies = await visibleFeedRows(ctx.db, replyRows, currentUserId, exclusions, now);
       // Pinned best reply first, the rest chronological.
       const bestReplyId = visiblePost._social?.bestReplyId ?? null;
       const replies = visibleReplies
@@ -739,22 +801,31 @@ export const postRouter = router({
   }),
 
   newSince: protectedProcedure.input(z.object({ since: z.string().datetime(), following: z.boolean().default(false) })).query(async ({ ctx, input }) => {
-    const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
-    const count = await ctx.db.post.count({
+    const viewerId = ctx.session.user.id;
+    const exclusions = await viewerExclusions(ctx.db, viewerId);
+    const following = input.following ? await followingFilter(ctx.db, viewerId, exclusions) : null;
+    // A bounded badge, not an all-time total. Don't announce inaccessible
+    // posts that immediately disappear when the reader refreshes.
+    const recent = await ctx.db.post.findMany({
       where: {
         ...VISIBLE_POST_WHERE,
         parentId: null, createdAt: { gt: new Date(input.since) },
-        authorId: input.following ? { in: exclusions.followingIds } : { notIn: [ctx.session.user.id, ...exclusions.authorIds] },
-        // Same privacy rule as the feed itself: private authors the
-        // viewer does not follow must not inflate the "new posts"
-        // badge with posts the feed will never show.
+        authorId: { notIn: [viewerId, ...exclusions.authorIds] },
+        id: { notIn: exclusions.hiddenPostIds },
         AND: [
           { OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
           { OR: [{ author: { isPrivate: false } }, { authorId: { in: exclusions.followingIds } }] },
+          ...(following ? [following.where] : []),
         ],
       },
+      select: { id: true, authorId: true, content: true },
+      orderBy: newestFirst,
+      take: 500,
     });
-    return { count };
+    const matches = recent.filter((post) => (!following || following.matches(post)) &&
+      !containsMutedWord(post.content, exclusions.mutedWords));
+    const visible = await filterPostsByVisibility(ctx.db, matches, viewerId);
+    return { count: visible.length };
   }),
 
   cancelScheduled: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
@@ -782,17 +853,33 @@ export const postRouter = router({
   }),
 
   topWeek: protectedProcedure.input(z.object({ limit: z.number().int().min(1).max(20).default(10) }).optional()).query(async ({ ctx, input }) => {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
+    const now = new Date();
+    const viewerId = ctx.session.user.id;
+    const exclusions = await viewerExclusions(ctx.db, viewerId);
+    const where = { ...weeklyWhere(exclusions, now), parentId: null };
+    // Two small ID-only pools give new posts a chance alongside older
+    // weekly hits. Hydrate each distinct post once, with the same gates.
+    const pool = { where, select: { id: true }, take: 50 } as const;
+    const [popular, recent] = await Promise.all([
+      ctx.db.post.findMany({
+        ...pool,
+        orderBy: [{ likes: { _count: "desc" } }, { reposts: { _count: "desc" } }, ...newestFirst],
+      }),
+      ctx.db.post.findMany({ ...pool, orderBy: newestFirst }),
+    ]);
+    const ids = [...new Set([...popular, ...recent].map((post) => post.id))];
+    if (!ids.length) return [];
     const posts = await ctx.db.post.findMany({
-      where: { ...VISIBLE_POST_WHERE, parentId: null, createdAt: { gte: since }, author: { isPrivate: false }, authorId: { notIn: exclusions.authorIds }, OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
-      include: postInclude(ctx.session.user.id),
-      orderBy: [{ likes: { _count: "desc" } }, { reposts: { _count: "desc" } }, { createdAt: "desc" }],
-      take: input?.limit ?? 10,
+      where: { ...where, id: { ...where.id, in: ids } },
+      include: postInclude(viewerId),
+      take: ids.length,
     });
-    const unmuted = posts.filter((post: any) => !containsMutedWord(post.content, exclusions.mutedWords));
-    const visible = await filterPostsByVisibility(ctx.db, unmuted, ctx.session.user.id);
-    return visible.map((post: any) => serializePost(post, ctx.session.user.id));
+    const visible = await visibleFeedRows(ctx.db, posts, viewerId, exclusions, now);
+    const eligible = visible.filter((post) => (!post._social || post._social.visibility === "public") &&
+      !containsMutedWord(post.content, exclusions.mutedWords));
+    return rankFeed(eligible, { mode: "weekly", now })
+      .slice(0, input?.limit ?? 10)
+      .map((post) => serializePost(post, viewerId));
   }),
 
   autocomplete: protectedProcedure.input(z.object({ query: z.string().trim().max(50) })).query(async ({ ctx, input }) => {
@@ -812,15 +899,17 @@ export const postRouter = router({
     const recent = await ctx.db.post.findMany({
       where: {
         ...VISIBLE_POST_WHERE,
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: currentUserId }],
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
         AND: [{ OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] }],
         ...(exclusions.authorIds.length ? { authorId: { notIn: exclusions.authorIds } } : {}),
         ...(exclusions.hiddenPostIds.length ? { id: { notIn: exclusions.hiddenPostIds } } : {}),
       },
-      select: { content: true }, take: 300, orderBy: { createdAt: "desc" },
+      select: { id: true, authorId: true, content: true }, take: 300, orderBy: newestFirst,
     });
+    const unmuted = recent.filter((post) => !containsMutedWord(post.content, exclusions.mutedWords));
+    const visible = await filterPostsByVisibility(ctx.db, unmuted, currentUserId);
     const tags = new Set<string>();
-    for (const row of recent) for (const tag of parseHashtags(row.content)) if (foldSearchText(tag).startsWith(q)) tags.add(tag);
+    for (const row of visible) for (const tag of parseHashtags(row.content)) if (foldSearchText(tag).startsWith(q)) tags.add(tag);
     return { users, hashtags: [...tags].slice(0, 6) };
   }),
 });

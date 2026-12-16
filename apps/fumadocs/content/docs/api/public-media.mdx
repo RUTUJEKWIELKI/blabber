@@ -1,0 +1,324 @@
+---
+title: Public HTTP and media uploads
+description: Share a post, embed a profile, subscribe to RSS or JSON Feed, check service health and upload files with a signed URL.
+---
+
+Use the **API origin** for the public GET routes below. No cookie or bot
+token is needed. The [upload mutation](#upload-a-file) is different: it
+requires an [app session](./auth-account.mdx). For automation, see the
+[Bot API](../bot-api.mdx); for chat delivery, see
+[messaging and realtime](./messaging-realtime.mdx).
+
+## Choose the right URL
+
+| Goal | Use |
+| --- | --- |
+| Share a link in a messenger | `/s/posts/:id` or `/s/users/:username` |
+| Show a card on your site | `/embed/…`, `/embed.js` or `/oembed` |
+| Show a preview of a different website inside the app | `/link-preview?url=…` |
+| Subscribe without a session | `/rss/…` or `/feed/users/:username.json` |
+| Check a deployment | `/health` |
+
+In the [local setup](../quickstart.mdx), the API is on port 3000 and
+the web app on 3001. The server builds share URLs from `BETTER_AUTH_URL`
+and web destinations from the **first** `CORS_ORIGIN` entry. Replace
+`post1` and `ada` with a public post ID and username from your instance.
+
+```bash
+API=http://localhost:3000
+curl -i "$API/s/posts/post1?lang=en"
+curl -i "$API/embed/users/ada?theme=dark&lang=en"
+```
+
+For localized pages, feeds and messages, `?lang=` takes precedence over
+`Accept-Language`. Supported codes are `en`, `pl`, `de`, `es`, `fr` and
+`uk`. The fallback is English. This changes labels, not the author's text.
+
+## Share links and images
+
+A successful share request returns **200 HTML**, not an HTTP redirect.
+Crawlers see the canonical URL, Open Graph metadata and Twitter Card tags.
+Browsers run `location.replace` to open the web app. Without JavaScript,
+the page still offers a link. Post and profile pages also advertise an
+`application/json+oembed` discovery link.
+
+| GET on the API | Destination on the web app |
+| --- | --- |
+| `/s`, `/s/`, `/s/home` | `/` |
+| `/s/explore` | `/explore` |
+| `/s/tags/:tag` | `/tags/:tag` with a normalized tag |
+| `/s/posts/:id` | `/posts/:id` |
+| `/s/users/:username` | `/users/:id` with the resolved **account ID** |
+
+Use a username, not a user ID, in public profile URLs. A leading `@` is
+optional. Send tags without `#`: an unescaped hash starts a URL fragment.
+Tags are lowercased, 1–50 Unicode letters, numbers or underscores, with
+at least one letter or underscore. A valid tag need not have any posts.
+
+Share and embed cards use a signed-out view. Unavailable posts and
+profiles, including private profiles, return `404` rather than a login
+prompt. A bad tag also returns `404`. Share error pages request
+`noindex` and `no-store`. Do not treat cached cards as a live visibility
+check.
+
+- `GET /og/default.svg` supplies the site card. `GET /og/posts/:id.svg`
+  and `GET /og/users/:username.svg` render a specific card or return
+  `404` text. Share metadata prefers an HTTP(S) avatar when present.
+- `GET /favicon.svg` serves the Fastify icon. With the repository's
+  `vercel.json` rewrites, `/favicon.svg` and `/` go to the web app
+  instead. Check the actual origin when testing these two paths.
+
+## Embed a post or profile
+
+Use `GET /embed/posts/:id` or `GET /embed/users/:username` for a standalone
+HTML frame. Set `theme=light` or `theme=dark`, or omit it to follow the
+system theme. For automatic height adjustment, load `GET /embed.js`
+from the API origin once. Replace the example hostname in both URLs.
+
+```html
+<blockquote class="incommon-embed" data-post-id="post1" data-theme="auto" data-lang="en">
+  <a href="https://api.example.test/s/posts/post1">Read the post</a>
+</blockquote>
+<div data-incommon-user="ada" data-theme="dark"></div>
+<script async src="https://api.example.test/embed.js?lang=en"></script>
+```
+
+The loader replaces each matching block with a lazy iframe up to 560 px
+wide. A blockquote also accepts `data-username`; generic elements can use
+`data-incommon-post` or `data-incommon-user`. After inserting cards in a
+single-page app, call `window.incommonEmbed.scan()` once the script is
+ready. The loader accepts resize messages from its own frames and origin,
+clamping heights to 80–1200 px. Your page must allow the API origin in
+its frame policy and, if using the loader, its script policy.
+
+### oEmbed for CMS integrations
+
+```bash
+curl -sS -G "$API/oembed" \
+  --data-urlencode "url=$API/s/posts/post1" \
+  --data-urlencode "format=json" \
+  --data-urlencode "maxwidth=420" \
+  --data-urlencode "lang=en"
+```
+
+- `url` must identify a post or profile **share** path. A web app
+  detail URL, tag or arbitrary external page is not an oEmbed target.
+- `format` defaults to `json`. Other formats return `501`. Missing,
+  unsupported and unavailable targets return `404`. Errors have a JSON
+  `error` string.
+- `maxwidth` defaults to 560 px. Positive values are rounded down and
+  capped at 560. The height is 240 px for a post or 220 px for a
+  profile. There is no `maxheight` control.
+- Success returns oEmbed `version: "1.0"`, `type: "rich"`, `provider_name`,
+  `provider_url`, `title`, `author_name`, `author_url`, `html` (an iframe),
+  `width` and `height`. The loader and oEmbed routes advertise wildcard
+  CORS for uncredentialed requests.
+
+## Preview an external website
+
+```bash
+curl -sS -G "$API/link-preview" --data-urlencode "url=https://example.com/"
+```
+
+Send one public HTTP(S) page URL, never a private or signed link. The
+server requests HTML, follows up to three redirects under a four-second
+deadline and reads at most 512 KiB. It prefers Open Graph metadata,
+then Twitter Card and HTML fallbacks. Browser access is scoped to the
+first web origin; this is not a general-purpose cross-origin API.
+
+| Response | Meaning |
+| --- | --- |
+| `200` JSON | Final `url` plus nullable `title` (300 characters), `description` (1,000), `image` (resolved URL) and `siteName` (metadata up to 200 characters, or hostname). |
+| `400` | Missing, invalid or disallowed URL, including a disallowed redirect. |
+| `502` | Upstream failure, invalid or excessive redirects, or a non-HTML result. |
+| `504` | Upstream timeout. |
+
+Render metadata as text. If the preview fails, keep the original link
+rather than preventing the user from posting. Responses use localized
+`error` strings, so branch on the status instead of matching English text.
+
+## Subscribe and index
+
+| GET on the API | Response |
+| --- | --- |
+| `/rss/users/:username.xml` | RSS 2.0, up to 50 top-level posts, newest first. |
+| `/rss/tags/:tag.xml` | RSS 2.0, up to 50 exact hashtag matches from the latest 200 candidates. Can include replies. |
+| `/feed/users/:username.json` | JSON Feed 1.1, up to 50 top-level posts, newest first. |
+| `/sitemap.xml` | XML with the web root, Explore share link, up to 5,000 public usernames and 500 recent top-level post links. |
+| `/robots.txt` | Allows the site, disallows `/embed/` and `/oembed` and points to the sitemap. |
+
+These are snapshots for syndication, not the personalized
+[Home feed](../ranking.mdx) or a paginated archive. Missing or private
+user feeds return `404` (plain text for RSS, JSON for JSON Feed). Invalid
+tags return `404`; a valid tag with no matches yields an empty feed.
+There is no tag JSON Feed route.
+
+Deduplicate on RSS `guid` or JSON `items[].id`: both use the canonical
+share URL. Use `link` or `url` to open the web app. RSS supplies a title,
+plain-text description, creator and publication date. JSON items expose
+`content_text`, `date_published`, optional `date_modified`, `authors` and
+`tags`. Don't parse either format as post HTML.
+
+## Health and caching
+
+```bash
+curl -i "$API/health"
+```
+
+`GET /` directly on Fastify returns `OK`. For dependency checks, use
+`GET /health` rather than the root or tRPC `healthCheck`. Health JSON
+includes `status`, `version`, `uptime` in seconds, `timestamp` in ISO
+format, `db` and `services`. The version is not a deployed commit ID.
+
+| HTTP | How to interpret the result |
+| --- | --- |
+| `200`, `ok` | No service reported an error. Optional services may be `not_configured`. |
+| `200`, `degraded` | The database answered but a configured dependency reported `error`. Inspect `services`. |
+| `503`, `degraded` | Database check failed. Expect `code: "DB_UNAVAILABLE"` and `Retry-After: 10`. |
+
+`services` contains `database`, `redis`, `storage` and `jobs`. When the
+queue responds, `jobsPending` includes pending and running jobs, and
+`jobsFailed` counts failed ones. The storage probe is read-only and
+cached for 30 seconds; it does not prove browser uploads work.
+
+The root and health probes stay reachable during maintenance. Other
+routes on this page can instead return `503` with
+`{ "error": "maintenance", "message": null }` (or a custom message)
+and `Retry-After: 300`. Check the status before parsing XML or HTML.
+
+| Successful resource | Browser / shared cache lifetime in seconds |
+| --- | --- |
+| Share pages and embed frames | 60 / 300 |
+| RSS, JSON Feed, sitemap | 300 / 900 |
+| Per-post or per-profile SVG, link previews | 300 / 3,600 |
+| oEmbed | 300 / 300 |
+| Embed loader | 3,600 / 3,600 |
+| Default SVG, favicon, robots | 86,400 / 86,400 |
+| Health | `no-store` |
+
+## Upload a file
+
+A file takes three requests: **presign**, **PUT**, then **attach**.
+Only the PUT sends bytes, and those go directly to object storage.
+The signed URL authorizes the transfer; it does not create a post or
+send a message.
+
+### 1. Choose a purpose and prepare the final bytes
+
+Call `upload.createPresignedUpload` as a protected tRPC mutation. Pass
+`purpose` from the table, `contentType` (1–100 characters) and `size`
+(a positive integer in bytes). The server uses the session's user ID.
+One MiB is 1,048,576 bytes.
+
+| Purpose | Accepted types | Maximum per file |
+| --- | --- | --- |
+| `post`, `avatar`, `banner` | Images | `S3_UPLOAD_MAX_MB`, default 8 MiB |
+| `story` | Images and video | 8 MiB |
+| `sticker` | Images | 2 MiB |
+| `chat` | Images, video, audio and documents | 25 MiB |
+
+- **Images:** `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif`.
+- **Video:** `video/mp4`, `video/webm`.
+- **Audio:** `audio/webm`, `audio/mpeg`, `audio/ogg`, `audio/mp4`.
+- **Documents:** `application/pdf`, `text/plain`, `application/zip`.
+
+The web image helper checks an 8 MiB limit before and after preparation,
+even when the server allows larger images. Above 300 KiB it can downsize
+and convert to WebP if smaller; GIF and AVIF stay untouched. Sign the
+**result**, not the original. The API checks the declared MIME type and
+length, not the contents of the file.
+
+### 2. PUT the exact body
+
+The mutation returns `{ uploadUrl, publicUrl, key, expiresIn }`. The PUT
+signature lasts **300 seconds**. Use the same normalized MIME type
+(lowercase, without parameters), exact byte length and cache header.
+Send the raw file, not JSON or multipart form data. The browser sets
+`Content-Length`. Never log signed URLs or forward session cookies to the
+bucket.
+
+```ts
+import { trpcClient } from "@/utils/trpc";
+
+async function uploadPostImage(file: File) {
+  const contentType = file.type.split(";")[0]?.trim().toLowerCase();
+  if (!contentType || file.size === 0) throw new Error("Choose an image");
+
+  const ticket = await trpcClient.upload.createPresignedUpload.mutate({
+    purpose: "post",
+    contentType,
+    size: file.size,
+  });
+
+  const result = await fetch(ticket.uploadUrl, {
+    method: "PUT",
+    credentials: "omit",
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+    body: file,
+  });
+  if (!result.ok) throw new Error(`Storage returned ${result.status}`);
+  return ticket.publicUrl;
+}
+```
+
+This example uses the web app's typed client. In the app, prefer
+`uploadImage(file, "post")` from `apps/web/src/lib/upload.ts` for its
+validation, optimization and localized errors.
+
+### 3. Attach only after a successful PUT
+
+| Purpose | What to pass to the next call |
+| --- | --- |
+| `post` | `post.create`: `imageUrl` from `publicUrl`, plus post content and optional `imageAlt` (up to 300 characters). |
+| `avatar` | Better Auth `authClient.updateUser({ image: publicUrl })`. |
+| `banner` | `user.updateProfile`: `bannerUrl` from `publicUrl`. |
+| `story` | `social.createStory2`: `mediaUrl` from `publicUrl` and the matching `mediaType`. |
+| `sticker` | `etap1.addSticker`: `packId`, `imageUrl` from `publicUrl` and `imageKey` from `key`. |
+| `chat` | `chat.sendMessage`: `conversationId` and `mediaKey` from `key`. Include `mediaType` and `mediaName` for display. |
+
+**Never store the chat ticket's `publicUrl`.** Chat keys live under
+`private/uploads/`. Authorized message reads can resolve a key to a
+signed GET URL valid for one hour. Reload the message for a fresh URL.
+Private storage is not end-to-end encryption. For other purposes, treat
+the object URL as public even if the surrounding post has a limited
+audience.
+
+### Diagnose failures
+
+| Symptom | Next step |
+| --- | --- |
+| `UNAUTHORIZED` or `FORBIDDEN` | Check the signed-in session and account restrictions. Bot tokens cannot presign. |
+| `PRECONDITION_FAILED` | The server has not enabled storage. Check its configuration below. |
+| `BAD_REQUEST` | Check the purpose, type and positive integer byte count. |
+| `PAYLOAD_TOO_LARGE` | Resize or choose a smaller file before asking for another ticket. |
+| `TOO_MANY_REQUESTS` | Wait. The presign budget is 30 per user per 10 minutes across purposes. Redis shares it across instances; fallback counters are local. |
+| Storage `403` | Check expiry, signed headers and byte length. Request a fresh URL for a changed file or expired signature. |
+| Browser network error on PUT | Check bucket CORS and whether the browser can reach the signed endpoint. API CORS alone is not enough. |
+
+### Configure object storage
+
+Set these on the **server**, not in the web bundle:
+
+- `S3_BUCKET` defaults to `assets`. Use `S3_PRIVATE_BUCKET` for a separate
+  chat bucket or deny anonymous reads under `private/` in the shared
+  bucket. Enforce this at the storage and CDN layers. The signed cache
+  header is not a permission rule.
+- `S3_ENDPOINT` (fallback `AWS_ENDPOINT_URL_S3`) selects a compatible
+  endpoint. Set `S3_REGION` or `AWS_REGION` to the provider's signing
+  region. `S3_PUBLIC_URL` overrides the public read base; it does not
+  replace the signed PUT endpoint.
+- A configured endpoint, a pair of `AWS_ACCESS_KEY_ID` and
+  `AWS_SECRET_ACCESS_KEY`, or `S3_UPLOADS_ENABLED=true` enables the
+  signing path. Valid credentials still have to be available, for example
+  through the SDK's role credentials.
+- Allow the web origin to PUT with `Content-Type` and `Cache-Control`
+  in each target bucket's CORS rules. In staging, upload a disposable
+  image and a chat file. Check the image loads, an authorized chat
+  participant can open the attachment, and an unsigned chat read fails.
+
+The route definitions are in `apps/server/src/embed.ts` and
+`apps/server/src/platform.ts`. For signing and validation, see
+`packages/api/src/routers/upload.ts` and `packages/api/src/lib/s3.ts`.

@@ -66,6 +66,7 @@ async function fillOptionalProfileFields(user: ReturnType<typeof userEvent.setup
 }
 
 const expectedSignUpPayload = {
+  isBusiness: false,
   name: "Alex Example",
   email: "person@example.test",
   password: "correct-horse-battery",
@@ -365,6 +366,20 @@ describe("auth routes", () => {
       expectedSignUpPayload,
       expect.any(Object),
     );
+  });
+
+  it("sign-up distinguishes a business account from the personal default", async () => {
+    authMocks.signUpEmail.mockImplementation(async (_credentials, callbacks) => callbacks.onSuccess({}));
+    const { user } = await renderAt("/register");
+    await fillRegistrationForm(user);
+    expect(screen.getByRole("radio", { name: "Personal" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Business" }));
+    expect(screen.getByLabelText("Company name")).toHaveValue("Alex Example");
+    await user.click(screen.getByRole("button", { name: "Sign Up" }));
+    await waitFor(() => expect(authMocks.signUpEmail).toHaveBeenCalledWith(
+      { ...expectedSignUpPayload, isBusiness: true },
+      expect.any(Object),
+    ));
   });
 
   it("sign-up includes optional profile fields when filled in", async () => {

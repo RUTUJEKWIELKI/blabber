@@ -1,353 +1,135 @@
-# START HERE — incommon from scratch
+# Start here: incommon
 
-Instructions for someone who is not an administrator. Go in order.
-Every command is ready to copy. Where something can go wrong, it says
-what to check.
+The repository is called **blabber**. Choose the smallest environment
+that exercises your change:
 
-> **Security in one sentence:** values from `.env.example` files
-> are public and for development — on an internet-facing server
-> **never** leave them in place; the `env-check` script will refuse to deploy with them,
-> but you are responsible for the secrets.
+- **Read or edit the site:** [Fumadocs](../apps/fumadocs/README.md)
+  runs at [localhost:4000/docs](http://localhost:4000/docs), without
+  application credentials or a database.
+- **Run the app:** follow the [quickstart](../apps/fumadocs/content/docs/quickstart.mdx)
+  for installation, the server and web env files, migrations, start
+  commands and sign-in. Use a disposable Neon-compatible database.
+- **Build an integration:** see [Bot API v1](../apps/fumadocs/content/docs/bot-api.mdx).
+  Use a separate credential, not an account password or session cookie.
+- **Change discovery:** read [feed ranking](../apps/fumadocs/content/docs/ranking.mdx)
+  and run the [verification checklist](verification.md).
+- **Run a beta:** review [deployment](deployment.md), [service topology](production.md)
+  and [the beta checklist](beta-readiness.md) before giving out invitations.
 
-## 0. What it is and what it consists of
+## Paths and ports
 
-incommon is a microblog with chat, calls and live rooms. It consists of:
+| Component | Local address | Configuration |
+| --- | --- | --- |
+| React web | [localhost:3001](http://localhost:3001) | [Web schema](../apps/web/.env.schema), `apps/web/.env` |
+| Fastify API | [localhost:3000/health](http://localhost:3000/health) | [Server schema](../apps/server/.env.schema), `apps/server/.env` |
+| Prisma CLI | Database selected by [prisma.config.ts](../packages/db/prisma.config.ts) | `DATABASE_URL_UNPOOLED` first, then `DATABASE_URL` |
+| Next.js docs | [localhost:4000/docs](http://localhost:4000/docs) | [Docs app](../apps/fumadocs/README.md) |
+| Optional local services | Redis 6379, S3 9000, console 9001, LiveKit 7880, TURN 3478 | [Development Compose](../docker-compose.yml), root `.env` |
 
-| Component | What for | Locally | Production |
-|---|---|---|---|
-| web | the page in the browser | http://localhost:3001 | https://app.twojadomena.pl |
-| server (API) | logic, auth, chat | http://localhost:3000 | https://api.twojadomena.pl |
-| Postgres | database | Docker :5432 | container, no public port |
-| Redis | realtime, room state | Docker :6379 | container |
-| MinIO/Silo | photos and files (S3) | Docker :9000 | https://files.twojadomena.pl |
-| LiveKit | group calls, live | Docker :7880 | wss://live.twojadomena.pl |
-| coturn (TURN) | 1:1 calls behind NAT | Docker :3478 | turn.twojadomena.pl |
-| Mailpit | test mailbox | tests only :58025 | — (real SMTP) |
-| Caddy | HTTPS (certificates) | — | ports 80/443 |
+`pnpm setup:local` only creates a root `.env` if missing. It never writes
+the two app files. The full-stack shortcut `pnpm dev:full` loads the
+root env, can launch Compose and applies migrations automatically. Its
+dev commands also reference a shared root `.env.local`. Do not mix it
+with the two-terminal quickstart unless you have checked **every**
+database setting and know which services will start.
 
-Without Redis/MinIO/LiveKit the application works in a limited scope
-(features will report "not configured"). Without Postgres it does not work at all.
+The [runtime adapter](../packages/db/src/index.ts) speaks Neon's
+WebSocket protocol. A stock PostgreSQL container alone does not provide
+that transport. A CLI connection and a successful `SELECT 1` through the
+application are different tests. Verify both.
 
-## 1. Locally on your computer (Linux/macOS)
+### Windows
 
-Requirements: Node 22 or 24 LTS, pnpm 12, Docker, git.
+Use Node.js 24, Git for Windows and the pinned pnpm version. The
+quickstart commands work from PowerShell; install Docker Desktop with
+WSL2 only if you need Compose. For the deployment scripts use a Linux
+environment with Bash. If a port is occupied, stop the conflicting
+process or change both the service's port and its consumer's URL.
+Do not disable execution policy or antivirus to work around setup issues.
 
-```bash
-git clone <repo-address> incommon
-cd incommon
-corepack enable && corepack prepare pnpm@12.26.0 --activate   # if pnpm is missing
-pnpm install
-pnpm setup:local        # checks + creates .env from the example (will not overwrite an existing one)
-pnpm dev:full           # Docker infra + migrations + web and server
-```
+## Optional services for local testing
 
-Open http://localhost:3001 and register an account.
+Start only what you need on a trusted local machine. The development
+examples contain **public** credentials and may publish service ports.
+Do not expose them on an untrusted network. Copy the relevant service
+settings from the [local example](../.env.example) to your API environment
+only after reviewing them. Restart the API after changing the settings.
 
-`pnpm dev:full` does the following in order: `docker compose up -d` (Postgres, Redis,
-MinIO, LiveKit, coturn), waits for the database, generates the Prisma client, applies
-migrations (`prisma migrate deploy`) and starts `pnpm dev`. Ctrl+C ends
-the application; the infra stays — stop it with `docker compose down`
-(data stays in volumes; `down -v` deletes local data!).
-
-Without Docker: set `DATABASE_URL` in `.env` to an existing Postgres database
-and run `pnpm dev:full` — the application itself will start with a warning,
-and photos/calls will be unavailable until you set up MinIO/LiveKit.
-
-### First admin locally
-
-In `.env` set `ADMIN_EMAILS=your@email.com`, restart the server
-(Ctrl+C and `pnpm dev:full`), register/log in to an account with that address.
-The admin role is granted automatically at login; the admin panel
-will appear in the application.
-
-## 2. Windows
-
-1. Install: Node LTS (nodejs.org), Git for Windows, Docker Desktop
-   (with the WSL2 backend). Start Docker Desktop and wait until it is
-   "running".
-2. PowerShell in the repo folder:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass   # only for this session, if scripts are blocked
-corepack enable
-corepack prepare pnpm@12.26.0 --activate
-pnpm install
-.\scripts\setup.ps1        # checks + .env
-pnpm dev:full
-```
-
-Node scripts (`setup:local`, `dev:full`, `verify:all`, …) work the same
-on Windows. `.sh` scripts (deploy/backup) are for a Linux server —
-on Windows use them through WSL2 or Git Bash if you must.
-
-Common problems on Windows: Docker Desktop turned off (a message
-about the daemon), port 5432 taken by a local Postgres (change
-`POSTGRES_PORT` in `.env` and the port in `DATABASE_URL`), antivirus blocking
-node_modules (exclude the repo folder).
-
-## 3. Database and migrations
-
-- Migrations are files in `packages/db/prisma/migrations/` — **do not edit**
-  applied migrations.
-- Applying them on a running database: `pnpm dev:full` does the same;
-  manually:
-
-```bash
-pnpm db:generate                                   # Prisma client (downloads the engine from the network)
-pnpm --filter @blabber/db exec prisma migrate deploy
-pnpm --filter @blabber/db exec prisma migrate status
-```
-
-- `pnpm db:push` only for local experiments — it bypasses migrations,
-  do not use it on a database you care about.
-- Viewing data: `pnpm db:studio`.
-- Verifying migrations from an empty database (requires Docker):
-  `pnpm verify:all` (test environment) or `./scripts/verify-migrations.sh`.
-
-## 4. Mail: Mailpit locally, SMTP in production
-
-Without mail the application works, but verification/password reset
-and beta invitation emails **do not go out** (links end up in the server logs/panel).
-
-Locally/in tests Mailpit collects emails in the browser:
+### Mail
 
 ```bash
 docker compose -f docker-compose.test.yml up -d mailpit
-# UI: http://localhost:58025   SMTP from the host: localhost:51025
 ```
 
-In `.env` set `SMTP_HOST=localhost`, `SMTP_PORT=51025`,
-`SMTP_FROM=incommon <no-reply@localhost>`, restart the server
-and send e.g. a password reset — the email will appear in Mailpit.
+Set these development-only values in `apps/server/.env`:
 
-In production you need a real SMTP provider (e.g. a mailbox
-at your domain registrar or a transactional service). Set `SMTP_HOST`,
-`SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` with an address
-in your domain and configure SPF/DKIM/DMARC records at the registrar
-for that domain — without them emails will end up in spam. After setting it up, send
-a test password reset to your own address and check the mailbox (and spam).
-
-## 5. Photos and files (S3 / MinIO)
-
-Locally MinIO from compose works right away: the `assets` bucket is created by
-`minio-init`, console: http://localhost:9001 (credentials from `.env`,
-`MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`). Uploading a photo in a post
-should work without additional configuration.
-
-In production files are served by the domain `files.twojadomena.pl` through Caddy.
-Key variables (`.env.production`): `S3_ENDPOINT=https://files...`,
-`S3_PUBLIC_URL=https://files.../assets`, `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY`. The endpoint must be public, because the browser
-sends the file directly to S3 via a signed link (presigned PUT) —
-an internal address `http://minio:9000` will break the signatures. Only the
-`uploads/*` prefix is publicly readable; the rest of the bucket is private.
-
-You can also use an external S3 (Cloudflare R2, AWS, Supabase):
-set the provider's endpoint/region/keys and the bucket CORS to the application
-origin (`CORS_ORIGIN`, methods GET/PUT/HEAD). Details: docs/uploads.md.
-
-## 6. Domain and HTTPS
-
-You need a domain and a server (VPS) with a public IP. At the registrar
-add A records (and AAAA if you have IPv6) pointing to the server:
-
-```
-app.twojadomena.pl    -> server IP
-api.twojadomena.pl    -> server IP
-live.twojadomena.pl   -> server IP
-files.twojadomena.pl  -> server IP
-turn.twojadomena.pl   -> server IP
+```dotenv
+SMTP_HOST=localhost
+SMTP_PORT=51025
+SMTP_FROM="incommon <no-reply@example.com>"
+SMTP_SECURE=false
 ```
 
-HTTPS certificates are handled by Caddy automatically (Let's Encrypt) —
-you do not have to buy or renew anything manually. Conditions: DNS already points
-to the server and ports 80/443 are open. The first certificate fetch
-usually takes a dozen or so seconds after startup.
+Trigger a reset for your test account. Inspect
+[Mailpit](http://localhost:58025). A logged link does not prove delivery.
+For real email, configure the provider's SMTP settings and verify the
+sending domain. Treat logs and reset links as sensitive.
 
-## 7. Video: LiveKit and TURN
-
-Group calls and live rooms go through LiveKit (SFU), 1:1 calls
-through WebRTC with a coturn relay. Media **do not pass** through the application
-server or Caddy — the browser connects over UDP directly.
-
-On the server firewall open:
-
-```
-80/tcp, 443/tcp+udp        Caddy (HTTPS)
-3478/udp+tcp               coturn (TURN)
-5349/tcp                   coturn TURNS (requires certificates, optional)
-7881/tcp                   LiveKit RTC/TCP (fallback)
-50000-50100/udp            LiveKit media
-49152-49252/udp            coturn relay
-```
-
-In `.env.production`: `LIVEKIT_URL=wss://live.twojadomena.pl`,
-`TURN_URLS=turn:turn.twojadomena.pl:3478?transport=udp,...`,
-`TURN_REALM=turn.twojadomena.pl`, `TURN_EXTERNAL_IP=<public IP>`.
-Without a correct `TURN_EXTERNAL_IP` and open UDP, calls will work
-only on the same network — this is the most common cause of "works for me,
-not for the tester". Always test from two different networks (e.g. a phone on
-mobile data + a computer).
-
-## 8. Deploying to a VPS step by step
-
-Requirements: a VPS with Linux (e.g. Ubuntu/Debian), Docker Engine + the
-compose v2 plugin, Node 22/24 (for scripts), git, a domain from section 6.
-Minimum for the beta: 2 vCPU / 4 GB RAM / 40 GB disk (building images is
-heavy; with 2 GB RAM add swap).
+### Redis and S3
 
 ```bash
-# on the server
-git clone <repo-address> incommon && cd incommon
-./scripts/setup.sh                 # creates .env.production and apps/*/.env
-nano .env.production               # domains, secrets, ADMIN_EMAILS, SMTP, TURN_EXTERNAL_IP
-./scripts/setup.sh --sync-env      # copy the filled-in env to apps/*/.env
-node scripts/env-check.mjs --production
-./scripts/deploy.sh                # backup, build, migrations, start, healthcheck
+docker compose up -d redis minio minio-init
+docker compose ps
+docker compose logs --tail=50 minio-init
 ```
 
-Generate secrets like this (each one different): `openssl rand -base64 32`.
-`env-check` will refuse if you leave placeholders, dev passwords or
-localhost in public addresses — fix what it prints.
+Check that the configured bucket exists and that the browser can
+PUT a signed upload. `S3_ENDPOINT` must resolve from the browser,
+not just inside Docker. Keep browser origins and bucket CORS aligned.
+See [uploads](uploads.md) for bucket permissions. With `REDIS_URL`
+configured, verify an event reaches a subscriber on a second API
+instance before relying on cross-instance delivery.
 
-After deploying, check:
+### Calls
 
-```bash
-./scripts/healthcheck.sh http://127.0.0.1:3000
-./scripts/doctor.sh --production
-docker compose -f docker-compose.production.yml --env-file .env.production ps
-```
+Group media requires LiveKit. TURN helps 1:1 calls across restrictive
+networks. Set the public LiveKit URL, credentials and TURN values from
+the [service guide](production.md) and test with two browsers on
+different networks. Checking a local room alone does not exercise NAT
+or firewall rules.
 
-Open https://app.twojadomena.pl, register an account from the
-`ADMIN_EMAILS` address, check the admin panel. If the page does not work:
-`docker compose ... logs --tail=100 server web caddy`.
+To stop a stack, run `docker compose down` with the same project and
+file options you used to start it. Do not add `-v` unless you intend to
+delete the associated volumes.
 
-## 9. Updates
+## First admin and closed beta
 
-```bash
-cd incommon
-git pull
-./scripts/deploy.sh        # it makes a backup before migrations itself
-```
+1. While access is restricted, create an account at an address you
+   control. Set `ADMIN_EMAILS` in the **API** environment and restart.
+   Confirm access to `/admin` with that account. The environment
+   override does not persist to the database. Check stored
+   [administrator roles](admin.md) before removing it.
+2. Apply the tracked migrations, including `20261216070000_beta_launch`.
+   Set `BETA_INVITE_ONLY=true` and restart. In Admin → Beta, create a
+   single-use invitation. Treat the invitation URL as a secret.
+3. Confirm a fresh registration without a code is rejected, a registration
+   with the code works and reusing it fails. Check delivery before
+   inviting a waitlist and assign someone to review feedback.
+4. Tell testers that DMs are stored server-side and are **not
+   end-to-end encrypted**. Check policies, backups and recovery with the
+   [beta checklist](beta-readiness.md).
 
-Deploy builds new images, applies migrations and restarts services.
-A short downtime is normal. If something breaks, deploy
-will print logs and a rollback hint:
+## Troubleshooting
 
-```bash
-./scripts/rollback.sh <previous-commit-or-tag>
-```
+| Symptom | First check |
+| --- | --- |
+| Prisma or Varlock reports missing configuration | Check the two app env files, inherited shell variables and [schemas](../apps/server/.env.schema). Run `pnpm env:generate` after changing schemas. |
+| Migrations pass, API returns `503` | Test the runtime database transport, host, TLS and credentials. Check that the migration URL and runtime URL identify the same database. |
+| Login or bot token creation fails | Compare the actual browser origin, `CORS_ORIGIN`, `BETTER_AUTH_URL` and `VITE_SERVER_URL`. Do not mix localhost and 127.0.0.1. |
+| `/health` returns `200` but a feature is unavailable | Inspect `status` and `services`. A configured failure can be `degraded`; an unused service can be `not_configured`. |
+| The schema is missing tables | Check `prisma migrate status`. Never replace the hand-maintained auth schema with `docs/generated/auth-reference.prisma`. |
+| `/docs` shows the social app | Use the docs service on port 4000, not the SPA or Fastify origin. See [hosting](../apps/fumadocs/README.md). |
 
-Rollback reverts the code; the database stays (migrations are additive). Restoring the database
-from a backup is a last resort: `./scripts/rollback.sh <ref> --db-dump=backups/...`
-— you lose data saved after the backup.
-
-## 10. Backup and restore
-
-Database backup (production, database without a host port — docker mode):
-
-```bash
-BACKUP_MODE=docker ENV_FILE=.env.production ./scripts/backup.sh
-# -> backups/incommon-<date>.dump + .sha256, 14-day retention
-```
-
-Daily at 03:17 (cron: `crontab -e`):
-
-```cron
-17 3 * * * cd /srv/incommon && BACKUP_MODE=docker ENV_FILE=.env.production ./scripts/backup.sh >> backups/backup.log 2>&1
-```
-
-Rules: keep copies **off the server** (another host/cloud), encrypted —
-the dump contains all user data. Back up photo files (MinIO)
-separately (e.g. `mcli mirror`), because the database dump only has their addresses.
-
-Restore test (do it monthly, on a test database — never straight on production):
-
-```bash
-docker compose -f docker-compose.test.yml up -d postgres
-DATABASE_URL=postgresql://blabber_test:blabber-test-password@localhost:55432/blabber_test \
-  ./scripts/restore.sh backups/incommon-<date>.dump
-```
-
-Production restore: stop the application, restore, apply migrations,
-start, check `/health`. The script asks you to type `RESTORE` —
-that is intentional, because it overwrites data.
-
-## 11. Inviting testers (closed beta)
-
-1. In `.env.production` set `BETA_INVITE_ONLY=true` and deploy
-   (the `beta_launch` migration must be applied — deploy does it itself).
-2. Admin panel → Beta: create invitation codes (usage limit, validity)
-   or invite from the waitlist. Link: `/register?invite=BETA-XXXXX-XXXXX`.
-3. Without SMTP you pass the code manually; with SMTP an invitation from the
-   waitlist goes out by email.
-4. Tester feedback ends up in the admin panel → Beta. Decide who reviews it and how
-   often.
-5. Before invitations beyond friends: publish a privacy policy
-   and terms, and tell testers plainly that DMs **do not have E2EE yet**
-   (the server sees message content).
-6. Readiness criteria: `pnpm beta:check` + docs/beta-readiness.md.
-
-Demo/sample data (locally/in tests only, never in production
-with real users): `pnpm seed:demo`.
-
-## 12. Verification and tests
-
-```bash
-pnpm verify:all           # i18n, migrations, typecheck, unit, build; with Docker also integration+e2e
-pnpm test:integration     # live services (test or dev); without services: SKIP with instructions
-pnpm test:e2e             # Playwright; requires a running web
-pnpm test:accessibility   # static checks + Playwright/axe, if available
-pnpm test:load            # light load test of /health (localhost only without --allow-remote)
-pnpm beta:check           # beta criteria checklist PASS/FAIL/SKIP
-pnpm doctor               # diagnostics of tools/env/services (without secrets)
-```
-
-**SKIP means "not done"**, not "passed". Read the summary,
-not just the exit code. Test environment from scratch:
-
-```bash
-docker compose -f docker-compose.test.yml --profile app up -d --build
-E2E_BASE_URL=http://localhost:3301 pnpm test:e2e
-docker compose -f docker-compose.test.yml down -v   # cleanup with test data
-```
-
-## 13. Problems — quick diagnostics
-
-Start with `pnpm doctor` (locally) or `./scripts/doctor.sh --production`
-(server) and the logs: `docker compose logs --tail=100 <service>`.
-
-| Symptom | Likely cause | What to do |
-|---|---|---|
-| `dev:full`: Docker unavailable | Docker Desktop/service turned off | Start Docker; `docker info` must respond |
-| Port taken (5432/3000/3001) | Another service on the port | Change the port in `.env` (and in `DATABASE_URL`) or stop that service |
-| Migrations fail | Wrong `DATABASE_URL`, database did not come up | `docker compose ps`, postgres logs; check password/port |
-| `db:generate` fails | No network to download the Prisma engine | Retry with network; typecheck without the Prisma client is SKIP, not PASS |
-| Page works, login does not | `BETTER_AUTH_URL`/`CORS_ORIGIN` do not match the addresses | They must be exactly the public https origins; after changing, restart/deploy |
-| Photos do not upload | Internal S3 endpoint, CORS, keys | `S3_ENDPOINT` public (files.*); check minio logs and the browser console |
-| Emails do not arrive | No SMTP or spam (SPF/DKIM) | Locally Mailpit; production: SMTP + DNS records, check spam |
-| Calls work only on LAN | UDP closed, no `TURN_EXTERNAL_IP` | Open the UDP ranges, set the public IP, test from another network |
-| Caddy has no certificate | DNS does not point to the server, port 80 closed | Check A records and the firewall; caddy logs |
-| `/health` degraded | One of the services is `error` | The JSON shows which one; logs of that service |
-| `SCHEMA_MISMATCH` / missing twoFactor, passkey tables | Migrations not applied or `auth:generate` overwrote the schema | `git checkout -- packages/db/prisma/schema/auth.prisma`, then `pnpm db:generate` and `pnpm --filter @blabber/db exec prisma migrate deploy`. Do NOT copy the generated auth schema over `auth.prisma` |
-| Beta: registration rejected | `BETA_INVITE_ONLY=true` without a code | That is intended — generate a code in the Beta panel |
-
-## 14. Security warnings (read this)
-
-- **Secrets only in `.env.production`** (chmod 600), outside the repo,
-  with a copy in a password manager. Never paste them into chat/issues.
-- Dev passwords from `.env.example` are public. `env-check` rejects them,
-  but it does not replace thinking: after deploying, check `pnpm beta:check`.
-- Postgres/Redis/MinIO console ports are not exposed publicly
-  in the production compose — do not add them "just for a moment" without a firewall.
-  MinIO console: SSH tunnel `ssh -L 9001:127.0.0.1:9001 server`.
-- A backup without a tested restore is not a backup. Test monthly.
-- Update the system and images (`*_IMAGE` in env) deliberately, after a backup;
-  do not use `latest` tags.
-- DMs do not have E2EE. Do not promise testers encryption that does not exist.
-- Protect the admin account with a strong password; `ADMIN_EMAILS` is a bootstrap —
-  after creating admins, consider removing the addresses from env.
-
-More: docs/production.md (architecture), docs/deployment.md
-(backup/rollback), docs/beta-readiness.md (criteria), docs/rc1-verify.md
-(what was verified in RC1 and what requires live Docker).
+Run `pnpm doctor` for environment diagnostics. Sanitize logs before
+sharing them. For deployment, backups and rollback use the
+[runbook](deployment.md), not local dev commands.

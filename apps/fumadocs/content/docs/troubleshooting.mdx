@@ -1,0 +1,253 @@
+---
+title: Troubleshooting
+description: Trace a failed sign-in, missing post, bot error, upload, notification or call to the right service. Check migrations, background jobs and docs routes.
+---
+
+Start with the **first failed request** in the browser's Network panel.
+Note the method, path without parameters, HTTP status and application
+error code. For a batched tRPC call, check the individual procedure's
+result. If publishing timed out, check the destination before retrying:
+the write may already have succeeded.
+
+## Registration fails or sign-in loops
+
+**Registration returns `403 BETA_INVITE_REQUIRED`.** Check `beta.config`
+and the sign-up response's `inviteState`. In invite-only mode, use email
+registration with the code. A waitlist entry is not an account.
+
+| State | Next step |
+| --- | --- |
+| `not_found` | Check the original invitation, including the dashes. A missing code also produces this state. |
+| `expired`, `revoked` or `exhausted` | Request a fresh invitation. A successful `beta.validateInvite` check does not reserve the last use. |
+
+**Sign-in succeeded but the app asks again.** Check these in order:
+
+1. A successful response from `POST /api/auth/sign-in/email` with
+   `twoFactorRedirect: true` still requires a second factor. Complete the
+   challenge in the same browser.
+2. Check `GET /api/auth/get-session` on the API origin. A `null` result
+   sends protected pages back to `/login`. A request error instead shows
+   a load error. Check whether the browser accepted and sent the session
+   cookie, without copying its value.
+3. For the [split local setup](./quickstart.mdx), the browser should
+   contact the API on port 3000, not Vite on 3001. Check `VITE_SERVER_URL`,
+   the API's `BETTER_AUTH_URL` and the exact web origin in `CORS_ORIGIN`,
+   including scheme and port. Do not mix `localhost` and `127.0.0.1`.
+4. If the session exists but the destination changed, check `returnTo`.
+   The app keeps the local pathname, drops queries and fragments, and
+   falls back to `/home` for invalid paths and authentication pages.
+
+See [account security](./api/auth-account.mdx), `apps/server/src/index.ts`,
+`apps/web/src/routes/_auth/route.tsx` and `apps/web/src/lib/auth-destination.ts`.
+
+## Home is empty or the order looks wrong
+
+- In **Home → Filter posts**, select **All posts**. Compare **For you**
+  with **Following**. Quiet Mode can force chronological order or switch
+  to Following even if you previously chose recommendations.
+- For one missing post, check whether it is scheduled for later, hidden
+  or outside the viewer's audience. Sorting cannot override privacy,
+  blocks or mutes.
+- For a custom client, inspect `post.list`. Even `items: []` can have a
+  `nextCursor` after filtering. Pass that cursor unchanged with the
+  same filters. Stop on a missing or repeated cursor. Never derive it
+  from the last visible card: recommendations reorder a page.
+
+See [feed ranking](./ranking.mdx), `apps/web/src/routes/_auth/home.tsx`
+and `packages/api/src/routers/post.ts`.
+
+## A bot cannot read or publish
+
+Start with `GET /api/bots/v1/me` in the bot process. A `200` confirms
+the owner and returns the granted scopes. It does not grant both
+permissions. The paths in this table are relative to `/api/bots/v1`.
+
+| Response | Check and action |
+| --- | --- |
+| `401 session_required` on `/tokens` | Manage credentials in **Settings → Account → Bot API** using the owner's browser session, without an Authorization header. |
+| `401 invalid_token` | Check that the bot is using the intended bearer credential. A revoked or expired token cannot be recovered. Replace it in the bot's secret store. |
+| `403 invalid_origin` | Issue and revoke from the configured web origin. Check the browser's origin against the server's allowlist. |
+| `403 insufficient_scope` | `GET /posts` needs `posts:read`; `POST /posts` needs `posts:write`. Issue only the permission the bot needs. |
+| `403 account_unavailable` | Check owner privacy, suspension, deactivation and pending deletion. Keep automation paused if the account is meant to stay private. |
+| `409 token_limit` or `retry_issuance` | At ten active tokens, revoke an unused credential. For an issuance conflict instead, wait briefly before retrying. |
+| `429 rate_limited` | Pause for `Retry-After` (60 seconds). Stagger requests across the owner's bots, which share limits. |
+
+**A successful read returns no posts.** This is not Home. The route
+returns at most 20 eligible originals from the owner with an explicit
+public audience. Replies, quotes, future posts, spoilers and posts with
+content warnings do not qualify. See the [Bot API](./bot-api.mdx) and
+`apps/server/src/bots.ts`.
+
+## An upload stalls or the attachment disappears
+
+Identify which of the three requests failed before selecting another file.
+
+1. **Request a ticket.** For `upload.createPresignedUpload`,
+   `PRECONDITION_FAILED` points to storage configuration. For
+   `BAD_REQUEST` or `PAYLOAD_TOO_LARGE`, check the [file limits by
+   purpose](./api/public-media.mdx#upload-a-file) against the final
+   encoded bytes, not the original file.
+2. **PUT to storage.** On a browser network error, check the bucket's
+   CORS rules for the web origin, PUT, `Content-Type` and `Cache-Control`.
+   On storage `403`, check the signed headers, exact byte length and
+   expiry. Get a fresh ticket if the file changed or the 300-second
+   window elapsed. Do not send the app's cookies to the bucket.
+3. **Attach.** A successful PUT does not create a post or send a message.
+   Check the subsequent mutation. Chat takes `mediaKey` from the ticket's
+   `key`, not `publicUrl`. Reload a previously accessible chat message
+   to get a fresh signed read URL.
+
+See `packages/api/src/routers/upload.ts` and `packages/api/src/lib/s3.ts`.
+
+## Messages appear only after refreshing
+
+First try the [two-account delivery check](./realtime.mdx#verify-your-first-live-update).
+Check the recipient's **GET `/api/events`**. This is a long-lived
+Server-Sent Events stream. A pending request is normal.
+
+- **401:** restore the user session first. A bot token cannot open the stream.
+- **200 but no updates:** expect `text/event-stream`, an initial `:ok`
+  and a `:ping` comment every 25 seconds. If these arrive in bursts,
+  check proxy buffering. A custom client must listen for named events
+  such as `message`. After reconnecting, refetch history; events do not
+  provide a replay cursor.
+- **Only fails across instances:** verify that the API processes share
+  a working Redis connection. Without the Redis bridge, delivery is
+  local to the publishing process.
+
+See `apps/server/src/realtime.ts` and `packages/api/src/lib/realtime.ts`.
+
+## Push notifications never arrive
+
+1. Check `etap1.pushPublicKey`. If `configured` is false, the operator
+   needs to configure Web Push before a user can subscribe.
+2. Check notification permission and the active service worker on the
+   receiving device. The app registers `/sw.js` only in production builds.
+   Test a built web app on localhost or HTTPS, not just the Vite dev server.
+3. Check that `etap1.pushSubscribe` succeeded for this browser and account.
+   Run one test. `etap1.pushTest` returning `queued: true` confirms only
+   that a job was queued. Check the [worker](#scheduled-work-is-late)
+   before trying again. A push service response of 404 or 410 removes
+   an expired subscription; subscribe again on that device.
+
+See `apps/web/src/main.tsx`, `apps/web/src/components/chat/etap1-panels.tsx`
+and `packages/api/src/lib/worker.ts`.
+
+## A call rings but has no media
+
+First check microphone and camera permissions and the selected devices.
+Then distinguish the two connection paths:
+
+- **Direct call:** the chat overlay uses WebRTC and `chat.iceServers`.
+  If it works on one network but not another, check that the operator
+  configured a reachable TURN relay for direct calls. A STUN entry alone
+  does not confirm relay availability.
+- **Live room, broadcast or group call:** check `live.status`. Its
+  `configured` flag refers to LiveKit; `turnConfigured` is separate.
+  A `live.createJoinToken` result with `waiting` needs host approval.
+  Stop on `rejected`. Connect only when approved with a URL and token.
+  A listener or viewer can hear others without permission to publish.
+  Request a fresh grant after a role change.
+
+See [messaging and realtime](./api/messaging-realtime.mdx),
+`apps/web/src/components/chat/call-overlay.tsx` and
+`packages/api/src/routers/live.ts`.
+
+## The API returns 503 or reports degraded health
+
+From the repository root, against a running **local** API:
+
+```bash
+node scripts/healthcheck.mjs http://localhost:3000
+```
+
+The check exits successfully only for HTTP 200 **and** `status: "ok"`.
+Compare the failing route with `GET /health`:
+
+| Observation | Action |
+| --- | --- |
+| Health returns `503`, `code: "DB_UNAVAILABLE"` | Honor `Retry-After: 10` and check runtime database connectivity. Pause rollout. |
+| Health returns `200`, `status: "degraded"` | Inspect `services.redis`, `storage` and `jobs` for `error`. A storage probe is cached for 30 seconds and does not test a browser PUT. |
+| Health is OK, but a route returns `503`, `error: "maintenance"` | Respect `Retry-After: 300`. Check the maintenance flag with the operator. Health stays available during maintenance; flag changes may take ten seconds per instance. |
+| An optional service says `not_configured` | Confirm it was intentionally omitted. A green check does not prove that feature is available. |
+
+See `apps/server/src/platform.ts`, `apps/server/src/health-services.ts`
+and `apps/server/src/maintenance.ts`.
+
+## Scheduled work is late
+
+A healthy jobs table is not a running worker. `services.jobsPending`
+counts both pending and running jobs, including work due later. With
+appropriate access, compare `monitoring.overview` fields
+`jobs.oldestDuePendingAt`, `jobs.nextPendingAt` and `jobs.failedRecent`.
+
+- If overdue work accumulates, check for `worker:started`,
+  `worker:disabled` or `worker:tick-failed` in private server logs.
+  Keep a server process running with the worker enabled. The default
+  tick interval is 15 seconds.
+- If a job failed, fix the dependency first. Check whether the action
+  already happened before retrying a single job. For expired or discarded
+  email links, request fresh mail through the app instead of replaying
+  a batch.
+
+See [worker recovery](./api/admin-operations.mdx#recover-from-a-failed-job),
+`apps/server/src/worker.ts` and `packages/api/src/routers/monitoring.ts`.
+
+## Builds or migrations fail
+
+Use Node.js 24 and the pinned pnpm 12.26.0. For a full application
+checkout with missing environment types or a missing Prisma client:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm env:generate
+pnpm db:generate
+pnpm audit:migrations
+```
+
+The audit checks files, not a live schema. Confirm the intended isolated
+database before running `pnpm --filter @blabber/db exec prisma migrate status`.
+If migrations are pending, follow the [deployment sequence](./operations.mdx).
+For a failed migration, stop and investigate the failed step. Do not
+reset a shared database or use a schema push to hide a failure.
+
+**Migrations succeeded but health reports a database error.** The CLI
+prefers `DATABASE_URL_UNPOOLED` when set. The app uses `DATABASE_URL`
+with `PrismaNeon`. Check that both identify the same environment and
+the runtime has Neon-compatible transport. A working PostgreSQL TCP
+connection alone does not establish that.
+
+See `package.json`, `packages/db/prisma.config.ts` and
+`packages/db/src/index.ts`.
+
+## Docs show the app, search fails or a page is missing
+
+Run `pnpm --filter fumadocs dev` after the [docs-only install](./quickstart.mdx).
+Open [localhost:4000/docs](http://localhost:4000/docs). Check these on
+the **docs origin**, not the web or API port:
+
+| Path | Expected response |
+| --- | --- |
+| `/docs/bot-api` | The Bot API guide as HTML in a browser |
+| `/docs/bot-api.md` | The Markdown version of that guide |
+| `/api/search?query=token` | JSON search results including the Bot API |
+| `/llms.txt` | The guide index with Markdown links |
+
+If they work locally but not on the deployed host, check routing before
+editing the guide. The repository's `vercel.json` declares a Fumadocs
+service, but its explicit rewrites send `/api/*` to Fastify and the
+catch-all to the web app. Verify that the docs hostname reaches Next.js
+for both content and search.
+
+For a missing local page, check the file under `apps/fumadocs/content/docs`
+and its folder's `meta.json` for navigation. Run
+`pnpm --filter fumadocs types:check` and `pnpm --filter fumadocs build`
+to catch type and MDX errors. See `apps/fumadocs/src/lib/source.ts`,
+`apps/fumadocs/next.config.mjs` and `apps/fumadocs/src/app/api/search/route.ts`.
+
+## Report a reproducible problem
+
+Include the revision, time and time zone, browser or runtime, shortest
+reproduction, expected result and redacted status or error code. Omit
+personal data, private content, raw network captures, cookies, tokens,
+invite codes, recovery links, connection strings and signed URLs.

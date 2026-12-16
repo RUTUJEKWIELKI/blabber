@@ -1,0 +1,20 @@
+{
+  "title": "incommon",
+  "pages": [
+    "index",
+    "quickstart",
+    "using-incommon",
+    "api",
+    "realtime",
+    "first-bot",
+    "bot-api",
+    "integration-recipes",
+    "ranking",
+    "architecture",
+    "data-model",
+    "configuration",
+    "operations",
+    "troubleshooting",
+    "contributing"
+  ]
+}

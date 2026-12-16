@@ -1,14 +1,13 @@
 import { createGetUrl } from "fumadocs-core/source";
 
-export const appName = "My App";
+export const appName = "incommon Docs";
 export const docsRoute = "/docs";
 export const docsImageRoute = "/og/docs";
 
-// fill this with your actual GitHub info, for example:
 export const gitConfig = {
-  user: "fuma-nama",
-  repo: "fumadocs",
-  branch: "main",
+  user: "RUTUJEKWIELKI",
+  repo: "blabber",
+  branch: "master",
 };
 
 const getImageUrl = createGetUrl(docsImageRoute);

@@ -1,0 +1,494 @@
+---
+title: Messaging, calls and realtime events
+description: Send a DM, page through history, handle requests and receipts, and connect notifications, Web Push, WebRTC and LiveKit to the authenticated event stream.
+---
+
+To verify delivery in the browser or compare transports, start with the
+[realtime quickstart](../realtime.mdx).
+
+Use the web client's **session** for every procedure on this page, including
+public-channel discovery, GIF search and media configuration. These are
+internal tRPC operations at `/trpc`, not routes for a [bot token](../bot-api.mdx).
+The app uses `httpBatchLink` with `credentials: "include"`. **Q** means
+`.query(input)` and **M** means `.mutate(input)`. Pass the listed fields in
+one object; a dash means no input. Times in responses are ISO strings or
+`null` unless noted.
+
+**Privacy:** the server stores and processes message contents. A private
+attachment key, a signed download URL and an authenticated stream do not
+provide end-to-end encryption. Message previews can appear in Web Push.
+
+## Send one message and recover from a timeout
+
+Use `trpcClient` from `apps/web/src/utils/trpc.ts` in a signed-in web
+client. This example writes a real message; use two test accounts.
+
+```ts
+import { trpcClient } from "@/utils/trpc";
+
+async function openTestDm(userId: string) {
+  const { conversationId, requestPending } =
+    await trpcClient.chat.createDm.mutate({ userId });
+
+  // Keep this object until the server confirms the send. Do not generate
+  // a new clientMessageId when retrying the same logical message.
+  const input = {
+    conversationId,
+    content: "Can you see this message?",
+    clientMessageId: crypto.randomUUID(),
+  };
+  const send = () => trpcClient.chat.sendMessage.mutate(input);
+  const latest = () => trpcClient.chat.messages.query({ conversationId, limit: 50 });
+  return { requestPending, input, send, latest };
+}
+```
+
+Call `send()` once. If the response is lost, check `latest()` for the
+same `clientMessageId` first. The server looks up that key within the
+conversation and sender **after** permission and pending-request checks.
+A retry can therefore be refused even if the first message arrived. When
+a retry is appropriate, reuse `send()`, not `openTestDm()`. Reconcile
+optimistic rows by `clientMessageId` or server `id`, not by text.
+
+### Requests and privacy
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| M `chat.createDm` | `userId` | `{ conversationId, requestPending }`. Reopens an existing DM for the caller. Self-targets are invalid, blocks in either direction prevent sending, and the limit is 20 new DMs per creator in a rolling 24 hours. |
+| Q `chat.listRequests` | — | `{ items }`: summaries where the caller has status `request`. |
+| M `chat.respondRequest` | `conversationId, accept` | Only a pending recipient. Returns `{ accepted }`; acceptance activates the recipient, refusal sets `left`. |
+| Q `chat.getChatPrivacy` | — | The caller's four settings below. Defaults: `everyone` for both audiences and `true` for both flags. |
+| M `chat.updateChatPrivacy` | Any subset of `chatWhoCanMessage, chatWhoCanCall, chatReadReceipts, chatShowActivity` | Returns all four settings. Both audience fields take `everyone`, `following` or `nobody`. |
+
+For a new DM, `following` means **the recipient follows the sender**.
+Otherwise the message goes to requests. With `everyone` a private
+recipient still gets a request if the sender does not follow them.
+`nobody` routes new DMs to requests; it does not block them outright.
+While a request is pending, `chat.sendMessage` permits one opening
+message. A reply by the recipient accepts the request.
+
+## Conversations, roles and channels
+
+In these tables, *member* means an active participant unless a request
+or public read is explicitly allowed. *Moderator* includes admins and
+owners; *admin* includes owners. Public here means discoverable to signed-in
+users. A `subscriber` can comment on channel posts but cannot publish one.
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `chat.listConversations` | Optional `folder` (up to 50 characters or `null`), `archived` (boolean) | `{ items }` for active memberships. Omitted filters include all values; `folder: null` selects unfiled rows. Pinned first, then newest `lastMessageAt`. |
+| Q `chat.unreadCount` | — | `{ count }` across active memberships. Counts others' messages after `lastReadAt`, excluding deleted, expired and not-yet-due messages. |
+| Q `chat.getConversation` | `conversationId` | Member, pending recipient or public channel reader. Summary plus `description, announcement, disappearingSeconds, inviteToken, createdById, createdAt`. The token is null without a moderator role. |
+| M `chat.createGroup` | `name` (1–100), optional `description` (up to 500), `memberIds` (up to 200), `spaceId` | `{ conversationId }`. Creator owns the group. Duplicate IDs, the creator and unknown users are skipped. The caller must own the specified space. |
+| M `chat.createChannel` | `name` (1–100), optional `description` (up to 500), `isPublic` (default true), `spaceId` | `{ conversationId }`. Same space ownership check; creator is the channel owner. |
+| M `chat.createInvite` | `conversationId` | Moderator, not a DM. Returns `{ token }` and replaces the previous invite. Treat the link as private. |
+| M `chat.joinByInvite` | `token` | `{ conversationId }`. Activates the caller unless removed. New group participants are members, new channel participants are subscribers. |
+| M `chat.addMembers` | `conversationId, userIds` (1–100 IDs) | Moderator, not a DM. `{ added }` counts matching distinct other users, including existing members. Can reactivate previous participants. |
+| M `chat.removeMember` | `conversationId, userId` | `{ removed: true }`. Self-removal means leaving. Removing someone else requires admin and cannot target the owner. |
+| M `chat.setRole` | `conversationId, userId, role` | Owner only, another active participant. Returns `{ role }`: `admin`, `moderator`, `member` or `subscriber`. |
+| M `chat.leave` | `conversationId` | `{ left: true }`. When the owner leaves, the earliest joined active admin, then moderator, then remaining participant inherits ownership if available. |
+| M `chat.updateMySettings` | `conversationId` and optional fields below | Member or pending recipient. Returns the caller's updated settings. |
+| M `chat.updateConversation` | `conversationId` and optional fields below | Admin in groups/channels. In DMs either active participant can change **only** the timer. Returns `id` and shared settings. |
+
+**Summary:** `id, type, name, imageUrl, isPublic, spaceId, unreadCount,
+lastMessage, lastMessageAt, myRole, myStatus, pinned, archived, folder,
+muted, mutedUntil, wallpaper, color, participants`. DM display names use
+the other participant's nickname or name. `lastMessage` is a preview
+with `content, mediaType, senderId, createdAt`, not a message ID.
+Participants expose `id, name, username, image, nickname, role, status,
+joinedAt, lastReadAt`.
+
+**My settings:** optional booleans `archived, pinned` and nullable
+`nickname, folder` (50 characters each), `mutedUntil` (date),
+`wallpaper` (500), `color` (32). **Shared settings:** `name` (1–100),
+`isPublic`, nullable `description, announcement` (500 each),
+`imageUrl` (1,000), `disappearingSeconds` (integer 1–2,592,000 or
+`null` to clear). Omit unchanged settings.
+
+### Channel discovery and comments
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `chat.channelCatalog` | Optional `query` (up to 100) | `{ items }`, up to 100 public channels by latest activity. Case-insensitive name search. Includes `subscribers, subscribed, myRole`. |
+| M `chat.subscribe` | `conversationId` | `{ subscribed: true }`. Public channel only; removed participants cannot resubscribe. |
+| M `chat.unsubscribe` | `conversationId` | Active non-owner. Marks the caller as left; returns `{ subscribed: false }`. |
+| Q `chat.channelStats` | `conversationId` | Admin. `{ subscribers, messages, views }`, with active participant count and sum of message view counts. |
+| Q `etap1.channelComments` | `messageId` | Member or public channel reader. `{ items }`, first 200 in chronological order. |
+| M `etap1.addChannelComment` | `messageId, content` (1–2,000) | Active channel participant, including subscribers, on an undeleted post. Returns a comment. |
+| M `etap1.deleteChannelComment` | `commentId` | Author or moderator. `{ deleted: true }`. |
+
+A comment contains `id, messageId, author, content, deleted, mine,
+createdAt`. Deleted comments have null content. A channel post is a
+message, not a feed post; use its message ID for these procedures.
+
+## History, attachments and actions
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `chat.messages` | `conversationId`, optional `cursor` and `limit` (1–100, default 50) | Same read access as `chat.getConversation`. `{ items, nextCursor }`. First page contains the newest window, ordered oldest to newest for display. |
+| Q `chat.searchMessages` | `query` (1–200), optional `conversationId` | Active memberships only. `{ items }`, up to 50 case-insensitive content matches, newest first. |
+| Q `chat.gallery` | `conversationId, kind` | Member. `{ items }`, up to 100 non-deleted rows, newest first. `media` tests stored `mediaUrl`, `files` tests type `file`, `links` matches `http` in content. Private key-only uploads may not appear in `media`. |
+| Q `chat.listFavorites` | — | `{ items }` from the caller's latest 100 favorites, filtered for scheduling and expiry. |
+
+Pass `nextCursor` unchanged as `cursor` and **prepend** the returned older
+window. Stop at `null`. Ordering uses creation time with ID as the
+tiebreaker. History hides expired messages, shows future messages only
+to their author and keeps deleted messages as tombstones. Channel history
+reads can increment view counts, deduplicated per viewer, channel and
+page cursor for ten minutes in a bounded per-instance cache.
+
+### M `chat.sendMessage`
+
+Supply `conversationId` and at least one of `content`, `mediaKey`,
+`mediaUrl`, `sticker` or `poll`. Active group members can send unless
+they are subscribers. Channel posting and `@everyone` in a new message
+require a moderator role. DMs use the request rules above.
+
+| Optional fields | Validation and behavior |
+| --- | --- |
+| `content`, `replyToId` | Trimmed text up to 4,000 characters. Reply target must be in the same conversation. |
+| `clientMessageId` | Trimmed 1–100 character string per logical send. A matching stored key returns the original message, not an edit. |
+| `mediaKey`, `mediaUrl` | Safe upload key (up to 500) or legacy URL (up to 1,000). With a key, the server stores that key rather than a public URL. |
+| `mediaType`, `mediaName`, `sticker` | Type: `image`, `video`, `audio`, `file`, `gif` or `sticker`. Name up to 255, sticker string up to 500. |
+| `poll` | `{ question, options }`. Question 1–300 characters, 2–6 options of 1–100 characters each. |
+| `scheduledAt`, `disappearingSeconds` | Send an ISO date for scheduling. The worker announces future messages when due. Lifetime is 1–2,592,000 seconds from the later of now and the scheduled time. An omitted or null lifetime uses the conversation default. |
+
+**Returned message:** `id, conversationId, clientMessageId, sender,
+content, mediaUrl, mediaKey, mediaType, mediaName, sticker, replyTo,
+forwarded, reactions, poll, pollVotesCount, myVote, editedAt, deleted,
+pinnedAt, scheduledAt, expiresAt, viewCount, createdAt, mine`.
+`sender` contains `id, name, username, image`; a reply preview contains
+`id, content, senderId`. Reactions are `{ emoji, count, mine }` and
+polls add `counts, total, myVote` to the original question and options.
+Read viewer-specific fields from a query or the caller's mutation, not
+another user's event.
+
+### Upload a file
+
+1. Call M `upload.createPresignedUpload` with `{ contentType, size, purpose: "chat" }`
+   using the actual MIME type and byte count. Limit: 25 MiB. Allowed:
+   JPEG, PNG, WebP, GIF, AVIF, MP4/WebM video, WebM/MPEG/Ogg/MP4 audio,
+   PDF, plain text and ZIP.
+2. PUT the exact bytes to `uploadUrl` before `expiresIn` (300 seconds).
+   Set the same `Content-Type` and `Cache-Control: public, max-age=31536000, immutable`
+   as the app's `uploadChatFile` helper. Check the PUT succeeded.
+3. Pass the resulting `key` as `mediaKey`, with `mediaType` and
+   `mediaName`, to `chat.sendMessage`. Do not share `publicUrl` for chat.
+   Storage policy must prevent public reads of the private prefix.
+   History resolves private keys to signed GET URLs valid for one hour.
+   Refetch the message if a URL expires; never log a signed URL.
+
+### Change a message
+
+These mutations require membership in the source conversation. The
+target of a forward must also be writable.
+
+| Operation | Input | Result and extra checks |
+| --- | --- | --- |
+| M `chat.editMessage` | `messageId, content` (1–4,000) | Author, non-deleted message. Returns the edited message. |
+| M `chat.deleteMessage` | `messageId` | Author or moderator. `{ deleted: true }`. Clears content, URL and sticker. Attachment cleanup is queued and checks for remaining references. |
+| M `chat.pinMessage` | `messageId, pinned` | Either DM participant, otherwise moderator. Returns the updated message. |
+| M `chat.react` | `messageId, emoji` (1–16) | Toggles the caller's reaction. Returns `{ reactions }`. |
+| M `chat.forwardMessage` | `messageId, conversationId` | Copies an undeleted message's text, media and sticker into the destination and returns the new message. It does not duplicate the poll. |
+| M `chat.voteChatPoll` | `messageId, optionIndex` | Zero-based 0–5, within the actual options. Replaces the caller's vote and returns the message. |
+| M `chat.favoriteMessage` | `messageId` | Toggles the personal bookmark. Returns `{ favorite }`. |
+
+Do not blindly retry toggles: a second successful reaction or bookmark
+mutation undoes the first.
+
+### Stickers and GIFs
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `etap1.gifSearch` | `query` (1–100) | `{ configured, provider?, items, degraded? }`. Tenor or Giphy results have `id, title, url, previewUrl`. Missing configuration returns no items; provider errors return no items and `degraded: true`. |
+| Q `etap1.stickerPacks` | — | `{ items }` with owned and installed packs. |
+| M `etap1.createStickerPack` | `name` (1–60), optional `description` (300), `isPublic` (default false) | Returns the pack with its share token. |
+| M `etap1.updateStickerPack` | `packId` and any creation fields | Owner only. Returns the updated pack. |
+| M `etap1.deleteStickerPack` | `packId` | Owner only. Removes installs, queues eligible object cleanup, returns `{ deleted: true }`. |
+| M `etap1.addSticker` | `packId, imageUrl` (URL up to 1,000), optional `imageKey` (500), `emoji` (16) | Owner, up to 100 per pack. Returns `{ id, imageUrl, emoji }`. |
+| M `etap1.removeSticker` | `stickerId` | Owner only. `{ deleted: true }`. |
+| M `etap1.shareStickerPack` | `packId`, optional `rotate` (default false) | Owner only. Returns `{ token }`, replacing the existing token only on rotation. |
+| Q `etap1.sharedStickerPack` | `token` | Returns the matching pack. Only the owner sees `shareToken` in pack responses. |
+| M `etap1.installStickerPack` | `token` or `packId` | Token takes precedence. By ID, the pack must be public or owned by the caller. Returns `{ packId }`. |
+| M `etap1.uninstallStickerPack` | `packId` | Removes the caller's installation. `{ removed: true }`. |
+
+## Receipts and typing
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| M `etap1.markDelivered` | `conversationId` | Active or pending recipient. Records delivery through the current server time. Returns `{ deliveredAt }`. |
+| M `chat.markRead` | `conversationId` | Active or pending recipient. Updates the read watermark and attempts to advance both sync timestamps. Returns `{ readAt }`. |
+| Q `etap1.syncState` | `conversationId` | Active participant only. `{ items: [{ userId, lastDeliveredAt, lastReadAt }] }` for active participants. |
+| M `chat.typing` | `conversationId` | Active participant. Sends a transient event to the other active participants. Returns `{ ok: true }`. |
+
+These are per-user, per-conversation timestamps, not acknowledgments
+from each device. The client shows **read** if any other participant's
+read time reaches the send time, otherwise **delivered** if any delivery
+time does. Turning off read receipts suppresses outgoing read and
+delivery events. Do not rely on this setting to hide all activity from
+other participants. `chatShowActivity` is stored as a preference. There is no general online
+roster or presence event here. The web typing indicator expires after
+four seconds without another typing event.
+
+## WebRTC calls
+
+These procedures exchange signaling, not media. A call participant is
+the caller, the named callee or an active member of the linked conversation.
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `chat.iceServers` | — | `{ iceServers }` with public STUN plus optional legacy `WEBRTC_TURN_URL` and credentials. This is the endpoint the 1:1 web overlay uses. |
+| M `chat.startCall` | `conversationId, kind` (`audio` or `video`) | Active participant. Creates a `ringing` log and returns `{ callId }`. In DMs, checks blocks and the callee's call audience. `nobody` denies, `following` requires the callee to follow the caller. |
+| M `chat.signal` | `callId, type, payload?` | Call participant. Persists one signal, notifies peers, returns `{ signalId }`. |
+| Q `chat.pollSignals` | `callId`, optional `sinceId` | Call participant. `{ items }` with `id, callId, fromUserId, type, payload, createdAt`. Includes the caller's own signals. |
+| Q `chat.callHistory` | — | Last 100 calls naming the caller as initiator or callee, newest first. Includes `peer, kind, status, incoming, missed, startedAt, endedAt`. An incoming `ringing` log also counts as missed. |
+
+The server accepts six signal types. The web overlay sends `offer` and
+`answer` with `{ sdp }`, `ice` with a serialized ICE candidate, and
+`hangup` or `reject` with `{}`. `screen` is accepted by the router,
+but the overlay changes tracks rather than defining a separate screen
+payload. Answering a ringing call sets `active`. Hangup sets `ended`;
+rejection sets `rejected`. Both record `endedAt`.
+
+The overlay polls on acceptance and every 1.5 seconds while a call exists
+outside the incoming phase. Match SSE `payload.signalId` to the poll row's
+`id` and skip your own signals. The server takes the **first 500**
+signals chronologically before slicing after `sinceId`. A missing cursor
+returns that window from the start. This is not unbounded replay, and the
+poller cannot discover a new call without its ID.
+
+## Live rooms, broadcasts and group calls
+
+A `roomId` identifies a text room. A `sessionId` identifies a media
+session. Neither is the `callId` used in WebRTC signaling.
+
+### Text room
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `chat.listLiveRooms` | — | `{ items }`, up to 100 public, non-ended rooms with host, schedule, listener count and the caller's role. |
+| M `chat.createLiveRoom` | `title` (1–120), optional `isPublic` (true), `scheduledAt` | `{ roomId }`. Creator joins as host. Unscheduled rooms start immediately. |
+| M `chat.joinLiveRoom` | `roomId` | Room must exist and not have ended. `{ roomId, role }`. A new non-host joins as listener; a returning participant keeps their role. Host join starts an unstarted room. |
+| M `chat.leaveLiveRoom` | `roomId` | Marks the caller's row left, lowers the hand and returns `{ left: true }`. |
+| Q `chat.liveChat` | `roomId` | Public room or active room participant. Returns `{ room, participants, items }`, latest 100 messages in chronological order. |
+| M `chat.sendLiveChat` | `roomId, content` (1–500) | Active room participant. Returns `{ id, roomId, user, content, reaction, createdAt }`. |
+| M `chat.liveReact` | `roomId, emoji` (1–16) | Active room participant. Persists a reaction and returns `{ id }`. |
+| M `chat.setHand` | `roomId, raised` | Active room participant. Returns `{ handRaised }`. |
+| M `chat.setSpeaker` | `roomId, userId, role` (`speaker` or `listener`) | Host changes an active participant's role and lowers their hand. Returns `{ role }`. |
+| M `chat.endLiveRoom` | `roomId` | Host only. Records the end time and returns `{ ended: true }`. |
+
+### Media access
+
+Call Q `live.status` without input for `{ configured, url, turnConfigured }`.
+LiveKit uses `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
+Q `live.turnCredentials` takes no input and returns `{ configured,
+iceServers, expiresAt }`, where `configured` means **TURN**. It always
+includes STUN. TURN can use one-hour credentials with a shared server
+secret or a configured static account. Static or absent TURN yields a
+null expiry. Do not log ICE credentials or room tokens.
+
+Call M `live.createJoinToken` with one of these targets:
+
+| Target | Who can join and publish |
+| --- | --- |
+| `{ kind: "live", roomId }` | Non-ended room. Private rooms require the host or an existing active room participant. Host and granted speakers can publish; others join as listeners, subject to approval. |
+| `{ kind: "broadcast", sessionId }` | Non-ended broadcast. The broadcaster publishes. Viewers need approval when waiting is enabled. A private broadcast with no waiting room refuses unapproved viewers. |
+| `{ kind: "group_call", conversationId }` | Active member, no waiting queue. Owners/admins receive host grants, channel subscribers listen, other members get speaker grants. |
+
+The response contains `configured, status, role, kind, sessionId,
+roomName, identity, url, iceServers, turnConfigured, token, expiresAt`.
+Only connect with `status: "approved"`, a URL and a non-null token.
+A missing LiveKit configuration still permits bookkeeping but gives no
+token. The web client retries waiting joins every four seconds; stop on
+`rejected`. An approval event does not contain a token. Request another
+join after approval, a role change or token expiry. Default token lifetime
+is two hours. All roles may subscribe and send data. Only hosts get room
+administration grants. The session host, not the grant alone, controls
+the host-only tRPC mutations below.
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `live.listRooms` | — | `{ configured, items }`. Up to 50 active public or caller-hosted broadcasts, followed by up to 50 public non-ended live rooms. |
+| Q `live.listParticipants` | `sessionId` or `roomId` | `{ sessionId, kind, waitingRoom, isHost, participants }`. Group calls require membership. Only the host sees waiting/rejected participants. Before a media session exists, returns active text-room participants and null `sessionId`. |
+| M `live.setWaitingRoom` | `sessionId` or `roomId`, plus `enabled` | Host. Returns `{ sessionId, waitingRoom }`; may initialize a room's media session. |
+| M `live.decideWaiting` | `sessionId, userId, approve` and optional `role` | Host, existing participant. Returns `{ userId, role, status }`. Roles: `speaker`, `listener` or `viewer`. Default viewer for broadcasts, otherwise listener. |
+| M `live.setParticipantRole` | `sessionId, userId, role` | Host, approved participant only. Same three role values. Returns `{ userId, role }`. |
+| M `live.startBroadcast` | `title` (1–120), optional `isPublic` (true), `waitingRoom` (false) | Creates a broadcast and returns the broadcaster's join response plus `title`. |
+| M `live.stopBroadcast` | `sessionId` | Broadcaster only. Ends the session and marks waiting rows left. Returns `{ ended: true, sessionId }`. |
+| M `live.leaveSession` | `sessionId` | Marks caller left if present. Returns `{ left: true }`. Disconnect media and leave any text room separately. |
+| Q `live.getDevicePrefs` | — | Returns the caller's device IDs and audio-processing flags. |
+| M `live.saveDevicePrefs` | Optional `microphoneId, cameraId, speakerId` (up to 256 each), `noiseSuppression, echoCancellation, autoGainControl` | Returns saved preferences. **Replacement**, not a partial update: omitted IDs become null and omitted booleans become true. |
+
+## Notifications and Web Push
+
+The social notification badge, unread chat count and browser push
+subscriptions are separate. Marking one read does not clear the others.
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `notification.list` | Pass `{}` or supply `limit` (1–50, default 20), `cursor`, `type` | `{ items, nextCursor }` for the session recipient, newest first by creation time and ID. Pass the cursor unchanged for older records. |
+| Q `notification.unreadCount` | — | `{ count }` of the caller's rows with null `readAt`. |
+| M `notification.markRead` | `id` | Returns `{ id }`. Unknown and other recipients' rows both return `NOT_FOUND`. |
+| M `notification.markAllRead` | — | `{ updated }`, the number of unread rows changed for this recipient. |
+
+Filter by `LIKE`, `REPLY`, `FOLLOW`, `MENTION`, `QUOTE`, `REPOST`,
+`FOLLOW_REQUEST` or `FOLLOW_ACCEPTED`. Each row has `id, type, actor,
+post, readAt, createdAt, groupCount, groupActorNames`. The post preview
+can be null, including hidden, deleted or future posts. Like grouping is
+page-local and does not collapse the underlying rows.
+
+### Notification center
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `beta5.notifCenter` | Optional `localMinute` (0–1,439; default 720) | Latest 200 notifications for the caller. Returns `groups, snoozed, muted, history, mutedThreads, prefs, quietActive, digest, searchAlerts`. |
+| M `beta5.notifSavePrefs` | All fields below | Saves the caller's settings and returns `{ prefs }`. |
+| M `beta5.notifSnooze` | `id, hours` (1–168) | Recipient only. `{ id, snoozedUntil }`. |
+| M `beta5.notifUnsnooze` | `id` | Removes the caller's snooze and returns `{ id }`. |
+| M `beta5.notifMuteThread` | `threadKey, muted` | Uses the center's thread key (parent post ID or post ID). Returns `{ threadKey, muted }`. Not a chat mute. |
+| M `beta5.notifQuickReply` | `notificationId, text` (1–500) | Recipient only. Creates a **post reply**, not a DM, and attempts to mark the notification read. Returns `{ postId }`. Missing post reference: `BAD_REQUEST`. |
+| M `beta5.notifDigestRead` | `id` | Marks the caller's matching digest read. Returns `{ id }`. |
+
+The center separates active snoozes first, then muted threads. Visible
+items group by type and UTC day, newest group first. History contains up
+to 50 visible read items. The response includes the latest digest or
+`null` and up to 20 unread search alerts. Use the local minute for quiet
+hours; it does not change UTC grouping.
+
+Send both `quietStartMin` and `quietEndMin` (each null or 0–1,439),
+`weeklyDigest` and `groupByType` booleans, `digestDay` (0–6), and
+`quickReplies` (up to six strings, each 1–120). Snoozing or muting a
+thread changes center visibility, not `notification.unreadCount`.
+
+### Browser delivery
+
+1. Q `etap1.pushPublicKey` takes no input. If `{ configured: false,
+   publicKey: null }`, leave browser push disabled. The server needs
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`.
+2. After browser permission, subscribe using the service worker and the
+   public key. Send M `etap1.pushSubscribe` the browser's HTTPS `endpoint`
+   (up to 2,000 characters), `keys: { p256dh, auth }` (1–500 each) and
+   optional `userAgent` (500). It upserts by endpoint for the current
+   user and returns `{ subscribed: true }`. Keep subscription data private.
+3. M `etap1.pushTest` takes no input. `{ configured: true, queued: true }`
+   means queued for this account, not delivered. Without configuration both
+   flags are false. Verify the system notification on the subscribed device.
+4. To disable, call M `etap1.pushUnsubscribe` with `{ endpoint }` and
+   unsubscribe in the browser. The server deletes the matching subscription
+   for the caller and returns `{ unsubscribed: true }`.
+
+The worker sends `{ title, body, url?, tag? }`. Clicking focuses or opens
+the destination; the service worker defaults to `/messages`. Conversation
+mute and browser push settings are distinct. Verify notification delivery
+preferences on the subscribed device.
+Expired subscriptions (HTTP 404/410) are removed. Other failures are
+retried for failed subscriptions with backoff, up to five attempts.
+Queue retries can still duplicate notifications.
+
+## Event stream reference
+
+Use **GET `/api/events`** on the API origin. The server also registers
+GET `/events`; on the web origin that path is a calendar page. This is
+one-way Server-Sent Events (SSE), not a WebSocket or a tRPC subscription.
+The server selects recipients from the Better Auth session; no user or
+conversation ID is supplied to the stream. Without a session the handler
+returns HTTP 401 and `{ "error": "unauthorized" }`.
+
+The browser uses `EventSource` with `withCredentials: true`. A successful
+response is `text/event-stream`. Ignore `:ok` and the `:ping` comment
+every 25 seconds. Each named frame carries the same `type` in JSON:
+
+```text
+event: delivered
+data: {"type":"delivered","id":"evt-1","conversationId":"c1","userId":"u2","payload":{"deliveredAt":"2026-01-03T18:25:00.000Z"}}
+
+```
+
+The bus adds a string `id` to the JSON object. It is **not** an SSE
+`id:` field, a message ID or a resume cursor. Subscribe by event name;
+a generic `onmessage` alone misses named events. The web app already
+shares one hub, so use `useChatEvents` instead of opening a connection
+per component.
+
+### Server events
+
+Unless noted, conversation events include top-level `conversationId`
+and actor `userId`. Extra fields below are top-level unless shown inside
+`payload`. Most go to **other active participants**, not the actor.
+Use events to invalidate cached data and refetch as the current viewer.
+
+| Event | Fields and delivery |
+| --- | --- |
+| `conversation` | Creation, membership or shared settings changed. Payload absent or `{ requestPending }`, `{ requestAccepted }` or `{ role }`. Some changes go only to affected accounts, not the whole conversation. |
+| `message` | Top-level `message`. Immediate and scheduled sends also reach pending recipients. Forwards go to other active participants. A scheduled worker event has only `id, conversationId, sender, content, mediaUrl, mediaType, mediaName, sticker, scheduledAt, createdAt, mine` in `message`. |
+| `message-edited` | Top-level `message` after editing, pinning or voting. |
+| `message-deleted` | `payload: { messageId }`. Refetch the tombstone. |
+| `reaction` | Top-level `message` and `payload: { messageId, emoji }`. The event does not say whether the reaction was added or removed. |
+| `typing` | No payload. Resolve the name from participants. |
+| `read` | `payload: { readAt }`. |
+| `delivered` | `payload: { deliveredAt }`. |
+| `channel-comment` | `payload: { messageId, comment }` or `payload: { messageId, deletedCommentId }`. |
+| `incoming-call` | Top-level `callId` and `payload: { kind, callerId }`. |
+| `call-signal` | Top-level `callId` and `payload: { signalType, data, signalId }`. `conversationId` is omitted for calls without a linked conversation. Absent signal data arrives as null in SSE but as an empty object in polling. |
+| `live` | Top-level `userId`, optional `roomId` and one of the payloads below. No conversation ID required. |
+| `post-published` | Scheduled-post worker to the author and followers. `userId` is the author, `payload: { postId }`. |
+| `notifications-changed` | Only `type`. Optional Neon listener reports a change to the recipient's unread count, not the new count or a notification row. Refetch `notification.unreadCount`. |
+| `capsule-opened` | Worker to capsule audience: author `userId` and `payload: { capsuleId }`. Not registered in the current web hub. |
+| `story-countdown-ended` | Worker to the reminder recipient: optional author `userId` and `payload: { storyId, elementId, label }`. Not registered in the current web hub. |
+
+**`live` payloads:** text-room updates include `roomId` and go to the
+other present participants. The payload is `{ joined: true }`,
+`{ left: true }`, `{ handRaised, role }`, `{ speakerUserId, role }`,
+`{ reaction, messageId }`, `{ message }` or `{ ended: true }`.
+For media sessions, `{ waiting: true, sessionId }` goes to the host,
+`{ decision, sessionId }` or `{ role, sessionId }` goes to the affected
+user, and `{ ended: true, sessionId }` goes to other approved and waiting
+broadcast participants. A decision is `approved` or `rejected`.
+
+### Reconnect and polling
+
+The hub ignores malformed frames, stale connections and repeated string
+IDs in its latest 1,000-ID window. It registers listeners for 14 of the 16
+server event names above. After an error it closes the source
+and retries with a 1, 2, 4, 8, 16, then 30 second base delay, each with
+±20% jitter. Hidden tabs defer new connection attempts but keep existing
+streams. The last unsubscribe starts a five-second close grace period.
+
+After a backed-off reconnect, the hub emits a **client-only** `resync`.
+There is no replay guarantee. The thread invalidates queries and marks
+delivery again. A new component should also load an initial snapshot and
+refresh after gaps rather than waiting for its first event.
+
+| Web query while enabled | SSE open | SSE unavailable |
+| --- | --- | --- |
+| Conversation list, active conversation and history | 60 s | 5 s |
+| Message requests and text-room list | 30 s | 5 s |
+| Chat unread count and delivery sync state | 60 s | 15 s |
+| Joined room's text chat | 15 s | 5 s |
+| Social unread badge | 60 s | 60 s |
+
+The default bus is local to one process. `REDIS_URL` enables cross-instance
+pub/sub with deduplication, not durable playback. The optional unread
+listener requires `DATABASE_URL`, `NEON_REALTIME_SECRET` and
+`NEON_REALTIME_URL`; failure logs a warning rather than ending the chat
+stream. On a multi-instance deployment test a sender and receiver on
+different instances, then interrupt the receiver's connection and verify
+that history catches up without duplicating a message.
+
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| `UNAUTHORIZED` or HTTP 401 on SSE | Sign in again. Check API origin, cookie delivery and credentialed CORS. A bot token cannot replace the session. |
+| `FORBIDDEN` | Check account suspension, membership status, role, DM blocks, pending requests or room access. Do not retry until access changes. |
+| `NOT_FOUND` | Refresh the parent list. The resource may be gone, an invite may have rotated or the notification may not belong to this user. |
+| `BAD_REQUEST` or `PAYLOAD_TOO_LARGE` | Check required IDs, non-empty message content or attachment, poll option and upload MIME type/size. |
+| `TOO_MANY_REQUESTS` | Pause retries. Reopen an existing DM instead of creating another. Check the rolling new-DM and upload limits separately. |
+| `PRECONDITION_FAILED` | Check storage configuration for uploads or VAPID configuration for push subscription. A missing LiveKit configuration instead returns a null token. |
+| History updates but events do not | Check the SSE response for the initial comment and heartbeat, proxy buffering, worker availability for scheduled messages, and Redis across instances. |
+
+**Source map:** `packages/api/src/routers/{chat,etap1,live,notification,beta5}.ts`
+defines these operations. Check `packages/api/src/lib/{chat,livekit,realtime,worker}.ts`
+for policy and publication, `apps/server/src/realtime.ts` for stream
+framing, and `apps/web/src/lib/{realtime,chat-sync}.ts` plus
+`apps/web/src/components/chat` for the browser behavior.

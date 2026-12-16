@@ -1,45 +1,51 @@
-# fumadocs
+# incommon Docs
 
-This is a Next.js application generated with
-[Create Fumadocs](https://github.com/fuma-nama/fumadocs).
+The documentation site is a separate Next.js app. It needs no database,
+account, API server or application secrets.
 
-Run development server:
+From the **repository root** with Node 24 and the pinned pnpm version:
 
 ```bash
-npm run dev
-# or
-pnpm dev
-# or
-yarn dev
+pnpm --filter fumadocs install --frozen-lockfile --ignore-scripts
+pnpm --filter fumadocs dev
 ```
 
-Open http://localhost:3000 with your browser to see the result.
+Open [localhost:4000/docs](http://localhost:4000/docs). The root redirects
+to the docs index. A filtered install is for docs only; run a full
+`pnpm install --frozen-lockfile` before developing the rest of the monorepo.
 
-## Explore
+## Edit and verify
 
-In the project, you can see:
+- Add a page to [content/docs](content/docs) with a unique `title` and
+  `description` in the front matter. Include the slug in
+  [meta.json](content/docs/meta.json) (or the section’s own `meta.json`). Use relative `.mdx` links between
+  guides so GitHub and the site's link resolver both find the source.
+- [src/lib/source.ts](src/lib/source.ts) drives the sidebar, search and
+  Markdown exports. [src/lib/shared.ts](src/lib/shared.ts) sets branding
+  and the repository for the source link.
+- Run `pnpm --filter fumadocs types:check` and `pnpm --filter fumadocs build`.
+  To inspect the build, stop the dev server and run
+  `pnpm --filter fumadocs exec next start --port 4000`.
+- Run `node apps/fumadocs/scripts/check-docs.mjs` against the local server.
+  Follow the index links, search for “token”, open a result and check
+  `/docs/bot-api.md`, `/llms.txt` and `/llms-full.txt`. Verify the source
+  link resolves under `apps/fumadocs/content/docs` after merge.
+- After changing the app’s tRPC router registration, regenerate the
+  [procedure index](content/docs/api/procedures.mdx) from a full monorepo
+  install with `node apps/fumadocs/scripts/check-api-reference.mjs --write`.
+  Run the same command without `--write` to check for drift.
+- Keep examples safe to copy. Never paste live origins with credentials,
+  cookies, tokens, private messages or production logs into MDX. Every
+  page is publicly searchable and exported in plain text.
 
-- `lib/source.ts`: Code for content source adapter, [`loader()`](https://fumadocs.dev/docs/headless/source-api) provides the interface to access your content.
-- `lib/layout.shared.tsx`: Shared options for layouts, optional but preferred to keep.
+## Hosting
 
-| Route                     | Description                                            |
-| ------------------------- | ------------------------------------------------------ |
-| `app/(home)`              | The route group for your landing page and other pages. |
-| `app/docs`                | The documentation layout and pages.                    |
-| `app/api/search/route.ts` | The Route Handler for search.                          |
-
-### Fumadocs MDX
-
-Collections are defined with the [Macro API](https://fumadocs.dev/docs/mdx/macro) in `lib/source.ts`.
-
-Read the [Introduction](https://fumadocs.dev/docs/mdx) for further details.
-
-## Learn More
-
-To learn more about Next.js and Fumadocs, take a look at the following
-resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js
-  features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [Fumadocs](https://fumadocs.dev) - learn about Fumadocs
+Serve this app at the root of a **separate docs origin** with a Next.js
+runtime. Set `DOCS_ORIGIN` to the public docs origin (for example,
+`https://docs.example.com`) **before building** so social previews use
+the right host. The default is `http://localhost:4000`. It needs its own `/_next/*`, `/api/search`, `/og/docs/*` and
+Markdown routes in addition to `/docs/*`. The monorepo's
+[vercel.json](../../vercel.json) declares a service but its current
+rewrites send `/api/*` to Fastify and the fallback to the web SPA.
+Do not assume the main application origin serves these guides. The
+Compose stack does not start the docs service.

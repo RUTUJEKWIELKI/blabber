@@ -1,0 +1,597 @@
+---
+title: Social features and projects
+description: Follow a request from friendship or story creation through audience checks, collaboration, moderation and personal activity.
+---
+
+These are **internal, session-authenticated tRPC procedures** in the incommon
+beta. The web client calls them under `/trpc`. They are not REST endpoints
+or permissions you can assign to a [bot token](/docs/bot-api). A procedure
+being registered does not mean every host has enabled its UI.
+
+Choose the relationship before writing a permission check:
+
+| When the user wants to… | Read first | What matters |
+| --- | --- | --- |
+| Follow a private account | `user.profile` | A pending follow request is not a follow. |
+| Share with close friends | `social.friendsOverview` | The **author** chooses who is close. |
+| Send an Ask to “friends” | `unique.prefs` for the account's own settings | This feature uses **mutual follows**, not the friends list. |
+| Work on a project | `unique.projectDetail` | Membership and project role, not a site-wide badge. |
+| Open a group in a space | `extras.getSpace` | Listing a space does not grant conversation membership. |
+
+Examples use the existing `trpcClient` from `apps/web/src/utils/trpc.ts`.
+Queries read state; mutations can create records, send messages or notify
+other people. Use test accounts and synthetic content on a development
+instance. IDs below are opaque strings. Send timestamps as ISO 8601 UTC
+strings, for example `2030-06-01T10:00:00Z`.
+
+## Follows, requests and safety
+
+`user.toggleFollow({ userId })` returns `{ following, requested, followerCount }`.
+A new public follow takes effect immediately. With a private target, the
+first click requests access and the next cancels the request. An existing
+follow is removed on the next toggle. Do **not** retry a toggle blindly
+after a timeout. Re-read `user.profile` and inspect `isFollowing` and
+`followRequested` instead.
+
+The recipient reads `safety.state` and passes the **requester's** user ID
+to `safety.respondFollowRequest({ userId, accept })`. The result is
+`{ accepted }`. If another tab already decided the request, expect
+`NOT_FOUND` and refresh the list.
+
+`user.followers` and `user.following` accept `{ userId, limit?, offset?, previewAsOther? }`.
+Start at offset 0; the default page size is 20 and the maximum is 50. Use
+the returned `nextOffset` until it is `null`. A hidden list returns
+`{ items: [], nextOffset: null }`, not an error. Both the profile's
+`followers` field visibility and private-account rules apply. An owner
+can set `previewAsOther: true` to see the stranger view. Keep owner and
+preview cache entries separate.
+
+| Safety operation | Effect |
+| --- | --- |
+| `safety.state` | Reads muted and blocked people, muted words, `isPrivate`, incoming follow requests and followed hashtags. |
+| `safety.toggleMute({ userId })` | Returns `{ muted }` without removing the follow. |
+| `safety.toggleBlock({ userId })` | Returns `{ blocked }`. Blocking removes follows and pending follow requests in both directions. Unblocking does not recreate them. |
+| `safety.setMutedWords({ words })` | Replaces up to 100 terms of 1–50 characters each. Returns lowercased, deduplicated `mutedWords`. |
+| `safety.setPrivate({ isPrivate })` | Sets account privacy and returns the resulting flag. It does not choose an audience for a particular post. |
+
+See [account and profile settings](/docs/api/auth-account) and
+[posts and discovery](/docs/api/posts-discovery) for field rules, per-post
+audiences, hashtag subscriptions and saved content.
+
+## Friendships and lists
+
+On `/friends`, `social.friendsOverview` splits the 500 most recently
+updated relationships into `friends`, `incoming` and `outgoing`. It also
+returns the caller's `lists`, `birthdayReminders` and `upcomingBirthdays`.
+`closeFriend` means “I marked this person close”; `markedMeClose` means
+the reverse. Neither setting changes the other.
+
+1. Read `social.friendshipState({ userId })` for `{ state, closeFriend, since }`.
+   States are `self`, `none`, `incoming`, `outgoing` and `friends`.
+2. `social.requestFriend({ userId })` returns `{ state: "outgoing" }`
+   for a new or repeated outgoing request. Asking back accepts an incoming
+   request. Existing friends stay friends. A self-request is `BAD_REQUEST`;
+   a block in either direction is `FORBIDDEN`.
+3. The recipient can instead call `social.respondFriend({ userId, accept })`
+   for `friends` or `none`. Only a pending incoming request can be answered.
+   `social.removeFriend({ userId })` cancels a request or ends a friendship
+   and removes that person from the caller's lists.
+4. `social.setCloseFriend({ userId, close })` requires an accepted friendship.
+   For a custom audience use `social.createFriendList({ name })`, then
+   `social.setFriendListMembers({ listId, userIds })`. The latter **replaces**
+   the membership, removes duplicates and drops non-friends. Render the
+   returned `memberIds` rather than assuming every submitted ID was saved.
+
+Each owner can have 20 lists, names of 1–60 characters and up to 200 IDs
+per replacement. `social.renameFriendList({ listId, name })` returns
+`{ id, name }`; `social.deleteFriendList({ listId })` returns `{ deleted: true }`.
+An empty `userIds` array clears a list without deleting it.
+
+`social.setBirthdayReminders({ enabled })` controls the 30-day birthday
+window for friends who show their birthdays. `social.memories({ userId, limit? })`
+requires friendship and returns `{ items }`: visible top-level posts over
+seven days old with a photo or a mention of the other person. The default
+limit is 20, maximum 30.
+
+## Stories, highlights and replies
+
+The story bar uses `social.listStories2`. It returns
+`{ items: [{ user, stories }] }`, with your group first, then groups with
+unseen stories. Stories run oldest first inside each group. The main
+candidate set is unexpired stories from you, accounts you follow and
+friends. Accepted collaborations can add stories outside that set.
+An audience makes someone eligible to view a story; it does not guarantee
+placement in their bar.
+
+### Create and display a story
+
+`social.createStory2` needs at least one of `text` (1–280 characters),
+`mediaUrl` or a non-empty `elements` array. It returns `{ story }`, including
+`id`, `userId`, `mine`, `seen`, `createdAt`, `expiresAt`, `audience`,
+`customAudience`, `mediaType`, `elements` and co-author state. A story lasts
+24 hours in the bar. Set `mediaType` to `image` or `video` when supplying
+that media; the default is `text`.
+
+```ts
+import { trpcClient } from "@/utils/trpc";
+
+async function publishMeetupPoll(guestIds: string[]) {
+  const { story } = await trpcClient.social.createStory2.mutate({
+    text: "Which day works for our meetup?",
+    audience: "custom",
+    customAudienceIds: guestIds,
+    elements: [{
+      id: "day",
+      type: "poll",
+      question: "Choose a day",
+      options: ["Saturday", "Sunday"],
+      x: 50,
+      y: 65,
+    }],
+  });
+  return story.id;
+}
+```
+
+The author can change the audience with `social.setStoryAudience` using
+`{ storyId, audience, customAudienceIds? }`. `everyone` is the default;
+`closeFriends` uses the author's close-friend selection; `custom` accepts
+up to 200 user IDs. The author and accepted co-authors have access in the
+story bar. Neither a custom audience nor a private account encrypts content.
+
+The editor accepts up to 30 elements. Use stable IDs of at most 40
+characters. Coordinates are percentages from 0 to 100. Invalid elements
+can be dropped during normalization; render the returned array.
+
+| Element `type` | Data beyond `id` and position |
+| --- | --- |
+| `text` / `sticker` | `text` up to 200 or `emoji` up to 8, plus `size`. |
+| `drawing` | `color`, `width` and 2–600 `[x, y]` points instead of a single position. |
+| `poll` / `quiz` | `question` up to 140 and 2–4 options up to 60 each. Quizzes include zero-based `correctIndex`. |
+| `question` / `countdown` | `prompt` up to 140, or `label` up to 80 and `endsAt`. |
+
+### Record a response
+
+- `extras.viewStory({ storyId })` records a non-owner view once and returns
+  `{ seen: true }`. `social.storyViewers({ storyId })` is author-only and
+  returns up to 200 recent `{ user, viewedAt }` rows in `items`.
+- `social.interactStory({ storyId, elementId, kind, value })` writes one
+  response per viewer, element and kind. The poll above takes `kind: "poll"`
+  and `value: "0"` for Saturday. Invalid options or mismatched kinds are
+  `BAD_REQUEST`. The result is `{ value, correct, counts, total }`;
+  `correct` is nullable outside quizzes.
+- `social.storyInteractions({ storyId })` returns `{ isOwner, items, aggregates }`.
+  The owner gets individual responses with people. Other eligible viewers
+  get their own rows and poll/quiz aggregates keyed by `kind:elementId`.
+- `social.reactStory({ storyId, emoji })` records a reaction and sends a DM,
+  returning `{ reacted, conversationId }`. `social.replyStory({ storyId, text })`
+  sends 1–1,000 characters and returns `{ conversationId, messageId }`.
+  Neither accepts your own story. A new DM can land in message requests.
+  Repeating an action can send another message. DMs are not end-to-end encrypted.
+
+### Archive, highlight or delete
+
+`social.archiveStory({ storyId, archived })` removes an archived story from
+the bar without deleting it. Unarchiving does not extend its expiry.
+`social.myStoryArchive` filters the latest 100 of your stories to expired
+or archived entries.
+
+`social.createHighlight({ title, coverUrl? })` accepts a 1–40 character
+title. Use `social.addStoryToHighlight({ storyId, highlightId })` to attach
+your own story to one of your highlights, or pass `null` as `highlightId`
+to detach it. `social.listHighlights({ userId, previewAsOther? })` returns
+`items` with audience-filtered stories, including stories no longer in the
+bar. A highlight can be empty for the viewer. `social.deleteHighlight`
+takes `{ highlightId }` and detaches its stories; `extras.deleteStory`
+takes `{ storyId }` and deletes the author's story itself.
+
+`extras.createStory` and `extras.listStories` are the older text/photo
+interface. They do not have the same audience and editor contract as the
+story bar. Do not substitute them for the v2 flow.
+
+### Story and post invitations are separate
+
+| Resource | Invite and inspect | Respond |
+| --- | --- | --- |
+| Story | Pass up to five `coAuthorIds` to `social.createStory2`. `social.coAuthorInvites` returns available `{ story, author }` pairs in `items`. | `social.respondCoAuthor({ storyId, accept })` returns `{ status }`. |
+| Post | The author calls `extras.inviteCoAuthor({ postId, userId })`. `extras.listCoAuthors({ postId })` returns up to 50 `{ user, status }` pairs in `items`. | `extras.respondCoAuthor({ postId, accept })` returns `{ postId, status }`. |
+
+Invitation states are `invited`, `accepted` and `declined`. Acceptance is not
+a transfer of ownership. A missing invitation returns `NOT_FOUND`.
+
+## Profile, guestbook and domain
+
+`social.profileMeta({ userId, previewAsOther? })` supplies layout, interests,
+badges, guestbook and domain information separately from `user.profile`.
+The owner's normal response can include hidden entries and verification
+state. A stranger preview shows visible entries only and returns `null`
+for `pendingDomain` and `domainToken`.
+
+- `social.updateProfileMeta` patches layout (`classic`, `compact`, `gallery`),
+  `aboutMe`, `favoriteMusic`, up to six `featuredMedia` URLs, `colorTheme`,
+  `pronouns`, `interestsSection` and `guestbookEnabled`. It returns `{ saved: true }`.
+- `social.signGuestbook({ profileUserId, body })` takes 1–500 characters and
+  returns `{ id }`. The writer cannot be the owner. Blocks or a closed
+  guestbook prevent signing; three entries per writer per profile per hour
+  are allowed. The profile owner uses `social.moderateGuestbook({ entryId, action })`
+  with `hide`, `show` or `delete`.
+- `social.domainStart({ domain })` returns the normalized domain and proof
+  instructions. Publish the exact `txtValue` at `txtName` or place the
+  returned `metaTag` on your site. `social.domainVerify` returns
+  `{ verified, method, domain }`; check the boolean, not just request success.
+  The method is `dns`, `metatag` or `null`. `social.domainRemove` clears the
+  association in incommon; it does not edit your website or DNS.
+- `extras.setMusicStatus({ text })` sets a profile status up to 120 characters.
+  `extras.setNote({ text })` instead creates a 24-hour note. Empty text
+  clears either. `extras.listNotes` returns up to 200 active notes from
+  the caller and eligible followed accounts, with the caller first.
+
+## Boards, events and spaces
+
+### Personal boards and moments
+
+The `/boards` page treats a moment as a kind of board, not a story.
+All board reads and writes are scoped to the owner.
+
+1. `extras.createBoard({ name, description?, kind? })` returns a summary
+   with `id` and `itemCount: 0`. Names are 1–80 characters, descriptions
+   up to 300. The default kind is `board`; `moment` is also accepted.
+2. `extras.addBoardItem({ boardId, postId?, imageUrl?, note? })` requires
+   at least one of the three content fields. A note can be up to 500
+   characters. Keep the returned **item** ID for removal.
+3. `extras.listBoards({ kind? })` returns up to 100 summaries in `items`.
+   `extras.getBoard({ id })` returns `{ board, items }` with up to 200
+   newest entries. A referenced post can become unavailable; handle
+   `post: null` without discarding the entry's own image or note.
+4. `extras.removeBoardItem({ itemId })` removes one entry.
+   `extras.deleteBoard({ id })` removes the board. Neither is the operation
+   for deleting a post.
+
+### Events and attendance
+
+On `/events`, `extras.listEvents({ scope? })` returns up to 50 events in
+`items`. `upcoming` includes events still running, `mine` means organized
+by the viewer, and `all` starts 30 days ago, not at the start of the database.
+
+`extras.createEvent` requires `title` (1–120 characters) and `startsAt`.
+Optional fields are `description` (up to 1,000), `location` (up to 200),
+`imageUrl` and `endsAt`, which must be after the start. The result is the
+event with its organizer, counts and `myRsvp`. `extras.rsvp({ eventId, status })`
+replaces your previous choice with `going`, `interested` or `declined`.
+`rsvpCount` is the sum of `goingCount` and `interestedCount`. Only the
+organizer can call `extras.deleteEvent({ eventId })`.
+
+### Spaces and conversations
+
+`extras.listSpaces` returns up to 50 recent spaces. `extras.createSpace`
+takes `{ name, description? }` with the same length limits as boards.
+`extras.getSpace({ id })` returns `{ space, channels }`. Active members can
+see their groups and channels. Other viewers see only public channels.
+Use the detail response for the channel list: its visible count can differ
+from the directory total.
+
+The space owner calls `extras.addConversationToSpace({ spaceId, conversationId })`.
+They must also be an active participant in that conversation. A direct
+message is rejected with `BAD_REQUEST`. The mutation assigns a single
+space to the conversation and returns both IDs. It does not create a new
+group or subscribe the space's visitors.
+
+## Interests, matching and preferences
+
+`/common-ground` uses two complementary queries:
+
+- `extras.commonGround` provides people, groups, events and hashtag
+  discussions based on the original interest catalog. `extras.interestCatalog`
+  returns `{ items }`. `extras.myInterests` and `extras.setInterests({ slugs })`
+  use `{ slugs }` and support up to 12 base interests.
+- `unique.commonGround2` returns `{ people, needsInterests, hiddenFromMatches }`.
+  Each result includes `user`, `shared`, `sharedCustom`, `score` and
+  conversation `starters`. It excludes the viewer, applies viewer exclusions
+  and checks candidate matching preferences. It returns up to 20 results
+  in descending score order.
+
+Read `unique.interestCatalog2` for `{ base, extra, all, max }`, then
+`unique.myInterests2` for `{ slugs, custom }`. `unique.setMyInterests2({ slugs })`
+replaces the full catalog selection, up to 16. Unknown slugs are
+`BAD_REQUEST`. Custom labels are separate: `unique.addCustomInterest({ label })`
+takes 2–48 characters and returns `{ id, label, slug }`. Up to eight custom
+interests are allowed. Use that ID with `unique.removeCustomInterest({ id })`.
+
+The v2 score combines the fraction of your catalog interests covered
+(60 points), shared catalog interests divided by the combined distinct
+set (25 points), and five points per shared custom interest (up to 15).
+For example, sharing two of your four interests with someone who has three,
+plus one custom interest, scores `30 + 10 + 5 = 45`. This is a match score,
+not a probability or the [post ranking algorithm](/docs/ranking).
+
+`unique.prefs` reads the caller's preferences. `unique.setPrefs` accepts a
+partial update and returns the saved settings:
+
+| Purpose | Fields |
+| --- | --- |
+| Matching | `hideFromMatches`, `interestsVisibility` (`everyone`, `followers` or `nobody`). Hiding yourself from matches does not clear your own recommendations. |
+| Questions | `askWho`, `askAllowAnonymous`. See the Ask rules below. |
+| Quiet mode | `quietEnabled`, `quietHideStats`, `quietNoRecommendations`, `quietChronological` and `quietNoInfiniteScroll`. |
+| Schedule | `quietStartMin` and `quietEndMin` are minutes 0–1,439; `quietDailyLimitMin` is 5–1,440. Use `null` to clear a time or limit. |
+
+## Daily questions and proposals
+
+`unique.dailyToday` looks up the active question for the current UTC day.
+It returns `{ question, myAnswer, answers, answerCount }`. No scheduled
+question is a normal empty state with `question: null`. The answers are
+a viewer-filtered window of up to 300, not a system-wide total.
+
+`unique.dailyAnswer({ content })` creates or replaces your one answer
+for today (1–1,000 characters) and returns `{ id, content, updatedAt }`.
+It rejects days without a question. `unique.dailyDeleteAnswer` returns
+`{ deleted }`. `unique.dailySimilar` requires your answer to rank matches;
+otherwise it returns `{ needsAnswer: true, people: [] }`. Up to ten
+positive matches include `sharedTokens`. The score weighs token overlap
+against the union of both sets (60%) and the smaller set (40%).
+
+`unique.dailyArchive({ limit? })` returns `items` with counts and
+`iAnswered` (default 30, maximum 60). `unique.dailyArchiveQuestion({ questionId })`
+loads one active question and its visible answers. A future question
+returns `FORBIDDEN`.
+
+Submit ideas from `/daily` with `unique.proposeQuestion({ text })`
+(8–240 characters, up to three per 24 hours), then read `unique.myProposals`.
+Only staff can read `unique.moderateProposals` or call `unique.reviewProposal`
+with `{ proposalId, decision, note?, scheduledFor? }`. A decision is
+`approved` or `rejected` and must apply to a pending proposal. Approval
+uses a UTC day; a scheduling clash is `BAD_REQUEST`. Omitting the date
+selects a free day starting tomorrow. The result includes `id`, `status`
+and nullable `scheduledFor`.
+
+## Ask inbox and anonymity
+
+`unique.askUser({ recipientId, question, anonymous? })` submits a 3–500
+character question, named by default, and returns `{ id, status }`.
+A block in either direction, a self-question, a disabled anonymous option
+or a disallowed sender returns `FORBIDDEN`. The recipient's `askWho`
+has these meanings:
+
+| Setting | Who may ask |
+| --- | --- |
+| `everyone` | Other eligible signed-in accounts. |
+| `following` | The sender must follow the recipient. |
+| `friends` | The sender and recipient must follow each other. |
+| `nobody` | No incoming questions. |
+
+Limits are five per hour, 20 per 24 hours and three to the same person
+per 24 hours. On `TOO_MANY_REQUESTS`, keep the draft, not a retry loop.
+
+- **Recipient:** `unique.myAskInbox` returns up to 100 pending, answered or
+  hidden rows. `unique.answerAsk({ askId, answer })` publishes a 1–2,000
+  character answer. `unique.rejectAsk({ askId })` rejects a pending
+  question. Either transition fails if the question is no longer pending.
+  `unique.hideAsk({ askId, hidden })` switches between answered and hidden.
+- **Profile visitor:** `unique.profileAsks({ userId, limit? })` returns
+  answered questions, newest answers first (default 20, maximum 50).
+  Anonymous questions show `asker: null` here and in the recipient inbox.
+- **Sender:** `unique.mySentAsks` returns up to 50 sent items with recipient
+  and status. The answer is present only in the answered state.
+- **Staff:** `unique.askModeration` can identify the sender even for an
+  anonymous question. `unique.moderateAsk({ askId, action })` supports
+  `hide`, `restore` and `delete`. Anonymous means hidden from other users,
+  **not** from the service or its moderators.
+
+## Projects and team roles
+
+Use `unique.listProjects({ query?, skill?, lookingOnly?, mineOnly? })` on
+`/projects` for summaries. `lookingOnly` narrows results to recruiting
+projects in `open` or `active` state. Fetch `unique.projectDetail({ projectId })`
+before showing controls. Do not infer access from the search result.
+
+| Viewer | Detail response and controls |
+| --- | --- |
+| Non-member | A private project is `FORBIDDEN`. On a public project, members and public updates are visible, but `tasks` and `files` are empty and `conversationId` is null. Check `myApplication` for the caller's status. |
+| Member | Gets team updates, tasks, files and the project conversation ID when one exists. |
+| Project admin or owner | `canManage` is true. Can review the `applications` list, update the project and remove non-owners. |
+| Owner | Can change non-owner roles or delete the project. The owner cannot leave or be removed. |
+
+### Create, recruit and manage
+
+1. `unique.createProject` takes `title` (3–120 characters), optional
+   `description` (up to 2,000), `skills` (up to 12 tags of 40 characters),
+   `coverUrl`, `isPublic` and `lookingFor`. Both booleans **default to true**.
+   The creator becomes owner. The result is `{ id }`.
+2. A non-member applies to a public recruiting project with
+   `unique.applyToProject({ projectId, message, skills? })`. The message
+   is 3–1,000 characters. Reapplying updates the same application to pending.
+   An owner block, closed recruitment, `done` or `archived` prevents applying.
+3. A manager calls `unique.reviewApplication({ applicationId, decision })`
+   with `accepted` or `rejected`. Only pending applications qualify.
+   Acceptance creates membership. Both application mutations return `{ id, status }`.
+4. `unique.updateProject` accepts `projectId` plus changed project fields,
+   including `status` (`open`, `active`, `done`, `archived`). The owner uses
+   `unique.setMemberRole({ projectId, userId, role })` with `admin` or `member`.
+   `unique.removeMember` takes both IDs, `unique.leaveProject` takes
+   `projectId`, and `unique.deleteProject` is owner-only.
+
+### Tasks, files and chat
+
+- `unique.createTask({ projectId, title, column?, description?, assigneeId?, dueAt? })`
+  returns `{ id }`. Columns are `todo` (default), `doing` and `done`.
+  A non-null assignee must be a project member. Members can use
+  `unique.updateTask` with `taskId` and changed fields, returning `{ id, column }`.
+  Only the task creator or a manager can use `unique.deleteTask({ taskId })`.
+- `unique.postProjectUpdate` takes `projectId`, `body` (1–4,000 characters)
+  and optional `title`, `mediaUrl`, `linkUrl`, `isPublic`. Explicitly set
+  `isPublic: false` for a team-only update.
+- `unique.addProjectFile({ projectId, name, url, kind? })` attaches a URL,
+  not file bytes. `kind` is `link`, `image` or `file`. Only the contributor
+  or a manager can use `unique.removeProjectFile({ fileId })`.
+- `unique.ensureProjectChat({ projectId })` is a **mutation** for members.
+  It creates a group or syncs current members into the existing group,
+  returning `{ conversationId, created }`. Check chat membership separately
+  after team changes. A project admin is not automatically a chat admin.
+
+## Time capsules and notifications
+
+`unique.createCapsule` requires a title (1–120 characters), body (1–10,000),
+1–20 `recipientIds` and a future `opensAt` no more than 18,250 days away.
+You can include yourself, up to ten `mediaUrls` and one `audioUrl`.
+Unknown recipients are rejected; a blocked relationship is `FORBIDDEN`.
+The response is `{ id, opensAt }`.
+
+`unique.myCapsules` returns `{ sent, received }`. A self-addressed capsule
+appears in `sent`. `unique.capsuleDetail({ capsuleId })` is limited to the
+author and recipients. While `isOpen` is false, **even the author** gets
+`body: null`, `mediaUrls: []` and `audioUrl: null`. The title, date and
+recipient list are visible. This is a server-side release time, not
+encrypted storage or an access policy on external media URLs.
+
+The worker processes due capsules. Reading a due capsule can also trigger
+opening if the worker has not run. `unique.markCapsuleSeen({ capsuleId })`
+updates the recipient's seen state after opening; a sealed capsule is
+`BAD_REQUEST`. Only the author can call `unique.deleteCapsule({ capsuleId })`.
+
+`unique.notifications` returns `{ unreadCount, items }` with the newest
+50 records, including `kind`, `payload`, nullable `actor` and timestamps.
+`unique.markNotificationsRead` marks the caller's unread items in this
+stream and returns `{ marked }`. This is separate from the main notification
+inbox. Refresh the underlying resource to confirm its current state.
+
+## Common tools
+
+The web app selects these tools with `/common?tab=goals`, `polls`, `map`,
+`journal`, `challenges` or `rewind`. The procedures below all require a
+session, including queries labeled “public”.
+
+### Goals and progress
+
+Read `unique.listGoals({ interestSlug?, mineOnly? })` for up to 60
+summaries. `unique.createGoal` accepts `title` (3–120 characters),
+`description?`, a catalog `interestSlug?`, `targetDate?` and `isPublic?`
+(default true). The creator joins immediately. Use `unique.joinGoal` or
+`unique.leaveGoal` with `{ goalId }`. A non-creator cannot join a private
+goal. Only the creator can use `unique.deleteGoal({ goalId })`.
+
+`beta5.goalCheckinAdd({ goalId, progress, note? })` takes an **absolute**
+integer percentage from 0 to 100 and an optional note up to 280 characters.
+Only members or the creator can submit. `beta5.goalCheckins({ goalId })`
+returns up to 50 recent entries with author, progress and note. Public
+goal check-ins can be read by non-members.
+
+`beta5.goalsWithProgress` summarizes up to 50 public or self-created goals
+using the latest 1,000 check-ins across that selection. `progress` is the
+rounded average of each contributor's latest percentage, not the sum of
+all submissions. `myProgress` can be `null` before a first check-in.
+
+### Common polls
+
+`beta5.pollCreate` takes `question` (3–200 characters), 2–8
+case-insensitively distinct `options` of 1–80 characters, `mode`,
+optional `anonymous` and optional `closesAt`. Use the resulting `id` to
+find the poll in `beta5.pollsList`, which returns up to 30 polls. Submit
+**option IDs**, not labels or the zero-based indices used by story polls.
+
+```ts
+import { trpcClient } from "@/utils/trpc";
+
+async function rankTwo(pollId: string, first: string, second: string) {
+  return trpcClient.beta5.pollVote.mutate({
+    pollId,
+    ballot: [
+      { optionId: first, rank: 1 },
+      { optionId: second, rank: 2 },
+    ],
+  });
+}
+```
+
+`beta5.pollVote` replaces the caller's ballot and returns `{ pollId }`.
+Use one option for `single`, one or more distinct options for `multi`,
+and consecutive one-based ranks for `ranked`. A closed poll, duplicate
+or unknown option, or invalid rank sequence returns `BAD_REQUEST`.
+Each ranked choice scores the number of options minus its rank plus one.
+`percent` measures voters who included an option, so percentages can add
+up to more than 100. The list includes `myBallot` and `voterCount`; an
+anonymous poll still tracks the current voter's ballot. The author can
+call `beta5.pollDelete({ pollId })`.
+
+### Map and journal
+
+`beta5.mapMe` defaults to `{ region: null, visible: false }`.
+`beta5.mapSave({ region, visible })` stores a region label (2–80 characters),
+not coordinates. Set `visible: false` to hide the label or `region: null`
+to remove it. `beta5.mapRegions` counts visible entries by region;
+`beta5.mapPeople({ region })` returns up to 50 opted-in profiles matching
+that label. This setting is distinct from the local feed's region.
+
+`beta5.journalSave` creates an entry or updates one of your own by `id`.
+Send `title` (1–140), `body` (1–10,000), `entryDate`, `visibility`,
+optional `mood` and up to 20 `sharedWith` user IDs. This is a full save,
+not a patch. Omitting `sharedWith` clears it.
+
+**Explicit recipients can read an entry even when visibility is `private`.**
+For an owner-only entry, use `visibility: "private"` and `sharedWith: []`.
+The other visibility values are `followers` and `public`.
+
+`beta5.journalList` returns an array of up to 100 entries. Use `scope: "mine"`
+(default), `"shared"` for direct shares and follower entries from accounts
+you follow, or `"public"`. Supply `year` with optional `month` to filter.
+`beta5.journalDelete({ id })` is owner-scoped. `beta5.journalExport` returns
+`{ exportedAt, entries }` for up to 1,000 of your entries, oldest first;
+it is not a full account backup.
+
+### Challenges
+
+`beta5.challengeCreate` requires `title` (3–120), `goalCount` (1–10,000)
+and a future `endsAt`. Optional `description` and `unit` describe the
+activity. The creator joins automatically. `beta5.challengeJoin({ id, joined })`
+sets participation. Unlike a goal check-in, `beta5.challengeCheckin({ id, delta })`
+adds an integer from −100 to 100 to the participant's progress, with a
+floor of zero. It returns `{ id, progress }`. Do not retry an uncertain
+increment without reading `beta5.challengesList` first. A non-participant
+gets `FORBIDDEN`; an ended challenge gets `BAD_REQUEST`. The creator can
+use `beta5.challengeDelete({ id })`.
+
+## Media, reader and activity reports
+
+`beta5.mediaLibrary({ scope? })` returns up to 60 posts with images,
+including gallery URLs, author and alt text. The default scope is `all`;
+`mine` selects your posts. `beta5.mediaReorderGallery({ postId, urls })`
+is author-only. Send the exact existing 1–8 URLs in the new order.
+The first becomes the cover; adding or dropping a photo is `BAD_REQUEST`.
+
+`beta5.mediaPrefs` reads playback settings. `beta5.mediaSavePrefs` takes
+all four values: `autoplay` (`never`, `muted`, `always`), `dataSaver`,
+`videoSpeed` (0.5–2, rounded to quarter steps) and `captions`. Render the
+normalized result.
+
+`social.readPage({ url })` is a mutation used by the external-link reader.
+It accepts an HTTPS page URL up to 2,048 characters and returns `title`,
+`blocks` and an optional `image`. Text can succeed without a configured
+snapshot service. An unavailable page gives `BAD_REQUEST`; the reader's
+per-user limit is 20 requests per minute. Do not pass sign-in links or
+private URLs to a server-side reader.
+
+| Query | Use it for |
+| --- | --- |
+| `safety.authorStats` | A 14-day array of UTC buckets with `date`, `posts`, `likes` and `followers`. |
+| `extras.creatorStats` | Studio totals, five top posts and `last14Days`. The post total counts top-level posts. |
+| `extras.wrapped({ year? })` | Annual recap, including active days, top hashtags, most-liked post and follower totals. |
+| `beta5.rewind({ kind?, year?, month? })` | Month or year recap, including `postsByMonth`, `journalEntries` and `challengesJoined`. It defaults to the current UTC year. |
+
+Reports have different filters and bounded samples. Do not add them
+together or treat them as billing or audit records.
+
+## Verify a change
+
+1. Use two development accounts. Request a private follow and check that
+   `requested` is true but `following` is false until the other account
+   accepts. Then check that friendship is still a separate decision.
+2. Have the author choose a close friend and publish a test poll. Verify
+   the author's viewer list and the other account's own response and
+   aggregates. Check highlights again using the stranger preview.
+3. Compare a public project's detail before and after application approval.
+   Confirm that the applicant gains team data but not management controls.
+4. Save an owner-only journal entry, then share it with the second account.
+   Verify the shared view before and after explicitly clearing recipients.
+
+For the exact input schemas, follow `packages/api/src/routers/index.ts` to
+`user.ts`, `safety.ts`, `social.ts`, `extras.ts`, `unique.ts` and `beta5.ts`.
+The audience, scoring and state helpers live under `packages/api/src/lib`.
+The signed-in pages are under `apps/web/src/routes/_auth`.
