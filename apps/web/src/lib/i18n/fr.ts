@@ -412,6 +412,8 @@ export const fr: Record<MessageKey, string> = {
   "composer.altPlaceholder": "Décrivez l'image",
   "composer.draftRestored": "Brouillon restauré",
   "composer.singlePostOnly": "Les sondages et la programmation sont réservés aux publications simples. Ce contenu sera publié immédiatement, sans sondage.",
+  "composer.publicImagesOnly": "Seuls les comptes publics peuvent joindre des images à une publication publique. Désactivez Image pour publier sans elles. Les fichiers déjà envoyés peuvent rester accessibles par lien.",
+  "composer.publicUploadHint": "Toute personne disposant du lien peut voir une image dès son envoi, avant la publication et même si vous changez ensuite son audience.",
   "composer.imagesOff": "Les images sont désactivées et ne seront pas publiées. Réactivez l’option Image pour les inclure.",
   "composer.galleryPriority": "Le fil affiche la galerie au lieu de l’image séparée. Le texte alternatif décrit la première photo de la galerie.",
   "composer.threadGalleryOnly": "Les fils ne contiennent que les photos de la galerie. L’image séparée ne sera pas publiée.",

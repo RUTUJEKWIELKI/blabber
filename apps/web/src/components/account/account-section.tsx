@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { SettingsChoiceRow } from "@/components/settings-choice-row";
-import { authClient } from "@/lib/auth-client";
+import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
@@ -423,6 +423,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                             sessionToken: entry.session.token,
                           });
                           if (result?.error) throw new Error(result.error.message);
+                          leaveViewerSession();
                           window.location.assign("/home");
                         })
                       }
@@ -588,6 +589,7 @@ function DeactivateButton({ navigate }: { navigate: ReturnType<typeof useNavigat
   const deactivate = useMutation(
     trpc.account.deactivate.mutationOptions({
       onSuccess: async () => {
+        leaveViewerSession();
         await (authClient as any).signOut().catch(() => undefined);
         await navigate({ to: "/login", search: { returnTo: undefined } });
       },

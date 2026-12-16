@@ -1,30 +1,65 @@
 import { expect, test } from "@playwright/test";
-import { register, uniqueUser } from "./helpers";
+import { closeAccounts, gotoProfile, messageRow, newAccount, openDm, sendChat, uniqueText } from "./helpers";
 
-// Dwa konta, DM w obie strony (SSE/polling), reakcja, odczyt.
-test("chat między dwoma kontami", async ({ browser }) => {
-  const ctxA = await browser.newContext();
-  const ctxB = await browser.newContext();
-  const a = await ctxA.newPage();
-  const b = await ctxB.newPage();
-  const userA = await register(a, uniqueUser("alice"));
-  const userB = await register(b, uniqueUser("bob"));
+test("DM delivery, reconnect and block enforcement", {
+  tag: ["@p0-reconnect", "@p0-block"],
+}, async ({ browser }) => {
+  const alice = await newAccount(browser, "alice");
+  const bob = await newAccount(browser, "bob");
+  try {
+    await openDm(alice.page, bob.user.username);
+    const hello = uniqueText("Hello");
+    await sendChat(alice.page, hello, "enter");
 
-  await a.goto(`/users/by-username/${userB.username}`);
-  await a.getByRole("button", { name: /message|wiadomość/i }).click();
-  const hello = `Cześć ${Date.now()}`;
-  await a.getByPlaceholder(/message|wiadomość|napisz/i).last().fill(hello);
-  await a.keyboard.press("Enter");
+    await bob.page.goto("/messages");
+    const incoming = bob.page.getByRole("link").filter({ hasText: hello });
+    await expect(incoming).toBeVisible({ timeout: 20_000 });
+    await incoming.click();
+    await expect(bob.page).toHaveURL(/\/messages\//);
+    await expect(messageRow(bob.page, hello)).toBeVisible();
+    const thread = bob.page.url();
 
-  await b.goto("/messages");
-  await expect(b.getByText(hello)).toBeVisible({ timeout: 20_000 });
-  await b.getByText(hello).click();
-  const reply = `Odpowiedź ${Date.now()}`;
-  await b.getByPlaceholder(/message|wiadomość|napisz/i).last().fill(reply);
-  await b.keyboard.press("Enter");
+    const reply = uniqueText("Reply");
+    await sendChat(bob.page, reply, "enter");
+    await expect(messageRow(alice.page, reply)).toBeVisible({ timeout: 20_000 });
 
-  await expect(a.getByText(reply)).toBeVisible({ timeout: 20_000 });
-  await ctxA.close();
-  await ctxB.close();
-  void userA;
+    const catchUp = uniqueText("During disconnect");
+    await test.step("missed messages are reconciled exactly once without reloading", async () => {
+      await bob.context.setOffline(true);
+      try {
+        await expect.poll(() => bob.page.evaluate(() => navigator.onLine)).toBe(false);
+        await sendChat(alice.page, catchUp);
+      } finally {
+        await bob.context.setOffline(false);
+      }
+      await expect(messageRow(bob.page, catchUp)).toHaveCount(1, { timeout: 30_000 });
+    });
+
+    await test.step("block a sender who already has this conversation open", async () => {
+      await gotoProfile(bob.page, alice.user.username);
+      await bob.page.getByRole("button", { name: "Block", exact: true }).click();
+      await expect(bob.page.getByText(`Blocked ${alice.user.name}`)).toBeVisible();
+
+      // An empty inbox alone could be a stale client. Assert the server's
+      // answer for this exact mutation, even when typing shares the batch.
+      const blockedText = uniqueText("Blocked send");
+      const editor = alice.page.getByRole("textbox", { name: "Write a message…", exact: true });
+      await editor.fill(blockedText);
+      const send = alice.page.waitForResponse((response) =>
+        response.request().method() === "POST" && new URL(response.url()).pathname.includes("chat.sendMessage"),
+      );
+      await editor.press("Enter");
+      const response = await send;
+      const methods = new URL(response.url()).pathname.split("/").at(-1)!.split(",");
+      const result = await response.json();
+      const entry = Array.isArray(result) ? result[methods.indexOf("chat.sendMessage")] : result;
+      expect(entry?.error?.data?.code).toBe("FORBIDDEN");
+
+      await bob.page.goto(thread);
+      await expect(messageRow(bob.page, catchUp)).toHaveCount(1);
+      await expect(messageRow(bob.page, blockedText)).toHaveCount(0);
+    });
+  } finally {
+    await closeAccounts(alice, bob);
+  }
 });

@@ -66,7 +66,7 @@ test("invisiblePostIds unions hidden and deleted, dedupes input", async () => {
   assert.deepEqual([...(await invisiblePostIds(db, []))], []);
 });
 
-test("invisiblePostIds fails open pre-migration", async () => {
+test("invisiblePostIds fails closed when lifecycle reads fail", async () => {
   const db = {
     postModeration: {
       findMany: async () => {
@@ -75,7 +75,7 @@ test("invisiblePostIds fails open pre-migration", async () => {
     },
     post: { findMany: async () => [] },
   };
-  assert.deepEqual([...(await invisiblePostIds(db, ["x"]))], []);
+  assert.deepEqual([...(await invisiblePostIds(db, ["x"]))], ["x"]);
 });
 
 test("filterVisiblePosts drops hidden/deleted, keeps marker-carrying rows", async () => {

@@ -1,15 +1,17 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../index";
-import { notify } from "../lib/notifications";
-import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
+import { allowedNotifications, notify } from "../lib/notifications";
+import { VISIBLE_POST_WHERE } from "../lib/post-visibility";
+import { exportPostReferences } from "../lib/post-export";
+import { readablePostIds } from "../lib/social";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { normalizeHashtag } from "../lib/text";
+import { accountSelect, peopleAccess } from "../lib/people-privacy";
 
-const personSelect = { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, ...VISIBLE_POST_WHERE } } } } } as const;
-function person(user: any, viewerId: string, followingIds: ReadonlySet<string> = new Set()) {
-  return { id: user.id, name: user.name, username: user.username, image: user.image, bio: user.bio, followerCount: user._count.followers, postCount: user._count.posts, isSelf: user.id === viewerId, isFollowing: followingIds.has(user.id) };
-}
+// Unblock and unmute controls need identity, not bios or activity counts.
+const personSelect = { id: true, name: true, username: true, image: true } as const;
+
 async function requireTarget(ctx: any, userId: string) {
   if (userId === ctx.session.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot do that to yourself" });
   const target = await ctx.db.user.findUnique({ where: { id: userId }, select: { id: true, isPrivate: true } });
@@ -24,29 +26,20 @@ export const safetyRouter = router({
       ctx.db.mutedUser.findMany({ where: { muterId: me }, include: { muted: { select: personSelect } } }),
       ctx.db.blockedUser.findMany({ where: { blockerId: me }, include: { blocked: { select: personSelect } } }),
       ctx.db.user.findUnique({ where: { id: me }, select: { mutedWords: true, isPrivate: true } }),
-      ctx.db.followRequest.findMany({ where: { targetId: me }, include: { requester: { select: personSelect } }, orderBy: { createdAt: "desc" } }),
+      ctx.db.followRequest.findMany({ where: { targetId: me }, include: { requester: { select: { ...personSelect, ...accountSelect } } }, orderBy: { createdAt: "desc" } }),
       ctx.db.followedHashtag.findMany({ where: { userId: me }, orderBy: { createdAt: "desc" } }),
     ]);
-    // Real follow state for the person rows (muting someone you follow
-    // is allowed; isFollowing used to be hardcoded false).
-    const listedIds = [
-      ...muted.map((r: any) => r.muted.id),
-      ...blocked.map((r: any) => r.blocked.id),
-      ...requests.map((r: any) => r.requester.id),
-    ];
-    const mine = listedIds.length
-      ? await ctx.db.follow.findMany({
-          where: { followerId: me, followingId: { in: listedIds } },
-          select: { followingId: true },
-        })
-      : [];
-    const followingIds = new Set<string>(mine.map((f: any) => f.followingId));
+    const requesters = await peopleAccess(ctx.db, me, requests.map(row => row.requester));
     return {
-      muted: muted.map((r: any) => person(r.muted, me, followingIds)),
-      blocked: blocked.map((r: any) => person(r.blocked, me, followingIds)),
+      muted: muted.map(row => row.muted),
+      blocked: blocked.map(row => row.blocked),
       mutedWords: words?.mutedWords ?? [],
       isPrivate: words?.isPrivate ?? false,
-      followRequests: requests.map((r: any) => ({ ...person(r.requester, me, followingIds), requestedAt: r.createdAt.toISOString() })),
+      followRequests: requests.flatMap(({ requester, createdAt }) => {
+        if (!requesters.has(requester.id)) return [];
+        const { id, name, username, image } = requester;
+        return [{ id, name, username, image, requestedAt: createdAt.toISOString() }];
+      }),
       followedHashtags: followedTags.map((r: any) => r.tag),
     };
   }),
@@ -98,6 +91,12 @@ export const safetyRouter = router({
   }),
   respondFollowRequest: protectedProcedure.input(z.object({ userId: z.string().min(1), accept: z.boolean() })).mutation(async ({ ctx, input }) => {
     const me = ctx.session.user.id;
+    if (input.accept) {
+      const requester = await ctx.db.user.findUnique({ where: { id: input.userId }, select: accountSelect });
+      if (!requester || !(await peopleAccess(ctx.db, me, [requester])).has(input.userId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That follow request does not exist" });
+      }
+    }
     // Claim + follow creation in one transaction: the request row is
     // the claim, so a concurrent second response finds nothing (404,
     // not a P2025 500), and a crash cannot eat the request without
@@ -144,7 +143,11 @@ export const safetyRouter = router({
       ctx.db.notification.findMany({ where: { recipientId: me }, orderBy: { createdAt: "desc" }, take: 500, select: { id: true, type: true, actorId: true, postId: true, readAt: true, createdAt: true } }),
       ctx.db.like.findMany({ where: { userId: me }, select: { postId: true, createdAt: true } }),
     ]);
-    return { exportedAt: new Date().toISOString(), profile, posts, bookmarks, following, followers, notifications, likes };
+    return {
+      exportedAt: new Date().toISOString(), profile, following, followers,
+      ...await exportPostReferences(ctx.db, me, posts, bookmarks, likes),
+      notifications: await allowedNotifications(ctx.db, me, notifications),
+    };
   }),
   collections: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.bookmarkCollection.findMany({ where: { userId: ctx.session.user.id }, include: { _count: { select: { bookmarks: true } } }, orderBy: { createdAt: "asc" } });
@@ -171,8 +174,9 @@ export const safetyRouter = router({
       const collection = await ctx.db.bookmarkCollection.findFirst({ where: { id: input.collectionId, userId: me }, select: { id: true } });
       if (!collection) throw new TRPCError({ code: "NOT_FOUND", message: "That collection does not exist" });
     }
-    const targetPost = await (ctx.db as any).post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
-    if (!targetPost || !isPostVisible(targetPost)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    if (!(await readablePostIds(ctx.db, me, [input.postId])).has(input.postId)) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    }
     await ctx.db.bookmark.upsert({
       where: { userId_postId: { userId: me, postId: input.postId } },
       create: { userId: me, postId: input.postId, collectionId: input.collectionId ?? null, note: input.note ?? null },

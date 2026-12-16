@@ -530,7 +530,7 @@ export const PostCard = memo(function PostCard({
               <PollView post={post} />
             </>
           )}
-          {post.scheduledAt && new Date(post.scheduledAt) > new Date() && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => guardAction("publishNow", (done) => publishNowMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => guardAction("cancelScheduled", (done) => cancelScheduledMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.cancelScheduled")}</Button></>}</div>}
+          {post.scheduledAt && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => guardAction("publishNow", (done) => publishNowMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => guardAction("cancelScheduled", (done) => cancelScheduledMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.cancelScheduled")}</Button></>}</div>}
           {post.bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} <RichText content={post.bookmarkNote} mode="snippet" /></p>}
           </>
         )}
@@ -739,13 +739,13 @@ export const PostCard = memo(function PostCard({
                   <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   {t("post.whoLiked")}
                 </DropdownMenuItem>
-                {post.editedAt && (
+                {isOwnPost && !post.scheduledAt && post.editedAt && (
                   <DropdownMenuItem className={menuItemClass} onClick={() => setHistoryOpen(true)}>
                     <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                     {t("post.editHistory")}
                   </DropdownMenuItem>
                 )}
-                {post.editedAt && (
+                {isOwnPost && !post.scheduledAt && post.editedAt && (
                   <DropdownMenuItem className={menuItemClass} onClick={() => setDiffOpen(true)}>
                     <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                     {t("social.editDiff")}
@@ -870,8 +870,12 @@ export const PostCard = memo(function PostCard({
       </div>
       {quoting && <div className="mt-2 min-w-0 basis-full"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
-      <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
-      <EditDiffDialog postId={post.id} open={diffOpen} onClose={() => setDiffOpen(false)} />
+      {isOwnPost && !post.scheduledAt && (
+        <>
+          <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+          <EditDiffDialog postId={post.id} open={diffOpen} onClose={() => setDiffOpen(false)} />
+        </>
+      )}
       <ReportDialog post={post} open={reportOpen} onClose={() => setReportOpen(false)} />
       <CoAuthorsDialog postId={post.id} isOwnPost={isOwnPost} open={coAuthorsOpen} onClose={() => setCoAuthorsOpen(false)} />
       <ShareDialog

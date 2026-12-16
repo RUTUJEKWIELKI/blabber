@@ -12,7 +12,9 @@ import {
   smtpConfigured,
 } from "../lib/account";
 import { enqueueJob } from "../lib/jobs";
+import { allowedNotifications } from "../lib/notifications";
 import { isMissingTableError } from "../lib/social";
+import { exportPostReferences } from "../lib/post-export";
 
 /**
  * Account & security (Etap 5, docs/account.md). Auth mechanics (email
@@ -362,14 +364,12 @@ export const accountRouter = router({
       profile,
       fieldVisibility: normalizeFieldVisibility(state?.fieldVisibility),
       deactivatedAt: state?.deactivatedAt ?? null,
-      posts,
+      ...await exportPostReferences(db, me, posts, bookmarks, likes),
       messages,
       stories,
-      bookmarks,
       following,
       followers,
-      notifications,
-      likes,
+      notifications: await allowedNotifications(db, me, notifications),
       loginEvents,
       mediaManifest,
     };

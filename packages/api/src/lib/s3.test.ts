@@ -201,6 +201,18 @@ test("createImageUpload signs a PutObject with type, exact size and immutable ca
   });
 });
 
+test("presigned uploads expose the signing identifier but never the secret", async () => {
+  const result = await createImageUpload(
+    { userId: "u1", contentType: "image/png", size: 12, purpose: "chat" },
+    { config: configured, rateLimiter: createRateLimiter() },
+  );
+  const url = new URL(result.uploadUrl);
+  assert.equal(url.searchParams.get("X-Amz-Credential")?.split("/")[0], configured.accessKeyId);
+  assert.equal(url.searchParams.get("X-Amz-Expires"), String(result.expiresIn));
+  assert.ok(url.searchParams.get("X-Amz-Signature"));
+  assert.ok(!JSON.stringify(result).includes(configured.secretAccessKey!));
+});
+
 test("rate limiter: sliding window per user", () => {
   let now = 1_000_000;
   const limiter = createRateLimiter({ limit: 3, windowMs: 60_000, now: () => now });

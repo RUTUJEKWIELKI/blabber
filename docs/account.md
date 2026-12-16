@@ -84,10 +84,14 @@ subject to the existing `showBirthday` opt-in). Enforcement:
 `user.profile` (DTO), embeds/share (treated as a stranger — only
 `everyone`). A hidden follower count is `null`, never a fake 0.
 
-Limitations: a deactivated account's posts are still visible in feeds (the profile
-and public surfaces are hidden); people search does not filter
-deactivated accounts. That is the deliberate scope of this stage, not an oversight in the profile
-code.
+People discovery, direct profiles, and follow lists check both block directions,
+suspensions, deactivation, and pending deletion. The owner retains their private
+view; **View as someone else** uses stranger permissions. Private accounts can
+still receive requests by handle, but non-followers cannot search their bios or
+see their counts. Public post totals count only published top-level posts with
+matching, explicitly public audience metadata, excluding removed, moderated,
+and viewer-hidden posts. Muting suppresses discovery, not direct profile visits.
+The settings lists retain minimal identities so users can undo blocks and mutes.
 
 ## Closed post visibility gap
 

@@ -3,7 +3,7 @@
  *
  * These routes are intentionally unauthenticated so link crawlers
  * (Discord, Facebook, X, Telegram, ...) and third-party pages can render
- * previews. They expose ONLY data already visible to signed-in users:
+ * previews. They expose only explicitly public top-level posts and public profiles:
  * post content, author name/username/avatar, like/reply counts, and
  * profile bio/website/location/counts. Never email, date of birth,
  * gender or phone number. See docs/embeds.md.
@@ -54,20 +54,8 @@ export type PublicProfile = {
   followingCount: number;
 };
 
-type Db = {
-  post: { findUnique: (args: unknown) => Promise<unknown> };
-  // Beta 1: moderation-hidden posts must 404 on public surfaces too.
-  postModeration?: { findMany: (args: unknown) => Promise<unknown> };
-  user: { findFirst: (args: unknown) => Promise<unknown> };
-  // Optional side tables (Etap 3 visibility, Etap 5 account state). When
-  // the Prisma client predates them these are undefined and the checks
-  // below fail open exactly like the in-app feed does pre-migration.
-  postMetaSocial?: { findMany: (args: unknown) => Promise<unknown> };
-  accountState?: { findUnique: (args: unknown) => Promise<unknown> };
-};
-
 export type EmbedOptions = {
-  db: Db;
+  db: PublicReader;
   /** Public origin of the web app, e.g. https://incommon.example */
   webOrigin: string;
   /** Public origin of this server, e.g. https://api.incommon.example */
@@ -84,6 +72,15 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
+import {
+  publicAccounts,
+  publicPostCount,
+  publicPostIds,
+  publicationSelect,
+  readPublic,
+  type PublicReader,
+  type PublicSnapshot,
+} from "./public-access";
 
 const SITE_NAME = "incommon";
 
@@ -515,111 +512,34 @@ export function embedJsSource(language: SupportedLanguage = "en"): string {
 
 /* ---------- data access (public fields only) ---------- */
 
-function isFuture(value: unknown): boolean {
-  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
-  return !!date && !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
-}
-
 function toDateOrNull(value: unknown): Date | null {
   const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-type RawAuthor = PublicAuthor & { isPrivate?: boolean | null };
-
-/**
- * Public surfaces may only show posts whose Etap 3 visibility is public
- * (or unset). Friends/close-friends/list/only-me posts 404 here exactly
- * like private-account posts. Missing table/client = pre-migration,
- * every post is plain public (same rule as lib/social.ts).
- */
-async function nonPublicPostIds(db: Db, ids: string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const hidden = new Set<string>();
-  // Beta 1: admin-hidden posts are not public, quoted ones included.
-  if (db.postModeration) {
-    try {
-      const rows = (await db.postModeration.findMany({
-        where: { postId: { in: ids } },
-        select: { postId: true },
-      })) as Array<{ postId: string }>;
-      for (const row of rows) hidden.add(row.postId);
-    } catch {
-      /* pre-migration: nothing can be hidden yet */
-    }
-  }
-  if (!db.postMetaSocial) return hidden;
-  try {
-    const rows = (await db.postMetaSocial.findMany({
-      where: { postId: { in: ids } },
-      select: { postId: true, visibility: true },
-    })) as Array<{ postId: string; visibility: string | null }>;
-    for (const row of rows) {
-      if (row.visibility && row.visibility !== "public") hidden.add(row.postId);
-    }
-    return hidden;
-  } catch {
-    return hidden;
-  }
-}
-
-/** Deactivated accounts (Etap 5) are hidden from public surfaces. */
-async function accountStateOf(
-  db: Db,
-  userId: string,
-): Promise<{ deactivatedAt: unknown; fieldVisibility: unknown } | null> {
-  if (!db.accountState) return null;
-  try {
-    return (await db.accountState.findUnique({ where: { userId } })) as {
-      deactivatedAt: unknown;
-      fieldVisibility: unknown;
-    } | null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
-  const post = (await db.post.findUnique({
+async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | null> {
+  const post = await db.post.findUnique({
     where: { id },
     select: {
-      id: true, content: true, parentId: true, createdAt: true, editedAt: true, scheduledAt: true, deletedAt: true,
-      author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
-      quotedPost: {
-        select: {
-          id: true, content: true, scheduledAt: true, deletedAt: true,
-          author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
-        },
-      },
+      ...publicationSelect, createdAt: true, editedAt: true,
+      quotedPost: { select: publicationSelect },
       pollEndsAt: true,
       pollOptions: {
         orderBy: { position: "asc" },
         select: { id: true, label: true, position: true, _count: { select: { votes: true } } },
       },
-      _count: { select: { likes: true, replies: { where: { deletedAt: null, moderation: { is: null } } } } },
+      _count: { select: { likes: true } },
     },
-  })) as {
-    id: string; content: string; parentId: string | null; createdAt: Date; editedAt: Date | null;
-    scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor;
-    quotedPost?: { id: string; content: string; scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor } | null;
-    pollEndsAt?: unknown;
-    pollOptions?: { id: string; label: string; votes?: unknown; _count?: { votes?: number } }[] | null;
-    _count: { likes: number; replies: number };
-  } | null;
-  // Private accounts, future-scheduled and soft-deleted (trashed) posts
-  // are not public. Admin-hidden is checked via nonPublicPostIds below.
-  if (!post || post.author.isPrivate || isFuture(post.scheduledAt) || post.deletedAt) return null;
-  // Friends-only (etc.) posts and deactivated authors are not public.
-  const [hiddenIds, authorState] = await Promise.all([
-    nonPublicPostIds(db, [post.id, ...(post.quotedPost ? [post.quotedPost.id] : [])]),
-    accountStateOf(db, post.author.id),
-  ]);
-  if (hiddenIds.has(post.id) || authorState?.deactivatedAt) return null;
-
-  const { isPrivate: _authorPrivate, ...author } = post.author;
+  });
+  if (!post) return null;
   const quoted = post.quotedPost;
+  const allowed = await publicPostIds(db, quoted ? [post, quoted] : [post]);
+  if (!allowed.has(post.id)) return null;
+
+  const { id: authorId, name, username, image } = post.author;
+  const author = { id: authorId, name, username, image };
   const quotedPost: PublicQuotedPost | null =
-    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt) && !quoted.deletedAt && !hiddenIds.has(quoted.id)
+    quoted && allowed.has(quoted.id)
       ? {
           id: quoted.id,
           content: quoted.content,
@@ -630,17 +550,10 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
         }
       : null;
 
-  const options = (post.pollOptions ?? []).map((option) => ({
+  const options = post.pollOptions.map((option) => ({
     id: option.id,
     label: option.label,
-    votes:
-      typeof option._count?.votes === "number"
-        ? option._count.votes
-        : typeof option.votes === "number"
-          ? option.votes
-          : Array.isArray(option.votes)
-            ? option.votes.length
-            : 0,
+    votes: option._count.votes,
   }));
   const poll: PublicPoll | null =
     options.length > 0 ? { endsAt: toDateOrNull(post.pollEndsAt), options } : null;
@@ -653,53 +566,37 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
     editedAt: post.editedAt,
     author,
     likeCount: post._count.likes,
-    replyCount: post._count.replies,
+    replyCount: await publicPostCount(db, "replies", post.id),
     quotedPost,
     poll,
   };
 }
 
-async function fetchProfile(db: Db, username: string): Promise<PublicProfile | null> {
-  const user = (await db.user.findFirst({
+async function fetchProfile(db: PublicSnapshot, username: string): Promise<PublicProfile | null> {
+  const user = await db.user.findFirst({
     where: { username: username.replace(/^@/, "").toLowerCase() },
     select: {
       id: true, name: true, username: true, image: true, bio: true, website: true,
-      city: true, country: true, createdAt: true, isPrivate: true,
-      _count: {
-        select: {
-          posts: {
-            where: {
-              parentId: null,
-              deletedAt: null,
-              moderation: { is: null },
-              OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
-            },
-          },
-          followers: true, following: true,
-        },
-      },
+      city: true, country: true, createdAt: true, isPrivate: true, suspendedUntil: true,
+      _count: { select: { followers: true, following: true } },
     },
-  })) as (Omit<PublicProfile, "joinedAt" | "postCount" | "followerCount" | "followingCount"> & {
-    createdAt: Date; isPrivate?: boolean | null;
-    _count: { posts: number; followers: number; following: number };
-  }) | null;
-  if (!user || user.isPrivate) return null;
-  const state = await accountStateOf(db, user.id);
-  if (state?.deactivatedAt) return null;
-  const { isPrivate: _isPrivate, createdAt: _createdAt, _count: _counts, ...profile } = user;
-  // Per-field visibility (Etap 5): public surfaces count as strangers,
-  // so only "everyone" fields survive.
-  const visibility = (state?.fieldVisibility ?? {}) as Record<string, string>;
-  if (visibility.website && visibility.website !== "everyone") profile.website = null;
-  if (visibility.location && visibility.location !== "everyone") {
+  });
+  if (!user) return null;
+  const visibility = (await publicAccounts(db, [user], new Date(), true)).get(user.id);
+  if (!visibility) return null;
+  const { id, name, username: handle, image, bio, website, city, country } = user;
+  const profile = { id, name, username: handle, image, bio, website, city, country };
+  // Omitted keys default to everyone. Unknown or invalid values never do.
+  if (visibility.website !== undefined && visibility.website !== "everyone") profile.website = null;
+  if (visibility.location !== undefined && visibility.location !== "everyone") {
     profile.city = null;
     profile.country = null;
   }
-  const hideFollowers = Boolean(visibility.followers && visibility.followers !== "everyone");
+  const hideFollowers = visibility.followers !== undefined && visibility.followers !== "everyone";
   return {
     ...profile,
     joinedAt: user.createdAt,
-    postCount: user._count.posts,
+    postCount: await publicPostCount(db, "profile", user.id),
     followerCount: hideFollowers ? null : user._count.followers,
     followingCount: user._count.following,
   };
@@ -722,12 +619,12 @@ export type Request = {
 };
 export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
-function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
+function html(reply: Reply, body: string, status = 200) {
   if (replyAlreadySent(reply)) return reply;
   return reply
     .status(status)
     .header("content-type", "text/html; charset=utf-8")
-    .header("cache-control", cache)
+    .header("cache-control", "no-store")
     .send(body);
 }
 
@@ -742,6 +639,8 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   const web = trimOrigin(options.webOrigin);
   const server = trimOrigin(options.serverOrigin);
   const { db } = options;
+  const postById = (id: string) => readPublic(db, (tx) => fetchPost(tx, id));
+  const profileByName = (username: string) => readPublic(db, (tx) => fetchProfile(tx, username));
 
   const homeShare = async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
@@ -765,9 +664,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   fastify.get("/s/home", homeShare);
 
   fastify.get("/s/posts/:id", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const post = await fetchPost(db, req.params.id ?? "");
-    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404, "no-store");
+    const post = await postById(req.params.id ?? "");
+    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404);
     const shareUrl = `${server}/s/posts/${encodeURIComponent(post.id)}`;
     const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
     const title = post.author.username
@@ -792,9 +692,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/s/users/:username", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const profile = await fetchProfile(db, req.params.username ?? "");
-    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404, "no-store");
+    const profile = await profileByName(req.params.username ?? "");
+    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404);
     const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
     const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
     const description = profile.bio
@@ -822,20 +723,22 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/embed/posts/:id", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const post = await fetchPost(db, req.params.id ?? "");
+    const post = await postById(req.params.id ?? "");
     embedHeaders(reply);
-    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404, "no-store");
+    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404);
     return html(reply, renderPostEmbed(post, { webOrigin: web, theme, language }));
   });
 
   fastify.get("/embed/users/:username", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const profile = await fetchProfile(db, req.params.username ?? "");
+    const profile = await profileByName(req.params.username ?? "");
     embedHeaders(reply);
-    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404, "no-store");
+    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
     return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
   });
 
@@ -847,12 +750,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/og/posts/:file", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const id = (req.params.file ?? "").replace(/\.svg$/, "");
-    const post = await fetchPost(db, id);
+    const post = await postById(id);
     if (!post) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "public, max-age=300, s-maxage=3600")
       .send(renderOgSvg({
         heading: post.author.name,
         subheading: handle(post.author.username),
@@ -861,12 +764,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/og/users/:file", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.svg$/, "");
-    const profile = await fetchProfile(db, username);
+    const profile = await profileByName(username);
     if (!profile) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "public, max-age=300, s-maxage=3600")
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
@@ -875,6 +778,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/oembed", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     reply.header("access-control-allow-origin", "*");
     const format = req.query.format ?? "json";
@@ -891,11 +795,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const width = Number.isFinite(maxwidth) && maxwidth > 0 ? Math.min(560, Math.floor(maxwidth)) : 560;
 
     if (target.kind === "post") {
-      const post = await fetchPost(db, target.id);
+      const post = await postById(target.id);
       if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorPostNotFound") }));
       const title = translateServer(language, "onIncommon", { name: post.author.name });
       return reply.status(200).header("content-type", "application/json; charset=utf-8")
-        .header("cache-control", "public, max-age=300")
         .send(JSON.stringify({
           version: "1.0",
           type: "rich",
@@ -910,13 +813,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         }));
     }
 
-    const profile = await fetchProfile(db, target.username);
+    const profile = await profileByName(target.username);
     if (!profile || !profile.username) {
       return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorProfileNotFound") }));
     }
     const title = translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` });
     return reply.status(200).header("content-type", "application/json; charset=utf-8")
-      .header("cache-control", "public, max-age=300")
       .send(JSON.stringify({
         version: "1.0",
         type: "rich",

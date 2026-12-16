@@ -2,6 +2,8 @@ import { passkeyClient } from "@better-auth/passkey/client";
 import { inferAdditionalFields, multiSessionClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
+import { queryClient } from "../utils/trpc";
+import { setCachedViewer } from "./viewer-cache";
 import { getServerOrigin } from "./server-url";
 import { createSessionCache } from "./session-cache";
 
@@ -44,22 +46,48 @@ export const authClient = createAuthClient({
  * `force: true` is for explicit refreshes after a profile change.
  */
 const sessionCache = createSessionCache(() => authClient.getSession());
-export const getSessionCached = sessionCache.get;
-export const invalidateSessionCache = sessionCache.invalidate;
+let sessionRevision = 0;
+export function invalidateSessionCache() {
+  sessionRevision++;
+  sessionCache.invalidate();
+}
+
+// Sign-out, deactivation and explicit session switches must evict the
+// old account before routing, not after an asynchronous auth signal.
+export function leaveViewerSession() {
+  invalidateSessionCache();
+  setCachedViewer(queryClient, null);
+}
+
+export async function getSessionCached(options?: { force?: boolean }) {
+  // A slow response started before logout or an authoritative session
+  // broadcast may not rebind the route to the previous account.
+  for (;;) {
+    const revision = sessionRevision;
+    const session = await sessionCache.get(options);
+    if (revision !== sessionRevision) {
+      options = undefined;
+      continue;
+    }
+    if (!session.error) setCachedViewer(queryClient, session.data?.user.id ?? null);
+    return session;
+  }
+}
 
 try {
   // Sign-in/out, update-user, revoke, password/email change, … all
   // toggle $sessionSignal on success: drop the cached session so the
   // next read cannot serve the previous account/state.
-  authClient.$store.listen("$sessionSignal", () => sessionCache.invalidate());
+  authClient.$store.listen("$sessionSignal", invalidateSessionCache);
   // The useSession atom (mounted once via Beta7Chrome) already
   // fetches on first mount and on cross-tab session broadcasts;
   // mirror its result into the cache instead of fetching twice.
   authClient.$store.atoms.session?.subscribe(
-    (state: { data?: unknown; error?: unknown; isPending?: boolean } | undefined) => {
-      if (!state || state.isPending) return;
-      if (state.data) sessionCache.seed(state.data as never);
-      else if (!state.error) sessionCache.seed(null);
+    (state) => {
+      if (!state || state.isPending || state.isRefetching || state.error) return;
+      invalidateSessionCache();
+      sessionCache.seed(state.data);
+      setCachedViewer(queryClient, state.data?.user.id ?? null);
     },
   );
 } catch {

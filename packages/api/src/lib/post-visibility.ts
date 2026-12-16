@@ -1,5 +1,5 @@
 /**
- * Beta 1: one definition of "this post may be shown" for every surface.
+ * Lifecycle checks only. Use lib/social for viewer-specific authorization.
  *
  * A post is invisible when either:
  * - moderation hid it (`PostModeration` row exists), or
@@ -63,9 +63,8 @@ export function isPostVisible(post: VisibilityMarkers | null | undefined): boole
 /**
  * Ids from `ids` that moderation hid or the author soft-deleted.
  * Used where the main query cannot carry the where-fragment (rows fetched
- * through a join table, notification payloads, ...). Missing tables
- * (pre-migration client) fail open, matching the rest of the codebase:
- * before the Beta 1 migration nothing can be hidden/trashed yet.
+ * through a join table, notification payloads, ...). An unknown
+ * lifecycle state is not permission to display any candidate.
  */
 export async function invisiblePostIds(db: Db, ids: string[]): Promise<Set<string>> {
   const unique = [...new Set(ids.filter(Boolean))];
@@ -85,7 +84,7 @@ export async function invisiblePostIds(db: Db, ids: string[]): Promise<Set<strin
     for (const row of hidden) invisible.add(row.postId);
     for (const row of deleted) invisible.add(row.id);
   } catch {
-    return new Set();
+    return new Set(unique);
   }
   return invisible;
 }

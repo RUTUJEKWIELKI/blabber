@@ -2,6 +2,8 @@
  * Beta 5+6 pure helpers + job runners (docs/beta5-6.md).
  * No DB access in the pure part; runners take `db: any` like lib/worker.
  */
+import { allowedNotifications } from "./notifications";
+import { readablePostIds } from "./social";
 import { VISIBLE_POST_WHERE } from "./post-visibility";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -338,6 +340,16 @@ export function aggregateRewind(input: {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
+/** Recompute on delivery too: a stored digest may predate a block, audience change or deletion. */
+export async function visibleDigest(db: Db, userId: string, periodStart: Date, periodEnd: Date) {
+  const rows = await db.notification.findMany({
+    where: { recipientId: userId, createdAt: { gte: periodStart, lt: periodEnd } },
+    select: { actorId: true, type: true, postId: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2000,
+  });
+  return digestSummary(await allowedNotifications(db, userId, rows));
+}
+
 /**
  * Weekly digest job: for every user with weeklyDigest on whose digestDay
  * matches today's UTC day (or when forced), summarize the last 7 days of
@@ -357,20 +369,64 @@ export async function runWeeklyDigests(
   let created = 0;
   for (const pref of prefs) {
     if (pref.digestDay !== now.getUTCDay()) continue;
-    const rows = await db.notification.findMany({
-      where: { recipientId: pref.userId, createdAt: { gte: periodStart, lt: periodEnd } },
-      select: { type: true, postId: true },
-      take: 2000,
-    });
+    const summary = await visibleDigest(db, pref.userId, periodStart, periodEnd);
     try {
       await db.notificationDigest.create({
-        data: { userId: pref.userId, periodStart, periodEnd, summary: digestSummary(rows) },
+        data: { userId: pref.userId, periodStart, periodEnd, summary },
       });
       created += 1;
     } catch { /* already digested this period */ }
   }
   if (created) log("weekly-digest", { created });
   return { created };
+}
+
+type AlertSearch = { userId: string; query: string; filters: unknown; createdAt: Date };
+
+async function matchedPostIds(db: Db, search: AlertSearch, since: Date, until: Date): Promise<string[]> {
+  const term = search.query.replace(/^#/, "").trim();
+  if (!term) return [];
+  const filters = (search.filters ?? {}) as { mediaOnly?: boolean };
+  const rows = await db.post.findMany({
+    where: {
+      ...VISIBLE_POST_WHERE, createdAt: { gt: since, lte: until }, scheduledAt: null,
+      authorId: { not: search.userId }, content: { contains: term, mode: "insensitive" },
+      ...(filters.mediaOnly ? { imageUrl: { not: null } } : {}),
+    },
+    select: { id: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 500,
+  });
+  return rows.map((row: { id: string }) => row.id);
+}
+
+/**
+ * Old alerts only store a count, not the matching IDs. Rebuild each time
+ * window from the saved search and the preceding alert, then authorize the
+ * combined candidates in one batch. Never return the stored count verbatim.
+ */
+export async function visibleSearchAlerts(db: Db, userId: string) {
+  const alerts: { id: string; savedSearchId: string; createdAt: Date; query: string }[] =
+    await db.searchAlert.findMany({
+      where: { userId, readAt: null }, orderBy: { createdAt: "desc" }, take: 20,
+    }).catch(() => []);
+  if (!alerts.length) return [];
+  const searches: (AlertSearch & { id: string })[] = await db.savedSearch.findMany({
+    where: { id: { in: alerts.map(alert => alert.savedSearchId) }, userId, alertEnabled: true },
+  });
+  const byId = new Map(searches.map(search => [search.id, search]));
+  const windows = await Promise.all(alerts.map(async alert => {
+    const search = byId.get(alert.savedSearchId);
+    if (!search || search.query !== alert.query) return [];
+    const previous = await db.searchAlert.findFirst({
+      where: { userId, savedSearchId: search.id, createdAt: { lt: alert.createdAt } },
+      select: { createdAt: true }, orderBy: { createdAt: "desc" },
+    });
+    return matchedPostIds(db, search, previous?.createdAt ?? search.createdAt, alert.createdAt);
+  }));
+  const visible = await readablePostIds(db, userId, windows.flat(), { requirePreview: true });
+  return alerts.flatMap((alert, index) => {
+    const newCount = windows[index]!.filter(id => visible.has(id)).length;
+    return newCount ? [{ id: alert.id, query: alert.query, newCount, createdAt: alert.createdAt.toISOString() }] : [];
+  });
 }
 
 /**
@@ -391,23 +447,12 @@ export async function runSearchAlerts(
   let alerts = 0;
   for (const search of saved) {
     const since: Date = search.lastAlertAt ?? search.createdAt;
-    const term = String(search.query ?? "").replace(/^#/, "").trim();
-    if (!term) continue;
-    const filters = (search.filters ?? {}) as { mediaOnly?: boolean };
-    const newCount = await db.post.count({
-      where: {
-        ...VISIBLE_POST_WHERE,
-        createdAt: { gt: since, lte: now },
-        scheduledAt: null,
-        authorId: { not: search.userId },
-        content: { contains: term, mode: "insensitive" },
-        ...(filters.mediaOnly ? { imageUrl: { not: null } } : {}),
-      },
-    });
+    const ids = await matchedPostIds(db, search, since, now);
+    const newCount = (await readablePostIds(db, search.userId, ids, { requirePreview: true })).size;
     await db.savedSearch.update({ where: { id: search.id }, data: { lastAlertAt: now } });
     if (newCount > 0) {
       await db.searchAlert.create({
-        data: { userId: search.userId, savedSearchId: search.id, query: search.query, newCount },
+        data: { userId: search.userId, savedSearchId: search.id, query: search.query, newCount, createdAt: now },
       });
       alerts += 1;
     }

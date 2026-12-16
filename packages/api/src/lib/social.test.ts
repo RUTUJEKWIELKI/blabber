@@ -31,7 +31,7 @@ const sets = {
 
 test("post visibility: public, friends, close friends, list, only me", () => {
   const base = { viewerId: "me", ...sets };
-  assert.equal(canViewPost({ ...base, authorId: "anyone", visibility: null }), true);
+  assert.equal(canViewPost({ ...base, authorId: "anyone", visibility: null }), false);
   assert.equal(canViewPost({ ...base, authorId: "anyone", visibility: "public" }), true);
   assert.equal(canViewPost({ ...base, authorId: "friend", visibility: "friends" }), true);
   assert.equal(canViewPost({ ...base, authorId: "stranger", visibility: "friends" }), false);
@@ -245,6 +245,19 @@ test("missing-table detection for the pre-migration fallback", () => {
   assert.equal(isMissingTableError(null), false);
 });
 
+function policyDb(posts: { id: string; authorId: string }[]) {
+  const empty = { findMany: async () => [] };
+  return {
+    mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
+    accountState: empty, accountDeletion: empty,
+    user: { findUnique: async () => ({ mutedWords: [] }) },
+    post: { findMany: async () => posts.map((post) => ({
+      ...post, author: { isPrivate: false }, content: "Published",
+      deletedAt: null, scheduledAt: null, parentId: null, moderation: null,
+    })) },
+  };
+}
+
 test("filterPostsByVisibility drops friends-only posts for strangers", async () => {
   const db = {
     postMetaSocial: {
@@ -265,19 +278,20 @@ test("filterPostsByVisibility drops friends-only posts for strangers", async () 
     { id: "p3", authorId: "stranger" },
     { id: "p4", authorId: "stranger" },
   ];
-  const visible = await filterPostsByVisibility(db, posts, "me");
-  assert.deepEqual(visible.map((p) => p.id), ["p1", "p2"]);
-  assert.equal(visible[0]?._social, null);
-  assert.equal(visible[1]?._social?.visibility, "friends");
+  const visible = await filterPostsByVisibility({ ...policyDb(posts), ...db }, posts, "me");
+  assert.deepEqual(visible.map((p) => p.id), ["p2"]);
+  assert.equal(visible[0]?._social?.visibility, "friends");
 });
 
-test("filterPostsByVisibility fails open to public before the migration", async () => {
+test("filterPostsByVisibility grants only the owner access before the migration", async () => {
   const missing = Object.assign(new Error('relation "post_meta_social" does not exist'), { code: "P2021" });
   const db = {
     postMetaSocial: { findMany: async () => { throw missing; } },
     friendship: { findMany: async () => { throw missing; } },
     friendListMember: { findMany: async () => { throw missing; } },
   };
-  const visible = await filterPostsByVisibility(db, [{ id: "p1", authorId: "x" }], "me");
-  assert.deepEqual(visible.map((p) => p.id), ["p1"]);
+  const posts = [{ id: "p1", authorId: "x" }];
+  const context = { ...policyDb(posts), ...db };
+  assert.deepEqual(await filterPostsByVisibility(context, posts, "me"), []);
+  assert.deepEqual((await filterPostsByVisibility(context, posts, "x")).map((p) => p.id), ["p1"]);
 });

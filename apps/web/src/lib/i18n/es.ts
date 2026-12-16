@@ -412,6 +412,8 @@ export const es: Record<MessageKey, string> = {
   "composer.altPlaceholder": "Describe la imagen",
   "composer.draftRestored": "Borrador restaurado",
   "composer.singlePostOnly": "Solo las publicaciones individuales admiten encuestas y programación. Este contenido se publicará de inmediato y sin encuesta.",
+  "composer.publicImagesOnly": "Solo las cuentas públicas pueden adjuntar imágenes a publicaciones públicas. Desactiva Imagen para publicar sin ellas. Los archivos ya subidos podrían seguir disponibles mediante su enlace.",
+  "composer.publicUploadHint": "Quien tenga el enlace podrá ver la imagen desde que la subas, incluso antes de publicar o si luego cambias la audiencia.",
   "composer.imagesOff": "Las imágenes están desactivadas y no se publicarán. Vuelve a activar Imagen para incluirlas.",
   "composer.galleryPriority": "El feed muestra la galería en lugar de la imagen individual. El texto alternativo describe la primera foto de la galería.",
   "composer.threadGalleryOnly": "Los hilos solo incluyen fotos de la galería. La imagen individual no se publicará.",

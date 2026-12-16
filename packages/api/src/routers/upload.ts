@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
+import { assertPublicMediaOwner } from "../lib/publish-post-meta";
 import { createImageUpload, UploadError } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
@@ -25,12 +26,18 @@ export const uploadRouter = router({
       z.object({
         contentType: z.string().min(1).max(100),
         size: z.number().int().positive(),
-        purpose: z.enum(["post", "avatar", "banner", "chat", "story", "sticker"]),
+        purpose: z.enum(["post", "publicPost", "avatar", "banner", "chat", "story", "sticker"]),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Projects and time capsules also use the historical "post" preset.
+      // Keep that API intact; composer uploads now declare their purpose.
+      const userId = ctx.session.user.id;
+      if (input.purpose === "publicPost") await assertPublicMediaOwner(ctx.db, userId);
       try {
-        return await createImageUpload({ userId: ctx.session.user.id, ...input });
+        return await createImageUpload({
+          userId, ...input, purpose: input.purpose === "publicPost" ? "post" : input.purpose,
+        });
       } catch (error) {
         if (error instanceof UploadError) {
           throw new TRPCError(UPLOAD_ERRORS[error.code]);

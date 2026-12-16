@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { notificationFixture } from "../../test/notification-fixture";
 import {
   aggregateRegions, aggregateRewind, autoThemeAt, canReadJournal, challengeState,
   didYouMean, digestPeriod, digestSummary, goalProgress, groupNotifications,
@@ -136,8 +137,9 @@ test("aggregateRewind + isPermutation", () => {
 test("runWeeklyDigests creates digest only on digest day, idempotent", async () => {
   const created: unknown[] = [];
   const db = {
+    ...notificationFixture().db,
     notificationPref: { findMany: async () => [{ userId: "u1", digestDay: 1 }, { userId: "u2", digestDay: 3 }] },
-    notification: { findMany: async () => [{ type: "LIKE", postId: "p1" }] },
+    notification: { findMany: async () => [{ actorId: "reader", type: "LIKE", postId: "p1" }] },
     notificationDigest: { create: async ({ data }: never) => { created.push(data); } },
   };
   // 2026-12-14 is a Monday (UTC day 1).
@@ -148,12 +150,14 @@ test("runWeeklyDigests creates digest only on digest day, idempotent", async () 
 
 test("runSearchAlerts counts new matches and advances watermark", async () => {
   const alerts: unknown[] = []; const updates: unknown[] = [];
+  const { db: policy, metadata } = notificationFixture(["one", "two", "three", "four", "five"]);
+  metadata[4]!.visibility = "onlyMe";
   const db = {
+    ...policy,
     savedSearch: {
       findMany: async () => [{ id: "s1", userId: "u1", query: "#reading", filters: {}, lastAlertAt: null, createdAt: new Date("2026-12-01T00:00:00Z") }],
       update: async (arg: never) => { updates.push(arg); },
     },
-    post: { count: async () => 4 },
     searchAlert: { create: async ({ data }: never) => { alerts.push(data); } },
   };
   const out = await runSearchAlerts(db, new Date("2026-12-14T10:00:00Z"));

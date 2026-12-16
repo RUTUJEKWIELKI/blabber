@@ -71,7 +71,7 @@ All fields in the input object are optional. Boolean flags default to
 | `likedById`, `repostedById` | Posts liked or reposted by the specified account. The order is based on posts, not interaction time. |
 | `bookmarkedOnly`, `collectionId` | The viewer's bookmarks, optionally in one collection. A collection ID alone does not filter anything. |
 | `mediaFilter` | `all` (default), `image` (image URL), `poll` (has options) or `hashtag` (has a parsed tag). |
-| `scheduledOnly` | Only the viewer's future posts. Otherwise, future posts are excluded. |
+| `scheduledOnly` | Only the viewer's pending posts and replies, including overdue ones. Other feeds exclude pending items. |
 | `query`, `hashtag` | Trimmed text up to 100 and 60 characters respectively. A nonempty tag overrides an in-query tag. See [search syntax](#search-syntax). |
 | `sinceId` | Accepted by the schema but unused. Use `post.newSince` for a badge, not this field. |
 
@@ -138,6 +138,7 @@ import { trpcClient } from "@/utils/trpc";
 const poll = await trpcClient.post.create.mutate({
   content: "When should we meet for the #bookclub?",
   pollOptions: ["Friday", "Saturday"],
+  meta: { visibility: "friends" },
 });
 
 const detail = await trpcClient.post.byId.query({ id: poll.id });
@@ -147,16 +148,30 @@ const options = detail.post.poll?.options ?? [];
 | Input | Validation and behavior |
 | --- | --- |
 | `content` | Required even with media. Trimmed length 1–280. |
-| `parentId` | Reply to a top-level post. Replying to a reply returns `BAD_REQUEST`. |
+| `meta` | Required on top-level posts, quotes, polls and scheduled posts. Set `visibility` explicitly. See [audience fields](#audience-threads-and-articles). |
+| `parentId` | Reply to a top-level post. Use `meta: { visibility: "inherit" }`; the reply cannot have a wider audience than its parent. Legacy replies may omit `meta`. Replying to a reply returns `BAD_REQUEST`. |
 | `quotedPostId` | Embed a quote instead of simply reposting. A missing, trashed or moderation-hidden reply/quote target returns `NOT_FOUND`. A denied policy returns `FORBIDDEN`. |
 | `imageUrl`, `linkUrl`, `linkImage` | HTTP or HTTPS URL with no whitespace, up to 500 characters each. |
 | `imageAlt`, `linkTitle`, `linkDescription` | Trimmed strings, up to 300, 200 and 500 characters respectively. |
-| `scheduledAt` | UTC ISO datetime. Send a future time. A timestamp more than 60 seconds in the past fails validation. |
+| `scheduledAt` | UTC ISO datetime. Must be strictly in the future at request time. |
 | `pollOptions` | Array of 2–4 trimmed labels, 1–80 characters each. Voting ends 24 hours after **creation**, not scheduled publication. |
 
-Except for `content`, these inputs may be omitted. Optional inputs other
-than `pollOptions` also accept `null`. `post.create` does not accept
-audience settings. Do not use it for content that must stay private.
+Send the intended audience in the same mutation as the content. Missing
+audiences on top-level posts return `BAD_REQUEST` before anything is written.
+The server checks ownership for list audiences. A failure to persist the
+audience rolls back the post, including poll options. The mutation does not
+include a quote preview; use an authorized read to display one.
+
+The post audience controls delivery of the post, **not** access to public
+media URLs. Use the `publicPost` upload purpose for composer images. Files
+are readable by link immediately, even for scheduled or unpublished posts.
+Changing the audience cannot recall a previously shared file.
+
+New covers, `imageUrl`, `linkImage` and nonempty galleries require a public
+account and an explicit `visibility: "public"` on a top-level post, thread
+or article. Do not attach images to replies. When narrowing an existing
+post, omit the gallery field or pass `[]` to clear it. Ordinary links in
+text and `linkUrl` are unaffected. Do not upload sensitive files.
 
 ### Mentions and notifications
 
@@ -166,7 +181,9 @@ skips email-like matches. A hashtag uses up to 50 Unicode letters, digits
 or underscores after `#`; digits alone do not form a tag.
 
 Immediate publication processes reply, quote and mention notifications.
-Future publication defers them to the worker or `post.publishNow`.
+Scheduled publication defers them to the worker or `post.publishNow`.
+A due time is not a publication event. The post remains pending until
+one of those operations commits a null `scheduledAt`.
 The actor does not receive a self-notification, and the reply recipient
 does not receive an extra mention for the same post. Blocks and mutes
 can suppress delivery. Editing the text does not run the publish hook again.
@@ -183,7 +200,7 @@ moderation.
 | `post.update({ id, content })` | Returns the updated card. Same 1–280 limit. Changes text only; saves the previous text when it differs. |
 | `post.togglePin({ id })` | `{ pinned }`. Pinning a top-level post replaces the previous profile pin. Replies return `BAD_REQUEST`. |
 | `post.publishNow({ id })` | `{ published: true }`. Clears a pending schedule and resets creation time; a repeat after publication is a no-op success. |
-| `post.cancelScheduled({ id })` | `{ cancelled: true }`. **Deletes directly**, without trash. Confirm the selected item is scheduled before calling. |
+| `post.cancelScheduled({ id })` | `{ cancelled: true }`. **Deletes directly**, without trash, only while still pending. A stale cancellation after publication returns `NOT_FOUND`. |
 | `post.delete({ id })` | Unpins, moves to trash and returns `{ id, deletedAt, purgeAt }`. The worker can purge after 30 days. |
 | `post.restore({ id })` | `{ id, restored: true, hiddenByModeration }`. Does not restore the pin. |
 | `post.deleteForever({ id })` | `{ id, deleted: true }`. Permanent. Both restore and permanent deletion require the post to be in trash or return `BAD_REQUEST`. |
@@ -203,16 +220,24 @@ Read-only queries:
   (`same`, `add`, `remove`). Long histories can therefore differ between
   these two queries.
 
+Both history endpoints are **author-only** for readable published posts.
+Versions have no audience snapshot, so broadening the current audience
+must not disclose text from previous versions.
+
 ## Audience, threads and articles
 
-`social.postMeta({ postId })` queries `{ meta }`. A plain post may have
-`meta: null`; unavailable posts return `NOT_FOUND`. The owner can mutate
-`social.setPostMeta` with `postId` and any of these fields, returning
-`{ meta }`. They also apply to `social.createThread` and `social.createArticle`.
+`social.postMeta({ postId })` queries `{ meta }`. An owner may see
+`meta: null` for a legacy post; missing metadata never grants public access.
+The owner can edit settings with `social.setPostMeta({ postId, ...changes })`,
+returning `{ meta }`. A partial edit does not make an unclassified post
+public. Replies cannot override their inherited audience.
+
+Use these fields under `meta` on `post.create` and at the top level on
+`social.createThread` and `social.createArticle`.
 
 | Field | Values |
 | --- | --- |
-| `visibility` | `public` (default), `friends` (accepted friends), `closeFriends` (marked close by the author), `list` or `onlyMe`. |
+| `visibility` | Required at publication: `public`, `friends` (accepted friends), `closeFriends` (marked close by the author), `list` or `onlyMe`. |
 | `friendsListId` | Nullable ID. When selecting `list`, supply a list owned by the author or receive `BAD_REQUEST`. |
 | `spoiler`, `contentWarning` | Boolean and nullable trimmed warning of up to 120 characters. |
 | `replyPolicy` | `everyone` (default), `following` (viewer follows author), `friends` or `nobody`. |
@@ -231,8 +256,9 @@ Metadata also contains `postId`, `authorId`, `kind`, `threadId`,
 | `social.setDiscussionClosed` (mutation) | Owner: `{ postId, closed: boolean }` → `{ meta }`. Closing stops new replies from others, not quotes. |
 | `social.pinBestReply` (mutation) | Owner: `{ postId, replyId? }` → `{ meta }`. Pass null to clear. A reply not belonging to this post returns `BAD_REQUEST`. |
 
-If a thread request fails, refresh before retrying. Some parts may have
-been saved.
+All thread parts and their metadata commit together. If the connection
+drops before you receive the result, refresh before retrying: the entire
+transaction may have succeeded even though the response was lost.
 
 **Translation.** Query `social.translationStatus()` for `{ configured }`.
 The mutation `social.translatePost({ postId, target })` takes a trimmed
@@ -304,7 +330,7 @@ inclusive ISO `from` and `to` bounds, `mediaOnly` (default false) and
 `kind` (`all` by default, or `people`, `posts`, `communities`, `channels`,
 `events`, `media`). Dates apply to post creation and event start times.
 `mediaOnly` restricts the post pool to images; it does not remove other
-categories. The viewer's own scheduled posts can appear here.
+categories. Pending posts are excluded, including the viewer’s own.
 
 This is a **bounded preview**, not a cursor feed. The result always has
 the following keys. A person summary means `{ id, name, username, image }`.
@@ -421,7 +447,7 @@ definition directly.
 
 For these pages use limits of 1–50 (default 20) and the returned cursor,
 even when no posts survive filtering. They return newest top-level posts
-and can include the viewer's own scheduled posts. The extras card mapper
+and exclude pending posts. The extras card mapper
 omits `social`, `parentAuthorId` and `isBestReply`. Missing shares return
 `NOT_FOUND`; sharing or deleting someone else's definition returns
 `FORBIDDEN`. Share tokens reveal the definition to signed-in recipients.

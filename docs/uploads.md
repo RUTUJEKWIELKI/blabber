@@ -10,11 +10,17 @@ Upload is **optional**: without S3 configuration the app works normally,
 and the upload procedure returns the error `Image uploads are not configured`
 (`PRECONDITION_FAILED`).
 
+Post composers use `publicPost` only after a public audience is selected.
+The server checks account privacy before signing and again before publication.
+The legacy `post` image preset used elsewhere does not restrict storage access.
+Uploaded files are public by link immediately, even before a scheduled post
+is published. Restricting a post later cannot revoke its existing image URLs.
+
 ## Flow
 
 1. The client (logged in) calls the tRPC `upload.createPresignedUpload`:
    ```ts
-   { contentType: "image/png", size: 123456, purpose: "post" | "avatar" | "banner" }
+   { contentType: "image/png", size: 123456, purpose: "publicPost" | "avatar" | "banner" }
    ```
 2. The server validates the type and size, checks the request limit, generates the key
    `uploads/<userId>/<uuid>.<ext>`, and returns:
@@ -37,6 +43,7 @@ Procedure errors (the messages are a contract with the UI, which maps them to i1
 | tRPC code | Message | When |
 | --- | --- | --- |
 | `PRECONDITION_FAILED` | `Image uploads are not configured` | no S3 configuration |
+| `BAD_REQUEST` | `composer.publicImagesOnly` | private or unavailable account for a composer image |
 | `BAD_REQUEST` | `Unsupported image type` | type outside the allowlist |
 | `PAYLOAD_TOO_LARGE` | `Image is too large` | size over the limit |
 | `TOO_MANY_REQUESTS` | `Too many uploads, try again later` | over 30 presigns / 10 min per user |

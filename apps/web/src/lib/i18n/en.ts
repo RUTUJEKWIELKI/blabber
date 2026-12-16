@@ -409,6 +409,8 @@ export const en = {
   "composer.altPlaceholder": "Describe the image",
   "composer.draftRestored": "Draft restored",
   "composer.singlePostOnly": "Polls and scheduled times apply only to single posts. This will publish immediately without a poll.",
+  "composer.publicImagesOnly": "Images require a public post and a public account. Turn Image off to post without them. Previously uploaded files may still be accessible by link.",
+  "composer.publicUploadHint": "Anyone with the link can see an uploaded image immediately, even before you publish or if you change the audience later.",
   "composer.imagesOff": "Images are off and won’t be published. Turn Image back on to include them.",
   "composer.galleryPriority": "The feed shows the gallery instead of the separate image. Alt text describes the first gallery photo.",
   "composer.threadGalleryOnly": "Threads only include gallery photos. The separate image won’t be published.",

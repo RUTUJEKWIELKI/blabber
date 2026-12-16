@@ -51,7 +51,7 @@ function PeoplePanel({
             {t("common.tryAgain")}
           </Button>
         </p>
-      ) : query.data.items.length === 0 ? (
+      ) : query.data.items.length === 0 && query.data.nextOffset === null && offset === 0 ? (
         <p className="px-2 py-3 text-sm text-muted-foreground">
           {list === "followers"
             ? t("profile.noFollowers")
@@ -110,8 +110,9 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
   const { t, formatNumber } = useI18n();
   const [selection, setSelection] = useState<PeopleList | null>(null);
   const panelId = useId();
-  // Never keep a cached followers panel mounted if visibility changes.
-  const active = selection === "followers" && profile.followerCount === null ? null : selection;
+  // Redacting either count must also remove its cached list from the UI.
+  const active = (selection === "followers" && profile.followerCount === null)
+    || (selection === "following" && profile.followingCount === null) ? null : selection;
   const lists = [
     { id: "followers", label: t("profile.followersTitle"), count: profile.followerCount },
     { id: "following", label: t("profile.followingTitle"), count: profile.followingCount },
@@ -120,10 +121,12 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
   return (
     <>
       <ul className="grid grid-flow-col auto-cols-fr divide-x divide-border border-t border-border text-center">
-        <li className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-3">
-          <strong className="max-w-full text-lg leading-6 font-semibold tabular-nums">{formatNumber(profile.postCount)}</strong>
-          <small className="text-meta text-muted-foreground">{t("profile.tabsPosts")}</small>
-        </li>
+        {profile.postCount != null && (
+          <li className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-3">
+            <strong className="max-w-full text-lg leading-6 font-semibold tabular-nums">{formatNumber(profile.postCount)}</strong>
+            <small className="text-meta text-muted-foreground">{t("profile.tabsPosts")}</small>
+          </li>
+        )}
         {lists.map(({ id, label, count }) => count !== null && (
           <li key={id} className="min-w-0">
             <button

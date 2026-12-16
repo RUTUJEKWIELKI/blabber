@@ -2,7 +2,61 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
-import { isPostVisible } from "../lib/post-visibility";
+import type { Context } from "../context";
+import { allowedNotifications, notificationPreviews, type NotificationKind } from "../lib/notifications";
+
+const targetSelect = { id: true, actorId: true, type: true, postId: true } as const;
+
+async function unread(db: Context["db"], viewerId: string, mark = false) {
+  let total = 0;
+  let after: string | undefined;
+  const readAt = new Date();
+  for (;;) {
+    const rows = await db.notification.findMany({
+      where: { recipientId: viewerId, readAt: null, ...(after ? { id: { gt: after } } : {}) },
+      orderBy: { id: "asc" }, select: targetSelect, take: 250,
+    });
+    const allowed = await allowedNotifications(db, viewerId, rows);
+    if (mark && allowed.length) {
+      const result = await db.notification.updateMany({
+        where: { recipientId: viewerId, readAt: null, id: { in: allowed.map(row => row.id) } },
+        data: { readAt },
+      });
+      total += result.count;
+    } else {
+      total += allowed.length;
+    }
+    if (rows.length < 250) return total;
+    after = rows.at(-1)!.id;
+  }
+}
+
+async function inboxPage(
+  db: Context["db"], viewerId: string,
+  input: { limit: number; type?: NotificationKind; cursor?: string | null },
+) {
+  const items = [];
+  let cursor = input.cursor;
+  const where = { recipientId: viewerId, ...(input.type ? { type: input.type } : {}) };
+  if (cursor && !await db.notification.findFirst({ where: { ...where, id: cursor }, select: { id: true } })) {
+    return [];
+  }
+  // Fill sparse pages after filtering. Never expose a hidden row's ID as
+  // a continuation token, or count its actor in a group.
+  const take = Math.max(input.limit + 1, 50);
+  while (items.length <= input.limit) {
+    const rows = await db.notification.findMany({
+      where,
+      include: { actor: { select: { id: true, name: true, username: true, image: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    items.push(...await notificationPreviews(db, viewerId, rows));
+    if (rows.length < take) break;
+    cursor = rows.at(-1)!.id;
+  }
+  return items;
+}
 
 export const notificationRouter = router({
   list: protectedProcedure
@@ -14,16 +68,7 @@ export const notificationRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const items = await ctx.db.notification.findMany({
-        where: { recipientId: ctx.session.user.id, ...(input.type ? { type: input.type } : {}) },
-        include: {
-          actor: { select: { id: true, name: true, username: true, image: true } },
-          post: { select: { id: true, content: true, parentId: true, scheduledAt: true, deletedAt: true, moderation: { select: { postId: true } } } },
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: input.limit + 1,
-        ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
-      });
+      const items = await inboxPage(ctx.db, ctx.session.user.id, input);
       const hasMore = items.length > input.limit;
       const page = hasMore ? items.slice(0, input.limit) : items;
       return {
@@ -38,15 +83,7 @@ export const notificationRouter = router({
             id: item.id,
             type: item.type,
             actor: item.actor,
-            // Beta 1: never leak content of a hidden/trashed post — nor of
-            // a future-scheduled one (rows created before notifications
-            // moved to publish time may still point at unpublished posts).
-            post:
-              item.post &&
-              isPostVisible(item.post as never) &&
-              !(item.post.scheduledAt && item.post.scheduledAt > new Date())
-                ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
-                : null,
+            post: item.post,
             readAt: item.readAt?.toISOString() ?? null,
             createdAt: item.createdAt.toISOString(),
           };
@@ -56,10 +93,7 @@ export const notificationRouter = router({
     }),
 
   unreadCount: protectedProcedure.query(async ({ ctx }) => {
-    const count = await ctx.db.notification.count({
-      where: { recipientId: ctx.session.user.id, readAt: null },
-    });
-    return { count };
+    return { count: await unread(ctx.db, ctx.session.user.id) };
   }),
 
   markRead: protectedProcedure
@@ -67,9 +101,10 @@ export const notificationRouter = router({
     .mutation(async ({ ctx, input }) => {
       const existing = await ctx.db.notification.findUnique({
         where: { id: input.id },
-        select: { id: true, recipientId: true },
+        select: { ...targetSelect, recipientId: true },
       });
-      if (!existing || existing.recipientId !== ctx.session.user.id) {
+      if (!existing || existing.recipientId !== ctx.session.user.id ||
+          !(await allowedNotifications(ctx.db, ctx.session.user.id, [existing])).length) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That notification does not exist" });
       }
       await ctx.db.notification.update({ where: { id: input.id }, data: { readAt: new Date() } });
@@ -77,10 +112,6 @@ export const notificationRouter = router({
     }),
 
   markAllRead: protectedProcedure.mutation(async ({ ctx }) => {
-    const result = await ctx.db.notification.updateMany({
-      where: { recipientId: ctx.session.user.id, readAt: null },
-      data: { readAt: new Date() },
-    });
-    return { updated: result.count };
+    return { updated: await unread(ctx.db, ctx.session.user.id, true) };
   }),
 });

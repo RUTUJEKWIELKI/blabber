@@ -1,0 +1,319 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { visiblePostCards } from "../lib/post-cards";
+import { postCursor, readPostCursor } from "../lib/post-cursor";
+import {
+  checkPostPolicy, filterPostsByVisibility, readablePostIds, readablePostPreviews,
+} from "../lib/social";
+import { extrasRouter } from "./extras";
+import { postRouter } from "./post";
+import { socialRouter } from "./social";
+
+function post(id: string, authorId = "author") {
+  return {
+    id, authorId, parentId: null as string | null, quotedPostId: null as string | null,
+    content: "Published #topic", author: { isPrivate: false, suspendedUntil: null as Date | null },
+    scheduledAt: null as Date | null, moderation: null as { postId: string } | null,
+    deletedAt: null as Date | null, createdAt: new Date(), quotedPost: null,
+    bookmarks: [], likes: [], reposts: [], _count: { replies: 0, quotes: 0, likes: 0, reposts: 0 },
+  };
+}
+
+function fixture(rows = [post("main")]) {
+  const metadata = new Map(rows.map(({ id, authorId }) => [id, {
+    postId: id, authorId, visibility: "public", spoiler: false,
+    bestReplyId: null as string | null, friendsListId: null as string | null,
+    threadId: null as string | null,
+  }]));
+  const state = {
+    followed: false, blocked: false, blockedBy: false, hidden: false,
+    muted: false, inactive: false, deleting: false, friend: false, close: false,
+    listOwner: null as string | null,
+  };
+  const db = {
+    user: { findUnique: async () => ({ mutedWords: ["filtered"], suspendedUntil: null }) },
+    accountState: { findMany: async () => state.inactive ? [{ userId: "author" }] : [] },
+    accountDeletion: { findMany: async () => state.deleting ? [{ userId: "author" }] : [] },
+    mutedUser: { findMany: async () => state.muted ? [{ mutedId: "author" }] : [] },
+    hiddenPost: { findMany: async () => state.hidden ? [{ postId: "main" }] : [] },
+    blockedUser: {
+      findMany: async ({ where }: { where: { blockedId?: string } }) =>
+        where.blockedId
+          ? state.blockedBy ? [{ blockerId: "author" }] : []
+          : state.blocked ? [{ blockedId: "author" }] : [],
+    },
+    follow: { findMany: async () => state.followed ? [{ followingId: "author" }] : [] },
+    friendship: { findMany: async () => state.friend
+      ? [{ userAId: "author", userBId: "viewer", closeByA: state.close, closeByB: true }] : [] },
+    friendListMember: { findMany: async () => state.listOwner
+      ? [{ listId: "list", list: { ownerId: state.listOwner } }] : [] },
+    post: {
+      findMany: async ({ where, select }: { where: { id?: { in?: string[] } }; select?: { quotedPostId?: boolean } }) => {
+        if (!where.id?.in && select?.quotedPostId) return rows.filter((row) => row.parentId || row.quotedPostId);
+        return rows.filter(({ id }) => !where.id?.in || where.id.in.includes(id));
+      },
+      findUnique: async ({ where }: { where: { id: string } }) => rows.find(({ id }) => id === where.id),
+    },
+    postMetaSocial: {
+      findMany: async ({ where }: { where: { postId: { in: string[] } } }) =>
+        [...metadata.values()].filter((row) => where.postId.in.includes(row.postId)),
+    },
+  };
+  const context = { db, session: { user: { id: "viewer" } } } as never;
+  return {
+    db, metadata, state, rows, api: postRouter.createCaller(context),
+    social: socialRouter.createCaller(context), extras: extrasRouter.createCaller(context),
+  };
+}
+
+test("missing and mismatched audience records never publish, including to followers", async () => {
+  const { db, metadata, state } = fixture();
+  const read = (viewer = "viewer") => readablePostIds(db, viewer, ["main", "unknown"]);
+  state.followed = true;
+  metadata.get("main")!.authorId = "different";
+  assert.deepEqual([...await read()], []);
+  metadata.delete("main");
+  assert.deepEqual([...await read()], []);
+  assert.deepEqual([...await read("author")], ["main"]);
+  assert.equal((await readablePostPreviews(db, "author", ["main"])).size, 0);
+});
+
+test("current private profile, both block directions, exclusions and account states override grants", async () => {
+  const { db, state, rows } = fixture();
+  const allowed = async () => (await readablePostIds(db, "viewer", ["main"])).has("main");
+  const main = rows[0]!;
+  main.author.isPrivate = true;
+  assert.equal(await allowed(), false);
+  state.followed = true;
+  assert.equal(await allowed(), true);
+  for (const flag of ["blocked", "blockedBy", "hidden", "muted", "inactive", "deleting"] as const) {
+    state[flag] = true;
+    assert.equal(await allowed(), false, flag);
+    state[flag] = false;
+  }
+  main.author.suspendedUntil = new Date("2999-01-01");
+  assert.equal(await allowed(), false);
+  main.author.suspendedUntil = null;
+  const stale = { ...main };
+  main.content = "edited";
+  assert.deepEqual(await filterPostsByVisibility(db, [stale], "viewer"), []);
+  main.content = "FILTERED";
+  assert.equal(await allowed(), false);
+});
+
+test("friendship, author-side close flag and list owner must match the current audience", async () => {
+  const { db, metadata, state, rows } = fixture();
+  const meta = metadata.get("main")!;
+  const read = () => filterPostsByVisibility(db, rows, "viewer");
+  meta.visibility = "friends";
+  assert.deepEqual(await read(), []);
+  state.friend = true;
+  assert.equal((await read()).length, 1);
+  meta.visibility = "closeFriends";
+  assert.deepEqual(await read(), []);
+  state.close = true;
+  assert.equal((await read()).length, 1);
+  meta.visibility = "list";
+  meta.friendsListId = "list";
+  state.listOwner = "unrelated";
+  assert.deepEqual(await read(), []);
+  state.listOwner = "author";
+  const granted = await read();
+  assert.equal(granted.length, 1);
+  assert.equal(granted[0]!._social!.friendsListId, null);
+  state.listOwner = null;
+  assert.deepEqual(await read(), []);
+});
+
+test("reply and thread ancestry is mandatory; warning previews, removed parents and cycles fail closed", async () => {
+  const main = post("main");
+  const reply = { ...post("reply", "other"), parentId: "main" };
+  const { db, metadata } = fixture([main, reply, post("part")]);
+  metadata.get("part")!.threadId = "main";
+  const read = () => readablePostIds(db, "viewer", ["reply", "part"]);
+  assert.deepEqual([...await read()], ["reply", "part"]);
+  metadata.get("main")!.spoiler = true;
+  assert.equal((await readablePostPreviews(db, "viewer", ["reply", "part"])).size, 0);
+  metadata.get("main")!.spoiler = false;
+  main.deletedAt = new Date();
+  assert.equal((await read()).size, 0);
+  main.deletedAt = null;
+  main.moderation = { postId: main.id };
+  assert.equal((await read()).size, 0);
+  main.moderation = null;
+  main.scheduledAt = new Date("2999-01-01");
+  assert.equal((await read()).size, 0);
+  assert.equal((await readablePostIds(db, "author", [main.id])).size, 0);
+  main.scheduledAt = new Date("2000-01-01");
+  assert.equal((await read()).size, 0, "due but unclaimed ancestors remain private");
+  assert.equal((await readablePostIds(db, "viewer", [main.id])).size, 0);
+  const ownQueue = { scheduledOwnerIds: new Set([main.id]) };
+  assert.equal((await readablePostIds(db, "author", [main.id], ownQueue)).size, 1);
+  assert.equal((await readablePostIds(db, "viewer", [main.id], ownQueue)).size, 0);
+  main.scheduledAt = null;
+  main.parentId = "reply";
+  assert.equal((await read()).size, 0);
+  main.parentId = "missing";
+  assert.equal((await read()).size, 0);
+});
+
+test("safe card redacts private quotes, pins and reply counts, and rechecks after audience changes", async () => {
+  const parent = post("main");
+  parent._count.replies = 2;
+  const other = { ...post("child", "other"), parentId: parent.id };
+  const extra = { ...post("private", "other"), parentId: parent.id };
+  const { db, metadata } = fixture([parent, other, extra]);
+  metadata.get("main")!.bestReplyId = extra.id;
+  metadata.get("private")!.visibility = "onlyMe";
+  const render = async () => (await visiblePostCards(db, [{ ...parent, quotedPost: extra }], "viewer"))[0]!;
+  const first = await render();
+  assert.equal(first._count.replies, 1);
+  assert.equal(first._social?.bestReplyId, null);
+  assert.equal(first.quotedPost, null);
+  metadata.get("private")!.visibility = "public";
+  const next = await render();
+  assert.equal(next._count.replies, 2);
+  assert.equal(next._social?.bestReplyId, extra.id);
+  assert.equal(next.quotedPost?.id, extra.id);
+});
+
+test("private parent denies child across feeds, profile, search, history, metadata and interactions", async () => {
+  const reply = { ...post("reply", "other"), parentId: "main" };
+  const { api, db, metadata, social, extras } = fixture([post("main"), reply]);
+  metadata.get("main")!.visibility = "onlyMe";
+  for (const filters of [{}, { query: "Published" }, { repliesByAuthorId: "other" }]) {
+    assert.deepEqual((await api.list(filters)).items, []);
+  }
+  const id = { id: "reply" };
+  const postId = { postId: id.id };
+  const operations = [
+    () => api.byId(id), () => api.editHistory(id), () => api.likers(id),
+    () => api.toggleLike(id), () => api.toggleRepost(id), () => api.toggleBookmark(id),
+    () => api.votePoll({ ...postId, optionId: "option" }), () => api.hide(id),
+    () => api.report({ ...id, reason: "Spam" }), () => social.editHistoryDiff(postId),
+    () => social.postMeta(postId), () => extras.listCoAuthors(postId),
+    () => extras.tagBookmark({ ...postId, tags: [] }),
+  ];
+  for (const operation of operations) {
+    await assert.rejects(operation, { code: "NOT_FOUND" });
+  }
+  for (const kind of ["reply", "quote"] as const) {
+    assert.equal(await checkPostPolicy(db, { ...postId, kind, authorId: "other", viewerId: "viewer" }),
+      "That post does not exist");
+  }
+});
+
+test("policy and content share one snapshot; stale attachment and cached relationship grants are rejected", async () => {
+  const { db, rows, state } = fixture();
+  const calls: string[] = [];
+  const snapshot = {
+    ...db,
+    post: { findMany: async () => [{ ...rows[0]!, imageUrl: "current", linkTitle: "updated" }] },
+  };
+  const client = {
+    async $transaction<T>(run: (tx: typeof snapshot) => Promise<T>, options: { isolationLevel: string }) {
+      calls.push(options.isolationLevel);
+      return run(snapshot);
+    },
+  };
+  const current = { ...rows[0]!, imageUrl: "current", linkTitle: "updated" };
+  assert.deepEqual(await filterPostsByVisibility(client, [{ ...current, imageUrl: "old" }], "viewer"), []);
+  assert.deepEqual(await filterPostsByVisibility(client, [{ ...current, linkTitle: "old" }], "viewer"), []);
+  assert.equal((await filterPostsByVisibility(client, [current], "viewer")).length, 1);
+  state.blocked = true;
+  const exclusions = { followingIds: ["author"], authorIds: [], hiddenPostIds: [], mutedWords: [] };
+  assert.deepEqual(await filterPostsByVisibility(client, [current], "viewer", { exclusions }), []);
+  assert.deepEqual(calls, Array(4).fill("RepeatableRead"));
+});
+
+test("filtered anchors are opaque, authenticated and viewer-bound; visible anchors remain compatible", async () => {
+  const { db, state } = fixture();
+  const id = "unavailable-post-id";
+  const cursor = postCursor("reader", id, [])!;
+  assert.ok(!cursor.includes(id));
+  assert.equal(await readPostCursor(db, "reader", cursor), id);
+  await assert.rejects(readPostCursor(db, "other", cursor), { code: "BAD_REQUEST" });
+  await assert.rejects(readPostCursor(db, "reader", cursor + "a"), { code: "BAD_REQUEST" });
+  assert.equal(postCursor("reader", "main", [{ id: "main" }]), "main");
+  assert.equal(await readPostCursor(db, "reader", "main"), "main");
+  state.blocked = true;
+  for (const raw of ["main", "unknown"]) {
+    await assert.rejects(readPostCursor(db, "reader", raw), { code: "BAD_REQUEST", message: "Invalid feed cursor" });
+  }
+});
+
+test("only the author can read historical text even after publishing a previously private post", async () => {
+  const { db: policy, metadata } = fixture();
+  let requests = 0;
+  const db = {
+    ...policy,
+    postEditHistory: { findMany: async () => {
+      requests++;
+      return [{ id: "version", content: "Earlier private version", createdAt: new Date() }];
+    } },
+  };
+  const callers = (id: string) => {
+    const ctx = { db, session: { user: { id } } } as never;
+    return { posts: postRouter.createCaller(ctx), social: socialRouter.createCaller(ctx) };
+  };
+  metadata.get("main")!.visibility = "onlyMe";
+  const owner = callers("author");
+  const reader = callers("reader");
+  assert.equal((await owner.posts.editHistory({ id: "main" }))[0]?.content, "Earlier private version");
+  metadata.get("main")!.visibility = "public";
+  assert.equal((await reader.posts.list({})).items[0]?.content, "Published #topic");
+  await assert.rejects(reader.posts.editHistory({ id: "main" }), { code: "NOT_FOUND" });
+  await assert.rejects(reader.social.editHistoryDiff({ postId: "main" }), { code: "NOT_FOUND" });
+  assert.equal(requests, 1, "do not query historical text for another user");
+  const diff = await owner.social.editHistoryDiff({ postId: "main" });
+  assert.equal(diff.items[0]?.before, "Earlier private version");
+  assert.equal(diff.items[0]?.after, "Published #topic");
+});
+
+test("overdue schedules stay in the owner's paginated queue until publication, even during a worker outage", async () => {
+  const pending = [
+    { ...post("overdue"), scheduledAt: new Date("2000-01-01") as Date | null },
+    { ...post("future"), scheduledAt: new Date("2099-01-01") as Date | null },
+  ];
+  const { db: policy } = fixture(pending);
+  const db = {
+    ...policy,
+    post: {
+      ...policy.post,
+      findMany: async (args: any) => {
+        if (args.where.id?.in) return policy.post.findMany(args);
+        const { scheduledAt, AND } = args.where;
+        if (scheduledAt === null) return pending.filter(row => row.scheduledAt === null);
+        assert.deepEqual(scheduledAt, { not: null });
+        assert.ok(AND.some((clause: { authorId?: string }) => clause.authorId === "author"));
+        const start = args.cursor ? pending.findIndex(row => row.id === args.cursor.id) + args.skip : 0;
+        return pending.slice(start).filter(row => row.scheduledAt !== null).slice(0, args.take);
+      },
+      deleteMany: async ({ where }: any) => {
+        assert.deepEqual(where, {
+          id: "overdue", authorId: "author", scheduledAt: { not: null },
+          deletedAt: null, moderation: { is: null },
+        });
+        return { count: pending[0]!.scheduledAt === null ? 0 : 1 };
+      },
+    },
+  };
+  const api = (id: string) => postRouter.createCaller({ db, session: { user: { id } } } as never);
+  const owner = api("author");
+  const reader = api("reader");
+  assert.deepEqual((await owner.list({})).items, []);
+  assert.deepEqual((await reader.list({})).items, []);
+  const first = await owner.list({ scheduledOnly: true, limit: 1 });
+  assert.equal(first.items[0]?.id, "overdue");
+  assert.equal(first.nextCursor, "overdue");
+  const next = await owner.list({ scheduledOnly: true, limit: 1, cursor: first.nextCursor });
+  assert.equal(next.items[0]?.id, "future");
+  await assert.rejects(owner.list({ cursor: first.nextCursor }), { code: "BAD_REQUEST" });
+  await assert.rejects(reader.list({ scheduledOnly: true, cursor: first.nextCursor }), { code: "BAD_REQUEST" });
+  assert.equal((await readablePostPreviews(db, "author", ["overdue"])).size, 0);
+  pending[0]!.scheduledAt = null;
+  assert.equal((await reader.list({})).items[0]?.id, "overdue");
+  assert.deepEqual((await owner.list({ scheduledOnly: true })).items.map(row => row.id), ["future"]);
+  await assert.rejects(owner.cancelScheduled({ id: "overdue" }), { code: "NOT_FOUND" });
+});

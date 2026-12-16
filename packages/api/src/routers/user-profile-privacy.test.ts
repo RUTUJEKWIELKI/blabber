@@ -26,6 +26,7 @@ const OWNER = {
   website: "https://example.test",
   bio: "hello",
   isPrivate: false,
+  suspendedUntil: null,
   bannerStyle: null,
   bannerUrl: null,
   statusText: null,
@@ -52,14 +53,18 @@ function makeCaller({
     user: {
       findFirst: async () => OWNER,
       // Suspension check in protectedProcedure.
-      findUnique: async () => ({ suspendedUntil: null }),
+      findUnique: async () => OWNER,
     },
     accountState: {
-      findUnique: async () => ({ deactivatedAt: null, fieldVisibility }),
+      findMany: async () => [{ userId: OWNER.id, deactivatedAt: null, fieldVisibility }],
     },
+    accountDeletion: { findMany: async () => [] },
+    blockedUser: { findMany: async () => [] },
+    $queryRaw: async () => [{ authorId: OWNER.id, total: 1 }],
     follow: {
       findUnique: async () => (viewerFollowsOwner ? { followerId: viewerId } : null),
-      findMany: async () => [],
+      findMany: async ({ select }: { select: { followingId?: boolean } }) =>
+        select.followingId && viewerFollowsOwner ? [{ followingId: OWNER.id }] : [],
     },
     followRequest: { findUnique: async () => null },
   };
@@ -75,6 +80,7 @@ describe("user.profile privacy (A01)", () => {
     assert.equal(profile.email, OWNER.email);
     assert.equal(profile.phoneNumber, OWNER.phoneNumber);
     assert.equal(profile.followerCount, 7);
+    assert.equal(profile.postCount, 3);
   });
 
   test("another user never receives email/private fields when email is onlyMe (default)", async () => {
@@ -112,6 +118,8 @@ describe("user.profile privacy (A01)", () => {
     // Preview counts as a non-follower stranger.
     assert.equal(profile.website, null);
     assert.equal(profile.followerCount, null);
+    assert.equal(profile.followingCount, null);
+    assert.equal(profile.postCount, 1);
     assert.deepEqual(profile.mutualFollowers, []);
   });
 

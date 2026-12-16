@@ -1,10 +1,14 @@
 # Social layer (Stage 3)
 
-Status: 🟡 implemented in code and verified with local tests (no live
-database/browser). Migration `20261215050000_social` **not applied** to
-any database — before deploy, `db:generate` + migration/`db:push`. Until
-then the feed works as before (no meta table = public posts),
-and the `social.*` procedures return a missing-table error.
+Publication depends on the social tables. Verify migration
+`20261215050000_social` before deployment. Missing metadata is never
+evidence of a public audience. Do not bulk-mark unclassified posts public.
+
+**Rollout order:** upgrade all API replicas before serving the new composer.
+Older APIs ignore the new `meta` field. Older composers must refresh before
+creating another top-level post: the API rejects writes that defer audience
+selection until after publication. Do not roll back to an old API while new
+composers are active.
 
 ## Scope
 
@@ -26,9 +30,8 @@ and the `social.*` procedures return a missing-table error.
 - Post visibility: `PostMetaSocial.visibility`
   (`public|friends|closeFriends|list|onlyMe`) + `friendsListId`.
   Enforced in `post.list`, `post.byId`, `post.topWeek` via
-  `lib/social.ts: filterPostsByVisibility` (defensively: no table =
-  public; any other error = exception, no leak). Filtering after `take`
-  can shorten a feed page.
+  `lib/social.ts: filterPostsByVisibility`. Missing metadata does not grant
+  access to other viewers. Filtering after `take` can shorten a feed page.
 
 ### 2. Stories 2.0
 - `StoryMeta`: audience `everyone|closeFriends|custom` (+ a list of ids),
@@ -87,6 +90,14 @@ and the `social.*` procedures return a missing-table error.
   and birthday reminders.
 
 ### 4. Publishing editor
+- For top-level posts, send `meta.visibility` with `post.create`, including
+  explicit `public`. Articles and threads accept `visibility` at the top level.
+  The audience and content are written atomically, including all thread parts.
+  The composer clears its draft only after success. Reply clients use
+  `meta: { visibility: "inherit" }`; the stored reply policy is intersected with
+  the current parent audience on reads.
+- The composer does not fetch link previews from unsent text. Post audiences
+  do not restrict access to already-public media URLs.
 - Threads: the composer splits long text into parts of ≤280 (paragraph/
   sentence/word boundaries), a series of top-level posts with `threadId/threadPosition/
   threadTotal` (replies to replies are forbidden in the model, so a
@@ -104,11 +115,12 @@ and the `social.*` procedures return a missing-table error.
 - Reply/quote control: `replyPolicy`
   (`everyone|following|friends|nobody`), `quotePolicy`
   (`everyone|nobody`), closing the discussion — enforced in `post.create`
-  via `checkPostPolicy` (no meta = allowed).
+  via `checkPostPolicy` after checking current read access.
 - Pinning the best reply (`bestReplyId`), sorted to the top
   in `post.byId`, a badge on the card.
 - Edit version diff: `social.editHistoryDiff` (LCS word diff) +
-  a dialog in post-card next to the history.
+  a dialog in post-card next to the history. Both history views are
+  author-only: previous versions have no audience snapshot.
 - Post translation: LibreTranslate via the `LIBRETRANSLATE_URL` env
   (+ optionally `LIBRETRANSLATE_API_KEY`). Without the env the button is hidden
   (`translationStatus.configured=false`); the original is always available

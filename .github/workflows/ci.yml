@@ -28,7 +28,6 @@ env:
   POLAR_ACCESS_TOKEN: ci-test-polar-token
   POLAR_SUCCESS_URL: http://localhost:3001
   VITE_SERVER_URL: http://localhost:3000
-  REDIS_URL: redis://:blabber-ci-redis@localhost:6379
   S3_BUCKET: assets
   S3_ENDPOINT: http://localhost:9000
   S3_REGION: us-east-1
@@ -149,17 +148,62 @@ jobs:
       - name: Migrate deploy from empty database
         working-directory: packages/db
         run: pnpm exec prisma migrate deploy
+      - name: Repeat migration deployment (must be idempotent)
+        working-directory: packages/db
+        run: pnpm exec prisma migrate deploy
       - name: Migration status (must be up to date)
         working-directory: packages/db
         run: pnpm exec prisma migrate status
 
+      - name: Restore synthetic private content and roll back a write
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e CI_RESTORE_DRILL=ephemeral "$POSTGRES_CONTAINER" bash -se < scripts/ci-restore-drill.sh
+      - name: Public surface authorization against real PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_PUBLIC_ACCESS_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/public-access.pg.test.ts
+
   e2e:
-    name: Playwright e2e (chromium, firefox, webkit)
+    name: ${{ matrix.label }}
+    strategy:
+      # An unrelated regression must not cancel the fast release signal, or vice versa.
+      fail-fast: false
+      matrix:
+        include:
+          - suite: smoke
+            label: P0 release smoke (Chromium)
+            browsers: chromium
+            timeout: 15
+          - suite: full
+            label: Playwright e2e (chromium, firefox, webkit)
+            browsers: chromium firefox webkit
+            timeout: 30
     runs-on: ubuntu-latest
     env:
       BOT_OAUTH_ENABLED: "true"
-    timeout-minutes: 30
+      # Only these jobs start authenticated Redis and a disposable SMTP sink.
+      REDIS_URL: redis://:blabber-ci-redis@localhost:6379
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "1025"
+      SMTP_FROM: smoke@example.test
+      MAILPIT_URL: http://127.0.0.1:8025
+      WORKER_INTERVAL_MS: "2000"
+      E2E_BASE_URL: http://localhost:3001
+    timeout-minutes: ${{ matrix.timeout }}
     services:
+      mailpit:
+        image: axllent/mailpit:v1.22.3
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
       postgres:
         image: postgres:16.9
         env:
@@ -200,7 +244,7 @@ jobs:
             sleep 2
           done
           docker exec ci-silo mcli mb --ignore-existing local/assets
-          docker exec ci-silo mcli anonymous set download local/assets/uploads || true
+          docker exec ci-silo mcli anonymous set download local/assets/uploads
       - name: Generate Prisma client and migrate
         run: |
           pnpm run db:generate
@@ -211,9 +255,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ matrix.suite }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
+        run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
       - name: Start server and web preview
         # Run the same server entrypoint unbundled so the test-only
         # Postgres transport shares its Neon module. Both apps build above.
@@ -229,21 +273,22 @@ jobs:
             sleep 2
           done
           echo "services did not come up" >&2
-          cat /tmp/server.log /tmp/web.log >&2 || true
+          # Never publish raw request paths, auth links or server logs.
           exit 1
-      - name: Playwright tests
+      - name: Critical browser journeys (no skips or retries)
+        if: matrix.suite == 'smoke'
         env:
-          E2E_BASE_URL: http://localhost:3001
+          P0_RELEASE_SMOKE: "true"
+        run: pnpm exec playwright test --config e2e/playwright.config.ts --project=chromium
+      - name: Full Playwright regression suite
+        if: matrix.suite == 'full'
         run: pnpm exec playwright test --config e2e/playwright.config.ts
-      - name: Upload Playwright artifacts on failure
-        if: failure()
+      - name: Upload visual layout audit only
+        if: failure() && matrix.suite == 'full'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-artifacts
-          path: |
-            test-results
-            playwright-report
-            /tmp/server.log
-            /tmp/web.log
+          # Raw traces, network payloads, login videos and cookies are not artifacts.
+          name: playwright-visual-layout
+          path: test-results/visual/**/*.png
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7

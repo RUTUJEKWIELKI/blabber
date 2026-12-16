@@ -1,20 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { register, uniqueUser } from "./helpers";
+import { gotoProfile, postCard, publishPost, register, uniqueText, uniqueUser } from "./helpers";
 
-test("rejestracja i publikacja posta", async ({ page }) => {
-  await register(page);
-  await page.goto("/home");
-  const text = `E2E post ${Date.now()}`;
-  await page.getByPlaceholder(/what|co|share|napisz/i).first().fill(text);
-  await page.getByRole("button", { name: /^post$|opublikuj|publish/i }).click();
-  await expect(page.getByText(text)).toBeVisible({ timeout: 15_000 });
+test("register and publish a post", { tag: ["@p0-signup", "@p0-publish"] }, async ({ page }) => {
+  const author = await register(page);
+  const text = uniqueText("E2E post");
+  await publishPost(page, text);
+  // A local optimistic card does not prove that the server stored the post.
+  await gotoProfile(page, author.username);
+  await expect(postCard(page, text)).toBeVisible();
 });
 
-test("języki: przełączenie na polski zmienia UI", async ({ page }) => {
+test("language: switch the interface to Polish and back to English", async ({ page }) => {
   await register(page, uniqueUser("lang"));
-  // Registration can briefly show /home before the first-run redirect.
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(page).toHaveURL(/\/home/);
   await page.goto("/settings?section=appearance");
   await page.getByRole("combobox", { name: "Language" }).click();
   await page.getByRole("option", { name: "Polski" }).click();

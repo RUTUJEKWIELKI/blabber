@@ -431,7 +431,7 @@ Use events to invalidate cached data and refetch as the current viewer.
 | `incoming-call` | Top-level `callId` and `payload: { kind, callerId }`. |
 | `call-signal` | Top-level `callId` and `payload: { signalType, data, signalId }`. `conversationId` is omitted for calls without a linked conversation. Absent signal data arrives as null in SSE but as an empty object in polling. |
 | `live` | Top-level `userId`, optional `roomId` and one of the payloads below. No conversation ID required. |
-| `post-published` | Scheduled-post worker to the author and followers. `userId` is the author, `payload: { postId }`. |
+| `post-published` | Scheduled-post worker to the author only. A refresh hint without post or author IDs; read the authorized feed for content. |
 | `notifications-changed` | Only `type`. Optional Neon listener reports a change to the recipient's unread count, not the new count or a notification row. Refetch `notification.unreadCount`. |
 | `capsule-opened` | Worker to capsule audience: author `userId` and `payload: { capsuleId }`. Not registered in the current web hub. |
 | `story-countdown-ended` | Worker to the reminder recipient: optional author `userId` and `payload: { storyId, elementId, label }`. Not registered in the current web hub. |

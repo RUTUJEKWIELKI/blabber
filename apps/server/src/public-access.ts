@@ -1,0 +1,132 @@
+import type { Database } from "@blabber/db";
+
+export type PublicReader = Pick<Database, "$transaction">;
+type PublicAccessDb = Pick<Database, "accountState" | "accountDeletion" | "postMetaSocial">;
+export type PublicSnapshot = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user">;
+
+/**
+ * Account state and post audiences live in side tables. Never mix private
+ * content from one revision with a public audience from another. Read a
+ * fresh, consistent snapshot per request and let any lookup failure abort it.
+ */
+export function readPublic<T>(db: PublicReader, project: (tx: PublicSnapshot) => Promise<T>) {
+  return db.$transaction((tx) => project(tx), { isolationLevel: "RepeatableRead" });
+}
+
+type Candidate = {
+  id: string;
+  isPrivate: boolean;
+  suspendedUntil: Date | null;
+};
+
+export async function publicAccounts(
+  db: PublicAccessDb,
+  candidates: Candidate[],
+  now = new Date(),
+  withVisibility = false,
+) {
+  const available = new Map<string, Record<string, unknown>>();
+  for (const user of candidates) {
+    if (!user?.id || user.isPrivate !== false) continue;
+    if (user.suspendedUntil !== null && !(user.suspendedUntil <= now)) continue;
+    available.set(user.id, {});
+  }
+  if (!available.size) return available;
+  const userId = { in: [...available.keys()] };
+  const [states, deletions] = await Promise.all([
+    db.accountState.findMany({
+      where: { userId },
+      select: { userId: true, deactivatedAt: true, fieldVisibility: withVisibility },
+    }),
+    db.accountDeletion.findMany({
+      where: { userId, cancelledAt: null, completedAt: null },
+      select: { userId: true },
+    }),
+  ]);
+  for (const state of states) {
+    if (state.deactivatedAt !== null) available.delete(state.userId);
+    else if (withVisibility && available.has(state.userId) && state.fieldVisibility !== null) {
+      if (typeof state.fieldVisibility !== "object" || Array.isArray(state.fieldVisibility)) {
+        available.delete(state.userId);
+      } else {
+        available.set(state.userId, state.fieldVisibility as Record<string, unknown>);
+      }
+    }
+  }
+  for (const deletion of deletions) available.delete(deletion.userId);
+  return available;
+}
+
+export const publicationSelect = {
+  id: true,
+  content: true,
+  parentId: true,
+  scheduledAt: true,
+  deletedAt: true,
+  moderation: { select: { postId: true } },
+  author: { select: { id: true, name: true, username: true, image: true, isPrivate: true, suspendedUntil: true } },
+} as const;
+
+export type Publication = {
+  id: string;
+  content: string;
+  parentId: string | null;
+  scheduledAt: Date | null;
+  deletedAt: Date | null;
+  moderation: { postId: string } | null;
+  author: Candidate & { name: string; username: string | null; image: string | null };
+};
+
+/** No preview may bypass a restricted audience, spoiler or content warning. */
+export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now = new Date()) {
+  const candidates = rows.filter((row) =>
+    row.parentId === null && row.deletedAt === null && row.moderation === null &&
+    row.scheduledAt === null,
+  );
+  if (!candidates.length) return new Set<string>();
+  const [accounts, metadata] = await Promise.all([
+    publicAccounts(db, candidates.map((row) => row.author), now),
+    db.postMetaSocial.findMany({
+      where: { postId: { in: candidates.map((row) => row.id) } },
+      select: {
+        postId: true, authorId: true, visibility: true, spoiler: true, contentWarning: true,
+        threadId: true, threadPosition: true,
+      },
+    }),
+  ]);
+  const allowed = new Map(metadata
+    .filter((meta) => meta.visibility === "public" && meta.spoiler === false && meta.contentWarning === null)
+    // Thread parts are stored as top-level posts. Only the root can be
+    // exported anonymously; later parts require the signed-in root gate.
+    .filter((meta) => (meta.threadId === null && meta.threadPosition === null) ||
+      (meta.threadId === meta.postId && meta.threadPosition === 1))
+    .map((meta) => [meta.postId, meta.authorId]));
+  return new Set(candidates
+    .filter((row) => accounts.has(row.author.id) && allowed.get(row.id) === row.author.id)
+    .map((row) => row.id));
+}
+
+/** Aggregate without fetching contents or counting restricted/private posts. */
+export async function publicPostCount(db: Pick<Database, "$queryRaw">, scope: "profile" | "replies", id: string) {
+  const [row] = await db.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(*) AS "count" FROM "post" p
+      JOIN "user" u ON u."id" = p."authorId"
+      JOIN "post_meta_social" m ON m."postId" = p."id" AND m."authorId" = p."authorId"
+     WHERE ((${scope === "profile"} AND p."authorId" = ${id} AND p."parentId" IS NULL)
+            OR (${scope === "replies"} AND p."parentId" = ${id}))
+       AND m."visibility" = 'public' AND NOT m."spoiler" AND m."contentWarning" IS NULL
+       AND p."deletedAt" IS NULL AND p."scheduledAt" IS NULL
+       AND NOT EXISTS (SELECT 1 FROM "post_moderation" h WHERE h."postId" = p."id")
+       AND NOT u."isPrivate" AND (u."suspendedUntil" IS NULL OR u."suspendedUntil" <= NOW())
+       AND NOT EXISTS (SELECT 1 FROM "account_state" s WHERE s."userId" = u."id" AND s."deactivatedAt" IS NOT NULL)
+       AND NOT EXISTS (
+         SELECT 1 FROM "account_deletion" d
+          WHERE d."userId" = u."id"
+            AND d."cancelledAt" IS NULL
+            AND d."completedAt" IS NULL
+       )
+       AND ((m."threadId" IS NULL AND m."threadPosition" IS NULL)
+            OR (m."threadId" = p."id" AND m."threadPosition" = 1))
+  `;
+  return Number(row?.count ?? 0);
+}

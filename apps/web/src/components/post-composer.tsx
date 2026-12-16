@@ -19,7 +19,6 @@ import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOpti
 import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
-import { getServerOrigin } from "@/lib/server-url";
 import { QuotedPost } from "./post-extras";
 import { MarkdownLite, readingTimeMinutes } from "./social/markdown";
 import type { FeedPost } from "./post-card";
@@ -74,7 +73,7 @@ export function PostComposer({
   initialOptions,
   draftKey: draftKeyProp,
 }: {
-  currentUser: { id: string; name: string; image?: string | null };
+  currentUser: { id: string; name: string; image?: string | null; isPrivate?: boolean };
   parentId?: string;
   quotedPost?: FeedPost;
   initialContent?: string;
@@ -107,15 +106,13 @@ export function PostComposer({
   const restoredDraft = useRef(Boolean(draftIdentity.stored && (draftIdentity.stored.content || Object.keys(draftIdentity.stored.options).length)));
   const [showPoll, setShowPoll] = useState(Boolean(storedOptions.showPoll));
   const [pollOptions, setPollOptions] = useState(storedOptions.pollOptions?.length ? storedOptions.pollOptions : ["", ""]);
-  const [showImage, setShowImage] = useState(storedOptions.showImage ?? Boolean(storedOptions.imageUrl || storedOptions.gallery?.length));
+  const [showImage, setShowImage] = useState(!parentId && (storedOptions.showImage ?? Boolean(storedOptions.imageUrl || storedOptions.gallery?.length)));
   const [imageUrl, setImageUrl] = useState(storedOptions.imageUrl ?? "");
   const [imageAlt, setImageAlt] = useState(storedOptions.imageAlt ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
   const [schedule, setSchedule] = useState(storedOptions.schedule ?? "");
-  const [linkPreview, setLinkPreview] = useState<null | { url: string; title?: string; description?: string; image?: string; siteName?: string }>(null);
-  const [linkLoading, setLinkLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<Array<{ label: string; insert: string }>>([]);
   // Etap 3 publishing editor state.
   const [mode, setMode] = useState<ComposerMode>(storedOptions.mode ?? "post");
@@ -143,33 +140,6 @@ export function PostComposer({
   // double Enter/click could otherwise submit twice (A23).
   const submittingRef = useRef(false);
   const richEditor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
-  const firstUrl = useMemo(() => content.match(/https?:\/\/[^\s<>"]+/)?.[0]?.replace(/[),.!?;:]+$/, "") ?? "", [content]);
-  useEffect(() => {
-    setLinkPreview(null);
-    setLinkLoading(false);
-    if (!firstUrl || mode !== "post") return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      setLinkLoading(true);
-      try {
-        const response = await fetch(`${getServerOrigin()}/link-preview?url=${encodeURIComponent(firstUrl)}`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        const preview = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted) setLinkPreview(preview);
-      } catch {
-        // A preview is optional; the original link is still in the text.
-      } finally {
-        if (!controller.signal.aborted) setLinkLoading(false);
-      }
-    }, 700);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeout);
-    };
-  }, [firstUrl, mode]);
-
   // Autosave content + attachments/options as one record. saveDraft
   // no-ops when the snapshot is unchanged, so opening the composer (or
   // /drafts) never moves updatedAt; only a real edit does (A04).
@@ -238,7 +208,6 @@ export function PostComposer({
       onSettled: () => { submittingRef.current = false; },
     }),
   );
-  const setMeta = useMutation(trpc.social.setPostMeta.mutationOptions({}));
   const createThread = useMutation(
     trpc.social.createThread.mutationOptions({
       onSuccess: async (result) => {
@@ -270,9 +239,6 @@ export function PostComposer({
     quotePolicy,
     gallery: showImage && gallery.length ? gallery : undefined,
   });
-  const metaIsDefault =
-    visibility === "public" && !spoiler && !contentWarning.trim() && replyPolicy === "everyone" && quotePolicy === "everyone" && (!showImage || gallery.length === 0);
-
   const publishing = createPost.isPending || createThread.isPending || createArticle.isPending;
   const standalone = !parentId && !quotedPost;
   const optionsActive = visibility !== "public" || spoiler || Boolean(contentWarning.trim()) ||
@@ -292,7 +258,9 @@ export function PostComposer({
   const maxLength = parentId || quotedPost || mode === "post" ? MAX_POST_LENGTH : mode === "thread" ? MAX_THREAD_LENGTH : MAX_ARTICLE_LENGTH;
   const remaining = maxLength - content.length;
   const threadParts = useMemo(() => mode === "thread" ? splitThreadPreview(content) : [], [content, mode]);
+  const mediaRestricted = visibility !== "public" || currentUser.isPrivate === true;
   const canSubmit =
+    !(mediaRestricted && showImage && (imageUrl.trim() || gallery.length)) &&
     content.trim().length > 0 &&
     content.length <= maxLength &&
     (mode !== "article" || Boolean(articleTitle.trim())) &&
@@ -312,6 +280,10 @@ export function PostComposer({
 
   async function handleImageFile(file: File) {
     if (parentId || uploadingImage || publishing) return;
+    if (mediaRestricted) {
+      if (!showImage) setError("composer.publicImagesOnly");
+      return;
+    }
     // A paste/drop must not silently re-enable a disabled set of photos.
     if (!showImage && (imageUrl || gallery.length)) {
       setError("composer.imagesOff");
@@ -323,7 +295,7 @@ export function PostComposer({
     setUploadingImage(true);
     setError(null);
     try {
-      const url = await uploadImage(file, "post");
+      const url = await uploadImage(file, "publicPost");
       if (useGallery) {
         setGallery((rows) => [...rows, url].slice(0, 8));
       } else {
@@ -368,23 +340,9 @@ export function PostComposer({
       quotedPostId: quotedPost?.id ?? null,
       imageUrl: showImage && imageUrl.trim() ? imageUrl.trim() : null,
       imageAlt: showImage && imageAlt.trim() ? imageAlt.trim() : null,
-      linkUrl: linkPreview?.url ?? null,
-      linkTitle: linkPreview?.title ?? null,
-      linkDescription: linkPreview?.description ?? null,
-      linkImage: linkPreview?.image ?? null,
       scheduledAt: schedule ? new Date(schedule).toISOString() : null,
       pollOptions: options.length >= 2 ? options : undefined,
-    }, {
-      onSuccess: async (post: any) => {
-        if (!parentId && !metaIsDefault && post?.id) {
-          try {
-            await setMeta.mutateAsync({ postId: post.id, ...socialMeta() });
-            await queryClient.invalidateQueries();
-          } catch (metaError) {
-            setError(metaError instanceof Error ? metaError.message : "social.metaSaveFailed");
-          }
-        }
-      },
+      meta: parentId ? { visibility: "inherit" } : socialMeta(),
     });
   }
 
@@ -741,40 +699,17 @@ export function PostComposer({
 
           {quotedPost && <QuotedPost post={quotedPost} />}
 
-          {linkLoading && <p className="text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
-          {linkPreview && (
-            <aside className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-background/60 p-2 @sm:gap-3">
-              {linkPreview.image && <img src={linkPreview.image} alt="" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-lg object-cover @sm:size-16" />}
-              <hgroup className="min-w-0 flex-1">
-                <p className="truncate text-xs text-muted-foreground" title={linkPreview.siteName || linkPreview.url}>
-                  {linkPreview.siteName || linkPreview.url}
-                </p>
-                <h3 className="truncate text-sm font-semibold" title={linkPreview.title || linkPreview.url}>
-                  {linkPreview.title || linkPreview.url}
-                </h3>
-                {linkPreview.description && <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">{linkPreview.description}</p>}
-              </hgroup>
-              <Button
-                variant="ghost"
-                size="icon"
-                type="button"
-                aria-label={t("composer.removePreview")}
-                className="rounded-full text-muted-foreground"
-                onClick={() => setLinkPreview(null)}
-              >
-                <X className="size-4" aria-hidden="true" />
-              </Button>
-            </aside>
-          )}
-
           {!parentId && (
             <PostComposerDetails
               {...{
                 mode, hasQuote: Boolean(quotedPost), optionsOpen, optionsPanelId,
-                visibility, setVisibility, friendsListId, setFriendsListId, friendLists,
+                visibility, setVisibility: (value) => {
+                  if (error === "composer.publicImagesOnly") setError(null);
+                  setVisibility(value);
+                }, friendsListId, setFriendsListId, friendLists,
                 replyPolicy, setReplyPolicy, quotePolicy, setQuotePolicy,
                 spoiler, setSpoiler, contentWarning, setContentWarning, schedule, setSchedule,
-                showPoll, pollOptions, setPollOptions, showImage, uploadingImage, setUploadingImage,
+                showPoll, pollOptions, setPollOptions, showImage, mediaRestricted, uploadingImage, setUploadingImage,
                 handleImageFile, imageUrl, setImageUrl, imageAlt, setImageAlt, gallery, setGallery, setError,
               }}
             />
@@ -812,7 +747,7 @@ export function PostComposer({
                   title={t("composer.image")}
                   disabled={uploadingImage}
                   onClick={() => {
-                    if (error === "composer.imagesOff") setError(null);
+                    if (error === "composer.imagesOff" || error === "composer.publicImagesOnly") setError(null);
                     setShowImage((open) => !open);
                   }}
                   className={toolClass}

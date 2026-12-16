@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { notificationFixture } from "../../test/notification-fixture";
+import { t } from "../index";
+import { beta5Router } from "./beta5";
+import { notificationRouter } from "./notification";
+
+function inbox() {
+  const { db: policy, posts, metadata, blocks } = notificationFixture(["public", "private", "reply"]);
+  posts[2]!.parentId = "private";
+  metadata[1]!.visibility = "onlyMe";
+  blocks.push({ blockerId: "blocked", blockedId: "reader" });
+  const now = new Date();
+  const row = (id: string, actorId: string, postId: string | null) => ({
+    id, actorId, postId, recipientId: "reader", type: postId ? "LIKE" : "FOLLOW",
+    actor: { id: actorId, name: actorId, username: actorId, image: null },
+    createdAt: now, readAt: null,
+  });
+  const rows = [
+    row("n1", "blocked", "public"), row("n2", "friend", "public"),
+    row("n3", "friend", "private"), row("n4", "friend", "reply"),
+    row("n5", "other", null), row("n6", "blocked", null),
+  ];
+  const marked: string[] = [];
+  const db = {
+    ...policy,
+    notification: {
+      findMany: async ({ where, include, cursor, take }: any) => {
+        assert.equal(where.recipientId, "reader");
+        assert.ok(!include?.post, "the only source of preview text is the policy projection");
+        const start = cursor ? rows.findIndex(item => item.id === cursor.id) + 1 : 0;
+        return rows.slice(start, start + take);
+      },
+      findFirst: async ({ where }: any) => rows.find(item => item.id === where.id),
+      findUnique: async ({ where }: any) => rows.find(item => item.id === where.id),
+      updateMany: async ({ where }: any) => {
+        marked.push(...where.id.in);
+        return { count: where.id.in.length };
+      },
+    },
+    notificationSnooze: { findMany: async () => [{ notificationId: "n3", snoozedUntil: new Date(+now + 3600000) }] },
+    threadMute: { findMany: async () => [{ threadKey: "private", createdAt: now }] },
+    notificationPref: { findUnique: async () => null },
+    notificationDigest: {
+      findFirst: async () => ({
+        id: "digest", periodStart: new Date(+now - 86400000), periodEnd: now, createdAt: now,
+        summary: { total: 99, topPostId: "private" },
+      }),
+    },
+    savedSearch: {
+      findMany: async () => [{ id: "search", userId: "reader", createdAt: new Date(0), query: "Visible" }],
+    },
+    searchAlert: {
+      findMany: async () => [{ id: "alert", savedSearchId: "search", createdAt: now, query: "Visible", newCount: 99 }],
+      findFirst: async () => null,
+    },
+  };
+  const ctx = { db, session: { user: { id: "reader" } } } as never;
+  return {
+    api: t.createCallerFactory(notificationRouter)(ctx),
+    center: t.createCallerFactory(beta5Router)(ctx),
+    rows, posts, metadata, blocks, marked,
+  };
+}
+
+test("notification groups, cursor, counts and read operations use the current recipient policy", async () => {
+  const { api, metadata, marked } = inbox();
+  const page = await api.list({ limit: 1 });
+  assert.equal(page.nextCursor, "n2");
+  assert.deepEqual(page.items[0]?.groupActorNames, ["friend"]);
+  assert.equal(page.items[0]?.groupCount, 1);
+  assert.equal(page.items[0]?.post?.id, "public");
+  assert.doesNotMatch(JSON.stringify(page), /not in snippets|blocked|private/);
+  const next = await api.list({ limit: 1, cursor: page.nextCursor });
+  assert.equal(next.items[0]?.id, "n5");
+  assert.equal(next.nextCursor, null);
+  assert.deepEqual(await api.unreadCount(), { count: 2 });
+  metadata[0]!.visibility = "onlyMe";
+  assert.deepEqual(await api.unreadCount(), { count: 1 });
+  await assert.rejects(api.markRead({ id: "n2" }), { code: "NOT_FOUND" });
+  assert.deepEqual(await api.markAllRead(), { updated: 1 });
+  assert.deepEqual(marked, ["n5"]);
+});
+
+test("restricted rows can't stall pagination or appear in continuation tokens", async () => {
+  const { api, rows } = inbox();
+  rows.unshift(...Array.from({ length: 60 }, (_, i) => ({ ...rows[2]!, id: "restricted-" + i })));
+  const page = await api.list({ limit: 1 });
+  assert.equal(page.items[0]?.id, "n2");
+  assert.equal(page.nextCursor, "n2");
+});
+
+test("grouped center, snoozes, thread mutes, digest and saved searches discard stale permissions", async () => {
+  const { center, posts } = inbox();
+  const first = await center.notifCenter();
+  assert.equal(first.groups.length, 2);
+  assert.deepEqual(first.snoozed, []);
+  assert.deepEqual(first.mutedThreads, []);
+  assert.deepEqual(first.digest?.summary, { total: 2, byType: { LIKE: 1, FOLLOW: 1 }, topPostId: "public" });
+  assert.equal(first.searchAlerts[0]?.newCount, 1);
+  assert.doesNotMatch(JSON.stringify(first), /not in snippets|blocked|private/);
+  posts[0]!.deletedAt = new Date();
+  const next = await center.notifCenter();
+  assert.equal(next.digest?.summary.topPostId, null);
+  assert.equal(next.digest?.summary.total, 1);
+  assert.deepEqual(next.searchAlerts, []);
+  assert.equal(next.groups[0]?.type, "FOLLOW");
+  await assert.rejects(center.notifSnooze({ id: "n2", hours: 2 }), { code: "NOT_FOUND" });
+});

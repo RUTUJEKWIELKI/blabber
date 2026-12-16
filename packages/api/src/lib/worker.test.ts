@@ -294,3 +294,48 @@ test("S3 GC counts references across sources and dry-run deletes nothing", async
   // Keys outside uploads/ are never touched.
   assert.equal(await deleteUnreferencedObject(orphanDb, "private/x.jpg", silent), "skipped");
 });
+
+test("scheduled post signals are private author-only hints", async () => {
+  const { subscribe } = await import("./realtime");
+  const owner: unknown[] = [];
+  const follower: unknown[] = [];
+  const stopOwner = subscribe("owner", event => owner.push(event));
+  const stopFollower = subscribe("follower", event => follower.push(event));
+  try {
+    await publishDuePosts({
+      post: {
+        findMany: async () => [{ id: "scheduled", authorId: "owner", content: "not in SSE" }],
+        updateMany: async () => ({ count: 1 }),
+      },
+      follow: { findMany: async () => [{ followerId: "follower" }] },
+    }, now, silent);
+    assert.deepEqual(follower, []);
+    assert.equal(owner.length, 1);
+    assert.deepEqual(Object.keys(owner[0] as object).sort(), ["id", "type"]);
+  } finally {
+    stopFollower();
+    stopOwner();
+  }
+});
+
+test("post push delivery and targeted retries carry no stale content or identifiers", async () => {
+  const { runPushSend } = await import("./worker");
+  const retries: any[] = [];
+  const sent: unknown[] = [];
+  const db = {
+    pushSubscription: { findMany: async () => [{ id: "subscription", userId: "reader" }] },
+    job: { create: async ({ data }: any) => { retries.push(data.payload); return data; } },
+  };
+  await runPushSend(db, {
+    userIds: ["reader"], title: "hidden author", body: "hidden snippet", url: "/post/hidden", tag: "post:hidden",
+  }, silent, {
+    config: { publicKey: "test", privateKey: "test", subject: "mailto:test@example.invalid" },
+    send: async (_subscription, payload) => {
+      sent.push(JSON.parse(payload));
+      throw Object.assign(new Error("Retry"), { statusCode: 503 });
+    },
+  });
+  const expected = { title: "incommon", body: "…", url: "/notifications", tag: "notifications" };
+  assert.deepEqual(sent, [expected]);
+  assert.deepEqual(retries, [{ ...expected, userIds: ["reader"], subscriptionIds: ["subscription"], pushAttempt: 2 }]);
+});

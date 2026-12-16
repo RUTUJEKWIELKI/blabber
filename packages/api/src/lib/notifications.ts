@@ -1,28 +1,52 @@
-import { parseMentions } from "./text";
+import type { Context } from "../context";
+import { viewerExclusions } from "./features";
+import { readablePostPreviews } from "./social";
+import { parseMentions, plainTextSnippet } from "./text";
 
 export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED";
 
-type NotificationDb = {
-  notification: {
-    createMany: (args: {
-      data: Array<{
-        recipientId: string;
-        actorId: string;
-        type: NotificationKind;
-        postId?: string | null;
-      }>;
-    }) => Promise<unknown>;
-    findMany?: (args: any) => Promise<Array<{ recipientId: string; type: string }>>;
-  };
-  user: {
-    findMany: (args: any) => Promise<Array<{ id: string }>>;
-  };
-  post?: {
-    findUnique: (args: any) => Promise<{ authorId: string } | null>;
-  };
-  mutedUser?: { findMany: (args: any) => Promise<Array<{ muterId: string }>> };
-  blockedUser?: { findMany: (args: any) => Promise<Array<{ blockerId: string; blockedId: string }>> };
-};
+type NotificationDb = Pick<Context["db"], "user" | "post" | "notification">;
+type Target = { type: string; actorId: string; postId: string | null };
+const accountEvents = new Set(["FOLLOW", "FOLLOW_REQUEST", "FOLLOW_ACCEPTED"]);
+
+/**
+ * A notification is a pointer, never proof that its recipient may still see
+ * the actor or post. Use current policy for every inbox, count and export.
+ * For likes/reposts the actor is not the author, so check both separately.
+ */
+async function notificationAccess<T extends Target>(
+  db: NotificationDb, viewerId: string, rows: readonly T[],
+) {
+  const postIds = [...new Set(rows.flatMap(row => row.postId ? [row.postId] : []))];
+  const exclusions = await viewerExclusions(db, viewerId);
+  const blocked = new Set(exclusions.authorIds);
+  const previews = await readablePostPreviews(db, viewerId, postIds, { exclusions });
+  const allowed = rows.filter(row => row.actorId && !blocked.has(row.actorId) &&
+    (accountEvents.has(row.type) ? row.postId === null : !!row.postId && previews.has(row.postId)));
+  return { allowed, previews };
+}
+
+export async function allowedNotifications<T extends Target>(
+  db: NotificationDb, viewerId: string, rows: readonly T[],
+): Promise<T[]> {
+  if (!rows.length) return [];
+  return (await notificationAccess(db, viewerId, rows)).allowed;
+}
+
+/** Never use post text from the notification query or from a stored digest. */
+export async function notificationPreviews<T extends Target>(
+  db: NotificationDb, viewerId: string, rows: readonly T[],
+) {
+  if (!rows.length) return [];
+  const { allowed, previews } = await notificationAccess(db, viewerId, rows);
+  return allowed.map(row => {
+    const post = row.postId ? previews.get(row.postId) : null;
+    return {
+      ...row,
+      post: post ? { id: post.id, parentId: post.parentId, content: plainTextSnippet(post.content, 280) } : null,
+    };
+  });
+}
 
 export async function notify(
   db: NotificationDb,
@@ -37,19 +61,18 @@ export async function notify(
     (id) => id !== input.actorId,
   );
   if (recipientIds.length === 0) return;
-  let allowed = recipientIds;
-  try {
-    if (db.mutedUser) {
-      const muted = await db.mutedUser.findMany({ where: { mutedId: input.actorId, muterId: { in: recipientIds } }, select: { muterId: true } });
-      const skip = new Set(muted.map((row) => row.muterId));
-      allowed = allowed.filter((id) => !skip.has(id));
-    }
-    if (db.blockedUser) {
-      const blocks = await db.blockedUser.findMany({ where: { OR: [{ blockerId: input.actorId, blockedId: { in: recipientIds } }, { blockedId: input.actorId, blockerId: { in: recipientIds } }] }, select: { blockerId: true, blockedId: true } });
-      const skip = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
-      allowed = allowed.filter((id) => !skip.has(id) || id === input.actorId);
-    }
-  } catch { /* safety tables may not exist before migration in dev */ }
+  const target = { actorId: input.actorId, type: input.type, postId: input.postId ?? null };
+  const allowed: string[] = [];
+  // Bound in-flight policy reads for posts mentioning several people.
+  // An unavailable policy store must never turn into permission to notify.
+  for (let i = 0; i < recipientIds.length; i += 4) {
+    const batch = recipientIds.slice(i, i + 4);
+    const decisions = await Promise.all(batch.map(async recipientId => {
+      const rows = await allowedNotifications(db, recipientId, [target]).catch(() => []);
+      return rows.length > 0;
+    }));
+    allowed.push(...batch.filter((_, index) => decisions[index]));
+  }
   if (allowed.length === 0) return;
   await db.notification.createMany({
     data: allowed.map((recipientId) => ({

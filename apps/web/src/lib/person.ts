@@ -4,8 +4,8 @@ export type PersonSummary = {
   username: string | null;
   image: string | null;
   bio: string | null;
-  followerCount: number;
-  postCount: number;
+  followerCount: number | null;
+  postCount: number | null;
   isSelf: boolean;
   isFollowing: boolean;
 };

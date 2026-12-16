@@ -412,6 +412,8 @@ export const pl: Record<MessageKey, string> = {
   "composer.altPlaceholder": "Opisz obraz",
   "composer.draftRestored": "Przywrócono szkic",
   "composer.singlePostOnly": "Ankieta i termin publikacji dotyczą tylko pojedynczych wpisów. Ta treść zostanie opublikowana od razu, bez ankiety.",
+  "composer.publicImagesOnly": "Zdjęcia można dodawać tylko do publicznych wpisów z publicznego konta. Wyłącz opcję Obraz, aby opublikować sam tekst. Przesłane wcześniej pliki mogą nadal działać pod swoim adresem.",
+  "composer.publicUploadHint": "Każdy, kto ma link, może zobaczyć zdjęcie od razu po przesłaniu, nawet przed publikacją lub po późniejszej zmianie odbiorców.",
   "composer.imagesOff": "Zdjęcia są wyłączone i nie zostaną opublikowane. Włącz ponownie opcję Obraz, aby je dodać.",
   "composer.galleryPriority": "W aktualnościach pojawi się galeria zamiast osobnego obrazu. Tekst alternatywny opisuje pierwsze zdjęcie w galerii.",
   "composer.threadGalleryOnly": "Do wątku trafią tylko zdjęcia z galerii. Osobny obraz nie zostanie opublikowany.",

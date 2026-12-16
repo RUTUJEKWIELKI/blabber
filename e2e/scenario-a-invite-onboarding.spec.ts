@@ -26,6 +26,8 @@ test("A: invite registration, email verification, onboarding, first post", async
   const user = uniqueUser("invited");
   try {
     await test.step("register with the invite code", async () => {
+      // Skip the first-run prompt to verify email first. The full onboarding
+      // flow is exercised explicitly below, after following the verification link.
       await register(page, user, { inviteCode });
       await expect(page).toHaveURL(/\/home/);
     });
