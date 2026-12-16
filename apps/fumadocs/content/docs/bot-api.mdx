@@ -5,7 +5,8 @@ description: Issue a scoped token, read your own public posts, publish deliberat
 
 A bot acts **as the account that created the token**. It is not a new
 user. Published posts appear under the owner's name. Start with a
-disposable public account and `posts:read`. A read-only token cannot post.
+disposable public account and `posts:read`. A read-only token cannot post. Bot API v1 is HTTP only: no WebSocket, SSE,
+or webhook subscriptions. [See the scheduled alternative](./realtime.mdx#what-bots-can-do-instead).
 
 New to bots? [Build your first bot](./first-bot.mdx) before using this reference.
 

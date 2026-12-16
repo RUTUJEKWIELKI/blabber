@@ -3,6 +3,9 @@ title: Messaging, calls and realtime events
 description: Send a DM, page through history, handle requests and receipts, and connect notifications, Web Push, WebRTC and LiveKit to the authenticated event stream.
 ---
 
+To verify delivery in the browser or compare transports, start with the
+[realtime quickstart](../realtime.mdx).
+
 Use the web client's **session** for every procedure on this page, including
 public-channel discovery, GIF search and media configuration. These are
 internal tRPC operations at `/trpc`, not routes for a [bot token](../bot-api.mdx).
@@ -445,7 +448,8 @@ broadcast participants. A decision is `approved` or `rejected`.
 ### Reconnect and polling
 
 The hub ignores malformed frames, stale connections and repeated string
-IDs in its latest 1,000-ID window. After an error it closes the source
+IDs in its latest 1,000-ID window. It registers listeners for 14 of the 16
+server event names above. After an error it closes the source
 and retries with a 1, 2, 4, 8, 16, then 30 second base delay, each with
 ±20% jitter. Hidden tabs defer new connection attempts but keep existing
 streams. The last unsubscribe starts a five-second close grace period.

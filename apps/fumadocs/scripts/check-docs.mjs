@@ -56,6 +56,11 @@ const results = JSON.parse(await get("/api/search?query=token", "application/jso
 assert.ok(results.some((item) => item.url.startsWith("/docs/bot-api")), "token search");
 const firstBotResults = JSON.parse(await get("/api/search?query=first%20bot", "application/json"));
 assert.ok(firstBotResults.some((item) => item.url.startsWith("/docs/first-bot")), "first bot search");
+const realtimeResults = JSON.parse(await get("/api/search?query=realtime%20quickstart", "application/json"));
+assert.ok(realtimeResults.some((item) => item.url.startsWith("/docs/realtime")), "realtime quickstart search");
+const realtimeDoc = await get("/docs/realtime.md", "text/");
+assert.ok(realtimeDoc.includes("GET /api/events"), "realtime auth route");
+assert.ok(realtimeDoc.includes("useChatEvents"), "shared web hub example");
 const openApi = JSON.parse(await get("/openapi/bot-v1.json", "application/json"));
 assert.ok(openApi.openapi.startsWith("3.1."));
 for (const [path, methods] of Object.entries({
