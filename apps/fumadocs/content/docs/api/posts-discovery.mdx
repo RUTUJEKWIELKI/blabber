@@ -423,8 +423,14 @@ return arrays of these cards. None supports a cursor.
   candidates, prioritizing an exact username even outside that sample.
   Blocked, muted and inactive accounts are excluded. Returns at most 12
   with other matches sorted by `popular` (default, followers first) or `newest`.
-- `user.suggestions({ limit? })`: popular accounts excluding yourself
-  and those you follow. Default 5, range 1–20.
+- `user.suggestions({ limit?, basis? })`: popular public accounts excluding
+  yourself and those you follow. Default 5, range 1–20. Onboarding requests
+  `basis: "interests"` only on the People step. When you have saved catalog
+  interests, a bounded sample of matches comes first, with popular accounts
+  filling gaps. That mode requires public matching preferences for
+  candidates; a missing preference row is not consent. No shared slugs or
+  scores are returned. Without catalog interests it sorts eligible candidates by popularity.
+  UI language is not a reading or writing language signal.
 - `user.trendingPeople({ limit? })`: ranked by follows created in the
   last seven days. Default 8, range 1–20. The displayed `followerCount`
   is the total, not the weekly gain.
