@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DomainSettings } from "@/components/social/domain-proof";
 import { ProfileEditorMedia } from "@/components/profile-editor-media";
+import { FeedPreferencePanel } from "./feed-preferences";
+import { previewFeedPreferences } from "@/lib/feed-preview";
 import { InterestPicker } from "@/components/extras/interest-picker";
 import { QuietSettingsSection } from "@/components/unique/quiet-settings";
 import { inputCls, labelCls } from "@/components/extras/shared";
@@ -661,6 +663,7 @@ export function DiscoverySection({ user }: { user: { id: string } }) {
             <input value={musicStatus} maxLength={120} disabled={!profileLoaded} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending || !profileLoaded}>{t("extras.musicStatusSave")}</Button>
         </form>
+        {previewFeedPreferences() && <FeedPreferencePanel key={user.id} viewerId={user.id} />}
         <QuietSettingsSection />
       </div>
     </Section>

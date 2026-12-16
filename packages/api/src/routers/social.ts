@@ -1,3 +1,5 @@
+import { askFeedback, isAskQuestion } from "../lib/ask-feedback";
+import { notify } from "../lib/notifications";
 import { profileDomain } from "../lib/domain-verification";
 import { readPage } from "../lib/reader";
 import { createSharedRateLimiter } from "../lib/rate-limit";
@@ -147,7 +149,7 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
 }
 
 async function requireOwnPostMeta(db: any, me: string, postId: string) {
-  const post = await db.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } } });
+  const post = await db.post.findUnique({ where: { id: postId }, select: { id: true, authorId: true, parentId: true, content: true, deletedAt: true, moderation: { select: { postId: true } } } });
   if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   if (post.authorId !== me) throw new TRPCError({ code: "FORBIDDEN", message: "You can only change your own posts" });
   return post;
@@ -612,24 +614,50 @@ export const socialRouter = router({
       return { meta };
     }),
 
+  askFeedback: protectedProcedure
+    .input(z.object({ mode: z.enum(["respond", "mine"]) }))
+    .query(({ ctx, input }) => askFeedback(ctx.db, ctx.session.user.id, input.mode)),
+
   pinBestReply: protectedProcedure
     .input(z.object({ postId: z.string().min(1), replyId: z.string().min(1).nullish() }))
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
-      await requireOwnPostMeta(db, me, input.postId);
-      if (input.replyId) {
-        const reply = await db.post.findUnique({
-          where: { id: input.replyId },
-          select: { id: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } },
-        });
-        if (!reply || !isPostVisible(reply) || reply.parentId !== input.postId ||
-            !(await readablePostIds(db, me, [input.replyId])).has(input.replyId)) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "That reply does not belong to this post" });
+      // Concurrent selections can serialize in either order. Retry the
+      // complete snapshot once; never retry just the notification.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await ctx.db.$transaction(async tx => {
+            const post = await requireOwnPostMeta(tx, me, input.postId);
+            const ask = isAskQuestion(post);
+            const reply = input.replyId ? await tx.post.findUnique({
+              where: { id: input.replyId },
+              select: { id: true, parentId: true, authorId: true },
+            }) : null;
+            const ids = input.replyId ? [post.id, input.replyId] : [post.id];
+            const allowed = await readablePostIds(tx, me, ids);
+            if (!allowed.has(post.id)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+            if (input.replyId && (!reply || reply.parentId !== post.id || !allowed.has(reply.id) ||
+                (ask && reply.authorId === me))) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "That reply does not belong to this post" });
+            }
+
+            const meta = await upsertPostMeta(tx, me, post.id, { bestReplyId: reply?.id ?? null });
+            if (ask && reply) {
+              // Selecting a helpful reply is the signal, not a heuristic
+              // about reply length. Consume even a muted delivery attempt.
+              const first = await tx.askFeedbackReceipt.createMany({
+                data: [{ postId: post.id }], skipDuplicates: true,
+              });
+              if (first.count === 1) {
+                await notify(tx, { actorId: me, recipientIds: [reply.authorId], type: "HELPFUL", postId: reply.id });
+              }
+            }
+            return { meta };
+          }, { isolationLevel: "RepeatableRead" });
+        } catch (error) {
+          if (attempt || (error as { code?: string })?.code !== "P2034") throw error;
         }
       }
-      const meta = await upsertPostMeta(db, me, input.postId, { bestReplyId: input.replyId ?? null });
-      return { meta };
     }),
 
   editHistoryDiff: protectedProcedure

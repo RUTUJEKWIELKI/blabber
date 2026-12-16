@@ -88,6 +88,7 @@ model PostMetaSocial {
   replyPolicy      String   @default("everyone")
   // everyone | nobody
   quotePolicy      String   @default("everyone")
+  language         String?
   discussionClosed Boolean  @default(false)
   // Pinned best reply (a Post id whose parentId is this post).
   bestReplyId      String?

@@ -71,13 +71,46 @@ statement has a 350 ms deadline and the transaction has a 2.5 s cap. Timeout
 or access-check errors abort the result. The guarded opt-in PostgreSQL test
 uses synthetic data, not production-scale plans or load.
 
-Before any serving integration, keep the full path off by default. Verify
-plans on realistic fixtures, measure ring misses, and keep only
-IDs/source labels in a short-lived cross-instance viewer-bound snapshot. Recheck
-current visibility and discovery eligibility before hydration and never return
-cached card contents or use expired cursors for a different viewer or filter.
-Leave chronological Following, Latest and Quiet unchanged. Gate explicit
-language filters and reversible preference controls separately.
+### Local-only rehearsal
+
+`packages/api/src/lib/for-you-local.ts` creates a protected **test caller**.
+It is not registered in the application router and cannot be selected by a
+browser request or production flag. The live For You, Following, Latest and
+Quiet paths are unchanged. The test requires an explicit opt-in, a synthetic
+loopback database and a dedicated loopback Redis instance.
+
+For eligible public discovery only, More and Less adjust one matching topic
+by +0.07 or −0.07. More can retrieve candidates without also giving them the
+normal interest bonus. A matching declared language adds 0.03. With an
+explicit language selection, a known mismatch is excluded; missing or unknown
+labels pass. The adjustment is capped at ±0.10. Private graph posts do not
+supply these signals. Reports and the interface language are not inputs.
+
+The first request stores up to 160 ordered IDs with source labels, graph and
+discovery provenance, preference revision and expiry. The Redis value and
+20-slot continuation are encrypted separately and bound to the viewer;
+neither stores card contents. Instances share a key and a non-sliding
+ten-minute expiry. Delivery rechecks the viewer, current policy, discovery
+eligibility, original graph access and declared language before hydrating
+cards and authorizing quotes and counts. Revoked slots are skipped; a short
+or empty page can still have a continuation. Expired, altered, wrong-viewer
+and stale-preference cursors are rejected, never sent to legacy page one.
+A cache failure stops pagination instead of returning unverified results.
+
+Run from `packages/api` after generating Prisma and applying all migrations
+to an isolated `blabber_test` database as user `blabber`. Set `DATABASE_URL`
+and `REDIS_URL` to those local fixtures. Do not run competing writers.
+
+```sh
+CI=true NODE_ENV=test RUN_FOR_YOU_PG=1 RUN_FOR_YOU_REDIS=1 \
+  node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 \
+  src/lib/for-you-postgres.pg.test.ts src/lib/for-you-local.pg.test.ts
+```
+
+Before any serving integration, verify query plans on realistic fixtures,
+measure ring misses and total latency, validate a production key lifecycle,
+and design an explicit refresh path for expired sessions. Keep experiments
+off until separately approved.
 
 Before collecting impressions, decide how to distinguish human actions from
 bot/delegated actions; historical provenance is incomplete. Measure only
@@ -90,6 +123,13 @@ replies within 24 hours, D7 retention, creator exposure and its concentration,
 hides, reports, empty pages and p95 latency as evaluations or guardrails. Stop
 on any audience failure, repeat/ordering regressions, or a sustained p95
 latency increase of more than 10% relative to the control during a later pilot.
+
+The offline impression ledger exercises qualification and deduplication with
+synthetic facts. It keeps short-lived keyed digests and position bands only;
+its seven-day in-memory window is not a production storage policy. Neither
+the browser nor a public API calls it. Before any real collection, use a
+server-owned served snapshot and known human provenance, test retention and
+key changes across processes, and obtain approval for an actual pilot.
 
 ### Ranking evolution and release gates
 

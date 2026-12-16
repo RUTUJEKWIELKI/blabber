@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **414** procedures registered by the app router.
+This source-generated inventory lists all **420** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -34,6 +34,8 @@ Source: `packages/api/src/routers/post.ts`.
 | `post.list` | query | Session | Schema |
 | `post.trendingHashtags` | query | Session | Schema |
 | `post.byId` | query | Session | Schema |
+| `post.replyImagesAvailable` | query | Session | None declared |
+| `post.readReplyImage` | mutation | Session | Schema |
 | `post.create` | mutation | Session | Schema |
 | `post.update` | mutation | Session | Schema |
 | `post.delete` | mutation | Session | Schema |
@@ -262,7 +264,17 @@ Source: `packages/api/src/routers/extras.ts`.
 | `extras.listSpaces` | query | Session | None declared |
 | `extras.createSpace` | mutation | Session | Schema |
 | `extras.getSpace` | query | Session | Schema |
+| `extras.updateSpaceGuide` | mutation | Session | Schema |
 | `extras.addConversationToSpace` | mutation | Session | Schema |
+
+## feedPreferences
+
+Source: `packages/api/src/routers/feed-preferences.ts`.
+
+| Procedure | Operation | Base authentication | Input |
+| --- | --- | --- | --- |
+| `feedPreferences.read` | query | Session | Schema |
+| `feedPreferences.save` | mutation | Session | Schema |
 
 ## admin
 
@@ -400,6 +412,7 @@ Source: `packages/api/src/routers/social.ts`.
 | `social.createArticle` | mutation | Session | Schema |
 | `social.threadPosts` | query | Session | Schema |
 | `social.setDiscussionClosed` | mutation | Session | Schema |
+| `social.askFeedback` | query | Session | Schema |
 | `social.pinBestReply` | mutation | Session | Schema |
 | `social.editHistoryDiff` | query | Session | Schema |
 | `social.translationStatus` | query | Session | None declared |

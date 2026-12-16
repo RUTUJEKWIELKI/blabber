@@ -172,7 +172,7 @@ Changing the audience cannot recall a previously shared file.
 
 New covers, `imageUrl`, `linkImage` and nonempty galleries require a public
 account and an explicit `visibility: "public"` on a top-level post, thread
-or article. Do not attach images to replies. When narrowing an existing
+or article. Do not attach public image URLs to replies. When narrowing an existing
 post, omit the gallery field or pass `[]` to clear it. Ordinary links in
 text and `linkUrl` are unaffected. Do not upload sensitive files.
 Except for `content`, these inputs may be omitted. `meta` and `pollOptions`
@@ -183,6 +183,27 @@ restrict it in a second request. Unset top-level settings explicitly
 record the public default. Public exports require an explicit eligible
 public marker; legacy records without one keep their signed-in behavior
 but are not exported automatically.
+
+### Protected reply images
+
+Check `post.replyImagesAvailable` with a query before offering the picker.
+This checks key configuration, not the availability of the database or decoder.
+For one immediate, direct reply, send `replyImage: { authorId, parentId, mime,
+base64, alt }` alongside `content`, `parentId` and `meta: { visibility: "inherit" }`.
+The IDs must match the session and reply target. Use canonical standard
+Base64 without a data URL prefix, a still PNG, JPEG or WebP (512 KiB before
+encoding, at most 8 MP), the matching image MIME type and nonempty alt text
+(up to 300 characters). Do not combine with a quote, schedule, poll,
+link preview, public image, or publication receipt.
+
+Cards can include `hasReplyImage: true`, never the image bytes or alt text.
+On explicit reveal, use the `post.readReplyImage` mutation with `{ id, viewerId }`.
+It returns `{ base64, alt }` for a WebP image. The session must match the viewer and
+still have access to the reply and its parent. Do not persist, preload,
+or publish the result as a URL. An inaccessible or nonexistent photo
+returns `NOT_FOUND`; a disabled server returns `SERVICE_UNAVAILABLE`.
+This is not end-to-end encryption. Access changes cannot revoke copies
+a reader has already saved.
 
 ### Mentions and notifications
 
@@ -519,6 +540,40 @@ async function saveForLater(postId: string, collectionId: string) {
 A shared collection requires sign-in. It shows the collection's name,
 owner and eligible posts, not the owner's private notes or tag list.
 Bookmark fields on each returned card describe the **reader**.
+
+## Private For You controls (local evaluation only)
+
+After applying `20261218040000_feed_preferences` and generating Prisma,
+run an isolated test or development API with `FOR_YOU_PREVIEW=true` and
+the local Vite development server with `VITE_FOR_YOU_PREVIEW=true`.
+Both switches default off. Production never enables the preferences
+procedures, even with the API flag. The panel in **Settings → Discovery**
+changes only explicit offline ranking inputs, not the live feed.
+
+- `feedPreferences.read` (session query) accepts `{ viewerId }`. The
+  supplied ID must match the session; it does not select another user.
+  Returns `{ preferences: { revision, languages, more, less }, topics }`.
+  No stored choices means revision `"none"` and three empty lists.
+- `feedPreferences.save` (session mutation) accepts
+  `{ viewerId, preferences }`. Send the current revision, distinct language
+  labels from `packages/api/src/lib/feed-languages.ts`, and two disjoint
+  lists of catalog topic slugs. Returns the replacement with a new opaque
+  revision. A stale write returns `CONFLICT`; reload before editing again.
+  Clearing any individual choice or resetting all three lists requires
+  **Save**. Reset does not change public interests, follows or reports.
+
+The local editor lets authors explicitly label a post, thread or article
+with optional metadata `language`. No value is inferred from profile,
+text or interface language. The preview filter excludes declared mismatches
+among eligible public recommendations; unknown languages remain eligible.
+Graph-only items are not mined for preference signals. No preference inputs
+come from reports, inbox activity or inferred identity. These are topic
+controls, not post-specific feedback or a rollout of a new live feed.
+
+For rollback, disable both switches and revert application code first.
+Retain the additive table and nullable column for a non-destructive rollback.
+Dropping either loses explicit choices: restore from a verified backup before
+attempting schema recovery. Reapplying SQL alone cannot restore data.
 
 ## Personalization is not ranking
 

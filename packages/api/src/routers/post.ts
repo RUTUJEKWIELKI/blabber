@@ -4,10 +4,14 @@ import { z } from "zod";
 import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
 import { prepareRecommendations, rankFeed, rankTrendingTags } from "../lib/feed-ranking";
+import { isAskQuestion } from "../lib/ask-feedback";
 import { notify, notifyPostPublished } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags, plainTextSnippet } from "../lib/text";
 import { interactionWhere, visiblePostCards } from "../lib/post-cards";
+import {
+  assertActiveMediaUser, prepareReplyImage, readReplyImage, replyImageSchema, replyImagesAvailable, sealReplyImage,
+} from "../lib/private-reply-media";
 import { publicationAttempt, publishReceipt } from "../lib/publish-receipt";
 import { postCursor, readPostCursor } from "../lib/post-cursor";
 import { readablePostIds } from "../lib/social";
@@ -41,7 +45,7 @@ function serializeQuoted(post: any) {
   if (!post || !isPostVisible(post)) return null;
   return { id: post.id, content: post.content, createdAt: post.createdAt.toISOString(), author: post.author, imageUrl: post.imageUrl ?? null, imageAlt: post.imageAlt ?? null };
 }
-function serializePost(post: PostRecord, currentUserId: string) {
+export function serializePost(post: PostRecord, currentUserId: string) {
   const pollOptions = (post.pollOptions ?? []).map((option: any) => ({ id: option.id, label: option.label, votes: option._count?.votes ?? option.votes?.length ?? 0 }));
   const pollTotal = pollOptions.reduce((sum: number, o: any) => sum + o.votes, 0);
   return {
@@ -53,6 +57,7 @@ function serializePost(post: PostRecord, currentUserId: string) {
     pinnedAt: post.pinnedAt?.toISOString() ?? null,
     scheduledAt: post.scheduledAt?.toISOString() ?? null,
     viewCount: post.viewCount ?? 0,
+    ...(post.parentId && post.privateReplyMedia?.postId === post.id ? { hasReplyImage: true } : {}),
     imageUrl: post.imageUrl ?? null,
     imageAlt: post.imageAlt ?? null,
     linkUrl: post.linkUrl ?? null,
@@ -76,12 +81,14 @@ function serializePost(post: PostRecord, currentUserId: string) {
     social: post._social ?? null,
     parentAuthorId: post._parentAuthorId ?? null,
     isBestReply: Boolean(post._isBestReply),
+    isAskReply: Boolean(post._isAskReply),
   };
 }
 
-function postInclude(currentUserId: string) {
+export function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
+    ...(replyImagesAvailable() ? { privateReplyMedia: { select: { postId: true } } } : {}),
     moderation: { select: { postId: true } },
     quotedPost: { select: { id: true, authorId: true, parentId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: { where: interactionWhere(currentUserId) } } } } },
@@ -447,6 +454,7 @@ export const postRouter = router({
         const reply = {
           ...visiblePost,
           _parentAuthorId: visibleParent.authorId,
+          _isAskReply: isAskQuestion(visibleParent),
           _isBestReply: visibleParent._social?.bestReplyId === visiblePost.id,
         };
         return {
@@ -468,7 +476,7 @@ export const postRouter = router({
       // Pinned best reply first, the rest chronological.
       const bestReplyId = visiblePost._social?.bestReplyId ?? null;
       const replies = visibleReplies
-        .map((reply: any) => ({ ...reply, _parentAuthorId: post.authorId, _isBestReply: reply.id === bestReplyId }))
+        .map((reply: any) => ({ ...reply, _parentAuthorId: post.authorId, _isAskReply: isAskQuestion(visiblePost), _isBestReply: reply.id === bestReplyId }))
         .sort((a: any, b: any) => Number(b.id === bestReplyId) - Number(a.id === bestReplyId));
 
       return {
@@ -478,11 +486,24 @@ export const postRouter = router({
       };
     }),
 
+  replyImagesAvailable: protectedProcedure.query(() => replyImagesAvailable()),
+
+  // POST-only and uncached. A detail card contains only the existence bit.
+  readReplyImage: protectedProcedure
+    .input(z.strictObject({ id: z.string().min(1).max(256), viewerId: z.string().min(1).max(256) }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.session.user.id !== input.viewerId) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "post.replyMediaMissing" });
+      }
+      return readReplyImage(ctx.db, ctx.session.user.id, input.id);
+    }),
+
   create: protectedProcedure
     .input(
       z.object({
         content: postContentSchema,
         attempt: publicationAttempt.optional(),
+        replyImage: replyImageSchema.optional(),
         parentId: z.string().min(1).nullish(),
         quotedPostId: z.string().min(1).nullish(),
         imageUrl: urlSchema.nullish(),
@@ -509,6 +530,11 @@ export const postRouter = router({
       if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Scheduled time must be in the future" });
       }
+      if (input.replyImage && (!parentId || input.attempt || input.quotedPostId || scheduledAt || input.pollOptions ||
+          input.imageUrl || input.imageAlt || input.linkImage || input.linkTitle || input.linkDescription || input.linkUrl)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "composer.replyMediaInvalid" });
+      }
+      const media = input.replyImage && parentId ? await prepareReplyImage(input.replyImage, authorId, parentId) : null;
       const receipt = publishReceipt(authorId, input);
       if (receipt) {
         const prior = await replayPublication(ctx.db, receipt);
@@ -517,6 +543,7 @@ export const postRouter = router({
       // Target authorization, list ownership and both writes are a single
       // operation. A missing table or a failed policy write rolls back the post.
       const write = () => ctx.db.$transaction(async (tx) => {
+        if (media) await assertActiveMediaUser(tx, authorId);
         await assertOwnedPostAudience(tx, authorId, publication, input);
         for (const [kind, id] of [["reply", parentId], ["quote", input.quotedPostId]] as const) {
           if (!id) continue;
@@ -555,10 +582,14 @@ export const postRouter = router({
         const social = await tx.postMetaSocial.create({
           data: { postId: created.id, authorId, ...publication },
         });
+        if (media && parentId) {
+          const sealed = sealReplyImage(media, { id: created.id, parentId, authorId });
+          await tx.privateReplyMedia.create({ data: { postId: created.id, sealed }, select: { postId: true } });
+        }
         if (receipt) {
           await tx.postPublishReceipt.create({ data: { ...receipt, postId: created.id } });
         }
-        return { ...created, _social: serializePostMeta(social) };
+        return { ...created, _social: serializePostMeta(social), privateReplyMedia: media ? { postId: created.id } : null };
       }, { isolationLevel: "RepeatableRead" });
       let post;
       try {

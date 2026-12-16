@@ -27,6 +27,8 @@ export async function readPostCursor(
   db: any, viewerId: string, cursor?: string | null, scheduledOnly = false,
 ): Promise<string | undefined> {
   if (!cursor) return undefined;
+  // A snapshot continuation is never a raw legacy ID or a fresh page.
+  if (cursor.startsWith("fy1.")) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid feed cursor" });
   if (!cursor.startsWith("v1.")) {
     // Raw legacy anchors are accepted only while readable. An inaccessible
     // and an unknown anchor get exactly the same response.

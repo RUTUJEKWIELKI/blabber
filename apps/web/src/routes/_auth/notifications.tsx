@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, UserCheck, UserPlus } from "lucide-react";
+import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, Trophy, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/_auth/notifications")({
 const TYPE_META = {
   LIKE: { icon: Heart, verb: "notifications.likedPost" },
   REPLY: { icon: MessageCircle, verb: "notifications.repliedPost" },
+  HELPFUL: { icon: Trophy, verb: "askFeed.alert" },
   FOLLOW: { icon: UserPlus, verb: "notifications.startedFollowing" },
   MENTION: { icon: AtSign, verb: "notifications.mentionedYou" },
   QUOTE: { icon: Quote, verb: "notifications.quotedPost" },
@@ -226,6 +227,7 @@ function NotificationsPage() {
             ["all", "notifications.filterAll"],
             ["LIKE", "notifications.filterLikes"],
             ["REPLY", "notifications.filterReplies"],
+            ["HELPFUL", "askFeed.helpful"],
             ["FOLLOW", "notifications.filterFollows"],
             ["MENTION", "notifications.filterMentions"],
             ["QUOTE", "notifications.filterQuotes"],

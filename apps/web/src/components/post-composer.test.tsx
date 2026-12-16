@@ -434,3 +434,23 @@ describe("post composer", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
+
+it("keeps language undeclared by default and sends only the author's explicit preview selection", async () => {
+  vi.stubEnv("VITE_FOR_YOU_PREVIEW", "true");
+  try {
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ onPosted, initialContent: "Hello" });
+    await user.click(button("Options"));
+    const language = screen.getByRole("combobox", { name: "Post language (optional)" });
+    expect(language).toHaveTextContent("Not specified");
+    await user.click(language);
+    await user.click(await screen.findByRole("option", { name: "Polski" }));
+    await waitFor(() => expect(readDraft(localStorage, draftStorageKey(author.id))?.options.language).toBe("pl"));
+    await user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const publish = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("post.create"));
+    expect(JSON.parse(String(publish?.[1]?.body))[0].meta.language).toBe("pl");
+    await user.click(button("Options"));
+    expect(screen.getByRole("combobox", { name: "Post language (optional)" })).toHaveTextContent("Not specified");
+  } finally { vi.unstubAllEnvs(); }
+});

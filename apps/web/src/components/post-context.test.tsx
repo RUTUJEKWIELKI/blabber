@@ -24,14 +24,19 @@ function card(id: string, name: string, parentId: string | null) {
     imageUrl: null, imageAlt: null, linkUrl: null, linkTitle: null, linkDescription: null,
     linkImage: null, quotedPost: null, poll: null, bookmarkedByMe: false, quoteCount: 0,
     bookmarkNote: null, bookmarkCollectionId: null, hashtags: [], viewCount: 1,
-    social: null, parentAuthorId: null, isBestReply: false,
+    social: null, parentAuthorId: null, isBestReply: false, isAskReply: false,
   };
 }
 
 // Keep the real route, card, menu, composer, cache and tRPC serializer.
-function openReply(deny = false) {
+function openReply(deny = false, askOwner?: string) {
   const parent = card("root", "Alex", null);
-  const post = { ...card("direct", "Sam", parent.id), repostCount: 1, repostedByMe: true };
+  const post = {
+    ...card("direct", "Sam", parent.id), repostCount: 1, repostedByMe: true,
+    isAskReply: !!askOwner, parentAuthorId: askOwner ?? null,
+  };
+  if (askOwner) { parent.author.id = askOwner; parent.content = "#Ask What helps?"; }
+  const helpful: { postId: string; replyId: string | null }[] = [];
   const views: string[] = [];
   let muted = false;
   const muteIntents: { threadKey: string; muted: boolean }[] = [];
@@ -58,6 +63,11 @@ function openReply(deny = false) {
         muted = input[i].muted;
         return { result: { data: { threadKey: parent.id, muted } } };
       }
+      if (method === "social.pinBestReply") {
+        helpful.push(input[i]);
+        post.isBestReply = input[i].replyId === post.id;
+        return { result: { data: { meta: { bestReplyId: input[i].replyId } } } };
+      }
       if (method === "post.toggleRepost") {
         intents.push(input[i]);
         post.repostedByMe = input[i].reposted;
@@ -75,7 +85,7 @@ function openReply(deny = false) {
     context: { queryClient: cache, trpc },
   });
   render(<QueryClientProvider client={cache}><RouterProvider router={router} /></QueryClientProvider>);
-  return { router, user: userEvent.setup(), views, intents, release, muteIntents };
+  return { router, user: userEvent.setup(), views, intents, release, muteIntents, helpful };
 }
 
 beforeEach(() => {
@@ -134,5 +144,24 @@ describe("reply deep links", () => {
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Undo repost" }));
     await waitFor(() => expect(intents).toEqual([{ id: "direct", reposted: false }]));
     expect(await within(article).findByRole("button", { name: "Repost" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("Ask reply actions", () => {
+  it("allows only the question owner to mark a direct answer helpful and remove the mark", async () => {
+    const { user, helpful } = openReply(false, "reader");
+    await user.click(await screen.findByRole("button", { name: "Mark helpful and resolve" }));
+    const undo = await screen.findByRole("button", { name: "Remove helpful mark" });
+    expect(screen.getByText("Helpful answer")).toBeInTheDocument();
+    await waitFor(() => expect(undo).toBeEnabled());
+    await user.click(undo);
+    await screen.findByRole("button", { name: "Mark helpful and resolve" });
+    expect(helpful).toEqual([{ postId: "root", replyId: "direct" }, { postId: "root", replyId: null }]);
+  });
+
+  it("does not offer answer selection to a visitor", async () => {
+    openReply(false, "visitor");
+    await screen.findByRole("article", { name: "Sam" });
+    expect(screen.queryByRole("button", { name: "Mark helpful and resolve" })).not.toBeInTheDocument();
   });
 });

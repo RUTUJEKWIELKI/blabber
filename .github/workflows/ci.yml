@@ -168,11 +168,25 @@ jobs:
           RUN_PUBLIC_ACCESS_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/public-access.pg.test.ts
 
-      - name: Concurrent publication and retry against real PostgreSQL
+      - name: Publication retries and first helpful reply against real PostgreSQL
         working-directory: packages/api
         env:
           RUN_POST_PUBLISH_PG: "1"
-        run: node --import tsx --import ../db/test/local-postgres.mjs --test src/routers/post-publish.pg.test.ts
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/post-publish.pg.test.ts src/routers/ask-feedback.pg.test.ts
+
+      - name: Private reply images against real PostgreSQL
+        working-directory: packages/api
+        env:
+          RUN_REPLY_MEDIA_PG: "1"
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test src/routers/reply-media.pg.test.ts
+
+      - name: Offline For You with synthetic PostgreSQL and Redis data
+        working-directory: packages/api
+        env:
+          RUN_FOR_YOU_PG: "1"
+          RUN_FOR_YOU_REDIS: "1"
+          REDIS_URL: redis://127.0.0.1:6379
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/lib/feed-preferences.pg.test.ts src/lib/for-you-postgres.pg.test.ts src/lib/for-you-local.pg.test.ts
 
   e2e:
     name: ${{ matrix.label }}
@@ -258,6 +272,10 @@ jobs:
           pnpm run db:generate
           cd packages/db && pnpm exec prisma migrate deploy
       - name: Build web and server
+        # The full suite exercises the real service worker. Vite removes its
+        # registration under NODE_ENV=test. Keep runtime test settings unchanged.
+        env:
+          NODE_ENV: ${{ matrix.suite == 'full' && 'production' || 'test' }}
         run: pnpm run build
       - name: Cache Playwright browsers
         uses: actions/cache@v6
@@ -271,6 +289,7 @@ jobs:
         # Postgres transport shares its Neon module. Both apps build above.
         # Each background job starts at the repository root.
         run: |
+          export REPLY_MEDIA_SECRET="$(openssl rand -base64 32)"
           (cd apps/server && exec nohup node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) > /tmp/server.log 2>&1 &
           (cd apps/web && exec nohup pnpm exec vite preview --port 3001 --strictPort) > /tmp/web.log 2>&1 &
           for i in $(seq 1 60); do
@@ -290,6 +309,8 @@ jobs:
         run: pnpm exec playwright test --config e2e/playwright.config.ts --project=chromium
       - name: Full Playwright regression suite
         if: matrix.suite == 'full'
+        env:
+          E2E_PRIVATE_REPLY_MEDIA: "true"
         run: pnpm exec playwright test --config e2e/playwright.config.ts
       - name: Upload visual layout audit only
         if: failure() && matrix.suite == 'full'

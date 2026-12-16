@@ -31,6 +31,7 @@ export type EligibleFeatures = {
   // Distinct eligible humans with useful public actions, with at most
   // one per actor. Caller excludes bots, self and unknown legacy actors.
   usefulEngagedPeople: number;
+  preferenceDelta?: number;
 };
 
 type RankingInput = {
@@ -94,6 +95,8 @@ export function rankForYouOffline(input: RankingInput): RankedForYou[] {
     const freshness = 2 ** (-(asOfMs - post.publishedAtMs) / DAY_MS);
     const usefulEngagement = Math.log2(1 + people) / Math.log2(1 + USEFUL_ENGAGEMENT_CAP);
     const weights = FOR_YOU_WEIGHTS;
+    const delta = post.preferenceDelta ?? 0;
+    const preference = publicDiscovery.has(id) && Number.isFinite(delta) ? Math.min(0.10, Math.max(-0.10, delta)) : 0;
     return [{
       id, post, sources: allowedSources, underexposed,
       explorationOnly: underexposed && allowedSources.length === 1,
@@ -101,7 +104,7 @@ export function rankForYouOffline(input: RankingInput): RankedForYou[] {
         weights.relationship * unit(post.relationship) +
         weights.freshness * freshness +
         weights.usefulEngagement * usefulEngagement +
-        weights.exploration * Number(underexposed),
+        weights.exploration * Number(underexposed) + preference,
     }];
   }).sort((a, b) => b.score - a.score ||
     b.post.publishedAtMs - a.post.publishedAtMs || (a.id === b.id ? 0 : a.id > b.id ? -1 : 1));

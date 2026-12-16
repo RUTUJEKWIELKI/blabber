@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { FEED_LANGUAGES } from "./feed-languages";
 
 import type { Context } from "../context";
 
@@ -25,6 +26,7 @@ const fields = z.strictObject({
   contentWarning: z.string().trim().max(120).nullish(),
   replyPolicy: postReplyPolicySchema.optional(),
   quotePolicy: postQuotePolicySchema.optional(),
+  language: z.enum(FEED_LANGUAGES).nullish(),
   gallery: z.array(mediaUrl).max(8).optional(),
 });
 

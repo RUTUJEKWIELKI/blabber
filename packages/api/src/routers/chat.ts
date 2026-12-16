@@ -40,7 +40,7 @@ const shouldCountChannelView = createChannelViewDeduper();
 const me = (ctx: Ctx) => ctx.session.user.id;
 const idInput = z.object({ conversationId: z.string().min(1) });
 const userSelect = { id: true, name: true, username: true, image: true } as const;
-const participantInclude = { user: { select: userSelect } } as const;
+const participantInclude = { user: { select: { ...userSelect, chatReadReceipts: true } } } as const;
 
 const notFound = (what: string) => new TRPCError({ code: "NOT_FOUND", message: `That ${what} does not exist` });
 const forbidden = (message: string) => new TRPCError({ code: "FORBIDDEN", message });
@@ -99,7 +99,7 @@ async function publishToConversation(ctx: Ctx, conversationId: string, event: Re
   );
 }
 
-function serializeParticipant(row: any) {
+function serializeParticipant(row: any, viewerId: string, viewerActive: boolean) {
   return {
     id: row.user.id,
     name: row.user.name,
@@ -109,7 +109,9 @@ function serializeParticipant(row: any) {
     role: row.role,
     status: row.status,
     joinedAt: row.joinedAt?.toISOString() ?? null,
-    lastReadAt: row.lastReadAt?.toISOString() ?? null,
+    lastReadAt: row.user.id === viewerId || (viewerActive && row.status === "active" && row.user.chatReadReceipts === true)
+      ? row.lastReadAt?.toISOString() ?? null
+      : null,
   };
 }
 
@@ -154,7 +156,7 @@ function summarize(
     mutedUntil: myParticipant?.mutedUntil?.toISOString() ?? null,
     wallpaper: myParticipant?.wallpaper ?? null,
     color: myParticipant?.color ?? null,
-    participants: participants.map(serializeParticipant),
+    participants: participants.map((participant) => serializeParticipant(participant, viewerId, myParticipant?.status === "active")),
   };
 }
 
@@ -1229,7 +1231,7 @@ export const chatRouter = router({
     }),
 
   markRead: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    await requireParticipant(ctx, input.conversationId, { allowRequest: true });
+    const participant = await requireParticipant(ctx, input.conversationId, { allowRequest: true });
     const readAt = new Date();
     await ctx.db.conversationParticipant.update({
       where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
@@ -1251,7 +1253,7 @@ export const chatRouter = router({
       where: { id: me(ctx) },
       select: { chatReadReceipts: true },
     });
-    if (user?.chatReadReceipts !== false) {
+    if (participant.status === "active" && user?.chatReadReceipts === true) {
       await publishToConversation(ctx, input.conversationId, {
         type: "read",
         payload: { readAt: readAt.toISOString() },

@@ -13,12 +13,15 @@ import { toast } from "sonner";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
+import { FEED_LANGUAGES, type FeedLanguage } from "@blabber/api/lib/feed-languages";
+import { previewFeedPreferences } from "@/lib/feed-preview";
 import { PostComposerDetails } from "./post-composer-details";
 import { useI18n } from "@/lib/i18n";
 import { beginPublication, deleteLocalDraft, isEmptyDraft, matchesDraft, type PublishAttempt, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
 import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
-import { trpc } from "@/utils/trpc";
+import { trpc, trpcClient } from "@/utils/trpc";
+import { ReplyImagePicker, type PendingImage } from "./reply-image";
 import { QuotedPost } from "./post-extras";
 import { MarkdownLite, readingTimeMinutes } from "./social/markdown";
 import type { FeedPost } from "./post-card";
@@ -107,9 +110,16 @@ export function PostComposer({
   const [showPoll, setShowPoll] = useState(Boolean(storedOptions.showPoll));
   const [pollOptions, setPollOptions] = useState(storedOptions.pollOptions?.length ? storedOptions.pollOptions : ["", ""]);
   const [showImage, setShowImage] = useState(!parentId && (storedOptions.showImage ?? Boolean(storedOptions.imageUrl || storedOptions.gallery?.length)));
+  const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
+  const [sendingImage, setSendingImage] = useState(false);
+  const replyImage = pendingImage?.authorId === currentUser.id && pendingImage.parentId === parentId ? pendingImage : null;
   const [imageUrl, setImageUrl] = useState(storedOptions.imageUrl ?? "");
   const [imageAlt, setImageAlt] = useState(storedOptions.imageAlt ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
+  useEffect(() => {
+    setPendingImage(null);
+    setUploadingImage(false);
+  }, [currentUser.id, parentId]);
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
   const [schedule, setSchedule] = useState(storedOptions.schedule ?? "");
@@ -123,6 +133,8 @@ export function PostComposer({
   const [contentWarning, setContentWarning] = useState(storedOptions.contentWarning ?? "");
   const [replyPolicy, setReplyPolicy] = useState<"everyone" | "following" | "friends" | "nobody">((storedOptions.replyPolicy as "everyone" | "following" | "friends" | "nobody") ?? "everyone");
   const [quotePolicy, setQuotePolicy] = useState<"everyone" | "nobody">((storedOptions.quotePolicy as "everyone" | "nobody") ?? "everyone");
+  const [postLanguage, setPostLanguage] = useState<FeedLanguage | undefined>(() =>
+    previewFeedPreferences() ? FEED_LANGUAGES.find(item => item === storedOptions.language) : undefined);
   const [gallery, setGallery] = useState<string[]>(storedOptions.gallery ?? []);
   const [showPreview, setShowPreview] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -148,9 +160,9 @@ export function PostComposer({
       mode, articleTitle, imageUrl, imageAlt, gallery,
       showPoll, pollOptions, showImage, schedule,
       visibility, friendsListId, spoiler, contentWarning,
-      replyPolicy, quotePolicy,
+      replyPolicy, quotePolicy, language: postLanguage,
     },
-  }), [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy]);
+  }), [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy, postLanguage]);
   // Autosave content + attachments/options as one record. saveDraft
   // no-ops when the snapshot is unchanged, so opening the composer (or
   // /drafts) never moves updatedAt; only a real edit does (A04).
@@ -186,6 +198,7 @@ export function PostComposer({
     setShowPreview(false);
     setOptionsOpen(false);
     dismissSuggestions();
+    setPendingImage(null);
     setImageUrl("");
     setImageAlt("");
     setShowImage(false);
@@ -197,6 +210,7 @@ export function PostComposer({
     setFriendsListId("");
     setReplyPolicy("everyone");
     setQuotePolicy("everyone");
+    setPostLanguage(undefined);
     try {
       if (draftIdentity.key) {
         const current = readDraft(window.localStorage, draftIdentity.key);
@@ -252,12 +266,13 @@ export function PostComposer({
     contentWarning: contentWarning.trim() || null,
     replyPolicy,
     quotePolicy,
+    language: postLanguage,
     gallery: showImage && gallery.length ? gallery : undefined,
   });
-  const publishing = createPost.isPending || createThread.isPending || createArticle.isPending;
+  const publishing = sendingImage || createPost.isPending || createThread.isPending || createArticle.isPending;
   const standalone = !parentId && !quotedPost;
   const optionsActive = visibility !== "public" || spoiler || Boolean(contentWarning.trim()) ||
-    replyPolicy !== "everyone" || quotePolicy !== "everyone" || Boolean(schedule && mode === "post");
+    replyPolicy !== "everyone" || quotePolicy !== "everyone" || Boolean(postLanguage) || Boolean(schedule && mode === "post");
   const audience = {
     public: t("social.visibilityPublic"),
     friends: t("social.visibilityFriends"),
@@ -280,6 +295,7 @@ export function PostComposer({
   const askActive = offerAsk && /^#ask(?:\s|$)/i.test(content);
   const canAddAsk = !/#ask(?![\p{L}\p{N}_])/iu.test(content) && remaining >= 5;
   const canSubmit =
+    (!replyImage || Boolean(replyImage.alt.trim())) &&
     !(mediaRestricted && showImage && (imageUrl.trim() || gallery.length)) &&
     content.trim().length > 0 &&
     !(askActive && /^#ask$/i.test(content.trim())) &&
@@ -365,6 +381,18 @@ export function PostComposer({
       pollOptions: options.length >= 2 ? options : undefined,
       meta: parentId ? { visibility: "inherit" as const } : socialMeta(),
     };
+    if (replyImage) {
+      // Bypass the shared mutation cache: image bytes must never outlive
+      // this composer via an offline retry or a persisted mutation.
+      setSendingImage(true);
+      void trpcClient.post.create.mutate({ ...payload, replyImage }).then(async post => {
+        toast.success(t("composer.replyPosted"));
+        await resetEditor();
+        onPosted?.(post);
+      }).catch(err => setError(err instanceof Error ? err.message : "upload.failed"))
+        .finally(() => { submittingRef.current = false; setSendingImage(false); });
+      return;
+    }
     if (!standalone || schedule) {
       createPost.mutate(payload);
       return;
@@ -759,6 +787,10 @@ export function PostComposer({
 
           {quotedPost && <QuotedPost post={quotedPost} />}
 
+          {parentId && !quotedPost && (
+            <ReplyImagePicker key={JSON.stringify([currentUser.id, parentId])} authorId={currentUser.id} parentId={parentId}
+              image={replyImage} setImage={setPendingImage} busy={uploadingImage} setBusy={setUploadingImage} setError={setError} />
+          )}
           {!parentId && (
             <PostComposerDetails
               {...{
@@ -767,7 +799,7 @@ export function PostComposer({
                   if (error === "composer.publicImagesOnly") setError(null);
                   setVisibility(value);
                 }, friendsListId, setFriendsListId, friendLists,
-                replyPolicy, setReplyPolicy, quotePolicy, setQuotePolicy,
+                replyPolicy, setReplyPolicy, quotePolicy, setQuotePolicy, language: postLanguage, setLanguage: setPostLanguage,
                 spoiler, setSpoiler, contentWarning, setContentWarning, schedule, setSchedule,
                 showPoll, pollOptions, setPollOptions, showImage, mediaRestricted, uploadingImage, setUploadingImage,
                 handleImageFile, imageUrl, setImageUrl, imageAlt, setImageAlt, gallery, setGallery, setError,
