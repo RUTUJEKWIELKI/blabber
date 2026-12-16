@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "dot/p0-privacy-release": false,
       "dot/p1-usability": false,
-      "dot/p2-first-session": false
+      "dot/p2-first-session": false,
+      "dot/p3-for-you-offline": false
     }
   },
   "services": {

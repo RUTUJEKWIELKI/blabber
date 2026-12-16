@@ -1,12 +1,15 @@
 import { parseHashtags, plainTextSnippet } from "./text";
 import { ALL_INTEREST_SLUGS } from "./unique";
 
-type Rankable = {
+type TopicPost = {
+  content: string;
+  _social?: { spoiler?: boolean; contentWarning?: string | null } | null;
+};
+
+type Rankable = TopicPost & {
   id: string;
   authorId: string;
   createdAt: Date;
-  content: string;
-  _social?: { spoiler?: boolean; contentWarning?: string | null } | null;
   _count: { likes: number; reposts: number };
 };
 
@@ -31,7 +34,7 @@ type Topics = {
 
 /** Only primary, visible text: no embedded quote, hidden body, mention
  * or URL target should influence which interests we look up. */
-function extractTopics(post: Rankable): Topics {
+function extractTopics(post: TopicPost): Topics {
   if (post._social?.spoiler || post._social?.contentWarning) {
     return { tags: [], words: [], fingerprint: null };
   }
@@ -45,6 +48,34 @@ function extractTopics(post: Rankable): Topics {
     tags: parseHashtags(body),
     words: [...words],
     fingerprint: text.length >= 24 ? text : null,
+  };
+}
+
+/** An indexed/coarse scan may include these aliases but must exact-check after policy. */
+export function recommendationInterestAliases(interests: ReadonlySet<string>) {
+  return [...hashtagAliases].flatMap(([tag, slugs]) =>
+    slugs.some((slug) => interests.has(slug)) ? [tag] : []);
+}
+
+export function matchRecommendationTopic(
+  post: TopicPost,
+  followedTags: ReadonlySet<string>,
+  interests: ReadonlySet<string> | undefined,
+  prepared?: Topics,
+) {
+  const { tags, words, fingerprint } = prepared ?? extractTopics(post);
+  const followedTag = tags.find((tag) => followedTags.has(tag));
+  const selected = (slug: string) => interests?.has(slug);
+  const selectedTag = tags.find((tag) => selected(tag) || hashtagAliases.get(tag)?.some(selected));
+  const selectedWord = words.find(selected);
+  const primary = followedTag ?? selectedTag ?? selectedWord ?? tags[0] ?? null;
+  const aliases = primary ? hashtagAliases.get(primary) : undefined;
+  return {
+    followedTag: Boolean(followedTag),
+    matchedInterest: Boolean(selectedTag || selectedWord),
+    affinity: followedTag ? 1 : selectedTag ? 0.75 : selectedWord ? 0.35 : 0,
+    topic: aliases?.find(selected) ?? aliases?.[0] ?? primary,
+    fingerprint,
   };
 }
 
@@ -87,20 +118,15 @@ function score(post: Rankable, options: RankingOptions) {
     return { base: Math.min(12, engagement) - ageHours / 36, topic: null, fingerprint: null };
   }
 
-  const { tags, words, fingerprint } = options.signals?.get(post.id) ?? extractTopics(post);
   const followedAuthor = options.followingIds.has(post.authorId);
-  const followedTag = tags.find((tag) => options.followedTags.has(tag));
-  const selected = (slug: string) => options.interests?.has(slug);
-  const selectedTag = tags.find((tag) => selected(tag) || hashtagAliases.get(tag)?.some(selected));
-  const selectedWord = words.find(selected);
-  const primary = followedTag ?? selectedTag ?? selectedWord ?? tags[0] ?? null;
-  const aliases = primary ? hashtagAliases.get(primary) : undefined;
   // One affinity boost and one primary topic per post. Adding more
   // hashtags neither stacks boosts nor suppresses all their topics.
-  const affinity = followedTag ? 1 : selectedTag ? 0.75 : selectedWord ? 0.35 : 0;
+  const { affinity, topic, fingerprint } = matchRecommendationTopic(
+    post, options.followedTags, options.interests, options.signals?.get(post.id),
+  );
   return {
     base: Math.min(3, engagement / 2) + (followedAuthor ? 2 : 0) + affinity - ageHours / 6,
-    topic: aliases?.find(selected) ?? aliases?.[0] ?? primary,
+    topic,
     fingerprint,
   };
 }

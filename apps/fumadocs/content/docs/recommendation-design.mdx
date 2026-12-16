@@ -34,6 +34,63 @@ The public [X For You implementation](https://github.com/xai-org/x-algorithm) is
 
 Start with bounded PostgreSQL retrieval and batched checks. An illustrative first experiment is 160 unique candidates maximum and 20 delivered cards; neither number should be treated as a measured capacity. Prioritize eligible fallback: if one source or optional scoring fails, serve a simpler chronological display from healthy sources. If authorization cannot be checked, do not serve the affected candidates.
 
+### Offline ranking prototype
+
+`packages/api/src/lib/for-you-offline.ts` has no serving route, telemetry, database
+migration or experiment assignment. Give it four already-bounded candidate ID
+lists: 60 graph and followed-topic, 50 explicit interest, 30 fresh public, and 20
+underexposed creator rows. The caller must supply viewer-authorized features
+and separately validate public discovery; the prototype excludes missing
+approvals before scoring and never uses private items as discovery candidates.
+An approved restricted post can only enter through a legitimate graph source.
+
+The prototype scores 30% explicit interest, 25% relationship, 20% freshness
+(24-hour half-life), 15% useful engagement (diminishing returns capped at 15
+distinct eligible people), and 10% underexposure. It makes up to two reserved
+placements per 20 results, for distinct underexposed authors when possible.
+Eligible posts can still place organically. It tries to avoid adjacent repeats
+and keep the first 10 of each page to two posts per author and three per topic.
+Thin supply can relax those diversity targets, never the access rules.
+
+One deterministic comparison shows that a fixture with an older matching post
+outside the legacy 20-post chronological window can retrieve it on page one.
+That demonstrates the retrieval difference, not improved engagement or quality
+with real users. The other offline fixtures check weights, source budgets,
+repeatability, visibility inputs and sparse supply.
+
+The offline `for-you-postgres.ts` adapter uses a 30-day horizon, up to 200
+followed-account seeks with at most 12 rows each (plus the viewer's own seek),
+and a materialized 640-post recent ring for public sources. At most 160 source
+rows leave the SQL query, then audience and exact topic checks in the same
+repeatable-read snapshot can remove items before scoring. The ring may miss
+older niche posts or underfill in restricted or sparse supply. The creator
+pool uses recent account creation and one public post per author as a proxy;
+it does not measure underexposure or infer whether authors are human. Human
+engagement is neutral until qualifying provenance is available. Each SQL
+statement has a 350 ms deadline and the transaction has a 2.5 s cap. Timeout
+or access-check errors abort the result. The guarded opt-in PostgreSQL test
+uses synthetic data, not production-scale plans or load.
+
+Before any serving integration, keep the full path off by default. Verify
+plans on realistic fixtures, measure ring misses, and keep only
+IDs/source labels in a short-lived cross-instance viewer-bound snapshot. Recheck
+current visibility and discovery eligibility before hydration and never return
+cached card contents or use expired cursors for a different viewer or filter.
+Leave chronological Following, Latest and Quiet unchanged. Gate explicit
+language filters and reversible preference controls separately.
+
+Before collecting impressions, decide how to distinguish human actions from
+bot/delegated actions; historical provenance is incomplete. Measure only
+qualified foreground public impressions, deduplicated per viewer/post/day,
+with short raw-event retention and no private messages, raw post text, or
+reported-content details. Compare the legacy and proposed rankers offline,
+document A/A assignment and metric checks, and use staging/synthetic shadow
+data first. Do not start a real-user experiment without approval. Use useful
+replies within 24 hours, D7 retention, creator exposure and its concentration,
+hides, reports, empty pages and p95 latency as evaluations or guardrails. Stop
+on any audience failure, repeat/ordering regressions, or a sustained p95
+latency increase of more than 10% relative to the control during a later pilot.
+
 ### Ranking evolution and release gates
 
 1. **Deterministic baseline:** test cold starts with no follows, inactive interests, one prolific author, language preferences, deleted or blocked posts, identical timestamps, multiple pages and partial source failure. Keep Following and Quiet behavior independent. Instrument candidate counts, dropped IDs, and retrieval/rank time separately.
