@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { parseGiphyResults, parseTenorResults, readGifConfig, searchGifs } from "./gif";
+import { gifSearchUrl, parseGiphyResults, parseTenorResults, readGifConfig, searchGifs } from "./gif";
 import { readVapidConfig, sendPush } from "./push";
 
 // Run with: ../../apps/server/node_modules/.bin/tsx --test src/lib/etap1-libs.test.ts
@@ -35,7 +35,7 @@ test("tenor/giphy payloads normalize, skipping broken rows", () => {
   );
   assert.deepEqual(
     parseGiphyResults({
-      data: [{ id: "9", title: "dog", images: { original: { url: "https://y/dog.gif" } } }],
+      data: [{ id: "9", rating: "g", title: "dog", images: { original: { url: "https://y/dog.gif" } } }],
     }),
     [{ id: "9", title: "dog", url: "https://y/dog.gif", previewUrl: "https://y/dog.gif" }],
   );
@@ -76,4 +76,27 @@ test("sendPush maps 410 to gone and success to ok", async () => {
   );
   assert.equal(gone.ok, false);
   if (!gone.ok) assert.equal(gone.gone, true);
+});
+
+test("GIF searches request strict ratings and drop restricted previews, unrated or higher-rated results", async () => {
+  const tenor = { provider: "tenor", apiKey: "test" } as const;
+  const giphy = { provider: "giphy", apiKey: "test" } as const;
+  assert.equal(new URL(gifSearchUrl(tenor, "cats", 10)).searchParams.get("contentfilter"), "high");
+  assert.equal(new URL(gifSearchUrl(giphy, "cats", 10)).searchParams.get("rating"), "g");
+  let sent = false;
+  const rejected = await searchGifs("https://pornhub.com/", {
+    config: tenor, fetchFn: async () => { sent = true; throw new Error("unexpected request"); },
+  });
+  assert.equal(sent, false);
+  assert.deepEqual(rejected.items, []);
+  const gif = { url: "https://cdn.example.test/cat.gif" };
+  const explicit = { url: "https://pornhub.com/fixture" };
+  assert.deepEqual(parseTenorResults({ results: [
+    { id: "test", media_formats: { gif, tinygif: explicit } },
+  ] }), []);
+  assert.deepEqual(parseGiphyResults({ data: [
+    { id: "higher", rating: "r", images: { original: gif } },
+    { id: "missing", images: { original: gif } },
+    { id: "bad-preview", rating: "g", images: { original: gif, preview_gif: explicit } },
+  ] }), []);
 });

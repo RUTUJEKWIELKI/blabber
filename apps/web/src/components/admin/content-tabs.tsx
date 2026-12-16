@@ -26,6 +26,7 @@ const LIMIT = 30;
 /** Stored report-reason enum values -> dictionary labels (extras.reason*). */
 const REPORT_REASON_KEYS: Record<string, MessageKey> = {
   Spam: "extras.reasonSpam",
+  "explicit_sexual_content": "extras.reasonExplicit",
   Harassment: "extras.reasonHarassment",
   "Hate speech": "extras.reasonHate",
   Misinformation: "extras.reasonMisinformation",

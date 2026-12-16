@@ -165,7 +165,7 @@ see [apps/fumadocs](apps/fumadocs/README.md).
 
 ### First admin
 
-Set `ADMIN_EMAILS` in the API environment to an address you control,
+Set `ADMIN_EMAILS` in the API environment to an address you control and have verified,
 restart and sign in at `/admin`. This grants an effective role without
 changing the database. Verify another stored administrator before
 removing the bootstrap address. See [admin roles](docs/admin.md).
@@ -186,7 +186,7 @@ via `VITE_*`. The keys that matter most:
 | `BETTER_AUTH_SECRET` | Auth signing secret (required, generate your own) |
 | `BETTER_AUTH_URL` | Public URL of the server |
 | `CORS_ORIGIN` | Public URL of the web app |
-| `ADMIN_EMAILS` | Bootstrap admin accounts, comma-separated |
+| `ADMIN_EMAILS` | Bootstrap admins with verified addresses, comma-separated |
 | `REDIS_URL` | Optional realtime pub/sub and rate limits |
 | `S3_*` / `AWS_*` | Optional uploads to an S3-compatible bucket |
 | `LIVEKIT_*` / `TURN_*` | Optional group calls and live rooms |

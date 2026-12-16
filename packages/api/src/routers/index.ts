@@ -8,6 +8,8 @@ import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
 import { liveRouter } from "./live";
 import { monitoringRouter } from "./monitoring";
+import { botAccountRouter } from "./bot-account";
+import { botChatRouter } from "./botChat";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
 import { safetyRouter } from "./safety";
@@ -34,5 +36,7 @@ export const appRouter = router({
   beta: betaRouter,
   beta5: beta5Router,
   monitoring: monitoringRouter,
+  botAccount: botAccountRouter,
+  botChat: botChatRouter,
 });
 export type AppRouter = typeof appRouter;

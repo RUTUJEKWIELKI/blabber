@@ -1,3 +1,4 @@
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { deletionDue } from "./account";
 import { expireBetaInvites } from "./beta";
 import { runSearchAlerts, runWeeklyDigests } from "./beta5";
@@ -629,7 +630,9 @@ export async function runPushSend(
   deps: { config?: VapidConfig | null; send?: PushSender; now?: Date } = {},
 ): Promise<{ sent: number; gone: number; failed: number; retryQueued: boolean }> {
   const userIds = [...new Set(payload.userIds ?? [])];
-  if (!userIds.length) return { sent: 0, gone: 0, failed: 0, retryQueued: false };
+  if (!userIds.length || violatesContentPolicy(payload.title, payload.body, payload.url)) {
+    return { sent: 0, gone: 0, failed: 0, retryQueued: false };
+  }
   const config = deps.config === undefined ? readVapidConfig() : deps.config;
   if (!config) {
     log("push-send skipped: VAPID not configured", { userIds: userIds.length });

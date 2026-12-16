@@ -5,7 +5,7 @@ import test from "node:test";
 import Fastify from "fastify";
 
 import { registerEmbedRoutes } from "./embed";
-import { registerMaintenance, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
+import { loggablePath, registerMaintenance, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 
 /**
@@ -146,6 +146,26 @@ test("error handler never sends a second response", async () => {
   }
 });
 
+test("recovery links and auth exceptions never enter HTTP error records", async (t) => {
+  const url = "/api/auth/reset-password/" + SECRET_SENTINEL + "?callbackURL=unlogged";
+  assert.equal(loggablePath(url), "/api/auth/*");
+  assert.equal(loggablePath("/health?test=private"), "/health");
+  const errors: unknown[] = [];
+  const app = Fastify({ logger: false });
+  t.after(() => app.close());
+  registerMaintenance(app, {
+    featureFlag: { findUnique: async () => null },
+    errorLog: { create: async (args) => { errors.push(args); } },
+  });
+  app.get("/api/auth/*", async () => { throw new Error(SECRET_SENTINEL); });
+  const result = await app.inject({ url });
+  assert.equal(result.statusCode, 500);
+  assert.equal(result.headers["cache-control"], "no-store");
+  assert.equal(errors.length, 1);
+  assert.ok(!JSON.stringify(errors).includes(SECRET_SENTINEL));
+  assert.ok(!result.body.includes(SECRET_SENTINEL));
+});
+
 test("replyAlreadySent covers sent flag and raw socket state", () => {
   assert.equal(replyAlreadySent({ sent: true }), true);
   assert.equal(replyAlreadySent({ raw: { headersSent: true } }), true);
@@ -247,6 +267,7 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
     sample("overdue", { scheduledAt: new Date("2000-01-01") }),
     sample("deleted", { deletedAt: new Date() }), sample("hidden", { moderation: { postId: "hidden" } }),
     sample("reply", { parentId: "unavailable" }),
+    sample("blocked", { imageUrl: "https://pornhub.com/example" }),
     sample("deactivated", { author: unavailable("paused") }),
     sample("closing", { author: unavailable("closing") }),
     sample("suspended", { author: { ...unavailable("suspended"), suspendedUntil: new Date("2099-01-01") } }),

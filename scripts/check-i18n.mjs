@@ -57,6 +57,7 @@ const fail = (where, message) => {
 
 /** Exact string values that are not user copy, with the reason. */
 const DISPLAY_VALUES = new Map([
+  ["IS NULL AND d.", "SQL clause in the public post count, not display text"],
   ["incommon", "brand name"],
   ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],

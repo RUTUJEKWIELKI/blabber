@@ -8,6 +8,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { getServerOrigin } from "@/lib/server-url";
 import { mediaKindForType } from "@/lib/chat-ui";
 import { createRealtimeHub, pollIntervalMs } from "@/lib/realtime";
+import { uploadToStorage } from "@/lib/upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 
 /**
@@ -157,22 +158,7 @@ export const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024;
 export async function uploadChatFile(
   file: File,
 ): Promise<{ mediaKey: string; mediaType: string; mediaName: string }> {
-  const presign = (trpcClient as any).upload.createPresignedUpload.mutate;
-  const { uploadUrl, key } = await presign({
-    contentType: file.type || "application/octet-stream",
-    size: file.size,
-    purpose: "chat",
-  });
-  if (!uploadUrl || !key) throw new Error("upload");
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": file.type || "application/octet-stream",
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
-    body: file,
-  });
-  if (!response.ok) throw new Error("upload");
+  const { key } = await uploadToStorage(file, "chat", file.type || "application/octet-stream");
   return { mediaKey: key, mediaType: mediaKindForType(file.type), mediaName: file.name };
 }
 

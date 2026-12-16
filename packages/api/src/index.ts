@@ -2,6 +2,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
 import { suspensionBlocksPath, suspensionCache } from "./lib/admin";
+import { assertAllowedContent, redactRestrictedContent } from "./lib/content-policy";
 import { metricsMiddleware } from "./lib/monitoring";
 
 export const t = initTRPC.context<Context>().create();
@@ -48,4 +49,17 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) =>
       session: ctx.session,
     },
   });
-}).use(metricsMiddleware());
+}).use(metricsMiddleware()).use(async ({ type, path, getRawInput, next }) => {
+  // Reviewers must see evidence through their existing permission-checked
+  // routes. Users must be able to report a prohibited URL or appeal a decision.
+  const staffPublication = ["admin.saveAnnouncement", "admin.saveDailyQuestion", "admin.saveBadge"].includes(path);
+  if ((path.startsWith("admin.") && !staffPublication) || path.startsWith("monitoring.") ||
+      path === "post.report" || path === "beta.submitFeedback" ||
+      path === "chat.signal" || path === "chat.pollSignals") {
+    return next();
+  }
+  if (type === "mutation") assertAllowedContent(await getRawInput());
+  const result = await next();
+  if (!result.ok) return result;
+  return { ...result, data: redactRestrictedContent(result.data) };
+});

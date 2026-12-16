@@ -17,6 +17,7 @@
     "@blabber/auth": "workspace:*",
     "@blabber/db": "workspace:*",
     "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "10.3.0",
     "@hono/trpc-server": "^0.4.2",
     "@neon/realtime": "^0.2.3",
     "@trpc/server": "catalog:",

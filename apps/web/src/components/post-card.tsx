@@ -42,6 +42,7 @@ export type FeedPost = {
     name: string;
     username: string | null;
     image: string | null;
+    isPrivate?: boolean;
   };
   likeCount: number;
   replyCount: number;
@@ -237,6 +238,8 @@ export const PostCard = memo(function PostCard({
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const unhideMutation = useMutation(trpc.post.unhide.mutationOptions({ onSuccess: async () => { setHidden(false); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const social = post.social ?? null;
+  const publicShare = post.author.isPrivate === false && !post.parentId && !post.scheduledAt &&
+    social?.visibility === "public" && !social.spoiler && !social.contentWarning;
   const translationStatus = useQuery(trpc.social.translationStatus.queryOptions());
   const translateMutation = useMutation(
     trpc.social.translatePost.mutationOptions({
@@ -884,16 +887,16 @@ export const PostCard = memo(function PostCard({
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         heading={t("post.sharePost")}
-        text={post.content}
+        text={publicShare ? post.content : ""}
         shareUrl={
-          !social?.visibility || social.visibility === "public"
+          publicShare
             ? postShareUrl(post.id)
             : `${window.location.origin}/posts/${encodeURIComponent(post.id)}`
         }
         postId={post.id}
         embedUrl={(theme) => postEmbedUrl(post.id, theme)}
         anchorRef={shareButtonRef}
-        isPublic={!social?.visibility || social.visibility === "public"}
+        isPublic={publicShare}
         onShareViaMessage={() => void navigate({ to: "/messages" })}
       />
     </article>

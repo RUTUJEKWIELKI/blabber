@@ -327,9 +327,9 @@ describe("post composer", () => {
     fireEvent.paste(text, { clipboardData: { items: [image] } });
     expect(upload).toHaveBeenCalledOnce();
     expect(upload).toHaveBeenCalledWith(file, "publicPost");
-    expect(readDraft(localStorage, key)?.options).toMatchObject({
+    await waitFor(() => expect(readDraft(localStorage, key)?.options).toMatchObject({
       imageUrl: gallery[0], imageAlt: "Beach", gallery: [...gallery, url],
-    });
+    }));
   });
 
   it("does not claim to save a draft when local storage is full", async () => {

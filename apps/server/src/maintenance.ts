@@ -46,6 +46,12 @@ export function replyAlreadySent(reply: any): boolean {
   return Boolean(reply?.sent || reply?.raw?.headersSent || reply?.raw?.writableEnded);
 }
 
+/** Password recovery URLs contain a credential in the path, not just the query. */
+export function loggablePath(raw: string | undefined) {
+  const path = raw?.split("?")[0] ?? "";
+  return /^\/api\/auth(?:\/|$)/.test(path) ? "/api/auth/*" : path;
+}
+
 export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.addHook("onRequest", async (request: any, reply: any) => {
     const pathname = String(request.url ?? "/").split("?")[0] ?? "/";
@@ -66,7 +72,19 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.setErrorHandler((error: any, request: any, reply: any) => {
     const statusCode =
       typeof error?.statusCode === "number" && error.statusCode >= 400 ? error.statusCode : 500;
-    const path = String(request.url ?? "").split("?")[0] || null;
+    const path = loggablePath(request.url) || null;
+    if (path === "/api/auth/*") {
+      if (statusCode >= 500) {
+        const eventCode = "auth_request_failed";
+        void writeErrorLog(db, { source: "http", path, message: eventCode });
+      }
+      if (!replyAlreadySent(reply)) {
+        reply.header("Cache-Control", "no-store").status(statusCode).send({
+          error: statusCode >= 500 ? "server_error" : "invalid_request",
+        });
+      }
+      return;
+    }
     // OAuth query/form fields must not land in error messages or persisted stacks.
     const isBotOAuth = path === "/api/oauth" || path?.startsWith("/api/oauth/");
     // Never persist database exception details, bearer values or owner IDs

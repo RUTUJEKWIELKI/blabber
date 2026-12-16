@@ -3,8 +3,9 @@ title: Bot API v1
 description: Issue a scoped token, read your own public posts, publish deliberately and revoke access.
 ---
 
-A bot acts **as the account that created the token**. It is not a new
-user. Published posts appear under the owner's name. Start with a
+A public-post integration acts **as the account that created its token**.
+Published posts appear under that owner's name. A [separate bot account](./bot-accounts.mdx)
+uses a different credential for its DM inbox; this post API cannot read it. Start with a
 disposable public account and `posts:read`. A read-only token cannot post. Bot API v1 is HTTP only: no WebSocket, SSE,
 or webhook subscriptions. [See the scheduled alternative](./realtime.mdx#what-bots-can-do-instead).
 
@@ -15,7 +16,8 @@ Download the [Bot API v1 OpenAPI document](/openapi/bot-v1.json) for client tool
 Use the API origin, not the documentation site. All paths below start
 with `/api/bots/v1`. In local development the full base is
 `http://localhost:3000/api/bots/v1`. Use HTTPS outside localhost.
-Send JSON for POST requests. Do not send query parameters.
+Send JSON for POST requests. Do not send query parameters except the
+[approved inbox pagination cursor](./bot-accounts.mdx#inbox-http-api).
 
 ## Check the API without a token
 
@@ -29,7 +31,8 @@ curl http://localhost:3000/api/bots/v1
 The public JSON response includes `version`, `docs`, `openapi` and an
 `endpoints` list. Each entry gives the HTTP method, full path, authentication
 type and required scopes. An empty `scopes` list still requires the indicated
-bearer token or browser session. To check a token, use `GET /me` instead.
+credential. Check a public-post token with `GET /me` or a DM-only
+credential with `GET /inbox`. Neither can substitute for the other.
 
 The documentation links are relative to the site root. If you run Fumadocs
 separately, open them on the docs origin (locally, `http://localhost:4000`).

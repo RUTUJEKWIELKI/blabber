@@ -157,6 +157,7 @@ const options = detail.post.poll?.options ?? [];
 | `imageAlt`, `linkTitle`, `linkDescription` | Trimmed strings, up to 300, 200 and 500 characters respectively. |
 | `scheduledAt` | UTC ISO datetime. Must be strictly in the future at request time. |
 | `pollOptions` | Array of 2–4 trimmed labels, 1–80 characters each. Voting ends 24 hours after **creation**, not scheduled publication. |
+| `meta` | Optional [audience and presentation settings](#audience-threads-and-articles) for a top-level post. Not accepted on replies, which inherit access from their parent. |
 
 Send the intended audience in the same mutation as the content. Missing
 audiences on top-level posts return `BAD_REQUEST` before anything is written.
@@ -174,6 +175,14 @@ account and an explicit `visibility: "public"` on a top-level post, thread
 or article. Do not attach images to replies. When narrowing an existing
 post, omit the gallery field or pass `[]` to clear it. Ordinary links in
 text and `linkUrl` are unaffected. Do not upload sensitive files.
+Except for `content`, these inputs may be omitted. `meta` and `pollOptions`
+do not accept null. To create a restricted post, pass `meta: { visibility:
+"onlyMe" }` (or your chosen audience) in the initial request. The post
+and audience are committed together; do not publish publicly and then
+restrict it in a second request. Unset top-level settings explicitly
+record the public default. Public exports require an explicit eligible
+public marker; legacy records without one keep their signed-in behavior
+but are not exported automatically.
 
 ### Mentions and notifications
 
@@ -188,7 +197,9 @@ A due time is not a publication event. The post remains pending until
 one of those operations commits a null `scheduledAt`.
 The actor does not receive a self-notification, and the reply recipient
 does not receive an extra mention for the same post. Blocks and mutes
-can suppress delivery. Editing the text does not run the publish hook again.
+can suppress delivery. Restricted or warning-gated publication does not
+produce mention, reply or quote previews. Editing the text does not run
+the publish hook again.
 
 ### Author controls and history
 

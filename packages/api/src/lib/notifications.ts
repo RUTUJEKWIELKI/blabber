@@ -5,7 +5,9 @@ import { parseMentions, plainTextSnippet } from "./text";
 
 export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED";
 
-type NotificationDb = Pick<Context["db"], "user" | "post" | "notification" | "threadMute">;
+type NotificationDb = Pick<Context["db"], "user" | "post" | "notification" | "threadMute"> & {
+  postMetaSocial?: Pick<Context["db"]["postMetaSocial"], "findUnique">;
+};
 
 export async function mutedThreadKeys(db: NotificationDb, userId: string, keys: string[]) {
   if (!keys.length) return new Set<string>();
@@ -156,6 +158,20 @@ export async function notifyPostPublished(
     quotedAuthorId?: string | null;
   },
 ): Promise<void> {
+  // The notification inbox can show a post preview. Keep restricted
+  // and warning-gated publication out of that separate visibility surface.
+  if (db.postMetaSocial?.findUnique) {
+    try {
+      const postIds = post.parentId ? [post.id, post.parentId] : [post.id];
+      const gates = await Promise.all(postIds.map((postId) => db.postMetaSocial!.findUnique({
+        where: { postId },
+        select: { visibility: true, spoiler: true, contentWarning: true },
+      })));
+      if (gates.some((meta) => meta && (meta.visibility !== "public" || meta.spoiler || meta.contentWarning))) return;
+    } catch {
+      return; // Cannot establish this post is safe to preview.
+    }
+  }
   let parentAuthorId = post.parentAuthorId ?? null;
   if (!parentAuthorId && post.parentId && db.post) {
     parentAuthorId =

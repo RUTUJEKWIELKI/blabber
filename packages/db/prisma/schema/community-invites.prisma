@@ -1,0 +1,18 @@
+// A social invitation is not a beta admission, a badge or a credential.
+// The digest is never accepted as input; the one-time token is shown only on issue.
+model CommunityInvite {
+  id          String    @id @default(uuid())
+  tokenHash   String    @unique
+  issuerId    String?
+  issuer      User?     @relation("CommunityInviteIssuer", fields: [issuerId], references: [id], onDelete: SetNull)
+  recipientId String?   @unique
+  recipient   User?     @relation("CommunityInviteRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
+  aurora      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  acceptedAt  DateTime?
+
+  @@index([issuerId, createdAt])
+  @@map("community_invite")
+}

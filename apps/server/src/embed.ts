@@ -63,7 +63,6 @@ export type EmbedOptions = {
 };
 
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
-
 import {
   formatServerDate,
   formatServerNumber,

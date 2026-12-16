@@ -14,12 +14,13 @@ import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 
 import { registerBotRoutes } from "./bots";
+import { registerBotInbox } from "./bot-inbox";
 import { registerBotOAuthRoutes } from "./bot-oauth";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
-import { logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
+import { loggablePath, logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
 import { auth, db, prepareBetaSignup, releaseBetaSignup } from "./services";
@@ -57,7 +58,7 @@ const fastify = Fastify({
   logger: {
     serializers: {
       req(request) {
-        return { method: request.method, url: request.url?.split("?")[0] };
+        return { method: request.method, url: loggablePath(request.url) };
       },
     },
   },
@@ -73,6 +74,8 @@ fastify.register(fastifyCors, baseCorsConfig);
 registerMaintenance(fastify, db as never);
 
 const botOAuthEnabled = process.env.BOT_OAUTH_ENABLED === "true";
+
+registerBotInbox(fastify, db);
 
 registerBotRoutes(fastify, {
   db,
@@ -101,6 +104,8 @@ fastify.route({
   method: ["GET", "POST"],
   url: "/api/auth/*",
   async handler(request, reply) {
+    // Recovery links contain single-use tokens and may redirect to the web app.
+    reply.header("Cache-Control", "private, no-store").header("Referrer-Policy", "no-referrer");
     let betaReservationId: string | undefined;
     try {
       const url = new URL(request.url, `http://${request.headers.host}`);
@@ -149,11 +154,13 @@ fastify.route({
         await releaseBetaSignup(betaReservationId);
       }
       reply.status(response.status);
-      response.headers.forEach((value, key) => reply.header(key, value));
+      response.headers.forEach((value, key) => {
+        if (key !== "cache-control" && key !== "referrer-policy") reply.header(key, value);
+      });
       reply.send(response.body ? await response.text() : null);
-    } catch (error) {
+    } catch {
       await releaseBetaSignup(betaReservationId);
-      fastify.log.error({ err: error }, "Authentication Error:");
+      fastify.log.error({ event: "AUTH_REQUEST_FAILED" });
       // send() above may have thrown after the response went out;
       // a second send would only add ERR_HTTP_HEADERS_SENT noise.
       if (replyAlreadySent(reply)) return;
@@ -168,12 +175,28 @@ fastify.route({
   },
 });
 
+fastify.addHook("onRequest", async (request, reply) => {
+  const path = request.url.split("?", 1)[0]!;
+  if (path !== "/trpc" && !path.startsWith("/trpc/")) return;
+  // tRPC includes authenticated reads and one-time credential responses.
+  reply.header("Cache-Control", "private, no-store");
+  // Non-browser clients may omit Origin. Browser-supplied origins are
+  // checked server-side, not only in the CORS response header.
+  if (request.method === "POST" && !isAllowedOrigin(request.headers.origin)) {
+    return reply.code(403).send({ error: "invalid_origin" });
+  }
+});
+
 fastify.register(fastifyTRPCPlugin, {
   prefix: "/trpc",
   trpcOptions: {
     router: appRouter,
     createContext,
     onError({ path, error }) {
+      if (path && /^(?:botChat\.|botAccount\.|beta\.community\.)/.test(path)) {
+        fastify.log.warn({ event: "PRIVATE_PROCEDURE_ERROR", code: error.code });
+        return; // Leave messages, invite codes and credentials out of logs.
+      }
       console.error(`Error in tRPC handler on path '${path}':`, error);
       logTrpcError(db as never, path, error);
     },

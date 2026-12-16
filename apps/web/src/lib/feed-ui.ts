@@ -37,6 +37,7 @@ export function isTaskViewPath(pathname: string): boolean {
   return (
     pathname === "/messages" ||
     pathname.startsWith("/messages/") ||
+    pathname.startsWith("/bots/") ||
     pathname === "/developers" ||
     pathname.startsWith("/developers/") ||
     pathname === "/personalize" ||

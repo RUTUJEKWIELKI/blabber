@@ -64,7 +64,8 @@ export type UploadDeps = {
   presign?: (input: {
     contentType: string;
     size: number;
-    purpose: UploadPurpose;
+    purpose: UploadPurpose | "chat" | "sticker";
+    sha256?: string;
   }) => Promise<PresignedUpload>;
   fetchFn?: typeof fetch;
   /** Override client-side compression (tests); defaults to compressImage. */
@@ -157,36 +158,47 @@ export async function uploadImage(
   validateImageFile(file);
   const prepared = await (deps.compress ?? compressImage)(file, purpose);
   validateImageFile(prepared);
-  const presign =
-    deps.presign ??
-    ((input) => trpcClient.upload.createPresignedUpload.mutate(input));
-  const { uploadUrl, publicUrl } = await presign({
-    contentType: prepared.type,
-    size: prepared.size,
-    purpose,
-  });
-  if (!uploadUrl || !publicUrl) {
+  const { publicUrl } = await uploadToStorage(prepared, purpose, prepared.type, deps);
+  if (!publicUrl) throw new UploadError("upload.failed");
+  return publicUrl;
+}
+
+/**
+ * All upload purposes share one PUT contract. Only send a fingerprint when
+ * the server requires exact-hash moderation. Hash the bytes after compression,
+ * and never retry a block, a failed PUT or an ambiguous network error.
+ */
+export async function uploadToStorage(
+  file: Blob,
+  purpose: UploadPurpose | "chat" | "sticker",
+  contentType: string,
+  deps: Pick<UploadDeps, "presign" | "fetchFn"> = {},
+): Promise<PresignedUpload> {
+  const presign = deps.presign ?? ((input) => trpcClient.upload.createPresignedUpload.mutate(input));
+  const input = { contentType, size: file.size, purpose };
+  const headers: Record<string, string> = {
+    "Content-Type": contentType,
+    "Cache-Control": "public, max-age=31536000, immutable",
+  };
+  let target: PresignedUpload;
+  try {
+    target = await presign(input);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "upload.checksumRequired") throw error;
+    if (!globalThis.crypto?.subtle || !file.arrayBuffer) throw new UploadError("upload.checksumRequired");
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+    const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    target = await presign({ ...input, sha256 });
+    headers["x-amz-checksum-sha256"] = btoa(String.fromCharCode(...digest));
+  }
+  if (!target.uploadUrl || (purpose === "chat" ? !target.key : !target.publicUrl)) {
     throw new UploadError("upload.failed");
   }
-  const fetchFn = deps.fetchFn ?? fetch;
-  let response: Response;
   try {
-    response = await fetchFn(uploadUrl, {
-      method: "PUT",
-      // Both headers are part of the presigned signature; sending
-      // either one differently (or omitting Cache-Control) makes S3
-      // reject the PUT with 403 SignatureDoesNotMatch.
-      headers: {
-        "Content-Type": prepared.type,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
-      body: prepared,
-    });
+    const response = await (deps.fetchFn ?? fetch)(target.uploadUrl, { method: "PUT", headers, body: file });
+    if (!response.ok) throw new UploadError("upload.failed");
   } catch {
     throw new UploadError("upload.failed");
   }
-  if (!response.ok) {
-    throw new UploadError("upload.failed");
-  }
-  return publicUrl;
+  return target;
 }

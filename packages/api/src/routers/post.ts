@@ -83,7 +83,7 @@ function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
     moderation: { select: { postId: true } },
-    quotedPost: { select: { id: true, authorId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
+    quotedPost: { select: { id: true, authorId: true, parentId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: { where: interactionWhere(currentUserId) } } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
     _count: { select: { likes: { where: interactionWhere(currentUserId) }, replies: { where: VISIBLE_POST_WHERE }, reposts: { where: interactionWhere(currentUserId) }, quotes: { where: VISIBLE_POST_WHERE } } },
@@ -503,6 +503,7 @@ export const postRouter = router({
       if (!meta || Boolean(parentId) !== (meta.visibility === "inherit")) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Choose an audience for posts; replies inherit their audience" });
       }
+
       const publication = meta.visibility === "inherit" ? inheritedReplyMeta : meta;
       const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
       if (scheduledAt && scheduledAt.getTime() <= Date.now()) {

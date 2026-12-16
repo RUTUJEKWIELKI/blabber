@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { redactRestrictedContent } from "./content-policy";
 import { createRedisBus, EventDeduper, readRedisUrl, type RedisBus } from "./redis";
 
 /**
@@ -97,7 +98,8 @@ export function publish(userIds: Iterable<string>, event: RealtimeEvent): void {
   initRealtimeRedis();
   const ids = [...new Set(userIds)];
   if (!ids.length) return;
-  const withId: RealtimeEvent = { ...event, id: event.id ?? randomUUID() };
+  const safe = event.type === "call-signal" ? event : redactRestrictedContent(event);
+  const withId: RealtimeEvent = { ...safe, id: event.id ?? randomUUID() };
   deduper.check(withId.id!);
   deliverLocal(ids, withId);
   redisBus?.publish(ids, withId, withId.id);

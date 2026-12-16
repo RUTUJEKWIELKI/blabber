@@ -98,7 +98,7 @@ Do not admit users until these checks pass.
 | Variable | Meaning |
 |---|---|
 | `BETA_INVITE_ONLY` | `true` = registration only with an invite code. New OAuth accounts are then blocked; existing ones log in normally. Off if unset. The production template sets it to `true`. |
-| `ADMIN_EMAILS` | Admin bootstrap (including beta-code management). |
+| `ADMIN_EMAILS` | Admin bootstrap for verified email addresses only (including beta-code management). |
 | `SMTP_HOST`, `SMTP_FROM`, … | Sending waitlist codes; without SMTP, the code shows in the panel for manual delivery. |
 | `REDIS_URL` | Realtime between instances; `/health` reports `not_configured` without it. |
 | `S3_BUCKET`, `S3_ENDPOINT`, … | Uploads; `/health` checks endpoint reachability (HEAD, without credentials). |

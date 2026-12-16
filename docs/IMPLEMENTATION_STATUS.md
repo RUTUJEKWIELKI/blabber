@@ -64,7 +64,7 @@ docker-compose.yml parses (8 services). Dictionaries: ~2000 keys × 6 languages.
 ## Stage 5 — account
 | Feature | Status | Evidence / limitation |
 |---|---|---|
-| Email verification, password reset | 🔵 | better-auth + custom SMTP client (smoke test on fake SMTP); without SMTP the link is in the log |
+| Email verification, password reset | 🔵 | better-auth + custom SMTP client (smoke test on fake SMTP); without SMTP delivery is skipped and the link is not logged |
 | OAuth Google/GitHub/Apple | 🔵 | providers only with env keys |
 | 2FA TOTP + recovery codes | 🟡 | better-auth plugin, login step in the UI |
 | Passkeys | 🔴 | absent in better-auth core 1.7.30; requires @better-auth/passkey |

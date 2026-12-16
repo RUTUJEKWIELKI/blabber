@@ -32,7 +32,7 @@
           "destination": "/index.html"
         },
         {
-          "source": "/((?:messages|posts|tags|users|users/by-username)/[^/]+/?)",
+          "source": "/((?:bots|messages|posts|tags|users|users/by-username)/[^/]+/?)",
           "destination": "/index.html"
         }
       ]

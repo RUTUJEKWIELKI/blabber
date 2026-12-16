@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **396** procedures registered by the app router.
+This source-generated inventory lists all **414** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -447,6 +447,18 @@ Source: `packages/api/src/routers/account.ts`.
 | `account.cancelDeletion` | mutation | Session | None declared |
 | `account.exportData` | query | Session | None declared |
 
+## beta.community
+
+Source: `packages/api/src/routers/community-invites.ts`.
+
+| Procedure | Operation | Base authentication | Input |
+| --- | --- | --- | --- |
+| `beta.community.mine` | query | Session | Schema |
+| `beta.community.issue` | mutation | Session | Schema |
+| `beta.community.revoke` | mutation | Session | Schema |
+| `beta.community.preview` | mutation | Public | Schema |
+| `beta.community.accept` | mutation | Session | Schema |
+
 ## beta
 
 Source: `packages/api/src/routers/beta.ts`.
@@ -531,3 +543,30 @@ Source: `packages/api/src/routers/monitoring.ts`.
 | `monitoring.overview` | query | Session | None declared |
 | `monitoring.retryJob` | mutation | Session | Schema |
 | `monitoring.retryFailedJobs` | mutation | Session | Schema |
+
+## botAccount
+
+Source: `packages/api/src/routers/bot-account.ts`.
+
+| Procedure | Operation | Base authentication | Input |
+| --- | --- | --- | --- |
+| `botAccount.permissions` | query | Session | None declared |
+| `botAccount.list` | query | Session | None declared |
+| `botAccount.get` | query | Session | Schema |
+| `botAccount.create` | mutation | Session | Schema |
+| `botAccount.update` | mutation | Session | Schema |
+| `botAccount.setEnabled` | mutation | Session | Schema |
+| `botAccount.issueToken` | mutation | Session | Schema |
+| `botAccount.revokeToken` | mutation | Session | Schema |
+
+## botChat
+
+Source: `packages/api/src/routers/botChat.ts`.
+
+| Procedure | Operation | Base authentication | Input |
+| --- | --- | --- | --- |
+| `botChat.inbox` | query | Session | Schema |
+| `botChat.history` | query | Session | Schema |
+| `botChat.send` | mutation | Session | Schema |
+| `botChat.setBlocked` | mutation | Session | Schema |
+| `botChat.report` | mutation | Session | Schema |

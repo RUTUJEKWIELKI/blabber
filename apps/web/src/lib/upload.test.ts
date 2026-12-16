@@ -176,3 +176,38 @@ describe("client-side image compression", () => {
     );
   });
 });
+
+describe("signed moderation checks", () => {
+  it("only sends the final digest on request and signs the PUT header", async () => {
+    const { webcrypto, createHash } = await import("node:crypto");
+    vi.stubGlobal("crypto", webcrypto);
+    try {
+      const file = pngFile();
+      Object.defineProperty(file, "arrayBuffer", {
+        value: async () => new TextEncoder().encode("xxx").buffer,
+      });
+      const presign = vi.fn().mockRejectedValueOnce(new Error("upload.checksumRequired")).mockResolvedValueOnce(presigned);
+      const fetchFn = vi.fn(async () => ({ ok: true }) as Response);
+      await uploadImage(file, "post", { presign, fetchFn });
+      expect(presign).toHaveBeenCalledTimes(2);
+      expect(presign.mock.calls[0]?.[0]).not.toHaveProperty("sha256");
+      expect(presign.mock.calls[1]?.[0].sha256).toBe(createHash("sha256").update("xxx").digest("hex"));
+      expect(fetchFn).toHaveBeenCalledWith(presigned.uploadUrl, expect.objectContaining({
+        headers: expect.objectContaining({
+          "x-amz-checksum-sha256": createHash("sha256").update("xxx").digest("base64"),
+        }),
+      }));
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("never retries a rejected upload or puts its bytes", async () => {
+    const presign = vi.fn().mockRejectedValue(new Error("error.contentPolicy"));
+    const fetchFn = vi.fn();
+    await expect(uploadImage(pngFile(), "avatar", { presign, fetchFn })).rejects.toThrow("error.contentPolicy");
+    expect(presign).toHaveBeenCalledTimes(1);
+    expect(fetchFn).not.toHaveBeenCalled();
+    for (const language of ["en", "de", "es", "pl", "fr", "uk"] as const) {
+      expect(localizeMessage(language, "error.contentPolicy")).toBe(translate(language, "error.contentPolicy"));
+    }
+  });
+});
