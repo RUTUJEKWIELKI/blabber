@@ -41,6 +41,12 @@ describe("onboarding state", () => {
     expect(parseOnboardingState("not json")).toEqual({ status: "pending", step: 0 });
   });
 
+  it("does not interrupt the original discussion or discard later onboarding", () => {
+    const reader = { state: { status: "pending" as const, step: 0 }, interests: [] };
+    expect(shouldRedirectToOnboarding({ ...reader, pathname: "/posts/post-1" })).toBe(false);
+    expect(shouldRedirectToOnboarding({ ...reader, pathname: "/home" })).toBe(true);
+  });
+
   it("redirects only once, only with known-empty interests", () => {
     const pending = { status: "pending" as const, step: 0 };
     expect(

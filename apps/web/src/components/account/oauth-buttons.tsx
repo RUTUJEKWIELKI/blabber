@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+import { getAuthDestination } from "@/lib/auth-destination";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -18,7 +19,7 @@ const PROVIDERS = [
  * OAuth buttons, rendered only for providers the server actually has
  * keys for (account.providers). No keys = no buttons, no dead ends.
  */
-export function OAuthButtons() {
+export function OAuthButtons({ returnTo }: { returnTo?: string }) {
   const { t, tError } = useI18n();
   const providers = useQuery(trpc.account.providers.queryOptions());
   const [busy, setBusy] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function OAuthButtons() {
     try {
       const result: any = await (authClient as any).signIn.social({
         provider,
-        callbackURL: `${window.location.origin}/home`,
+        callbackURL: `${window.location.origin}${getAuthDestination(returnTo)}`,
       });
       if (result?.error) throw new Error(result.error.message);
       if (result?.data?.url) window.location.assign(result.data.url);

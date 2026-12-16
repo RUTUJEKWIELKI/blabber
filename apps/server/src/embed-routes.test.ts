@@ -415,3 +415,22 @@ test("changing audience, withholding metadata or deleting a post invalidates eve
     }
   }
 });
+
+test("guest posts wait for a reader action and carry only the canonical discussion into registration", async (t) => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  const res = await app.inject({ url: "/s/posts/post1?lang=en&returnTo=%2Fsettings" });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["cache-control"], "no-store");
+  assert.doesNotMatch(res.body, /<script|location\.replace|settings/);
+  assert.match(res.body, /<article>[\s\S]*Ada[\s\S]*hello embed[\s\S]*1 reply[\s\S]*<\/article>/);
+  assert.ok(res.body.includes('property="og:type" content="article"'));
+  assert.ok(res.body.includes('type="application/json+oembed"'));
+  assert.ok(res.body.includes(`href="${WEB}/posts/post1"`));
+  assert.ok(res.body.includes(`href="${WEB}/register?returnTo=%2Fposts%2Fpost1"`));
+  const localized = await app.inject({ url: "/s/posts/post1?lang=pl" });
+  assert.match(localized.body, /Załóż konto i dołącz do rozmowy/);
+  const missing = await app.inject({ url: "/s/posts/missing" });
+  assert.equal(missing.statusCode, 404);
+  assert.doesNotMatch(missing.body, /<article>|register\?returnTo|hello embed/);
+});

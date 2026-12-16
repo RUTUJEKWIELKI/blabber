@@ -43,12 +43,18 @@ type SpaceChannel = {
   description: string | null;
   imageUrl: string | null;
   memberCount: number;
+  joined?: boolean;
+  isPublic: boolean;
 };
 
 function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void }) {
   const { t, tError } = useI18n();
   const invalidate = useInvalidate();
-  const query = useQuery(trpc.extras.getSpace.queryOptions({ id: spaceId }));
+  // A membership may have ended since this detail was last opened.
+  const query = useQuery({
+    ...trpc.extras.getSpace.queryOptions({ id: spaceId }),
+    refetchOnMount: "always",
+  });
   const conversations = useQuery({
     ...trpc.chat.listConversations.queryOptions(undefined),
     enabled: Boolean(query.data?.space.mine),
@@ -63,7 +69,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
     }),
   );
 
-  if (query.isPending) return <LoadingLine />;
+  if (query.isPending || !query.isFetchedAfterMount) return <LoadingLine />;
   if (query.isError || !query.data) return <ErrorLine />;
   const { space } = query.data;
   const channels = query.data.channels as SpaceChannel[];
@@ -109,6 +115,10 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
                   <span className="block text-xs text-muted-foreground">
                     {t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup")} ·{" "}
                     {t("extras.cgMembers", { count: channel.memberCount })}
+                    {channel.joined === true && <> · {t("extras.spaceJoined")}</>}
+                    {channel.joined === false && channel.type === "channel" && channel.isPublic && (
+                      <> · {t("extras.spacePreview")}</>
+                    )}
                   </span>
                 </span>
               </Link>

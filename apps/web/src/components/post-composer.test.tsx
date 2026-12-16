@@ -193,6 +193,54 @@ describe("post composer", () => {
     }
   });
 
+  it("guides a single Ask without publishing the prompts or changing its audience", async () => {
+    const onPosted = vi.fn();
+    const policy = { visibility: "friends", quotePolicy: "nobody" } as const;
+    const { user } = renderComposer({ onPosted, initialOptions: policy });
+    const text = screen.getByLabelText("Write a post");
+    await user.click(button("Ask template"));
+    expect(text).toHaveFocus();
+    expect(text).toHaveValue("#Ask ");
+    expect(text).toHaveAccessibleDescription(/What have you tried so far/);
+    expect(button("Post")).toBeDisabled();
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(fetch).not.toHaveBeenCalled();
+
+    const content = "#Ask How can I keep my basil alive?\nI moved it to the window.";
+    fireEvent.change(text, { target: { value: content } });
+    expect(readDraft(localStorage, draftStorageKey(author.id))).toMatchObject({ content, options: policy });
+    await user.click(button("Ask template"));
+    expect(text).toHaveValue(content.slice(5));
+    expect(screen.queryByText("What have you tried so far?")).not.toBeInTheDocument();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(text).toHaveValue(content);
+    expect(button("Ask template")).toHaveAttribute("aria-pressed", "true");
+    await user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const writes = vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(String(writes[0]?.[0])).toContain("post.create");
+    expect(JSON.parse(String(writes[0]?.[1]?.body))[0]).toMatchObject({ content, meta: policy });
+  });
+
+  it("keeps the Ask template out of replies, other formats, full drafts and already tagged questions", async () => {
+    const { user, unmount } = renderComposer({ initialContent: "Any tips? #ask" });
+    const ask = () => screen.queryByRole("button", { name: "Ask template" });
+    expect(ask()).toBeNull();
+    const text = screen.getByLabelText("Write a post");
+    fireEvent.change(text, { target: { value: "x".repeat(276) } });
+    expect(ask()).toBeNull();
+    fireEvent.change(text, { target: { value: "x".repeat(275) } });
+    expect(ask()).toBeEnabled();
+    await user.click(button("Thread"));
+    expect(ask()).toBeNull();
+    await user.click(button("Article"));
+    expect(ask()).toBeNull();
+    unmount();
+    renderComposer({ parentId: "root" });
+    expect(ask()).toBeNull();
+  });
+
   it("offers modes before focus, keeps one body, and previews the right format and limit", async () => {
     const { user } = renderComposer();
     const text = screen.getByLabelText("Write a post");

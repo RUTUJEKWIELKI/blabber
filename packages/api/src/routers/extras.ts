@@ -278,6 +278,18 @@ async function customFeedPostsPage(
   );
 }
 
+// Keep the directory count and the bounded detail query on the same
+// membership policy. Space ownership is not conversation membership.
+function visibleSpaceConversations(userId: string) {
+  return {
+    type: { in: ["group", "channel"] },
+    OR: [
+      { type: "channel", isPublic: true },
+      { participants: { some: { userId, status: "active" } } },
+    ],
+  };
+}
+
 export const extrasRouter = router({
   // -------------------------------------------------------------------------
   // Stories (24h)
@@ -1478,7 +1490,7 @@ export const extrasRouter = router({
       usersById(db, spaces.map((space: any) => space.ownerId)),
       db.conversation.groupBy({
         by: ["spaceId"],
-        where: { spaceId: { in: spaces.map((space: any) => space.id) } },
+        where: { spaceId: { in: spaces.map((space: any) => space.id) }, ...visibleSpaceConversations(me) },
         _count: { spaceId: true },
       }),
     ]);
@@ -1533,7 +1545,7 @@ export const extrasRouter = router({
       const [owners, conversations] = await Promise.all([
         usersById(db, [space.ownerId]),
         db.conversation.findMany({
-          where: { spaceId: space.id, type: { in: ["group", "channel"] } },
+          where: { spaceId: space.id, ...visibleSpaceConversations(me) },
           select: { id: true, name: true, type: true, description: true, imageUrl: true, isPublic: true },
           orderBy: { createdAt: "asc" },
           take: 100,
@@ -1586,6 +1598,7 @@ export const extrasRouter = router({
           imageUrl: conversation.imageUrl ?? null,
           isPublic: Boolean(conversation.isPublic),
           memberCount: countByConversation.get(conversation.id) ?? 0,
+          joined: myConversationIds.has(conversation.id),
         })),
       };
     }),

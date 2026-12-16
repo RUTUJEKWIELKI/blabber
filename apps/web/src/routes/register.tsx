@@ -21,7 +21,7 @@ function RouteComponent() {
   return (
     <AuthPageShell>
       <SignUpForm returnTo={returnTo} inviteCode={invite} />
-      <OAuthButtons />
+      <OAuthButtons returnTo={returnTo} />
     </AuthPageShell>
   );
 }

@@ -1,7 +1,7 @@
 import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -9,14 +9,15 @@ import { useEffect, useRef, useState } from "react";
 import { moveContentTab } from "@/components/content-tabs";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
+import { FollowingStarter } from "@/components/following-starter";
 import { PostComposer } from "@/components/post-composer";
 import { PostFeed, type FeedSort } from "@/components/post-feed";
-import { useQuiet } from "@/components/unique/quiet";
+import { isQuietActive, quietPrefsFromServer, setQuietPrefs, useQuiet } from "@/components/unique/quiet";
 import SocialAppShell from "@/components/social-app-shell";
 import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
-import { getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
+import { getAccountScope, getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/home")({
   component: HomePage,
@@ -29,7 +30,7 @@ const TABS = [
 ] as const;
 
 function HomePage() {
-  const { t } = useI18n();
+  const { t, tError } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
@@ -65,6 +66,14 @@ function HomePage() {
     following: "latest",
   });
   const quiet = useQuiet();
+  const scheduledQuiet = isQuietActive({ ...quiet.prefs, quietEnabled: false });
+  const exitQuiet = useMutation(trpc.unique.setPrefs.mutationOptions({
+    onSuccess: (saved) => {
+      if (getAccountScope() !== user.id) return;
+      setQuietPrefs(quietPrefsFromServer(saved), user.id);
+      queryClient.setQueryData(trpc.unique.prefs.queryKey(), saved);
+    },
+  }));
   const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
   const effectiveTab = quietNoRecs ? "following" : tab;
   const forceLatest = quietNoRecs || (quiet.active && quiet.prefs.quietChronological);
@@ -204,9 +213,23 @@ function HomePage() {
           }}
         >
           {quiet.active && (
-            <p className="mb-2.5 rounded-[12px] bg-accent px-4 py-2 text-center text-sm font-medium" role="status">
-              {t("unique.quietActiveNote")}
-            </p>
+            <div className="mb-2.5 rounded-[12px] bg-accent px-4 py-2 text-sm font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <p role="status">{t("unique.quietActiveNote")}</p>
+                {scheduledQuiet ? (
+                  <Link to="/settings" search={{ section: "discovery" }} hash="quiet-mode"
+                    className="inline-flex min-h-11 items-center rounded-sm text-primary-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("unique.quietSchedule")}
+                  </Link>
+                ) : (
+                  <Button type="button" variant="outline" className="min-h-11" disabled={exitQuiet.isPending}
+                    onClick={() => exitQuiet.mutate({ quietEnabled: false })}>
+                    {t("unique.quietExit")}
+                  </Button>
+                )}
+              </div>
+              {exitQuiet.error && <p role="alert" className="mt-1 text-destructive">{tError(exitQuiet.error)}</p>}
+            </div>
           )}
           <PostFeed
             key={`${effectiveTab}-${sort}-${mediaFilter}`}
@@ -215,6 +238,11 @@ function HomePage() {
             sort={sort}
             mediaFilter={mediaFilter}
             showNewBanner
+            emptyAction={
+              effectiveTab === "following" && sort === "latest" && mediaFilter === "all" && !quiet.active
+                ? <FollowingStarter key={user.id} />
+                : undefined
+            }
             emptyTitle={effectiveTab === "following" ? t("home.followingQuiet") : t("feed.noPostsYet")}
             emptyDescription={
               effectiveTab === "following" ? (

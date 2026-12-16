@@ -4,7 +4,7 @@ import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, Eye, FileText,
+  AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, Eye, FileText, MessageCircleQuestion,
   Globe2, ImagePlus, ListOrdered, Loader2, LockKeyhole, PenLine, SlidersHorizontal, Users, X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -274,9 +274,15 @@ export function PostComposer({
   const remaining = maxLength - content.length;
   const threadParts = useMemo(() => mode === "thread" ? splitThreadPreview(content) : [], [content, mode]);
   const mediaRestricted = visibility !== "public" || currentUser.isPrivate === true;
+  // This is a regular post, not a message to another person's Ask inbox.
+  // Keep the actual tag in the draft and the writing prompts out of it.
+  const offerAsk = standalone && mode === "post";
+  const askActive = offerAsk && /^#ask(?:\s|$)/i.test(content);
+  const canAddAsk = !/#ask(?![\p{L}\p{N}_])/iu.test(content) && remaining >= 5;
   const canSubmit =
     !(mediaRestricted && showImage && (imageUrl.trim() || gallery.length)) &&
     content.trim().length > 0 &&
+    !(askActive && /^#ask$/i.test(content.trim())) &&
     content.length <= maxLength &&
     (mode !== "article" || Boolean(articleTitle.trim())) &&
     (visibility !== "list" || Boolean(friendsListId)) &&
@@ -503,6 +509,27 @@ export function PostComposer({
               </p>
             )}
           </section>
+          {offerAsk && (canAddAsk || askActive) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={askActive}
+              aria-label={t("composer.askTemplate")}
+              title={t("composer.askTemplate")}
+              disabled={publishing}
+              onClick={() => {
+                const next = askActive ? content.replace(/^#ask ?/i, "") : `#Ask ${content}`;
+                dismissSuggestions();
+                richEditor.onValueChange(next);
+                textareaRef.current?.focus();
+              }}
+              className={toolClass}
+            >
+              <MessageCircleQuestion aria-hidden="true" className="size-4.5" />
+              <small className="hidden text-sm @sm:inline">{t("composer.askTemplate")}</small>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -542,6 +569,13 @@ export function PostComposer({
                 placeholder={t("social.articleTitlePlaceholder")}
                 className="block min-h-12 w-full rounded-t-xl focus-visible:shadow-none border-b border-border bg-transparent px-3 text-lg font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary"
               />
+            )}
+            {askActive && (
+              <ol id={`${fieldId}-ask`} className="list-inside list-decimal rounded-t-xl bg-muted/60 p-3 text-sm leading-relaxed text-muted-foreground">
+                <li>{t("composer.askQuestion")}</li>
+                <li>{t("composer.askContext")}</li>
+                <li>{t("composer.askFeedback")}</li>
+              </ol>
             )}
             <label htmlFor={fieldId} className="sr-only">
               {parentId ? t("composer.writeReply") : t("composer.writePost")}
@@ -604,7 +638,7 @@ export function PostComposer({
                 "block w-full resize-none overflow-y-auto rounded-xl bg-transparent p-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:shadow-none",
                 fullscreen.isFullscreen ? "min-h-52" : mode === "article" ? "min-h-36" : expanded ? "min-h-24" : "min-h-16",
               )}
-              aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
+              aria-describedby={[`${fieldId}-${error ? "error" : "hint"}`, askActive && `${fieldId}-ask`].filter(Boolean).join(" ")}
               aria-invalid={Boolean(error)}
             />
             {expanded && (
