@@ -1,0 +1,16 @@
+// An automation acts on behalf of this existing account. The secret is
+// generated from 32 random bytes; neither sessions nor password hashes
+// are accepted as bot credentials. Revocation deletes the row.
+model BotToken {
+  id        String   @id @default(uuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  tokenHash String   @unique
+  scopes    String[]
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([ownerId, expiresAt])
+  @@map("bot_token")
+}

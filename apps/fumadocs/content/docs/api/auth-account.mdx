@@ -1,0 +1,437 @@
+---
+title: Authentication and account security
+description: Register with an invite, handle a second factor, manage sessions and privacy, export data and follow a deletion request.
+---
+
+Use **Better Auth** to sign a person in. Use **tRPC** to read that person's
+settings and change their account. Both use the same browser session.
+A [bot token](/docs/bot-api) is not a user session and cannot manage an account.
+
+| Interface | Address | Client in `apps/web/src` |
+| --- | --- | --- |
+| Better Auth | `/api/auth` plus the path in each HTTP table | `authClient` from `@/lib/auth-client` |
+| Application | `/trpc` plus the procedure name, e.g. `/trpc/account.status` | `trpcClient` from `@/utils/trpc` |
+
+HTTP paths below are relative to `/api/auth` on the **API origin**, not the
+docs host. Send JSON for POSTs and use query parameters for GETs. In tRPC
+tables, **Q** is a query (GET), **M** a mutation (POST); the client handles
+batching and unwraps results. A `?` after a field means optional.
+
+A **public** request needs no signed-in user. **Session** means the current user.
+**Fresh** requires a recent session (less than 24 hours old with the pinned
+Better Auth 1.7.30 defaults). Sign in again on `SESSION_NOT_FRESH`. An email
+link, pending challenge or saved device cookie is a separate requirement
+where indicated.
+
+## Register with or without an invitation
+
+Before rendering `/register`, read `beta.config` and `account.providers`.
+An invitation link uses `/register?invite=…`. Checking a code does **not**
+reserve it. Submit it with the registration request, not in a second call.
+For staff actions, see [issuing invitations and managing the waitlist](/docs/api/admin-operations#issue-invitations-and-triage-feedback).
+
+| tRPC | Access | Input | Result |
+| --- | --- | --- | --- |
+| Q `beta.config` | Public | None | `{ inviteOnly }` |
+| Q `account.providers` | Public | None | `providers` with boolean `google`, `github` and `apple` flags; `smtpConfigured` and `passkeys` |
+| Q `beta.validateInvite` | Public | `{ code }`, trimmed, 1–40 characters | `{ valid, state }`; invalid codes are normal results |
+| M `beta.joinWaitlist` | Public | `{ email, note? }`, email up to 254 characters, note up to 500 | `{ ok: true, already, status }`; new entries start as `waiting` |
+| Q `beta.myBeta` | Session | None | `{ isBetaTester, redeemedAt }`; the timestamp can be `null` |
+| M `beta.redeemInvite` | Session | `{ code }`, trimmed, 1–40 characters | `{ ok: true, alreadyRedeemed }` or `BAD_REQUEST` with `invite_<state>` |
+
+- Invite states: `active`, `expired`, `revoked`, `exhausted` and `not_found`.
+  Only `active` is valid. Keep the dashes in the code. The form checks
+  `BETA-XXXXX-XXXXX`, where each `X` is a letter or a digit from 2 to 9.
+- `BETA_INVITE_ONLY` accepts `true`, `1` or `yes`. When enabled, first-time
+  users register by email with a code. Existing users can still sign in,
+  including through configured providers. A first-time social sign-in
+  cannot supply an invite. Joining the waitlist does not create an account.
+- At email sign-up the API claims one use, reserves it against the email
+  for 15 minutes and removes `betaInviteCode` before calling Better Auth.
+  Account creation finalizes the redemption. Failed sign-ups release the
+  claim; a scheduled sweep handles abandoned reservations. In open mode a
+  valid code can still earn the badge, but an invalid code does not block
+  registration on the server.
+- Invite validation and waitlist submissions can return `TOO_MANY_REQUESTS`.
+  Wait before retrying. Do not retry sign-up automatically on an ambiguous
+  network failure: check the session first.
+
+### Email and password
+
+| HTTP | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 403 if the invite gate rejects the request, 422 for a duplicate email |
+| POST `/sign-in/email` | Public | `email`, `password`, `rememberMe?`, `callbackURL?` | `{ user, token, redirect, url? }` or a pending second factor; 401 `INVALID_EMAIL_OR_PASSWORD` |
+| GET `/get-session` | Public | None | `{ user, session }` or `null` when signed out |
+| POST `/sign-out` | Browser cookies | No input needed | `{ success: true }`; also clears the device's saved multi-session entries |
+
+The web form checks a trimmed name of 2–50 characters. Passwords must be
+8–128 characters; `confirmPassword` is a form field, not part of the HTTP body.
+For optional fields see [profile settings](#privacy-and-profile-settings).
+
+If another person claims the last use after validation, the sign-up response
+can still be HTTP 403:
+
+```json
+{
+  "message": "BETA_INVITE_REQUIRED",
+  "code": "BETA_INVITE_REQUIRED",
+  "inviteState": "exhausted"
+}
+```
+
+Keep the form open and ask for another code. A missing code in invite-only
+mode yields `inviteState: "not_found"`. Distinguish this from a failed
+password check or a server error.
+
+### Handle a sign-in challenge
+
+An HTTP 200 from `/sign-in/email` can mean **another step is required**.
+Keep the same browser cookies throughout the flow. Do not navigate to
+private pages until the server confirms the session.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+import { trpcClient } from "@/utils/trpc";
+
+async function signIn(email: string, password: string) {
+  const { data, error } = await authClient.signIn.email({ email, password });
+  if (error || !data) return "sign-in-failed";
+  if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
+    return "ask-for-code";
+  }
+  return loadAccount();
+}
+
+async function finishSignIn(code: string, useBackup: boolean) {
+  const input = { code: code.trim() };
+  const result = useBackup
+    ? await authClient.twoFactor.verifyBackupCode(input)
+    : await authClient.twoFactor.verifyTotp(input);
+  if (result.error) return "check-code-or-restart";
+  return loadAccount();
+}
+
+async function loadAccount() {
+  const session = await authClient.getSession();
+  if (session.error || !session.data) return "sign-in-required";
+  return trpcClient.account.status.query();
+}
+```
+
+Call `finishSignIn` only after a challenge, from the code form. Handle
+network and tRPC exceptions separately. The app's `getAuthDestination` uses
+a local pathname from `returnTo`, drops queries and fragments and falls
+back to `/home` for invalid destinations or auth pages.
+
+## Email verification and password recovery
+
+Sign-up requests a verification email, but **verification is not a login
+prerequisite**. Successful verification can sign the user in automatically.
+Check `emailVerified` in the `account.status` result instead of
+inferring it from a successful sign-in.
+
+| HTTP | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| POST `/send-verification-email` | Public or session | `email`, `callbackURL?`; settings uses the web origin plus `/settings` | `{ status: true }`; for a session, `EMAIL_MISMATCH` or `EMAIL_ALREADY_VERIFIED` can stop the resend |
+| GET `/verify-email` | Email link | `token`, `callbackURL?` | Redirect or JSON with `status: true`; invalid or expired links can report `INVALID_TOKEN` or `TOKEN_EXPIRED` |
+| POST `/request-password-reset` | Public | `email`, `redirectTo?`; use the web origin plus `/reset-password` | Generic `{ status: true, message }` even for an unknown address |
+| GET `/reset-password/:token` | Email link | Path token and `callbackURL` from the link | Redirect to the form with `token` or `error=INVALID_TOKEN` |
+| POST `/reset-password` | Reset token | `{ token, newPassword }` | `{ status: true }`; consumes the token and revokes sessions. An expired or reused token returns `INVALID_TOKEN` |
+| POST `/change-password` | Session | `currentPassword`, `newPassword`, `revokeOtherSessions?` | `{ user, token }`; token is null unless sessions are replaced. Wrong current password returns `INVALID_PASSWORD` |
+
+Both email links expire after one hour. The web flow starts at
+`/forgot-password`. After reset, send the user to `/login`. A reset is
+different from changing a known password while signed in.
+
+`smtpConfigured` checks for `SMTP_HOST` and `SMTP_FROM`, not successful
+delivery. The server queues mail for the worker and falls back to direct
+delivery if enqueueing fails. Without SMTP, do not promise an inbox
+delivery. Keep development logs private and never log recovery links in
+a client, analytics event or support report.
+
+## Social sign-in and linked accounts
+
+Offer only the providers enabled in `account.providers`. Each requires its
+client ID and secret on the server. Register the provider redirect URI as
+`<API origin>/api/auth/callback/<provider>`. This differs from the web
+`callbackURL`, where the user lands afterwards (the app uses `/home`).
+
+| HTTP | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| POST `/sign-in/social` | Public | `provider`, `callbackURL?`, `disableRedirect?` | Browser flow: `{ url, redirect }` or `PROVIDER_NOT_FOUND` |
+| GET or POST `/callback/:id` | OAuth round trip | Provider response and state | Better Auth handles the callback and redirects to success or error |
+| GET `/list-accounts` | Session | None | Linked account records with local `id`, `providerId` and `scopes` |
+| POST `/link-social` | Session | `provider`, `callbackURL?` | Starts linking to the signed-in user; browser flow returns `{ url, redirect }` |
+| POST `/unlink-account` | Fresh | `{ accountId }` using the local `id` | `{ status: true }`; cannot remove the last account (`FAILED_TO_UNLINK_LAST_ACCOUNT`) |
+| GET `/account-info` | Session | `accountId` | Provider user information and account identifiers; requires a configured provider |
+| POST `/get-access-token` | Session | `{ accountId }` | Provider access credentials and expiry information when available |
+| POST `/refresh-token` | Session | `{ accountId }` | Renewed provider credentials and metadata; requires provider support and a refresh token |
+
+Use the **local linked-account row ID**, not a provider's remote user ID,
+in the last four requests. These are Better Auth operations, not a way to
+create an incommon bot. Do not persist provider credentials in web storage
+or forward them to a bot.
+
+## Two-factor authentication
+
+Use an authenticator app (TOTP) or a saved backup code. This configuration
+does not send a second factor by email or SMS.
+
+1. In `/settings`, ask for the current password and call
+   `authClient.twoFactor.enable({ password })`. Render the returned
+   `totpURI` locally as a QR code. Give the user a chance to store the ten
+   backup codes privately, away from the authenticator.
+2. Submit the first six-digit code as a **string** so leading zeroes survive.
+   Setup is not complete until verification succeeds. Refresh the session
+   and `account.status` before showing two-factor authentication as enabled.
+3. On a subsequent password login, `{ twoFactorRedirect: true, twoFactorMethods }`
+   means there is a pending challenge instead of a signed-in session.
+   A TOTP changes every 30 seconds; the sign-in challenge cookie lasts
+   ten minutes. A backup code works once.
+
+| HTTP | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| POST `/two-factor/enable` | Session | `password`; `method` defaults to `totp` | `{ method: "totp", totpURI, backupCodes }` |
+| POST `/two-factor/get-totp-uri` | Session | `{ password }` | `{ totpURI }` or `TOTP_NOT_ENABLED` |
+| POST `/two-factor/verify-totp` | Setup session or pending sign-in | `code`, `trustDevice?` | `{ user, token }` or `INVALID_CODE` |
+| POST `/two-factor/verify-backup-code` | Pending sign-in or session | `code`, `trustDevice?` | Normally `{ user, token }`; `INVALID_BACKUP_CODE` for an invalid or used code |
+| POST `/two-factor/generate-backup-codes` | Session, 2FA enabled | `{ password }` | `{ status: true, backupCodes }`; replaces the previous set |
+| POST `/two-factor/disable` | Session | `{ password }` | `{ status: true }`; refresh the session |
+
+Leave `trustDevice` unset on shared devices. For `INVALID_TWO_FACTOR_COOKIE`,
+restart password sign-in. Stop submitting codes on `ACCOUNT_TEMPORARILY_LOCKED`
+and wait. Never send a QR image, TOTP URI or backup code to support.
+
+## Passkeys
+
+Use `authClient.passkey.addPasskey({ name })` while signed in and
+`authClient.signIn.passkey()` from login. The client handles WebAuthn and
+passes the browser response to the matching verification endpoint. Do not
+reuse a challenge or switch browsers halfway through.
+
+**Capability check:** `account.providers` currently returns `passkeys: false`
+even though the server and client register the passkey plugin. Check browser
+support and the result of the operation rather than using this flag alone.
+Use HTTPS (localhost for development). The relying-party ID defaults to the
+auth hostname. If the API and web app use sibling hosts, configure
+`PASSKEY_RP_ID` for the web hostname or a valid shared parent domain, without
+a scheme or port. `PASSKEY_RP_NAME` defaults to `incommon`.
+
+| HTTP | Access | Input | Result |
+| --- | --- | --- | --- |
+| GET `/passkey/generate-register-options` | Fresh | Optional `name`, `authenticatorAttachment` (`platform` or `cross-platform`) | Browser registration options and challenge |
+| POST `/passkey/verify-registration` | Fresh, same challenge | `response`, `name?` | Registered passkey record for the normal settings flow |
+| GET `/passkey/generate-authenticate-options` | Public | None | Browser authentication options and challenge |
+| POST `/passkey/verify-authentication` | Matching challenge | `{ response }` | `{ user, session }` and a session cookie |
+| GET `/passkey/list-user-passkeys` | Session | None | Own passkeys, including row `id`, `name` and `createdAt` |
+| POST `/passkey/update-passkey` | Session, owner | `id`, nonempty `name` | `{ passkey }` |
+| POST `/passkey/delete-passkey` | Session, owner | `{ id }` | `{ status: true }` |
+
+For `CHALLENGE_NOT_FOUND`, start a new ceremony. If registration fails,
+check the web origin, RP ID, session freshness and database migration. A
+cancelled browser prompt does not mean the credential was created. Keep an
+alternative sign-in method before removing a passkey.
+
+## Sessions and login history
+
+There are two different lists in settings. **Sessions** belong to one
+account across devices. **Saved accounts** belong to one browser and are
+used to switch users. Do not pass a row ID to a token-based operation.
+
+| tRPC | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| Q `account.status` | Session | None | Email and verification, `twoFactorEnabled`, `deactivatedAt`, `fieldVisibility`, `privacy`, `deletion`, `loginEvents`, `unseenNewDeviceLogins`, `migrationPending` |
+| Q `account.sessions` | Session | None | Newest first: `id`, `ipAddress`, `userAgent`, `createdAt`, `expiresAt`, `current`. No session tokens |
+| M `account.revokeSession` | Session | Nonempty `{ id }` from the list | `{ revoked }`, false if no matching row; `BAD_REQUEST` for the current session |
+| M `account.markLoginEventsSeen` | Session | None | `{ ok: true }`; marks all unseen login events, not just the visible page |
+
+Use `account.sessions` for the device list. It returns stored rows, so check
+`expiresAt` before marking a session active. Call `account.revokeSession`
+for another device and re-fetch the list. Use sign-out for the current
+browser. Marking a login alert as seen does not revoke a session.
+
+`account.status` includes up to 20 recent login events with `id`,
+`ipAddress`, `userAgent`, `isNewDevice`, `seen` and `createdAt`. Its unseen
+count is limited to this window. New-device notices compare platform,
+browser family and IP against up to 100 prior records. The first login
+is not marked new. A changed network can trigger an alert; these are hints,
+not proof of physical device identity.
+
+### Better Auth session operations
+
+| HTTP | Access | Input | Result |
+| --- | --- | --- | --- |
+| GET `/list-sessions` | Fresh | None | Active sessions for this account |
+| POST `/revoke-session` | Session | `{ token }` | `{ status }`; takes a Better Auth session token, not `account.sessions[].id` |
+| POST `/revoke-other-sessions` | Session | None | `{ status: true }`; keeps the calling session |
+| POST `/revoke-sessions` | Session | None | `{ status: true }`; revokes this account's sessions including the caller |
+| GET `/multi-session/list-device-sessions` | Device cookies | None | Array of `{ session, user }`, at most one active entry per user; empty if none |
+| POST `/multi-session/set-active` | Matching device cookie | `{ sessionToken }` from the selected entry | `{ session, user }` and active cookie, or `INVALID_SESSION_TOKEN` |
+| POST `/multi-session/revoke` | Session and matching device cookie | `{ sessionToken }` | `{ status: true }` or `INVALID_SESSION_TOKEN` |
+
+The plugin is configured for up to five saved sessions per device. After
+switching accounts, discard cached user data. The settings UI navigates
+to `/home` with a full page load. For ordinary navigation, `getSessionCached`
+shares concurrent reads and caches successful sessions for up to 60
+seconds, never beyond expiration. This cache is not authorization: the API
+checks the request's session separately.
+
+## Privacy and profile settings
+
+| Operation | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| M `account.setFieldVisibility` | Session | `{ field, visibility }` | `{ fieldVisibility }` with stored overrides |
+| M `account.updatePrivacy` | Session | Partial privacy object below | `{ ok: true }`; re-read `account.status` for current values |
+| Q `user.profile` | Session | `userId` or `username`, `previewAsOther?`; ID takes precedence | Viewer-specific profile; `NOT_FOUND` for missing or deactivated profiles viewed by others |
+| M `user.updateProfile` | Session | Partial profile object below | Updated owner profile; `CONFLICT` for a taken username |
+| POST `/update-user` | Session | `name`, `image` or supported additional fields | `{ status: true }`; not an email-change operation |
+
+### Field visibility
+
+`fieldVisibility` stores overrides, not a fully populated object. A missing
+key means the default below. Every field accepts `everyone`, `followers`
+or `onlyMe`. Here, `followers` means **people who follow the owner**.
+
+| Field | Default | Effect in `user.profile` |
+| --- | --- | --- |
+| `email` | `onlyMe` | Hidden email is `null` |
+| `birthday` | `everyone` | Only day and month, and only with `showBirthday` and both values set |
+| `location` | `everyone` | Hidden city, country and region are `null` |
+| `website` | `everyone` | Hidden website is `null` |
+| `followers` | `everyone` | Hidden follower count is `null`, not zero. Mutual followers are empty |
+
+Full date of birth, phone number, gender and raw birthday fields remain
+owner-only. To check a privacy change, request your own profile as a
+non-follower. Preview never grants extra access on someone else's profile.
+
+```ts
+import { trpcClient } from "@/utils/trpc";
+
+async function previewAsVisitor(myUserId: string) {
+  return trpcClient.user.profile.query({
+    userId: myUserId,
+    previewAsOther: true,
+  });
+}
+```
+
+### Account and chat privacy
+
+Send only changed fields. `isPrivate`, `chatReadReceipts` and
+`chatShowActivity` are booleans. `chatWhoCanMessage` and `chatWhoCanCall`
+each accept the following values. Unlike profile visibility, `following`
+means **people the recipient follows**.
+
+| Value | First direct message | One-to-one call |
+| --- | --- | --- |
+| `everyone` | Direct, except a non-follower contacting a private account goes to requests | Allowed |
+| `following` | Direct if the recipient follows the sender, otherwise a request | Only if the recipient follows the caller |
+| `nobody` | Goes to requests; not a hard block | Does not ring |
+
+Blocks are checked separately. Changing these settings does not retroactively
+move existing chats or encrypt messages.
+
+### Editing a profile
+
+For `user.updateProfile`, omit unchanged fields. Clear nullable fields with
+`null` and clear links with `[]`. Use the tRPC mutation for validation
+feedback. The Better Auth sign-up and update hooks can trim or drop invalid
+optional fields, so read back the result.
+
+| Fields | Constraints |
+| --- | --- |
+| `name`, `username` | Name 2–50 characters. Nullable username 3–20 ASCII letters, digits or underscores, stored lowercase |
+| `bio`, `country`, `city`, `statusText`, `bannerStyle` | Nullable text, up to 160, 60, 60, 80 and 40 characters respectively |
+| `website`, `bannerUrl` | Nullable HTTP(S) URLs, up to 200 and 500 characters respectively |
+| `profileLinks` | Up to three entries, each with a `label` of 1–30 characters and an HTTP(S) `url` up to 300 |
+| `gender` | Nullable. `Female`, `Male`, `Non-binary`, `Other` or `Prefer not to say` |
+| `dateOfBirth` | Nullable, valid date, at least 13 years old; use an ISO date string over JSON |
+| `birthdayDay`, `birthdayMonth` | Nullable integers, 1–31 and 1–12; separate from the private birth date |
+| `showBirthday`, `isBusiness`, `isPrivate` | Booleans |
+
+Sign-up and `/update-user` accept `username`, `dateOfBirth`, `gender`,
+`phoneNumber`, `country`, `city`, `website`, `isBusiness` and `bio` as
+additional fields. Use `image` for an avatar (HTTP(S), up to 500 characters).
+For a phone number use at most 20 characters: optional leading `+` then
+7–20 digits, spaces, hyphens or parentheses. Phone and avatar are not
+`user.updateProfile` inputs.
+
+## Export, deactivate or delete
+
+**Export first** if a user wants a copy. Deactivation ends sessions
+immediately. A deletion request starts a 30-day clock and does not sign the
+user out. These are separate actions.
+
+| tRPC | Access | Input | Result |
+| --- | --- | --- | --- |
+| Q `account.exportData` | Session | None | Account JSON with `exportedAt` and `mediaManifest`; limits below |
+| Q `safety.exportData` | Session | None | Smaller snapshot: profile, up to 1,000 posts, bookmarks, following, followers, up to 500 notifications and likes; no media manifest |
+| M `account.deactivate` | Session | None | `{ deactivated: true }`; sets `deactivatedAt` and removes all sessions for this account |
+| M `account.reactivate` | Session | None | `{ deactivated: false }`; clears deactivation. Creating a new session also triggers reactivation |
+| M `account.requestDeletion` | Session | Exactly `{ "confirm": "DELETE" }` | `{ deleteAfter, alreadyRequested }`; repeating a pending request preserves the original deadline |
+| M `account.cancelDeletion` | Session | None | `{ cancelled }`; false if missing, already cancelled or completed |
+
+### What the account export contains
+
+This is a bounded snapshot, **not an archive of every file or conversation**.
+There is no pagination argument. The capped lists are newest first.
+
+| JSON keys | Scope |
+| --- | --- |
+| `profile`, `fieldVisibility`, `deactivatedAt`, `exportedAt` | Selected profile fields, visibility overrides, deactivation time and export time |
+| `posts` | Up to 5,000 authored posts including replies, with edit and deletion timestamps where present |
+| `messages` | Up to 5,000 messages **sent by this user**, not other participants' messages |
+| `stories` | Up to 1,000, including expiry times |
+| `notifications`, `loginEvents` | Up to 500 received notifications and 200 login events |
+| `bookmarks`, `following`, `followers`, `likes` | Bookmark and relationship records; no explicit row cap in this query |
+| `mediaManifest` | Deduplicated HTTP(S) references `{ url, kind, sourceId? }` for avatar, banner, post images, message media and stories |
+
+The manifest keeps the first occurrence of each URL, not the file bytes.
+Keep the JSON private: it may include direct messages, IP addresses and
+personal information. Do not send session cookies to external media hosts.
+
+### Follow the deletion state
+
+Read `deletion` from `account.status` after requesting or cancelling.
+Use the server's ISO `deleteAfter` deadline, not a local calendar estimate.
+
+| `status` | Meaning |
+| --- | --- |
+| `none` | No request |
+| `grace` | Pending. Includes `requestedAt`, `deleteAfter` and remaining `daysLeft` rounded up |
+| `due` | Deadline reached, `daysLeft: 0`. Eligible for worker processing, not confirmation of erasure |
+| `cancelled` | Request cancelled. Signing back in alone does **not** cancel deletion |
+| `completed` | A completion marker exists. A deleted account normally cannot query its own status |
+
+The server schedules an `account-delete` job for the deadline and a periodic
+sweep checks outstanding requests. The worker attempts to remove the user
+row. Cancel **before** the deadline and verify the resulting status. Do not
+promise reversal once processing can start, exact-time execution, or removal
+of external copies on the basis of an API response.
+
+## Troubleshooting
+
+| HTTP | Access | Input | Result |
+| --- | --- | --- | --- |
+| GET `/ok` | Public | None | `{ ok: true }`; checks the auth handler, not database or mail readiness |
+| GET `/error` | Public | `error?`, `error_description?` | Browser-facing error page or redirect, not a JSON error API |
+
+This deployment does not enable Better Auth's email-change or direct
+user-deletion features, writable custom session fields or OTP delivery.
+Use the account deletion workflow above, not a generic auth library example.
+
+| Symptom | Check |
+| --- | --- |
+| Sign-in returns a user but tRPC reports `UNAUTHORIZED` | Check for a pending second factor. Send requests to the same API origin with `credentials: "include"`. Verify the browser accepted the session cookie |
+| Browser rejects cookies or redirects | Include the exact web origin in `CORS_ORIGIN` and set `BETTER_AUTH_URL` to the API origin. The first configured web hostname controls cookie policy: same hostname uses `SameSite=Lax`, different hostnames use `SameSite=None; Secure`. Use HTTPS across different hosts |
+| tRPC `FORBIDDEN` | A suspended account cannot use normal protected procedures. Retrying sign-in does not lift a suspension |
+| tRPC `BAD_REQUEST` | Check field types, enum casing, required IDs and exact confirmation text. Do not automatically replay mutations |
+| `migrationPending: true` or `PRECONDITION_FAILED` | Login history may be unavailable and settings may reflect defaults. Check the account migration and [database setup](/docs/quickstart) before retrying writes |
+| HTTP 500 `AUTH_FAILURE` | The Fastify auth handler failed. Record the route and time without request bodies, cookies or token-bearing URLs. Check the server and [worker](/docs/operations) |
+
+To trace behavior at your revision, start with `packages/auth/src/index.ts`
+and `apps/server/src/{index,services,context}.ts`. The application contracts
+are in `packages/api/src/routers/{account,beta,user,safety}.ts`. See
+`packages/api/src/lib/{account,beta,chat,worker}.ts` for visibility defaults,
+reservation handling, message requests and deletion processing.

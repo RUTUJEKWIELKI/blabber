@@ -95,6 +95,7 @@ const ALLOWLIST = new Map([
   ["Other", "enum value (gender / report reason)"],
   // HTML / framework directives, attributes and technical values.
   ["noreferrer noopener", "rel attribute"],
+  ["noopener noreferrer nofollow ugc", "rel attribute on user links"],
   ["use client", "React directive"],
   ["use strict", "JS directive in embed.js source"],
   ["light dark", "color-scheme value"],
@@ -117,7 +118,11 @@ const ALLOWLIST = new Map([
   ["Root element not found", "thrown when #app is missing (developer error)"],
   ["Authentication Error:", "server log line"],
   ["db health timeout", "internal error, mapped to health status enum"],
-  ["Server running on port 3000", "server log line"],
+  ["Server running on port", "server log line with a variable port"],
+  ["The packaged Varlock schema is empty", "server startup assertion"],
+  ["Neon notification subscription stopped", "server log line"],
+  ["Neon notification subscription unavailable", "server log line"],
+  ["Status unavailable", "internal maintenance probe failure, never rendered"],
   ["livekit probe", "server log/health probe label"],
   ["Error in tRPC handler on path ' ':", "server log line"],
 ]);

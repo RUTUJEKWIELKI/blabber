@@ -1,0 +1,373 @@
+---
+title: Using incommon
+description: Set up your account, choose who sees a post, find people, start a conversation and tune the web app.
+---
+
+To get started, follow someone in **Explore**, open **Home → Following**
+and select a post to read the conversation. To talk directly, open the
+author's profile and choose **Message** instead of replying to the post.
+
+Paths such as `/home` belong to the **web app**, not this documentation
+site. Replace a segment like `$postId` with the ID from a link. The names
+below are from the English interface. Most pages require sign-in.
+Availability depends on the host, your account, membership and browser.
+
+## Join and sign in
+
+1. On `/register`, choose **Personal** or **Business**, enter a name,
+   email and password of at least eight characters, then confirm the
+   password. **Add profile details (optional)** lets you choose a username
+   now or leave it for later. Business accounts show a business label.
+2. If registration is invite-only, follow your invitation or enter the
+   **Beta invite code** and wait for validation. Without a code, go to
+   the landing page (`/`) while signed out and choose **Join the waitlist**.
+   Joining the list does not create an account.
+3. At `/login`, sign in with email and password. If prompted for a second
+   factor, use the code from your authenticator or **Use a backup code**.
+   A previously registered passkey or an offered sign-in provider can be
+   another option.
+4. If **Make incommon yours** opens, choose interests, edit your name
+   and bio, follow people and set your language, theme and accent.
+   Use **Continue** to advance, **Skip this step** to leave a step
+   unfinished, **Skip for now** to exit or **Start reading** to finish.
+   Revisit `/onboarding` to run the four steps again.
+
+**Forgot your password?** opens `/forgot-password`. Submit your account
+email, then use the link in the email to open `/reset-password`. If the
+link is missing or expired, request a new one. Email delivery must be
+configured by the host. The separate `/neon-signup` screen is only for
+hosts that configure Neon Auth; it is not the regular registration page.
+
+## Navigation and shortcuts
+
+Use **More** for destinations outside primary navigation. Open the
+**Command palette** with `Ctrl+K` or `Cmd+K` to find a page, action or
+person. Use the arrow keys to select, Enter to open and Esc to dismiss.
+
+Outside text fields, press `?` for **Keyboard shortcuts**, `/` to search,
+`n` to focus the Home composer, or `j` and `k` to move between posts.
+Press `g` then `m` for Messages, or `g` then `i` for Media by default.
+You can change selected shortcuts in [Personalize](#appearance-and-accessibility).
+
+## Find posts and people
+
+| Destination | What to do |
+| --- | --- |
+| **Home** (`/home`) | **For you** starts on **Recommended**. **Following** starts on **Latest** and includes your own posts. Open **Filter posts** to change the sort, choose **Top**, or limit the feed to images, polls or hashtags. |
+| **Explore** (`/explore`) | Switch between **Top this week** and **Latest**, check trending hashtags and people, or choose **Follow** on a suggested account. |
+| **Search** (`/search`) | Try a name, `@username` or `#photography`. Use the result tabs to switch between people, posts, hashtags, communities, channels, events and media. |
+| Hashtag (`/tags/$tag`) | Open a tag from a post to browse it and follow or unfollow it. For example, `#photography` opens `/tags/photography`. |
+| **Local** (`/local`) | Enter **Your region** and select **Save region**. Results match the region people entered, not your distance from them. |
+| **Custom feeds** (`/feeds`) | Choose **Create feed**, name it and add at least one author, word or hashtag. Separate terms with commas and omit the `#`. A post can match **any** of these criteria. |
+
+To revisit a query, choose **Save this search** and optionally enable
+**Alert me about new results**. Check **Notifications → Notification center**
+for search alerts. **Recent searches** on this device and **Search history**
+on the account have separate **Clear** controls. Saved searches have their
+own delete action.
+
+**Share feed** copies a link in the form `/feeds?token=…`. A signed-in
+reader may see different results from you. If **For you** or the sort
+menu is unavailable, check **Settings → Discovery → Quiet Mode**. See
+[How the feed works](./ranking.mdx) for eligibility and ordering.
+
+## Publish from Home
+
+Click the composer to expand it. Start with text, then pick a format:
+
+| Format | Best for | Before publishing |
+| --- | --- | --- |
+| **Single post** | A short update of up to 280 characters | Choose **Post**, or use **Options → Schedule** for a future time. |
+| **Thread** | A longer update split into numbered posts | Check **Preview** for the breaks. The text must fit both 5,600 characters and 20 parts. |
+| **Article** | A piece with a title and a longer body | Enter a title of up to 140 characters and a body of up to 20,000 characters, then choose **Publish article**. |
+
+Select text and use the formatting toolbar, or type the markup directly.
+For example, paste this into a draft and choose **Preview**:
+
+```text
+**Saturday photo walk** with @alex in #photography
+- Bring a camera or a phone.
+- Meet by the [library](https://example.org/meetup).
+||Surprise stop: the rooftop garden.||
+```
+
+You can also use `*italic*`, `__underline__`, `~~strikethrough~~`, inline
+code, code blocks, quotes and numbered lists. Formatting characters count
+toward the limit. **Fullscreen editor** gives you more room to write.
+
+- **Image:** upload, drop or paste a JPEG, PNG, WebP, GIF or AVIF image
+  up to 8 MB, or enter an image URL. Describe the main image in **Alt text**.
+  **Add gallery photos** accepts up to eight gallery images. Uploads
+  require storage configured by the host.
+- **Poll:** in **Single post**, add two to four options. The 24-hour clock
+  starts when you submit, not when a scheduled post goes live. For ranked
+  voting, use **Common → Polls** instead.
+- **Links:** inspect the preview of the first web link. Removing its
+  preview does not remove the URL from your text.
+
+### Choose an audience
+
+For a new standalone post, open **Options → Who can see this**. The
+choices are **Everyone**, **Friends only**, **Close friends only**,
+**One friend list** and **Only me**. For a list, first create it in
+**Friends**, then select it under **Pick a list**.
+
+Set **Who can reply** and **Who can quote** separately. If you mean
+accepted friends, choose **Friends** rather than relying on a follow
+relationship. **Spoiler** and **Content warning** help readers decide
+whether to reveal content; neither restricts the audience.
+
+**Check the audience before sharing.** Invitation-only registration does
+not make posts private. If you see a warning about saving visibility,
+check the post immediately and remove it if needed. Keep confidential
+material off the feed and use a trusted private channel instead.
+
+### Finish later or manage a post
+
+- **Drafts** (`/drafts`) separates **Local drafts** from **Scheduled posts**.
+  Choose **Edit & publish** in the same browser and account where you wrote
+  the draft. Clearing site data can remove it. For a scheduled post, use
+  **Publish now** or **Cancel scheduled**.
+- Open a post (`/posts/$postId`) to read replies or add one. **Repost**
+  shares the post; **Quote** adds your own comment. A reply is part of
+  the discussion, not a direct message.
+- Under **More post actions**, available options depend on the post and
+  your role. For your own posts, look for editing, pinning to your profile,
+  inviting **Co-authors** and closing or reopening the discussion. On an
+  eligible reply, choose **Pin as best**. **Edit history** and **Diff**
+  help readers inspect changes.
+- After deleting a post, use **Undo** while available or open
+  **Settings → Account → Trash**. Restore eligible posts within 30 days.
+  **Delete forever** cannot be undone.
+
+### Stories and notes
+
+On **Home → Stories**, choose **Add story**. Write text or add media,
+then try a poll, quiz, countdown or question box. Choose the audience
+before **Publish story**. Stories last 24 hours in the story bar. Use
+**Archive** to find older stories, or **Save to a highlight** to put one
+on your profile. Reactions and replies go to messages.
+
+For a short status, choose **Home → Notes → Set note**. A note lasts
+24 hours unless you replace it or use **Clear note** first.
+
+## Save, organize and review your work
+
+- **Bookmarks** (`/bookmarks`): bookmark a post, choose **New collection**
+  and use **Organize bookmarks** to attach a note, collection or tags to
+  the saved post. **Share collection** creates a link like
+  `/bookmarks?collection=…`. Treat it as shareable: signed-in recipients
+  can open the collection, subject to post visibility.
+- **Boards & moments** (`/boards`): choose **Create board**, name it and
+  select **Board** or **Moment**. Open it and choose **Add item** for an
+  image URL, note or bookmarked post.
+- **Media** (`/media`): browse **All** or **Mine**, open the original
+  post or use **Photo editor** to crop, rotate and adjust a picture.
+  **Download edited photo** saves a copy, not a replacement post. Use
+  **Photo order** to reorder your gallery. The video player takes a video
+  URL and optional WebVTT captions. Review autoplay, speed, captions and
+  **Data saver** before watching on a limited connection.
+- **Creator studio** (`/studio`): compare posts and likes over the last
+  14 days, inspect top posts and review the year. For a post co-author
+  request, enter the post ID under **Co-author invites** and accept or
+  decline it.
+
+## Follow someone or become friends
+
+Open a profile from a name, `/users/$userId` or
+`/users/by-username/$username`. **Follow** adds a connection in one
+direction. A private account can require approval. Manage incoming follow
+requests under **Settings → Safety & privacy → Follow requests**.
+
+A friendship requires both people to agree. Open **Friends** (`/friends`),
+search under **Add a friend** and send an invitation. The other person can
+accept or decline under **Invitations for you**. To withdraw your own
+invitation, use **Sent invitations → Cancel request**.
+
+After acceptance, mark a **Close friend**, revisit **Memories**, or enable
+**Birthday reminders** for friends who share their birthdays. To build a
+post audience, use **Private friend lists → Create list → Edit members**.
+Choose the friends to include and save. Following alone does not add
+someone to the list.
+
+## Find a community or organize one
+
+**Common Ground** (`/common-ground`) is for finding people and activities.
+Choose **Your interests → Save interests** or add a custom interest.
+Look for shared interests and conversation starters, then open a profile,
+subscribe to a suggested channel or respond to an event. A suggested
+group can still require an invitation. To browse without appearing in
+matches, enable **Hide me from matches** under **Settings → Discovery**.
+
+**Common** (`/common`) is for participating. Each tab has its own address:
+
+| Tab | How to use it |
+| --- | --- |
+| **Goals** (`/common?tab=goals`) | Create or join a goal in **Common Ground → Common goals** first. Here, use **Check in** to record progress and an optional note. |
+| **Polls** (`/common?tab=polls`) | Create a single-choice, multiple-choice or ranked poll. For ranked voting, select options in preference order, then choose **Vote**. |
+| **Map** (`/common?tab=map`) | Browse people by region. Review **Show me in this region** before saving if you want to appear on the map. |
+| **Journal** (`/common?tab=journal`) | Add a dated entry, choose visibility and review any explicit recipients. Use the calendar to revisit entries or **Export journal (JSON)** to save a copy. |
+| **Challenges** (`/common?tab=challenges`) | Join an active challenge and use **+1 check-in** to count a unit toward the target. |
+| **Rewind** (`/common?tab=rewind`) | Pick a month or year to review your activity and highlights. |
+
+### Organize a meetup or project
+
+1. **Events** (`/events`): choose **Create event**, enter a title, start
+   time and relevant details. Participants can choose **Going**,
+   **Interested** or **Can't go**. Use **Mine** to revisit your events.
+2. **Projects** (`/projects`): search by skill or select **Looking for
+   collaborators**. Open a project and choose **Apply to join**. To lead
+   one, use **New project**, set its visibility and review applications.
+   Open the project chat. Where permitted, assign tasks, move them from
+   **To do** to **Doing** to **Done**, and add files or links. Check
+   **Public update** before posting progress.
+3. **Spaces** (`/spaces`): group related conversations under a theme.
+   Create a space, open it and choose **Add a group or channel**. Only the
+   space owner can add a conversation, and they must be an active member.
+   Direct messages cannot be added.
+
+### Questions and future messages
+
+- **Daily Question** (`/daily`): save your answer to see people with
+  similar answers, based on shared words. Browse **Archive** or **Propose
+  a question** for moderator review.
+- **Ask Me** (`/ask`): send a question to someone or review your **Inbox**.
+  Choose **Publish answer** to share a response or **Reject question**.
+  **Ask anonymously**, when allowed, hides your name from the recipient,
+  not from the service. Set who can ask and whether to allow anonymous
+  questions under **Settings → Discovery**.
+- **Time Capsule** (`/time-capsule`): open **New capsule**, enter a title
+  and message, choose recipients or **To myself**, set **Opens on** and
+  optionally add photos or a recording. Choose **Seal capsule**. The app
+  withholds the body until the opening time; the title and participants
+  can still be visible on the capsule card. Do not rely on the timer
+  to protect confidential material.
+
+## Messages, groups and calls
+
+**Direct messages are not end-to-end encrypted.** The server stores
+message content. A disappearing-message timer does not prevent someone
+from saving a copy.
+
+1. Choose **Message** on a profile. Open **Messages** (`/messages`) to
+   return to your conversations. Check **Requests** to accept or decline
+   new requests, or **Archived** for conversations you moved out of view.
+2. For a group discussion, choose **New group** and add members. For
+   announcements, use **New channel**. Select **Public channel (listed in
+   the catalog)** to let other people find it in **Channel catalog** and
+   subscribe. Posting requires the appropriate role; subscribers can use
+   **Comments** where offered.
+3. To join by invitation, choose **Join with an invite code**, enter the
+   code and press **Join**. If you manage a conversation, share its
+   invite link only with intended participants. A chat invite is not a
+   beta registration code.
+4. In a conversation (`/messages/$conversationId`), send text, a file,
+   voice message, sticker or poll. Use **Schedule sending** for later.
+   Under **More options**, choose **Forward** or **Add to favorites**.
+   Revisit the message under **Messages → Favorite messages**. For files and links, open
+   **Conversation gallery**.
+5. In **Conversation settings**, set a nickname, folder or wallpaper,
+   mute alerts, or archive the conversation. Managers have additional
+   controls for invitations, roles and announcements. **Messages →
+   Chat privacy** covers messages, calls, read receipts, activity status
+   and, where supported, push notifications on this device.
+
+### Pick the right kind of call
+
+- **One person:** open a direct conversation and choose **Voice call**
+  or **Video call**. Grant the relevant browser permissions. Find past
+  calls under **Messages → Call history**.
+- **Room discussion:** under **Messages → Live rooms**, create a room now
+  or schedule it. Participants can chat, react and **Raise hand**.
+  Hosts can invite listeners to speak.
+- **Video room or broadcast:** open **Live** (`/live`), then **Join**
+  a room, **Watch** a broadcast or start your own. If a waiting room is
+  active, the host must admit you. Review microphone, camera and audio
+  choices under **Devices**.
+- **Group call:** on **Live**, paste the conversation ID from the group
+  chat URL into **Group call → Conversation ID** and choose **Join group
+  call**. You must belong to that group. Use the ID, not an invite code.
+
+If **Live is unavailable right now** appears, the host has not enabled
+the media service. Use **Go to messages** instead. Changing camera
+permissions cannot enable a server feature.
+
+## Profile, notifications and settings
+
+On **Profile** (`/profile`), review your posts, replies, likes and reposts.
+Choose **View as someone else** to preview the layout without owner
+controls. Use **Edit profile** to change it or **Sign out** to end your
+session on this device.
+
+**Notifications** (`/notifications`) lets you filter by activity type,
+open a post or profile and mark items read. Expand **Notification center**
+to snooze an alert, mute a thread, set quiet hours, configure quick replies
+or check the weekly summary. Notification quiet hours are separate from
+the feed's **Quiet Mode**.
+
+### Choose the right settings section
+
+Open `/settings` and choose a section, or append its query string.
+
+| Section | What to change |
+| --- | --- |
+| **Profile** (`?section=profile`) | Set your display name, username, bio and website. Usernames take 3–20 letters, digits or underscores. Save the main form, **Profile extras** and **Profile details** separately. Extras include the photo, banner and links; details cover layout, featured media and guestbook. To verify a domain you own, start verification, add the displayed DNS record or home-page metatag and choose **Check now**. |
+| **Appearance** (`?section=appearance`) | Change feed density, language, contrast, text size, accent, post time format, animation and sound. |
+| **Discovery** (`?section=discovery`) | Update interests, region and music status. Set **Quiet Mode**, question permissions and interest visibility. |
+| **Safety & privacy** (`?section=safety`) | Accept or reject follow requests, save comma-separated muted words, unmute people or unblock accounts. To mute or block someone, start on their profile. |
+| **Account** (`?section=account`) | Review sessions, security, **Privacy center**, passkeys, **Bot API**, data export and **Trash**. |
+| **Your last 14 days** (`?section=activity`) | Compare posts written, likes received and new followers by day. |
+
+### Appearance and accessibility
+
+For easier reading, try **Appearance → Contrast → High**, a larger
+**Text size**, **Comfortable** feed density or **Reduce animations**.
+Use **Skip to content** to bypass navigation with a keyboard. These
+display preferences apply on this device.
+
+For a quieter feed, use **Discovery → Quiet Mode**. You can hide counts,
+turn off recommendations, switch to chronological order or replace
+infinite scrolling with a button. Set a local-time schedule if needed.
+**Daily limit** is a reminder, not a lockout.
+
+**Personalize** (`/personalize`) syncs a custom theme, automatic theme
+times, start page, **More** menu layout and selected `g` shortcuts.
+Use **Export settings (JSON)** to save a copy. Importing loads a preview
+into the form; press **Save** to apply and sync it.
+
+### Protect or close your account
+
+1. Open **Settings → Account → Account security**. Verify your email if
+   needed. To enable two-factor authentication, enter your password,
+   scan the QR code in an authenticator and verify its code. Store backup
+   codes somewhere safe, separate from the device. Never send them in chat.
+2. On a supported browser and secure connection, **Passkeys → Add a
+   passkey** registers a sign-in method. Review **Devices and sessions**
+   and revoke any session you do not recognize.
+3. In **Privacy center**, review **Private account**, individual profile
+   field visibility, contact permissions, read receipts and activity status.
+   For an automation, use the [Bot API](./bot-api.mdx) with the narrowest
+   scope needed. Never give a bot your password or session cookie.
+4. Use **Download JSON export** before closing the account. **Deactivate
+   temporarily** and **Delete account** are different actions. Deletion
+   requires typing `DELETE`. If a deletion is scheduled, check the date
+   shown and choose **Cancel deletion** before the deadline to keep the account.
+
+## Help, reports and service status
+
+- To hide an individual post, open **More post actions → Hide post from
+  feed**. To flag it for review, choose **Report post**, select a reason
+  and submit. For a moderation appeal, signed-in non-staff users can
+  open `/admin`, choose the kind, provide a subject and explanation and
+  select **File appeal**. Check **My appeals** for a decision. Staff see
+  a separate workspace based on permissions.
+- Open `/help` for FAQs or, when signed in, **Replay the guided tour**.
+  See `/changelog` for notable updates. Use **Feedback** in the app for
+  bugs, ideas or questions. Describe the steps and result without
+  including credentials, invite links or private messages.
+- Open **Status** (`/status`) while signed in and choose **Refresh**.
+  This checks the server from your browser. **Not configured** and
+  **Not reported** do not necessarily mean the service is down.
+
+Building against the same app? Start with the [API overview](/docs/api)
+or browse the [procedure index](./api/procedures.mdx).
