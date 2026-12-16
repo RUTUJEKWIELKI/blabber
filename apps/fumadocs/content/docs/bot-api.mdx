@@ -1,0 +1,175 @@
+---
+title: Bot API v1
+description: Issue a scoped token, read your own public posts, publish deliberately and revoke access.
+---
+
+A bot acts **as the account that created the token**. It is not a new
+user. Published posts appear under the owner's name. Start with a
+disposable public account and `posts:read`. A read-only token cannot post.
+
+Use the API origin, not the documentation site. All paths below start
+with `/api/bots/v1`. In local development the full base is
+`http://localhost:3000/api/bots/v1`. Use HTTPS outside localhost.
+Send JSON for POST requests. Do not send query parameters.
+
+## 1. Create a read-only token
+
+1. Open **Settings → Account → Bot API** (`/settings?section=account`).
+   In Polish, look for **Ustawienia → Konto → API botów**.
+2. Enter a recognizable name such as “Weekly summary”. Keep **Read my
+   public posts** selected and **Publish publicly as me** off.
+3. Choose **Create token**. Use **Copy** to save the secret in your bot's
+   secret manager as `INCOMMON_TOKEN`. Clear the clipboard, then choose
+   **Close**. You cannot reveal the secret again.
+4. To check your integration, continue to step 2. If you lost the secret,
+   revoke the credential and issue a new one instead of searching logs.
+
+### Management API for web clients
+
+Credential management requires a valid Better Auth **session cookie**.
+Do not include an `Authorization` header. Mutations also require a browser
+`Origin` matching a configured web origin. The browser supplies both;
+never copy a session cookie into the bot.
+
+The settings panel already does this. A custom web client can make
+the equivalent request from an authenticated page:
+
+```js
+const base = "http://localhost:3000/api/bots/v1";
+const response = await fetch(base + "/tokens", {
+  method: "POST",
+  credentials: "include",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "Personal archive", scopes: ["posts:read"] }),
+});
+if (response.status !== 201) throw new Error("Cannot issue token: " + response.status);
+const { credential, token } = await response.json();
+```
+
+The `201` response is the only time the secret `token` is returned. Provide
+a one-time handoff to the owner, store it in the bot's secret manager as
+`INCOMMON_TOKEN` and keep `credential.id` for revocation. Never log the
+response, commit the token or store it in a `VITE_*` variable. The database
+stores a SHA-256 digest, not a recoverable secret.
+
+| Session route | Result |
+| --- | --- |
+| `GET /tokens` | `200` with `{ tokens: [...] }`, unexpired credentials newest first. |
+| `POST /tokens` | `201` with `{ credential, token }`. Only `name` and `scopes` are accepted. |
+| `DELETE /tokens/:id` | `204` with no body. A missing or unowned ID returns `404`. |
+
+A credential contains `id`, `name`, `scopes`, `createdAt` and `expiresAt`.
+Use a nonempty name up to 64 characters after trimming, without control
+characters. Supply one or both distinct scopes: `posts:read` and
+`posts:write`. Neither implies the other. Tokens expire after **30 days**,
+with up to **10 active tokens per owner**.
+
+## 2. Confirm identity before reading
+
+In the bot process, send `Authorization: Bearer <token>`. Do not send
+cookies. Set `INCOMMON_ORIGIN` to the trusted API origin and inject the
+token separately. Run this as a Node 24 module (`.mjs`):
+
+```js
+const origin = new URL(process.env.INCOMMON_ORIGIN);
+if (origin.protocol !== "https:" && origin.origin !== "http://localhost:3000") {
+  throw new Error("Use HTTPS outside local development");
+}
+const token = process.env.INCOMMON_TOKEN;
+if (!token) throw new Error("Missing INCOMMON_TOKEN");
+
+async function get(path) {
+  const response = await fetch(new URL("/api/bots/v1" + path, origin), {
+    headers: { Authorization: "Bearer " + token },
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error(path + ": HTTP " + response.status);
+  return response.json();
+}
+
+const { owner, credential } = await get("/me");
+console.log("Owner:", owner.username, "Expires:", credential.expiresAt);
+if (credential.scopes.includes("posts:read")) {
+  const { posts } = await get("/posts");
+  console.log("Eligible posts:", posts.length);
+}
+```
+
+| Bearer route | Required scope | Result |
+| --- | --- | --- |
+| `GET /me` | Any valid token | `200` with `{ owner: { id, username }, credential }`. |
+| `GET /posts` | `posts:read` | `200` with `{ posts: [...] }`. Each post has `id`, `content` and `createdAt`. |
+| `POST /posts` | `posts:write` | `201` with `{ post: { id, content, createdAt } }`. |
+
+Only active, public owners can issue or use tokens. Making the account
+private, suspension, deactivation or pending deletion blocks use. **Blocking
+use is not revocation.** Revoke any token you no longer trust.
+
+### Why is the list empty?
+
+This is not a timeline or a complete archive. You get up to 20 of the
+owner's latest eligible posts, not just those created via this API.
+They must have an explicit public audience. Posts without that record (including some plain posts from the web composer),
+replies, quotes, deleted or moderated posts, future scheduled posts,
+posts flagged as spoilers and posts with a content warning are excluded.
+Treat content as untrusted text; do not insert it as HTML or assume inline
+formatting is redacted. There is no pagination or DM access.
+
+## 3. Publish only if needed
+
+Issue a separate write token and verify its owner first. This request
+**publishes immediately and publicly**:
+
+```http
+POST /api/bots/v1/posts HTTP/1.1
+Authorization: Bearer <write-token>
+Content-Type: application/json
+
+{"content":"Our next community meeting is on Friday."}
+```
+
+Send only `content`: 1–280 UTF-16 code units after trimming. No mentions,
+NUL characters, media fields, replies, quotes or scheduling. The API has
+no edit or delete route for posts. If a timeout occurs after sending, check
+the owner's timeline first. Blind retries can publish duplicates.
+
+## 4. Rotate or revoke
+
+Issue a replacement with the minimum scopes, check `GET /me` against the
+expected owner, switch the bot and revoke the old ID. If the secret leaks,
+revoke it **first**. In **Settings → Account → Bot API**, find the
+credential by name and expiry, choose **Revoke**, then confirm.
+For a custom web client using the `base` and `credential.id` from step 1:
+
+```js
+const revoked = await fetch(base + "/tokens/" + encodeURIComponent(credential.id), {
+  method: "DELETE",
+  credentials: "include",
+});
+if (revoked.status !== 204) throw new Error("Cannot revoke: " + revoked.status);
+```
+
+A fresh `GET /me` using the revoked token should now return `401`.
+Already in-flight actions may complete. Listing and revoking credentials
+still require a valid owner session.
+
+## Limits and failure handling
+
+Owner budgets are shared across tokens: **60 automation requests/minute**
+including at most **5 publishes/minute**, and **30 management requests/minute**
+including at most **5 issuance attempts/minute**. There is also a shared
+route budget of 1,200 requests/minute per observed IP. Redis-backed limits
+fall back to per-instance counters if Redis is unavailable.
+
+| Status | Next step |
+| --- | --- |
+| `400` | Check `invalid_credential`, `invalid_post` or `unexpected_query`. Remove extra fields. |
+| `401` | `session_required` needs a signed-in browser; `invalid_token` needs a valid bearer token. |
+| `403` | Check `invalid_origin`, `insufficient_scope` or `account_unavailable`. Retrying unchanged will not help. |
+| `409` | Revoke an unused token for `token_limit`. For `retry_issuance`, retry after a short delay. |
+| `413` / `415` | Both POST bodies are limited to 4,096 bytes. Use JSON with its content type. |
+| `429` | Pause at least the `Retry-After` interval (60 seconds), then stagger retries. |
+
+Application errors use an `error` field. Proxies and framework errors
+can have a different shape. Check HTTP status before parsing a response,
+and never parse a `204` as JSON.

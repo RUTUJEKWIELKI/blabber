@@ -13,7 +13,7 @@ export function MaintenanceNotice({ message }: { message: string }) {
   return (
     <section role="status" className="rounded-panel border border-border bg-card p-6 text-center shadow-(--shadow-card)">
       <Wrench className="mx-auto mb-4 size-10 rounded-xl bg-accent p-2 text-primary-text" aria-hidden="true" />
-      <h2 className="v3-title">Maintenance</h2>
+      <h2 className="v3-title">{t("admin.maintenanceTitle")}</h2>
       <p className="mt-3 text-sm leading-6 whitespace-pre-wrap wrap-anywhere text-muted-foreground">
         {message.trim() || t("service.pause")}
       </p>

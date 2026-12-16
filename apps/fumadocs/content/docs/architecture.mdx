@@ -1,0 +1,60 @@
+---
+title: Architecture and configuration
+description: Follow a request through the monorepo and identify which service owns a setting.
+---
+
+## Where a post goes
+
+1. **Browser.** `apps/web` runs React, TanStack Router and TanStack Query.
+   The Home screen chooses a tab and sort, then requests `post.list`.
+   The shared controls live in `packages/ui`.
+2. **API.** `apps/server/src/index.ts` mounts Better Auth under
+   `/api/auth/*`, tRPC under `/trpc` and separate HTTP routes for the
+   [bot API](./bot-api.mdx), public previews and health checks.
+3. **Policy.** `packages/api/src/routers/post.ts` applies viewer-specific
+   restrictions. `packages/api/src/lib/feed-ranking.ts` handles
+   [ordering](./ranking.mdx) within the eligible set. A bot token is
+   not a tRPC session.
+4. **Storage.** `packages/db` owns the Prisma client, split schema and
+   tracked migrations. `DATABASE_URL` is used by the runtime. The CLI
+   prefers `DATABASE_URL_UNPOOLED` when supplied. Check both endpoints
+   before any schema change.
+5. **Background work.** `apps/server/src/worker.ts` runs scheduled and
+   queued work. Do not disable workers on every instance if scheduled
+   publication and cleanup are expected to run.
+
+## Origin map
+
+| Setting | Meaning in split-origin development |
+| --- | --- |
+| `VITE_SERVER_URL` | Browser-facing API URL, usually `http://localhost:3000`. Web build setting. |
+| `BETTER_AUTH_URL` | Public auth and API origin, also used in share links. |
+| `CORS_ORIGIN` | Web app allowed to call the API, usually `http://localhost:3001`. |
+| `POLAR_SUCCESS_URL` | Browser destination after checkout, not a secret. |
+| `PASSKEY_RP_ID` | Relying-party domain when passkeys require a host override. |
+
+Keep `BETTER_AUTH_SECRET`, `POLAR_ACCESS_TOKEN` and database credentials
+server-side. The schemas in `apps/server/.env.schema` and
+`apps/web/.env.schema` are the sources of truth for required values.
+Restart the API after backend changes and rebuild the web bundle when
+changing a browser setting.
+
+## Optional services
+
+| Feature | Configuration and checks |
+| --- | --- |
+| Realtime and limits | `/api/events` is an authenticated event stream. `REDIS_URL` enables cross-instance pub/sub and shared limiters. Without Redis, in-process state is not global. Verify delivery through two instances. |
+| Uploads | Configure `S3_BUCKET`, `S3_ENDPOINT`, `S3_PUBLIC_URL`, region and scoped credentials. The browser uploads via a signed URL, so the endpoint must be reachable and its CORS policy must allow the web origin. |
+| Email | Start with `SMTP_HOST` and `SMTP_FROM`, then configure the provider's port, TLS and credentials. Confirm receipt in a test mailbox before inviting users. |
+| Live rooms | `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` enable the SFU. Media travels outside the API. Check TURN and UDP reachability on two networks. |
+| Closed registration | `BETA_INVITE_ONLY=true` requires invite codes for email sign-up. Existing accounts can still sign in. Bootstrap an admin before enforcing this on a fresh instance. |
+
+Direct messages are stored on the server. Transport encryption and
+authentication do **not** make them end-to-end encrypted.
+
+## Separate docs service
+
+`apps/fumadocs` serves this site on port 4000 in development. It needs no
+app secrets or database. The web SPA and API have their own route rules.
+See the [docs hosting notes](https://github.com/RUTUJEKWIELKI/blabber/blob/master/apps/fumadocs/README.md)
+before publishing it on a separate origin.

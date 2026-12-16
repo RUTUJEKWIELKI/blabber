@@ -408,7 +408,7 @@ export const userRouter = router({
         bannerStyle?: string | null;
         bannerUrl?: string | null;
         statusText?: string | null;
-        profileLinks?: unknown;
+        profileLinks?: typeof profileLinks;
         birthdayDay?: number | null;
         birthdayMonth?: number | null;
         showBirthday?: boolean;

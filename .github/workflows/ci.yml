@@ -60,7 +60,7 @@ jobs:
         run: node scripts/audit-migrations.mjs
 
   unit:
-    name: Unit tests (web + api) with coverage
+    name: Unit tests (web + api + server) with coverage
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -74,9 +74,11 @@ jobs:
       - name: Generate Prisma client
         run: pnpm run db:generate
       - name: Web tests (vitest + coverage)
-        run: pnpm run test:web -- --coverage --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=html
+        run: pnpm --filter web test --coverage --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=html
       - name: API tests (node:test via tsx)
         run: pnpm run test:api
+      - name: Server HTTP tests (including bot API)
+        run: pnpm --filter server test
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -209,12 +211,12 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Start server and web preview
-        # Direct node (not `pnpm start`): the start script wraps varlock
-        # with a local .env.local that does not exist in CI; the workflow
-        # env above already provides every required variable.
+        # Run the same server entrypoint unbundled so the test-only
+        # Postgres transport shares its Neon module. Both apps build above.
+        # Each background job starts at the repository root.
         run: |
-          cd apps/server && nohup node dist/index.mjs > /tmp/server.log 2>&1 &
-          cd ../web && nohup pnpm exec vite preview --port 3001 --strictPort > /tmp/web.log 2>&1 &
+          (cd apps/server && exec nohup node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) > /tmp/server.log 2>&1 &
+          (cd apps/web && exec nohup pnpm exec vite preview --port 3001 --strictPort) > /tmp/web.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/ >/dev/null; then
               echo "server and web are up"

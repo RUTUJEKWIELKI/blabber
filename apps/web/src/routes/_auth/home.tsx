@@ -9,11 +9,12 @@ import { useEffect, useRef, useState } from "react";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
 import { PostComposer } from "@/components/post-composer";
-import { PostFeed } from "@/components/post-feed";
+import { PostFeed, type FeedSort } from "@/components/post-feed";
 import { useQuiet } from "@/components/unique/quiet";
 import SocialAppShell from "@/components/social-app-shell";
 import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { trpc } from "@/utils/trpc";
 import { getFeedTab, getLanguage, getScrollPosition, setFeedTab, setScrollPosition } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/home")({
@@ -56,17 +57,29 @@ function HomePage() {
       layout?.removeEventListener("change", switchScroller);
     };
   }, []);
-  const [sort, setSort] = useState<"latest" | "top">("latest");
+  // Keep the user's sort for each stream independent. Quiet Mode overrides
+  // display only; it must not overwrite those choices when its schedule ends.
+  const [sorts, setSorts] = useState<Record<typeof tab, FeedSort>>({
+    "for-you": "recommended",
+    following: "latest",
+  });
   const quiet = useQuiet();
   const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
   const effectiveTab = quietNoRecs ? "following" : tab;
+  const forceLatest = quietNoRecs || (quiet.active && quiet.prefs.quietChronological);
+  const sort = forceLatest ? "latest" : sorts[effectiveTab];
+  const defaultSort = forceLatest || effectiveTab === "following" ? "latest" : "recommended";
   const [refreshing, setRefreshing] = useState(false);
   const touchStart = useRef<SwipePoint | null>(null);
 
   async function refreshFeed() {
     setRefreshing(true);
     try {
-      await queryClient.invalidateQueries();
+      await queryClient.invalidateQueries(trpc.post.list.infiniteQueryFilter({
+        following: effectiveTab === "following",
+        sort,
+        mediaFilter,
+      }));
     } finally {
       setRefreshing(false);
     }
@@ -88,11 +101,12 @@ function HomePage() {
                   type="button"
                   role="tab"
                   id={`feed-tab-${id}`}
-                  aria-selected={tab === id}
+                  aria-selected={effectiveTab === id}
+                  disabled={quietNoRecs && id === "for-you"}
                   aria-controls="feed-panel"
                   onClick={() => { setTab(id); setPanel(null); }}
                   className={`relative min-h-14 shrink-0 cursor-pointer px-3.5 text-sm whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                    tab === id
+                    effectiveTab === id
                       ? "font-semibold text-foreground after:bg-primary"
                       : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
                   }`}
@@ -111,11 +125,11 @@ function HomePage() {
           </nav>
           <button type="button" aria-label={t("home.filterPosts")} title={t("home.filterPosts")}
             aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")}
-            className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted ${panel === "filters" || mediaFilter !== "all" || sort !== "latest" ? "text-primary-text" : "text-muted-foreground"}`}>
+            className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted ${panel === "filters" || mediaFilter !== "all" || sort !== defaultSort ? "text-primary-text" : "text-muted-foreground"}`}>
             <SlidersHorizontal className="size-4" aria-hidden="true" />
           </button>
           <Button type="button" variant="ghost" size="icon" className="mr-1 size-11 rounded-full text-muted-foreground"
-            aria-label={t("home.refresh")} title={t("home.refresh")} disabled={refreshing} onClick={() => void refreshFeed()}>
+            aria-label={refreshing ? t("home.refreshing") : t("home.refresh")} title={t("home.refresh")} disabled={refreshing} onClick={() => void refreshFeed()}>
             <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
           </Button>
         </header>
@@ -127,16 +141,23 @@ function HomePage() {
             <Select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
             </Select>
-            {!quietNoRecs && (<>
+            {!forceLatest && (<>
             <label htmlFor="feed-sort" className="sr-only">
               {t("home.sortPosts")}
             </label>
             <Select
               id="feed-sort"
               value={sort}
-              onChange={(event) => setSort(event.target.value as "latest" | "top")}
+              onValueChange={(value) => {
+                if (value === "latest" || value === "top" || (value === "recommended" && effectiveTab === "for-you")) {
+                  setSorts({ ...sorts, [effectiveTab]: value });
+                }
+              }}
               className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
+              {effectiveTab === "for-you" && (
+                <option value="recommended">{t("home.recommended")}</option>
+              )}
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
             </Select>
@@ -155,7 +176,7 @@ function HomePage() {
         <div
           id="feed-panel"
           role="tabpanel"
-          aria-labelledby={`feed-tab-${tab}`}
+          aria-labelledby={`feed-tab-${effectiveTab}`}
           aria-label={t("design.feedSwipe")}
           className="mt-2.5"
           onTouchStart={(event) => {

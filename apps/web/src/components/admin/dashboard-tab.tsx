@@ -95,7 +95,7 @@ export function DashboardTab({ permissions }: { permissions: AdminPermissions })
         {system.data && hasPermission(permissions, "flags.manage") && (
           <Link to="/admin" search={{ tab: "flags" }} className="admin-queue" data-maintenance={system.data.maintenance}>
             <Wrench className="float-right size-4" aria-hidden="true" />
-            Maintenance
+            {t("admin.maintenanceTitle")}
             <strong className="mt-2 block text-lg">{system.data.maintenance ? t("common.on") : t("common.off")}</strong>
           </Link>
         )}

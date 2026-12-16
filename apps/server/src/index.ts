@@ -10,8 +10,10 @@ import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
+import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 
+import { registerBotRoutes } from "./bots";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
@@ -62,6 +64,15 @@ fastify.register(fastifyCors, baseCorsConfig);
 
 // Maintenance mode (feature flag) + ErrorLog capture. See docs/admin.md.
 registerMaintenance(fastify, db as never);
+
+registerBotRoutes(fastify, {
+  db,
+  webOrigins: configuredOrigins,
+  sessionUserId: async (req) => {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    return session?.user.id ?? null;
+  },
+});
 
 fastify.route({
   method: ["GET", "POST"],

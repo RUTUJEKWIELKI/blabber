@@ -1,13 +1,34 @@
 ---
-title: Hello World
-description: Your first document
+title: incommon
+description: Run the social app, build a bot or understand what appears in a feed.
 ---
 
-Welcome to the docs! You can start writing documents in `/content/docs`.
-
-## What is Next?
+incommon combines short posts, chat and live rooms. The repository and package
+names still use **blabber**. These guides describe the beta source, not a
+guarantee that a particular host has deployed it.
 
 <Cards>
-  <Card title="Learn more about Next.js" href="https://nextjs.org/docs" />
-  <Card title="Learn more about Fumadocs" href="https://fumadocs.dev" />
+  <Card title="Run locally" href="/docs/quickstart" description="Choose a database, configure origins and check your first sign-in." />
+  <Card title="Build a bot" href="/docs/bot-api" description="Read your own public posts with a scoped token, then revoke it." />
+  <Card title="Understand the feed" href="/docs/ranking" description="See how visibility, freshness and author diversity affect order." />
+  <Card title="Trace a request" href="/docs/architecture" description="Find the right app, package and service to change." />
+  <Card title="Test and deploy" href="/docs/operations" description="Verify a revision, rehearse a restore and check a release." />
+  <Card title="Prepare a closed beta" href="https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/beta-readiness.md" description="Review invitation, privacy and recovery checks on GitHub." />
 </Cards>
+
+## Privacy boundaries
+
+- Direct messages are **not end-to-end encrypted**. The server stores their
+  content. A bot token does not grant access to chat.
+- Signing in to the app and authorizing an automation are different things.
+  Keep session cookies in the browser. Give each integration its own token
+  with the narrowest scope it needs.
+- Invitation-only registration is an operator setting, not a guarantee of
+  private posts. Check the audience before publishing.
+
+## Working from source
+
+The [repository](https://github.com/RUTUJEKWIELKI/blabber) includes
+[operator runbooks](https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/deployment.md)
+and [contributor guidelines](https://github.com/RUTUJEKWIELKI/blabber/blob/master/CONTRIBUTING.md).
+Use the documentation from the same revision as your server.

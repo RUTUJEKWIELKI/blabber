@@ -1,0 +1,117 @@
+---
+title: Local quickstart
+description: Run the docs alone or sign in to a local web app backed by a disposable database.
+---
+
+## Get the source
+
+Use Git, Node.js 24 and pnpm 12.26.0 (the version pinned in
+`package.json`). With Corepack installed, run `corepack enable` first.
+Commands below run from the monorepo root unless noted.
+
+```bash
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+cd incommon
+pnpm --version
+```
+
+**Docs only?** No database is required. Run
+`pnpm --filter fumadocs install --frozen-lockfile --ignore-scripts`, then
+`pnpm --filter fumadocs dev`. Open
+[localhost:4000/docs](http://localhost:4000/docs). Stop here if you are
+only editing guides.
+
+## Prepare an isolated app environment
+
+Use an empty, disposable **Neon-compatible PostgreSQL** database.
+The runtime currently uses `PrismaNeon`. An ordinary PostgreSQL server
+on port 5432, including the default Docker service, can accept Prisma
+CLI migrations without providing the WebSocket transport the app needs.
+Do not point a development checkout at production.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm setup:local
+```
+
+The install generates typed environment accessors. The setup command
+creates a root `.env` from `.env.example` if needed. That file supplies
+Compose defaults; it does **not** create both app files. The public
+development defaults are not secrets suitable for a deployment.
+
+Create `apps/server/.env`. Fill the three empty values below using a
+development connection string, a fresh random signing secret of at
+least 32 characters and a development-only Polar token. The current
+schema requires the Polar fields even when testing unrelated features.
+For isolated non-billing work, the local example includes a dummy token.
+
+```dotenv
+NODE_ENV=development
+DATABASE_URL=
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
+CORS_ORIGIN=http://localhost:3001
+POLAR_ACCESS_TOKEN=
+POLAR_SUCCESS_URL=http://localhost:3001
+```
+
+If using a pooler, set `DATABASE_URL_UNPOOLED` to a direct connection
+to the **same database** for Prisma migrations. Check for stale values
+in your shell and ignored env files before proceeding.
+
+Create `apps/web/.env` with only public web settings:
+
+```dotenv
+NODE_ENV=development
+VITE_SERVER_URL=http://localhost:3000
+```
+
+The URL is what the browser calls. Leaving it blank makes the browser
+use its own origin, which is not the API port in split-origin development.
+Never put a credential in `VITE_*`.
+
+## Apply migrations
+
+```bash
+pnpm db:generate
+pnpm --filter @blabber/db exec prisma migrate deploy
+pnpm --filter @blabber/db exec prisma migrate status
+```
+
+The database schema imports the server's database variables. Stop if the
+target database is unexpected or any migration is pending or failed.
+
+## Start two terminals
+
+These explicit commands use each app's own environment without requiring
+a shared root `.env.local`, Docker or the full Turbo dev stack.
+
+**Terminal 1 · API**
+
+```bash
+pnpm --filter server exec varlock run -- node --use-system-ca --import tsx src/index.ts
+```
+
+**Terminal 2 · web**
+
+```bash
+pnpm --filter web exec vite dev
+```
+
+Open [API health](http://localhost:3000/health) and check
+`services.database` is `"ok"`. On [localhost:3001](http://localhost:3001),
+register a disposable account, sign in, publish a test post and refresh.
+If registration asks for an invitation, check `BETA_INVITE_ONLY` or
+request an invitation from the test administrator.
+
+## First admin and add-ons
+
+Set `ADMIN_EMAILS` in the server environment to the address of a
+controlled test account. Restart the API, sign in and open `/admin`.
+The grant comes from the environment, **not** a database role. Keep a
+verified admin with a stored role before removing that override.
+
+Redis, object storage, SMTP and media services can be configured later.
+Check [architecture](./architecture.mdx) before turning them on. For
+diagnostics and Windows notes see
+[START-HERE](https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/START-HERE.md).

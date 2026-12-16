@@ -1,17 +1,12 @@
 # Production: architecture, deployment, scaling
 
-Status as of 2026-12-15 (Stage 2): the configuration and code are ready,
-but **have not been run on a live environment** as part of this stage (no
-Docker in the authoring environment). Markings: 🟢 verified by a test,
-🟡 code/configuration ready, requires a live environment, 🔵 plan.
-
-| Element | Status | Notes |
-|---|---|---|
-| `docker-compose.yml` (postgres, redis, minio, coturn, livekit, app profile) | 🟡 | YAML validated by a parser; images and healthchecks not verified by booting |
-| LiveKit tokens (JWT HS256) + TURN credentials (coturn REST) | 🟢 | unit tests `packages/api/src/lib/livekit.test.ts` (9/9) |
-| `live` router (tokens, waiting room, broadcasts, device prefs) | 🟡 | requires the `20261215020000_live` migration + `db:generate` + a live database |
-| `/live` UI (livekit-client) | 🟡 | the build passes; connection to the SFU not verified |
-| E2EE | 🔵 | plan only: [e2ee-plan.md](e2ee-plan.md) |
+Use the [deployment runbook](deployment.md) for executable steps and
+the [verification checklist](verification.md) for release gates. This is
+a topology reference, not a record of a successful production deployment.
+The server uses `PrismaNeon`. A PostgreSQL TCP container alone does not
+supply the application's database transport. Validate that separately
+before directing traffic to a new stack. Direct messages are stored on
+the server; [end-to-end encryption](e2ee-plan.md) is a plan.
 
 ## Architecture
 
@@ -26,8 +21,8 @@ Docker in the authoring environment). Markings: 🟢 verified by a test,
         ├──────────────→ livekit  UDP 50000-50100, TCP 7881 (fallback)
         └──────────────→ coturn   UDP/TCP 3478, relay UDP 49152-49252
 
-  server ──→ postgres:5432   (application data, Prisma)
-         ──→ redis:6379      (LiveKit room state; eventually pub/sub)
+  server ──→ PostgreSQL      (PrismaNeon; compatible transport required)
+         ──→ redis:6379      (LiveKit, realtime pub/sub, shared limits)
          ──→ minio:9000      (presigned upload PUT/GET)
          ──→ livekit         (only minting JWT tokens locally;
                               the server does not connect to the SFU on join)
@@ -52,11 +47,18 @@ Key properties:
 
 ## Services and ports
 
+The table shows defaults in the [development file](../docker-compose.yml).
+The [production stack](../docker-compose.production.yml) has different
+bindings: PostgreSQL and Redis are internal; the web, API, object storage
+console and LiveKit signaling ports bind to loopback. Keep the public
+surface limited to HTTPS and required media ports. The production stack
+also includes the isolated reader service and an optional Caddy profile.
+
 | Service | Image | Ports (host) | Data |
 |---|---|---|---|
 | postgres | `postgres:16.9` (pin, `POSTGRES_IMAGE`) | 5432/tcp | volume `postgres-data` |
 | redis | `redis:7.4.5` (pin, `REDIS_IMAGE`) | 6379/tcp | volume `redis-data` (AOF), `--requirepass $REDIS_PASSWORD` |
-| minio | `pgsty/silo:RELEASE.2026-11-12T00-00-00Z` (pin, `MINIO_IMAGE`; a MinIO fork — community images were removed from Docker Hub in 2026) | 9000/tcp (S3), 9001/tcp (console) | volume `minio-data` |
+| minio | `pgsty/silo:RELEASE.2026-11-12T00-00-00Z` (pin, `MINIO_IMAGE`) | 9000/tcp (S3), 9001/tcp (console) | volume `minio-data` |
 | minio-init | the same silo image (`mcli`) | — (one-shot) | bucket `assets`, policy, CORS |
 | coturn | `coturn/coturn:4.19.2-r0` (pin, `COTURN_IMAGE`) | 3478/udp+tcp, 5349/tcp (TURNS, requires certs), 49152-49252/udp (relay) | — |
 | livekit | `livekit/livekit-server:v1.13.11` (pin, `LIVEKIT_IMAGE`) | 7880/tcp (ws/http), 7881/tcp (RTC/TCP), 50000-50100/udp (media) | state in Redis |
@@ -73,7 +75,7 @@ production limit.
 
 ## Environment variables
 
-Full list with comments: `.env.example` (root). Production minimum:
+Review [the production template](../.env.production.example) and [API schema](../apps/server/.env.schema). The full Compose stack needs the following settings:
 
 - `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 characters, random),
   `BETTER_AUTH_URL`, `CORS_ORIGIN`, `VITE_SERVER_URL` (public HTTPS
@@ -87,7 +89,9 @@ Full list with comments: `.env.example` (root). Production minimum:
 - `TURN_URLS=turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`,
   `TURN_STATIC_AUTH_SECRET` (matching the coturn service),
   `TURN_REALM=turn.example.com`, `TURN_EXTERNAL_IP=<public IP>`.
-- Optionally: `REDIS_URL`, `VAPID_*`, `TENOR_API_KEY`/`GIPHY_API_KEY`.
+- Compose requires `REDIS_PASSWORD` to build `REDIS_URL`. Outside Compose
+  the app can run without Redis. Push and GIF integrations use `VAPID_*`,
+  `TENOR_API_KEY` or `GIPHY_API_KEY`.
 
 Keep secrets outside the repo (`.env` is in `.gitignore`); in compose, the
 default values are explicitly for development and **must not** be left on a
@@ -95,23 +99,12 @@ public host.
 
 ## Reverse proxy and TLS
 
-The proxy terminates TLS for HTTP/WS; UDP media bypasses the proxy. A Caddy
-example (automatic certificates):
-
-```caddy
-app.example.com {
-    reverse_proxy localhost:3001
-}
-api.example.com {
-    reverse_proxy localhost:3000
-}
-live.example.com {
-    reverse_proxy localhost:7880
-}
-files.example.com {
-    reverse_proxy localhost:9000
-}
-```
+The proxy terminates TLS for HTTP/WS; UDP media bypasses it.
+Use the Caddy profile in the production Compose file for the bundled
+proxy. For an external reverse proxy, route the app, API, LiveKit
+signaling and file domains to their intended services over a protected
+network. An internal service name such as `minio:9000` is only reachable
+on the Docker network. Do not expose the MinIO console as a files URL.
 
 Notes:
 
@@ -137,11 +130,9 @@ Notes:
 
 ## Backup
 
-- **Postgres**: a daily `pg_dump` + retention, e.g.
-  `docker compose exec -T postgres pg_dump -U blabber blabber | gzip > backup-$(date +%F).sql.gz`,
-  copies off the host; periodically test a restore into an empty database
-  (`gunzip -c … | docker compose exec -T postgres psql -U blabber blabber`).
-  For a smaller RPO, consider WAL archiving / PITR.
+- **Postgres**: [back up the active database](deployment.md#backups)
+  with retention, off-host copies and a restore rehearsal in a scratch
+  database. For a smaller recovery window, consider WAL archiving or PITR.
 - **MinIO**: versioning on the bucket (`mc version enable local/assets`)
   and/or `mc mirror` replication to a second bucket/host; the data alone
   without the database is not enough (file URLs live in Postgres) — back up
@@ -159,11 +150,11 @@ Notes:
   configuration) — rooms are assigned to nodes, signaling goes through any
   node behind the proxy. Each node needs its own UDP port range and public
   IP.
-- **Application server**: today realtime (SSE) and rate limits are **in
-  process memory** (single-instance; see
-  `packages/api/src/lib/realtime.ts`). Horizontal scaling first requires
-  moving pub/sub to Redis and shared limits; until then, one server
-  instance + possibly a bigger machine.
+- **Application server**: `REDIS_URL` enables
+  [cross-instance events](../packages/api/src/lib/realtime.ts) and
+  [shared limits](../packages/api/src/lib/rate-limit.ts). Without
+  Redis, limits can fall back to per-instance counters. Test failover,
+  stream delivery and effective quotas before adding instances.
 - **Postgres**: connection pooling (PgBouncer) before multiple server
   instances; run Prisma migrations once, before switching traffic
   (`db:migrate:deploy`).
@@ -176,43 +167,26 @@ Notes:
 1. [ ] DNS: `app`, `api`, `live`, `files`, `turn` → host; firewall:
        80/443, 3478 udp+tcp, 5349 tcp, 7881 tcp, the LiveKit and coturn
        UDP ranges; 5432/6379/9001 localhost/VPN only.
-2. [ ] `.env` from `.env.example`: all secrets replaced with random ones
-       (≥32 characters), public HTTPS/WSS origins, `TURN_REALM` and
-       `TURN_EXTERNAL_IP` set.
-3. [ ] `apps/server/.env` and `apps/web/.env` consistent with the root
-       `.env` (BuildKit secrets in the `app` profile); `VITE_SERVER_URL`
-       public.
-4. [x] Image tag pins (Beta 1: all services have exact versions,
-       overridable via `*_IMAGE`; Redis always with `--requirepass`, the
-       password from `REDIS_PASSWORD` also goes into the server's
-       `REDIS_URL` and the LiveKit configuration).
-5. [ ] A MinIO user with limited permissions to the `assets` bucket
-       instead of root in `AWS_ACCESS_KEY_ID/SECRET`.
-6. [ ] `docker compose up -d` (infra), check the healthchecks
-       (`docker compose ps`), the `minio-init` logs (bucket + policy).
-7. [ ] Migrations: `pnpm db:generate` and `db:migrate:deploy` on the live
-       database (including `20261215020000_live`); only then traffic.
-8. [ ] `docker compose --profile app up -d --build`; smoke test:
-       registration/login, photo upload, a live room from two
-       browsers/networks (including from outside the LAN — verifies
-       UDP/TURN), waiting room, broadcaster/viewer broadcast, group call.
-9. [ ] Backup cron (pg_dump + MinIO mirror) and a restore test.
-10. [ ] Monitoring: health endpoints, container logs, UDP bandwidth usage,
-        an alert on volumes filling up.
+2. [ ] `.env.production` reviewed, placeholders replaced, public
+       HTTPS/WSS origins, `TURN_REALM` and `TURN_EXTERNAL_IP` set.
+3. [ ] BuildKit input files updated; no secrets in browser variables.
+4. [ ] Image versions pinned and available. Authentication configured
+       for Redis, LiveKit and object storage.
+5. [ ] A limited bucket user instead of root credentials for uploads.
+6. [ ] Service health and object storage initialization checked.
+7. [ ] Migrations applied once to the same database the API uses.
+8. [ ] Smoke tests: sign-in, upload, live room from two networks, TURN,
+       waiting room, broadcaster/viewer roles and a group call.
+9. [ ] Scheduled database and object backups plus a scratch restore.
+10. [ ] Monitoring for health, errors, disk capacity and UDP bandwidth.
 
-## Known limitations of this stage
+## Runtime checks
 
-- Compose was not booted in the authoring environment (🟡): in particular,
-  the livekit healthcheck (`wget` in the image) and coturn
-  (`turnutils_stunclient`), `mc cors set` in `minio-init`, and the behavior
-  of `configs.content` require confirmation on live Docker.
-  `MINIO_API_CORS_ALLOW_ORIGIN` is a safeguard for CORS.
+- Confirm the health probes work in the pinned LiveKit and coturn images.
+  Check the bucket CORS policy from a real browser, not just container logs.
 - No LiveKit webhooks (room status relies on API bookkeeping and UI
   polling), no recording (egress), and no SFU moderation beyond token
   grants (the host has `roomAdmin`, but the UI does not call the admin
   API). Consequence: promoting a listener to speaker during a session works
   only after rejoining (a new token with grants), because the participant's
   permissions on the SFU are not updated live.
-- Redis without a password in the default compose — before exposing the
-  port outside localhost, set `--requirepass` and the password in the
-  LiveKit configuration.

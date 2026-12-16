@@ -27,24 +27,30 @@ export const notificationRouter = router({
       const hasMore = items.length > input.limit;
       const page = hasMore ? items.slice(0, input.limit) : items;
       return {
-        items: page.map((item: (typeof page)[number]) => ({
-          groupCount: item.type === "LIKE" && item.post ? page.filter((other: any) => other.type === "LIKE" && other.post?.id === item.post.id).length : 1,
-          groupActorNames: item.type === "LIKE" && item.post ? page.filter((other: any) => other.type === "LIKE" && other.post?.id === item.post.id).map((other: any) => other.actor.name) : [item.actor.name],
-          id: item.id,
-          type: item.type,
-          actor: item.actor,
-          // Beta 1: never leak content of a hidden/trashed post — nor of
-          // a future-scheduled one (rows created before notifications
-          // moved to publish time may still point at unpublished posts).
-          post:
-            item.post &&
-            isPostVisible(item.post as never) &&
-            !(item.post.scheduledAt && item.post.scheduledAt > new Date())
-              ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
-              : null,
-          readAt: item.readAt?.toISOString() ?? null,
-          createdAt: item.createdAt.toISOString(),
-        })),
+        items: page.map((item) => {
+          const postId = item.post?.id;
+          const likes = item.type === "LIKE" && postId
+            ? page.filter((other) => other.type === "LIKE" && other.post?.id === postId)
+            : null;
+          return {
+            groupCount: likes?.length ?? 1,
+            groupActorNames: likes?.map((other) => other.actor.name) ?? [item.actor.name],
+            id: item.id,
+            type: item.type,
+            actor: item.actor,
+            // Beta 1: never leak content of a hidden/trashed post — nor of
+            // a future-scheduled one (rows created before notifications
+            // moved to publish time may still point at unpublished posts).
+            post:
+              item.post &&
+              isPostVisible(item.post as never) &&
+              !(item.post.scheduledAt && item.post.scheduledAt > new Date())
+                ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
+                : null,
+            readAt: item.readAt?.toISOString() ?? null,
+            createdAt: item.createdAt.toISOString(),
+          };
+        }),
         nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
       };
     }),

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { AccountSecuritySection } from "@/components/account/account-section";
+import { BotTokensSection } from "@/components/account/bot-tokens-section";
 import { PasskeySection } from "@/components/account/passkey-section";
 import { TrashSection } from "@/components/account/trash-section";
 import { useFullscreen } from "@/components/fullscreen-overlay";
@@ -591,6 +592,9 @@ function SettingsPage() {
           <AccountSection />
           <AccountSecuritySection user={user} />
           <PasskeySection />
+          {section === "account" && (
+            <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
+          )}
           <TrashSection />
         </div>
         <div

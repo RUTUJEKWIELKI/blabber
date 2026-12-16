@@ -10,3 +10,40 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/* Match the web app's light surfaces, wordmark and blue accent. */
+:root {
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --color-fd-background: #fff;
+  --color-fd-foreground: #101828;
+  --color-fd-card: #f7f8fa;
+  --color-fd-card-foreground: #101828;
+  --color-fd-muted-foreground: #526379;
+  --color-fd-primary: #0766a6;
+  --color-fd-accent: #e8f4ff;
+  --color-fd-accent-foreground: #075b96;
+  --color-fd-border: #e0e5ec;
+  --color-fd-ring: #0788db;
+}
+
+:root.dark {
+  --color-fd-background: #10141d;
+  --color-fd-foreground: #f4f7fb;
+  --color-fd-card: #18212e;
+  --color-fd-card-foreground: #f4f7fb;
+  --color-fd-muted-foreground: #aab8ca;
+  --color-fd-primary: #73c6ff;
+  --color-fd-accent: #1b3853;
+  --color-fd-accent-foreground: #cde9ff;
+  --color-fd-border: #2e3b4e;
+}
+
+a[data-card] h3 {
+  color: var(--color-fd-primary);
+  font-weight: 600;
+}
+
+a[data-card]:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 3px;
+}

@@ -1,0 +1,80 @@
+---
+title: How the feed works
+description: Choose a Home sort and see how posts and trending topics are selected.
+---
+
+## Control what you see
+
+Open **Home → For you → Filter posts** and choose **Latest** for a
+chronological feed. **Recommended** is the default for this tab.
+**Following** starts with Latest and has its own sort selection. **Top**
+is a separate choice, not another name for Recommended. Matching a followed
+tag means a whole tag: following `#art` does not match `#article`.
+
+Quiet Mode can force chronological order or switch to Following and
+disable recommendations. These temporary overrides do not replace the
+tab's in-memory sort selection.
+
+## Eligibility comes first
+
+Ranking only reorders posts that pass the viewer's filters. Account
+privacy, audience rules, blocks, mutes, hidden posts and moderation
+affect the candidate set. Following someone does not override a block.
+An unavailable quoted post can be omitted while its visible parent stays.
+
+The web client requests 20 posts at a time. The server ranks **within**
+each chronological page, not across the entire database. It may return
+fewer than 20 visible posts. This keeps paging independent of an item
+gaining likes while someone scrolls.
+
+## Why one post appears first
+
+A followed author gets a boost. A post containing a followed hashtag gets
+one smaller boost, even if several tags match. Likes and reposts contribute
+with diminishing returns; a repost counts twice as much as a like. Age
+reduces the score. Views, private bookmarks and chat content are not inputs.
+
+For example, two posts with no engagement are on the same page. One is
+brand new from an unfamiliar author. Another is six hours old from someone
+you follow. Before author diversity, the older post scores **1** (2 for
+the author minus 1 for age), while the new post scores **0**.
+
+For contributors, these are the base scores before the diversity adjustment:
+
+```text
+engagement  = log2(1 + likes + 2 × reposts)
+recommended = min(3, engagement / 2) + 2 × followsAuthor
+              + matchesFollowedTag − ageHours / 6
+weekly      = min(12, engagement) − ageHours / 36
+```
+
+Both flags are either 0 or 1. Each earlier appearance of the same author
+on the page subtracts 0.5 points, capped at 2. Repeating the immediately
+previous author costs an additional 1.5. This changes order, not membership:
+one active author can still fill a page. Equal scores prefer the newer post,
+then descending post ID.
+
+## Explore and trends
+
+- **Weekly posts:** the server combines up to 50 most-liked and 50 newest
+  top-level candidates from public accounts in the past seven days.
+  It removes duplicates, checks visibility, applies the weekly score and
+  diversity adjustment, then returns 10 by default (up to 20). There is
+  no followed-author or followed-tag bonus.
+- **Trending hashtags:** the server samples up to 500 recent public-account
+  posts from the same time window, including replies, then filters them.
+  More distinct authors wins, then more posts, then tag text in ascending
+  order. Repeating a hashtag within one post counts once. The number shown
+  is a post count, not a count of authors or an all-time total.
+
+## Paging and troubleshooting
+
+The signed-in web app uses `post.list` with `sort: "recommended"` for
+For you. The procedure still defaults to `"latest"` when no sort is supplied.
+It is not a [bot API](./bot-api.mdx) route.
+
+Always pass the returned `nextCursor` unchanged. Never use the last visible
+card as a cursor: display order can differ from database order. Even an
+empty filtered page can have a continuation. Stop at a missing or repeated
+cursor. The client keeps the first occurrence of each post ID and offers a
+retry when loading another page fails.
