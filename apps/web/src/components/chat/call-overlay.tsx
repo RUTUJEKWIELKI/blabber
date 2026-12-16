@@ -346,11 +346,12 @@ export function CallHost({ myId }: { myId?: string }) {
     }
   }
 
+  const callerName = call.name || t("contentUi.unknownCaller");
   const statusText =
     call.phase === "incoming"
-      ? t("chat.incomingFrom", { name: call.name })
+      ? t("chat.incomingFrom", { name: callerName })
       : call.phase === "outgoing"
-        ? t("chat.calling", { name: call.name })
+        ? t("chat.calling", { name: callerName })
         : call.phase === "connecting"
           ? t("chat.callConnecting")
           : `${t("chat.callInProgress")} · ${formatDuration(seconds)}`;
@@ -364,14 +365,14 @@ export function CallHost({ myId }: { myId?: string }) {
       className={`fixed inset-0 z-(--layer-call) flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${fullscreen.isFullscreen ? "h-dvh w-full bg-black p-0" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={t("chat.incomingCall")}
+      aria-label={call.phase === "incoming" ? t("chat.incomingCall") : t(call.kind === "video" ? "chat.videoCall" : "chat.audioCall")}
     >
       <div className={fullscreen.isFullscreen ? "flex h-full w-full flex-col justify-center overflow-y-auto overscroll-contain bg-card p-5" : "max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-(--shadow-dialog) p-5"}>
         <div className="relative overflow-hidden rounded-2xl bg-muted">
-          <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={call.name} />
+          <video ref={remoteVideoRef} autoPlay playsInline className="aspect-video w-full object-cover" aria-label={callerName} />
           {call.kind === "audio" && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <UserAvatar name={call.name || "?"} size="lg" />
+              <UserAvatar name={callerName} size="lg" />
             </div>
           )}
           {call.kind === "video" && (
@@ -385,7 +386,7 @@ export function CallHost({ myId }: { myId?: string }) {
             />
           )}
         </div>
-        <h2 className="mt-4 text-center text-xl font-semibold break-words">{call.name}</h2>
+        <h2 className="mt-4 text-center text-xl font-semibold break-words">{callerName}</h2>
         <p className="mt-1 text-center text-sm text-muted-foreground" role="status">
           {statusText}
         </p>

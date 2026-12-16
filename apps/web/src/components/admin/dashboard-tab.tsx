@@ -3,6 +3,7 @@ import { ArrowUpRight, Download, RefreshCw, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { formatDateOnly } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -142,7 +143,7 @@ export function DashboardTab({ permissions }: { permissions: AdminPermissions })
                 <th className={thCls}>{t("admin.retentionSize")}</th>
                 {data.retention[0]?.retained.map((_, i) => (
                   <th key={i} className={thCls}>
-                    {t("admin.retentionWeek", { n: i })}
+                    {t("admin.retentionWeek", { n: formatNumber(i) })}
                   </th>
                 ))}
               </tr>
@@ -150,7 +151,7 @@ export function DashboardTab({ permissions }: { permissions: AdminPermissions })
             <tbody>
               {data.retention.map((row) => (
                 <tr key={row.cohort} className="border-b border-border last:border-0">
-                  <td className={`${tdCls} tabular-nums`}>{row.cohort}</td>
+                  <td className={`${tdCls} tabular-nums`}>{formatDateOnly(row.cohort, language)}</td>
                   <td className={`${tdCls} tabular-nums`}>{formatNumber(row.size)}</td>
                   {row.retained.map((value, i) => (
                     <td key={i} className={`${tdCls} tabular-nums`}>

@@ -57,7 +57,7 @@ describe("dictionary completeness", () => {
       expect(paramsOf(value), key).toEqual(paramsOf(en[key as MessageKey]));
     }
     for (const key of Object.keys(en) as MessageKey[]) {
-      if (/^(landing|auth|validation|kind|meta)\./.test(key)) expect(dictionary[key], key).toBeTruthy();
+      if (/^(landing|auth|validation|kind|meta|nav|title)\./.test(key)) expect(dictionary[key], key).toBeTruthy();
     }
     for (const key of [
       "landing.heroTitle1", "landing.story.title", "auth.signInButton", "auth.signUpButton",
@@ -69,7 +69,12 @@ describe("dictionary completeness", () => {
     expect(localizeMessage(code, "Invalid email or password")).toBe(dictionary["error.invalidCredentials"]);
     expect(localizeMessage(code, "User already exists")).toBe(dictionary["error.emailRegistered"]);
     expect(localizeMessage(code, "validation.maxChars:160")).toContain("160");
-    expect(translate(code, "nav.bookmarks")).toBe(en["nav.bookmarks"]);
+    expect(translate(code, "nav.bookmarks")).not.toBe(en["nav.bookmarks"]);
+    expect(translate(code, "search.placeholderShort")).not.toBe(en["search.placeholderShort"]);
+    expect(translate(code, "title.messages")).toContain(translate(code, "nav.messages"));
+    expect(translate(code, "title.settings")).toBe(`${translate(code, "nav.settings")} | incommon`);
+    expect(translate(code, "beta5.titlePersonalize")).toContain(translate(code, "beta5.navPersonalize"));
+    expect(translate(code, "home.beFirst")).toBe(en["home.beFirst"]);
     expect(translate(code, "count.posts", { count: 1 })).toBe("1 post");
     expect(translate(code, "count.posts", { count: 0 })).toBe("0 posts");
   });
@@ -119,13 +124,35 @@ describe("translate", () => {
 describe("language detection", () => {
   it("matches BCP-47 prefixes in order and falls back to English", () => {
     expect(detectLanguage(["de-AT", "pl"])).toBe("de");
-    expect(detectLanguage(["fi-FI", "uk-UA"])).toBe("uk");
-    expect(detectLanguage(["fi-FI"])).toBe("en");
+    expect(detectLanguage(["fi-FI", "uk-UA"])).toBe("fi");
+    expect(detectLanguage(["xx-XX", "uk-UA"])).toBe("uk");
+    expect(detectLanguage(["xx-XX"])).toBe("en");
+    expect(detectLanguage(["no-NO"])).toBe("nb");
     expect(detectLanguage(["pt-BR", "uk-UA"])).toBe("pt-BR");
     expect(detectLanguage(["pt-br"])).toBe("pt-BR");
     expect(detectLanguage(["pt-PT"])).toBe("pt-BR");
     expect(detectLanguage(["JA-jp", "it"])).toBe("ja");
     expect(detectLanguage(undefined)).toBe("en");
+  });
+
+  it("keeps every native code when matching browser preferences", () => {
+    for (const language of SUPPORTED_LANGUAGES) {
+      expect(detectLanguage([language.toUpperCase(), "en"])).toBe(language);
+    }
+  });
+
+  it("honors Chinese script preferences before region and keeps the selected script", () => {
+    for (const region of ["TW", "HK", "MO"]) {
+      expect(detectLanguage([`zh-${region}`])).toBe("zh-Hant");
+      expect(detectLanguage([`zh-Hans-${region}`])).toBe("zh-Hans");
+    }
+    expect(detectLanguage(["zh"])).toBe("zh-Hans");
+    expect(detectLanguage(["zh-CN"])).toBe("zh-Hans");
+    expect(detectLanguage(["zh-SG"])).toBe("zh-Hans");
+    expect(detectLanguage(["zh-Hant-CN"])).toBe("zh-Hant");
+    expect(parseLanguage("zh-Hant", ["zh-CN"])).toBe("zh-Hant");
+    expect(translate("zh-Hant", "auth.signInButton")).toBe("登入");
+    expect(translate("zh-Hans", "auth.signInButton")).toBe("登录");
   });
 
   it("stored preference wins over browser languages", () => {
@@ -330,6 +357,47 @@ describe("check-i18n audit script", () => {
     expect(status).toBe(1);
     expect(output).toContain("raw enum field {item.type}");
     expect(output).toContain('dynamic key prefix "home.tab."');
+  });
+
+  it("finds non-Latin, interpolated and multiline JSX, raw errors and single-quoted keys", () => {
+    const { status, output } = runAudit((files) => {
+      files.set("apps/web/src/app.tsx", [
+        "toast.error(error.message);",
+        "export const Card = ({ post }: any) => (",
+        "  <article aria-description={post.visible ? 'відкрити' : t('home.title')}>",
+        "    Maintenance · {post.title}",
+        "    <button aria-valuetext={`Step ${post.id}`}>保存</button>",
+        "    {t(\n      'home.missing'\n    )}",
+        "    {translate(getLanguage(), 'home.alsoMissing')}",
+        "  </article>",
+        ");",
+      ].join("\n"));
+    });
+    expect(status).toBe(1);
+    expect(output).toContain('hardcoded JSX text "Maintenance ·"');
+    expect(output).toContain('hardcoded JSX text "保存"');
+    expect(output).toContain('hardcoded attribute "відкрити"');
+    expect(output).toContain('hardcoded attribute "Step"');
+    expect(output).toContain("raw error message in toast/dialog");
+    expect(output).toContain('missing key "home.missing"');
+    expect(output).toContain('missing key "home.alsoMissing"');
+  });
+
+  it("does not mistake protocol values, control flow, names or user messages for UI copy", () => {
+    const { status, output } = runAudit((files) => {
+      files.set("apps/web/src/app.tsx", [
+        "toast.error(tError(error));",
+        "export const Card = ({ item }: any) => (",
+        "  <article id='profile' data-state='pending' className='text-sm'>",
+        "    <option value='Hate speech'>{t('home.title')}</option>",
+        "    <a href='https://example.com' title={item.title}>incommon</a>",
+        "    {item.kind === 'server' && item.message}",
+        "  </article>",
+        ");",
+      ].join("\n"));
+    });
+    expect(output).toContain("clean");
+    expect(status).toBe(0);
   });
 
   it("fails when the server uses a missing dictionary key", () => {

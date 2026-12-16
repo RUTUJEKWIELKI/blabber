@@ -75,12 +75,12 @@ export function useInterestName() {
 }
 
 export function SharedLine({ shared }: { shared?: string[] }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const interestName = useInterestName();
   if (!shared?.length) return null;
   return (
     <span className="block text-xs font-medium text-primary-text">
-      {t("extras.cgShared", { list: shared.map(interestName).join(", ") })}
+      {t("extras.cgShared", { list: new Intl.ListFormat(language).format(shared.map(interestName)) })}
     </span>
   );
 }

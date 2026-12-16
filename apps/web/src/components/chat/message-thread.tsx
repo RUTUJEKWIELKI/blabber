@@ -19,7 +19,7 @@ import {
   canPostInConversation, conversationTimeKind, formatClockTime, groupMessages, isEmojiOnly,
   isModeratorRole, mergeMessages, normalizePollOptions, pollPercent,
 } from "@/lib/chat-ui";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 
@@ -136,7 +136,7 @@ export function MessageThread({
   compact?: boolean;
   showBack?: boolean;
 }) {
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const [panel, setPanel] = useState<Panel>("none");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -378,7 +378,7 @@ export function MessageThread({
     );
   }
 
-  const name = conversationName(conversation, myId);
+  const name = conversationName(conversation, myId) || t("contentUi.unnamedConversation");
   // Same rule the API enforces (canWriteInConversation): channel
   // moderators post too, subscribers and non-active members never do.
   const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
@@ -536,10 +536,10 @@ export function MessageThread({
             <div className="mt-3 grid grid-cols-3 gap-2">
               {((galleryQuery.data?.items ?? galleryQuery.data) as ChatMessage[]).map((item) =>
                 item.mediaType === "video" ? (
-                  <video key={item.id} src={item.mediaUrl ?? undefined} controls preload="metadata" className="aspect-square w-full rounded-2xl object-cover" />
+                  <video key={item.id} aria-label={item.mediaName || t("chat.previewVideo")} src={item.mediaUrl ?? undefined} controls preload="metadata" className="aspect-square w-full rounded-2xl object-cover" />
                 ) : (
                   <a key={item.id} href={item.mediaUrl ?? "#"} target="_blank" rel="noreferrer noopener">
-                    <img src={item.mediaUrl ?? ""} alt={item.mediaName ?? t("chat.previewPhoto")} className="aspect-square w-full rounded-2xl object-cover" loading="lazy" />
+                    <img src={item.mediaUrl ?? ""} alt={item.mediaName || t("chat.previewPhoto")} className="aspect-square w-full rounded-2xl object-cover" loading="lazy" />
                   </a>
                 ),
               )}
@@ -685,7 +685,7 @@ export function MessageThread({
                                           />
                                           <span className="relative flex justify-between gap-3">
                                             <span className="min-w-0 break-words">{option.text}</span>
-                                            <span className="shrink-0 tabular-nums">{pollPercent(option.votes, totalVotes)}%</span>
+                                            <span className="shrink-0 tabular-nums">{formatPercent(pollPercent(option.votes, totalVotes) / 100, language)}</span>
                                           </span>
                                         </button>
                                       ))}
@@ -725,13 +725,14 @@ export function MessageThread({
                                   key={reaction.emoji}
                                   type="button"
                                   aria-pressed={reaction.mine}
+                                  aria-label={`${t("contentUi.react", { emoji: reaction.emoji })} · ${formatNumber(reaction.count)}`}
                                   onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
                                   className={cn(
                                     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
                                     reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card",
                                   )}
                                 >
-                                  {reaction.emoji} <span className="tabular-nums">{reaction.count}</span>
+                                  {reaction.emoji} <span className="tabular-nums">{formatNumber(reaction.count)}</span>
                                 </button>
                               ))}
                             </div>
@@ -787,7 +788,7 @@ export function MessageThread({
                               <CheckCheck className="size-3.5 text-primary-text" aria-hidden="true" />
                               {conversation.type === "dm"
                                 ? t("chat.seen")
-                                : t("chat.seenBy", { names: readers.map((r) => r.nickname || r.name).join(", ") })}
+                                : t("chat.seenBy", { names: new Intl.ListFormat(language).format(readers.map((r) => r.nickname || r.name)) })}
                             </p>
                           )}
 
@@ -1008,7 +1009,7 @@ export function MessageThread({
                     className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <UserAvatar name={conversationName(target, myId) || "?"} image={conversationImage(target, myId)} size="sm" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{conversationName(target, myId)}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{conversationName(target, myId) || t("contentUi.unnamedConversation")}</span>
                   </button>
                 </li>
               ))}

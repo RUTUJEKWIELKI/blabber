@@ -1,4 +1,3 @@
-import { Select } from "@blabber/ui/components/select";
 import { Switch } from "@blabber/ui/components/switch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -6,15 +5,18 @@ import { Bell, Check, ChevronRight, Clock3, Contrast, Languages, Monitor, Moon, 
 import { useReducer, useState } from "react";
 import { toast } from "sonner";
 
+import { AccentPresets } from "@/components/accent-presets";
+import { PreferenceLanguageSelect } from "@/components/preference-language-select";
 import { useTheme } from "@/components/theme-provider";
 import { WallpaperSettings } from "@/components/wallpaper-settings";
 import { personalizationThemeFingerprint } from "@/lib/beta5";
+import { normalizeHexColor } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import {
-  ACCENT_PRESET_HEX, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, accentPresetForHex,
-  getAccent, getContrast, getFeedDensity, getLanguage, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
-  isPersonalizationThemeSuppressed, isSupportedLanguage,
-  setAccent, setContrast, setFeedDensity, setLanguage, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
+  accentPresetForHex,
+  getAccent, getContrast, getFeedDensity, getReduceMotion, getSoundNotifications, getTextSize, getTimeFormat,
+  isPersonalizationThemeSuppressed,
+  setAccent, setContrast, setFeedDensity, setReduceMotion, setSoundNotifications, setTextSize, setTimeFormat,
   type AccentPreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -72,7 +74,7 @@ function ThemeSettings() {
   const clearCustomAccent = useMutation(trpc.beta5.personalizationSave.mutationOptions());
   const synced = personalizationQuery.data;
   const syncedPrimary = synced && !isPersonalizationThemeSuppressed(personalizationThemeFingerprint(synced))
-    ? synced.theme.primary
+    ? normalizeHexColor(synced.theme.primary)
     : undefined;
   const syncedPreset = accentPresetForHex(syncedPrimary);
   const accentValue: AccentPreference | "custom" = syncedPrimary
@@ -127,39 +129,35 @@ function ThemeSettings() {
           </label>
         ))}
       </fieldset>
-      <section aria-labelledby="accent-title" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-        <header className="flex flex-wrap items-center gap-2">
+      <section aria-labelledby="accent-title" className="mt-5 space-y-3 border-t border-border pt-4">
+        <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="accent-title" className="text-sm font-semibold">{t("settings.accent")}</h3>
-          {accentValue === "custom" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-xs">
-              <span className="size-3 rounded-full border border-foreground/20" style={{ backgroundColor: syncedPrimary }} />
-              {t("settings.accentCustom")}
-            </span>
+          {accentValue === "custom" && syncedPrimary && (
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-xs">
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4">
+                <circle cx="8" cy="8" r="7" stroke="currentColor" strokeOpacity=".25" fill={syncedPrimary} />
+              </svg>
+              {t("settings.accentCustom")} <code dir="ltr" translate="no">{syncedPrimary}</code>
+            </p>
           )}
         </header>
-        <fieldset aria-labelledby="accent-title" className="grid w-full min-w-0 grid-cols-3 gap-2 @md:w-auto" aria-busy={clearCustomAccent.isPending}>
-          {([
-            ["blue", t("settings.accentGreen")],
-            ["clay", t("settings.accentClay")],
-            ["ink", t("settings.accentInk")],
-          ] as const).map(([id, label]) => (
-            <button type="button" key={id} aria-pressed={accentValue === id} onClick={() => void chooseAccent(id)}
-              disabled={clearCustomAccent.isPending || (personalizationQuery.isPending && !personalizationQuery.isPaused)}
-              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-control border border-border px-0.5 py-1.5 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 aria-pressed:border-ring aria-pressed:bg-accent aria-pressed:text-primary-text @sm:flex-row @sm:gap-2 @sm:px-3 @sm:text-sm">
-              <span className="grid size-5 shrink-0 place-items-center rounded-full border border-foreground/20" style={{ backgroundColor: ACCENT_PRESET_HEX[id] }}>
-                {accentValue === id && <Check className="size-3.5 text-white" strokeWidth={3} aria-hidden="true" />}
-              </span>
-              {label}
-            </button>
-          ))}
-        </fieldset>
+        <AccentPresets
+          value={accentValue}
+          onChange={value => void chooseAccent(value)}
+          disabled={clearCustomAccent.isPending || (personalizationQuery.isPending && !personalizationQuery.isPaused)}
+          busy={clearCustomAccent.isPending}
+          describedBy="accent-description"
+        />
+        <p id="accent-description" className="text-sm leading-5 text-muted-foreground">
+          {t(syncedPrimary ? "settings.accentSynced" : "settings.accentLocal")}
+        </p>
       </section>
     </section>
   );
 }
 
 function FeedDensitySettings() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [density, setDensity] = useState(getFeedDensity);
 
   return (
@@ -177,7 +175,7 @@ function FeedDensitySettings() {
               onChange={() => {
                 setDensity(id);
                 setFeedDensity(id);
-                toast.success(t("settingsPage.densityToast", { label: label.toLocaleLowerCase() }));
+                toast.success(t("settingsPage.densityToast", { label: label.toLocaleLowerCase(language) }));
               }} />
             <span aria-hidden="true" className="pointer-events-none flex h-10 w-16 shrink-0 flex-col justify-between">
               {(id === "compact" ? [0, 1, 2] : [0, 1]).map((i) => (
@@ -240,9 +238,7 @@ function AccessibilitySettings() {
           onChange={value => { setContrast(value); refresh(); }} />
         <li className={row}>
           <label htmlFor="appearance-language" className={rowTitle}><Languages aria-hidden="true" />{t("settings.language")}</label>
-          <Select id="appearance-language" value={getLanguage()} aria-label={t("settings.language")}
-            options={SUPPORTED_LANGUAGES.map(value => ({ value, label: <span lang={value}>{LANGUAGE_NAMES[value]}</span> }))}
-            onValueChange={value => { if (isSupportedLanguage(value)) setLanguage(value); }} />
+          <PreferenceLanguageSelect id="appearance-language" />
         </li>
         <Segments icon={Clock3} label={t("settings.postTime")} value={getTimeFormat()}
           options={[["relative", t("settings.timeRelative")], ["absolute", t("settings.timeAbsolute")]]}

@@ -4,7 +4,7 @@ import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, ChevronDown, CircleEllipsis, CircleHelp, Clapperboard, CodeXml, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
+import { Bell, Bookmark, ChevronDown, CircleEllipsis, CircleHelp, Compass, FileText, Hash, Home, MessageCircle, PenLine, Search, Shield, UserRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
@@ -27,6 +27,7 @@ import type { PersonSummary } from "@/lib/person";
 import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
 import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScope } from "@/lib/preferences";
 import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
+import { moreDestinations, moreGroups, type MoreDestination } from "@/lib/more-navigation";
 import { navPageForPath, type NavPage } from "@/lib/navigation";
 import { isTaskViewPath, trendingTags } from "@/lib/feed-ui";
 import {
@@ -62,39 +63,6 @@ const destinations = [
   { page: "drafts", to: "/drafts", label: "nav.drafts", icon: FileText, mobileHidden: true },
   { page: "profile", to: "/profile", label: "nav.profile", icon: UserRound, mobileHidden: false },
 ] as const;
-
-const moreDestinations = [
-  { page: "live", to: "/live", label: "nav.live", icon: Radio },
-  { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
-  { page: "projects", to: "/projects", label: "nav.projects", icon: FolderKanban },
-  { page: "friends", to: "/friends", label: "nav.friends", icon: Users },
-  { page: "spaces", to: "/spaces", label: "nav.spaces", icon: MessagesSquare },
-  { page: "boards", to: "/boards", label: "nav.boards", icon: LayoutGrid },
-  { page: "studio", to: "/studio", label: "nav.studio", icon: Clapperboard },
-  { page: "feeds", to: "/feeds", label: "nav.feeds", icon: Rss },
-  { page: "events", to: "/events", label: "nav.events", icon: CalendarRange },
-  { page: "local", to: "/local", label: "nav.local", icon: MapPin },
-  { page: "ask", to: "/ask", label: "nav.ask", icon: CircleHelp },
-  { page: "timeCapsule", to: "/time-capsule", label: "nav.timeCapsule", icon: Hourglass },
-  { page: "commonGround", to: "/common-ground", label: "nav.commonGround", icon: Sprout },
-  { page: "common", to: "/common", label: "beta5.navCommon", icon: UsersRound },
-  { page: "media", to: "/media", label: "beta5.navMedia", icon: Image },
-  { page: "status", to: "/status", label: "nav.status", icon: Activity },
-  { page: "personalize", to: "/personalize", label: "beta5.navPersonalize", icon: Palette },
-  { page: "settings", to: "/settings", label: "nav.settings", icon: Settings },
-  { page: "developers", to: "/developers", label: "nav.developers", icon: CodeXml },
-] as const;
-
-type MoreDestination = (typeof moreDestinations)[number] | {
-  page: "admin"; to: "/admin"; label: "nav.admin"; icon: typeof Shield;
-};
-
-const moreGroups = [
-  { title: "nav.groupDiscover", icon: Compass, pages: ["live", "daily", "feeds", "events", "local"] },
-  { title: "nav.groupCommunity", icon: Users, pages: ["friends", "spaces", "ask", "commonGround", "common"] },
-  { title: "nav.groupCreate", icon: PenLine, pages: ["projects", "boards", "studio", "timeCapsule", "media"] },
-  { title: "nav.groupAccount", icon: UserRound, pages: ["status", "personalize", "settings", "developers", "admin"] },
-] satisfies { title: MessageKey; icon: typeof Home; pages: MoreDestination["page"][] }[];
 
 function RightRail() {
   const { t } = useI18n();
@@ -547,7 +515,7 @@ export default function SocialAppShell({
   const visibleMoreDestinations: MoreDestination[] = [
     ...orderModules(
       moreDestinations.map((d) => d.page),
-      personalization?.sidebar ?? {},
+      { order: personalization?.sidebar?.order, hidden: personalization?.sidebar?.hidden?.filter(m => m !== activePage) },
       (personalization?.hiddenModules ?? []).filter((m) => m !== activePage),
     ).map((page) => moreDestinations.find((d) => d.page === page)!),
     ...(isStaff

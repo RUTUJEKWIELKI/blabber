@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -105,7 +106,7 @@ function InteractiveElement({
   aggregate?: { counts: Record<string, number>; total: number };
   hint: string;
 }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState("");
   const [localValue, setLocalValue] = useState<string | undefined>(undefined);
@@ -215,11 +216,11 @@ function InteractiveElement({
                 <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
               )}
               <span className="relative flex items-center justify-between gap-2">
-                <span>
+                <span className="min-w-0 wrap-anywhere">
                   {option}
                   {showResults && element.type === "quiz" && isCorrect ? ` ✓` : ""}
                 </span>
-                {showResults && <span className="tabular-nums text-muted-foreground">{percent}%</span>}
+                {showResults && <span className="tabular-nums text-muted-foreground">{formatPercent(percent / 100, language)}</span>}
               </span>
             </button>
           );
@@ -238,7 +239,7 @@ function InteractiveElement({
 }
 
 function CountdownText({ endsAt }: { endsAt: string }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -252,8 +253,8 @@ function CountdownText({ endsAt }: { endsAt: string }) {
   return (
     <p className="mt-1 text-[17px] leading-6 font-semibold tabular-nums">
       {days > 0
-        ? t("social.storyCountdownDays", { days, hours })
-        : t("social.storyCountdownHours", { hours, minutes })}
+        ? t("social.storyCountdownDays", { days: formatNumber(days), hours: formatNumber(hours) })
+        : t("social.storyCountdownHours", { hours: formatNumber(hours), minutes: formatNumber(minutes) })}
     </p>
   );
 }

@@ -18,7 +18,8 @@
  *  3. Hardcoded user-visible text outside the dictionaries: multi-word
  *     string literals (double, single or template, incl. text around
  *     ${…} and inside HTML templates), JSX text (also single words and
- *     standalone JSX text lines), literal placeholder/title/aria-label/
+ *     multilingual, conditional and interpolated JSX), raw error messages,
+ *     literal placeholder/title/aria-label/
  *     alt/label attributes and label-style object properties, literal
  *     toast/alert/confirm copy, `?? "Word"` fallbacks and ternary copy in
  *     .tsx, and raw enum fields rendered as JSX children
@@ -37,6 +38,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { auditSource } from "./i18n-source.mjs";
+
 const args = process.argv.slice(2);
 const rootFlag = args.indexOf("--root");
 const root =
@@ -53,7 +56,7 @@ const fail = (where, message) => {
 };
 
 /** Exact string values that are not user copy, with the reason. */
-const ALLOWLIST = new Map([
+const DISPLAY_VALUES = new Map([
   ["incommon", "brand name"],
   ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],
@@ -70,6 +73,9 @@ const ALLOWLIST = new Map([
   ["Español", "language name in its own language"],
   ["Français", "language name in its own language"],
   ["Українська", "language name in its own language"],
+  ["Bahasa Indonesia", "language name in its own language"],
+  ["Tiếng Việt", "language name in its own language"],
+  ["Norsk bokmål", "language name in its own language"],
   ["Edge", "browser name"],
   ["Opera", "browser name"],
   ["Firefox", "browser name"],
@@ -84,6 +90,21 @@ const ALLOWLIST = new Map([
   ["Ctrl K", "keyboard shortcut"],
   ["Ctrl + Enter", "keyboard shortcut"],
   ["Ctrl + K", "keyboard shortcut"],
+  // Format examples shown as placeholders; syntax, not copy.
+  ["https://…", "URL format example"],
+  ["https://…/captions.vtt", "URL format example"],
+  ["https://example.com", "URL format example"],
+  ["https://example.com/photo.jpg", "URL format example"],
+  ["example.com", "domain format example"],
+  ["you@example.com", "email format example"],
+  ["+48 123 456 789", "phone format example"],
+  ["#149BF3", "hex colour format example"],
+  ["#F7F8FA", "hex colour format example"],
+  ["BETA-XXXXX-XXXXX", "invite-code format example"],
+]);
+
+const ALLOWLIST = new Map([
+  ...DISPLAY_VALUES,
   // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],
@@ -101,20 +122,6 @@ const ALLOWLIST = new Map([
   ["use strict", "JS directive in embed.js source"],
   ["light dark", "color-scheme value"],
   ["Segoe UI", "font family name in embed CSS"],
-  ["trpc", "error-source technical value (admin filter)"],
-  ["http", "error-source technical value (admin filter)"],
-  ["server", "error-source technical value (admin filter)"],
-  // Format examples shown as placeholders; syntax, not copy.
-  ["https://…", "URL format example"],
-  ["https://…/captions.vtt", "URL format example"],
-  ["https://example.com", "URL format example"],
-  ["https://example.com/photo.jpg", "URL format example"],
-  ["example.com", "domain format example"],
-  ["you@example.com", "email format example"],
-  ["+48 123 456 789", "phone format example"],
-  ["#149BF3", "hex colour format example"],
-  ["#F7F8FA", "hex colour format example"],
-  ["BETA-XXXXX-XXXXX", "invite-code format example"],
   // Developer-facing only, never rendered.
   ["Root element not found", "thrown when #app is missing (developer error)"],
   ["Authentication Error:", "server log line"],
@@ -136,7 +143,6 @@ const ALLOWLIST = new Map([
 const RAW_FIELD_ALLOWLIST = new Map([
   ["job.type", "background-job type identifier (admin monitoring, mono)"],
   ["item.action", "audit-log action identifier (admin, mono)"],
-  ["item.source", "error source identifier: trpc/http/server (admin)"],
   ["item.targetType", "audit-log target identifier (admin, mono)"],
   ["warning.reason", "free text written by the moderator who warned"],
 ]);
@@ -325,7 +331,7 @@ if (entryLanguages.length) {
     const rel = relative(root, path).replaceAll("\\", "/");
     if (isSkipped(rel)) continue;
     if (!/\/(?:routes\/(?:index|login|register)|components\/(?:landing[^.]*|sign-(?:in|up)-form|auth-page-shell|account-kind|account\/oauth-buttons|beta7\/beta-section|mode-toggle|loader))\.tsx$/.test(rel)) continue;
-    for (const [, key] of stripComments(read(rel)).matchAll(/"([\w.]+)"/g)) {
+    for (const [, key] of stripComments(read(rel)).matchAll(/["'`]([\w.-]+)["'`]/g)) {
       if (webBase.has(key)) publicKeys.add(key);
     }
   }
@@ -406,7 +412,6 @@ const COPY_ATTRS = "placeholder|title|aria-label|aria-description|alt|label";
 const RAW_FIELDS =
   "type|status|kind|role|reason|action|source|level|category|visibility|gender|targetType";
 const WORDS = /[A-Za-zÀ-ž]{2,}(?:\s+[A-Za-zÀ-ž]{2,})+/;
-const SINGLE_WORD = /^[A-ZÀ-Ž][a-zà-ž]+(?:-[A-Za-zÀ-ž]+)?[.!?…]?$/;
 
 function checkUsedKey(rel, line, key, kind) {
   if (!webKeyExists(key)) {
@@ -426,23 +431,39 @@ function checkCopy(rel, line, value, kind) {
   fail(`${rel}:${line}`, `hardcoded ${kind} ${JSON.stringify(trimmed)}`);
 }
 
+let scanned = 0;
 for (const dir of ROOTS) {
   for (const file of walk(join(root, dir))) {
-    const rel = relative(root, file);
-    if (isSkipped(rel)) continue;
+    const rel = relative(root, file).replaceAll("\\", "/");
+    const isRuntime = rel === "apps/web/src/lib/i18n/index.ts";
+    if (!isRuntime && isSkipped(rel)) continue;
     const isServer = rel.startsWith("apps/server/");
     const isTsx = rel.endsWith(".tsx");
-    const source = stripComments(readFileSync(file, "utf8"));
+    const raw = readFileSync(file, "utf8");
+    try {
+      auditSource({
+        source: raw,
+        rel,
+        allowlist: DISPLAY_VALUES,
+        fail: (line, message) => fail(`${rel}:${line}`, message),
+        checkKey(line, key, name) {
+          if (name !== "translateServer") checkUsedKey(rel, line, key, `${name}()`);
+          else if (!serverKeyExists(key)) {
+            fail(`${rel}:${line}`, `translateServer() uses missing server key "${key}"`);
+          }
+        },
+      });
+      scanned++;
+    } catch (error) {
+      fail(rel, `could not audit source: ${error.message}`);
+    }
+    // The runtime intentionally stores English API messages as lookup keys.
+    if (isRuntime) continue;
+    const source = stripComments(raw);
 
     source.split("\n").forEach((line, index) => {
       const at = index + 1;
 
-      for (const m of line.matchAll(/\bt\(\s*"([^"]+)"/g)) {
-        checkUsedKey(rel, at, m[1], "t()");
-      }
-      for (const m of line.matchAll(/\btranslate\(\s*[^,()]+,\s*"([^"]+)"/g)) {
-        checkUsedKey(rel, at, m[1], "translate()");
-      }
       for (const m of line.matchAll(new RegExp(`\\b(?:${LABEL_PROPS})\\s*[:=]\\s*"([^"]+)"`, "g"))) {
         if (KEY_LIKE.test(m[1]) && webNamespaces.has(m[1].split(".")[0])) {
           checkUsedKey(rel, at, m[1], "label property");
@@ -468,11 +489,6 @@ for (const dir of ROOTS) {
         }
       }
       if (isServer) {
-        for (const m of line.matchAll(/\btranslateServer\(\s*[^,()]+,\s*"([^"]+)"/g)) {
-          if (!serverKeyExists(m[1])) {
-            fail(`${rel}:${at}`, `translateServer() uses missing server key "${m[1]}"`);
-          }
-        }
         for (const m of line.matchAll(/\berror:\s*"(error[A-Z]\w*)"/g)) {
           if (!serverKeyExists(m[1])) {
             fail(`${rel}:${at}`, `error code "${m[1]}" has no server dictionary entry`);
@@ -520,28 +536,6 @@ for (const dir of ROOTS) {
       }
 
       if (isTsx) {
-        for (const m of line.matchAll(/>\s*([^<>{}]+?)\s*</g)) {
-          const value = m[1].trim();
-          // Only after a real tag/expression close, not Promise<void> etc.
-          if (!/(?:<[^>]*|\})\s*$/.test(line.slice(0, m.index))) continue;
-          if (!/^[A-Za-zÀ-ž][A-Za-zÀ-ž0-9 ,.'’!?…:;\-–—/+]*$/.test(value)) continue;
-          if (ALLOWLIST.has(value)) continue;
-          if (WORDS.test(value) || SINGLE_WORD.test(value)) {
-            fail(`${rel}:${at}`, `hardcoded JSX text ${JSON.stringify(value)}`);
-          }
-        }
-        const trimmed = line.trim();
-        if (
-          /^[A-ZÀ-Ž][a-zà-ž]+(?: [a-zà-ž]+)*[.!?…]?$/.test(trimmed) &&
-          !ALLOWLIST.has(trimmed)
-        ) {
-          fail(`${rel}:${at}`, `hardcoded JSX text line ${JSON.stringify(trimmed)}`);
-        }
-        for (const m of line.matchAll(/\{\s*"([A-Za-zÀ-ž][^"]{1,80})"\s*\}/g)) {
-          if (WORDS.test(m[1]) || SINGLE_WORD.test(m[1].trim())) {
-            checkCopy(rel, at, m[1], "JSX expression");
-          }
-        }
         for (const m of line.matchAll(/(?:\?\?|\|\|)\s*"([A-ZÀ-Ž][^"]{1,60})"/g)) {
           checkCopy(rel, at, m[1], "fallback");
         }
@@ -664,5 +658,5 @@ if (findings.length > 0) {
 console.log(
   `check-i18n: clean (${webBase.size} web keys + ${serverBase.size} server keys, ` +
     `${LANGUAGES.length} full languages, ${entryBase.size} keys × ${entryLanguages.length} public-entry languages, ` +
-    "0 missing keys, 0 hardcoded strings outside the allowlist)",
+    `${scanned} source modules scanned, no missing keys or flagged UI literals)`,
 );

@@ -6,6 +6,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { moveContentTab } from "@/components/content-tabs";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
 import { PostComposer } from "@/components/post-composer";
@@ -93,6 +94,7 @@ function HomePage() {
           <nav className="flex min-w-0 flex-1 items-center overflow-x-auto">
             <section className="flex shrink-0"
               role="tablist"
+              onKeyDown={moveContentTab}
               aria-label={t("home.feedLabel")}
             >
               {TABS.map(({ id, label }) => (
@@ -102,6 +104,7 @@ function HomePage() {
                   role="tab"
                   id={`feed-tab-${id}`}
                   aria-selected={effectiveTab === id}
+                  tabIndex={effectiveTab === id ? 0 : -1}
                   disabled={quietNoRecs && id === "for-you"}
                   aria-controls="feed-panel"
                   onClick={() => { setTab(id); setPanel(null); }}

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { postCardSvg } from "@/lib/features";
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { formatDateTime, formatPercent, formatRelativeTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
@@ -61,7 +61,7 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
 }
 
 export function PollView({ post }: { post: FeedPost }) {
-  const { t, tError, language, formatNumber } = useI18n();
+  const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const votingRef = useRef(false);
   const vote = useMutation(trpc.post.votePoll.mutationOptions({
@@ -71,8 +71,12 @@ export function PollView({ post }: { post: FeedPost }) {
   if (!post.poll) return null;
   const ended = post.poll.endsAt ? new Date(post.poll.endsAt) < new Date() : false;
   return (
-    <div className="mt-3" aria-label={t("composer.poll")}>
-      <p className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground"><BarChart3 className="size-4" aria-hidden="true" /> {ended ? t("extras.pollVotesEnded", { votes: t("count.votes", { count: post.poll.totalVotes }) }) : t("extras.pollVotesEnds", { votes: t("count.votes", { count: post.poll.totalVotes }), date: post.poll.endsAt ? formatRelativeTime(post.poll.endsAt, language) : "" })}</p>
+    <div className="mt-3" role="group" aria-label={t("composer.poll")}>
+      <p className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground"><BarChart3 className="size-4" aria-hidden="true" /> {!post.poll.endsAt
+          ? t("count.votes", { count: post.poll.totalVotes })
+          : ended
+            ? t("extras.pollVotesEnded", { votes: t("count.votes", { count: post.poll.totalVotes }) })
+            : t("extras.pollVotesEnds", { votes: t("count.votes", { count: post.poll.totalVotes }), date: formatRelativeTime(post.poll.endsAt, language) })}</p>
       <div className="mt-2 space-y-2">
         {post.poll.options.map((option) => (
           <button key={option.id} type="button" disabled={ended || vote.isPending} aria-pressed={post.poll?.myOptionId === option.id}
@@ -86,7 +90,7 @@ export function PollView({ post }: { post: FeedPost }) {
             }}
             className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-[12px] border px-3 text-left text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
             <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${Math.min(100, Math.max(0, option.percent))}%` }} />
-            <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatNumber(option.percent)}%</span></span>
+            <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatPercent(option.percent / 100, language, 2)}</span></span>
           </button>
         ))}
       </div>

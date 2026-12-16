@@ -55,7 +55,9 @@ function PeoplePanel({
         <p className="px-2 py-3 text-sm text-muted-foreground">
           {list === "followers"
             ? t("profile.noFollowers")
-            : t("profile.notFollowingAnyone", { name: profile.isSelf ? t("profile.youAre") : t("profile.is", { name: profile.name }) })}
+            : profile.isSelf
+              ? t("profile.noFollowingSelf")
+              : t("profile.notFollowingAnyone", { name: profile.name })}
         </p>
       ) : (
         <>

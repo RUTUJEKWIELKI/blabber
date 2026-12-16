@@ -39,4 +39,28 @@ test("Appearance: deep link, saved preferences and narrow to wide layouts", asyn
       expect(Math.max(...overflow)).toBeLessThanOrEqual(1);
     });
   }
+
+  // The bio editor and visually hidden labels used to leak beyond the
+  // profile panel, creating two nested scrollbars and a blank tail.
+  await page.getByRole("tab", { name: "Profile", exact: true }).click();
+  const domain = page.getByRole("textbox", { name: "Your domain" });
+  await expect(domain).toBeEnabled();
+  for (const [width, height] of [[1920, 1080], [1280, 640], [390, 844]] as const) {
+    await test.step(`Profile has one vertical scroller at ${width}×${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await domain.focus();
+      await expect.poll(() => domain.evaluate((field) => {
+        let scrollers = 0;
+        for (let node = field.parentElement; node; node = node.parentElement) {
+          const scrollable = node === document.scrollingElement ||
+            ["auto", "scroll"].includes(getComputedStyle(node).overflowY);
+          if (scrollable && node.scrollHeight > node.clientHeight + 1) scrollers++;
+        }
+        const { x, y, width, height } = field.getBoundingClientRect();
+        return { scrollers, unobscured: document.elementFromPoint(x + width / 2, y + height / 2) === field };
+      })).toEqual({ scrollers: 1, unobscured: true });
+      // Re-focus a tab before resizing so the next focus scrolls anew.
+      await page.getByRole("tab", { name: "Profile", exact: true }).focus();
+    });
+  }
 });

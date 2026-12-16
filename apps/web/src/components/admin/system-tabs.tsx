@@ -14,6 +14,7 @@ import {
   LoadingLine,
   Pager,
   TableWrap,
+  errorSourceLabel,
   inputCls,
   labelCls,
   tdCls,
@@ -24,7 +25,7 @@ import {
 const LIMIT = 30;
 
 export function ErrorsTab() {
-  const { t, language } = useI18n();
+  const { t, tError, language } = useI18n();
   const invalidate = useAdminInvalidate();
   const [source, setSource] = useState<"all" | "trpc" | "http" | "server">("all");
   const [offset, setOffset] = useState(0);
@@ -36,7 +37,7 @@ export function ErrorsTab() {
         toast.success(t("admin.errorsCleared", { count: result.deleted }));
         await invalidate();
       },
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(tError(error)),
     }),
   );
 
@@ -54,9 +55,9 @@ export function ErrorsTab() {
             className={inputCls}
           >
             <option value="all">{t("admin.filterAll")}</option>
-            <option value="trpc">trpc</option>
-            <option value="http">http</option>
-            <option value="server">server</option>
+            {["trpc", "http", "server"].map((id) => (
+              <option key={id} value={id}>{errorSourceLabel(id, t)}</option>
+            ))}
           </Select>
         </label>
         <ConfirmButton
@@ -88,7 +89,7 @@ export function ErrorsTab() {
               {list.data.items.map((item: any) => (
                 <tr key={item.id} className="border-b border-border last:border-0">
                   <td className={`${tdCls} tabular-nums`}>{formatDateTime(item.createdAt, language)}</td>
-                  <td className={tdCls}>{item.source}</td>
+                  <td className={tdCls}>{errorSourceLabel(item.source, t)}</td>
                   <td className={`${tdCls} font-mono text-xs`}>{item.path ?? "—"}</td>
                   <td className={`${tdCls} max-w-md`}>
                     <span className="line-clamp-2">{item.message}</span>

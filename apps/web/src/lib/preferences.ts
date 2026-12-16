@@ -5,7 +5,10 @@ export type ContrastPreference = "normal" | "high";
 export type TextSizePreference = "s" | "m" | "l";
 export type AccentPreference = "blue" | "clay" | "ink";
 export const FULL_LANGUAGES = ["pl", "en", "de", "es", "fr", "uk"] as const;
-export const ENTRY_LANGUAGES = ["it", "pt-BR", "nl", "cs", "sv", "tr", "ja", "ko"] as const;
+export const ENTRY_LANGUAGES = [
+  "it", "pt-BR", "nl", "cs", "sv", "tr", "ja", "ko",
+  "id", "vi", "th", "hi", "ro", "el", "hu", "da", "fi", "nb", "zh-Hans", "zh-Hant",
+] as const;
 export const SUPPORTED_LANGUAGES = [...FULL_LANGUAGES, ...ENTRY_LANGUAGES] as const;
 export type LanguagePreference = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -25,6 +28,18 @@ export const LANGUAGE_NAMES: Record<LanguagePreference, string> = {
   tr: "Türkçe",
   ja: "日本語",
   ko: "한국어",
+  id: "Bahasa Indonesia",
+  vi: "Tiếng Việt",
+  th: "ไทย",
+  hi: "हिन्दी",
+  ro: "Română",
+  el: "Ελληνικά",
+  hu: "Magyar",
+  da: "Dansk",
+  fi: "Suomi",
+  nb: "Norsk bokmål",
+  "zh-Hans": "简体中文",
+  "zh-Hant": "繁體中文",
 };
 
 export function isSupportedLanguage(value: string): value is LanguagePreference {
@@ -37,7 +52,15 @@ export function isSupportedLanguage(value: string): value is LanguagePreference 
  */
 export function detectLanguage(candidates: readonly string[] | undefined | null): LanguagePreference {
   for (const candidate of candidates ?? []) {
-    const prefix = candidate.toLowerCase().split("-")[0] ?? "";
+    const [prefix = "", subtag] = candidate.toLowerCase().split("-");
+    // Prefer a requested script over the region. Without a script, use
+    // Traditional for Taiwan, Hong Kong and Macao; Simplified elsewhere.
+    if (prefix === "zh") {
+      return subtag === "hant" || subtag === "tw" || subtag === "hk" || subtag === "mo"
+        ? "zh-Hant"
+        : "zh-Hans";
+    }
+    if (prefix === "no") return "nb";
     // A single Portuguese variant is available. Preserve its regional
     // tag for formatting, document language and the saved preference.
     if (prefix === "pt") return "pt-BR";

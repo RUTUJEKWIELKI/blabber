@@ -6,6 +6,7 @@ import { Archive, ArchiveRestore, Bell, BellOff, Copy, LogOut, Pin, PinOff, Refr
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ContentSwatches } from "@/components/content-swatches";
 import { UserAvatar } from "@/components/user-avatar";
 import { DISAPPEARING_OPTIONS, MUTE_OPTIONS, isModeratorRole, muteUntilIso } from "@/lib/chat-ui";
 import { formatDateTime } from "@/lib/format";
@@ -36,7 +37,7 @@ const COLOR_SWATCH: Record<string, string> = {
 };
 
 const inputClass =
-  "min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15";
+  "min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15";
 const labelClass = "block text-sm font-medium text-foreground";
 const toggleRow = "flex min-h-11 items-center justify-between gap-3 text-sm";
 
@@ -54,7 +55,7 @@ export function ConversationSettings({
   conversation: ConversationDetail;
   myId?: string;
 }) {
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const navigate = useNavigate();
   const invalidate = useInvalidate();
   const isAdmin = conversation.myRole === "owner" || conversation.myRole === "admin";
@@ -168,9 +169,11 @@ export function ConversationSettings({
       ? t("chat.roleOwner")
       : role === "admin"
         ? t("chat.roleAdmin")
-        : role === "subscriber"
-          ? t("chat.roleSubscriber")
-          : t("chat.roleMember");
+        : role === "moderator"
+          ? t("admin.roleModerator")
+          : role === "subscriber"
+            ? t("chat.roleSubscriber")
+            : t("chat.roleMember");
 
   return (
     <div className="space-y-6 px-4 py-4">
@@ -224,40 +227,21 @@ export function ConversationSettings({
             </span>
           )}
         </div>
-        <div>
-          <p className={labelClass}>{t("chat.wallpaper")}</p>
-          <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={t("chat.wallpaper")}>
-            {WALLPAPERS.map((wallpaper) => (
-              <button
-                key={wallpaper || "none"}
-                type="button"
-                aria-pressed={(conversation.wallpaper ?? "") === wallpaper}
-                aria-label={wallpaper || t("chat.wallpaperNone")}
-                onClick={() => mySettings.mutate({ conversationId: conversation.id, wallpaper: wallpaper || null })}
-                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.wallpaper ?? "") === wallpaper ? "border-primary" : "border-border"} ${wallpaperClass(wallpaper)}`}
-              >
-                {!wallpaper && t("chat.wallpaperNone")}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className={labelClass}>{t("chat.accentColor")}</p>
-          <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={t("chat.accentColor")}>
-            {COLORS.map((color) => (
-              <button
-                key={color || "none"}
-                type="button"
-                aria-pressed={(conversation.color ?? "") === color}
-                aria-label={color || t("chat.wallpaperNone")}
-                onClick={() => mySettings.mutate({ conversationId: conversation.id, color: color || null })}
-                className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${(conversation.color ?? "") === color ? "border-primary" : "border-border"}`}
-              >
-                {color ? <span className={`size-5 rounded-full ${COLOR_SWATCH[color]}`} aria-hidden="true" /> : t("chat.wallpaperNone")}
-              </button>
-            ))}
-          </div>
-        </div>
+        <ContentSwatches
+          label={t("chat.wallpaper")}
+          options={WALLPAPERS}
+          value={conversation.wallpaper ?? ""}
+          swatches={WALLPAPER_CLASSES}
+          noneLabel="chat.wallpaperNone"
+          onChange={(wallpaper) => mySettings.mutate({ conversationId: conversation.id, wallpaper: wallpaper || null })}
+        />
+        <ContentSwatches
+          label={t("chat.accentColor")}
+          options={COLORS}
+          value={conversation.color ?? ""}
+          swatches={COLOR_SWATCH}
+          onChange={(color) => mySettings.mutate({ conversationId: conversation.id, color: color || null })}
+        />
       </section>
 
       {isAdmin && conversation.type !== "dm" && (
@@ -356,11 +340,11 @@ export function ConversationSettings({
       {conversation.type === "channel" && statsQuery.data && (
         <section className="border-t border-border pt-4" aria-label={t("chat.channelStats")}>
           <h3 className="text-base font-semibold">{t("chat.channelStats")}</h3>
-          <dl className="mt-2 grid grid-cols-3 gap-3 text-center">
+          <dl className="mt-2 grid grid-cols-1 gap-3 text-center wrap-anywhere sm:grid-cols-3">
             {[
               [t("chat.subscribers", { count: statsQuery.data.subscribers ?? statsQuery.data.members ?? conversation.participants.length }), ""],
-              [t("chat.statsMessages"), String(statsQuery.data.messages ?? statsQuery.data.messageCount ?? 0)],
-              [t("chat.statsViews"), String(statsQuery.data.views ?? statsQuery.data.viewCount ?? 0)],
+              [t("chat.statsMessages"), formatNumber(statsQuery.data.messages ?? statsQuery.data.messageCount ?? 0)],
+              [t("chat.statsViews"), formatNumber(statsQuery.data.views ?? statsQuery.data.viewCount ?? 0)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-2xl border border-border px-2 py-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -373,7 +357,7 @@ export function ConversationSettings({
 
       <section className="border-t border-border pt-4" aria-label={t("chat.members")}>
         <h3 className="text-base font-semibold">
-          {t("chat.members")} · {t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length })}
+          {t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length })}
         </h3>
         <ul className="mt-2 divide-y divide-border">
           {conversation.participants.map((person) => (
@@ -404,7 +388,7 @@ export function ConversationSettings({
                   )}
                   <button
                     type="button"
-                    aria-label={t("chat.removeMember")}
+                    aria-label={t("contentUi.removeMember", { name: person.name })}
                     disabled={removeMember.isPending}
                     onClick={() => removeMember.mutate({ conversationId: conversation.id, userId: person.id })}
                     className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
@@ -436,7 +420,7 @@ export function ConversationSettings({
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{person.name}</span>
                     <button
                       type="button"
-                      aria-label={t("chat.addMembers")}
+                      aria-label={t("contentUi.addMember", { name: person.name })}
                       disabled={addMembers.isPending}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
                       className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
@@ -554,12 +538,20 @@ export function CallHistory() {
     conversationName?: string | null;
   }[];
   if (query.isPending) return <p className="px-4 py-6 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>;
-  if (query.isError || !items.length)
+  if (query.isError) {
+    return (
+      <section role="alert" className="space-y-2 px-4 py-6 text-center">
+        <p className="text-sm text-destructive">{t("contentUi.callHistoryError")}</p>
+        <Button type="button" variant="outline" onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>
+      </section>
+    );
+  }
+  if (!items.length)
     return <p className="px-4 py-6 text-sm text-muted-foreground">{t("chat.historyEmpty")}</p>;
   return (
     <ul className="divide-y divide-border">
       {items.map((item) => {
-        const name = item.peer?.name ?? item.conversationName ?? "";
+        const name = item.peer?.name || item.conversationName || t("contentUi.unknownCaller");
         const label = item.missed
           ? t("chat.historyMissed")
           : item.incoming

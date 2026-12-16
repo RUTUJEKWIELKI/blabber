@@ -45,12 +45,23 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   users: "title.profile",
   login: "title.signIn",
   register: "title.createAccount",
+  "forgot-password": "title.forgotPassword",
+  "reset-password": "title.resetPassword",
+  help: "beta7.titleHelp",
+  changelog: "beta7.titleChangelog",
 };
 
 /** Title message key for a pathname, or null when the route has none. */
 export function titleKeyForPath(pathname: string): MessageKey | null {
   const segment = normalizePathname(pathname).split("/")[1] ?? "";
-  return TITLE_KEYS[segment] ?? null;
+  return Object.hasOwn(TITLE_KEYS, segment) ? TITLE_KEYS[segment] ?? null : null;
+}
+
+/** Static document metadata must not replace titles owned by detail routes. */
+export function staticTitleKeyForPath(pathname: string): MessageKey | null {
+  const path = normalizePathname(pathname);
+  if (path === "/") return "meta.title";
+  return path.indexOf("/", 1) === -1 ? titleKeyForPath(path) : null;
 }
 
 /**

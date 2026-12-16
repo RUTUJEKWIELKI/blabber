@@ -17,8 +17,8 @@ vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: React
 
 // Keep the real route, query keys, profile sections and disclosure controls.
 // Only the session, shell and HTTP responses are fixtures.
-function openProfile(path: string) {
-  window.localStorage.setItem("incommon:language", "en");
+function openProfile(path: string, language = "en") {
+  window.localStorage.setItem("incommon:language", language);
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
     const { pathname, searchParams } = new URL(url, window.location.origin);
@@ -73,6 +73,12 @@ afterEach(() => {
 });
 
 describe("profile pages", () => {
+  it("uses a full second-person sentence for an empty following list in Polish", async () => {
+    const { user } = openProfile("/profile", "pl");
+    await user.click(await screen.findByRole("button", { name: /Obserwowani/ }));
+    expect(await screen.findByText("Jeszcze nikogo nie obserwujesz.")).toBeVisible();
+  });
+
   it("keeps contact details behind a disclosure and resets private panels in visitor preview", async () => {
     const { user, calls } = openProfile("/profile");
     await screen.findByText("Loves photography");

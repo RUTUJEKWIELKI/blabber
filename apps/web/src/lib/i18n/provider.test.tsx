@@ -22,6 +22,7 @@ afterEach(() => {
 
 describe("public-entry locale updates", () => {
   it("applies lazy translations to memoized text, title and description, including changes in another tab", async () => {
+    window.history.replaceState(null, "", "/");
     const meta = document.createElement("meta");
     meta.name = "description";
     document.head.append(meta);
@@ -30,8 +31,10 @@ describe("public-entry locale updates", () => {
       render(<I18nProvider><Label /></I18nProvider>);
       expect(await screen.findByRole("heading", { name: "Idioma" })).toBeTruthy();
       expect(document.documentElement.lang).toBe("pt-BR");
-      expect(document.title).toBe(translate("pt-BR", "meta.title"));
-      expect(meta.content).toBe(translate("pt-BR", "meta.landingDescription"));
+      await waitFor(() => {
+        expect(document.title).toBe(translate("pt-BR", "meta.title"));
+        expect(meta.content).toBe(translate("pt-BR", "meta.landingDescription"));
+      });
 
       window.history.replaceState(null, "", "/register");
       act(() => {

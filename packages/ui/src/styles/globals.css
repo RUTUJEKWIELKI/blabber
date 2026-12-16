@@ -24,7 +24,8 @@
  * White on #149BF3 is 3.0:1, so primary buttons keep semibold
  * labels; --ring uses the darker #0788DB (3.78:1 on white).
  */
-:root {
+/* Isolate the editor sample from inline account overrides on <html>. */
+:root, [data-theme-preview] {
   /*
    * Overlay layer scale — the only z-index values floating surfaces
    * may use (mirrored in packages/ui/src/lib/overlay.ts, documented
@@ -246,7 +247,7 @@
  * explicit user options only; they swap primary/hover/ring (and
  * their sidebar twins + accent tint).
  */
-:root[data-accent="blue"] {
+:root[data-accent="blue"], [data-theme-preview][data-accent="blue"] {
   --primary: #149BF3;
   --primary-hover: #0788DB;
   --primary-foreground: #FFFFFF;
@@ -267,7 +268,7 @@
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-ring: #38AFF7;
 }
-:root[data-accent="clay"] {
+:root[data-accent="clay"], [data-theme-preview][data-accent="clay"] {
   --primary: #B34700;
   --primary-hover: #9A3D00;
   --primary-foreground: #FFFFFF;
@@ -293,7 +294,7 @@
   --sidebar-ring: #F59E6C;
 }
 
-:root[data-accent="ink"] {
+:root[data-accent="ink"], [data-theme-preview][data-accent="ink"] {
   --primary: #101828;
   --primary-hover: #1D2939;
   --primary-foreground: #FFFFFF;
@@ -324,7 +325,7 @@
  * variants so it wins when both preferences are set: near-black/white
  * text, strong borders, and a primary dark/light enough for AA text.
  */
-:root[data-contrast="high"] {
+:root[data-contrast="high"], [data-theme-preview][data-contrast="high"] {
   --primary-text: #0B6FAE;
   --foreground: #000000;
   --card-foreground: #000000;

@@ -1,9 +1,10 @@
 import type { MessageKey } from "../en";
 
 // Public-entry locales cover complete landing, auth and registration flows,
-// plus the shared controls, errors and settings used to switch languages.
+// plus signed-in navigation, page titles and a subset of shared controls.
 type EntryKey =
   | Extract<MessageKey,
+      | `nav.${string}` | `title.${string}`
       | `landing.${string}` | `auth.${string}` | `kind.${string}`
       | `validation.${string}` | `meta.${string}` | `account.oauth${string}`
       | `beta7.invite${string}` | `beta7.landing${string}` | `beta7.waitlist${string}`
@@ -17,15 +18,28 @@ type EntryKey =
   | "account.useTotpCode"
   | "account.verify"
   | "beta1.passkeySignIn"
+  | "beta5.navCommon"
+  | "beta5.navMedia"
+  | "beta5.navPersonalize"
+  | "beta5.titleCommon"
+  | "beta5.titleMedia"
+  | "beta5.titlePersonalize"
   | "beta7.checkAccess"
   | "beta7.haveInvite"
   | "beta7.navChangelog"
   | "beta7.navHelp"
+  | "beta7.titleChangelog"
+  | "beta7.titleHelp"
+  | "chat.title"
   | "common.bio"
+  | "common.cancel"
   | "common.city"
+  | "common.close"
   | "common.country"
   | "common.dateOfBirth"
+  | "common.edit"
   | "common.email"
+  | "common.findPeople"
   | "common.gender"
   | "common.hidePassword"
   | "common.loading"
@@ -33,6 +47,7 @@ type EntryKey =
   | "common.optional"
   | "common.password"
   | "common.phoneNumber"
+  | "common.save"
   | "common.showPassword"
   | "common.themeDark"
   | "common.themeLight"
@@ -41,18 +56,28 @@ type EntryKey =
   | "common.tryAgain"
   | "common.username"
   | "common.website"
+  | "common.you"
+  | "composer.suggestions"
+  | "design.commandPalette"
+  | "design.findPeopleAction"
+  | "design.moreNavigation"
+  | "design.newPost"
+  | "design.onboardingTitle"
   | "error.authRequired"
   | "error.emailRegistered"
   | "error.generic"
   | "error.invalidCredentials"
   | "error.usernameTaken"
-  | "nav.homeShort"
-  | "nav.settings"
-  | "nav.skipToContent"
+  | "home.feedLabel"
+  | "home.followingTab"
+  | "home.forYou"
+  | "home.title"
+  | "live.pageTitle"
+  | "search.placeholderShort"
   | "settings.a11yBody"
   | "settings.a11yTitle"
   | "settings.language"
-  | "title.createAccount"
-  | "title.signIn";
+  | "shell.pressShortcuts"
+  | "social.titleFriends";
 
 export type EntryDictionary = Pick<Record<MessageKey, string>, EntryKey>;

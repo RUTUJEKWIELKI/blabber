@@ -77,8 +77,22 @@
     line-height: 1;
   }
 
-  .landing-headline:lang(de) {
+  .landing-headline:lang(de),
+  .landing-headline:lang(id) {
     font-size: clamp(var(--text-4xl), 14.5cqi, var(--text-8xl));
+  }
+
+  .landing-headline:lang(cs),
+  .landing-headline:lang(el),
+  .landing-headline:lang(ja) {
+    font-size: clamp(var(--text-4xl), 12.5cqi, var(--text-8xl));
+  }
+
+  /* Leave room for vowel signs and stacked marks. */
+  .landing-headline:lang(hi),
+  .landing-headline:lang(th) {
+    line-height: 1.2;
+    letter-spacing: normal;
   }
 
   /* One page-heading rhythm for every social page. */
@@ -626,7 +640,9 @@ html[data-reduce-motion="true"] *::after {
     font-weight: 600;
     box-shadow: inset calc(0.75 * var(--spacing)) 0 var(--primary);
   }
-  .settings-layout > [role="tabpanel"] { min-width: 0; }
+  /* Keep visually hidden labels anchored to their own panel. Otherwise
+     absolute controls can extend the shell past the last visible field. */
+  .settings-layout > [role="tabpanel"] { position: relative; min-width: 0; }
   .settings-layout > [role="tabpanel"] > :first-child { margin-top: 0; }
   .settings-layout > [role="tabpanel"] > :not(:first-child) { margin-top: var(--space-card); }
   .settings-panel,
@@ -674,26 +690,34 @@ html[data-reduce-motion="true"] *::after {
     }
   }
 
+  @media (width < 64rem) {
+    /* Keep keyboard and fragment targets clear of the sticky toolbar. */
+    .settings-layout :is([id], :focus) { scroll-margin-block-start: calc(14 * var(--spacing)); }
+  }
+  @media (width < 48rem) {
+    .settings-layout :is([id], :focus) {
+      scroll-margin-block-end: calc(22 * var(--spacing) + env(safe-area-inset-bottom));
+    }
+  }
+
   @media (width >= 64rem) {
+    /* The shell owns scrolling. Growing the panel, instead of nesting a
+       second frame-height scroller, also lets wheel input over the tabs
+       reach the same content. Short windows can scroll all tabs into view. */
     .settings-layout {
-      height: var(--frame-height);
-      grid-template-rows: auto minmax(0, 1fr);
       grid-template-columns: 14rem minmax(0, 1fr);
       gap: var(--space-section);
       padding: var(--space-section) var(--space-inline);
     }
-    .settings-layout > [role="tabpanel"] {
-      overflow-y: auto;
-      scrollbar-width: thin;
-      padding: var(--spacing);
-      margin: calc(-1 * var(--spacing));
-    }
     .settings-tabs {
-      max-height: 100%;
       align-self: start;
       grid-template-columns: minmax(0, 1fr);
-      overflow-y: auto;
-      scrollbar-width: thin;
+    }
+    @media (height >= 26rem) {
+      .settings-tabs {
+        position: sticky;
+        inset-block-start: var(--space-section);
+      }
     }
   }
 

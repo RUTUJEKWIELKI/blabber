@@ -14,6 +14,7 @@ import {
   PREFERENCES_EVENT,
   type LanguagePreference,
 } from "../preferences";
+import { staticTitleKeyForPath, titleKeyForPath as routeTitleKey } from "../route-transition";
 import { en, type MessageKey } from "./en";
 import { pl } from "./pl";
 
@@ -40,6 +41,18 @@ const dictionaryLoaders: Record<LazyLanguage, () => Promise<Dictionary>> = {
   tr: () => import("./public/tr").then((m) => m.default),
   ja: () => import("./public/ja").then((m) => m.default),
   ko: () => import("./public/ko").then((m) => m.default),
+  id: () => import("./public/id").then((m) => m.default),
+  vi: () => import("./public/vi").then((m) => m.default),
+  th: () => import("./public/th").then((m) => m.default),
+  hi: () => import("./public/hi").then((m) => m.default),
+  ro: () => import("./public/ro").then((m) => m.default),
+  el: () => import("./public/el").then((m) => m.default),
+  hu: () => import("./public/hu").then((m) => m.default),
+  da: () => import("./public/da").then((m) => m.default),
+  fi: () => import("./public/fi").then((m) => m.default),
+  nb: () => import("./public/nb").then((m) => m.default),
+  "zh-Hans": () => import("./public/zh-Hans").then((m) => m.default),
+  "zh-Hant": () => import("./public/zh-Hant").then((m) => m.default),
 };
 
 const dictionaryLoads = new Map<LanguagePreference, Promise<void>>();
@@ -130,6 +143,18 @@ export function formatNumber(language: LanguagePreference, value: number): strin
  */
 const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "Authentication required": "error.authRequired",
+  "Admin access required": "admin.accessRequired",
+  "That user does not exist": "admin.userMissing",
+  "Only an admin can do that to an admin": "admin.adminOnly",
+  "That space does not exist": "admin.spaceMissing",
+  "That community does not exist": "admin.communityMissing",
+  "That report does not exist": "admin.reportMissing",
+  "You already have 3 open appeals": "admin.appealLimit",
+  "That appeal does not exist": "admin.appealMissing",
+  "That badge slug already exists": "admin.badgeConflict",
+  "That badge does not exist": "admin.badgeMissing",
+  "Invalid date": "admin.invalidDate",
+  "A question is already scheduled for that date": "admin.questionConflict",
   "That post does not exist": "error.postNotExist",
   "That profile does not exist": "error.profileNotExist",
   "The post you are replying to is gone": "error.replyTargetGone",
@@ -178,8 +203,8 @@ export function localizeMessage(
   fallbackKey: MessageKey = "error.generic",
 ): string {
   if (!message) return translate(language, fallbackKey);
-  if (message in en) return translate(language, message as MessageKey);
-  const mapped = API_MESSAGE_KEYS[message];
+  if (Object.hasOwn(en, message)) return translate(language, message as MessageKey);
+  const mapped = Object.hasOwn(API_MESSAGE_KEYS, message) ? API_MESSAGE_KEYS[message] : undefined;
   if (mapped) return translate(language, mapped);
   if (/^You can only \w+ your own posts$/.test(message)) {
     return translate(language, "error.ownPostsOnly");
@@ -282,35 +307,9 @@ export function useI18n(): I18n {
   );
 }
 
-/** Route pathname -> document title key, for runtime title updates. */
-const TITLE_KEYS: Array<[RegExp, MessageKey]> = [
-  [/^\/$/, "meta.title"],
-  [/^\/home\/?$/, "title.home"],
-  [/^\/search\/?$/, "title.search"],
-  [/^\/explore\/?$/, "title.explore"],
-  [/^\/notifications\/?$/, "title.notifications"],
-  [/^\/bookmarks\/?$/, "title.bookmarks"],
-  [/^\/drafts\/?$/, "title.drafts"],
-  [/^\/profile\/?$/, "title.profile"],
-  [/^\/settings\/?$/, "title.settings"],
-  [/^\/developers\/?$/, "title.developers"],
-  [/^\/status\/?$/, "title.status"],
-  [/^\/login\/?$/, "title.signIn"],
-  [/^\/register\/?$/, "title.createAccount"],
-  [/^\/posts\//, "title.post"],
-  [/^\/users\//, "title.profile"],
-  [/^\/tags\//, "title.hashtag"],
-  [/^\/common-ground\/?$/, "title.commonGround"],
-  [/^\/events\/?$/, "title.events"],
-  [/^\/feeds\/?$/, "title.feeds"],
-  [/^\/boards\/?$/, "title.boards"],
-  [/^\/studio\/?$/, "title.studio"],
-  [/^\/spaces\/?$/, "title.spaces"],
-  [/^\/local\/?$/, "title.local"],
-];
-
+/** Use the same titles on language changes and during navigation. */
 export function titleKeyForPath(pathname: string): MessageKey {
-  return TITLE_KEYS.find(([pattern]) => pattern.test(pathname))?.[1] ?? "meta.title";
+  return routeTitleKey(pathname) ?? "meta.title";
 }
 
 function setMeta(selector: string, content: string) {
@@ -320,16 +319,20 @@ function setMeta(selector: string, content: string) {
 /**
  * Applies the current language to the document: `<html lang>`, the meta
  * description / Open Graph / Twitter tags, and the document title for
- * the current route. Runs on mount and on every language change, so
+ * the current static route. Dynamic route metadata belongs to its own
+ * router head. Runs on mount and on every language change, so
  * switching language in Settings updates everything without a reload.
  */
 export function applyLanguageToDocument(language: LanguagePreference) {
   document.documentElement.lang = language;
+  const titleKey = staticTitleKeyForPath(window.location.pathname);
+  if (!titleKey) return;
+
   const description = translate(
     language,
     window.location.pathname === "/" ? "meta.landingDescription" : "meta.description",
   );
-  const title = translate(language, titleKeyForPath(window.location.pathname));
+  const title = translate(language, titleKey);
   document.title = title;
   setMeta('meta[name="description"]', description);
   setMeta('meta[property="og:description"]', description);
