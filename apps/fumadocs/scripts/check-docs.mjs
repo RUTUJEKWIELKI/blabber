@@ -54,6 +54,8 @@ for (const { slug, path } of pages) {
 
 const results = JSON.parse(await get("/api/search?query=token", "application/json"));
 assert.ok(results.some((item) => item.url.startsWith("/docs/bot-api")), "token search");
+const firstBotResults = JSON.parse(await get("/api/search?query=first%20bot", "application/json"));
+assert.ok(firstBotResults.some((item) => item.url.startsWith("/docs/first-bot")), "first bot search");
 const openApi = JSON.parse(await get("/openapi/bot-v1.json", "application/json"));
 assert.ok(openApi.openapi.startsWith("3.1."));
 for (const [path, methods] of Object.entries({
