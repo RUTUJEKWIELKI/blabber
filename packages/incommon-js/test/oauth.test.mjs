@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { test } from "node:test";
 
 import { createOAuthRequest, exchangeOAuthCode, IncommonError } from "incommon.js";
@@ -30,15 +29,37 @@ test("authorization URL uses independently random state and S256 verifier", asyn
   assert.match(first.codeVerifier, /^[A-Za-z0-9_-]{43}$/);
   const url = new URL(first.authorizationUrl);
   assert.equal(url.origin + url.pathname, config.origin + "/api/oauth/authorize");
-  assert.deepEqual(Object.fromEntries(url.searchParams), {
+  const { code_challenge: challenge, ...params } = Object.fromEntries(url.searchParams);
+  assert.match(challenge, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(challenge, first.codeVerifier);
+  assert.deepEqual(params, {
     response_type: "code",
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     scope: "posts:read",
     state: first.state,
     code_challenge_method: "S256",
-    code_challenge: createHash("sha256").update(first.codeVerifier).digest("base64url"),
   });
+});
+
+test("S256 challenge matches the RFC 7636 Appendix B test vector", async (t) => {
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const expectedChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+  // Supply fixed bytes for state and verifier. The SDK still computes the
+  // challenge itself; the expected value comes from the RFC, not this test.
+  const chunks = [Buffer.alloc(32, 1), Buffer.from(verifier, "base64url")];
+  const random = t.mock.method(globalThis.crypto, "getRandomValues", (bytes) => {
+    const next = chunks.shift();
+    assert.ok(next);
+    assert.equal(bytes.byteLength, next.byteLength);
+    bytes.set(next);
+    return bytes;
+  });
+
+  const request = await createOAuthRequest(config);
+  assert.equal(random.mock.callCount(), 2);
+  assert.equal(request.codeVerifier, verifier);
+  assert.equal(new URL(request.authorizationUrl).searchParams.get("code_challenge"), expectedChallenge);
 });
 
 test("unsafe origins, unregistered URL shapes and invalid scopes fail locally", async () => {

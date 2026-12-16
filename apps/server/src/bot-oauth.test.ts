@@ -153,7 +153,9 @@ function fixture(t: TestContext) {
     assert.match(String(res.headers["cache-control"]), /no-store/);
     assert.match(String(res.headers["content-security-policy"]), /frame-ancestors 'none'/);
     assert.match(res.body, /Reader &amp; friends/);
-    assert.ok(res.body.includes(redirectUri) && res.body.includes("@developer") && res.body.includes("@member"));
+    const callbacks = Array.from(res.body.matchAll(/<bdi><code>([^<]+)<\/code><\/bdi>/g), (match) => match[1]);
+    assert.deepEqual(callbacks, [redirectUri]);
+    assert.ok(res.body.includes("@developer") && res.body.includes("@member"));
     const request = /name="request" value="([^"]+)"/.exec(res.body)?.[1];
     assert.ok(request);
     assert.equal(requests.rows.at(-1)?.requestHash, digest(request));
