@@ -19,7 +19,7 @@ export function notificationFixture(ids: string[] = ["p1"], authorId = "writer")
       create: async ({ data }: { data: unknown }) => data,
     },
     user: { findUnique: async () => ({ mutedWords: [], suspendedUntil: null }) },
-    accountState: empty, accountDeletion: empty, hiddenPost: empty, mutedUser: empty, follow: empty,
+    threadMute: empty, accountState: empty, accountDeletion: empty, hiddenPost: empty, mutedUser: empty, follow: empty,
     friendship: empty, friendListMember: empty,
     blockedUser: {
       findMany: async ({ where }: any) => blocks.filter(row =>

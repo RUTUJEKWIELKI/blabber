@@ -84,3 +84,22 @@ test("empty query parses to no terms", () => {
   assert.equal(parseSearchQuery("   ").hasTerms, false);
   assert.equal(parseSearchQuery("#test").hasTerms, true);
 });
+
+test("a complete handle means the exact account, not text, mentions, or a longer name", () => {
+  const exact = parseSearchQuery("  @JANEK  ");
+  assert.equal(exact.fromUsername, "janek");
+  assert.equal(personMatchesSearch({ username: "janek" }, exact), true);
+  assert.equal(personMatchesSearch({ username: "janek_2", name: "Janek", bio: "@janek" }, exact), false);
+  assert.equal(postMatchesSearch({ content: "@janek", author: { username: "janek_2" } }, exact), false);
+  assert.deepEqual(find("@JANek"), ["3", "5"]);
+  assert.deepEqual(find("@ja"), ["3", "5"]);
+  assert.deepEqual(find('"@janek"'), ["3", "5"]);
+});
+
+test("folded inclusive topic filters intersect with typed tags and preserve whole-tag matching", () => {
+  const post = { content: "#Okno #Łódź".normalize("NFD") };
+  assert.equal(postMatchesSearch(post, parseSearchQuery("#okno"), "lodz"), true);
+  assert.equal(postMatchesSearch(post, parseSearchQuery("#Łódź".normalize("NFD")), "okno"), true);
+  assert.equal(postMatchesSearch(post, parseSearchQuery("#okno"), "lod"), false);
+  assert.equal(postMatchesSearch(post, parseSearchQuery("#different"), "lodz"), false);
+});

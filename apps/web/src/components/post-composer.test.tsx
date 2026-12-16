@@ -103,9 +103,81 @@ describe("post composer", () => {
     await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
     const writes = server.mock.calls.filter(([, options]) => options?.method === "POST");
     expect(writes).toHaveLength(2);
+    const attempts = writes.map(([, options]) => JSON.parse(String(options?.body))[0].attempt);
+    expect(attempts[0]).toMatchObject({ authorId: author.id, key: expect.any(String) });
+    expect(attempts[1]).toEqual(attempts[0]);
     expect(writes.every(([url]) => String(url).includes("post.create"))).toBe(true);
     expect(text).toHaveValue("");
     expect(readDraft(localStorage, key)).toBeNull();
+  });
+
+  it("reuses the submission across a lost acknowledgement and remount, not after successful publication", async () => {
+    const server = vi.mocked(fetch);
+    const url = "https://example.test/fixture.png";
+    const original = renderComposer({
+      initialContent: "Latest", initialOptions: { showImage: true, imageUrl: url, imageAlt: "Sample" },
+    });
+    server.mockRejectedValueOnce(new Error("Connection interrupted"));
+    await original.user.click(button("Post"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    const key = draftStorageKey(author.id);
+    const saved = readDraft(localStorage, key);
+    expect(saved?.attempt?.key).toBeTruthy();
+    expect(saved?.options).toMatchObject({ showImage: true, imageUrl: url, imageAlt: "Sample" });
+    original.unmount();
+
+    const onPosted = vi.fn();
+    const current = renderComposer({ onPosted });
+    await current.user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    expect(readDraft(localStorage, key)).toBeNull();
+    current.unmount();
+
+    const next = renderComposer({
+      onPosted, initialContent: "Latest", initialOptions: { showImage: true, imageUrl: url, imageAlt: "Sample" },
+    });
+    await next.user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(2));
+    const writes = server.mock.calls.filter(([, options]) => options?.method === "POST")
+      .map(([, options]) => JSON.parse(String(options?.body))[0]);
+    expect(writes).toHaveLength(3);
+    expect(writes[0].attempt).toEqual(saved?.attempt);
+    expect(writes[1]).toEqual(writes[0]);
+    expect(writes[2].attempt.key).not.toEqual(saved?.attempt?.key);
+  });
+
+  it("keeps an in-memory retry during storage failure and rotates the key after edits", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Quota exceeded"); });
+    const server = vi.mocked(fetch);
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ initialContent: "First", onPosted });
+    for (let i = 0; i < 2; i++) {
+      server.mockRejectedValueOnce(new Error("Connection interrupted"));
+      await user.click(button("Post"));
+      expect(await screen.findByRole("alert")).toBeVisible();
+    }
+    fireEvent.change(screen.getByLabelText("Write a post"), { target: { value: "Edited" } });
+    await user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const keys = server.mock.calls.filter(([, options]) => options?.method === "POST")
+      .map(([, options]) => JSON.parse(String(options?.body))[0].attempt.key);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("a late success does not erase the next draft saved in another tab", async () => {
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ initialContent: "First", onPosted });
+    const pending = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(pending.promise);
+    await user.click(button("Post"));
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const key = draftStorageKey(author.id);
+    saveDraft(localStorage, key, { content: "Second", options: { visibility: "onlyMe" } });
+    await act(async () => pending.resolve(success({ id: "created" })));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    expect(readDraft(localStorage, key)).toMatchObject({ content: "Second", options: { visibility: "onlyMe" } });
   });
 
   it("never fetches a preview or transmits an unsent link in the background", async () => {

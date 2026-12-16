@@ -273,3 +273,21 @@ test("creator aliases are exact hashtag hints, not subscriptions or extra topic 
   assert.deepEqual(prepareRecommendations([unrelated]).interests, []);
   assert.deepEqual(prepareRecommendations([post("a", "a", 0, "#gamedev #roblox #playtest")]).interests, ["gaming", "coding"]);
 });
+
+test("search constrains date, exact author and image in SQL, still applies audience checks and folded topics", async () => {
+  const rows = ["ok", "only", "blocked", "muted", "hidden"].map(id =>
+    post(id, ["muted", "blocked"].includes(id) ? id : "writer", 0, "#Łódź #art"));
+  const { api, queries } = feedCaller([...rows, post("different", "writer", 0, "#Łódź #article")]);
+  const from = "2026-12-15T00:00:00.000Z";
+  const to = "2026-12-15T23:59:59.999Z";
+  const result = await api.list({ from, to, author: "WRITER", query: "#art", hashtag: "lodz", mediaFilter: "image" });
+  assert.deepEqual(ids(result.items), ["ok"]);
+  const where = queries[0]?.where as Record<string, unknown>;
+  assert.deepEqual(where.createdAt, { gte: new Date(from), lte: new Date(to) });
+  assert.deepEqual(where.imageUrl, { not: null });
+  assert.equal("parentId" in where, false, "filtered searches include replies");
+  assert.deepEqual(queries[0]?.where.AND?.at(-1), { author: { username: "writer" } });
+  assert.deepEqual(queries[0]?.where.AND?.[1], { authorId: { notIn: ["muted", "blocked", "blocker"] } });
+  await assert.rejects(api.list({ from: to, to: from }), { code: "BAD_REQUEST" });
+  await assert.rejects(api.list({ author: "bad name" }), { code: "BAD_REQUEST" });
+});

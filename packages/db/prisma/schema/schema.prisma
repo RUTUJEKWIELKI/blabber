@@ -27,6 +27,7 @@ model Post {
   pollOptions PollOption[]
   pollVotes PollVote[]
   editHistory PostEditHistory[]
+  publishReceipt PostPublishReceipt?
   hiddenBy HiddenPost[]
   reports Report[]
   // Beta 1: moderation hide (row exists = hidden everywhere) + soft delete.
@@ -629,4 +630,18 @@ model PostCollaborator {
   @@id([postId, userId])
   @@index([userId, status])
   @@map("post_collaborator")
+}
+
+/// Only successful keyed publications create a receipt. A deleted post
+/// leaves a tombstone so a delayed retry cannot republish deleted content.
+model PostPublishReceipt {
+  authorId String
+  author   User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  keyHash  String
+  payloadHash String
+  postId   String? @unique
+  post     Post?   @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@id([authorId, keyHash])
+  @@map("post_publish_receipt")
 }

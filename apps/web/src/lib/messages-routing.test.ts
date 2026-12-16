@@ -2,6 +2,7 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { chatDraftKey } from "./chat-ui";
+import { listLocalDrafts } from "./drafts";
 import { routeTree } from "../routeTree.gen";
 
 // Regression (A02): the conversation list page used to be
@@ -98,11 +99,22 @@ describe("messages routing", () => {
 });
 
 describe("chat drafts", () => {
-  it("uses a distinct storage key per conversation", () => {
-    expect(chatDraftKey("conv-a")).not.toBe(chatDraftKey("conv-b"));
-    window.localStorage.setItem(chatDraftKey("conv-a"), "draft for a");
-    expect(window.localStorage.getItem(chatDraftKey("conv-b"))).toBeNull();
-    expect(window.localStorage.getItem(chatDraftKey("conv-a"))).toBe("draft for a");
-    window.localStorage.removeItem(chatDraftKey("conv-a"));
+  it("isolates accounts and threads even when IDs contain delimiters", () => {
+    expect(chatDraftKey("a", "group")).not.toBe(chatDraftKey("b", "group"));
+    expect(chatDraftKey("a", "group")).not.toBe(chatDraftKey("a", "other"));
+    expect(chatDraftKey("a:b", "c")).not.toBe(chatDraftKey("a", "b:c"));
+  });
+
+  it("never lists private chat text as a post draft, including legacy ownerless chat keys", () => {
+    localStorage.setItem("incommon:draft:chat:thread", "legacy DM");
+    localStorage.setItem(chatDraftKey("me", "thread"), "new DM");
+    localStorage.setItem("incommon:draft:post", "post");
+    localStorage.setItem("incommon:draft:reply:p1", "reply");
+    try {
+      expect(listLocalDrafts(localStorage, "me").map((row) => row.content).sort()).toEqual(["post", "reply"]);
+      expect(localStorage.getItem("incommon:draft:chat:thread")).toBe("legacy DM");
+    } finally {
+      localStorage.clear();
+    }
   });
 });

@@ -2,10 +2,12 @@ import { Button } from "@blabber/ui/components/button";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessagesSquare } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
+import { ThreadMuteButton } from "@/components/thread-mute-button";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -22,7 +24,14 @@ function PostPage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
 
-  const postQuery = useQuery(trpc.post.byId.queryOptions({ id: postId }));
+  // A link may be opened after a block or audience change. A cached
+  // detail response is not authority to render either participant's card.
+  const postQuery = useQuery({
+    ...trpc.post.byId.queryOptions({ id: postId }),
+    refetchOnMount: "always",
+    staleTime: 0,
+    gcTime: 0,
+  });
 
   return (
     <SocialAppShell activePage="home">
@@ -34,8 +43,13 @@ function PostPage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
         </Link>
+        {postQuery.isSuccess && postQuery.isFetchedAfterMount && (
+          <ThreadMuteButton key={"mute:" + postId} postId={postId} />
+        )}
 
-        {postQuery.isPending ? (
+        {postQuery.isPaused && !postQuery.isFetchedAfterMount ? (
+          <p role="status" className="mt-4 text-sm text-muted-foreground">{t("offline.heading")}</p>
+        ) : postQuery.isPending || !postQuery.isFetchedAfterMount ? (
           <div className="mt-4 space-y-3 rounded-[14px] border border-border bg-card p-4">
             <Skeleton className="size-10 rounded-full" />
             <Skeleton className="h-4 w-48" />
@@ -55,6 +69,13 @@ function PostPage() {
               {t("common.goHome")}
             </Button>
           </div>
+        ) : postQuery.data.post.parentId ? (
+          <FocusedReply
+            key={postId}
+            parent={postQuery.data.parent}
+            reply={postQuery.data.post}
+            currentUserId={user.id}
+          />
         ) : (
           <>
             <div className="mt-4">
@@ -70,6 +91,7 @@ function PostPage() {
                 {t("count.replies", { count: postQuery.data.post.replyCount })}
               </h2>
               <PostComposer
+                key={postId}
                 currentUser={user}
                 parentId={postQuery.data.post.id}
                 placeholder={t("postPage.replyTo", { name: postQuery.data.post.author.name })}
@@ -90,7 +112,6 @@ function PostPage() {
                       key={reply.id}
                       post={reply}
                       currentUserId={user.id}
-                      linkToPost={false}
                     />
                   ))}
                 </div>
@@ -100,5 +121,40 @@ function PostPage() {
         )}
       </section>
     </SocialAppShell>
+  );
+}
+
+function FocusedReply({ parent, reply, currentUserId }: {
+  parent: FeedPost | null;
+  reply: FeedPost;
+  currentUserId: string;
+}) {
+  const { t } = useI18n();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    // An article or media above the target may fill the viewport. Focus
+    // the selected reply, not the keyboard-opening composer of its parent.
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "center" });
+  }, []);
+
+  return (
+    <section className="mt-4 space-y-3" aria-labelledby="selected-reply">
+      {parent && <PostCard post={parent} currentUserId={currentUserId} />}
+      <h1 id="selected-reply" ref={heading} tabIndex={-1}
+        className="scroll-mt-20 rounded-lg text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        {t("postPage.highlightedReply")}
+      </h1>
+      <PostCard post={reply} currentUserId={currentUserId} linkToPost={false}
+        className="border-primary/50 ring-2 ring-primary/15" />
+      {reply.parentId && (
+        <Link to="/posts/$postId" params={{ postId: reply.parentId }}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <MessagesSquare className="size-4" aria-hidden="true" />
+          {t("postPage.discussion")}
+        </Link>
+      )}
+    </section>
   );
 }

@@ -23,6 +23,9 @@ const p2002 = () => Object.assign(new Error("unique violation"), { code: "P2002"
 
 function baseDb(overrides: Record<string, unknown> = {}) {
   return {
+    $transaction<T>(run: (tx: unknown) => Promise<T>) {
+      return run(this);
+    },
     user: {
       findUnique: async ({ select }: any) =>
         select?.isPrivate ? { isPrivate: true } : { suspendedUntil: null },
@@ -36,7 +39,6 @@ function baseDb(overrides: Record<string, unknown> = {}) {
       create: async ({ data }: { data: unknown }) => data,
       findUnique: async () => null,
     },
-    $transaction(run: (tx: unknown) => Promise<unknown>) { return run(this); },
     ...overrides,
   };
 }
@@ -336,6 +338,7 @@ test("notification previews recheck the current audience, warning and reply pare
     user: { findUnique: async () => ({ mutedWords: [], suspendedUntil: null }) },
     mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
     friendship: empty, friendListMember: empty, accountState: empty, accountDeletion: empty,
+    threadMute: empty,
     post: { findMany: async () => rows },
     notification: { findMany: async () => rows.map((row) => ({
       id: "notification-" + row.id, actorId: "writer", postId: row.id,

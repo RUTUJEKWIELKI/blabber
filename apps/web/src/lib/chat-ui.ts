@@ -324,7 +324,7 @@ export function canPostInConversation(
   return role === "owner" || role === "admin" || role === "moderator" || role === "member";
 }
 
-/** localStorage key for a conversation's composer draft (per conversation). */
-export function chatDraftKey(conversationId: string): string {
-  return `incommon:draft:chat:${conversationId}`;
+/** Not a post draft. An old conversation-only key has no trustworthy owner. */
+export function chatDraftKey(accountId: string, conversationId: string): string {
+  return `incommon:chat-draft:${JSON.stringify([accountId, conversationId])}`;
 }

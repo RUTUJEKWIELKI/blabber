@@ -33,6 +33,7 @@ function fixture(rows = [post("main")]) {
   };
   const db = {
     user: { findUnique: async () => ({ mutedWords: ["filtered"], suspendedUntil: null }) },
+    threadMute: { findMany: async () => [] },
     accountState: { findMany: async () => state.inactive ? [{ userId: "author" }] : [] },
     accountDeletion: { findMany: async () => state.deleting ? [{ userId: "author" }] : [] },
     mutedUser: { findMany: async () => state.muted ? [{ mutedId: "author" }] : [] },
@@ -316,4 +317,94 @@ test("overdue schedules stay in the owner's paginated queue until publication, e
   assert.equal((await reader.list({})).items[0]?.id, "overdue");
   assert.deepEqual((await owner.list({ scheduledOnly: true })).items.map(row => row.id), ["future"]);
   await assert.rejects(owner.cancelScheduled({ id: "overdue" }), { code: "NOT_FOUND" });
+});
+
+test("linked replies disclose only the authorized parent and selected card, counting one view", async () => {
+  const parent = post("root");
+  const reply = { ...post("direct", "responder"), parentId: parent.id };
+  const secret = post("unavailable-quote", "someone");
+  const { db: policy, metadata, state } = fixture([parent, reply, secret]);
+  metadata.get(parent.id)!.bestReplyId = reply.id;
+  metadata.get(secret.id)!.visibility = "onlyMe";
+  const views: string[] = [];
+  let stale = false;
+  const db = {
+    ...policy,
+    post: {
+      ...policy.post,
+      findUnique: async ({ where, include }: any) => {
+        assert.equal(where.id, reply.id);
+        assert.ok(include.parent.include.author);
+        return {
+          ...reply,
+          parent: { ...parent, content: stale ? "Superseded" : parent.content, quotedPost: secret },
+        };
+      },
+      findMany: async (args: any) => {
+        assert.equal(args.where.parentId, undefined, "must not scan siblings to find a direct reply");
+        return policy.post.findMany(args);
+      },
+      update: async ({ where }: any) => {
+        views.push(where.id);
+        return { viewCount: views.length };
+      },
+    },
+  };
+  const api = postRouter.createCaller({ db, session: { user: { id: "reader" } } } as never);
+  const open = () => api.byId({ id: reply.id });
+  const result = await open();
+  assert.equal(result.parent?.id, parent.id);
+  assert.equal(result.parent?.quotedPost, null);
+  assert.equal(result.post.id, reply.id);
+  assert.equal(result.post.parentAuthorId, parent.authorId);
+  assert.equal(result.post.isBestReply, true);
+  assert.deepEqual(result.replies, []);
+  stale = true;
+  await assert.rejects(open(), { code: "NOT_FOUND" });
+  stale = false;
+  metadata.get(reply.id)!.visibility = "onlyMe";
+  await assert.rejects(open(), { code: "NOT_FOUND" });
+  metadata.get(reply.id)!.visibility = "public";
+  state.blockedBy = true;
+  await assert.rejects(open(), { code: "NOT_FOUND" });
+  state.blockedBy = false;
+  metadata.get(parent.id)!.visibility = "onlyMe";
+  await assert.rejects(open(), { code: "NOT_FOUND" });
+  metadata.get(parent.id)!.visibility = "public";
+  parent.deletedAt = new Date();
+  await assert.rejects(open(), { code: "NOT_FOUND" });
+  assert.deepEqual(views, [reply.id]);
+});
+
+test("replaying an explicit undo cannot repost; callers without intent can still toggle", async () => {
+  const { db: policy, state } = fixture();
+  let active = true;
+  let creates = 0;
+  let notifications = 0;
+  const db = {
+    ...policy,
+    repost: {
+      findUnique: async () => active ? { id: "record" } : null,
+      deleteMany: async ({ where }: any) => {
+        assert.deepEqual(where, { userId: "viewer", postId: "main" });
+        active = false;
+      },
+      create: async () => { creates++; active = true; },
+      count: async () => Number(active),
+    },
+    notification: { createMany: async () => { notifications++; } },
+  };
+  const api = postRouter.createCaller({ db, session: { user: { id: "viewer" } } } as never);
+  const intent = (reposted?: boolean) => api.toggleRepost({ id: "main", reposted });
+  assert.deepEqual(await intent(false), { reposted: false, repostCount: 0 });
+  assert.deepEqual(await intent(false), { reposted: false, repostCount: 0 });
+  assert.equal(creates, 0);
+  assert.deepEqual(await intent(true), { reposted: true, repostCount: 1 });
+  assert.deepEqual(await intent(true), { reposted: true, repostCount: 1 });
+  assert.equal(creates, 1);
+  assert.equal(notifications, 1);
+  assert.deepEqual(await intent(), { reposted: false, repostCount: 0 });
+  state.blocked = true;
+  await assert.rejects(intent(true), { code: "NOT_FOUND" });
+  assert.equal(creates, 1);
 });

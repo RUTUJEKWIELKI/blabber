@@ -12,7 +12,7 @@ import {
   smtpConfigured,
 } from "../lib/account";
 import { enqueueJob } from "../lib/jobs";
-import { allowedNotifications } from "../lib/notifications";
+import { authorizedNotificationHistory } from "../lib/notifications";
 import { isMissingTableError } from "../lib/social";
 import { exportPostReferences } from "../lib/post-export";
 
@@ -369,7 +369,7 @@ export const accountRouter = router({
       stories,
       following,
       followers,
-      notifications: await allowedNotifications(db, me, notifications),
+      notifications: await authorizedNotificationHistory(db, me, notifications),
       loginEvents,
       mediaManifest,
     };

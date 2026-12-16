@@ -232,7 +232,7 @@ export const PostCard = memo(function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id]);
 
-  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { setReposted(r.reposted); toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { setReposted(r.reposted); setRepostCount(r.repostCount); toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { undoToast({ message: t("post.hiddenToast"), undoLabel: t("design.undo"), onUndo: () => unhideMutation.mutate({ id: post.id }) }); }, onError: (e) => toast.error(tError(e)) }));
   const publishNowMutation = useMutation(trpc.post.publishNow.mutationOptions({ onSuccess: async () => { toast.success(t("post.publishedNow")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
@@ -270,6 +270,8 @@ export const PostCard = memo(function PostCard({
       onError: (error) => toast.error(tError(error)),
     }),
   );
+  const replyAction = post.parentId ? t("post.replyInThread") : t("post.replyToBy", { name: post.author.name });
+  const repostAction = reposted ? t("post.undoRepost") : t("post.repost");
   const authorHandle = post.author.username ? `@${post.author.username}` : null;
   const isOwnPost = post.author.id === currentUserId;
   const remaining = 280 - draft.length;
@@ -552,10 +554,10 @@ export const PostCard = memo(function PostCard({
         <div className="-ml-1.5 mt-0.5 flex flex-wrap items-center justify-between gap-x-0.5 text-muted-foreground sm:flex-nowrap">
           <Link
             to="/posts/$postId"
-            params={{ postId: post.id }}
+            params={{ postId: post.parentId ?? post.id }}
             className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-[10px] px-1.5 text-[13px] font-medium tabular-nums text-muted-foreground transition-colors duration-150 hover:bg-primary/10 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-            aria-label={t("post.replyToBy", { name: post.author.name })}
-            title={t("post.replyToBy", { name: post.author.name })}
+            aria-label={replyAction}
+            title={replyAction}
             onClick={() => { setRead(true); markPostRead(post.id); }}
           >
             <MessageCircle className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -572,8 +574,8 @@ export const PostCard = memo(function PostCard({
                   size="sm"
                   className={cn(actionClass, reposted ? "text-primary-text hover:bg-primary/10 hover:text-primary-text" : accentAction)}
                   aria-pressed={reposted}
-                  aria-label={t("post.repost")}
-                  title={t("post.repost")}
+                  aria-label={repostAction}
+                  title={repostAction}
                   disabled={repostMutation.isPending}
                 />
               }
@@ -593,7 +595,7 @@ export const PostCard = memo(function PostCard({
                     setReposted(!prevReposted);
                     setRepostCount(clampCount(prevCount + (prevReposted ? -1 : 1)));
                     repostMutation.mutate(
-                      { id: post.id },
+                      { id: post.id, reposted: !prevReposted },
                       {
                         onError: () => { setReposted(prevReposted); setRepostCount(prevCount); },
                         onSettled: done,
@@ -603,7 +605,7 @@ export const PostCard = memo(function PostCard({
                 }
               >
                 <Repeat2 className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                {t("post.repost")}
+                {repostAction}
               </DropdownMenuCheckboxItem>
               {(isOwnPost || social?.quotePolicy !== "nobody") && (
                 <DropdownMenuItem className={menuItemClass} onClick={() => setQuoting((v) => !v)}>

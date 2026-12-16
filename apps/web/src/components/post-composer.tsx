@@ -15,7 +15,7 @@ import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { PostComposerDetails } from "./post-composer-details";
 import { useI18n } from "@/lib/i18n";
-import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
+import { beginPublication, deleteLocalDraft, isEmptyDraft, matchesDraft, type PublishAttempt, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
 import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
@@ -140,24 +140,32 @@ export function PostComposer({
   // double Enter/click could otherwise submit twice (A23).
   const submittingRef = useRef(false);
   const richEditor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
+  const attemptRef = useRef<{ payload: string; attempt: PublishAttempt } | null>(null);
+  const preserveNewerDraft = useRef(false);
+  const draftSnapshot = useMemo(() => ({
+    content,
+    options: {
+      mode, articleTitle, imageUrl, imageAlt, gallery,
+      showPoll, pollOptions, showImage, schedule,
+      visibility, friendsListId, spoiler, contentWarning,
+      replyPolicy, quotePolicy,
+    },
+  }), [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy]);
   // Autosave content + attachments/options as one record. saveDraft
   // no-ops when the snapshot is unchanged, so opening the composer (or
   // /drafts) never moves updatedAt; only a real edit does (A04).
   useEffect(() => {
     if (!draftIdentity.key) {
-      setSaveFailed(Boolean(content.trim() || articleTitle || imageUrl || gallery.length || showPoll || schedule));
+      setSaveFailed(!isEmptyDraft(draftSnapshot));
       return;
     }
     try {
-      const result = saveDraft(window.localStorage, draftIdentity.key, {
-        content,
-        options: {
-          mode, articleTitle, imageUrl, imageAlt, gallery,
-          showPoll, pollOptions, showImage, schedule,
-          visibility, friendsListId, spoiler, contentWarning,
-          replyPolicy, quotePolicy,
-        },
-      });
+      if (preserveNewerDraft.current && isEmptyDraft(draftSnapshot)) {
+        setSavedAt(null);
+        return;
+      }
+      preserveNewerDraft.current = false;
+      const result = saveDraft(window.localStorage, draftIdentity.key, draftSnapshot);
       if (result.changed || result.failed || result.removed) restoredDraft.current = false;
       setSaveFailed(Boolean(result.failed));
       setSavedAt(result.updatedAt || null);
@@ -165,9 +173,10 @@ export function PostComposer({
       setSaveFailed(true);
       setSavedAt(null);
     }
-  }, [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy, draftIdentity.key]);
+  }, [draftSnapshot, draftIdentity.key]);
 
-  const resetEditor = async () => {
+  const resetEditor = async (attempt?: PublishAttempt) => {
+    attemptRef.current = null;
     richEditor.resetHistory();
     setContent("");
     setArticleTitle("");
@@ -189,7 +198,13 @@ export function PostComposer({
     setReplyPolicy("everyone");
     setQuotePolicy("everyone");
     try {
-      if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
+      if (draftIdentity.key) {
+        const current = readDraft(window.localStorage, draftIdentity.key);
+        preserveNewerDraft.current = Boolean(attempt && current && (
+          current.attempt ? current.attempt.key !== attempt.key : !matchesDraft(draftSnapshot, current)
+        ));
+        if (!preserveNewerDraft.current) deleteLocalDraft(window.localStorage, draftIdentity.key);
+      }
     } catch {
       // Storage can become inaccessible while a post is being submitted.
     }
@@ -199,9 +214,9 @@ export function PostComposer({
   };
   const createPost = useMutation(
     trpc.post.create.mutationOptions({
-      onSuccess: async (post) => {
+      onSuccess: async (post, variables) => {
         toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
-        await resetEditor();
+        await resetEditor(variables.attempt);
         onPosted?.(post);
       },
       onError: (mutationError) => setError(mutationError.message),
@@ -335,15 +350,26 @@ export function PostComposer({
     }
     const options = showPoll ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
     if (showPoll && options.length < 2) { submittingRef.current = false; setError("composer.pollMinOptions"); return; }
-    createPost.mutate({
+    const payload = {
       content: content.trim(), parentId: parentId ?? null,
       quotedPostId: quotedPost?.id ?? null,
       imageUrl: showImage && imageUrl.trim() ? imageUrl.trim() : null,
       imageAlt: showImage && imageAlt.trim() ? imageAlt.trim() : null,
       scheduledAt: schedule ? new Date(schedule).toISOString() : null,
       pollOptions: options.length >= 2 ? options : undefined,
-      meta: parentId ? { visibility: "inherit" } : socialMeta(),
-    });
+      meta: parentId ? { visibility: "inherit" as const } : socialMeta(),
+    };
+    if (!standalone || schedule) {
+      createPost.mutate(payload);
+      return;
+    }
+    const fingerprint = JSON.stringify(payload);
+    const previous = attemptRef.current;
+    const attempt = previous?.payload === fingerprint && previous.attempt.authorId === currentUser.id
+      ? previous.attempt
+      : beginPublication(draftIdentity.key, currentUser.id, draftSnapshot);
+    attemptRef.current = { payload: fingerprint, attempt };
+    createPost.mutate({ ...payload, attempt });
   }
 
   function dismissSuggestions() {

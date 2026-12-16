@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
 import { UserAvatar } from "@/components/user-avatar";
 import { highlightSegments } from "@/lib/beta5";
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { privateSearchOptions, type SearchKind } from "@/lib/search-query";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import { richTextToPlainText } from "@/lib/rich-text/parser";
@@ -27,10 +28,6 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   );
 }
 
-export type SearchKind =
-  | "all" | "people" | "posts" | "hashtags"
-  | "communities" | "channels" | "events" | "media";
-
 /**
  * Extra results under the main results: server history, saved searches
  * with alerts, suggestions, did-you-mean and communities/channels/
@@ -38,23 +35,27 @@ export type SearchKind =
  * lives on the search page (A21) — this panel is controlled by it and
  * never repeats the people/posts sections the page already renders.
  */
-export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
+export function Search2({ viewerId, query, onRunSearch, kind, from, to, mediaOnly }: {
+  viewerId: string;
   query: string;
-  onRunSearch: (value: string) => void;
+  onRunSearch: (value: string, mediaOnly?: boolean) => void;
   kind: SearchKind;
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
   mediaOnly: boolean;
 }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
-  const invalidate = () => void queryClient.invalidateQueries();
+  const scoped = privateSearchOptions(viewerId);
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: trpc.beta5.savedSearchList.queryKey() });
+  const refreshHistory = () => void queryClient.invalidateQueries({ queryKey: trpc.beta5.searchHistoryList.queryKey() });
   const onError = (error: unknown) => toast.error(tError(error as never));
   const [saveName, setSaveName] = useState("");
   const [saveAlert, setSaveAlert] = useState(false);
   const hasQuery = query.trim().length > 0;
 
-  const record = useMutation(trpc.beta5.searchRecord.mutationOptions({ onSuccess: invalidate }));
+  const showResults = hasQuery && kind !== "posts" && kind !== "people";
+  const record = useMutation(trpc.beta5.searchRecord.mutationOptions({ onSuccess: refreshHistory }));
   const recordedFor = useRef("");
   useEffect(() => {
     if (!hasQuery || recordedFor.current === query) return;
@@ -69,16 +70,17 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
   const results = useQuery({
     ...trpc.beta5.searchAll.queryOptions({
       query,
-      kind: kind === "hashtags" || kind === "people" || kind === "posts" ? "all" : kind,
+      kind: kind === "hashtags" ? "all" : kind,
       mediaOnly,
-      ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
-      ...(to ? { to: new Date(`${to}T23:59:59`).toISOString() } : {}),
+      from,
+      to,
     }),
-    enabled: hasQuery,
+    ...scoped,
+    enabled: showResults,
   });
-  const history = useQuery(trpc.beta5.searchHistoryList.queryOptions());
-  const saved = useQuery(trpc.beta5.savedSearchList.queryOptions());
-  const clearHistory = useMutation(trpc.beta5.searchHistoryClear.mutationOptions({ onSuccess: invalidate, onError }));
+  const history = useQuery({ ...trpc.beta5.searchHistoryList.queryOptions(), ...scoped });
+  const saved = useQuery({ ...trpc.beta5.savedSearchList.queryOptions(), ...scoped });
+  const clearHistory = useMutation(trpc.beta5.searchHistoryClear.mutationOptions({ onSuccess: refreshHistory, onError }));
   const createSaved = useMutation(trpc.beta5.savedSearchCreate.mutationOptions({
     onSuccess: () => { toast.success(t("beta5.saved")); setSaveName(""); invalidate(); },
     onError,
@@ -86,13 +88,11 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
   const updateSaved = useMutation(trpc.beta5.savedSearchUpdate.mutationOptions({ onSuccess: invalidate, onError }));
   const deleteSaved = useMutation(trpc.beta5.savedSearchDelete.mutationOptions({ onSuccess: invalidate, onError }));
 
-
-
   return (
     <section aria-label={t("beta5.searchAdvanced")} className={`mt-8 ${panelCls}`}>
       <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold">{t("beta5.searchAdvanced")}</h2>
 
-      {history.data && history.data.length > 0 && (
+      {history.isSuccess && history.data.length > 0 && (
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">{t("beta5.searchHistory")}</h3>
@@ -126,7 +126,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
           <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
             {saved.data.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <button type="button" onClick={() => onRunSearch(item.query)}
+                <button type="button" onClick={() => onRunSearch(item.query, item.filters?.mediaOnly)}
                   className="min-h-11 min-w-0 flex-1 cursor-pointer text-left text-sm focus-visible:outline-2 focus-visible:outline-ring">
                   <span className="font-semibold">{item.name}</span>{" "}
                   <span className="text-muted-foreground">{item.query}</span>
@@ -145,16 +145,16 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
             ))}
           </ul>
         )}
-        {hasQuery && (
+        {hasQuery && !from && !to && (
           <form className="mt-3 flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               createSaved.mutate({
-                name: saveName.trim() || query, query, mediaOnly, alertEnabled: saveAlert,
+                name: saveName.trim() || query.slice(0, 80), query, mediaOnly, alertEnabled: saveAlert,
               });
             }}>
             <label className={`${labelCls} min-w-44 flex-1`}>{t("beta5.searchName")}
-              <input value={saveName} onChange={(e) => setSaveName(e.target.value)}
+              <input maxLength={80} value={saveName} onChange={(e) => setSaveName(e.target.value)}
                 placeholder={query} className={inputCls} />
             </label>
             <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -168,10 +168,10 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
         )}
       </div>
 
-      {hasQuery && (
+      {showResults && (
         <>
 
-          {results.isPending ? <LoadingLine /> : results.isError || !results.data ? (
+          {results.isPending || results.isFetching ? <LoadingLine /> : results.isError || !results.data ? (
             <p className="mt-4 text-sm text-destructive" role="alert">{t("contentUi.searchError")}</p>
           ) : (
             <div className="mt-4 space-y-6">

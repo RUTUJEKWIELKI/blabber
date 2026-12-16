@@ -15,7 +15,7 @@ function inbox() {
   const row = (id: string, actorId: string, postId: string | null) => ({
     id, actorId, postId, recipientId: "reader", type: postId ? "LIKE" : "FOLLOW",
     actor: { id: actorId, name: actorId, username: actorId, image: null },
-    createdAt: now, readAt: null,
+    createdAt: now, readAt: null as Date | null,
   });
   const rows = [
     row("n1", "blocked", "public"), row("n2", "friend", "public"),
@@ -29,14 +29,22 @@ function inbox() {
       findMany: async ({ where, include, cursor, take }: any) => {
         assert.equal(where.recipientId, "reader");
         assert.ok(!include?.post, "the only source of preview text is the policy projection");
-        const start = cursor ? rows.findIndex(item => item.id === cursor.id) + 1 : 0;
-        return rows.slice(start, start + take);
+        const visible = rows.filter(item => item.recipientId === where.recipientId &&
+          (!where.id?.in || where.id.in.includes(item.id)) &&
+          (where.readAt !== null || !item.readAt));
+        const start = cursor ? visible.findIndex(item => item.id === cursor.id) + 1 : 0;
+        return visible.slice(start, start + (take ?? visible.length));
       },
       findFirst: async ({ where }: any) => rows.find(item => item.id === where.id),
       findUnique: async ({ where }: any) => rows.find(item => item.id === where.id),
-      updateMany: async ({ where }: any) => {
-        marked.push(...where.id.in);
-        return { count: where.id.in.length };
+      updateMany: async ({ where, data }: any) => {
+        assert.equal(where.recipientId, "reader");
+        assert.equal(where.readAt, null);
+        const matches = rows.filter(item => item.recipientId === where.recipientId &&
+          where.id.in.includes(item.id) && !item.readAt);
+        for (const item of matches) item.readAt = data.readAt;
+        marked.push(...matches.map(item => item.id));
+        return { count: matches.length };
       },
     },
     notificationSnooze: { findMany: async () => [{ notificationId: "n3", snoozedUntil: new Date(+now + 3600000) }] },
@@ -107,4 +115,26 @@ test("grouped center, snoozes, thread mutes, digest and saved searches discard s
   assert.deepEqual(next.searchAlerts, []);
   assert.equal(next.groups[0]?.type, "FOLLOW");
   await assert.rejects(center.notifSnooze({ id: "n2", hours: 2 }), { code: "NOT_FOUND" });
+});
+
+test("group reads authorize each supplied like and leave unrelated, newer and hidden events alone", async () => {
+  const { api, rows, marked, metadata } = inbox();
+  metadata[1]!.visibility = "public";
+  const like = rows[1]!;
+  rows.push(
+    { ...like, id: "n7", actorId: "another" },
+    { ...like, id: "n8", recipientId: "other" },
+    { ...like, id: "n9", type: "REPLY" },
+    { ...like, id: "later" },
+  );
+  const input = { id: "n2", alsoLikeIds: ["n1","n3","n5","n7","n7","n8","n9","unknown"] };
+  assert.deepEqual(await api.markRead(input), { id: "n2" });
+  assert.deepEqual(marked, ["n2", "n7"]);
+  await api.markRead(input);
+  assert.deepEqual(marked, ["n2", "n7"]);
+  await assert.rejects(api.markRead({ id: "n8", alsoLikeIds: ["later"] }), { code: "NOT_FOUND" });
+  await assert.rejects(api.markRead({ id: "n1", alsoLikeIds: ["later"] }), { code: "NOT_FOUND" });
+  await assert.rejects(api.markRead({ id: "later", alsoLikeIds: Array(50).fill("n2") }), { code: "BAD_REQUEST" });
+  await api.markRead({ id: "n5", alsoLikeIds: ["later"] });
+  assert.deepEqual(marked, ["n2", "n7", "n5"]);
 });

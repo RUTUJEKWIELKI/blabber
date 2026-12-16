@@ -81,6 +81,8 @@ type ParsedKey = { userId: string | null; parentId: string | null; legacy: boole
 function parseDraftKey(key: string): ParsedKey | null {
   if (!key.startsWith(PREFIX) || isMetaKey(key)) return null;
   const rest = key.slice(PREFIX.length);
+  // Legacy chat drafts have no owner. Never offer them for public posting.
+  if (rest.startsWith("chat:")) return null;
   if (rest.startsWith("v2:")) {
     const [, userId, ...context] = rest.split(":");
     if (!userId || !context.length) return null;
@@ -132,7 +134,7 @@ function snapshotFingerprint(snapshot: DraftSnapshot): string {
   return JSON.stringify({ content: snapshot.content, options: normalizeOptions(snapshot.options) });
 }
 
-export type StoredDraft = DraftSnapshot & { updatedAt: string };
+export type StoredDraft = DraftSnapshot & { updatedAt: string; attempt?: PublishAttempt };
 
 /** Read one draft record (v2 JSON or legacy raw text). Pure read. */
 export function readDraft(storage: DraftStorage, key: string): StoredDraft | null {
@@ -144,6 +146,9 @@ export function readDraft(storage: DraftStorage, key: string): StoredDraft | nul
       if (parsed && parsed.v === 2 && typeof parsed.content === "string") {
         return {
           content: parsed.content,
+          ...(typeof parsed.attempt?.authorId === "string" && typeof parsed.attempt.key === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.attempt.key)
+            ? { attempt: parsed.attempt } : {}),
           options: normalizeOptions(parsed.options),
           updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
         };
@@ -292,4 +297,41 @@ export function listLocalDrafts(storage: DraftStorage, userId?: string): LocalDr
     }
   }
   return [...grouped.values()];
+}
+
+export type PublishAttempt = { key: string; authorId: string };
+
+export function matchesDraft(a: DraftSnapshot, b: DraftSnapshot) {
+  return snapshotFingerprint(a) === snapshotFingerprint(b);
+}
+
+function publicationKey() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  // randomUUID is secure-context only; local HTTP installations can still
+  // use the browser's cryptographic random bytes (RFC 9562 UUIDv4).
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 15) | 64;
+  bytes[8] = (bytes[8]! & 63) | 128;
+  return Array.from(bytes, (n, index) =>
+    ([4, 6, 8, 10].includes(index) ? "-" : "") + n.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/** Save a nonce in the draft itself before the request can leave. A real
+ * edit replaces the entire v2 record (dropping the nonce); reopening an
+ * unchanged draft preserves it. Never claim an unrelated tab's draft. */
+export function beginPublication(
+  identity: string, authorId: string, snapshot: DraftSnapshot,
+): PublishAttempt {
+  const fresh = { authorId, key: publicationKey() };
+  if (!identity) return fresh;
+  try {
+    const current = readDraft(window.localStorage, identity);
+    if (!current || !matchesDraft(snapshot, current)) return fresh;
+    if (current.attempt?.authorId === authorId) return current.attempt;
+    window.localStorage.setItem(identity, JSON.stringify({ v: 2, ...current, attempt: fresh }));
+  } catch {
+    // The mounted composer also keeps a copy for denied/quota-limited storage.
+  }
+  return fresh;
 }

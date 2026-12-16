@@ -252,19 +252,28 @@ export const userRouter = router({
     }),
 
   search: protectedProcedure
-    .input(z.object({ query: z.string().trim().max(60), sort: z.enum(["popular", "newest"]).default("popular") }))
+    .input(z.object({ query: z.string().trim().max(100), sort: z.enum(["popular", "newest"]).default("popular") }))
     .query(async ({ ctx, input }) => {
       const query = input.query.trim();
       if (!query) return [];
 
       // Folded JS matching (diacritics, token order) over a bounded
       // window; blocked/muted accounts never appear in people results.
-      const parsed = parseSearchQuery(query.replace(/^@/, ""));
-      const candidates = await ctx.db.user.findMany({
-        select: personSelect,
-        orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
-        take: 500,
-      });
+      const parsed = parseSearchQuery(query);
+      if (!parsed.hasTerms) return [];
+      // Usernames are unique and stored lowercase. Look up an explicit
+      // handle even outside the bounded discovery window. For plain text
+      // put an exact username first; still authorize it like every row.
+      const handle = parsed.fromUsername ?? (/^[a-z0-9_]{3,20}$/i.test(query) ? query.toLowerCase() : null);
+      const [exact, sampled] = await Promise.all([
+        handle ? ctx.db.user.findUnique({ where: { username: handle }, select: personSelect }) : null,
+        parsed.fromUsername ? [] : ctx.db.user.findMany({
+          select: personSelect,
+          orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
+          take: 500,
+        }),
+      ]);
+      const candidates = exact ? [exact, ...sampled.filter(row => row.id !== exact.id)] : sampled;
       return projectPeople(ctx.db, ctx.session.user.id, candidates, {
         match: person => personMatchesSearch(person, parsed),
         limit: 12,

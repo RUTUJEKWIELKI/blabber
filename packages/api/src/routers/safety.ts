@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../index";
-import { allowedNotifications, notify } from "../lib/notifications";
+import { authorizedNotificationHistory, notify } from "../lib/notifications";
 import { VISIBLE_POST_WHERE } from "../lib/post-visibility";
 import { exportPostReferences } from "../lib/post-export";
 import { readablePostIds } from "../lib/social";
@@ -158,7 +158,7 @@ export const safetyRouter = router({
     return {
       exportedAt: new Date().toISOString(), profile, following, followers,
       ...await exportPostReferences(ctx.db, me, posts, bookmarks, likes),
-      notifications: await allowedNotifications(ctx.db, me, notifications),
+      notifications: await authorizedNotificationHistory(ctx.db, me, notifications),
     };
   }),
   collections: protectedProcedure.query(async ({ ctx }) => {

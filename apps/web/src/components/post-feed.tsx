@@ -20,6 +20,7 @@ export function PostFeed({
   authorId,
   query,
   hashtag,
+  searchRange,
   likedById,
   bookmarkedOnly = false,
   repliesByAuthorId,
@@ -40,6 +41,7 @@ export function PostFeed({
   authorId?: string;
   query?: string;
   hashtag?: string;
+  searchRange?: { author?: string; from?: string; to?: string };
   likedById?: string;
   bookmarkedOnly?: boolean;
   repliesByAuthorId?: string;
@@ -69,6 +71,7 @@ export function PostFeed({
         authorId: authorId ?? null,
         query: query || undefined,
         hashtag: hashtag || undefined,
+        ...searchRange,
         likedById: likedById ?? null,
         bookmarkedOnly,
         repliesByAuthorId: repliesByAuthorId ?? null,

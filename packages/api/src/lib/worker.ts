@@ -5,7 +5,7 @@ import { runSearchAlerts, runWeeklyDigests } from "./beta5";
 import { runEmailJob, scrubEmailPayload, type EmailSendFn } from "./email";
 import { enqueueJob, jobBackoffMs, jobFailureOutcome, JOB_LOCK_TIMEOUT_MS } from "./jobs";
 import { readVapidConfig, sendPush, type PushSender, type VapidConfig } from "./push";
-import { notifyPostPublished } from "./notifications";
+import { allowedNotifications, notifyPostPublished } from "./notifications";
 import { publish } from "./realtime";
 import { trashPurgeCutoff } from "./post-visibility";
 import { deleteObject, extractUploadKey, isSafeUploadKey } from "./s3";
@@ -587,6 +587,8 @@ export const PUSH_MAX_ATTEMPTS = 5;
 
 export type PushJobPayload = {
   userIds?: string[];
+  /** Internal pointer only. Never copy into the payload sent to a device. */
+  notificationId?: string;
   /** RC1 targeted retry: only these subscriptions are re-attempted. */
   subscriptionIds?: string[];
   pushAttempt?: number;
@@ -636,10 +638,25 @@ export async function runPushSend(
     log("push-send skipped: VAPID not configured", { userIds: userIds.length });
     return { sent: 0, gone: 0, failed: 0, retryQueued: false };
   }
-  const display = pushDisplay(payload);
+  let recipients = userIds;
+  const isPostHint = payload.tag?.startsWith("post:") || payload.tag === "notifications" ||
+    /^\/(?:posts?|notifications)(?:[/?#]|$)/.test(payload.url ?? "");
+  if (payload.notificationId !== undefined || isPostHint) {
+    // No active post push producer today. Never replay a legacy post hint
+    // without an inbox pointer, or trust a recipient bound at enqueue time.
+    const skipped = { sent: 0, gone: 0, failed: 0, retryQueued: false };
+    if (!payload.notificationId) return skipped;
+    const event = await db.notification.findFirst({
+      where: { id: payload.notificationId, recipientId: { in: userIds }, readAt: null },
+      select: { recipientId: true, postId: true, type: true, actorId: true },
+    });
+    if (!event?.postId || !(await allowedNotifications(db, event.recipientId, [event])).length) return skipped;
+    recipients = [event.recipientId];
+  }
+  const display = pushDisplay(payload.notificationId ? {} : payload);
   const subscriptions = await db.pushSubscription.findMany({
     where: {
-      userId: { in: userIds },
+      userId: { in: recipients },
       ...(payload.subscriptionIds?.length ? { id: { in: payload.subscriptionIds } } : {}),
     },
   });
@@ -668,7 +685,8 @@ export async function runPushSend(
       runAt: new Date(now.getTime() + jobBackoffMs(attempt)),
       maxAttempts: PUSH_MAX_ATTEMPTS,
       payload: {
-        userIds,
+        userIds: recipients,
+        ...(payload.notificationId ? { notificationId: payload.notificationId } : {}),
         subscriptionIds: failedIds,
         pushAttempt: attempt + 1,
         ...display,
