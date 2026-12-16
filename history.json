@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "intervalMinutes": 10,
+  "updatedAt": "2026-12-16T18:03:18.640Z",
+  "days": [
+    {
+      "date": "2026-12-16",
+      "checks": 1,
+      "services": {
+        "api": {
+          "ok": 1,
+          "error": 0,
+          "unknown": 0,
+          "notConfigured": 0
+        },
+        "database": {
+          "ok": 1,
+          "error": 0,
+          "unknown": 0,
+          "notConfigured": 0
+        },
+        "redis": {
+          "ok": 1,
+          "error": 0,
+          "unknown": 0,
+          "notConfigured": 0
+        },
+        "storage": {
+          "ok": 1,
+          "error": 0,
+          "unknown": 0,
+          "notConfigured": 0
+        },
+        "jobs": {
+          "ok": 1,
+          "error": 0,
+          "unknown": 0,
+          "notConfigured": 0
+        }
+      },
+      "latencyMs": {
+        "sum": 0,
+        "count": 0
+      }
+    }
+  ]
+}
