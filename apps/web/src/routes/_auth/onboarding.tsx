@@ -1,10 +1,11 @@
 import { Button } from "@blabber/ui/components/button";
-import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { AccentPresets } from "@/components/accent-presets";
+import { PreferenceLanguageSelect } from "@/components/preference-language-select";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { RichText } from "@/components/rich-text";
 import { EmptyState } from "@/components/empty-state";
@@ -23,12 +24,8 @@ import type { PersonSummary } from "@/lib/person";
 import {
   getAccent,
   getLanguage,
-  LANGUAGE_NAMES,
   setAccent,
-  setLanguage,
-  SUPPORTED_LANGUAGES,
   type AccentPreference,
-  type LanguagePreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
@@ -44,7 +41,7 @@ export const Route = createFileRoute("/_auth/onboarding")({
  * checks before ever redirecting here again.
  */
 function OnboardingPage() {
-  const { t, tError } = useI18n();
+  const { t, tError, formatNumber } = useI18n();
   const navigate = useNavigate();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
@@ -72,7 +69,6 @@ function OnboardingPage() {
   const suggestions = useQuery(trpc.user.suggestions.queryOptions({ limit: 6 }));
 
   // Preferences (applied immediately, like Settings)
-  const [language, setLanguageState] = useState<LanguagePreference>(() => getLanguage());
   const [accent, setAccentState] = useState<AccentPreference>(() => getAccent());
 
   const maxInterests = catalog.data?.max ?? 16;
@@ -158,7 +154,7 @@ function OnboardingPage() {
 
       <div className="mt-8">
         <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-          {t("design.onboardingStep", { current: step + 1, total: ONBOARDING_STEPS.length })}
+          {t("design.onboardingStep", { current: formatNumber(step + 1), total: formatNumber(ONBOARDING_STEPS.length) })}
         </p>
         <div
           role="progressbar"
@@ -279,25 +275,11 @@ function OnboardingPage() {
           )}
 
           {step === 3 && (
-            <div className="space-y-6">
-              <label className={labelCls}>
-                {t("settings.language")}
-                <Select
-                  value={language}
-                  onChange={(event) => {
-                    const next = event.target.value as LanguagePreference;
-                    setLanguageState(next);
-                    setLanguage(next);
-                  }}
-                  className={inputCls}
-                >
-                  {SUPPORTED_LANGUAGES.map((value) => (
-                    <option key={value} value={value}>
-                      {LANGUAGE_NAMES[value]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+            <section className="@container min-w-0 space-y-6 wrap-anywhere">
+              <section className="grid min-w-0 gap-2">
+                <label htmlFor="onboarding-language" className={labelCls}>{t("settings.language")}</label>
+                <PreferenceLanguageSelect id="onboarding-language" />
+              </section>
               <div>
                 <p className="text-sm font-medium">{t("design.onboardingTheme")}</p>
                 <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("design.onboardingTheme")}>
@@ -320,32 +302,17 @@ function OnboardingPage() {
                   ))}
                 </div>
               </div>
-              <div>
+              <section className="space-y-2">
                 <p className="text-sm font-medium">{t("settings.accent")}</p>
-                <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("settings.accent")}>
-                  {(
-                    [
-                      ["blue", t("settings.accentGreen")],
-                      ["clay", t("settings.accentClay")],
-                      ["ink", t("settings.accentInk")],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={accent === value}
-                      onClick={() => {
-                        setAccentState(value);
-                        setAccent(value);
-                      }}
-                      className={choiceCls(accent === value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+                <AccentPresets
+                  value={accent}
+                  onChange={value => {
+                    setAccentState(value);
+                    setAccent(value);
+                  }}
+                />
+              </section>
+            </section>
           )}
         </div>
       </section>

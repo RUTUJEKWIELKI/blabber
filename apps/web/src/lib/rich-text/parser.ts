@@ -95,6 +95,15 @@ interface Delimiter {
   kinds: WrapKind[];
 }
 
+/** A star immediately before a keycap mark (optionally with VS16) is
+ * part of the emoji, never an opening or closing emphasis delimiter. */
+function isKeycapStar(source: string, index: number): boolean {
+  return source[index] === "*" && (
+    source[index + 1] === "\u20E3" ||
+    (source[index + 1] === "\uFE0F" && source[index + 2] === "\u20E3")
+  );
+}
+
 /**
  * If a valid formatting opener starts at `index`, describe it. Runs of
  * the wrong length (****, |||, ~~~) are not openers and stay literal.
@@ -106,6 +115,7 @@ function delimiterAt(source: string, index: number): Delimiter | null {
   if (ch !== "*" && ch !== "_" && ch !== "~" && ch !== "|") return null;
   let end = index;
   while (source[end] === ch) end += 1;
+  if (isKeycapStar(source, end - 1)) end -= 1;
   const run = end - index;
   const next = source[end];
   if (isSpace(next) || next === undefined) return null;
@@ -290,6 +300,7 @@ function findClosing(
     if (
       i > start &&
       source.startsWith(delimiter.text, i) &&
+      !isKeycapStar(source, i + delimiter.text.length - 1) &&
       !isSpace(source[i - 1]) &&
       !(delimiter.text.startsWith("_") && isWordChar(source[i + delimiter.text.length]))
     ) {

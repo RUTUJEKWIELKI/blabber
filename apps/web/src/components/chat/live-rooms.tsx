@@ -172,12 +172,12 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
               <Hand className="size-4" aria-hidden="true" />
               {myParticipant?.handRaised ? t("chat.liveLowerHand") : t("chat.liveRaiseHand")}
             </Button>
-            <span className="ml-2 flex gap-0.5" role="group" aria-label={t("chat.react")}>
+            <span className="ml-2 flex flex-wrap gap-0.5" role="group" aria-label={t("chat.react")}>
               {REACTIONS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={emoji}
+                  aria-label={t("contentUi.react", { emoji })}
                   onClick={() => react.mutate({ roomId: room.id, emoji })}
                   className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >

@@ -9,6 +9,7 @@ import {
   SectionTitle,
   Stat,
   TableWrap,
+  errorSourceLabel,
   formatBytes,
   panelCls,
   tdCls,
@@ -450,7 +451,7 @@ export function AdminMonitoringTab() {
               <Stat label={t("monitoring.errors24h")} value={formatNumber(data.errors.last24h)} />
               <Stat label={t("monitoring.errors7d")} value={formatNumber(data.errors.last7d)} />
               {Object.entries(data.errors.bySource).map(([source, count]) => (
-                <Stat key={source} label={source} value={formatNumber(count)} />
+                <Stat key={source} label={errorSourceLabel(source, t)} value={formatNumber(count)} />
               ))}
             </div>
             {data.errors.topMessages.length > 0 && (

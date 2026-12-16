@@ -9,6 +9,7 @@ import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
 import { parseSearchInput, searchRequestKey } from "@/lib/search-query";
 
+import { ContentTabs } from "@/components/content-tabs";
 import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
@@ -143,31 +144,49 @@ function SearchPage() {
         </form>
 
         {hasQuery && (
-          <div className="sticky top-12 z-(--layer-sticky) mt-4 border-b border-border bg-background/90 backdrop-blur-sm lg:top-0">
-            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("search.resultsLabel")}>
-              {([["all",t("common.all")],["people",t("common.people")],["posts",t("profile.tabsPosts")],["hashtags",t("common.hashtags")],["communities",t("beta5.searchCommunities")],["channels",t("beta5.searchChannels")],["events",t("beta5.searchEvents")],["media",t("beta5.searchMedia")]] as const).map(([id,label]) => (
-                <button key={id} type="button" role="tab" aria-selected={resultTab === id} onClick={() => setResultTab(id)} className={`min-h-11 min-w-[5rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${resultTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-1 py-2">
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("common.sort")}
-                <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 w-auto max-w-40 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
+          <>
+            <ContentTabs
+              panelId="search-results"
+              label={t("search.resultsLabel")}
+              active={resultTab}
+              onChange={setResultTab}
+              className="sticky top-12 z-(--layer-sticky) mt-4 lg:top-0"
+              tabs={[
+                { id: "all", label: t("common.all") },
+                { id: "people", label: t("common.people") },
+                { id: "posts", label: t("profile.tabsPosts") },
+                { id: "hashtags", label: t("common.hashtags") },
+                { id: "communities", label: t("beta5.searchCommunities") },
+                { id: "channels", label: t("beta5.searchChannels") },
+                { id: "events", label: t("beta5.searchEvents") },
+                { id: "media", label: t("beta5.searchMedia") },
+              ]}
+            />
+            <div className="mt-2 grid min-w-0 grid-cols-1 items-end gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-3">
+              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("common.sort")}
+                <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
                   <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
                 </Select></label>
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("beta5.searchFrom")}
-                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("beta5.searchFrom")}
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
               </label>
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">{t("beta5.searchTo")}
-                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("beta5.searchTo")}
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
               </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+              <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground sm:col-span-3">
                 <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4 accent-primary" />
                 {t("beta5.searchMediaOnly")}
               </label>
             </div>
-          </div>
+          </>
         )}
         <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
+        <section
+          id="search-results"
+          role={hasQuery ? "tabpanel" : undefined}
+          aria-labelledby={hasQuery ? `search-results-${resultTab}` : undefined}
+          className="min-w-0 wrap-anywhere"
+        >
         {!hasQuery ? (
           <div className="mt-6 space-y-6">
             {recent.length > 0 && (
@@ -196,11 +215,11 @@ function SearchPage() {
                 </div>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {recent.map((item) => (
-                    <li key={item}>
+                    <li key={item} className="min-w-0 max-w-full">
                       <button
                         type="button"
                         onClick={() => runSearch(item)}
-                        className="min-h-11 cursor-pointer rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {item}
                       </button>
@@ -321,6 +340,7 @@ function SearchPage() {
           </>
         )}
         <Search2 query={deferredTerm} onRunSearch={runSearch} kind={resultTab} from={from} to={to} mediaOnly={mediaOnly} />
+        </section>
       </section>
     </SocialAppShell>
   );

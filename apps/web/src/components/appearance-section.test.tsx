@@ -106,6 +106,9 @@ describe("Settings → Appearance", () => {
     const request = Promise.withResolvers<Response>();
     save.mockReturnValueOnce(request.promise);
     expect(panel.getByText("Custom")).toBeInTheDocument();
+    expect(panel.getByText("#14B8A6")).toBeVisible();
+    const presets = panel.getByRole("group", { name: "Accent color" });
+    expect(presets).toHaveAccessibleDescription(/removes the synced color/);
     expect(panel.getByRole("link", { name: "Personalize" })).toHaveAttribute("href", "/personalize");
     await user.click(ink);
     await waitFor(() => expect(save).toHaveBeenCalledWith({ ...DEFAULT_PERSONALIZATION, theme: { radius: 16 } }));
@@ -114,6 +117,7 @@ describe("Settings → Appearance", () => {
     request.resolve(Response.json([{ result: { data: { saved: true } } }]));
     await waitFor(() => expect(ink).toHaveAttribute("aria-pressed", "true"));
     expect(panel.queryByText("Custom")).not.toBeInTheDocument();
+    expect(presets).toHaveAccessibleDescription(/Presets apply to this browser/);
     expect(document.documentElement.dataset.accent).toBe("ink");
   });
 

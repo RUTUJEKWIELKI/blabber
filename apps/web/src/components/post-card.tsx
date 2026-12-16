@@ -84,7 +84,7 @@ export const PostCard = memo(function PostCard({
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const compactCount = (value: number) => formatCompactNumber(value, language);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -433,7 +433,7 @@ export const PostCard = memo(function PostCard({
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="mr-auto text-[13px] tabular-nums text-muted-foreground">
-                <span aria-hidden="true" className={remaining <= 20 ? "font-semibold text-destructive" : undefined}>{draft.length}/280</span>
+                <span aria-hidden="true" className={remaining <= 20 ? "font-semibold text-destructive" : undefined}>{formatNumber(draft.length)}/{formatNumber(280)}</span>
                 <span className="sr-only" aria-live="polite">{t("count.charactersLeft", { count: remaining })}</span>
               </span>
               <Button type="submit" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!draft.trim() || updateMutation.isPending}>
@@ -464,7 +464,7 @@ export const PostCard = memo(function PostCard({
                 </span>
               )}
               {social?.kind === "thread" && social.threadPosition && (
-                <span>{t("social.threadPosition", { position: social.threadPosition, total: social.threadTotal ?? social.threadPosition })}</span>
+                <span>{t("social.threadPosition", { position: formatNumber(social.threadPosition), total: formatNumber(social.threadTotal ?? social.threadPosition) })}</span>
               )}
               {social?.kind === "article" && <span>{t("social.readingTime", { count: readingTimeMinutes(post.content) })}</span>}
               {post.isBestReply && (

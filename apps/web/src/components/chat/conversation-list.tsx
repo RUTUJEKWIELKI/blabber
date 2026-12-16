@@ -71,6 +71,7 @@ function MemberPicker({
             <button
               key={person.id}
               type="button"
+              aria-label={t("contentUi.deselect", { name: person.name })}
               onClick={() => onToggle(person)}
               className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-xl bg-accent px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring"
             >
@@ -230,7 +231,7 @@ export function ConversationList({
   myId?: string;
   initialInvite?: string;
 }) {
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [folder, setFolder] = useState<FolderFilter>("all");
@@ -480,7 +481,7 @@ export function ConversationList({
                 <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <UserAvatar name={conversationName(item, myId) || "?"} image={conversationImage(item, myId)} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{conversationName(item, myId)}</span>
+                    <span className="block truncate text-sm font-semibold">{conversationName(item, myId) || t("contentUi.unnamedConversation")}</span>
                     <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
                   </span>
@@ -514,7 +515,7 @@ export function ConversationList({
         ) : (
           <ul className="divide-y divide-border">
             {items.map((item) => {
-              const name = conversationName(item, myId);
+              const name = conversationName(item, myId) || t("contentUi.unnamedConversation");
               const unread = item.unreadCount > 0;
               return (
                 <li key={item.id} className={cn(activeId === item.id && "bg-primary/5")}>
@@ -554,7 +555,7 @@ export function ConversationList({
                           </span>
                           {unread && (
                             <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold tabular-nums text-primary-foreground">
-                              {item.unreadCount > 99 ? "99+" : item.unreadCount}
+                              {item.unreadCount > 99 ? `${formatNumber(99)}+` : formatNumber(item.unreadCount)}
                             </span>
                           )}
                         </span>
@@ -565,7 +566,7 @@ export function ConversationList({
                         render={
                           <button
                             type="button"
-                            aria-label={t("chat.conversationActions")}
+                            aria-label={`${t("chat.conversationActions")}: ${name}`}
                             title={t("chat.conversationActions")}
                             className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                           />

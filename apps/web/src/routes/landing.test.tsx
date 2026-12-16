@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { translate, type MessageKey } from "@/lib/i18n";
+import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, translate, type MessageKey } from "@/lib/i18n";
 import { landingHead } from "@/routes/index";
 import { trpc } from "@/utils/trpc";
 import { routeTree } from "../routeTree.gen";
@@ -334,6 +334,32 @@ describe("public landing page", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("offers every supported language to guests and carries their choice into login", async () => {
+    const { user, router } = renderLanding();
+    const menuButton = within(await header()).getByRole("button", { name: "Język: Polski" });
+    await user.click(menuButton);
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.getAllByRole("menuitemradio")).toHaveLength(SUPPORTED_LANGUAGES.length);
+    for (const language of SUPPORTED_LANGUAGES) {
+      const item = menu.getByRole("menuitemradio", { name: LANGUAGE_NAMES[language] });
+      expect(item).toHaveAttribute("lang", language);
+      expect(item).toHaveAttribute("aria-checked", String(language === "pl"));
+    }
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(menuButton).toHaveFocus());
+    expect(localStorage.getItem("incommon:language")).toBe("pl");
+
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("menuitemradio", { name: "English" }));
+    expect(document.documentElement.lang).toBe("en");
+    expect(localStorage.getItem("incommon:language")).toBe("en");
+    const nav = await screen.findByRole("navigation", { name: translate("en", "landing.navLabel") });
+    await user.click(within(nav.closest("header")!).getByRole("link", { name: "Sign in" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(await screen.findByRole("button", { name: "Language: English" })).toBeVisible();
+    expect(await screen.findByLabelText("Password")).toBeVisible();
   });
 
   it("theme starts light and both theme options can be selected", async () => {

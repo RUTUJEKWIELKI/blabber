@@ -24,13 +24,15 @@ const profile = {
 };
 const meta = { layout: "classic", featuredMedia: [], interestsSection: true, guestbookEnabled: true };
 
-async function renderEditor() {
+async function renderEditor(pendingDomain?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const mutations: Record<string, unknown> = {};
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const names = new URL(url).pathname.replace("/trpc/", "").split(",");
     const queries: Record<string, unknown> = {
-      "user.profile": profile, "social.profileMeta": meta, "social.friendsOverview": { birthdayReminders: true },
+      "user.profile": profile,
+      "social.profileMeta": { ...meta, pendingDomain, domainToken: pendingDomain ? "fixture" : null },
+      "social.friendsOverview": { birthdayReminders: true },
     };
     return Response.json(names.map((name, i) => {
       if (init.method === "POST") mutations[name] = JSON.parse(String(init.body))[i];
@@ -53,6 +55,17 @@ afterEach(() => {
 });
 
 describe("profile editor", () => {
+  it("keeps a pending verification bound to its original domain while editing a new one", async () => {
+    const actor = userEvent.setup();
+    const mutations = await renderEditor("example.test");
+    const field = screen.getByRole("textbox", { name: "Your domain" });
+    await actor.clear(field);
+    await actor.type(field, "different.test");
+    expect(screen.getByRole("heading", { name: "example.test" })).toBeVisible();
+    expect(screen.getByText("incommon-verify=fixture")).toHaveAttribute("dir", "ltr");
+    expect(mutations).toEqual({});
+  });
+
   it("keeps the preview passive, updates visibility and saves only the current links and privacy fields", async () => {
     const actor = userEvent.setup();
     const mutations = await renderEditor();

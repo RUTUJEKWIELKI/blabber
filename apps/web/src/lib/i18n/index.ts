@@ -12,43 +12,55 @@ import {
 import {
   getLanguage,
   PREFERENCES_EVENT,
-  SUPPORTED_LANGUAGES,
   type LanguagePreference,
 } from "../preferences";
+import { staticTitleKeyForPath, titleKeyForPath as routeTitleKey } from "../route-transition";
 import { en, type MessageKey } from "./en";
 import { pl } from "./pl";
 
 export type { MessageKey } from "./en";
 export { SUPPORTED_LANGUAGES, LANGUAGE_NAMES, type LanguagePreference } from "../preferences";
 
-/**
- * Loaded dictionaries. Polish and English ship in the main chunk (the
- * primary audience + the fallback); de/es/fr/uk are code-split and
- * loaded on demand via loadDictionary, so first paint does not pay for
- * ~470 kB of translations nobody selected. Until a lazy dictionary
- * arrives, translate() falls back to English for that language.
- */
-export const dictionaries: Partial<Record<LanguagePreference, Record<MessageKey, string>>> = {
-  pl,
-  en,
-};
+// The two primary dictionaries ship with the app. Each other locale is
+// fetched on demand. Entry dictionaries contain only their translated
+// keys; English is looked up at render time, not copied into every locale.
+type Dictionary = Partial<Record<MessageKey, string>>;
+export const dictionaries: Partial<Record<LanguagePreference, Dictionary>> = { pl, en };
 
-const dictionaryLoaders: Partial<
-  Record<LanguagePreference, () => Promise<Record<MessageKey, string>>>
-> = {
+type LazyLanguage = Exclude<LanguagePreference, "en" | "pl">;
+const dictionaryLoaders: Record<LazyLanguage, () => Promise<Dictionary>> = {
   de: () => import("./de").then((m) => m.de),
   es: () => import("./es").then((m) => m.es),
   fr: () => import("./fr").then((m) => m.fr),
   uk: () => import("./uk").then((m) => m.uk),
+  it: () => import("./public/it").then((m) => m.default),
+  "pt-BR": () => import("./public/pt-BR").then((m) => m.default),
+  nl: () => import("./public/nl").then((m) => m.default),
+  cs: () => import("./public/cs").then((m) => m.default),
+  sv: () => import("./public/sv").then((m) => m.default),
+  tr: () => import("./public/tr").then((m) => m.default),
+  ja: () => import("./public/ja").then((m) => m.default),
+  ko: () => import("./public/ko").then((m) => m.default),
+  id: () => import("./public/id").then((m) => m.default),
+  vi: () => import("./public/vi").then((m) => m.default),
+  th: () => import("./public/th").then((m) => m.default),
+  hi: () => import("./public/hi").then((m) => m.default),
+  ro: () => import("./public/ro").then((m) => m.default),
+  el: () => import("./public/el").then((m) => m.default),
+  hu: () => import("./public/hu").then((m) => m.default),
+  da: () => import("./public/da").then((m) => m.default),
+  fi: () => import("./public/fi").then((m) => m.default),
+  nb: () => import("./public/nb").then((m) => m.default),
+  "zh-Hans": () => import("./public/zh-Hans").then((m) => m.default),
+  "zh-Hant": () => import("./public/zh-Hant").then((m) => m.default),
 };
 
 const dictionaryLoads = new Map<LanguagePreference, Promise<void>>();
 
 /** Load (once) the dictionary for `language`; no-op when already loaded. */
 export function loadDictionary(language: LanguagePreference): Promise<void> {
-  if (dictionaries[language]) return Promise.resolve();
+  if (language === "en" || language === "pl" || dictionaries[language]) return Promise.resolve();
   const loader = dictionaryLoaders[language];
-  if (!loader) return Promise.resolve();
   let pending = dictionaryLoads.get(language);
   if (!pending) {
     pending = loader()
@@ -100,19 +112,20 @@ export function translate(
   key: TranslateKey,
   params?: TranslateParams,
 ): string {
-  const dict = dictionaries[language] ?? en;
+  const dict = dictionaries[language];
   let template: string | undefined;
   const formatted: TranslateParams | undefined = params ? { ...params } : undefined;
   if (typeof params?.count === "number") {
-    const category = new Intl.PluralRules(language).select(params.count);
-    template =
-      dict[`${key}.${category}` as MessageKey] ??
-      dict[`${key}.other` as MessageKey] ??
-      en[`${key}.${category}` as MessageKey] ??
-      en[`${key}.other` as MessageKey];
+    // A fallback such as "1 post" follows English grammar even for
+    // languages without a singular form. Keep local number formatting.
+    const other = `${key}.other` as MessageKey;
+    const localized = dict?.[other] !== undefined;
+    const category = new Intl.PluralRules(localized ? language : "en").select(params.count);
+    const forms = localized ? dict : en;
+    template = forms[`${key}.${category}` as MessageKey] ?? forms[other];
     if (formatted) formatted.count = new Intl.NumberFormat(language).format(params.count);
   }
-  template ??= dict[key as MessageKey] ?? en[key as MessageKey] ?? key;
+  template ??= dict?.[key as MessageKey] ?? en[key as MessageKey] ?? key;
   return interpolate(template, formatted);
 }
 
@@ -130,6 +143,18 @@ export function formatNumber(language: LanguagePreference, value: number): strin
  */
 const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "Authentication required": "error.authRequired",
+  "Admin access required": "admin.accessRequired",
+  "That user does not exist": "admin.userMissing",
+  "Only an admin can do that to an admin": "admin.adminOnly",
+  "That space does not exist": "admin.spaceMissing",
+  "That community does not exist": "admin.communityMissing",
+  "That report does not exist": "admin.reportMissing",
+  "You already have 3 open appeals": "admin.appealLimit",
+  "That appeal does not exist": "admin.appealMissing",
+  "That badge slug already exists": "admin.badgeConflict",
+  "That badge does not exist": "admin.badgeMissing",
+  "Invalid date": "admin.invalidDate",
+  "A question is already scheduled for that date": "admin.questionConflict",
   "That post does not exist": "error.postNotExist",
   "That profile does not exist": "error.profileNotExist",
   "The post you are replying to is gone": "error.replyTargetGone",
@@ -178,8 +203,8 @@ export function localizeMessage(
   fallbackKey: MessageKey = "error.generic",
 ): string {
   if (!message) return translate(language, fallbackKey);
-  if (message in en) return translate(language, message as MessageKey);
-  const mapped = API_MESSAGE_KEYS[message];
+  if (Object.hasOwn(en, message)) return translate(language, message as MessageKey);
+  const mapped = Object.hasOwn(API_MESSAGE_KEYS, message) ? API_MESSAGE_KEYS[message] : undefined;
   if (mapped) return translate(language, mapped);
   if (/^You can only \w+ your own posts$/.test(message)) {
     return translate(language, "error.ownPostsOnly");
@@ -216,30 +241,30 @@ export interface I18n {
   formatNumber: (value: number) => string;
 }
 
-const I18nContext = createContext<LanguagePreference | null>(null);
+const I18nContext = createContext<{ language: LanguagePreference; revision: number } | null>(null);
 
 /**
  * Current UI language from preferences. Re-renders when the preference
  * changes in this tab (`incommon:preferences`) or another tab (`storage`).
  */
-export function useLanguage(): LanguagePreference {
+function useLanguageState() {
   const fromContext = useContext(I18nContext);
   const [language, setLanguageState] = useState<LanguagePreference>(() => getLanguage());
-  const [, setDictionaryVersion] = useState(0);
-  const effective = fromContext ?? language;
+  const [revision, setDictionaryVersion] = useState(0);
 
   useEffect(() => {
-    if (dictionaries[effective]) return;
+    if (fromContext || dictionaries[language]) return;
     let cancelled = false;
-    void loadDictionary(effective).then(() => {
+    void loadDictionary(language).then(() => {
       if (!cancelled) setDictionaryVersion((version) => version + 1);
     });
     return () => {
       cancelled = true;
     };
-  }, [effective]);
+  }, [fromContext, language]);
 
   useEffect(() => {
+    if (fromContext) return;
     const sync = () => setLanguageState(getLanguage());
     sync();
     window.addEventListener(PREFERENCES_EVENT, sync);
@@ -248,25 +273,32 @@ export function useLanguage(): LanguagePreference {
       window.removeEventListener(PREFERENCES_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [fromContext]);
 
-  return effective;
+  // A loaded chunk must refresh consumers that memoize translated labels,
+  // even when the selected language itself did not change.
+  return useMemo(() => fromContext ?? { language, revision }, [fromContext, language, revision]);
+}
+
+export function useLanguage(): LanguagePreference {
+  return useLanguageState().language;
 }
 
 export function useI18n(): I18n {
-  const language = useLanguage();
+  const state = useLanguageState();
+  const { language } = state;
   const t = useCallback(
-    (key: TranslateKey, params?: TranslateParams) => translate(language, key, params),
-    [language],
+    (key: TranslateKey, params?: TranslateParams) => translate(state.language, key, params),
+    [state],
   );
   const tMessage = useCallback(
     (message: string | null | undefined, fallbackKey?: MessageKey) =>
-      localizeMessage(language, message, fallbackKey),
-    [language],
+      localizeMessage(state.language, message, fallbackKey),
+    [state],
   );
   const tError = useCallback(
-    (error: unknown, fallbackKey?: MessageKey) => localizeError(language, error, fallbackKey),
-    [language],
+    (error: unknown, fallbackKey?: MessageKey) => localizeError(state.language, error, fallbackKey),
+    [state],
   );
   const format = useCallback((value: number) => formatNumber(language, value), [language]);
   return useMemo(
@@ -275,35 +307,9 @@ export function useI18n(): I18n {
   );
 }
 
-/** Route pathname -> document title key, for runtime title updates. */
-const TITLE_KEYS: Array<[RegExp, MessageKey]> = [
-  [/^\/$/, "meta.title"],
-  [/^\/home\/?$/, "title.home"],
-  [/^\/search\/?$/, "title.search"],
-  [/^\/explore\/?$/, "title.explore"],
-  [/^\/notifications\/?$/, "title.notifications"],
-  [/^\/bookmarks\/?$/, "title.bookmarks"],
-  [/^\/drafts\/?$/, "title.drafts"],
-  [/^\/profile\/?$/, "title.profile"],
-  [/^\/settings\/?$/, "title.settings"],
-  [/^\/developers\/?$/, "title.developers"],
-  [/^\/status\/?$/, "title.status"],
-  [/^\/login\/?$/, "title.signIn"],
-  [/^\/register\/?$/, "title.createAccount"],
-  [/^\/posts\//, "title.post"],
-  [/^\/users\//, "title.profile"],
-  [/^\/tags\//, "title.hashtag"],
-  [/^\/common-ground\/?$/, "title.commonGround"],
-  [/^\/events\/?$/, "title.events"],
-  [/^\/feeds\/?$/, "title.feeds"],
-  [/^\/boards\/?$/, "title.boards"],
-  [/^\/studio\/?$/, "title.studio"],
-  [/^\/spaces\/?$/, "title.spaces"],
-  [/^\/local\/?$/, "title.local"],
-];
-
+/** Use the same titles on language changes and during navigation. */
 export function titleKeyForPath(pathname: string): MessageKey {
-  return TITLE_KEYS.find(([pattern]) => pattern.test(pathname))?.[1] ?? "meta.title";
+  return routeTitleKey(pathname) ?? "meta.title";
 }
 
 function setMeta(selector: string, content: string) {
@@ -313,13 +319,20 @@ function setMeta(selector: string, content: string) {
 /**
  * Applies the current language to the document: `<html lang>`, the meta
  * description / Open Graph / Twitter tags, and the document title for
- * the current route. Runs on mount and on every language change, so
+ * the current static route. Dynamic route metadata belongs to its own
+ * router head. Runs on mount and on every language change, so
  * switching language in Settings updates everything without a reload.
  */
 export function applyLanguageToDocument(language: LanguagePreference) {
   document.documentElement.lang = language;
-  const description = translate(language, "meta.description");
-  const title = translate(language, titleKeyForPath(window.location.pathname));
+  const titleKey = staticTitleKeyForPath(window.location.pathname);
+  if (!titleKey) return;
+
+  const description = translate(
+    language,
+    window.location.pathname === "/" ? "meta.landingDescription" : "meta.description",
+  );
+  const title = translate(language, titleKey);
   document.title = title;
   setMeta('meta[name="description"]', description);
   setMeta('meta[property="og:description"]', description);
@@ -334,22 +347,11 @@ export function applyLanguageToDocument(language: LanguagePreference) {
  * component tests simple; the provider centralizes document updates.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<LanguagePreference>(() => getLanguage());
+  const state = useLanguageState();
 
   useEffect(() => {
-    const sync = () => setLanguageState(getLanguage());
-    sync();
-    window.addEventListener(PREFERENCES_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(PREFERENCES_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+    applyLanguageToDocument(state.language);
+  }, [state]);
 
-  useEffect(() => {
-    applyLanguageToDocument(language);
-  }, [language]);
-
-  return createElement(I18nContext.Provider, { value: language }, children);
+  return createElement(I18nContext.Provider, { value: state }, children);
 }

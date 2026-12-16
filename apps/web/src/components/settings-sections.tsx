@@ -37,14 +37,14 @@ function Choice<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-medium">{label}</legend>
-      <p className="flex flex-wrap gap-1 rounded-2xl bg-muted p-1">
+      <p className={`grid gap-1 rounded-2xl bg-muted p-1 ${options.length === 3 ? "grid-cols-1 @xs:grid-cols-3" : "grid-cols-2 @lg:grid-cols-5"}`}>
         {options.map((option) => (
           <Button
             key={option.value}
             type="button"
             size="sm"
             variant="ghost"
-            className="min-w-0 flex-1 basis-24 rounded-xl px-2 text-muted-foreground hover:bg-card/70 aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-primary-text aria-pressed:shadow-sm"
+            className="min-w-0 rounded-xl px-2 py-2 text-muted-foreground hover:bg-card/70 aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-primary-text aria-pressed:shadow-sm"
             aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
@@ -87,7 +87,7 @@ function Toggle({
 export { AppearanceSection } from "./appearance-section";
 
 export function ProfileExtrasSection({ user }: { user: { id: string; name: string } }) {
-  const { t, tError } = useI18n();
+  const { t, tError, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
   const profile = profileQuery.data as Profile | undefined;
@@ -201,7 +201,7 @@ export function ProfileExtrasSection({ user }: { user: { id: string; name: strin
 
           <label className={labelCls}>
             {t("settings.statusText")}
-            <small aria-hidden="true" className="float-right text-xs font-normal tabular-nums text-muted-foreground">{statusText.length}/80</small>
+            <small aria-hidden="true" className="float-right text-xs font-normal tabular-nums text-muted-foreground">{formatNumber(statusText.length)}/{formatNumber(80)}</small>
             <input
               value={statusText}
               maxLength={80}
@@ -364,6 +364,9 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
     trpc.social.setBirthdayReminders.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }),
   );
   const disabled = !meta.data || save.isPending;
+  // Always identify the host these records were issued for, not the
+  // editable input, which may already contain another domain.
+  const recordHost = domainInfo?.txtName ?? meta.data?.pendingDomain;
   return (
     <Section title={t("social.profile3Title")} description={t("social.profile3Body")}>
       <section className="@container min-w-0 space-y-5 [overflow-wrap:anywhere]">
@@ -389,7 +392,7 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
           value={colorTheme}
           options={[
             { value: "", label: t("social.themeNone") },
-            { value: "green", label: t("settings.accentGreen"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" /> },
+            { value: "green", label: t("settings.profileAccent"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" /> },
             { value: "clay", label: t("settings.accentClay"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-destructive/70" /> },
             { value: "ink", label: t("settings.accentInk"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-foreground" /> },
             { value: "paper", label: t("social.themePaper"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-control-border bg-accent" /> },
@@ -451,47 +454,66 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
           />
           <p className="text-sm leading-5 text-muted-foreground">{t("social.birthdayRemindersHint")}</p>
         </section>
-        <section className="space-y-3 border-t border-border pt-5">
-          <h3 className="text-base font-semibold">{t("social.domainTitle")}</h3>
-          <p className="text-sm leading-6 text-muted-foreground">{t("social.domainBody")}</p>
-          {meta.data?.domainVerified && meta.data.domain ? (
+        <section aria-labelledby="profile-domain-title" className="space-y-4 border-t border-border pt-5">
+          <header className="space-y-1">
+            <h3 id="profile-domain-title" className="text-base font-semibold">{t("social.domainTitle")}</h3>
+            <p className="text-sm leading-6 text-muted-foreground">{t("social.domainBody")}</p>
+          </header>
+          {meta.data?.domainVerified && meta.data.domain && (
             <p className="text-sm font-medium text-primary-text">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
-          ) : null}
-          <div className="flex flex-wrap items-end gap-2">
-            <label className={`${labelCls} min-w-[min(14rem,100%)] flex-1`}>
+          )}
+          <section className="grid min-w-0 items-end gap-2 @lg:grid-cols-[1fr_auto]">
+            <label className={labelCls}>
               {t("social.domainLabel")}
-              <input value={domain} maxLength={253} disabled={!meta.data} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" className={`${inputCls} min-w-0`} />
+              <input
+                dir="ltr"
+                value={domain}
+                maxLength={253}
+                disabled={!meta.data}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(e) => setDomain(e.target.value)}
+                placeholder="example.com"
+                className={`${inputCls} min-w-0`}
+              />
             </label>
-            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
+            <Button type="button" size="sm" variant="outline" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
               {t("social.domainStart")}
             </Button>
-            {(domainInfo || meta.data?.domainToken) && (
-              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
-                {domainVerify.isPending ? t("common.loading") : t("social.domainVerify")}
-              </Button>
-            )}
-            {(meta.data?.pendingDomain || domainInfo) && (
-              <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground rounded-full font-semibold" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
-                {t("common.delete")}
-              </Button>
-            )}
-          </div>
-          {(domainInfo || (meta.data?.domainToken && meta.data?.pendingDomain)) && (
-            <div className="space-y-2 rounded-2xl border border-border bg-background p-3 text-sm">
-              <p>{t("social.domainInstructions")}</p>
-              <p className="break-all">
-                <span className="font-medium">{t("social.domainTxtRecord")}:</span>{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                  {domainInfo?.txtValue ?? `incommon-verify=${meta.data!.domainToken}`}
-                </code>
-              </p>
-              <p className="break-all">
-                <span className="font-medium">{t("social.domainMetaTag")}:</span>{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                  {domainInfo?.metaTag ?? `<meta name="incommon-verify" content="${meta.data!.domainToken}">`}
-                </code>
-              </p>
-            </div>
+          </section>
+          {recordHost && (domainInfo || meta.data?.domainToken) && (
+            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/50 p-4 text-sm">
+              <h4 className="font-semibold"><bdi dir="ltr" translate="no">{recordHost}</bdi></h4>
+              <p className="leading-5 text-muted-foreground">{t("social.domainInstructions")}</p>
+              <dl className="grid min-w-0 gap-1.5">
+                <dt className="font-medium">{t("social.domainTxtRecord")}</dt>
+                <dd className="rounded-lg border border-border bg-card p-3">
+                  <code dir="ltr" translate="no" className="block font-mono text-xs leading-5 break-all select-all">
+                    {domainInfo?.txtValue ?? `incommon-verify=${meta.data!.domainToken}`}
+                  </code>
+                </dd>
+                <dt className="mt-2 font-medium">{t("social.domainMetaTag")}</dt>
+                <dd className="rounded-lg border border-border bg-card p-3">
+                  <code dir="ltr" translate="no" className="block font-mono text-xs leading-5 wrap-anywhere select-all">
+                    {domainInfo?.metaTag ?? `<meta name="incommon-verify" content="${meta.data!.domainToken}">`}
+                  </code>
+                </dd>
+              </dl>
+            </section>
+          )}
+          {(domainInfo || meta.data?.pendingDomain || meta.data?.domainToken) && (
+            <footer className="flex flex-wrap items-center gap-2">
+              {(domainInfo || meta.data?.domainToken) && (
+                <Button type="button" size="sm" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
+                  {domainVerify.isPending ? t("common.loading") : t("social.domainVerify")}
+                </Button>
+              )}
+              {(meta.data?.pendingDomain || domainInfo) && (
+                <Button type="button" size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
+                  {t("common.delete")}
+                </Button>
+              )}
+            </footer>
           )}
         </section>
       </section>

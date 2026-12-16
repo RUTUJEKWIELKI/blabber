@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { inputCls, labelCls, useInvalidate } from "@/components/extras/shared";
+import { SettingsChoiceRow } from "@/components/settings-choice-row";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -36,48 +37,13 @@ function Toggle({
         size="sm"
         variant={checked ? "default" : "outline"}
         className="min-h-11 rounded-full font-semibold"
+        aria-label={label}
         aria-pressed={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
       >
         {checked ? t("common.on") : t("common.off")}
       </Button>
-    </div>
-  );
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  disabled = false,
-}: {
-  label: string;
-  value: T;
-  options: Array<{ value: T; label: string }>;
-  onChange: (v: T) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
-      <span className="text-sm font-medium">{label}</span>
-      <span className="flex flex-wrap gap-1" role="group" aria-label={label}>
-        {options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant={value === option.value ? "default" : "outline"}
-            className="min-h-11 rounded-full font-semibold"
-            aria-pressed={value === option.value}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </span>
     </div>
   );
 }
@@ -272,7 +238,7 @@ export function QuietSettingsSection() {
       <section aria-label={t("unique.askSettingsTitle")}>
         <h3 className="text-base font-semibold">{t("unique.askSettingsTitle")}</h3>
         <div className="mt-2">
-          <Choice
+          <SettingsChoiceRow
             label={t("unique.askWho")}
             value={prefs.askWho as "everyone" | "following" | "friends" | "nobody"}
             options={[
@@ -296,7 +262,7 @@ export function QuietSettingsSection() {
       <section aria-label={t("unique.cg2Visibility")}>
         <h3 className="text-base font-semibold">{t("unique.cg2Visibility")}</h3>
         <div className="mt-2">
-          <Choice
+          <SettingsChoiceRow
             label={t("unique.cg2Visibility")}
             value={prefs.interestsVisibility as "everyone" | "followers" | "nobody"}
             options={[

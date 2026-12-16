@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { MaintenanceNotice } from "@/components/maintenance";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateOnly } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -348,7 +348,7 @@ export function AnnouncementsTab() {
 }
 
 export function QuestionsTab() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const options = useAdminMutationOptions("admin.saved");
   const list = useQuery(trpc.admin.listDailyQuestions.queryOptions());
   const save = useMutation(trpc.admin.saveDailyQuestion.mutationOptions(options));
@@ -424,7 +424,7 @@ export function QuestionsTab() {
           <tbody>
             {(list.data as unknown as any[]).map((item: any) => (
               <tr key={item.id} className="border-b border-border last:border-0">
-                <td className={`${tdCls} tabular-nums`}>{item.scheduledFor.slice(0, 10)}</td>
+                <td className={`${tdCls} tabular-nums`}>{formatDateOnly(item.scheduledFor.slice(0, 10), language)}</td>
                 <td className={`${tdCls} max-w-md`}>{item.text}</td>
                 <td className={tdCls}>{item.isActive ? t("admin.yes") : t("admin.no")}</td>
                 <td className={tdCls}>
@@ -478,7 +478,7 @@ export function FlagsTab() {
   return (
     <div className="space-y-4">
       <section className={panelCls}>
-        <SectionTitle>Maintenance · {t("admin.maintenanceTitle")}</SectionTitle>
+        <SectionTitle>{t("admin.maintenanceTitle")}</SectionTitle>
         <p className="mt-1 text-sm text-muted-foreground">{t("admin.maintenanceBody")}</p>
         <p className="mt-2 text-sm font-semibold">
           {list.isPending ? t("common.loading") : list.isError ? t("admin.loadError") : maintenance?.enabled ? t("admin.maintenanceOn") : t("admin.maintenanceOff")}

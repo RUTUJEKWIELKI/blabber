@@ -148,7 +148,7 @@ function NotificationsPage() {
   return (
     <SocialAppShell activePage="notifications">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm flex flex-wrap items-end justify-between gap-3">
+        <div className="sticky top-0 z-(--layer-sticky) bg-background/90 py-3 backdrop-blur-sm flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
               {t("notifications.title")}
@@ -168,10 +168,31 @@ function NotificationsPage() {
           </Button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1" role="group" aria-label={t("notifications.filterLabel")}>
-          {[["all",t("notifications.filterAll")],["LIKE",t("notifications.filterLikes")],["REPLY",t("notifications.filterReplies")],["FOLLOW",t("notifications.filterFollows")],["MENTION",t("notifications.filterMentions")],["QUOTE",t("notifications.filterQuotes")],["REPOST",t("notifications.filterReposts")],["FOLLOW_REQUEST",t("notifications.filterRequests")]].map(([value,label]) => (
-            <button key={value} type="button" aria-pressed={typeFilter === value} onClick={() => setTypeFilter(value)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${typeFilter === value ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>{label}</button>
-          ))}
+        <div className="mt-4 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card)" role="group" aria-label={t("notifications.filterLabel")}>
+          {([
+            ["all", "notifications.filterAll"],
+            ["LIKE", "notifications.filterLikes"],
+            ["REPLY", "notifications.filterReplies"],
+            ["FOLLOW", "notifications.filterFollows"],
+            ["MENTION", "notifications.filterMentions"],
+            ["QUOTE", "notifications.filterQuotes"],
+            ["REPOST", "notifications.filterReposts"],
+            ["FOLLOW_REQUEST", "notifications.filterRequests"],
+          ] as const).map(([value, key]) => {
+            const Icon = value === "all" ? Bell : TYPE_META[value].icon;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={typeFilter === value}
+                onClick={() => setTypeFilter(value)}
+                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {t(key)}
+              </button>
+            );
+          })}
         </div>
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {notificationsQuery.isPending ? (
@@ -225,7 +246,7 @@ function NotificationsPage() {
                         <UserAvatar name={item.actor.name} image={item.actor.image} />
                       </Link>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-6 text-foreground">
+                        <p className="text-sm leading-6 wrap-anywhere text-foreground">
                           <Icon className="mr-1.5 inline size-4 align-[-2px] text-primary-text" aria-hidden="true" />
                           <Link
                             to="/users/$userId"

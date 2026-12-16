@@ -18,6 +18,7 @@ import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { defaultThemeSlug, themes } from "../astryx-themes";
 import { I18nProvider, translate, useI18n } from "@/lib/i18n";
 import { applyStoredPreferences, getLanguage } from "@/lib/preferences";
+import { staticTitleKeyForPath } from "@/lib/route-transition";
 import type { trpc } from "@/utils/trpc";
 
 
@@ -30,9 +31,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: RootErrorComponent,
-  head: () => {
+  head: ({ matches }) => {
     const language = getLanguage();
     const title = translate(language, "meta.title");
+    const titleKey = staticTitleKeyForPath(matches.at(-1)?.fullPath ?? "/");
+    const shareTitle = titleKey ? translate(language, titleKey) : title;
     const description = translate(language, "meta.description");
     return {
     meta: [
@@ -40,10 +43,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       { name: "description", content: description },
       { property: "og:site_name", content: "incommon" },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: title },
+      { property: "og:title", content: shareTitle },
       { property: "og:description", content: description },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: title },
+      { name: "twitter:title", content: shareTitle },
       { name: "twitter:description", content: description },
       { name: "theme-color", content: "#149BF3" },
     ],

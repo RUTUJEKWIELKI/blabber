@@ -171,6 +171,19 @@ describe("rich text parser — blocks and nesting", () => {
     expect(parseRichText("# Title\n\n## Sub")[0]).toMatchObject({ type: "heading", level: 1 });
   });
 
+  it.each(["*️⃣", "*⃣"])("preserves %s keycaps alongside literal and formatting stars", (keycap) => {
+    const pair = keycap + keycap;
+    expect(inline(pair)).toEqual([{ type: "text", value: pair }]);
+    expect(inline(`*${pair}*`)).toEqual([
+      { type: "italic", children: [{ type: "text", value: pair }] },
+    ]);
+    expect(inline(`**a${keycap}b**`)).toEqual([
+      { type: "bold", children: [{ type: "text", value: `a${keycap}b` }] },
+    ]);
+    expect(inline(`**a*${keycap}`)).toEqual([{ type: "text", value: `**a*${keycap}` }]);
+    expect(inline(`\\*${keycap}\\*`)).toEqual([{ type: "text", value: `*${keycap}*` }]);
+  });
+
   it("emoji pass through untouched, also inside formatting", () => {
     expect(richTextToPlainText("cześć 👋 **🔥 ogień** 🎉")).toBe("cześć 👋 🔥 ogień 🎉");
   });

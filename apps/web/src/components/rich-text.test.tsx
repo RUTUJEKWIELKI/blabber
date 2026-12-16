@@ -91,6 +91,17 @@ describe("spoilers", () => {
     expect(onCardClick).not.toHaveBeenCalled();
   });
 
+  it("masks color emoji as a whole and reveals the original Unicode text", async () => {
+    const user = userEvent.setup();
+    const text = "👩🏽‍💻🇵🇱🏳️‍🌈1️⃣";
+    render(<RichText content={`||**${text}**||`} />);
+    const button = screen.getByRole("button", { name: "Show spoiler" });
+    expect(button.querySelector('[aria-hidden="true"]')).toHaveClass("opacity-0");
+    await user.click(button);
+    expect(button.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(button.querySelector("strong")?.textContent).toBe(text);
+  });
+
   it("keyboard: Enter reveals, Enter hides again", async () => {
     const user = userEvent.setup();
     render(<RichText content="||Secret message||" />);

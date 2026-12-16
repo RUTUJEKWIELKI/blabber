@@ -11,7 +11,7 @@ function savedSlots() {
 }
 
 export function WallpaperSettings() {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const [enabled, setEnabled] = useState(isWallpaperEnabled);
   const [selected, select] = useState(getWallpaper);
 
@@ -86,7 +86,7 @@ export function WallpaperSettings() {
               </label>
             ))}
             {photos.map((slot, index) => {
-              const name = `${t("wallpaper.photo")} ${index + 1}`;
+              const name = `${t("wallpaper.photo")} ${formatNumber(index + 1)}`;
               return (
                 <div key={slot} className="relative">
                   <label className="wallpaper-option @max-xs:text-xs!" style={{ "--wallpaper": `url("${readPhoto(slot)}")` } as CSSProperties}>
@@ -117,7 +117,7 @@ export function WallpaperSettings() {
               </label>
               <span>{t("wallpaper.formats")}</span>
             </> : <span>{t("wallpaper.full")}</span>}
-            <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums">{photos.length} / {PHOTO_SLOTS.length}</span>
+            <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-xs tabular-nums">{formatNumber(photos.length)} / {formatNumber(PHOTO_SLOTS.length)}</span>
           </footer>
           {failed && <p role="alert" className="mt-2 text-sm text-destructive">{t("wallpaper.error")}</p>}
         </>

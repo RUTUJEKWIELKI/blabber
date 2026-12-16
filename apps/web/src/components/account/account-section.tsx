@@ -5,6 +5,7 @@ import { Download, KeyRound, MailCheck, MonitorSmartphone, ShieldAlert, Users } 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { SettingsChoiceRow } from "@/components/settings-choice-row";
 import { authClient } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -43,42 +44,6 @@ function Block({ title, body, icon, children }: { title: string; body?: string; 
       </h3>
       {body && <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>}
       <div className="mt-3">{children}</div>
-    </div>
-  );
-}
-
-function ChoiceRow<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  disabled = false,
-}: {
-  label: string;
-  value: T;
-  options: Array<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
-      <span className="text-sm font-medium">{label}</span>
-      <span className="flex flex-wrap gap-1" role="group" aria-label={label}>
-        {options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant={value === option.value ? "default" : "outline"}
-            className="min-h-11 rounded-full font-semibold"
-            aria-pressed={value === option.value}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </span>
     </div>
   );
 }
@@ -480,7 +445,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           {data && (
             <>
           {fields.map(({ field, labelKey, fallback }) => (
-            <ChoiceRow
+            <SettingsChoiceRow
               key={field}
               label={t(labelKey)}
               value={(data?.fieldVisibility[field] ?? fallback) as "everyone" | "followers" | "onlyMe"}
@@ -489,7 +454,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               onChange={(visibility) => setVisibility.mutate({ field, visibility })}
             />
           ))}
-          <ChoiceRow
+          <SettingsChoiceRow
             label={t("account.privateAccount")}
             value={data?.privacy.isPrivate ? "on" : "off"}
             options={[
@@ -499,21 +464,21 @@ export function AccountSecuritySection({ user }: { user: any }) {
             disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ isPrivate: value === "on" })}
           />
-          <ChoiceRow
+          <SettingsChoiceRow
             label={t("account.chatWhoCanMessage")}
             value={(data?.privacy.chatWhoCanMessage ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
             disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanMessage) => updatePrivacy.mutate({ chatWhoCanMessage })}
           />
-          <ChoiceRow
+          <SettingsChoiceRow
             label={t("account.chatWhoCanCall")}
             value={(data?.privacy.chatWhoCanCall ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
             disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanCall) => updatePrivacy.mutate({ chatWhoCanCall })}
           />
-          <ChoiceRow
+          <SettingsChoiceRow
             label={t("account.chatReadReceipts")}
             value={data?.privacy.chatReadReceipts === false ? "off" : "on"}
             options={[
@@ -523,7 +488,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ chatReadReceipts: value === "on" })}
           />
-          <ChoiceRow
+          <SettingsChoiceRow
             label={t("account.chatShowActivity")}
             value={data?.privacy.chatShowActivity === false ? "off" : "on"}
             options={[

@@ -315,7 +315,7 @@ export function ProfileHeader({
           {profile.mutualFollowers && profile.mutualFollowers.length > 0 && (
             <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
               <Users className="size-4 shrink-0" aria-hidden="true" />
-              {t("common.followedBy")} {profile.mutualFollowers.map((person) => person.name).join(", ")}
+              {t("common.followedBy")} {new Intl.ListFormat(language, { type: "conjunction" }).format(profile.mutualFollowers.map((person) => person.name))}
             </p>
           )}
         </header>

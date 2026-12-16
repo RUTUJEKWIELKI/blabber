@@ -5,6 +5,7 @@ import { Eraser, ImagePlus, Pencil, Trash2, Type, Video } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ContentSwatches } from "@/components/content-swatches";
 import { UserSearchPicker, inputCls, labelCls, type PersonUser } from "@/components/extras/shared";
 import { SimpleDialog } from "@/components/post-extras";
 import { useI18n } from "@/lib/i18n";
@@ -12,7 +13,7 @@ import { uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 
 import { StoryElements } from "./story-elements";
-import { STORY_BACKGROUND_CLASSES, STORY_DRAW_COLORS, type SocialStory, type StoryElement } from "./types";
+import { STORY_BACKGROUNDS, STORY_BACKGROUND_CLASSES, STORY_DRAW_COLORS, type SocialStory, type StoryElement } from "./types";
 
 const STICKERS = ["❤️", "🔥", "😂", "👏", "🎉", "☕", "🌿", "⭐", "👀", "💯"];
 const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
@@ -57,7 +58,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
   const [customIds, setCustomIds] = useState<string[]>([]);
   const [coAuthors, setCoAuthors] = useState<PersonUser[]>([]);
   const [drawing, setDrawing] = useState(false);
-  const [drawColor, setDrawColor] = useState<string>(STORY_DRAW_COLORS[0]);
+  const [drawColor, setDrawColor] = useState<string>(STORY_DRAW_COLORS[0].color);
   const canvasRef = useRef<HTMLDivElement>(null);
   const currentStroke = useRef<Array<[number, number]> | null>(null);
   const [, forceStroke] = useState(0);
@@ -257,22 +258,13 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           />
         </label>
 
-        <div>
-          <span className="text-sm font-medium">{t("extras.storyBackground")}</span>
-          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("extras.storyBackground")}>
-            {Object.entries(STORY_BACKGROUND_CLASSES).map(([key, cls]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={background === key}
-                aria-label={key}
-                onClick={() => setBackground(key)}
-                className={`h-11 w-14 cursor-pointer rounded-xl border ${cls} ${background === key ? "border-primary ring-2 ring-ring" : "border-border"}`}
-              />
-            ))}
-          </div>
-        </div>
-
+        <ContentSwatches
+          label={t("extras.storyBackground")}
+          options={STORY_BACKGROUNDS}
+          value={background}
+          swatches={STORY_BACKGROUND_CLASSES}
+          onChange={setBackground}
+        />
 
         <fieldset className="rounded-2xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">{t("social.storyElements")}</legend>
@@ -318,7 +310,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={emoji}
+                  aria-label={t("contentUi.addSticker", { sticker: emoji })}
                   className="min-h-11 min-w-11 cursor-pointer rounded-full text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   onClick={() => addElement({ id: nextId(), type: "sticker", emoji, x: 50, y: 45, size: 44 })}
                 >
@@ -328,16 +320,17 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             </div>
           </div>
           {drawing && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("social.storyDrawColor")}>
               <span className="text-sm font-medium">{t("social.storyDrawColor")}</span>
-              {STORY_DRAW_COLORS.map((color) => (
+              {STORY_DRAW_COLORS.map(({ color, label }) => (
                 <button
                   key={color}
                   type="button"
-                  aria-label={color}
+                  aria-label={t(label)}
+                  title={t(label)}
                   aria-pressed={drawColor === color}
                   onClick={() => setDrawColor(color)}
-                  className={`size-11 cursor-pointer rounded-full border ${drawColor === color ? "ring-2 ring-ring" : "border-border"}`}
+                  className={`size-11 cursor-pointer rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${drawColor === color ? "ring-2 ring-ring ring-offset-2 ring-offset-card" : "border-border"}`}
                   style={{ backgroundColor: color }}
                 />
               ))}

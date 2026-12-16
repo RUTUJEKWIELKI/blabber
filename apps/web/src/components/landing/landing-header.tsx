@@ -2,7 +2,7 @@ import { HStack } from "@astryxdesign/core/Stack";
 import { Link } from "@tanstack/react-router";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
-import { ModeToggle } from "@/components/mode-toggle";
+import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n } from "@/lib/i18n";
 
 import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
@@ -33,11 +33,11 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
           ? "min-h-18 border-b border-foreground/20 sm:min-h-21"
           : "mx-auto min-h-16 w-full max-w-6xl px-3 sm:px-8"}
       >
-        <Link to="/" className="inline-flex min-h-11 shrink-0 items-center text-xl text-foreground sm:text-2xl">
-          <BrandWordmark className={onLanding ? "font-bold tracking-tighter sm:text-3xl" : undefined} />
+        <Link to="/" className="inline-flex min-h-11 shrink-0 items-center text-lg text-foreground sm:text-2xl">
+          <BrandWordmark className={onLanding ? "font-bold tracking-tighter xl:text-3xl" : undefined} />
         </Link>
 
-        <nav aria-label={t("landing.navLabel")} className="hidden items-center gap-7 lg:flex">
+        <nav aria-label={t("landing.navLabel")} className="hidden items-center gap-3 lg:flex xl:gap-7">
           {ANCHORS.map(({ label, hash }) => {
             const title = t(access === "member" && hash === "jak-to-dziala" ? "beta7.landingEyebrow" : label);
             return onLanding ? (
@@ -52,12 +52,12 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
           })}
         </nav>
 
-        <HStack align="center" wrap="wrap" gap={3} className="max-w-full">
-          <ModeToggle />
-          {guest && <SignInLink className={`${textAction} shrink-0 whitespace-nowrap sm:mr-2`} />}
+        <HStack align="center" wrap="wrap" gap={1} className="max-w-full">
+          <PublicPreferences />
+          {guest && <SignInLink className={`${textAction} shrink-0 text-center max-sm:max-w-24 sm:mr-2 sm:whitespace-nowrap xl:mr-4 xl:ml-2`} />}
           <AccessLink
             access={access}
-            className={`inline-flex min-h-11 min-w-0 items-center justify-center rounded-full bg-foreground px-4 py-2 text-center text-sm font-semibold text-background hover:bg-primary-text hover:text-card ${guest ? "max-sm:hidden" : ""}`}
+            className={`inline-flex min-h-11 min-w-0 items-center justify-center rounded-full bg-foreground px-2 py-2 max-sm:max-w-24 sm:px-3 xl:px-4 text-center text-sm font-semibold text-background hover:bg-primary-text hover:text-card ${guest ? "max-sm:hidden" : ""}`}
           />
         </HStack>
       </HStack>

@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import SocialAppShell from "@/components/social-app-shell";
-import { formatTime } from "@/lib/format";
+import { formatDateTime, formatTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
@@ -20,7 +21,6 @@ type HealthReport = {
   checkedAt: Date;
   status?: string;
   version?: string;
-  database?: string;
   serverTime?: string;
   services?: {
     database?: string;
@@ -34,8 +34,8 @@ type HealthReport = {
 
 type HealthState =
   | { phase: "loading" }
-  | { phase: "ready"; report: HealthReport }
-  | { phase: "error"; message: string; checkedAt: Date };
+  | { phase: "ready"; report: HealthReport; refreshing: boolean }
+  | { phase: "error"; checkedAt: Date };
 
 function stringField(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
@@ -46,11 +46,7 @@ function stringField(record: Record<string, unknown>, keys: string[]): string | 
   return undefined;
 }
 
-/**
- * Reads `${server}/health`. The server does not expose that route yet (only
- * `GET /` returning "OK"), so a 404 falls back to `/` and the page reports
- * what it actually measured instead of inventing fields.
- */
+/** Older installations may expose only the root health check. */
 async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
   const origin = serverOrigin();
   const started = performance.now();
@@ -77,12 +73,10 @@ async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
     httpStatus: response.status,
     latencyMs,
     checkedAt: new Date(),
-    status:
-      stringField(fields, ["status", "state"]) ??
-      (text.trim() && text.trim().length <= 40 ? text.trim() : undefined),
+    status: stringField(fields, ["status", "state"])?.toLowerCase() ??
+      (/^ok$/i.test(text.trim()) ? "ok" : undefined),
     version: stringField(fields, ["version", "release", "commit"]),
-    database: stringField(fields, ["db", "database", "postgres"]),
-    serverTime: stringField(fields, ["time", "timestamp", "now", "uptime"]),
+    serverTime: stringField(fields, ["time", "timestamp", "now"]),
     services:
       fields.services && typeof fields.services === "object"
         ? (fields.services as HealthReport["services"])
@@ -100,17 +94,15 @@ function StatusPage() {
     const controller = new AbortController();
     abortRef.current = controller;
     setState((previous) =>
-      previous.phase === "ready" ? previous : { phase: "loading" },
+      previous.phase === "ready" ? { ...previous, refreshing: true } : { phase: "loading" },
     );
     try {
       const report = await fetchHealth(controller.signal);
-      if (!controller.signal.aborted) setState({ phase: "ready", report });
-    } catch (error) {
+      if (!controller.signal.aborted) setState({ phase: "ready", report, refreshing: false });
+    } catch {
       if (controller.signal.aborted) return;
       setState({
         phase: "error",
-        message:
-          "status.couldNotReach",
         checkedAt: new Date(),
       });
     }
@@ -122,120 +114,129 @@ function StatusPage() {
   }, [refresh]);
 
   const report = state.phase === "ready" ? state.report : null;
-  const serviceValue = (value?: string) =>
-    value === "ok"
-      ? t("beta7.statusOk")
-      : value === "error"
-        ? t("beta7.statusError")
-        : value === "not_configured"
-          ? t("beta7.statusNotConfigured")
-          : t("status.notReported");
-  const serviceRows: { label: string; value: string }[] = report?.services
-    ? [
-        { label: t("beta7.statusDatabase"), value: serviceValue(report.services.database) },
-        { label: t("beta7.statusRedis"), value: serviceValue(report.services.redis) },
-        { label: t("beta7.statusStorage"), value: serviceValue(report.services.storage) },
-        {
-          label: t("beta7.statusJobs"),
-          value:
-            report.services.jobsPending !== undefined
-              ? `${serviceValue(report.services.jobs)} · ${t("beta7.statusJobsDetail", {
-                  pending: formatNumber(report.services.jobsPending),
-                  failed: formatNumber(report.services.jobsFailed ?? 0),
-                })}`
-              : serviceValue(report.services.jobs),
-        },
-      ]
-    : [];
-  const rows: { label: string; value: string }[] = report
-    ? [
-        { label: t("status.server"), value: report.ok ? t("status.reachable") : t("status.respondingError") },
-        {
-          label: t("status.statusLabel"),
-          value:
-            report.status === "degraded"
-              ? t("beta7.statusDegraded")
-              : report.status === "ok"
-                ? t("beta7.statusOk")
-                : (report.status ?? "—"),
-        },
-        { label: t("status.version"), value: report.version ?? t("status.notReported") },
-        ...serviceRows,
-        { label: t("status.serverTime"), value: report.serverTime ?? t("status.notReported") },
-        { label: t("status.endpoint"), value: `${serverOrigin()}${report.endpoint}` },
-        { label: t("status.http"), value: formatNumber(report.httpStatus) },
-        { label: t("status.responseTime"), value: `${formatNumber(report.latencyMs)} ms` },
-        { label: t("status.checked"), value: formatTime(report.checkedAt, language) },
-      ]
-    : [];
+  const checking = state.phase === "loading" || (state.phase === "ready" && state.refreshing);
+  const serviceValue = (value?: string) => {
+    switch (value) {
+      case "ok": return t("beta7.statusOk");
+      case "degraded": return t("beta7.statusDegraded");
+      case "error": return t("beta7.statusError");
+      case "not_configured": return t("beta7.statusNotConfigured");
+      default: return t("status.notReported");
+    }
+  };
+  const services = report?.services;
+  const serviceRows = services ? [
+    { label: t("beta7.statusDatabase"), value: services.database },
+    { label: t("beta7.statusRedis"), value: services.redis },
+    { label: t("beta7.statusStorage"), value: services.storage },
+    {
+      label: t("beta7.statusJobs"), value: services.jobs,
+      detail: services.jobsPending !== undefined && services.jobsFailed !== undefined
+        ? t("beta7.statusJobsDetail", {
+            pending: formatNumber(services.jobsPending),
+            failed: formatNumber(services.jobsFailed),
+          })
+        : undefined,
+    },
+  ] : [];
+  const serverTime = report?.serverTime && formatDateTime(report.serverTime, language);
+  const rows = report ? [
+    { label: t("status.server"), value: report.ok ? t("status.reachable") : t("status.respondingError") },
+    { label: t("status.version"), value: report.version ?? t("status.notReported") },
+    { label: t("status.serverTime"), value: serverTime || t("status.notReported") },
+    { label: t("status.endpoint"), value: `${serverOrigin()}${report.endpoint}` },
+    { label: t("status.http"), value: String(report.httpStatus) },
+  ] : [];
+  const summary = report && (
+    report.status && (report.ok || report.status === "degraded")
+      ? serviceValue(report.status)
+      : report.ok ? t("status.reachable") : t("status.respondingError")
+  );
+  const unhealthy = report && (!report.ok || report.status === "degraded" || report.status === "error");
+  const SummaryIcon = unhealthy ? AlertTriangle : report?.status === "ok" ? CheckCircle2 : Activity;
 
   return (
-    // NOTE for the coordinator: SocialPage has no "status" member yet, so the
-    // shell highlights Profile. Add "status" to SocialPage and pass it here.
     <SocialAppShell activePage="status">
-      <section className="py-6 sm:py-8">
-        <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
-          {t("nav.status")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("status.subtitle")}
-        </p>
+      <section className="v3-page min-w-0 space-y-6">
+        <header className="space-y-2">
+          <section className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="v3-title">{t("nav.status")}</h1>
+            <button type="button" onClick={() => void refresh()} disabled={checking}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-card px-4 text-sm font-semibold hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-70">
+              <RefreshCw aria-hidden="true" className={checking ? "size-4 motion-safe:animate-spin" : "size-4"} />
+              {t("status.refresh")}
+            </button>
+          </section>
+          <p className="v3-subtitle">{t("status.subtitle")}</p>
+        </header>
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
-          {state.phase === "loading" ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
-              {t("status.checking")}
+        {state.phase === "loading" ? (
+          <p className="text-sm text-muted-foreground" role="status">{t("status.checking")}</p>
+        ) : state.phase === "error" ? (
+          <section role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+            <h2 className="v3-section-title">{t("status.unreachable")}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              {t("status.couldNotReach")} {t("status.checkedAt", { time: formatTime(state.checkedAt, language) })}
             </p>
-          ) : state.phase === "error" ? (
-            <div className="px-4 py-6" role="alert">
-              <p className="text-sm font-semibold">{t("status.unreachable")}</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                {t("status.couldNotReach")} {t("status.checkedAt", { time: formatTime(state.checkedAt, language) })}
+          </section>
+        ) : report && (
+          <>
+            <section role="status" aria-busy={checking} className="rounded-2xl border border-border bg-card p-5">
+              <h2 className="v3-section-title flex items-center gap-2">
+                <SummaryIcon aria-hidden="true" className={unhealthy ? "size-5 shrink-0 text-destructive" : "size-5 shrink-0 text-primary-text"} />
+                {summary}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground tabular-nums">
+                {t("status.checkedAt", { time: formatTime(report.checkedAt, language) })}{" "}
+                {t("status.responseTime")}: {t("monitoring.ms", { count: report.latencyMs })}
               </p>
-            </div>
-          ) : (
-            <dl>
-              {rows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3 last:border-b-0"
-                >
-                  <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                  <dd className="min-w-0 truncate text-right text-sm font-medium">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
+            </section>
+            {serviceRows.length > 0 && (
+              <section>
+                <h2 className="v3-section-title">{t("beta7.statusServices")}</h2>
+                <StatusRows rows={serviceRows.map((row) => ({
+                  label: row.label, value: serviceValue(row.value),
+                  detail: row.detail, error: row.value === "error",
+                }))} />
+              </section>
+            )}
+            <section>
+              <h2 className="v3-section-title">{t("admin.actionDetails")}</h2>
+              <StatusRows rows={rows} />
+              {report.endpoint === "/" && (
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {t("status.noHealthRoute", { health: "/health", root: "GET /" })}
+                </p>
+              )}
+            </section>
+          </>
+        )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("status.refresh")}
-          </button>
-          <a
-            href="/explore"
-            className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("nav.explore")}
-          </a>
-          <Link
-            to="/search"
-            className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("nav.search")}
-          </Link>
-        </div>
-
-        {report && report.endpoint === "/" ? (
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            {t("status.noHealthRoute", { health: "/health", root: "GET /" })}
-          </p>
-        ) : null}
+        <nav className="flex flex-wrap items-center gap-5 border-t border-border pt-3 text-sm font-semibold text-primary-text">
+          <Link className="inline-flex min-h-11 items-center hover:underline" to="/explore">{t("nav.explore")}</Link>
+          <Link className="inline-flex min-h-11 items-center hover:underline" to="/search">{t("nav.search")}</Link>
+          <Link className="inline-flex min-h-11 items-center hover:underline" to="/help">{t("beta7.navHelp")}</Link>
+        </nav>
       </section>
     </SocialAppShell>
+  );
+}
+
+
+function StatusRows({ rows }: {
+  rows: Array<{ label: string; value: string; error?: boolean; detail?: string }>;
+}) {
+  return (
+    <dl className="mt-2 grid min-w-0 gap-x-4 text-sm sm:grid-cols-2 sm:gap-x-0">
+      {rows.map((row) => (
+        <Fragment key={row.label}>
+          <dt className="border-t border-border pt-3 text-muted-foreground sm:py-3 sm:pe-3">{row.label}</dt>
+          <dd className="min-w-0 pt-1 pb-3 font-medium tabular-nums wrap-anywhere sm:border-t sm:border-border sm:py-3 sm:text-end">
+            <bdi className={row.error ? "text-destructive" : undefined}>{row.value}</bdi>
+            {row.detail && <small className="block text-xs text-muted-foreground">{row.detail}</small>}
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }

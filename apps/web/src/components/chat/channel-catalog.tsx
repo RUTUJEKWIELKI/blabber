@@ -83,7 +83,7 @@ export function ChannelCatalog() {
               return (
                 <li key={item.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="relative shrink-0">
-                    <UserAvatar name={item.name ?? "?"} image={item.imageUrl} />
+                    <UserAvatar name={item.name || t("contentUi.unnamedChannel")} image={item.imageUrl} />
                     <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
                       <Hash className="size-3" aria-hidden="true" />
                     </span>
@@ -94,7 +94,7 @@ export function ChannelCatalog() {
                       params={{ conversationId: item.id }}
                       className="block truncate text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      {item.name}
+                      {item.name || t("contentUi.unnamedChannel")}
                     </Link>
                     {item.description && (
                       <span className="block truncate text-sm text-muted-foreground">{item.description}</span>

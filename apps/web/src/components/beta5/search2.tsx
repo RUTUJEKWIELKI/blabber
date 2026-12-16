@@ -46,7 +46,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
   to: string;
   mediaOnly: boolean;
 }) {
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries();
   const onError = (error: unknown) => toast.error(tError(error as never));
@@ -103,9 +103,9 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
           </div>
           <ul className="flex flex-wrap gap-1">
             {history.data.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="min-w-0 max-w-full">
                 <button type="button" onClick={() => onRunSearch(item.query)}
-                  className="min-h-11 cursor-pointer rounded-xl border border-border bg-card px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                  className="min-h-11 max-w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                   {item.query}
                 </button>
               </li>
@@ -116,14 +116,18 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
 
       <div className="mt-4">
         <h3 className="text-sm font-semibold">{t("beta5.searchSaved")}</h3>
-        {!saved.data?.length ? (
+        {saved.isError ? (
+          <p role="alert" className="mt-1 text-sm text-destructive">{t("contentUi.savedSearchError")}</p>
+        ) : saved.isPending ? (
+          <LoadingLine />
+        ) : !saved.data?.length ? (
           <p className="mt-1 text-sm text-muted-foreground">{t("beta5.searchSavedEmpty")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
             {saved.data.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <button type="button" onClick={() => onRunSearch(item.query)}
-                  className="min-h-11 flex-1 cursor-pointer text-left text-sm focus-visible:outline-2 focus-visible:outline-ring">
+                  className="min-h-11 min-w-0 flex-1 cursor-pointer text-left text-sm focus-visible:outline-2 focus-visible:outline-ring">
                   <span className="font-semibold">{item.name}</span>{" "}
                   <span className="text-muted-foreground">{item.query}</span>
                 </button>
@@ -133,7 +137,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
                   {t("beta5.searchAlert")}
                 </label>
                 <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
-                  aria-label={t("common.delete")}
+                  aria-label={t("contentUi.deleteSearch", { name: item.name })}
                   onClick={() => deleteSaved.mutate({ id: item.id })}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
@@ -168,7 +172,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
         <>
 
           {results.isPending ? <LoadingLine /> : results.isError || !results.data ? (
-            <p className="mt-4 text-sm text-destructive" role="alert">{t("search.couldNotSearchPeople")}</p>
+            <p className="mt-4 text-sm text-destructive" role="alert">{t("contentUi.searchError")}</p>
           ) : (
             <div className="mt-4 space-y-6">
               {results.data.didYouMean.length > 0 && (
@@ -187,7 +191,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
                   <h3 className="text-sm font-semibold">{t("beta5.searchSuggestions")}</h3>
                   <ul className="mt-1 flex flex-wrap gap-1">
                     {results.data.suggestions.map((suggestion) => (
-                      <li key={suggestion}>
+                      <li key={suggestion} className="min-w-0 max-w-full">
                         <button type="button" onClick={() => onRunSearch(suggestion)}
                           className="min-h-11 cursor-pointer rounded-xl border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                           {suggestion}
@@ -226,7 +230,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
                           <li key={channel.id} className="px-3 py-2 text-sm">
                             <Link to="/messages/$conversationId" params={{ conversationId: channel.id }}
                               className="font-semibold underline-offset-4 hover:underline">
-                              <Highlighted text={channel.name ?? channel.id} query={query} />
+                              <Highlighted text={channel.name || t("contentUi.unnamedChannel")} query={query} />
                             </Link>
                             {channel.description && <span className="block text-muted-foreground"><Highlighted text={channel.description} query={query} /></span>}
                           </li>
@@ -265,7 +269,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
                           <li key={item.id}>
                             <Link to="/posts/$postId" params={{ postId: item.id }}
                               className="block focus-visible:outline-2 focus-visible:outline-ring">
-                              <img src={item.imageUrl} alt={item.imageAlt ?? ""}
+                              <img src={item.imageUrl} alt={item.imageAlt || (item.content?.trim() ? "" : t("common.openPost"))}
                                 loading="lazy" className="aspect-square w-full rounded-2xl object-cover" />
                               <span className="mt-1 block truncate text-xs text-muted-foreground">
                                 <Highlighted text={item.content} query={query} />
@@ -286,7 +290,7 @@ export function Search2({ query, onRunSearch, kind, from, to, mediaOnly }: {
                       <li key={tag}>
                         <button type="button" onClick={() => onRunSearch(`#${tag}`)}
                           className="min-h-11 cursor-pointer rounded-xl border border-border px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-                          #{tag} <span className="text-muted-foreground">{count}</span>
+                          #{tag} <span className="text-muted-foreground">{formatNumber(count)}</span>
                         </button>
                       </li>
                     ))}

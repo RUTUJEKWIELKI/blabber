@@ -241,7 +241,7 @@ function StoryViewer({
           }`}
         >
           {story.mediaUrl && story.mediaType === "video" ? (
-            <video src={story.mediaUrl} className="max-h-[60dvh] w-full object-cover" controls autoPlay playsInline />
+            <video aria-label={t("extras.viewStory", { name: group.user.name })} src={story.mediaUrl} className="max-h-[60dvh] w-full object-cover" controls autoPlay playsInline />
           ) : story.mediaUrl ? (
             <img
               src={story.mediaUrl}
@@ -266,7 +266,7 @@ function StoryViewer({
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={emoji}
+                  aria-label={t("contentUi.react", { emoji })}
                   disabled={react.isPending}
                   className="min-h-11 min-w-11 cursor-pointer rounded-full text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                   onClick={() => react.mutate({ storyId: story.id, emoji })}

@@ -87,7 +87,7 @@ export function PostComposer({
   className?: string;
 }) {
   const queryClient = useQueryClient();
-  const { t, tMessage, language } = useI18n();
+  const { t, tMessage, language, formatNumber } = useI18n();
   const fieldId = useId();
   // One stable draft identity per account + context (post / reply /
   // quote). Editing an existing draft writes back to its exact key, so
@@ -593,7 +593,8 @@ export function PostComposer({
                 void handleImageFile(file);
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
+                // Some IMEs clear isComposing before the final Enter (keyCode 229).
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 if (richEditor.handleKeyDown(event)) {
                   dismissSuggestions();
                   return;
@@ -703,7 +704,7 @@ export function PostComposer({
                 />
               </svg>
               <small aria-hidden="true" className={cn("text-xs", remaining <= 20 && "font-semibold text-destructive")}>
-                {content.length}/{maxLength}
+                {formatNumber(content.length)}/{formatNumber(maxLength)}
               </small>
               <small className="sr-only" aria-live="polite" aria-atomic="true">
                 {t("count.charactersLeft", { count: remaining })}
@@ -726,7 +727,7 @@ export function PostComposer({
                   {threadParts.map((part, index) => (
                     <li key={index} className="border-l-2 border-primary/30 pl-3">
                       <p className="mb-1 text-xs font-semibold text-primary-text">
-                        {t("social.threadPosition", { position: index + 1, total: threadParts.length })}
+                        {t("social.threadPosition", { position: formatNumber(index + 1), total: formatNumber(threadParts.length) })}
                       </p>
                       <RichText content={part} />
                     </li>
@@ -818,7 +819,7 @@ export function PostComposer({
                 >
                   <ImagePlus className="size-5" aria-hidden="true" />
                   <small className="hidden text-sm @md:inline">{t("composer.image")}</small>
-                  {showImage && gallery.length > 0 && <small className="text-xs font-semibold text-primary-text">{gallery.length}</small>}
+                  {showImage && gallery.length > 0 && <small className="text-xs font-semibold text-primary-text">{formatNumber(gallery.length)}</small>}
                 </Button>
                 {mode === "post" && (
                   <Button

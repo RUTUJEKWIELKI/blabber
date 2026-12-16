@@ -6,10 +6,11 @@ import { BellRing, History, Moon, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ContentTabs } from "@/components/content-tabs";
 import { EmptyBox, ErrorLine, inputCls, labelCls, LoadingLine, panelCls } from "@/components/extras/shared";
 import { UserAvatar } from "@/components/user-avatar";
 import { localMinute, minuteToTime, timeToMinute } from "@/lib/beta5";
-import { formatDate, formatRelativeTime } from "@/lib/format";
+import { formatDate, formatDateOnly, formatRelativeTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 import { RichText } from "@/components/rich-text";
@@ -50,7 +51,7 @@ type Item = {
  * disclosure toggle (A22).
  */
 export function NotificationCenter() {
-  const { t, tError, language } = useI18n();
+  const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries();
   const onError = (error: unknown) => toast.error(tError(error as never));
@@ -93,8 +94,9 @@ export function NotificationCenter() {
   if (center.isPending) return <div className="mt-6"><LoadingLine /></div>;
   if (center.isError || !center.data) return <div className="mt-6"><ErrorLine /></div>;
   const data = center.data;
-  const weekday = (day: number) =>
-    new Intl.DateTimeFormat(language, { weekday: "long" }).format(new Date(Date.UTC(2026, 11, 13 + day)));
+  // The backend groups by UTC date and uses getUTCDay() for the digest.
+  // Localize their labels, not the underlying day, even west of UTC.
+  const weekday = new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" });
 
   const renderItem = (item: Item, extra?: string | null) => (
     <li key={item.id} className="px-4 py-3">
@@ -118,7 +120,7 @@ export function NotificationCenter() {
                 {t("beta5.notifQuickReply")}
               </Button>
             )}
-            <label className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
+            <label className="inline-flex min-h-11 min-w-0 flex-wrap items-center gap-1 text-sm text-muted-foreground">
               {t("beta5.notifSnooze")}
               <Select
                 aria-label={t("beta5.notifSnooze")}
@@ -143,16 +145,16 @@ export function NotificationCenter() {
             <div className="mt-2">
               <div className="flex flex-wrap gap-1">
                 {data.prefs.quickReplies.map((preset) => (
-                  <Button key={preset} type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold"
+                  <Button key={preset} type="button" size="sm" variant="outline" className="h-auto min-h-11 max-w-full rounded-xl font-semibold wrap-anywhere whitespace-normal"
                     onClick={() => quickReply.mutate({ notificationId: item.id, text: preset })}>
                     {preset}
                   </Button>
                 ))}
               </div>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   value={replyText} onChange={(e) => setReplyText(e.target.value)}
-                  aria-label={t("beta5.notifQuickReply")} className={inputCls}
+                  aria-label={t("beta5.notifQuickReply")} className={`${inputCls} min-w-0 flex-1 basis-40`}
                 />
                 <Button type="button" className="mt-1 min-h-11 shrink-0 rounded-full font-semibold"
                   disabled={!replyText.trim() || quickReply.isPending}
@@ -168,7 +170,7 @@ export function NotificationCenter() {
   );
 
   return (
-    <section aria-label={t("beta5.notifCenter")} className={`mt-6 ${panelCls}`}>
+    <section aria-label={t("beta5.notifCenter")} className={`mt-6 min-w-0 wrap-anywhere ${panelCls}`}>
       <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
         <BellRing className="size-5 text-primary-text" aria-hidden="true" />
         {t("beta5.notifCenter")}
@@ -181,7 +183,7 @@ export function NotificationCenter() {
       {data.digest && !data.digest.readAt && (
         <div className="mt-3 rounded-xl border border-border px-3 py-2 text-sm">
           <p className="font-semibold">{t("beta5.notifDigestTitle")}</p>
-          <p className="text-muted-foreground">{t("beta5.notifDigestBody", { total: data.digest.summary.total })}</p>
+          <p className="text-muted-foreground">{t("contentUi.lastWeek", { notifications: t("contentUi.notifications", { count: data.digest.summary.total }) })}</p>
           <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
             onClick={() => digestRead.mutate({ id: data.digest!.id })}>
             {t("notifications.markAsRead")}
@@ -193,7 +195,7 @@ export function NotificationCenter() {
           <p className="font-semibold">{t("beta5.notifSearchAlerts")}</p>
           <ul className="mt-1 space-y-1 text-muted-foreground">
             {data.searchAlerts.map((alert) => (
-              <li key={alert.id}>{t("beta5.notifAlertBody", { count: alert.newCount, query: alert.query })}</li>
+              <li key={alert.id}>{t("contentUi.newResults", { count: alert.newCount, query: alert.query })}</li>
             ))}
           </ul>
           <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full font-semibold"
@@ -203,31 +205,30 @@ export function NotificationCenter() {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-1" role="tablist" aria-label={t("beta5.notifCenter")}>
-        {([
-          ["groups", t("beta5.notifGrouped")],
-          ["snoozed", `${t("beta5.notifSnoozed")} (${data.snoozed.length})`],
-          ["muted", `${t("beta5.notifMutedThreads")} (${data.muted.length})`],
-          ["history", t("beta5.notifHistory")],
-        ] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${tab === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <ContentTabs
+        label={t("beta5.notifCenter")}
+        panelId="notification-center"
+        active={tab}
+        onChange={setTab}
+        className="mt-4"
+        tabs={[
+          { id: "groups", label: t("beta5.notifGrouped") },
+          { id: "snoozed", label: `${t("beta5.notifSnoozed")} (${formatNumber(data.snoozed.length)})` },
+          { id: "muted", label: `${t("beta5.notifMutedThreads")} (${formatNumber(data.muted.length)})` },
+          { id: "history", label: t("beta5.notifHistory") },
+        ]}
+      />
 
-      <div className="mt-3">
+      <div id="notification-center" role="tabpanel" aria-labelledby={`notification-center-${tab}`} className="mt-3 min-w-0 wrap-anywhere">
         {tab === "groups" && (
           data.groups.length === 0 ? <EmptyBox>{t("beta5.notifGrouped")}</EmptyBox> : (
             <div className="space-y-4">
               {data.groups.map((group) => (
-                <section key={group.key} aria-label={`${t(TYPE_LABEL[group.type] ?? "notifications.title")} ${group.day}`}>
+                <section key={group.key} aria-label={`${t(TYPE_LABEL[group.type] ?? "notifications.title")} ${formatDateOnly(group.day, language)}`}>
                   <h3 className="text-sm font-semibold">
-                    {t(TYPE_LABEL[group.type] ?? "notifications.title")} · {formatDate(`${group.day}T12:00:00Z`, language)}{" "}
+                    {t(TYPE_LABEL[group.type] ?? "notifications.title")} · {formatDateOnly(group.day, language)}{" "}
                     <span className="font-normal text-muted-foreground">
-                      {t("beta5.notifCount", { count: group.count })}
+                      {t("contentUi.notifications", { count: group.count })}
                     </span>
                   </h3>
                   <ul className="mt-1 divide-y divide-border rounded-2xl border border-border">
@@ -315,9 +316,9 @@ export function NotificationCenter() {
             {t("beta5.notifWeeklyDigest")}
           </label>
           <label className={labelCls}>{t("beta5.notifDigestDay")}
-            <Select value={digestDay} onChange={(e) => setDigestDay(Number(e.target.value))} className={inputCls}>
+            <Select aria-label={t("beta5.notifDigestDay")} value={digestDay} onChange={(e) => setDigestDay(Number(e.target.value))} className={inputCls}>
               {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-                <option key={day} value={day}>{weekday(day)}</option>
+                <option key={day} value={day}>{weekday.format(Date.UTC(2026, 11, 13 + day))}</option>
               ))}
             </Select>
           </label>

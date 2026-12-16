@@ -2,7 +2,8 @@ import { useI18n } from "@/lib/i18n";
 
 /**
  * Built-in sticker / GIF-style set. No external GIF API: large emoji
- * and short text stickers sent through the `sticker` field.
+ * and short text stickers sent through the `sticker` field. Localize the
+ * action, not the artwork: the exact text the sender picks is delivered.
  */
 export const STICKERS = [
   "🎉", "🔥", "❤️", "😂", "🥹", "👍", "👏", "🙌",
@@ -16,15 +17,16 @@ export const REACTION_EMOJIS = ["❤️", "😂", "👍", "🔥", "😮", "😢"
 export function StickerPicker({ onPick }: { onPick: (sticker: string) => void }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
+    <div className="@container rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
       <p className="text-xs font-medium text-muted-foreground">{t("chat.stickerHint")}</p>
-      <div className="mt-2 grid grid-cols-8 gap-1" role="group" aria-label={t("chat.stickers")}>
+      <div className="mt-2 grid grid-cols-4 gap-1 @md:grid-cols-8" role="group" aria-label={t("chat.stickers")}>
         {STICKERS.map((sticker) => (
           <button
             key={sticker}
             type="button"
+            aria-label={t("contentUi.sendSticker", { sticker })}
             onClick={() => onPick(sticker)}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-xl transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-base transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           >
             {sticker}
           </button>
@@ -38,7 +40,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
   const { t } = useI18n();
   return (
     <div
-      className="flex gap-0.5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-1"
+      className="grid grid-cols-4 gap-0.5 rounded-2xl sm:grid-cols-8 border border-border bg-card shadow-(--shadow-card) p-1"
       role="group"
       aria-label={t("chat.react")}
     >
@@ -46,7 +48,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
         <button
           key={emoji}
           type="button"
-          aria-label={emoji}
+          aria-label={t("contentUi.react", { emoji })}
           data-overlay-item=""
           onClick={() => onPick(emoji)}
           className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"

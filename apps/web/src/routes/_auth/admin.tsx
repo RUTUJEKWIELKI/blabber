@@ -139,7 +139,7 @@ function AppealForm() {
                 <span className="block text-xs text-muted-foreground tabular-nums">
                   {formatDateTime(appeal.createdAt, language)}
                   {" · "}
-                  {APPEAL_STATUS_KEYS[appeal.status] ? t(APPEAL_STATUS_KEYS[appeal.status]!) : appeal.status}
+                  {APPEAL_STATUS_KEYS[appeal.status] ? t(APPEAL_STATUS_KEYS[appeal.status]!) : t("common.unknown")}
                 </span>
                 {appeal.reviewNote && <span className="mt-1 block text-muted-foreground">{appeal.reviewNote}</span>}
               </li>
@@ -161,7 +161,7 @@ function AdminPage() {
   const active = allowed.find(item => item.id === requested) ?? allowed[0];
   const tab = active?.id;
   const matches = allowed.filter(item =>
-    (t(item.label) + (item.id === "flags" ? " Maintenance " + t("admin.maintenanceTitle") : ""))
+    (t(item.label) + (item.id === "flags" ? " " + t("admin.maintenanceTitle") : ""))
       .toLocaleLowerCase(language).includes(filter.trim().toLocaleLowerCase(language)),
   );
   function navItem(item: typeof TABS[number]) {

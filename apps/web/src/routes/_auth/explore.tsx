@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ContentTabs } from "@/components/content-tabs";
 import { FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
@@ -53,12 +54,18 @@ function ExplorePage() {
         <h1 className="flex items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]"><Compass className="size-6 text-primary-text" aria-hidden="true" /> {t("explore.title")}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{t("explore.subtitle")}</p>
 
-        <div className="sticky top-12 z-(--layer-sticky) mt-6 flex items-center gap-1 border-b border-border bg-background/90 backdrop-blur-sm lg:top-0" role="tablist" aria-label={t("explore.postsLabel")}>
-          {([["top", t("explore.topWeek")], ["latest", t("common.latest")]] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={effectiveTab === id} onClick={() => setTab(id)} className={`min-h-11 min-w-[7rem] flex-1 cursor-pointer rounded-t-[12px] px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${effectiveTab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>{label}</button>
-          ))}
-        </div>
-        <div className="mt-4">
+        <ContentTabs
+          label={t("explore.postsLabel")}
+          panelId="explore-posts"
+          active={effectiveTab}
+          onChange={setTab}
+          className="sticky top-12 z-(--layer-sticky) mt-6 lg:top-0"
+          tabs={[
+            { id: "top", label: t("explore.topWeek"), disabled: quietNoRecs },
+            { id: "latest", label: t("common.latest") },
+          ]}
+        />
+        <div className="mt-4" id="explore-posts" role="tabpanel" aria-labelledby={`explore-posts-${effectiveTab}`}>
           {effectiveTab === "latest" ? <PostFeed currentUserId={user.id} sort="latest" emptyTitle={t("explore.nothingYet")} emptyDescription={t("explore.nothingBody")} />
           : topWeek.isPending ? <FeedSkeleton />
           : topWeek.isError ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-destructive" role="alert">{t("extras.loadError")}</p>

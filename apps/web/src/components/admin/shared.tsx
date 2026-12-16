@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { useI18n, type MessageKey } from "@/lib/i18n";
+import { formatDateOnly } from "@/lib/format";
+import { useI18n, type I18n, type MessageKey } from "@/lib/i18n";
 
 /**
  * Shared admin panel pieces (Etap 6): tables, stat blocks, an SVG bar
@@ -17,6 +18,16 @@ export const inputCls =
 export const labelCls = "block text-sm font-medium";
 export const thCls = "border-b border-border bg-muted/60 px-3 py-2.5 text-left text-xs font-semibold tracking-wide break-words text-muted-foreground uppercase";
 export const tdCls = "px-3 py-2 align-top text-sm break-words";
+
+/** Leave log bodies and protocol names intact; localize the source label. */
+export function errorSourceLabel(source: string, t: I18n["t"]) {
+  switch (source) {
+    case "server": return t("status.server");
+    case "trpc": return "tRPC";
+    case "http": return t("status.http");
+    default: return source;
+  }
+}
 
 export function useAdminInvalidate() {
   const queryClient = useQueryClient();
@@ -148,14 +159,18 @@ export function Pager({
 
 /** Plain SVG bar chart for a daily series. Values come from the API. */
 export function BarChart({ data }: { data: Array<{ date: string; count: number }> }) {
-  const { formatNumber } = useI18n();
+  const { formatNumber, language } = useI18n();
+  const labels = data.map((d) => ({
+    date: formatDateOnly(d.date, language),
+    count: formatNumber(d.count),
+  }));
   const max = Math.max(1, ...data.map((d) => d.count));
   const width = 560;
   const height = 120;
   const barWidth = width / Math.max(1, data.length);
   return (
     <figure>
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={data.map((d) => `${d.date}: ${d.count}`).join(", ")}>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={labels.map((d) => `${d.date}: ${d.count}`).join("; ")}>
         {data.map((d, i) => {
           const h = Math.max(2, (d.count / max) * (height - 18));
           return (
@@ -167,14 +182,14 @@ export function BarChart({ data }: { data: Array<{ date: string; count: number }
               height={h}
               className="fill-primary"
             >
-              <title>{`${d.date}: ${formatNumber(d.count)}`}</title>
+              <title>{`${labels[i]?.date}: ${labels[i]?.count}`}</title>
             </rect>
           );
         })}
       </svg>
       <figcaption className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
-        <span>{data[0]?.date}</span>
-        <span>{data[data.length - 1]?.date}</span>
+        <span>{labels[0]?.date}</span>
+        <span>{labels.at(-1)?.date}</span>
       </figcaption>
     </figure>
   );
@@ -182,15 +197,17 @@ export function BarChart({ data }: { data: Array<{ date: string; count: number }
 
 export function formatBytes(bytes: number | null, language: string): string {
   if (bytes === null) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit++;
   }
-  const formatted = new Intl.NumberFormat(language, { maximumFractionDigits: value >= 100 ? 0 : 1 }).format(value);
-  return `${formatted} ${units[unit]}`;
+  return new Intl.NumberFormat(language, {
+    style: "unit", unit: units[unit], unitDisplay: "short",
+    maximumFractionDigits: value >= 100 ? 0 : 1,
+  }).format(value);
 }
 
 export type AdminPermissions = string[];

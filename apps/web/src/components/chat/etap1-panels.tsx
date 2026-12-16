@@ -20,11 +20,12 @@ import { etap1, etap1Client } from "./chat-api";
 type GifItem = { id: string; title: string; url: string; previewUrl: string };
 
 export function useGifConfigured(): boolean {
+  const { t } = useI18n();
   const query = useQuery({
     queryKey: ["etap1-gif-configured"],
     queryFn: async () => {
       try {
-        const result = await etap1Client.gifSearch.query({ query: "hello" });
+        const result = await etap1Client.gifSearch.query({ query: t("contentUi.gifGreeting") });
         return Boolean(result?.configured);
       } catch {
         return false;
@@ -44,7 +45,7 @@ export function GifPicker({ onPick }: { onPick: (gif: GifItem) => void }) {
     return () => window.clearTimeout(timer);
   }, [query]);
   const results = useQuery({
-    ...etap1.gifSearch.queryOptions({ query: debounced || "hello" }),
+    ...etap1.gifSearch.queryOptions({ query: debounced || t("contentUi.gifGreeting") }),
     enabled: true,
   });
   const items = (results.data?.items ?? []) as GifItem[];
@@ -240,7 +241,7 @@ export function CustomStickerPacks({
                       type="button"
                       onClick={() => onPick(sticker)}
                       className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                      aria-label={sticker.emoji ?? t("etap1.stickerAlt")}
+                      aria-label={t("contentUi.sendSticker", { sticker: sticker.emoji || t("etap1.stickerAlt") })}
                     >
                       <img src={sticker.imageUrl} alt={sticker.emoji ?? t("etap1.stickerAlt")} loading="lazy" className="size-10 object-contain" />
                     </button>

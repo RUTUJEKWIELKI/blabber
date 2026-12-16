@@ -39,6 +39,7 @@ describe("feed-ui rules (A17–A23)", () => {
     expect(isTaskViewPath("/messages")).toBe(true);
     expect(isTaskViewPath("/messages/abc")).toBe(true);
     expect(isTaskViewPath("/settings")).toBe(true);
+    expect(isTaskViewPath("/personalize")).toBe(true);
     expect(isTaskViewPath("/home")).toBe(false);
     expect(isTaskViewPath("/explore")).toBe(false);
     expect(isTaskViewPath("/messages-archive")).toBe(false);

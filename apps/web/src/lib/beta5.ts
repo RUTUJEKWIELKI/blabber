@@ -153,10 +153,14 @@ export function applyPersonalization(
 }
 
 /** Validate imported personalization JSON; null when shape is wrong. */
-export function parsePersonalizationImport(text: string): Personalization | null {
+export function parsePersonalizationImport(
+  text: string,
+  validate?: (source: Record<string, unknown>) => boolean,
+): Personalization | null {
   try {
     const raw = JSON.parse(text) as Record<string, unknown>;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (validate && !validate(raw)) return null;
     const theme = (raw.theme ?? {}) as Record<string, unknown>;
     const sidebar = (raw.sidebar ?? {}) as Record<string, unknown>;
     const strArr = (v: unknown) => Array.isArray(v)

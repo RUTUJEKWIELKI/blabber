@@ -52,6 +52,7 @@ export type SocialStory = {
 export type Person = { id: string; name: string; username: string | null; image: string | null };
 
 /** Solid story backgrounds (no gradients). Keys match STORY_BACKGROUNDS. */
+export const STORY_BACKGROUNDS = ["green", "clay", "ink", "paper", "ochre", "slate"] as const;
 export const STORY_BACKGROUND_CLASSES: Record<string, string> = {
   green: "bg-primary text-primary-foreground",
   clay: "bg-[#9A3B1E] text-white",
@@ -59,6 +60,13 @@ export const STORY_BACKGROUND_CLASSES: Record<string, string> = {
   paper: "bg-accent text-foreground",
   ochre: "bg-[#8A5F0B] text-white",
   slate: "bg-[#31506B] text-white",
-};
+} satisfies Record<(typeof STORY_BACKGROUNDS)[number], string>;
 
-export const STORY_DRAW_COLORS = ["#ffffff", "#1c2420", "#2e6b4f", "#9a3b1e", "#c98a1b", "#31506b"] as const;
+export const STORY_DRAW_COLORS = [
+  { color: "#ffffff", label: "contentUi.white" },
+  { color: "#1c2420", label: "contentUi.charcoal" },
+  { color: "#2e6b4f", label: "contentUi.green" },
+  { color: "#9a3b1e", label: "settings.accentClay" },
+  { color: "#c98a1b", label: "contentUi.gold" },
+  { color: "#31506b", label: "contentUi.slate" },
+] as const;

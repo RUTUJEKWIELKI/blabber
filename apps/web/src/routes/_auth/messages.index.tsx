@@ -1,10 +1,10 @@
-import { cn } from "@blabber/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
 
+import { ContentTabs } from "@/components/content-tabs";
 import { chat, type ChatMessage } from "@/components/chat/chat-api";
 import { CallHistory, ChatPrivacySettings } from "@/components/chat/chat-settings";
 import { ChannelCatalog } from "@/components/chat/channel-catalog";
@@ -77,7 +77,7 @@ function MessagesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
+        <div className="sticky top-0 z-(--layer-sticky) bg-background/90 py-3 backdrop-blur-sm">
           <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("chat.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
         </div>
@@ -87,29 +87,18 @@ function MessagesPage() {
           </div>
         )}
 
-        <div className="mt-5 flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label={t("chat.title")}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={view === tab.id}
-              onClick={() => setView(tab.id)}
-              className={cn(
-                "min-h-11 shrink-0 cursor-pointer rounded-t-control px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                view === tab.id
-                  ? "border-b-2 border-primary text-foreground"
-                  : "border-b-2 border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <ContentTabs
+          label={t("chat.title")}
+          panelId="messages-panel"
+          active={view}
+          onChange={setView}
+          tabs={tabs}
+          className="mt-5"
+        />
 
-        <div className="mt-4">
+        <div className="mt-4" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
           {view === "conversations" && (
-            <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
               <ConversationList myId={myId} initialInvite={invite} />
               <div className="hidden h-[calc(var(--frame-height,100dvh)-10rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
                 <p className="max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.selectConversation")}</p>

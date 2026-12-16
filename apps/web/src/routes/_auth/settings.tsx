@@ -29,6 +29,7 @@ import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } f
 import { isHttpUrl } from "@/lib/safe-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { optionalEnumParam } from "@/lib/search-params";
+import { pageScroller } from "@/lib/page-scroll";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
@@ -193,6 +194,13 @@ function SettingsPage() {
   const wideGrid = useMediaQuery("(min-width: 36rem)");
   const columns = rail ? 1 : wideGrid ? 3 : 2;
   const selectSection = (id: SettingsSection) => {
+    // A sticky desktop tab is still clickable while viewing the bottom
+    // of a long panel. Open the next panel at its heading, without
+    // remounting the form or interfering with deep-link restoration.
+    if (section !== id) {
+      const scroller = pageScroller();
+      if (scroller instanceof HTMLElement) scroller.scrollTop = 0;
+    }
     void sectionNavigate({ search: { section: id }, replace: true });
   };
   const user = session.data!.user;

@@ -33,6 +33,9 @@ if (!rootElement) {
 }
 
 if (!rootElement.innerHTML) {
+  // Keep the static HTML metadata for no-JS crawlers. Once the router takes
+  // over, its hoisted tags must be the only copies.
+  document.head.querySelectorAll("[data-static-head-fallback]").forEach((tag) => tag.remove());
   const root = ReactDOM.createRoot(rootElement);
   root.render(<RouterProvider router={router} />);
 }

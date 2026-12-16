@@ -44,7 +44,7 @@ export function ChatComposer({
   onOptimistic?: (send: OptimisticSend) => void;
   onOptimisticError?: (clientMessageId: string) => void;
 }) {
-  const { t, tError } = useI18n();
+  const { t, tError, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   // Drafts are per conversation: switching groups (or remounting the
   // thread) must neither lose this draft nor leak it into another group.
@@ -380,8 +380,8 @@ export function ChatComposer({
               onChange={(event) =>
                 setPollOptions((options) => options.map((o, i) => (i === index ? event.target.value : o)))
               }
-              placeholder={t("chat.pollOption", { number: index + 1 })}
-              aria-label={t("chat.pollOption", { number: index + 1 })}
+              placeholder={t("chat.pollOption", { number: formatNumber(index + 1) })}
+              aria-label={t("chat.pollOption", { number: formatNumber(index + 1) })}
               maxLength={100}
               className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
             />
@@ -529,6 +529,8 @@ export function ChatComposer({
             onBlur={() => setEditorFocused(false)}
             onChange={(event) => richEditor.onValueChange(event.target.value)}
             onKeyDown={(event) => {
+              // Some IMEs clear isComposing before the final Enter (keyCode 229).
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               if (richEditor.handleKeyDown(event)) return;
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();

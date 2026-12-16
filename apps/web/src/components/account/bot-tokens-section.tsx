@@ -166,7 +166,7 @@ function ScopeOption({ scope, checked, onChange }: {
 }
 
 function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
-  const { t, language } = useI18n();
+  const { t, language, formatNumber } = useI18n();
   const [tokens, setTokens] = useState<Credential[] | null>(null);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<Scope[]>(["posts:read"]);
@@ -259,7 +259,7 @@ function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
             <section>
               <header className="flex items-center justify-between gap-2 font-semibold">
                 <label htmlFor="bot-token-name">{t("botTokens.name")}</label>
-                <small className="font-normal text-muted-foreground tabular-nums" aria-hidden="true">{name.length}/64</small>
+                <small className="font-normal text-muted-foreground tabular-nums" aria-hidden="true">{formatNumber(name.length)}/{formatNumber(64)}</small>
               </header>
               <Input id="bot-token-name" autoComplete="off" maxLength={64} required value={name}
                 placeholder={t("botTokens.placeholder")} aria-invalid={invalidName}
@@ -295,7 +295,7 @@ function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
       {busy && <p role="status" className="mt-3">{t("common.saving")}</p>}
       <header className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
         <h3 className="font-semibold">{t("botTokens.active")}</h3>
-        <small className="rounded-full bg-muted px-2 py-1 text-xs font-medium tabular-nums">{tokens.length} / 10</small>
+        <small className="rounded-full bg-muted px-2 py-1 text-xs font-medium tabular-nums">{formatNumber(tokens.length)} / {formatNumber(10)}</small>
       </header>
       {!tokens.length && <p className="mt-2 text-muted-foreground">{t("botTokens.empty")}</p>}
       <ul className="divide-y divide-border">
