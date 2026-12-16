@@ -125,17 +125,26 @@ function MessageMedia({ message }: { message: ChatMessage }) {
   );
 }
 
-export function MessageThread({
-  conversationId,
-  myId,
-  compact,
-  showBack,
-}: {
+type ThreadProps = {
   conversationId: string;
   myId?: string;
   compact?: boolean;
   showBack?: boolean;
-}) {
+};
+type ThreadRow = ChatMessage & { senderId: string; onConfirmed?: () => void };
+
+export function MessageThread(props: ThreadProps) {
+  if (!props.myId) return null;
+  // Also isolate optimistic rows, reply targets and the separate edit form.
+  return <ScopedThread key={JSON.stringify([props.myId, props.conversationId])} {...props} myId={props.myId} />;
+}
+
+function ScopedThread({
+  conversationId,
+  myId,
+  compact,
+  showBack,
+}: ThreadProps & { myId: string }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const [panel, setPanel] = useState<Panel>("none");
@@ -155,7 +164,7 @@ export function MessageThread({
   const [galleryKind, setGalleryKind] = useState<"media" | "links" | "files">("media");
   const [searchQuery, setSearchQuery] = useState("");
   const fullscreen = useFullscreen();
-  const [optimistic, setOptimistic] = useState<(ChatMessage & { senderId: string; payload?: Record<string, unknown> })[]>([]);
+  const [optimistic, setOptimistic] = useState<ThreadRow[]>([]);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800 });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -177,7 +186,7 @@ export function MessageThread({
     ),
     refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
   });
-  const messages = useMemo<(ChatMessage & { senderId: string })[]>(
+  const messages = useMemo<ThreadRow[]>(
     () =>
       mergeMessages(
         (messagesQuery.data?.pages ?? []).map(
@@ -223,11 +232,13 @@ export function MessageThread({
   );
   const retrySend = useMutation(
     chat.sendMessage.mutationOptions({
+      networkMode: "always",
+      retry: false,
       onSuccess: async (_result: unknown, variables: { clientMessageId?: string }) => {
         setOptimistic((rows) =>
           rows.filter((row) => row.clientMessageId !== variables.clientMessageId),
         );
-        await queryClient.invalidateQueries({ queryKey: [["chat"]] });
+        await queryClient.invalidateQueries({ queryKey: [["chat"]] }).catch(() => undefined);
       },
       onError: (_error: unknown, variables: { clientMessageId?: string }) => {
         setOptimistic((rows) =>
@@ -278,15 +289,18 @@ export function MessageThread({
   // Drop optimistic rows the server has confirmed (same clientMessageId).
   useEffect(() => {
     const confirmed = new Set(
-      messages.map((message) => message.clientMessageId).filter(Boolean),
+      messages.filter((message) => message.mine).map((message) => message.clientMessageId).filter(Boolean),
     );
-    if (!confirmed.size) return;
+    if (!confirmed.size || !optimistic.length) return;
+    for (const row of optimistic) {
+      if (row.clientMessageId && confirmed.has(row.clientMessageId)) row.onConfirmed?.();
+    }
     setOptimistic((rows) =>
       rows.some((row) => row.clientMessageId && confirmed.has(row.clientMessageId))
         ? rows.filter((row) => !(row.clientMessageId && confirmed.has(row.clientMessageId)))
         : rows,
     );
-  }, [messages]);
+  }, [messages, optimistic]);
 
   const lastMessageId = messages[messages.length - 1]?.id;
   useEffect(() => {
@@ -770,7 +784,7 @@ export function MessageThread({
                                                 : row,
                                             ),
                                           );
-                                          retrySend.mutate(message.payload);
+                                          void retrySend.mutateAsync(message.payload).then(message.onConfirmed, () => undefined);
                                         }}
                                         className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                       >
@@ -926,10 +940,10 @@ export function MessageThread({
         </div>
       )}
       <ChatComposer
-        key={conversationId}
+        accountId={myId}
         conversationId={conversationId}
         replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)}
+        onClearReply={(id) => setReplyTo((current) => current?.id === id ? null : current)}
         disabled={!canPost}
         compact={compact}
         onOptimistic={(send: OptimisticSend) => {
@@ -963,6 +977,7 @@ export function MessageThread({
               mine: true,
               localStatus: "sending" as const,
               payload: send.payload,
+              onConfirmed: send.onConfirmed,
             },
           ]);
         }}

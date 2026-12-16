@@ -659,7 +659,7 @@ type AccessRow = Record<keyof typeof publishedFields, string | null> & {
   author: { isPrivate: boolean; suspendedUntil: Date | null };
 };
 
-type Decision = { row: AccessRow; meta: PostSocialMeta | null };
+type Decision = { row: AccessRow; meta: PostSocialMeta | null; threadKeys?: string[] };
 
 /**
  * Read fresh policy inputs in batches. A reply is never more public than
@@ -779,7 +779,19 @@ async function resolveInSnapshot(
     const { row, meta } = records.get(id)!;
     // A pin is not authority to disclose a reply's ID or list membership.
     const best = meta?.bestReplyId;
-    result.set(id, { row, meta: meta && {
+    // Only trace a thread after the policy authorized every dependency.
+    // Follow parent edges and series roots, never a quote into a different
+    // conversation. Preserve old mute keys on individual series parts.
+    const threadKeys: string[] = [];
+    if (options.requirePreview) {
+      let key = id;
+      while (key && !threadKeys.includes(key)) {
+        threadKeys.push(key);
+        const item = records.get(key)!;
+        key = item.row.parentId ?? item.meta?.threadId ?? "";
+      }
+    }
+    result.set(id, { row, threadKeys, meta: meta && {
       ...meta,
       friendsListId: row.authorId === viewerId ? meta.friendsListId : null,
       bestReplyId: best && records.get(best)?.row.parentId === id && allowed(best) ? best : null,
@@ -803,11 +815,11 @@ export async function readablePostPreviews(
   viewerId: string,
   ids: readonly string[],
   options: Pick<AccessOptions, "exclusions"> = {},
-): Promise<Map<string, { id: string; content: string; parentId: string | null }>> {
+): Promise<Map<string, { id: string; content: string; parentId: string | null; threadKeys: string[] }>> {
   const allowed = await resolvePostAccess(db, viewerId, ids, { ...options, requirePreview: true });
-  const previews = new Map<string, { id: string; content: string; parentId: string | null }>();
-  for (const [id, { row }] of allowed) {
-    previews.set(id, { id, content: row.content, parentId: row.parentId });
+  const previews = new Map<string, { id: string; content: string; parentId: string | null; threadKeys: string[] }>();
+  for (const [id, { row, threadKeys }] of allowed) {
+    previews.set(id, { id, content: row.content, parentId: row.parentId, threadKeys: threadKeys ?? [id] });
   }
   return previews;
 }

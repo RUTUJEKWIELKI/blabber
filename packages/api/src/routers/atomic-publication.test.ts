@@ -25,7 +25,7 @@ function fixture(options: { failAt?: number; closed?: boolean; hidden?: boolean;
   };
   const empty = { findMany: async () => [] };
   const reads = {
-    accountState: empty, accountDeletion: empty, hiddenPost: empty, mutedUser: empty, blockedUser: empty,
+    threadMute: empty, accountState: empty, accountDeletion: empty, hiddenPost: empty, mutedUser: empty, blockedUser: empty,
     friendship: empty, friendListMember: empty, follow: empty, postModeration: empty,
     user: { ...empty, findUnique: async () => ({ mutedWords: [], suspendedUntil: null, isPrivate: options.privateOwner ?? false }) },
     friendList: {

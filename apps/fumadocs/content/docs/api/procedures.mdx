@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **395** procedures registered by the app router.
+This source-generated inventory lists all **396** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -481,6 +481,7 @@ Source: `packages/api/src/routers/beta5.ts`.
 | `beta5.notifSavePrefs` | mutation | Session | Schema |
 | `beta5.notifSnooze` | mutation | Session | Schema |
 | `beta5.notifUnsnooze` | mutation | Session | Schema |
+| `beta5.notifThreadState` | query | Session | Schema |
 | `beta5.notifMuteThread` | mutation | Session | Schema |
 | `beta5.notifQuickReply` | mutation | Session | Schema |
 | `beta5.notifDigestRead` | mutation | Session | Schema |

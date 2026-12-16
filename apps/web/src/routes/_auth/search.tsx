@@ -2,18 +2,21 @@ import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Hash, History, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { z } from "zod";
-import { optionalStringParam } from "@/lib/search-params";
-import { parseSearchInput, searchRequestKey } from "@/lib/search-query";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
+import {
+  parseSearchInput, privateSearchOptions, searchFilters, searchParams, searchRange, searchRequestKey,
+  type SearchKind, type SearchParams,
+} from "@/lib/search-query";
+import { inputCls, labelCls } from "@/components/extras/shared";
 import { ContentTabs } from "@/components/content-tabs";
 import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
-import { Search2, type SearchKind } from "@/components/beta5/search2";
+import { Search2 } from "@/components/beta5/search2";
 import { trendingTags } from "@/lib/feed-ui";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
@@ -24,62 +27,96 @@ import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/search")({
   component: SearchPage,
-  validateSearch: z.object({ q: optionalStringParam(100) }),
+  validateSearch: searchParams,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.search") }] }),
 });
 
-const RECENT_KEY = "incommon:recent-searches";
-
-function readRecentSearches(): string[] {
+function readRecentSearches(key: string): string[] {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    const parsed = JSON.parse(window.localStorage.getItem(key) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string" && item.length <= 100).slice(0, 8) : [];
   } catch {
     return [];
   }
 }
 
 function SearchPage() {
-  const { t } = useI18n();
   const { session } = Route.useRouteContext();
-  const user = session.data!.user;
-  const { q } = Route.useSearch();
+  const viewerId = session.data!.user.id;
+  return <SearchView key={viewerId} viewerId={viewerId} />;
+}
+
+function SearchView({ viewerId }: { viewerId: string }) {
+  const { t } = useI18n();
+  const router = useRouter();
   const navigate = Route.useNavigate();
-  const [term, setTerm] = useState(q ?? "");
-  const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
-  // One tab + filter system for the whole page (A21): the extra
-  // results panel below is controlled by these, not its own tabs.
-  const [resultTab, setResultTab] = useState<SearchKind>("all");
-  const [sort, setSort] = useState<"latest" | "top">("latest");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [mediaOnly, setMediaOnly] = useState(false);
-  // Debounced term drives every query. Each term is its own react-query
-  // key, so a slow response for an older term can never overwrite the
-  // results of a newer one; clearing settles immediately.
-  const [deferredTerm, setDeferredTerm] = useState(() => (q ?? "").trim());
-  useEffect(() => {
-    const trimmed = term.trim();
-    if (!trimmed) { setDeferredTerm(""); return; }
-    const timeout = window.setTimeout(() => setDeferredTerm(trimmed), 250);
-    return () => window.clearTimeout(timeout);
-  }, [term]);
-  const parsed = parseSearchInput(deferredTerm);
-  const hasQuery = parsed.hasQuery;
-  const hashtag = parsed.hashtag;
-  const peopleTerm = parsed.peopleTerm;
+  const params = Route.useSearch();
+  const { q = "", author, topic, from, to, sort = "latest", media: mediaOnly = false } = params;
+  const [term, setTerm] = useState(q);
+  const recentKey = `incommon:recent-searches:${viewerId}`;
+  const [recent, setRecent] = useState(() => readRecentSearches(recentKey));
+  const [invalidFilters, setInvalidFilters] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
 
+  // The URL is the single source of committed search state. Debounce only
+  // typing, not opening a link, restoring history or applying filters.
   useEffect(() => {
-    setTerm(q ?? "");
+    setTerm(previous => previous.trim() === q ? previous : q);
+    return () => window.clearTimeout(timer.current);
   }, [q]);
+  const parsed = parseSearchInput(q);
+  const deferredTerm = parsed.term;
+  const hasFilters = Boolean(author || topic || from || to || mediaOnly);
+  const hasQuery = parsed.hasQuery || hasFilters;
+  const badDates = Boolean(from && to && from > to);
+  // Author/topic/media filters target posts. Events and media previews
+  // accept a date range, but need a text query.
+  const datedPreview = parsed.hasQuery && (params.tab === "events" || params.tab === "media");
+  const postFilters = author || topic || mediaOnly || ((from || to) && !datedPreview);
+  const resultTab: SearchKind = !hasQuery ? "all" : postFilters ? "posts" : params.tab ?? "all";
+  const showPosts = resultTab === "all" || resultTab === "posts" || resultTab === "hashtags";
+  const showPeople = (resultTab === "people" || (resultTab === "all" && !parsed.hashtag)) && parsed.hasQuery;
+  const range = searchRange(params);
+  const hashtag = topic ?? parsed.hashtag;
+  const filterKey = JSON.stringify([author, topic, from, to, mediaOnly, resultTab]);
+
+  function commit(search: SearchParams, replace = false) {
+    window.clearTimeout(timer.current);
+    setInvalidFilters(false);
+    void navigate({ search: searchParams.parse(search), replace, resetScroll: false });
+  }
+
+  function runSearch(value: string, media = false) {
+    setTerm(value);
+    commit(value ? { q: value, media: media || undefined } : {});
+  }
+
+  function updateTerm(value: string) {
+    setTerm(value);
+    window.clearTimeout(timer.current);
+    const change = () => commit({ ...params, q: value.trim() || undefined }, true);
+    if (!value.trim()) change();
+    else timer.current = window.setTimeout(change, 250);
+  }
+
+  async function copySearch() {
+    try {
+      // Only include the validated search fields, not unknown URL parameters.
+      const href = router.buildLocation({ to: "/search", search: searchParams.parse(params) }).href;
+      await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+      toast.success(t("share.linkCopied"));
+    } catch {
+      toast.error(t("chat.copyFailed"));
+    }
+  }
 
   useEffect(() => {
-    if (!hasQuery) return;
+    if (!deferredTerm) return;
     const timeout = window.setTimeout(() => {
       setRecent((previous) => {
         const next = [deferredTerm, ...previous.filter((item) => item !== deferredTerm)].slice(0, 8);
         try {
-          window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+          window.localStorage.setItem(recentKey, JSON.stringify(next));
         } catch {
           // Recent searches are optional.
         }
@@ -87,21 +124,18 @@ function SearchPage() {
       });
     }, 800);
     return () => window.clearTimeout(timeout);
-  }, [deferredTerm, hasQuery]);
+  }, [deferredTerm, recentKey]);
 
   const peopleQuery = useQuery({
-    ...trpc.user.search.queryOptions({ query: peopleTerm, sort: sort === "top" ? "popular" : "newest" }),
-    enabled: hasQuery && !hashtag,
+    ...trpc.user.search.queryOptions({ query: parsed.hashtag ?? parsed.peopleTerm, sort: sort === "top" ? "popular" : "newest" }),
+    ...privateSearchOptions(viewerId),
+    enabled: showPeople,
   });
   const trendingQuery = useQuery({
     ...trpc.post.trendingHashtags.queryOptions({ limit: 8 }),
+    ...privateSearchOptions(viewerId),
     enabled: !hasQuery,
   });
-
-  function runSearch(value: string) {
-    setTerm(value);
-    void navigate({ search: value ? { q: value } : {}, replace: true });
-  }
 
   return (
     <SocialAppShell activePage="search">
@@ -115,7 +149,7 @@ function SearchPage() {
           className="relative mt-4"
           onSubmit={(event) => {
             event.preventDefault();
-            runSearch(term.trim());
+            commit({ ...params, q: term.trim() || undefined });
           }}
         >
           <Search
@@ -126,12 +160,13 @@ function SearchPage() {
             type="search"
             value={term}
             autoFocus
-            onChange={(event) => setTerm(event.target.value)}
+            maxLength={100}
+            onChange={(event) => updateTerm(event.target.value)}
             placeholder={t("search.placeholder")}
             aria-label={t("search.placeholderShort")}
             className="min-h-12 w-full rounded-full border border-border bg-secondary py-3 pr-12 pl-11 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
-          {term && (
+          {(term || hasFilters) && (
             <button
               type="button"
               aria-label={t("search.clear")}
@@ -143,48 +178,101 @@ function SearchPage() {
           )}
         </form>
 
-        {hasQuery && (
-          <>
-            <ContentTabs
-              panelId="search-results"
-              label={t("search.resultsLabel")}
-              active={resultTab}
-              onChange={setResultTab}
-              className="sticky top-12 z-(--layer-sticky) mt-4 lg:top-0"
-              tabs={[
-                { id: "all", label: t("common.all") },
-                { id: "people", label: t("common.people") },
-                { id: "posts", label: t("profile.tabsPosts") },
-                { id: "hashtags", label: t("common.hashtags") },
-                { id: "communities", label: t("beta5.searchCommunities") },
-                { id: "channels", label: t("beta5.searchChannels") },
-                { id: "events", label: t("beta5.searchEvents") },
-                { id: "media", label: t("beta5.searchMedia") },
-              ]}
-            />
-            <div className="mt-2 grid min-w-0 grid-cols-1 items-end gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-3">
-              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("common.sort")}
-                <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("search.sortLabel")} className="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-border bg-card px-3 text-base font-medium text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none hover:bg-accent focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15">
-                  <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
-                </Select></label>
-              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("beta5.searchFrom")}
-                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+        {parsed.hasQuery && (
+          <ContentTabs<SearchKind>
+            panelId="search-results"
+            label={t("search.resultsLabel")}
+            active={resultTab}
+            onChange={(tab) => commit({
+              q: term.trim() || undefined, tab, sort: params.sort,
+              ...(tab === "posts" ? { author, topic, media: params.media } : {}),
+              ...(tab === "posts" || tab === "events" || tab === "media" ? { from, to } : {}),
+            })}
+            className="sticky top-12 z-(--layer-sticky) mt-4 lg:top-0"
+            tabs={[
+              { id: "all", label: t("common.all") },
+              { id: "people", label: t("common.people") },
+              { id: "posts", label: t("profile.tabsPosts") },
+              { id: "hashtags", label: t("common.hashtags") },
+              { id: "communities", label: t("beta5.searchCommunities") },
+              { id: "channels", label: t("beta5.searchChannels") },
+              { id: "events", label: t("beta5.searchEvents") },
+              { id: "media", label: t("beta5.searchMedia") },
+            ]}
+          />
+        )}
+        <section className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          {hasQuery && (showPosts || showPeople) && (
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">{t("common.sort")}
+              <Select value={sort}
+                onChange={(e) => commit({ ...params, q: term.trim() || undefined, sort: e.target.value === "top" ? "top" : undefined })}
+                aria-label={t("search.sortLabel")} className="min-h-11 min-w-0 cursor-pointer rounded-xl border border-border bg-card px-3 text-base text-foreground">
+                <option value="latest">{t("common.newest")}</option><option value="top">{t("common.mostPopular")}</option>
+              </Select>
+            </label>
+          )}
+          {hasQuery && !badDates && (
+            <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={copySearch}
+              disabled={term.trim() !== q.trim()}>{t("share.copyLink")}</Button>
+          )}
+        </section>
+
+        {(showPosts || !hasQuery || resultTab === "media" || resultTab === "events") && (
+          <details className="mt-2 rounded-2xl border border-border bg-card px-3" open={hasFilters || undefined}>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary-text">
+              {resultTab === "events" || resultTab === "media" ? t("search.dates") : t("search.filters")}
+            </summary>
+            <form key={filterKey} className="grid min-w-0 grid-cols-1 items-end gap-3 pb-3 sm:grid-cols-2"
+              onSubmit={event => {
+                event.preventDefault();
+                const filters = searchFilters(new FormData(event.currentTarget));
+                if (!filters.success) { setInvalidFilters(true); return; }
+                const tab = resultTab === "events" || resultTab === "media" ? resultTab : "posts";
+                commit({
+                  q: term.trim() || undefined, tab, sort: params.sort, ...filters.data,
+                  media: filters.data.media ? true : undefined,
+                });
+              }}>
+              {(showPosts || !hasQuery) && (
+                <>
+                  <label className={labelCls}>{t("search.author")}
+                    <input type="text" name="author" autoCapitalize="none" maxLength={21} defaultValue={author} className={inputCls} />
+                  </label>
+                  <label className={labelCls}>{t("search.topic")}
+                    <input type="text" name="topic" maxLength={101} defaultValue={topic} className={inputCls} />
+                  </label>
+                </>
+              )}
+              <label className={labelCls}>{t("beta5.searchFrom")}
+                <input type="date" name="from" defaultValue={from} className={inputCls} />
               </label>
-              <label className="grid min-w-0 gap-1 text-sm font-medium text-muted-foreground">{t("beta5.searchTo")}
-                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15" />
+              <label className={labelCls}>{t("beta5.searchTo")}
+                <input type="date" name="to" defaultValue={to} className={inputCls} />
               </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground sm:col-span-3">
-                <input type="checkbox" checked={mediaOnly} onChange={(e) => setMediaOnly(e.target.checked)} className="size-4 accent-primary" />
-                {t("beta5.searchMediaOnly")}
-              </label>
-            </div>
-          </>
+              {(showPosts || !hasQuery) && (
+                <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+                  <input type="checkbox" name="media" defaultChecked={mediaOnly} className="size-4 accent-primary" />
+                  {t("beta5.searchMediaOnly")}
+                </label>
+              )}
+              <fieldset className="flex flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={(event) => {
+                  event.currentTarget.form?.reset();
+                  commit({ q: term.trim() || undefined, sort: params.sort });
+                }}>{t("common.clear")}</Button>
+                <Button type="submit" className="min-h-11 rounded-full">{t("search.apply")}</Button>
+              </fieldset>
+              {(invalidFilters || badDates) && (
+                <p className="text-sm text-destructive sm:col-span-2" role="alert">{t("search.invalidFilters")}</p>
+              )}
+            </form>
+          </details>
         )}
         <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
         <section
           id="search-results"
-          role={hasQuery ? "tabpanel" : undefined}
-          aria-labelledby={hasQuery ? `search-results-${resultTab}` : undefined}
+          role={parsed.hasQuery ? "tabpanel" : undefined}
+          aria-labelledby={parsed.hasQuery ? `search-results-${resultTab}` : undefined}
           className="min-w-0 wrap-anywhere"
         >
         {!hasQuery ? (
@@ -204,7 +292,7 @@ function SearchPage() {
                     onClick={() => {
                       setRecent([]);
                       try {
-                        window.localStorage.removeItem(RECENT_KEY);
+                        window.localStorage.removeItem(recentKey);
                       } catch {
                         // Nothing else to clear.
                       }
@@ -264,11 +352,11 @@ function SearchPage() {
           </div>
         ) : (
           <>
-            {(resultTab === "all" || resultTab === "people") && !hashtag && (
+            {showPeople && (
               <div className="mt-6">
                 <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("search.peopleTitle")}</h2>
                 <div className="mt-3 overflow-hidden rounded-[16px] border border-border bg-card shadow-(--shadow-card) text-card-foreground">
-                  {peopleQuery.isPending ? (
+                  {peopleQuery.isPending || peopleQuery.isFetching ? (
                     <div className="space-y-3 p-4" role="status" aria-label={t("search.searchingPeople")}>
                       <Skeleton className="h-11 w-56" />
                       <Skeleton className="h-11 w-44" />
@@ -323,16 +411,18 @@ function SearchPage() {
               </div>
             )}
 
-            {(resultTab === "all" || resultTab === "posts" || resultTab === "hashtags") && <div className="mt-6">
+            {showPosts && !badDates && <div className="mt-6">
               <h2 className="scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">
                 {hashtag ? t("search.postsWithTag", { tag: hashtag }) : t("profile.tabsPosts")}
               </h2>
               <div className="mt-3">
                 <PostFeed
-                  key={searchRequestKey(deferredTerm, sort)}
-                  currentUserId={user.id}
-                  query={parsed.postQuery}
+                  key={searchRequestKey(deferredTerm, sort) + filterKey}
+                  currentUserId={viewerId}
+                  query={topic ? deferredTerm || undefined : parsed.postQuery}
                   hashtag={hashtag}
+                  searchRange={{ author, ...range }}
+                  mediaFilter={mediaOnly ? "image" : "all"}
                   sort={sort}
                   emptyTitle={t("search.noPostsMatch")}
                   emptyDescription={t("search.noPostsMatchBody")}
@@ -341,7 +431,8 @@ function SearchPage() {
             </div>}
           </>
         )}
-        <Search2 query={deferredTerm} onRunSearch={runSearch} kind={resultTab} from={from} to={to} mediaOnly={mediaOnly} />
+        {!badDates && <Search2 viewerId={viewerId} query={author || topic ? "" : deferredTerm}
+          onRunSearch={runSearch} kind={resultTab} {...range} mediaOnly={mediaOnly} />}
         </section>
       </section>
     </SocialAppShell>

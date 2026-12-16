@@ -44,6 +44,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   posts         Post[]   @relation("PostAuthor")
+  postPublishReceipts PostPublishReceipt[]
   likes         Like[]
   followers     Follow[] @relation("FollowFollowing")
   following     Follow[] @relation("FollowFollower")

@@ -18,7 +18,7 @@ const people = [...unavailable, "muted", "private", "restricted", "public"].map(
   _count: { followers: 8, following: 12, posts: 45 },
 }));
 
-function makeCaller(failPolicyRead = false) {
+function makeCaller(failPolicyRead = false, window = people) {
   const account = (id: string) => id === "network-owner"
     ? { ...people.at(-1), id }
     : people.find(person => person.id === id);
@@ -26,8 +26,8 @@ function makeCaller(failPolicyRead = false) {
     user: {
       findFirst: async ({ where }: { where: { id?: string; username?: string } }) =>
         account(where.id ?? where.username ?? ""),
-      findUnique: async ({ where }: { where: { id: string } }) => account(where.id),
-      findMany: async () => people,
+      findUnique: async ({ where }: { where: { id?: string; username?: string } }) => account(where.id ?? where.username ?? ""),
+      findMany: async () => window,
     },
     accountState: {
       findMany: async () => {
@@ -113,4 +113,26 @@ test("missing policy tables cannot silently restore public defaults", async () =
   await assert.rejects(api.search({ query: "example" }));
   await assert.rejects(api.profile({ userId: "public" }));
   await assert.rejects(api.followers({ userId: "public" }));
+});
+
+test("exact usernames outside the discovery window still pass through the same viewer policy", async () => {
+  const api = makeCaller(false, []);
+  for (const query of ["@PUBLIC", "public", "from:@public"]) {
+    assert.deepEqual((await api.search({ query })).map(row => row.id), ["public"]);
+  }
+  for (const query of ["@muted", "@suspended", "@deleting", "@deactivated", "@unknown"]) {
+    assert.deepEqual(await api.search({ query }), []);
+  }
+  const [locked] = await api.search({ query: "@private" });
+  assert.equal(locked?.bio, null);
+  assert.equal(locked?.followerCount, null);
+  await assert.rejects(makeCaller(true, []).search({ query: "@public" }));
+});
+
+test("an exact username outranks substring matches once without disclosing a blocked account", async () => {
+  const needle = { ...people.at(-1)!, id: "another", username: "public_name", name: "Public" };
+  const api = makeCaller(false, [needle, ...people]);
+  assert.deepEqual((await api.search({ query: "PUBLIC" })).map(row => row.id), ["public", "another"]);
+  assert.deepEqual((await api.search({ query: "@PUBLIC" })).map(row => row.id), ["public"]);
+  assert.deepEqual(await api.search({ query: "@" }), []);
 });

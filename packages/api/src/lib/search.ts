@@ -50,7 +50,11 @@ export type ParsedSearchQuery = {
 
 export function parseSearchQuery(query: string): ParsedSearchQuery {
   const phrases: string[] = [];
-  let rest = ` ${query.trim()} `;
+  // Only a stand-alone handle has exact semantics. Keep partial terms
+  // (e.g. @ad) and quoted mentions available for text search.
+  const term = query.trim().normalize("NFC");
+  const handle = term.startsWith("@") ? foldSearchText(term.slice(1)) : "";
+  let rest = /^[a-z0-9_]{3,20}$/.test(handle) ? ` from:${handle} ` : ` ${term} `;
   rest = rest.replace(/"([^"]+)"/g, (_m, phrase: string) => {
     const folded = foldSearchText(phrase);
     if (folded) phrases.push(folded);
@@ -68,8 +72,7 @@ export function parseSearchQuery(query: string): ParsedSearchQuery {
   });
   const tokens = foldSearchText(rest)
     .split(" ")
-    // A bare "@name" searches the author, so keep it as a token without
-    // the @ (author name/username are part of the post haystack).
+    // An @token in a longer text query stays a substring match.
     .map((token) => token.replace(/^@/, ""))
     .filter(Boolean);
   return {
@@ -100,7 +103,7 @@ export function textMatchesSearch(
 export function contentHasHashtag(content: string, tag: string): boolean {
   const wanted = foldSearchText(tag.replace(/^#+/, ""));
   if (!wanted) return false;
-  return parseHashtags(content).some((candidate) => foldSearchText(candidate) === wanted);
+  return parseHashtags(content.normalize("NFC")).some((candidate) => foldSearchText(candidate) === wanted);
 }
 
 export type SearchablePost = {
@@ -121,10 +124,11 @@ export type SearchablePost = {
 export function postMatchesSearch(
   post: SearchablePost,
   parsed: ParsedSearchQuery,
-  hashtagOverride?: string | null,
+  extraTag?: string | null,
 ): boolean {
-  const hashtag = hashtagOverride ? foldSearchText(hashtagOverride.replace(/^#+/, "")) : parsed.hashtag;
-  if (hashtag && !contentHasHashtag(post.content, hashtag)) return false;
+  // A separate topic filter narrows the typed query, never replaces it.
+  if (parsed.hashtag && !contentHasHashtag(post.content, parsed.hashtag)) return false;
+  if (extraTag && !contentHasHashtag(post.content, extraTag)) return false;
   if (parsed.fromUsername) {
     const username = post.author?.username ? foldSearchText(post.author.username) : "";
     if (username !== parsed.fromUsername) return false;
@@ -147,20 +151,10 @@ export function personMatchesSearch(
   person: { name?: string | null; username?: string | null; bio?: string | null },
   parsed: ParsedSearchQuery,
 ): boolean {
-  if (parsed.hashtag || parsed.fromUsername) {
-    // People search for "#tag" / "from:@x" still resolves the bare term.
-    const bare: ParsedSearchQuery = {
-      tokens: [
-        ...parsed.tokens,
-        ...(parsed.hashtag ? [parsed.hashtag] : []),
-        ...(parsed.fromUsername ? [parsed.fromUsername] : []),
-      ],
-      phrases: parsed.phrases,
-      hashtag: null,
-      fromUsername: null,
-      hasTerms: true,
-    };
-    return textMatchesSearch([person.name, person.username, person.bio], bare);
-  }
-  return textMatchesSearch([person.name, person.username, person.bio], parsed);
+  if (parsed.fromUsername && foldSearchText(person.username ?? "") !== parsed.fromUsername) return false;
+  // For people, a topic searches only the visible profile text.
+  const profileQuery = parsed.hashtag
+    ? { ...parsed, tokens: [...parsed.tokens, parsed.hashtag] }
+    : parsed;
+  return textMatchesSearch([person.name, person.username, person.bio], profileQuery);
 }

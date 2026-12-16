@@ -3,10 +3,10 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, UserCheck, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { chat } from "@/components/chat/chat-api";
+import { chat, useChatEvents } from "@/components/chat/chat-api";
 import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { NotificationCenter } from "@/components/beta5/notification-center";
@@ -16,7 +16,8 @@ import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
-import { trpc } from "@/utils/trpc";
+import { cachedViewer } from "@/lib/viewer-cache";
+import { trpc, trpcClient } from "@/utils/trpc";
 import { RichText } from "@/components/rich-text";
 
 export const Route = createFileRoute("/_auth/notifications")({
@@ -95,55 +96,107 @@ function NotificationActions({ actor, showFollowBack }: {
   );
 }
 
+// Only combine API-authorized rows already on screen. Page-local totals
+// cannot describe a group that spans cursors or repeated likes by one person.
+function groupLikes<T extends {
+  id: string; type: string; actor: { id: string }; post: { id: string } | null; readAt: string | null;
+}>(items: T[]) {
+  type Group = { item: T; actors: Set<string>; unreadIds: string[] };
+  const groups: Group[] = [];
+  const likes = new Map<string, Group>();
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const key = item.type === "LIKE" ? item.post?.id : null;
+    let group = key ? likes.get(key) : undefined;
+    if (!group) {
+      group = { item, actors: new Set(), unreadIds: [] };
+      groups.push(group);
+      if (key) likes.set(key, group);
+    }
+    group.actors.add(item.actor.id);
+    if (!item.readAt) group.unreadIds.push(item.id);
+  }
+  return groups;
+}
+
 function NotificationsPage() {
   const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
-  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | keyof typeof TYPE_META>("all");
+  const viewerId = Route.useRouteContext().session.data!.user.id;
+  const unreadCount = useQuery({
+    ...trpc.notification.unreadCount.queryOptions(),
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
   const notificationsQuery = useInfiniteQuery(
     trpc.notification.list.infiniteQueryOptions(
-      { limit: 20, ...(typeFilter !== "all" ? { type: typeFilter as any } : {}) },
-      { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
+      { limit: 20, ...(typeFilter !== "all" ? { type: typeFilter } : {}) },
+      {
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+        refetchOnWindowFocus: "always",
+        refetchOnReconnect: "always",
+      },
     ),
   );
 
-  const invalidate = async () => {
-    await queryClient.invalidateQueries();
+  const refreshInbox = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries(trpc.notification.pathFilter()),
+      queryClient.invalidateQueries(trpc.beta5.notifCenter.queryFilter()),
+    ]);
   };
-  const markRead = useMutation(
-    trpc.notification.markRead.mutationOptions({
-      onSuccess: invalidate,
-      onError: (error) => toast.error(tError(error)),
-    }),
-  );
+  // A grouped read or a busy post can generate many change events. The
+  // shell refreshes the badge; coalesce list work and let focus catch up
+  // hidden tabs. A lost stream has no replay, so resync the whole inbox.
+  const pendingRefresh = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (pendingRefresh.current !== null) window.clearTimeout(pendingRefresh.current);
+  }, []);
+  useChatEvents((event) => {
+    if (document.visibilityState === "hidden") return;
+    if (event.type === "resync") void refreshInbox();
+    if (event.type !== "notifications-changed" || pendingRefresh.current !== null) return;
+    pendingRefresh.current = window.setTimeout(() => {
+      pendingRefresh.current = null;
+      if (document.visibilityState === "hidden" || cachedViewer(queryClient) !== viewerId) return;
+      void queryClient.invalidateQueries(trpc.notification.list.infiniteQueryFilter());
+      void queryClient.invalidateQueries(trpc.beta5.notifCenter.queryFilter());
+    }, 1_000);
+  });
+  const markRead = useMutation({
+    networkMode: "always",
+    mutationFn: async (ids: string[]) => {
+      for (let i = 0; i < ids.length; i += 50) {
+        if (cachedViewer(queryClient) !== viewerId) return;
+        const alsoLikeIds = ids.slice(i + 1, i + 50);
+        await trpcClient.notification.markRead.mutate({
+          id: ids[i]!, ...(alsoLikeIds.length ? { alsoLikeIds } : {}),
+        });
+      }
+    },
+    // Even a failed second batch may have committed the first one.
+    onSettled: refreshInbox,
+    onError: (error) => toast.error(tError(error)),
+  });
   const markAllRead = useMutation(
     trpc.notification.markAllRead.mutationOptions({
-      onSuccess: async (result) => {
+      networkMode: "always",
+      onSuccess: (result) => {
         toast.success(result.updated ? t("notifications.allMarkedRead") : t("notifications.nothingUnread"));
-        await invalidate();
       },
+      onSettled: refreshInbox,
       onError: (error) => toast.error(tError(error)),
     }),
   );
 
-  type NotificationItem = {
-    id: string;
-    type: keyof typeof TYPE_META;
-    actor: { id: string; name: string; username: string | null; image: string | null };
-    post: { id: string; content: string; parentId: string | null } | null;
-    readAt: string | null;
-    createdAt: string;
-    groupCount?: number;
-    groupActorNames?: string[];
-  };
-  const items = (notificationsQuery.data?.pages.flatMap((page) => page.items) ?? []) as NotificationItem[];
-  const hasUnread = items.some((item) => !item.readAt);
-  const seenLikePosts = new Set<string>();
-  const displayItems = items.filter((item) => {
-    if (item.type !== "LIKE" || !item.post) return true;
-    if (seenLikePosts.has(item.post.id)) return false;
-    seenLikePosts.add(item.post.id);
-    return true;
-  });
+  const displayItems = useMemo(
+    () => groupLikes(notificationsQuery.data?.pages.flatMap(page => page.items) ?? []),
+    [notificationsQuery.data],
+  );
+  const hasUnread = (unreadCount.data?.count ?? 0) > 0 || displayItems.some(group => group.unreadIds.length);
 
   return (
     <SocialAppShell activePage="notifications">
@@ -161,7 +214,7 @@ function NotificationsPage() {
             type="button"
             variant="outline"
             className="min-h-11 rounded-full font-semibold"
-            disabled={!hasUnread || markAllRead.isPending}
+            disabled={!hasUnread || markAllRead.isPending || markRead.isPending}
             onClick={() => markAllRead.mutate()}
           >
             {markAllRead.isPending ? t("notifications.marking") : t("notifications.markAllRead")}
@@ -227,12 +280,12 @@ function NotificationsPage() {
             />
           ) : (
             <ul className="divide-y divide-border">
-              {displayItems.map((item) => {
+              {displayItems.map(({ item, actors, unreadIds }) => {
                 const meta = TYPE_META[item.type];
                 const Icon = meta.icon;
-                const unread = !item.readAt;
+                const unread = unreadIds.length > 0;
                 const target = item.post
-                  ? ({ to: "/posts/$postId", params: { postId: item.post.parentId ?? item.post.id } } as const)
+                  ? ({ to: "/posts/$postId", params: { postId: item.post.id } } as const)
                   : ({ to: "/users/$userId", params: { userId: item.actor.id } } as const);
                 return (
                   <li key={item.id} className={cn(unread && "bg-primary/5")}>
@@ -255,7 +308,7 @@ function NotificationsPage() {
                           >
                             {item.actor.name}
                           </Link>{" "}
-                          {item.type === "LIKE" && (item.groupCount ?? 1) > 1 ? t("count.othersLiked", { count: (item.groupCount ?? 1) - 1 }) : t(meta.verb as MessageKey)}
+                          {item.type === "LIKE" && actors.size > 1 ? t("count.othersLiked", { count: actors.size - 1 }) : t(meta.verb as MessageKey)}
                           <span className="text-muted-foreground">
                             {" "}
                             &middot; {formatRelativeTime(item.createdAt, language)}
@@ -272,7 +325,7 @@ function NotificationsPage() {
                             {...target}
                             className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             onClick={() => {
-                              if (unread) markRead.mutate({ id: item.id });
+                              if (unread) markRead.mutate(unreadIds);
                             }}
                           >
                             {item.post ? t("common.openPost") : t("notifications.viewProfile")}
@@ -287,8 +340,8 @@ function NotificationsPage() {
                               variant="ghost"
                               size="sm"
                               className="min-h-11 text-muted-foreground rounded-full font-semibold"
-                              disabled={markRead.isPending}
-                              onClick={() => markRead.mutate({ id: item.id })}
+                              disabled={markRead.isPending || markAllRead.isPending}
+                              onClick={() => markRead.mutate(unreadIds)}
                             >
                               {t("notifications.markAsRead")}
                             </Button>

@@ -14,8 +14,8 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./beta7/chrome", () => ({ Beta7Chrome: () => null }));
-vi.mock("./account/account-section", () => ({ AccountSecuritySection: () => null }));
-vi.mock("./account/passkey-section", () => ({ PasskeySection: () => null }));
+vi.mock("./account/account-section", () => ({ AccountSecuritySection: () => <div data-testid="account-security" /> }));
+vi.mock("./account/passkey-section", () => ({ PasskeySection: () => <div data-testid="account-passkeys" /> }));
 vi.mock("./account/trash-section", () => ({ TrashSection: () => null }));
 vi.mock("./settings-sections", async (importOriginal) => {
   const { AuthorStatsSection } = await importOriginal<typeof import("./settings-sections")>();
@@ -79,5 +79,22 @@ describe("Settings navigation", () => {
     expect([...chart.querySelectorAll("rect")].map((bar) => bar.getAttribute("height")))
       .toEqual(["0", "25", "0", "50", "100", "75"]);
     expect(panel.querySelectorAll("time")).toHaveLength(2);
+  });
+
+  it("only mounts sensitive account tools on the Account tab", async () => {
+    const { user } = openSettings("/settings?section=appearance");
+    await screen.findByRole("tabpanel", { name: "Appearance" });
+    expect(screen.queryByTestId("account-security")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("account-passkeys")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Account" }));
+    const account = await screen.findByRole("tabpanel", { name: "Account" });
+    expect(within(account).getByTestId("account-security")).toBeInTheDocument();
+    expect(within(account).getByTestId("account-passkeys")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Appearance" }));
+    await screen.findByRole("tabpanel", { name: "Appearance" });
+    expect(screen.queryByTestId("account-security")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("account-passkeys")).not.toBeInTheDocument();
   });
 });

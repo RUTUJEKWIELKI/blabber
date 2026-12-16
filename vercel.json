@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "dot/p0-privacy-release": false
+      "dot/p0-privacy-release": false,
+      "dot/p1-usability": false
     }
   },
   "services": {

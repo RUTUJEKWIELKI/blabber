@@ -320,22 +320,48 @@ test("scheduled post signals are private author-only hints", async () => {
 
 test("post push delivery and targeted retries carry no stale content or identifiers", async () => {
   const { runPushSend } = await import("./worker");
+  const { notificationFixture } = await import("../../test/notification-fixture");
+  const { db: policy, posts, metadata } = notificationFixture(["root", "child"]);
+  posts[1]!.parentId = "root";
+  let muted = false;
   const retries: any[] = [];
   const sent: unknown[] = [];
   const db = {
-    pushSubscription: { findMany: async () => [{ id: "subscription", userId: "reader" }] },
+    ...policy,
+    threadMute: { findMany: async () => muted ? [{ threadKey: "root" }] : [] },
+    notification: { findFirst: async ({ where }: any) => {
+      assert.equal(where.id, "inbox-entry");
+      assert.equal(where.readAt, null);
+      return { recipientId: "reader", type: "REPLY", actorId: "writer", postId: "child" };
+    } },
+    pushSubscription: { findMany: async ({ where }: any) => {
+      assert.deepEqual(where.userId.in, ["reader"]);
+      return [{ id: "subscription", userId: "reader" }];
+    } },
     job: { create: async ({ data }: any) => { retries.push(data.payload); return data; } },
   };
-  await runPushSend(db, {
-    userIds: ["reader"], title: "hidden author", body: "hidden snippet", url: "/post/hidden", tag: "post:hidden",
-  }, silent, {
+  const job = {
+    userIds: ["reader", "other"], title: "hidden author", body: "hidden snippet", url: "/post/hidden", tag: "post:hidden",
+  };
+  const deps = {
     config: { publicKey: "test", privateKey: "test", subject: "mailto:test@example.invalid" },
-    send: async (_subscription, payload) => {
+    send: async (_subscription: unknown, payload: string) => {
       sent.push(JSON.parse(payload));
       throw Object.assign(new Error("Retry"), { statusCode: 503 });
     },
-  });
+  };
+  await runPushSend(db, job, silent, deps);
+  assert.deepEqual(sent, [], "unscoped legacy jobs are not replayed");
+  await runPushSend(db, { ...job, notificationId: "inbox-entry" }, silent, deps);
   const expected = { title: "incommon", body: "…", url: "/notifications", tag: "notifications" };
   assert.deepEqual(sent, [expected]);
-  assert.deepEqual(retries, [{ ...expected, userIds: ["reader"], subscriptionIds: ["subscription"], pushAttempt: 2 }]);
+  assert.deepEqual(retries, [{ ...expected, userIds: ["reader"], notificationId: "inbox-entry",
+    subscriptionIds: ["subscription"], pushAttempt: 2 }]);
+  muted = true;
+  await runPushSend(db, retries[0]!, silent, deps);
+  muted = false;
+  metadata[0]!.visibility = "onlyMe";
+  await runPushSend(db, retries[0]!, silent, deps);
+  assert.equal(sent.length, 1, "mutes and changed audience stop queued retries");
+  assert.equal(retries.length, 1);
 });

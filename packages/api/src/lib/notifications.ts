@@ -5,7 +5,15 @@ import { parseMentions, plainTextSnippet } from "./text";
 
 export type NotificationKind = "LIKE" | "REPLY" | "FOLLOW" | "MENTION" | "QUOTE" | "REPOST" | "FOLLOW_REQUEST" | "FOLLOW_ACCEPTED";
 
-type NotificationDb = Pick<Context["db"], "user" | "post" | "notification">;
+type NotificationDb = Pick<Context["db"], "user" | "post" | "notification" | "threadMute">;
+
+export async function mutedThreadKeys(db: NotificationDb, userId: string, keys: string[]) {
+  if (!keys.length) return new Set<string>();
+  const matches = await db.threadMute.findMany({
+    where: { userId, threadKey: { in: [...new Set(keys)] } }, select: { threadKey: true },
+  });
+  return new Set(matches.map(row => row.threadKey));
+}
 type Target = { type: string; actorId: string; postId: string | null };
 const accountEvents = new Set(["FOLLOW", "FOLLOW_REQUEST", "FOLLOW_ACCEPTED"]);
 
@@ -15,14 +23,22 @@ const accountEvents = new Set(["FOLLOW", "FOLLOW_REQUEST", "FOLLOW_ACCEPTED"]);
  * For likes/reposts the actor is not the author, so check both separately.
  */
 async function notificationAccess<T extends Target>(
-  db: NotificationDb, viewerId: string, rows: readonly T[],
+  db: NotificationDb, viewerId: string, rows: readonly T[], history = false,
 ) {
   const postIds = [...new Set(rows.flatMap(row => row.postId ? [row.postId] : []))];
   const exclusions = await viewerExclusions(db, viewerId);
   const blocked = new Set(exclusions.authorIds);
   const previews = await readablePostPreviews(db, viewerId, postIds, { exclusions });
-  const allowed = rows.filter(row => row.actorId && !blocked.has(row.actorId) &&
-    (accountEvents.has(row.type) ? row.postId === null : !!row.postId && previews.has(row.postId)));
+  // Mutes are delivery preferences, not grants. Account events and
+  // independent quote posts are not replies in the muted discussion.
+  const muted = history ? new Set<string>() :
+    await mutedThreadKeys(db, viewerId, [...previews.values()].flatMap(p => p.threadKeys));
+  const allowed = rows.filter(row => {
+    if (!row.actorId || blocked.has(row.actorId)) return false;
+    if (accountEvents.has(row.type)) return row.postId === null;
+    const post = row.postId && previews.get(row.postId);
+    return post && !post.threadKeys.some(key => muted.has(key));
+  });
   return { allowed, previews };
 }
 
@@ -33,16 +49,27 @@ export async function allowedNotifications<T extends Target>(
   return (await notificationAccess(db, viewerId, rows)).allowed;
 }
 
+/** An account export is own history, not a notification delivery surface. */
+export async function authorizedNotificationHistory<T extends Target>(
+  db: NotificationDb, viewerId: string, rows: readonly T[],
+): Promise<T[]> {
+  if (!rows.length) return [];
+  return (await notificationAccess(db, viewerId, rows, true)).allowed;
+}
+
 /** Never use post text from the notification query or from a stored digest. */
 export async function notificationPreviews<T extends Target>(
   db: NotificationDb, viewerId: string, rows: readonly T[],
+  // Only the explicit muted-history tab includes pre-mute rows.
+  mutedHistory?: ReadonlySet<string>,
 ) {
   if (!rows.length) return [];
-  const { allowed, previews } = await notificationAccess(db, viewerId, rows);
+  const { allowed, previews } = await notificationAccess(db, viewerId, rows, !!mutedHistory);
   return allowed.map(row => {
     const post = row.postId ? previews.get(row.postId) : null;
     return {
       ...row,
+      threadKey: post ? post.threadKeys.find(key => mutedHistory?.has(key)) ?? post.threadKeys.at(-1)! : null,
       post: post ? { id: post.id, parentId: post.parentId, content: plainTextSnippet(post.content, 280) } : null,
     };
   });

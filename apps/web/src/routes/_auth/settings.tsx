@@ -582,24 +582,24 @@ function SettingsPage() {
           aria-labelledby="settings-tab-account"
           hidden={section !== "account"}
         >
-          <Link
-            to="/developers"
-            className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 font-semibold shadow-(--shadow-card) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <Settings2 aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
-            {t("nav.developers")}
-            <ArrowUpRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
-          </Link>
-          <AccountSection />
-          <AccountSecuritySection user={user} />
-          <PasskeySection />
           {section === "account" && (
             <>
+              <Link
+                to="/developers"
+                className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 font-semibold shadow-(--shadow-card) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Settings2 aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
+                {t("nav.developers")}
+                <ArrowUpRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
+              </Link>
+              <AccountSection />
+              <AccountSecuritySection user={user} />
+              <PasskeySection />
               <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
               <BotOAuthAppsSection ownerId={user.id} />
+              <TrashSection />
             </>
           )}
-          <TrashSection />
         </div>
         <div
           role="tabpanel"

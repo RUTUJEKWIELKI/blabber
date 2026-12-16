@@ -25,6 +25,8 @@ INSERT INTO post (id, "authorId", content, "updatedAt")
 VALUES ('drill-post', 'drill-author', 'Synthetic private canary', now());
 INSERT INTO post_meta_social ("postId", "authorId", visibility, "updatedAt")
 VALUES ('drill-post', 'drill-author', 'onlyMe', now());
+INSERT INTO post_publish_receipt ("authorId", "keyHash", "payloadHash", "postId")
+VALUES ('drill-author', 'test-key-hash', 'test-payload-hash', 'drill-post');
 SQL
 
 # Stream the dump directly. No archives are written to disk or exported as artifacts.
@@ -50,14 +52,17 @@ BEGIN
   IF NOT EXISTS (
     SELECT FROM post p JOIN "user" u ON u.id = p."authorId"
     JOIN post_meta_social m ON m."postId" = p.id AND m."authorId" = u.id
-    WHERE u.id = 'drill-author' AND p.id = 'drill-post' AND p.content = 'Synthetic private canary'
+    JOIN post_publish_receipt r ON r."postId" = p.id AND r."authorId" = u.id
+    WHERE r."keyHash" = 'test-key-hash' AND r."payloadHash" = 'test-payload-hash'
+      AND u.id = 'drill-author' AND p.id = 'drill-post' AND p.content = 'Synthetic private canary'
       AND m.visibility = 'onlyMe'
   ) THEN
-    RAISE EXCEPTION 'Restored post, author or private audience differs';
+    RAISE EXCEPTION 'Restored post, author, receipt or private audience differs';
   END IF;
 END $$;
 -- Prove rollback of a real write in the restored copy, not a down migration.
 BEGIN;
+DELETE FROM post_publish_receipt WHERE "postId" = 'drill-post';
 UPDATE post_meta_social SET visibility = 'public' WHERE "postId" = 'drill-post';
 DO $$
 BEGIN
@@ -71,6 +76,9 @@ BEGIN
   IF NOT EXISTS (SELECT FROM post_meta_social WHERE "postId" = 'drill-post' AND visibility = 'onlyMe') THEN
     RAISE EXCEPTION 'Transaction rollback lost the private audience';
   END IF;
+  IF NOT EXISTS (SELECT FROM post_publish_receipt WHERE "postId" = 'drill-post' AND "authorId" = 'drill-author') THEN
+    RAISE EXCEPTION 'Transaction rollback lost the publication receipt';
+  END IF;
 END $$;
 SQL
-echo "Restored migration ledger, author, private post and audience; write rollback verified."
+echo "Restored migration ledger, author, private post, audience and receipt; write rollback verified."

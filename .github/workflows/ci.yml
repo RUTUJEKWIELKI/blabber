@@ -166,6 +166,12 @@ jobs:
           RUN_PUBLIC_ACCESS_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/public-access.pg.test.ts
 
+      - name: Concurrent publication and retry against real PostgreSQL
+        working-directory: packages/api
+        env:
+          RUN_POST_PUBLISH_PG: "1"
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test src/routers/post-publish.pg.test.ts
+
   e2e:
     name: ${{ matrix.label }}
     strategy:

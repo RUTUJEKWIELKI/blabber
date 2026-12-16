@@ -97,17 +97,29 @@ export const notificationRouter = router({
   }),
 
   markRead: protectedProcedure
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({
+      id: z.string().min(1),
+      alsoLikeIds: z.array(z.string().min(1)).max(49).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
-      const existing = await ctx.db.notification.findUnique({
-        where: { id: input.id },
-        select: { ...targetSelect, recipientId: true },
+      const recipientId = ctx.session.user.id;
+      // Only acknowledge the exact rows represented by the clicked item.
+      // A newer like (or one not loaded yet) must stay unread.
+      const rows = await ctx.db.notification.findMany({
+        where: { recipientId, id: { in: [input.id, ...(input.alsoLikeIds ?? [])] } },
+        select: targetSelect,
       });
-      if (!existing || existing.recipientId !== ctx.session.user.id ||
-          !(await allowedNotifications(ctx.db, ctx.session.user.id, [existing])).length) {
+      const allowed = await allowedNotifications(ctx.db, recipientId, rows);
+      const primary = allowed.find(row => row.id === input.id);
+      if (!primary) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That notification does not exist" });
       }
-      await ctx.db.notification.update({ where: { id: input.id }, data: { readAt: new Date() } });
+      const ids = allowed.filter(row => row.id === primary.id ||
+        (primary.type === "LIKE" && row.type === "LIKE" && row.postId === primary.postId));
+      await ctx.db.notification.updateMany({
+        where: { recipientId, readAt: null, id: { in: ids.map(row => row.id) } },
+        data: { readAt: new Date() },
+      });
       return { id: input.id };
     }),
 

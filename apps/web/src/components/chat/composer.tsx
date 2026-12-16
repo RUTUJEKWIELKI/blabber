@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, CalendarClock, Mic, Paperclip, SendHorizontal, Square, Sticker, Timer, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
@@ -25,9 +25,49 @@ export type OptimisticSend = {
   mediaUrl: string | null;
   sticker: string | null;
   payload: Record<string, unknown>;
+  /** Local acknowledgement, also used after a successful retry. Never sent to tRPC. */
+  onConfirmed: () => void;
 };
 
-export function ChatComposer({
+function localId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+type Draft = { revision: string; text: string };
+const draftSent = "incommon:chat-draft-sent";
+
+function loadDraft(key: string): Draft | null {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    if (typeof value?.revision === "string" && typeof value.text === "string" && value.text.length <= 4000) {
+      return { revision: value.revision, text: value.text };
+    }
+  } catch { /* Storage denied or corrupt: never hydrate arbitrary text. */ }
+  return null;
+}
+
+type ComposerProps = {
+  accountId: string;
+  conversationId: string;
+  replyTo?: ChatMessage | null;
+  onClearReply?: (replyId: string) => void;
+  disabled?: boolean;
+  compact?: boolean;
+  onOptimistic?: (send: OptimisticSend) => void;
+  onOptimisticError?: (clientMessageId: string) => void;
+};
+
+export function ChatComposer(props: ComposerProps) {
+  if (!props.accountId || !props.conversationId) return null;
+  const draftKey = chatDraftKey(props.accountId, props.conversationId);
+  // Reset undo history, file selection, recorder and pending controls together.
+  return <ScopedComposer key={draftKey} {...props} draftKey={draftKey} />;
+}
+
+function ScopedComposer({
+  draftKey,
   conversationId,
   replyTo,
   onClearReply,
@@ -35,39 +75,29 @@ export function ChatComposer({
   compact,
   onOptimistic,
   onOptimisticError,
-}: {
-  conversationId: string;
-  replyTo?: ChatMessage | null;
-  onClearReply?: () => void;
-  disabled?: boolean;
-  compact?: boolean;
-  onOptimistic?: (send: OptimisticSend) => void;
-  onOptimisticError?: (clientMessageId: string) => void;
-}) {
+}: ComposerProps & { draftKey: string }) {
   const { t, tError, formatNumber } = useI18n();
   const queryClient = useQueryClient();
-  // Drafts are per conversation: switching groups (or remounting the
-  // thread) must neither lose this draft nor leak it into another group.
-  // The draft state is keyed by conversation, so even if this composer
-  // is reused for another conversation without a remount, the previous
-  // text is never shown in — or persisted under — the new conversation.
-  const draftKey = chatDraftKey(conversationId);
-  const loadDraft = (key: string) => {
-    try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
-  };
-  const [draft, setDraft] = useState(() => ({ key: draftKey, text: loadDraft(draftKey) }));
-  const text = draft.key === draftKey ? draft.text : loadDraft(draftKey);
-  const setText = (value: string | ((current: string) => string)) =>
-    setDraft((previous) => {
-      const current = previous.key === draftKey ? previous.text : loadDraft(draftKey);
-      return { key: draftKey, text: typeof value === "function" ? value(current) : value };
-    });
-  useEffect(() => {
-    try {
-      if (text) window.localStorage.setItem(draftKey, text);
-      else window.localStorage.removeItem(draftKey);
-    } catch { /* drafts are a convenience */ }
-  }, [text, draftKey]);
+  const mounted = useRef(false);
+  const [draft, setDraft] = useState(() => loadDraft(draftKey));
+  const [saveFailed, setSaveFailed] = useState(false);
+  const text = draft?.text ?? "";
+
+  // A mini chat can become a full thread before a send finishes. Clear only
+  // the exact submitted revision, including when a later edit has equal text.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    const sent = (event: Event) => {
+      const detail = (event as CustomEvent<{ key: string; revision: string }>).detail;
+      if (detail?.key === draftKey) setDraft((current) => current?.revision === detail.revision ? null : current);
+    };
+    window.addEventListener(draftSent, sent);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener(draftSent, sent);
+    };
+  }, [draftKey]);
+
   const [panel, setPanel] = useState<Panel>("none");
   const rootRef = useRef<HTMLDivElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
@@ -92,29 +122,31 @@ export function ChatComposer({
 
   const send = useMutation(
     chat.sendMessage.mutationOptions({
-      onSuccess: async (_result: unknown, variables: { content?: string }) => {
-        // Only clear what was sent; a draft typed while sending survives.
-        setText((current) =>
-          variables?.content && current.trim() === variables.content ? "" : current,
-        );
-        setAttachment(null);
-        setScheduledAt("");
-        setPanel("none");
-        onClearReply?.();
-        await invalidate();
-      },
-      onError: (error: unknown) => toast.error(tError(error)),
+      // Never resume an offline send under a later signed-in account.
+      networkMode: "always",
+      retry: false,
+      onError: (error: unknown) => { if (mounted.current) toast.error(tError(error)); },
     }),
   );
-  const typing = useMutation(chat.typing.mutationOptions({ onError: () => undefined }));
+  const typing = useMutation(chat.typing.mutationOptions({ networkMode: "always", retry: false, onError: () => undefined }));
   const gifConfigured = useGifConfigured();
 
   /** Send with a clientMessageId + optimistic local copy (Etap 1). */
-  function sendWithOptimistic(payload: Record<string, unknown>, preview: Partial<OptimisticSend>) {
-    const clientMessageId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  function sendWithOptimistic(
+    payload: Record<string, unknown>,
+    preview: Partial<OptimisticSend>,
+    onSubmitConfirmed?: () => void,
+  ) {
+    const clientMessageId = localId();
+    let confirmed = false;
+    const onConfirmed = () => {
+      if (confirmed) return;
+      confirmed = true;
+      onSubmitConfirmed?.();
+      if (!mounted.current) return;
+      if (replyTo) onClearReply?.(replyTo.id);
+      setPanel((current) => current === panel ? "none" : current);
+    };
     const fullPayload = { ...payload, clientMessageId };
     onOptimistic?.({
       clientMessageId,
@@ -124,10 +156,17 @@ export function ChatComposer({
       mediaUrl: preview.mediaUrl ?? null,
       sticker: preview.sticker ?? null,
       payload: fullPayload,
+      onConfirmed,
     });
-    send.mutate(fullPayload, {
-      onError: () => onOptimisticError?.(clientMessageId),
-    });
+    // mutate callbacks do not survive unmount. Settle the submitted snapshot,
+    // not the latest render of the composer or its replacement.
+    void send.mutateAsync(fullPayload).then(
+      () => {
+        onConfirmed();
+        void invalidate();
+      },
+      () => { if (mounted.current) onOptimisticError?.(clientMessageId); },
+    );
   }
 
   useEffect(() => {
@@ -138,6 +177,7 @@ export function ChatComposer({
 
   useEffect(
     () => () => {
+      discardRef.current = true;
       recorderRef.current?.stream.getTracks().forEach((track) => track.stop());
     },
     [],
@@ -149,7 +189,16 @@ export function ChatComposer({
   const richEditor = useRichTextEditor({ value: text, onChange: onTextChange, textareaRef });
 
   function onTextChange(value: string) {
-    setText(value);
+    const next = value ? { revision: localId(), text: value } : null;
+    setDraft(next);
+    // Persist only explicit input, never a mount, a stale render or a File.
+    try {
+      if (next) window.localStorage.setItem(draftKey, JSON.stringify(next));
+      else window.localStorage.removeItem(draftKey);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
     const now = Date.now();
     if (value.trim() && now - lastTypingRef.current > 3000) {
       lastTypingRef.current = now;
@@ -169,14 +218,15 @@ export function ChatComposer({
       setUploading(true);
       try {
         media = await uploadChatFile(attachment);
+        if (!mounted.current) return;
       } catch {
+        if (!mounted.current) return;
         toast.error(t("chat.uploadFailed"));
         setUploading(false);
         return;
       }
       setUploading(false);
     }
-    if (scheduledAt) toast.success(t("chat.scheduledToast"));
     sendWithOptimistic(
       {
         conversationId,
@@ -190,6 +240,18 @@ export function ChatComposer({
         content: content || null,
         mediaType: media?.mediaType ?? null,
         mediaName: media?.mediaName ?? null,
+      },
+      () => {
+        if (content && draft) {
+          try {
+            if (loadDraft(draftKey)?.revision === draft.revision) window.localStorage.removeItem(draftKey);
+          } catch { /* Storage may have been disabled mid-send. */ }
+          window.dispatchEvent(new CustomEvent(draftSent, { detail: { key: draftKey, revision: draft.revision } }));
+        }
+        if (!mounted.current) return;
+        if (scheduledAt) toast.success(t("chat.scheduledToast"));
+        setAttachment((current) => current === attachment ? null : current);
+        setScheduledAt((current) => current === scheduledAt ? "" : current);
       },
     );
   }
@@ -206,6 +268,10 @@ export function ChatComposer({
   async function startRecording() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
       discardRef.current = false;
@@ -216,13 +282,14 @@ export function ChatComposer({
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
         setRecordSeconds(0);
-        if (discardRef.current) return;
+        if (discardRef.current || !mounted.current) return;
         const type = (recorder.mimeType || "audio/webm").split(";")[0] ?? "audio/webm";
         const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
         const file = new File(chunksRef.current, `voice.${extension}`, { type });
         setUploading(true);
         try {
           const media = await uploadChatFile(file);
+          if (!mounted.current) return;
           sendWithOptimistic(
             {
               conversationId,
@@ -233,7 +300,7 @@ export function ChatComposer({
             { mediaType: media.mediaType, mediaName: media.mediaName },
           );
         } catch {
-          toast.error(t("chat.uploadFailed"));
+          if (mounted.current) toast.error(t("chat.uploadFailed"));
         } finally {
           setUploading(false);
         }
@@ -242,7 +309,7 @@ export function ChatComposer({
       recorder.start();
       setRecording(true);
     } catch {
-      toast.error(t("chat.micDenied"));
+      if (mounted.current) toast.error(t("chat.micDenied"));
     }
   }
 
@@ -257,6 +324,8 @@ export function ChatComposer({
       { conversationId, poll: { question: pollQuestion.trim(), options } },
       {
         onSuccess: () => {
+          void invalidate();
+          setPanel((current) => current === "poll" ? "none" : current);
           setPollQuestion("");
           setPollOptions(["", ""]);
         },
@@ -312,7 +381,7 @@ export function ChatComposer({
             <span className="font-semibold">{t("chat.replyingTo", { name: replyTo.sender.name })}</span>{" "}
             <span className="text-muted-foreground">{replyTo.content ? <RichText content={replyTo.content} mode="snippet" /> : t("chat.previewFile")}</span>
           </span>
-          <button type="button" aria-label={t("chat.cancelReply")} onClick={onClearReply} className={toolButton}>
+          <button type="button" aria-label={t("chat.cancelReply")} onClick={() => onClearReply?.(replyTo.id)} className={toolButton}>
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
@@ -563,6 +632,9 @@ export function ChatComposer({
           )}
         </div>
         </>
+      )}
+      {saveFailed && text && (
+        <p className="mt-1 px-2 text-xs text-destructive" role="status">{t("composer.draftNotSaved")}</p>
       )}
       {uploading && (
         <p className="mt-1 px-2 text-xs text-muted-foreground" role="status">

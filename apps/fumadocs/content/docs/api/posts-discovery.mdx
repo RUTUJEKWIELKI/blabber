@@ -72,7 +72,9 @@ All fields in the input object are optional. Boolean flags default to
 | `bookmarkedOnly`, `collectionId` | The viewer's bookmarks, optionally in one collection. A collection ID alone does not filter anything. |
 | `mediaFilter` | `all` (default), `image` (image URL), `poll` (has options) or `hashtag` (has a parsed tag). |
 | `scheduledOnly` | Only the viewer's pending posts and replies, including overdue ones. Other feeds exclude pending items. |
-| `query`, `hashtag` | Trimmed text up to 100 and 60 characters respectively. A nonempty tag overrides an in-query tag. See [search syntax](#search-syntax). |
+| `query`, `hashtag` | Trimmed text up to 100 and 60 characters respectively. A nonempty tag narrows an in-query tag; both must match. See [search syntax](#search-syntax). |
+| `author` | Exact username without `@`, 3–20 ASCII letters, digits or underscores. Combined with other restrictions, not a substitute for them. |
+| `from`, `to` | Optional inclusive UTC ISO timestamps on post creation. Reversed ranges fail validation. |
 | `sinceId` | Accepted by the schema but unused. Use `post.newSince` for a badge, not this field. |
 
 Choose **one** of `repliesByAuthorId`, `likedById`, `repostedById` and
@@ -301,7 +303,7 @@ and description, and image alt text.
 | `quiet morning` | Both terms, even in different fields. |
 | `"quiet morning"` | The words together in that order. |
 | `from:@lee #books` | Exact username and whole hashtag, not `#bookstore`. `from:lee` also works. |
-| `@lee` | Ordinary text token after dropping `@`, not an author restriction or a mentions inbox. |
+| `@lee` | A complete handle alone restricts results to that author. In a longer text query, use `from:@lee` for the same restriction. |
 
 Use at most one `from:` operator and one tag operator. The parser extracts
 the first of each outside quoted phrases. Search scans batches of 100,
@@ -322,6 +324,18 @@ const preview = await trpcClient.beta5.searchAll.query({
   from: "2026-01-01T00:00:00.000Z",
 });
 ```
+
+### Share a filtered search
+
+In **Search → Post filters**, enter an author, a topic, dates or any combination.
+Select **Apply filters**, then **Copy link**. For example,
+`/search?author=lee&topic=books&from=2026-03-01&to=2026-03-07&tab=posts`
+searches the whole week in UTC, including the final millisecond. Text
+(`q`), a result tab (`tab`), `sort=top` and `media=true` also travel in the link.
+The recipient must be signed in. The link carries filters, not results:
+the recipient's own block list and access rules still apply. The author's
+handle and search text are visible in the URL. Saved alerts do not store
+structured author, topic or date fields; use the link for these searches.
 
 ### Global search
 
@@ -392,10 +406,12 @@ A people card has `id`, `name`, `username`, `image`, `bio`, `followerCount`,
 `postCount`, `isSelf` and `isFollowing`. The first three queries below
 return arrays of these cards. None supports a cursor.
 
-- `user.search({ query, sort? })`: up to 60 trimmed characters. Empty
-  input returns `[]`. Search name, username and bio across up to 500
-  candidates, excluding blocked or muted accounts. Returns at most 12,
-  sorted by `popular` (default, followers first) or `newest`.
+- `user.search({ query, sort? })`: up to 100 trimmed characters. Empty
+  input returns `[]`. An explicit `@handle` uses an exact username lookup.
+  Other queries search name, username and visible bio across up to 500
+  candidates, prioritizing an exact username even outside that sample.
+  Blocked, muted and inactive accounts are excluded. Returns at most 12
+  with other matches sorted by `popular` (default, followers first) or `newest`.
 - `user.suggestions({ limit? })`: popular accounts excluding yourself
   and those you follow. Default 5, range 1–20.
 - `user.trendingPeople({ limit? })`: ranked by follows created in the

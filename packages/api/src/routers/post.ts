@@ -8,6 +8,7 @@ import { notify, notifyPostPublished } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags, plainTextSnippet } from "../lib/text";
 import { interactionWhere, visiblePostCards } from "../lib/post-cards";
+import { publicationAttempt, publishReceipt } from "../lib/publish-receipt";
 import { postCursor, readPostCursor } from "../lib/post-cursor";
 import { readablePostIds } from "../lib/social";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
@@ -90,6 +91,31 @@ function postInclude(currentUserId: string) {
     reposts: { where: { userId: currentUserId }, select: { userId: true } },
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
   } as const;
+}
+
+// A receipt is not a cache or an access grant. Read a current card
+// through the same gate (and filtered interaction counts) as the feed.
+async function replayPublication(db: Context["db"], receipt: NonNullable<ReturnType<typeof publishReceipt>>) {
+  const { authorId, keyHash } = receipt;
+  const prior = await db.postPublishReceipt.findUnique({
+    where: { authorId_keyHash: { authorId, keyHash } },
+  });
+  if (!prior) return null;
+  if (prior.payloadHash !== receipt.payloadHash) {
+    throw new TRPCError({ code: "CONFLICT", message: "composer.retryConflict" });
+  }
+  if (prior.postId) {
+    const row = await db.post.findUnique({
+      where: { id: prior.postId, authorId },
+      include: postInclude(authorId),
+    });
+    if (row && isPostVisible(row)) {
+      const [current] = await visiblePostCards(db, [row], authorId);
+      if (current) return serializePost(current, authorId);
+    }
+  }
+  // Even a permanently deleted post consumes its key. Never recreate it.
+  throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
 }
 
 type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
@@ -188,6 +214,9 @@ export const postRouter = router({
         following: z.boolean().default(false),
         query: z.string().trim().max(100).optional(),
         hashtag: z.string().trim().max(60).optional(),
+        author: z.string().trim().regex(/^[a-z0-9_]{3,20}$/i).toLowerCase().optional(),
+        from: z.string().datetime().optional(),
+        to: z.string().datetime().optional(),
         likedById: z.string().nullish(),
         bookmarkedOnly: z.boolean().default(false),
         repliesByAuthorId: z.string().nullish(),
@@ -198,7 +227,7 @@ export const postRouter = router({
         repostedById: z.string().nullish(),
         scheduledOnly: z.boolean().default(false),
         sinceId: z.string().nullish(),
-      }),
+      }).refine(({ from, to }) => !from || !to || Date.parse(from) <= Date.parse(to), { path: ["to"] }),
     )
     .query(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
@@ -223,7 +252,17 @@ export const postRouter = router({
       // fields, which is why visible posts returned "no results" (A03).
       const parsedSearch = input.query ? parseSearchQuery(input.query) : null;
       const searchHashtag = input.hashtag?.trim() ? input.hashtag.trim() : null;
-      const isSearch = Boolean(parsedSearch?.hasTerms || searchHashtag);
+      const isSearch = Boolean(parsedSearch?.hasTerms || searchHashtag || input.author || input.from || input.to);
+      // Narrow before pagination. Keep these ANDed with audience, block
+      // and follow conditions, and retain the full card policy below.
+      const handle = input.author ?? parsedSearch?.fromUsername;
+      if (handle) and.push({ author: { username: handle } });
+      if (input.from || input.to) {
+        where.createdAt = {
+          ...(input.from ? { gte: new Date(input.from) } : {}),
+          ...(input.to ? { lte: new Date(input.to) } : {}),
+        };
+      }
 
       if (input.repliesByAuthorId) {
         where.parentId = { not: null };
@@ -377,7 +416,7 @@ export const postRouter = router({
       const currentUserId = ctx.session.user.id;
       const post = await ctx.db.post.findUnique({
         where: { id: input.id },
-        include: postInclude(currentUserId),
+        include: { ...postInclude(currentUserId), parent: { include: postInclude(currentUserId) } },
       });
 
       if (!post || !isPostVisible(post)) {
@@ -386,14 +425,35 @@ export const postRouter = router({
       // Opening the detail view must not reveal a quote that the feed
       // redacted, or a reply outside this viewer's audience.
       const exclusions = await viewerExclusions(ctx.db, currentUserId);
-      const [visiblePost] = await visiblePostCards(ctx.db, [post], currentUserId, exclusions);
-      if (!visiblePost) {
+      // Resolve both cards together: the parent is not an implicit preview
+      // grant. A disappearing/changed reply must never promote its parent
+      // to the requested result, even if the parent is independently public.
+      const { parent, ...requested } = post;
+      const cards = await visiblePostCards(ctx.db, parent ? [requested, parent] : [requested], currentUserId, exclusions);
+      const visiblePost = cards.find(card => card.id === input.id);
+      const visibleParent = cards.find(card => card.id === post.parentId);
+      if (!visiblePost || (post.parentId && !visibleParent)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
       let viewCount = post.viewCount ?? 0;
       if (post.authorId !== currentUserId) {
         const updated = await ctx.db.post.update({ where: { id: post.id }, data: { viewCount: { increment: 1 } }, select: { viewCount: true } });
         viewCount = updated.viewCount;
+      }
+      if (visibleParent) {
+        // Replies are one level deep. Resolve the specific card by ID even
+        // outside the parent's first 500 replies. Don't count a parent view,
+        // request all siblings, or expose a composer for nested replies.
+        const reply = {
+          ...visiblePost,
+          _parentAuthorId: visibleParent.authorId,
+          _isBestReply: visibleParent._social?.bestReplyId === visiblePost.id,
+        };
+        return {
+          post: { ...serializePost(reply, currentUserId), viewCount },
+          parent: serializePost(visibleParent, currentUserId),
+          replies: [],
+        };
       }
       const replyRows = await ctx.db.post.findMany({
         where: { parentId: post.id, ...VISIBLE_POST_WHERE },
@@ -413,6 +473,7 @@ export const postRouter = router({
 
       return {
         post: { ...serializePost(visiblePost, currentUserId), viewCount },
+        parent: null,
         replies: replies.map((reply: PostRecord) => serializePost(reply, currentUserId)),
       };
     }),
@@ -421,6 +482,7 @@ export const postRouter = router({
     .input(
       z.object({
         content: postContentSchema,
+        attempt: publicationAttempt.optional(),
         parentId: z.string().min(1).nullish(),
         quotedPostId: z.string().min(1).nullish(),
         imageUrl: urlSchema.nullish(),
@@ -446,9 +508,14 @@ export const postRouter = router({
       if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Scheduled time must be in the future" });
       }
+      const receipt = publishReceipt(authorId, input);
+      if (receipt) {
+        const prior = await replayPublication(ctx.db, receipt);
+        if (prior) return prior;
+      }
       // Target authorization, list ownership and both writes are a single
       // operation. A missing table or a failed policy write rolls back the post.
-      const post = await ctx.db.$transaction(async (tx) => {
+      const write = () => ctx.db.$transaction(async (tx) => {
         await assertOwnedPostAudience(tx, authorId, publication, input);
         for (const [kind, id] of [["reply", parentId], ["quote", input.quotedPostId]] as const) {
           if (!id) continue;
@@ -487,8 +554,23 @@ export const postRouter = router({
         const social = await tx.postMetaSocial.create({
           data: { postId: created.id, authorId, ...publication },
         });
+        if (receipt) {
+          await tx.postPublishReceipt.create({ data: { ...receipt, postId: created.id } });
+        }
         return { ...created, _social: serializePostMeta(social) };
       }, { isolationLevel: "RepeatableRead" });
+      let post;
+      try {
+        post = await write();
+      } catch (error) {
+        // A concurrent winner commits the receipt with the policy and post.
+        // Our losing transaction rolled back; only the winner dispatches.
+        if (receipt && isUniqueViolation(error)) {
+          const prior = await replayPublication(ctx.db, receipt);
+          if (prior) return prior;
+        }
+        throw error;
+      }
       // A future-scheduled post must not notify yet: the notification
       // payload carries the content, so REPLY/QUOTE/MENTION would leak
       // an unpublished post. The worker (publishDuePosts) or publishNow
@@ -697,21 +779,21 @@ export const postRouter = router({
       return { pinned: true };
     }),
 
-  toggleRepost: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+  // New clients send the intended state: retrying a lost undo response
+  // must not recreate a repost. Preserve legacy toggle callers.
+  toggleRepost: protectedProcedure.input(z.object({ id: z.string().min(1), reposted: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
     const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
     const existing = await ctx.db.repost.findUnique({ where: { userId_postId: { userId: ctx.session.user.id, postId: post.id } } });
-    let reposted: boolean;
-    if (existing) {
+    const reposted = input.reposted ?? !existing;
+    if (!reposted) {
       await ctx.db.repost.deleteMany({ where: { userId: ctx.session.user.id, postId: post.id } });
-      reposted = false;
-    } else {
+    } else if (!existing) {
       try {
         await ctx.db.repost.create({ data: { userId: ctx.session.user.id, postId: post.id } });
         await notify(ctx.db, { recipientIds: [post.authorId], actorId: ctx.session.user.id, type: "REPOST", postId: post.id });
       } catch (error) {
         if (!isUniqueViolation(error)) throw error;
       }
-      reposted = true;
     }
     const repostCount = await ctx.db.repost.count({ where: { postId: post.id, ...interactionWhere(ctx.session.user.id) } });
     return { reposted, repostCount };

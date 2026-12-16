@@ -33,6 +33,20 @@ The **Migrations from empty database** job deploys all migrations twice, verifie
 
 The separate public-access SQL integration runs against the original migrated test database, not the restored canary. Neither test proves that an old binary can read a new schema. A transaction rollback is not a reverse migration or a production recovery rehearsal.
 
+## Everyday usability checks
+
+Use two synthetic accounts and a fresh browser profile. Capture the build SHA, OS, browser and network conditions. Test only against a local or approved staging deployment; apply no real-user notifications or device subscriptions.
+
+| Environment | Observe before release |
+| --- | --- |
+| Narrow and wide viewport, keyboard only | Change settings tabs without losing the profile draft. Open and copy filtered search, reopen it, and verify focus, filter labels, dates, and results. Check that the fixed navigation does not clip the focused control. |
+| Physical Android Chrome and iOS Safari, with the on-screen keyboard | In the DM composer, type a draft, close the keyboard, return to the same conversation, and verify the draft and send action remain reachable. Switch to another test account on the same browser and verify the previous draft is not shown. |
+| Slow or interrupted connection | Disconnect with an unsent DM, edit it and reconnect. Verify only the intended draft is submitted, and that a transient failure does not clear a newer draft. Read a grouped notification, reconnect in a second tab and check the same read state and unread badge. |
+| NVDA with Firefox and VoiceOver with Safari | Navigate search controls and result summaries, Account tab controls, notification group actions, and the message composer. Each actionable element must have an unambiguous name. A live update must not steal focus or announce an entire list. |
+| Staging with real Web Push and a test browser subscription | Verify permission-denied and allowed states, then deliver one eligible event and open its deep link. Narrow visibility or block before a second delivery; verify no private body, author identity, or inaccessible link is disclosed by the second payload. Do not infer this from mocked SSE or a service-worker unit test. |
+
+Automated Chromium viewport tests and synthetic tRPC transport tests complement these checks, but they do not prove physical keyboard behavior, assistive-technology output, or provider delivery.
+
 ## Human release decision
 
 1. Record the candidate SHA, previous compatible build, migration ledger and release owner. Require both browser legs and database checks. Review every externally gated scenario (invite/admin, LiveKit, push, real mail provider or S3 policy) relevant to the release. A missing environment is not a pass.

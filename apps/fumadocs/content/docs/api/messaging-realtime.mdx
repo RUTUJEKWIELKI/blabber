@@ -327,15 +327,18 @@ subscriptions are separate. Marking one read does not clear the others.
 | Operation | Input | Result and access |
 | --- | --- | --- |
 | Q `notification.list` | Pass `{}` or supply `limit` (1–50, default 20), `cursor`, `type` | `{ items, nextCursor }` for the session recipient, newest first by creation time and ID. Pass the cursor unchanged for older records. |
-| Q `notification.unreadCount` | — | `{ count }` of the caller's rows with null `readAt`. |
-| M `notification.markRead` | `id` | Returns `{ id }`. Unknown and other recipients' rows both return `NOT_FOUND`. |
-| M `notification.markAllRead` | — | `{ updated }`, the number of unread rows changed for this recipient. |
+| Q `notification.unreadCount` | — | `{ count }` of the caller's currently visible rows with null `readAt`. |
+| M `notification.markRead` | `id`, optional `alsoLikeIds` (up to 49 more IDs) | Returns `{ id }`. A missing, inaccessible or other recipient's primary ID returns `NOT_FOUND`. Additional IDs are ignored unless they are currently visible likes of the same post as the primary like. Existing read times are preserved. |
+| M `notification.markAllRead` | — | `{ updated }`, the number of visible unread rows changed for this recipient across all filters. |
 
 Filter by `LIKE`, `REPLY`, `FOLLOW`, `MENTION`, `QUOTE`, `REPOST`,
 `FOLLOW_REQUEST` or `FOLLOW_ACCEPTED`. Each row has `id, type, actor,
-post, readAt, createdAt, groupCount, groupActorNames`. The post preview
-can be null, including hidden, deleted or future posts. Like grouping is
-page-local and does not collapse the underlying rows.
+post, readAt, createdAt, groupCount, groupActorNames`. Account events have
+no post. Inaccessible notifications are filtered out before grouping.
+The API returns individual rows with page-local like counts. The web inbox
+combines likes by post across loaded pages, counting distinct people.
+Opening or marking that group acknowledges only its loaded unread IDs,
+not unseen likes that arrived later or are on older pages.
 
 ### Notification center
 
@@ -345,7 +348,8 @@ page-local and does not collapse the underlying rows.
 | M `beta5.notifSavePrefs` | All fields below | Saves the caller's settings and returns `{ prefs }`. |
 | M `beta5.notifSnooze` | `id, hours` (1–168) | Recipient only. `{ id, snoozedUntil }`. |
 | M `beta5.notifUnsnooze` | `id` | Removes the caller's snooze and returns `{ id }`. |
-| M `beta5.notifMuteThread` | `threadKey, muted` | Uses the center's thread key (parent post ID or post ID). Returns `{ threadKey, muted }`. Not a chat mute. |
+| Q `beta5.notifThreadState` | `postId` | Returns `{ muted }` for a previewable post or reply; otherwise null. |
+| M `beta5.notifMuteThread` | `threadKey, muted` | Accepts a readable, previewable post or reply ID. Returns `{ threadKey, muted }` with the authorized discussion root. This is not a chat mute. |
 | M `beta5.notifQuickReply` | `notificationId, text` (1–500) | Recipient only. Creates a **post reply**, not a DM, and attempts to mark the notification read. Returns `{ postId }`. Missing post reference: `BAD_REQUEST`. |
 | M `beta5.notifDigestRead` | `id` | Marks the caller's matching digest read. Returns `{ id }`. |
 
@@ -357,8 +361,15 @@ hours; it does not change UTC grouping.
 
 Send both `quietStartMin` and `quietEndMin` (each null or 0–1,439),
 `weeklyDigest` and `groupByType` booleans, `digestDay` (0–6), and
-`quickReplies` (up to six strings, each 1–120). Snoozing or muting a
-thread changes center visibility, not `notification.unreadCount`.
+`quickReplies` (up to six strings, each 1–120). Snoozing changes center
+visibility only. A thread mute also suppresses future social notifications
+on that discussion and excludes its history from the primary inbox,
+unread badge and weekly digest. Replies to a series part follow the
+series root. Independent quote posts, follows and DMs are not replies.
+An authorized pre-mute item can still appear in the center's muted or
+snoozed history and in the owner's export. Unmuting restores pre-mute
+history, including previously unread items, without backfilling events
+skipped while muted.
 
 ### Browser delivery
 
@@ -383,7 +394,11 @@ mute and browser push settings are distinct. Verify notification delivery
 preferences on the subscribed device.
 Expired subscriptions (HTTP 404/410) are removed. Other failures are
 retried for failed subscriptions with backoff, up to five attempts.
-Queue retries can still duplicate notifications.
+Queue retries can still duplicate notifications. Post notification
+delivery is not enabled by this change. The worker drops old post hints
+that have no verifiable inbox reference. A job bound to an inbox event
+rechecks the unread recipient, post access and mute state on each attempt;
+only a generic notification link can reach the device.
 
 ## Event stream reference
 
