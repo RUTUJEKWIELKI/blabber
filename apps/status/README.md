@@ -33,9 +33,9 @@ A plain static file server with no such proxy only serves the shell.
 
 ## In-app link
 
-Set the web build variable `VITE_PUBLIC_STATUS_URL` to the verified standalone
-HTTPS URL. When unset, the signed-in status page works without an external
-link. No web deployment is needed for guests to use the standalone site.
+Set `VITE_PUBLIC_STATUS_URL` in the web build to the standalone HTTPS URL.
+When unset, the signed-in status page works without an external link. Guests
+can use the standalone site without a new web deployment.
 
 ## Verify the deployment
 
@@ -54,3 +54,35 @@ It relies on the main API for observations. A shared hosting or DNS outage can
 affect both projects. The API's `uptime` field is **process age in seconds**,
 not an availability percentage. Do not infer incident-free days from missing
 samples.
+
+## Background history
+
+The separate status project also proxies `/history.json` to the public
+`status-history` data branch of the official repository. This single file is
+a JSON snapshot of up to 90 UTC dates. Content-type and caching can differ
+from `/health`: GitHub's raw response may be plain text and may take a few
+minutes to refresh. Missing history should not prevent the page from showing
+live measurements. Before the first sample, the upstream may return 404.
+
+On the official repo's default branch, GitHub Actions attempts an anonymous
+probe every ten minutes. Maintainers can run **Record public status history**
+manually from Actions, on that same branch. It uses only the built-in,
+short-lived `GITHUB_TOKEN` with `contents: write` in the sampling job; no
+credential, SQL database, Vercel function or paid integration is required.
+Keep writes to the dedicated history branch permitted; the collector refuses
+to overwrite a branch that does not contain its ownership marker. Do not
+configure any deployment to publish the `status-history` branch. The
+collector publishes via a normal fast-forward update and writes only the
+data branch. It does not merge or deploy the default branch.
+
+The scheduler may start late, skip runs, or disable scheduled workflows
+after extended repository inactivity. At most one observation is recorded per
+ten-minute UTC slot. Only slots actually sampled count, even if a probe fails.
+A transport failure or unreadable health data does not mark dependencies
+as down; an explicit HTTP 5xx records an endpoint error, and valid database
+failure responses are recorded separately. Optional, unconfigured dependencies
+are not treated as outages. Latency is the response time observed by this one
+collector, not regional response time or request latency for users. Any
+displayed availability percentage describes the observed healthy/failing
+samples only, **not all elapsed time**. No rates are inferred for missing
+samples, and no credentials, queue depths or raw response payloads are stored.
