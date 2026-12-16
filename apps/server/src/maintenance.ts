@@ -69,6 +69,23 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
     const path = String(request.url ?? "").split("?")[0] || null;
     // OAuth query/form fields must not land in error messages or persisted stacks.
     const isBotOAuth = path === "/api/oauth" || path?.startsWith("/api/oauth/");
+    // Never persist database exception details, bearer values or owner IDs
+    // for the Bot API. A missing migration is not an empty credential list.
+    if (statusCode >= 500 && path?.startsWith("/api/bots/v1/")) {
+      const setup = error?.code === "P2021" || error?.code === "P2022";
+      const code = setup ? "bot_setup_required" : "bot_request_failed";
+      const route = request.routeOptions?.url ?? "/api/bots/v1";
+      void writeErrorLog(db, { source: "http", path: route, message: code });
+      request.log?.error({ route, method: request.method, code }, code);
+      if (replyAlreadySent(reply)) return;
+      const status = setup ? 503 : statusCode;
+      reply.header("Cache-Control", "private, no-store").status(status).send({
+        statusCode: status,
+        error: code,
+        message: code,
+      });
+      return;
+    }
     if (statusCode >= 500) {
       void writeErrorLog(db, {
         source: "http",

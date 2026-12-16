@@ -41,7 +41,9 @@ async function request(method: "GET" | "POST" | "DELETE", options: {
     credentials: "include",
     cache: "no-store",
     redirect: "error",
-    signal: options.signal,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(15_000)])
+      : AbortSignal.timeout(15_000),
     ...(options.body && {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(options.body),
@@ -54,7 +56,15 @@ async function request(method: "GET" | "POST" | "DELETE", options: {
   if (response.status === 429) throw new TokenError("botTokens.slowDown");
   if (data?.error === "token_limit") throw new TokenError("botTokens.limit");
   if (data?.error === "account_unavailable") throw new TokenError("botTokens.blocked");
-  if (!response.ok || method === "DELETE") throw new TokenError("botTokens.failed");
+  if (response.status === 503 && data?.error === "bot_setup_required") throw new TokenError("botTokens.setup");
+  if (response.status === 503 && data?.error === "maintenance") throw new TokenError("service.pause");
+  if (response.status === 403 && data?.error === "invalid_origin") throw new TokenError("botTokens.origin");
+  // An unsuccessful GET never means that issuance or revocation took place.
+  // Never send a second mutation just because the original reply was lost.
+  if (!response.ok || method === "DELETE") {
+    throw new TokenError(method === "GET" ? "botTokens.listFailed"
+      : method === "POST" ? "botTokens.issueUnknown" : "botTokens.revokeUnknown");
+  }
   return data;
 }
 
@@ -187,9 +197,12 @@ function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
     };
     window.addEventListener("pagehide", hide);
     request("GET", { signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setTokens(listed.parse(data).tokens);
+      if (controller.signal.aborted) return;
+      const result = listed.safeParse(data);
+      if (!result.success) throw new TokenError("botTokens.invalidList");
+      setTokens(result.data.tokens);
     }).catch((err) => {
-      if (!controller.signal.aborted) setError(err instanceof TokenError ? err.key : "botTokens.failed");
+      if (!controller.signal.aborted) setError(err instanceof TokenError ? err.key : "botTokens.network");
     });
     return () => {
       controller.abort();
@@ -223,7 +236,7 @@ function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
     } catch (err) {
       // If the server committed but the reply was lost, let the user
       // reconcile via GET rather than automatically issuing a second token.
-      const key = err instanceof TokenError ? err.key : "botTokens.failed";
+      const key = err instanceof TokenError ? err.key : id ? "botTokens.revokeUnknown" : "botTokens.issueUnknown";
       setAcknowledged(false);
       setError(key);
       if (key !== "botTokens.blocked") setTokens(null);
@@ -236,12 +249,12 @@ function TokenPanel({ isPrivate }: { isPrivate?: boolean }) {
   if (!tokens) {
     if (!error) return <p role="status" className="mt-3">{t("common.loading")}</p>;
     return (
-      <div className="mt-3 space-y-2">
-        <p role="alert" className="text-sm text-destructive">{t(error)}</p>
+      <section className="mt-4 space-y-3 rounded-xl border border-border bg-muted p-4 text-sm">
+        <p role="alert" className="leading-6 wrap-anywhere">{t(error)}</p>
         <Button type="button" variant="outline" onClick={() => { setError(null); setRevision(revision + 1); }}>
           {t("botTokens.reload")}
         </Button>
-      </div>
+      </section>
     );
   }
 

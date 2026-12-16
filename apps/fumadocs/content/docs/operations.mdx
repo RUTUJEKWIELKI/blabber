@@ -63,6 +63,23 @@ Use these commands on a configured migration host, **not** in addition
 to a deployment that already runs migrations. `pnpm db:migrate` runs
 `migrate dev`, not `deploy`. Do not use `db:push` or a reset in production.
 
+### Vercel Services and bot storage
+
+The server build generates a Prisma client; it does not apply storage
+migrations. A successful `GET /api/bots/v1` or unauthenticated 401 from
+`GET /api/bots/v1/tokens` does not prove that signed-in token management
+can access its database tables. Before promotion, compare the exact
+release's tracked migrations with the intended production database.
+For bot credential storage, check both `20261217040000_bot_tokens`
+and `20261217050000_bot_oauth`, even when `BOT_OAUTH_ENABLED` is off.
+
+Rehearse on an isolated database, obtain release approval, and apply the
+pending migrations using Prisma's migration runner on the intended
+direct connection. Do not have preview builds run schema changes on
+production. A missing-storage error is not an invitation to reset the
+database. After migration, verify it is up to date and exercise the
+signed-in list, issue and revoke actions with a disposable test account.
+
 ## Check the result
 
 - Call `GET /health` on the API. A database failure returns `503`.
