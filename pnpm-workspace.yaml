@@ -12,7 +12,7 @@ allowBuilds:
   prisma: true
 catalog:
   zod: ^4.6.7
-  typescript: ^6.0.3
+  typescript: ^7.0.2
   "@types/node": ^26.6.6
   varlock: 1.25.0
   "@trpc/server": ^11.36.8
