@@ -249,9 +249,10 @@ async function notify(
 async function requireStaff(ctx: Ctx) {
   const row = await db(ctx).user.findUnique({
     where: { id: me(ctx) },
-    select: { role: true, email: true },
+    select: { role: true, email: true, emailVerified: true },
   });
-  const role = effectiveRole({ role: row?.role, email: row?.email ?? ctx.session.user.email });
+  if (!row) throw forbidden("Staff only");
+  const role = effectiveRole(row);
   if (!isStaff(role)) throw forbidden("Staff only");
   return role;
 }

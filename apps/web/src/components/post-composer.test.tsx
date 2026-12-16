@@ -74,6 +74,24 @@ describe("post composer", () => {
     expect(text).toHaveValue("");
   });
 
+  it("submits a restricted audience with the original post, never as a second write", async () => {
+    saveDraft(localStorage, draftStorageKey(author.id), {
+      content: "For my friends",
+      options: { visibility: "friends" },
+    });
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ onPosted });
+    vi.mocked(fetch).mockResolvedValueOnce(success({ id: "created" }));
+    await user.click(button("Post"));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const writes = vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(String(writes[0]?.[0])).toContain("post.create");
+    expect(JSON.parse(String(writes[0]?.[1]?.body))[0]).toMatchObject({
+      content: "For my friends", meta: { visibility: "friends", friendsListId: null },
+    });
+  });
+
   it("offers modes before focus, keeps one body, and previews the right format and limit", async () => {
     const { user } = renderComposer();
     const text = screen.getByLabelText("Write a post");

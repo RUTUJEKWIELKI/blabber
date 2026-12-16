@@ -3,7 +3,7 @@
   "info": {
     "title": "incommon Bot API",
     "version": "1.0.0",
-    "description": "A bot acts as the account that issued its token. Use the API origin, not the documentation site. Only the discovery index is public. Do not send query parameters. Bot route responses use Cache-Control: private, no-store. All operations share an IP limit of 1,200 requests per minute. Respect Retry-After. Examples use synthetic data only."
+    "description": "Account-delegated tokens work with public posts. Dedicated bot-account DM tokens work only with their inbox. Use the API origin and the indicated authentication type. Do not send query parameters except the supported inbox cursor. Respect Retry-After."
   },
   "servers": [
     {
@@ -22,6 +22,7 @@
     }
   ],
   "tags": [
+    { "name": "Bot inbox", "description": "DM-only requests for a separately identified bot account; no human mailbox access." },
     {
       "name": "Discovery",
       "description": "Public metadata. No token or session required."
@@ -36,6 +37,306 @@
     }
   ],
   "paths": {
+    "/inbox": {
+      "get": {
+        "tags": [
+          "Bot inbox"
+        ],
+        "summary": "List this bot's inbox threads",
+        "operationId": "listBotInboxThreads",
+        "security": [
+          {
+            "BotDMToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Previous response's opaque next cursor."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 30 newest threads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or content policy rejection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "DM token absent, invalid, expired or mixed with a cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Inbox unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/{threadId}": {
+      "get": {
+        "tags": [
+          "Bot inbox"
+        ],
+        "summary": "Read a bot inbox thread",
+        "operationId": "getBotInboxThread",
+        "security": [
+          {
+            "BotDMToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Previous response's opaque next cursor."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 30 newest messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxThread"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Thread unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or content policy rejection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "DM token absent, invalid, expired or mixed with a cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Inbox unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Bot inbox"
+        ],
+        "summary": "Reply to an unanswered user message",
+        "operationId": "replyToBotInboxThread",
+        "security": [
+          {
+            "BotDMToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Message submitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No usable reply grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Thread unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrent state change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 10,000 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request content type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or content policy rejection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "DM token absent, invalid, expired or mixed with a cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Inbox unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotInboxError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "content"
+                ],
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": ["Discovery"],
@@ -595,6 +896,12 @@
   },
   "components": {
     "securitySchemes": {
+      "BotDMToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Opaque ibdm_ token",
+        "description": "A distinct 30-day bot account inbox token. Omit cookies; no access to posts or human DMs."
+      },
       "SecureSession": {
         "type": "apiKey",
         "in": "cookie",
@@ -639,6 +946,126 @@
       }
     },
     "schemas": {
+      "BotInboxError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "BotInboxMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fromBot",
+          "content",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromBot": {
+            "type": "boolean"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BotInboxPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "threads",
+          "next"
+        ],
+        "properties": {
+          "threads": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "threadId",
+                "updatedAt",
+                "canReply"
+              ],
+              "properties": {
+                "threadId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "canReply": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "BotInboxThread": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "threadId",
+          "blocked",
+          "canSend",
+          "messages",
+          "next"
+        ],
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "canSend": {
+            "type": "boolean"
+          },
+          "messages": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/BotInboxMessage"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "BotApiIndex": {
         "type": "object",
         "additionalProperties": false,
@@ -656,7 +1083,7 @@
               "properties": {
                 "method": { "type": "string", "enum": ["GET", "POST", "DELETE"] },
                 "path": { "type": "string", "pattern": "^/api/bots/v1/" },
-                "auth": { "type": "string", "enum": ["bearer", "session"] },
+                "auth": { "type": "string", "enum": ["bearer", "session", "dm-bearer"] },
                 "scopes": {
                   "description": "An empty list does not remove the authentication requirement.",
                   "type": "array",

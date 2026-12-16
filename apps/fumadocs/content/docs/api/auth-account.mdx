@@ -26,7 +26,7 @@ where indicated.
 ## Register with or without an invitation
 
 Before rendering `/register`, read `beta.config` and `account.providers`.
-An invitation link uses `/register?invite=…`. Checking a code does **not**
+An administrator-issued beta invitation uses `/register?invite=…`. Checking a code does **not**
 reserve it. Submit it with the registration request, not in a second call.
 For staff actions, see [issuing invitations and managing the waitlist](/docs/api/admin-operations#issue-invitations-and-triage-feedback).
 
@@ -55,6 +55,49 @@ For staff actions, see [issuing invitations and managing the waitlist](/docs/api
 - Invite validation and waitlist submissions can return `TOO_MANY_REQUESTS`.
   Wait before retrying. Do not retry sign-up automatically on an ambiguous
   network failure: check the session first.
+
+### Invite a friend and unlock Aurora
+
+During open registration, go to **Settings → Account → Invite a friend**.
+Verify your email first. Create an invitation and copy the private link
+immediately. It works once for seven days. Only its SHA-256 digest is
+stored. The active list shows expiration and short IDs, never the secret,
+the recipient's name, or their email. Revoke a lost link before replacing
+it. You can create five links per rolling 24 hours, including revoked or
+used links.
+
+The link opens `/register#join=…`. The app removes the fragment and checks
+the invitation by POST. A visitor can opt in to acceptance with **email**
+registration. Creating the account and accepting the link are separate:
+an unavailable link does not undo sign-up. Opening a link, registering
+without opting in or using social sign-in does not spend it. No one is
+automatically followed. These links cannot grant beta access or a badge;
+closed registration disables issuing, previewing and accepting them.
+
+| tRPC | Access | Input | Result |
+| --- | --- | --- | --- |
+| Q `beta.community.mine` | Session | `{ ownerId }` | Active cards, remaining quota, email and registration eligibility, points, threshold and unlock state. |
+| M `beta.community.issue` | Session | `{ ownerId, aurora }` | One-time token plus card ID, style and dates. Requires verified email; the server checks progress for Aurora. |
+| M `beta.community.revoke` | Session | `{ ownerId, id }` | Idempotent. Only affects the caller’s unused link. Use the full card ID. |
+| M `beta.community.preview` | Public | `{ token }` | Style and expiry only, or `null` when unavailable. Never pass the token as a query parameter. |
+| M `beta.community.accept` | Session | `{ token, accountId }` | `{ accepted }`. Requires an unblocked new account created after issuance and within the past 15 minutes. One acceptance per new member. |
+
+IDs must match the session; they cannot select another account. Invalid,
+expired, revoked, self and duplicate claims never earn credit. If a
+network failure leaves issuance uncertain, reload the active list
+before trying again. Do not retry account creation.
+
+**Points change only how your invitation looks.** Each UTC day with at
+least one new original text post of 20 or more non-whitespace characters
+earns one point. Only the earliest eligible occurrence of each text counts
+(case and whitespace ignored). Replies, quotes, scheduled, deleted and
+moderator-hidden posts do not count. The server recomputes progress from
+current posts, so deleting or editing them may change your score. Clicks,
+sign-ups, referrals and likes never count. By default, three points unlock
+the optional Aurora color scheme on the registration card. This changes
+neither the daily limit nor permissions. To change the threshold set
+`INVITE_REWARD_POINTS` on the API server to an integer from 1 to 365 and
+restart it. Missing or invalid values use 3.
 
 ### Email and password
 

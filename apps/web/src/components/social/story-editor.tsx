@@ -9,8 +9,8 @@ import { ContentSwatches } from "@/components/content-swatches";
 import { UserSearchPicker, inputCls, labelCls, type PersonUser } from "@/components/extras/shared";
 import { SimpleDialog } from "@/components/post-extras";
 import { useI18n } from "@/lib/i18n";
-import { uploadErrorKey, uploadImage } from "@/lib/upload";
-import { trpc, trpcClient } from "@/utils/trpc";
+import { uploadToStorage, uploadErrorKey, uploadImage } from "@/lib/upload";
+import { trpc } from "@/utils/trpc";
 
 import { StoryElements } from "./story-elements";
 import { STORY_BACKGROUNDS, STORY_BACKGROUND_CLASSES, STORY_DRAW_COLORS, type SocialStory, type StoryElement } from "./types";
@@ -26,17 +26,7 @@ async function uploadStoryVideo(file: File): Promise<string> {
   if (!["video/mp4", "video/webm"].includes(file.type) || file.size > MAX_VIDEO_BYTES || file.size <= 0) {
     throw new Error("upload.unsupportedType");
   }
-  const { uploadUrl, publicUrl } = await trpcClient.upload.createPresignedUpload.mutate({
-    contentType: file.type,
-    size: file.size,
-    purpose: "story",
-  });
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": file.type, "Cache-Control": "public, max-age=31536000, immutable" },
-    body: file,
-  });
-  if (!response.ok) throw new Error("upload.failed");
+  const { publicUrl } = await uploadToStorage(file, "story", file.type);
   return publicUrl;
 }
 

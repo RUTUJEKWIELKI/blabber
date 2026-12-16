@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { parseMentions } from "@blabber/api/lib/text";
 import { MAX_POST_LENGTH } from "@blabber/api/routers/post";
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -43,6 +44,9 @@ const discovery = {
     { method: "GET", path: prefix + "/tokens", auth: "session", scopes: [] },
     { method: "POST", path: prefix + "/tokens", auth: "session", scopes: [] },
     { method: "DELETE", path: prefix + "/tokens/{id}", auth: "session", scopes: [] },
+    { method: "GET", path: prefix + "/inbox", auth: "dm-bearer", scopes: [] },
+    { method: "GET", path: prefix + "/inbox/{threadId}", auth: "dm-bearer", scopes: [] },
+    { method: "POST", path: prefix + "/inbox/{threadId}", auth: "dm-bearer", scopes: [] },
   ],
 } as const;
 
@@ -217,7 +221,8 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
     api.get("/posts", async (req, reply) => {
       const access = await authorize(req, reply, "posts:read");
       if (!access) return reply;
-      return { posts: await publicPosts(db, access.owner.id) };
+      const posts = await publicPosts(db, access.owner.id);
+      return { posts: posts.filter((post) => !violatesContentPolicy(post.content)) };
     });
 
     api.post("/posts", { bodyLimit: 4096 }, async (req, reply) => {
@@ -227,6 +232,7 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       if (!await publishing.allow(authorId)) return limited(reply);
       const input = postInput.safeParse(req.body);
       if (!input.success) return reply.code(400).send({ error: "invalid_post" });
+      if (violatesContentPolicy(input.data.content)) return reply.code(400).send({ error: "content_policy" });
       // Plain original posts only. None of the events which trigger
       // notifications (reply/quote/mention) are permitted on this route.
       const post = await db.$transaction(async (tx) => {

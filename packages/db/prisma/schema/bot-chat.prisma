@@ -1,0 +1,37 @@
+// Separate from regular DMs: a bot never has a session, a User id or
+// membership of a human conversation. Only the human can open a thread.
+model BotConversation {
+  id             String      @id @default(uuid())
+  botId          String
+  bot            BotAccount  @relation(fields: [botId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBlocked    Boolean     @default(false)
+  botBlocked     Boolean     @default(false)
+  // A single, expiring reply grant, cleared on reply or block.
+  replyUntil     DateTime?
+  updatedAt      DateTime    @updatedAt
+  messages       BotMessage[]
+
+  @@unique([botId, userId])
+  @@index([botId, updatedAt, id])
+  @@index([userId])
+  @@map("bot_conversation")
+}
+
+model BotMessage {
+  id             String          @id @default(uuid())
+  conversationId String
+  conversation   BotConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // Internal ordering only; global sequence numbers must not leave the API.
+  ordinal        BigInt          @default(autoincrement())
+  fromBot        Boolean
+  actorId        String
+  viaTokenId     String?
+  content        String
+  createdAt      DateTime        @default(now())
+  reportedAt     DateTime?
+
+  @@index([conversationId, ordinal])
+  @@map("bot_message")
+}

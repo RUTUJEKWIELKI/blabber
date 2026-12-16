@@ -220,6 +220,8 @@ export async function adminAccount(browser: Browser): Promise<Account> {
     await login(page, user);
   } catch {
     await register(page, user, { inviteCode: process.env.E2E_INVITE_CODE });
+    // The bootstrap grant requires an independently verified mailbox.
+    await page.goto(await waitForMailLink(email, /\/verify-email\?/i));
   }
   return { context, page, user };
 }

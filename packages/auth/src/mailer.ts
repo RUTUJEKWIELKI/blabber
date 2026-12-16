@@ -5,12 +5,12 @@ import { connect as tlsConnect } from "node:tls";
  * Minimal SMTP client for transactional auth mail (Etap 5).
  *
  * Deliberately dependency-free: EHLO, optional STARTTLS (when the server
- * advertises it and SMTP_SECURE is not "false"), AUTH LOGIN when
+ * advertises it), AUTH LOGIN over TLS only when
  * SMTP_USER/SMTP_PASS are set, implicit TLS on port 465 / SMTP_SECURE=true.
  * Plain-text bodies only — verification/reset/new-login mails need a link,
  * not a template engine. If SMTP_HOST/SMTP_FROM are unset the mailer is
- * "not configured": callers log the link in development instead of
- * pretending mail was sent (see docs/account.md).
+ * "not configured": callers return an unsent result and emit only a
+ * generic diagnostic. Use a private Mailpit instance for development.
  */
 
 export type SmtpConfig = {
@@ -103,7 +103,8 @@ async function command(
   if (line !== null) socket.write(`${line}\r\n`);
   const reply = await readReply(socket, buffer);
   if (!expect.includes(reply.code)) {
-    throw new Error(`SMTP ${line?.split(" ")[0] ?? "greeting"} failed: ${reply.code} ${reply.lines.join(" ")}`);
+    // A command may itself be a credential, and relay text can echo it.
+    throw new Error(`SMTP request failed: ${reply.code}`);
   }
   return reply;
 }
@@ -137,6 +138,9 @@ export async function sendMail(
       ehlo = await command(socket, buffer, "EHLO incommon", [250]);
     }
     if (config.user && config.pass) {
+      if (!config.secure && !advertisesStartTls) {
+        throw new Error("SMTP authentication requires TLS");
+      }
       await command(socket, buffer, "AUTH LOGIN", [334]);
       await command(socket, buffer, Buffer.from(config.user).toString("base64"), [334]);
       await command(socket, buffer, Buffer.from(config.pass).toString("base64"), [235]);
@@ -155,9 +159,8 @@ export async function sendMail(
 }
 
 /**
- * Send when SMTP is configured; otherwise log the action link so local
- * development still works. Returns whether a real mail went out — never
- * claim delivery that did not happen.
+ * Do not put an address, verification link or password reset token into
+ * logs, even if a production environment is only partially configured.
  */
 export async function deliverAuthMail(
   env: MailEnv,
@@ -166,7 +169,7 @@ export async function deliverAuthMail(
 ): Promise<{ sent: boolean }> {
   const config = readSmtpConfig(env);
   if (!config) {
-    log(`[auth-mail] SMTP not configured; would send to ${mail.to}: ${mail.subject}\n${mail.text}`);
+    log("[auth-mail] SMTP not configured; delivery skipped");
     return { sent: false };
   }
   await sendMail(config, mail);

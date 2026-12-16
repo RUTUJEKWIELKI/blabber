@@ -2,7 +2,15 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
+import { containsMutedWord, viewerExclusions } from "../lib/features";
 import { isPostVisible } from "../lib/post-visibility";
+import { canViewPost, loadPostMetaMap, loadViewerSocialSets } from "../lib/social";
+
+const previewSelect = {
+  id: true, authorId: true, content: true, parentId: true, scheduledAt: true, deletedAt: true,
+  moderation: { select: { postId: true } },
+  author: { select: { isPrivate: true, suspendedUntil: true } },
+} as const;
 
 export const notificationRouter = router({
   list: protectedProcedure
@@ -18,7 +26,7 @@ export const notificationRouter = router({
         where: { recipientId: ctx.session.user.id, ...(input.type ? { type: input.type } : {}) },
         include: {
           actor: { select: { id: true, name: true, username: true, image: true } },
-          post: { select: { id: true, content: true, parentId: true, scheduledAt: true, deletedAt: true, moderation: { select: { postId: true } } } },
+          post: { select: { ...previewSelect, parent: { select: previewSelect } } },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: input.limit + 1,
@@ -26,6 +34,39 @@ export const notificationRouter = router({
       });
       const hasMore = items.length > input.limit;
       const page = hasMore ? items.slice(0, input.limit) : items;
+      const viewerId = ctx.session.user.id;
+      const now = new Date();
+      const published = page.flatMap(({ post }) =>
+        post && isPostVisible(post) && (!post.scheduledAt || post.scheduledAt <= now) ? [post] : []);
+      const visiblePreviews = new Set<string>();
+      if (published.length) {
+        try {
+          const scopedIds = [...new Set(published.flatMap((post) => post.parentId ? [post.id, post.parentId] : [post.id]))];
+          const [meta, relationships, exclusions] = await Promise.all([
+            loadPostMetaMap(ctx.db, scopedIds),
+            loadViewerSocialSets(ctx.db, viewerId),
+            viewerExclusions(ctx.db, viewerId),
+          ]);
+          const allowed = (row: typeof published[number] | NonNullable<typeof published[number]["parent"]>) => {
+            const audience = meta.get(row.id);
+            return isPostVisible(row) && !!row.author && (!row.scheduledAt || row.scheduledAt <= now) &&
+              (!row.author.suspendedUntil || row.author.suspendedUntil <= now) &&
+              !exclusions.authorIds.includes(row.authorId) && !exclusions.hiddenPostIds.includes(row.id) &&
+              (!row.author.isPrivate || row.authorId === viewerId || exclusions.followingIds.includes(row.authorId)) &&
+              !containsMutedWord(row.content, exclusions.mutedWords) &&
+              (!!audience || !!row.parentId || row.authorId === viewerId) &&
+              !audience?.spoiler && !audience?.contentWarning &&
+              canViewPost({ ...relationships, viewerId, authorId: row.authorId,
+                visibility: audience?.visibility, friendsListId: audience?.friendsListId });
+          };
+          for (const post of published) {
+            if (allowed(post) && (!post.parentId || (post.parent && allowed(post.parent)))) visiblePreviews.add(post.id);
+          }
+        } catch {
+          // A notification can remain in the inbox, but a failed audience
+          // lookup must not disclose post content or an internal link.
+        }
+      }
       return {
         items: page.map((item) => {
           const postId = item.post?.id;
@@ -38,15 +79,9 @@ export const notificationRouter = router({
             id: item.id,
             type: item.type,
             actor: item.actor,
-            // Beta 1: never leak content of a hidden/trashed post — nor of
-            // a future-scheduled one (rows created before notifications
-            // moved to publish time may still point at unpublished posts).
-            post:
-              item.post &&
-              isPostVisible(item.post as never) &&
-              !(item.post.scheduledAt && item.post.scheduledAt > new Date())
-                ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
-                : null,
+            post: item.post && visiblePreviews.has(item.post.id)
+              ? { id: item.post.id, content: item.post.content, parentId: item.post.parentId }
+              : null,
             readAt: item.readAt?.toISOString() ?? null,
             createdAt: item.createdAt.toISOString(),
           };

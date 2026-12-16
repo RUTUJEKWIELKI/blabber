@@ -19,6 +19,7 @@ import {
   pushRecipientIds,
   tallyPollVotes,
 } from "../lib/chat";
+import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { publish, type RealtimeEvent } from "../lib/realtime";
 import { plainTextSnippet } from "../lib/text";
@@ -1158,6 +1159,11 @@ export const chatRouter = router({
         throw forbidden("You cannot write in this conversation");
       }
       if (target.type === "dm") await requireDmWriteAccess(ctx, input.conversationId, "forward");
+      // Forwarding supplies IDs only, so check the copied fields as well.
+      assertAllowedContent({
+        content: message.content, mediaUrl: message.mediaUrl,
+        mediaName: message.mediaName, sticker: message.sticker,
+      });
       const created = await ctx.db.message.create({
         data: {
           conversationId: input.conversationId,

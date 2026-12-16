@@ -10,12 +10,26 @@ every counter, list, and action goes through tRPC (`admin.*`) to Postgres.
    (suspensions and maintenance fail-open, see below).
 2. Set `ADMIN_EMAILS` in the server env — a comma-separated list of emails,
    e.g. `ADMIN_EMAILS=owner@example.com,second@example.com`.
-   A user with such an email is treated as an **admin** in the
+   Only a user with `emailVerified = true` for that address is treated as an **admin** in the
    `effectiveRole` helper (`packages/api/src/lib/admin.ts`) **without a database write** —
    removing the email from the env revokes the permissions. This is the bootstrap path.
-3. Log in with that account and go to `/admin`. From there you can grant the
+3. Verify that mailbox (Settings → Account → resend verification), then sign in and open `/admin`. From there you can grant the
    `admin`/`moderator` role to other accounts (the `User.role` column); after granting the role
    in the database, the `ADMIN_EMAILS` entry can be removed.
+
+### Upgrading or operating without SMTP
+
+Before upgrading, check `admin.me` and `account.status`. If the only
+administrator relies on the environment list and their mailbox is unverified,
+verify it before rollout. The public profile checkmark is not email proof.
+An explicit stored `User.role` grant works without SMTP. On an isolated
+development instance use a private Mailpit inbox to verify a test account.
+On a self-hosted instance without mail, the database operator can instead
+grant `admin` to a single independently authenticated owner ID using the
+private database console. Verify the exact account ID with the operator,
+review the affected row and confirm `admin.me.storedRole` before opening
+registration. Do not mark an unverified mailbox as verified or rely on
+a typed email alone. Remove stale addresses from `ADMIN_EMAILS`.
 
 ## Roles and permissions
 
@@ -96,7 +110,36 @@ a moderator will not touch an admin account. Every mutation writes an `AdminAudi
 `suspendedUntil`, `suspensionReason` columns on `user` and 11 new tables).
 `Report` and `Post` live in another stage's `schema.prisma`, so report status
 and post hiding are held by the side tables `ReportReview` /
-`PostModeration` keyed by target ID (without FKs to those tables).
+`PostModeration` keyed by target ID. Both use a cascading foreign key. Deleting the post
+removes its report and review; the moderation audit records the action and
+IDs, not the content or submitted note.
+
+## Explicit content review
+
+In the post menu, choose **Report post → Explicit sexual content**.
+Do not copy the content into the notes. Reports reference the original
+post. The reporter can also hide the post or block the account immediately.
+From **Admin → Reports**, a moderator or administrator can dismiss a report,
+hide or delete the post, warn its author or suspend the account. A report
+alone never establishes a violation. Check the original and the context
+before acting. A hidden post is not a storage purge: for prohibited media,
+also remove the stored object and invalidate public CDN copies according to
+your incident-handling policy. Never redistribute private files for review.
+
+The built-in checks run locally. They reject a small set of explicit
+destinations and high-confidence promotional phrases in visible text and
+link fields, including direct messages and bot posts. The GIF picker
+requests [Tenor's high filter](https://developers.google.com/tenor/guides/content-filtering)
+or [GIPHY's G rating](https://developers.giphy.com/docs/) and excludes GIPHY
+responses without an explicit G rating. These safeguards do not match
+every language, euphemism, redirect or obfuscation. Existing projections
+are filtered on read; permission-checked review routes retain access to
+evidence. The checks do not log rejected content or send it to a third party.
+Use the [upload controls](uploads.md#blocking-known-file-hashes) for known
+files. There is no visual or audio classifier. For stronger protection,
+quarantine new objects privately and require a trusted moderation verdict
+before publication; restrict external media too. Neither a MIME type nor
+a clean hash establishes that a file is safe.
 
 ## Limitations (honestly)
 
@@ -118,8 +161,6 @@ and post hiding are held by the side tables `ReportReview` /
 - DAU/WAU/MAU and retention count activity from posts/messages/sessions
   loaded into memory (30/56-day windows). At large scale this needs to
   move to SQL aggregates.
-- The report queue fetches at most 500 of the newest reports and filters
-  status in memory; the open counter on the dashboard scans report IDs.
 - S3 bucket size: listing up to 5000 objects; on error the panel
   shows "unknown", not zero.
 - Job queue: the panel detects the `job`/`jobQueue`/`backgroundJob` table

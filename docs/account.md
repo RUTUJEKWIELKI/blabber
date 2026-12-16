@@ -49,12 +49,13 @@ All optional, read from `process.env` in `apps/server/src/services.ts`
   Apple Developer account) — the code itself will not generate it.
 - SMTP: `SMTP_HOST`, `SMTP_PORT` (587 by default), `SMTP_USER`, `SMTP_PASS`,
   `SMTP_FROM`, `SMTP_SECURE` (`true` = implicit TLS, forced on port
-  465; otherwise STARTTLS when the server advertises it). The SMTP client is
+  465; otherwise STARTTLS when the server advertises it). Authentication
+  requires TLS: credentials are never sent over plaintext. The SMTP client is
   our own and minimal (`packages/auth/src/mailer.ts`, no dependencies):
   AUTH LOGIN, plain text, dot-stuffing, 15 s timeout. Without
-  `SMTP_HOST`+`SMTP_FROM` the mail **is not sent** — the link goes to the server
-  log (`[auth-mail] ...`), and the UI shows that mail is not
-  configured. We never report a send that did not happen.
+  `SMTP_HOST`+`SMTP_FROM` the mail **is not sent**. Only a generic diagnostic
+  is logged, without recipient or message. Use Mailpit for local testing.
+  We never report a send that did not happen.
 - Email content is in English (the auth package has no i18n) — a known
   limitation.
 

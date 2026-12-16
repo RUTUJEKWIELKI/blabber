@@ -81,14 +81,18 @@ function CopyAction({ value, example = false }: { value: string; example?: boole
   );
 }
 
-function OneTimeToken({ token, onClose }: { token: string; onClose: () => void }) {
+export function OneTimeToken({ token, onClose, message = "botTokens.secret" }: {
+  token: string;
+  onClose: () => void;
+  message?: MessageKey;
+}) {
   const { t } = useI18n();
   const [revealed, setRevealed] = useState(false);
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => { notice.current?.focus(); }, []);
   return (
     <section className="rounded-xl border border-primary/40 bg-accent p-4 text-sm">
-      <p ref={notice} tabIndex={-1} role="status" className="leading-6">{t("botTokens.secret")}</p>
+      <p ref={notice} tabIndex={-1} role="status" className="leading-6">{t(message)}</p>
       <p className="my-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 text-foreground">
         <code dir="ltr" translate="no" aria-hidden={!revealed}
           className="min-w-0 grow basis-40 select-all break-all p-1">

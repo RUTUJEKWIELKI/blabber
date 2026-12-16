@@ -153,10 +153,16 @@ const options = detail.post.poll?.options ?? [];
 | `imageAlt`, `linkTitle`, `linkDescription` | Trimmed strings, up to 300, 200 and 500 characters respectively. |
 | `scheduledAt` | UTC ISO datetime. Send a future time. A timestamp more than 60 seconds in the past fails validation. |
 | `pollOptions` | Array of 2–4 trimmed labels, 1–80 characters each. Voting ends 24 hours after **creation**, not scheduled publication. |
+| `meta` | Optional [audience and presentation settings](#audience-threads-and-articles) for a top-level post. Not accepted on replies, which inherit access from their parent. |
 
-Except for `content`, these inputs may be omitted. Optional inputs other
-than `pollOptions` also accept `null`. `post.create` does not accept
-audience settings. Do not use it for content that must stay private.
+Except for `content`, these inputs may be omitted. `meta` and `pollOptions`
+do not accept null. To create a restricted post, pass `meta: { visibility:
+"onlyMe" }` (or your chosen audience) in the initial request. The post
+and audience are committed together; do not publish publicly and then
+restrict it in a second request. Unset top-level settings explicitly
+record the public default. Public exports require an explicit eligible
+public marker; legacy records without one keep their signed-in behavior
+but are not exported automatically.
 
 ### Mentions and notifications
 
@@ -169,7 +175,9 @@ Immediate publication processes reply, quote and mention notifications.
 Future publication defers them to the worker or `post.publishNow`.
 The actor does not receive a self-notification, and the reply recipient
 does not receive an extra mention for the same post. Blocks and mutes
-can suppress delivery. Editing the text does not run the publish hook again.
+can suppress delivery. Restricted or warning-gated publication does not
+produce mention, reply or quote previews. Editing the text does not run
+the publish hook again.
 
 ### Author controls and history
 
@@ -231,8 +239,9 @@ Metadata also contains `postId`, `authorId`, `kind`, `threadId`,
 | `social.setDiscussionClosed` (mutation) | Owner: `{ postId, closed: boolean }` → `{ meta }`. Closing stops new replies from others, not quotes. |
 | `social.pinBestReply` (mutation) | Owner: `{ postId, replyId? }` → `{ meta }`. Pass null to clear. A reply not belonging to this post returns `BAD_REQUEST`. |
 
-If a thread request fails, refresh before retrying. Some parts may have
-been saved.
+The server writes the complete thread and its audience in one transaction.
+If the connection drops before receiving a response, refresh before
+retrying to confirm the transaction did not already complete.
 
 **Translation.** Query `social.translationStatus()` for `{ configured }`.
 The mutation `social.translatePost({ postId, target })` takes a trimmed

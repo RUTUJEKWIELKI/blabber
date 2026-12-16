@@ -20,6 +20,12 @@ type NotificationDb = {
   post?: {
     findUnique: (args: any) => Promise<{ authorId: string } | null>;
   };
+  postMetaSocial?: {
+    findUnique: (args: {
+      where: { postId: string };
+      select: { visibility: true; spoiler: true; contentWarning: true };
+    }) => Promise<{ visibility: string; spoiler: boolean; contentWarning: string | null } | null>;
+  };
   mutedUser?: { findMany: (args: any) => Promise<Array<{ muterId: string }>> };
   blockedUser?: { findMany: (args: any) => Promise<Array<{ blockerId: string; blockedId: string }>> };
 };
@@ -106,6 +112,20 @@ export async function notifyPostPublished(
     quotedAuthorId?: string | null;
   },
 ): Promise<void> {
+  // The notification inbox can show a post preview. Keep restricted
+  // and warning-gated publication out of that separate visibility surface.
+  if (db.postMetaSocial) {
+    try {
+      const postIds = post.parentId ? [post.id, post.parentId] : [post.id];
+      const gates = await Promise.all(postIds.map((postId) => db.postMetaSocial!.findUnique({
+        where: { postId },
+        select: { visibility: true, spoiler: true, contentWarning: true },
+      })));
+      if (gates.some((meta) => meta && (meta.visibility !== "public" || meta.spoiler || meta.contentWarning))) return;
+    } catch {
+      return; // Cannot establish this post is safe to preview.
+    }
+  }
   let parentAuthorId = post.parentAuthorId ?? null;
   if (!parentAuthorId && post.parentId && db.post) {
     parentAuthorId =

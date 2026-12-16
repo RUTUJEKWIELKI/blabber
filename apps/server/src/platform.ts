@@ -9,6 +9,7 @@
  */
 
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
 import { checkServices, overallStatus } from "./health-services";
@@ -19,12 +20,13 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
+import { publicAccounts, publicPostIds, publicationSelect, type PublicAccessDb, type Publication } from "./public-access";
 
 export const SERVER_VERSION = "0.1.0";
 const SITE_NAME = "incommon";
 const STARTED_AT = Date.now();
 
-type PlatformDb = {
+type PlatformDb = PublicAccessDb & {
   post: { findMany: (args: unknown) => Promise<unknown> };
   user: {
     findMany: (args: unknown) => Promise<unknown>;
@@ -167,6 +169,7 @@ function isBlockedIpv6(host: string): boolean {
  * to a private address (DNS rebinding) is out of scope for this check.
  */
 export function isBlockedPreviewUrl(value: string): boolean {
+  if (violatesContentPolicy(value)) return true;
   let url: URL;
   try {
     url = new URL(value);
@@ -336,7 +339,11 @@ async function fetchLinkPreview(startUrl: string, fetchFn: typeof fetch): Promis
       } catch {
         text = new TextDecoder("utf-8").decode(bytes);
       }
-      return { ok: true, finalUrl: current, preview: parseOpenGraph(text, current) };
+      const preview = parseOpenGraph(text, current);
+      if (violatesContentPolicy(...Object.values(preview))) {
+        return { ok: false, status: 400, error: "errorUrlNotAllowed" };
+      }
+      return { ok: true, finalUrl: current, preview };
     }
     return { ok: false, status: 502, error: "errorTooManyRedirects" };
   } catch (error) {
@@ -390,32 +397,19 @@ type FeedPost = {
   author: { id: string; name: string; username: string | null; image: string | null };
 };
 
-type RawFeedPost = {
-  id: string;
-  content: string;
-  createdAt: unknown;
-  updatedAt?: unknown;
-  scheduledAt?: unknown;
-  deletedAt?: unknown;
-  moderation?: unknown;
-  author: { id: string; name: string; username: string | null; image: string | null; isPrivate?: boolean | null };
-};
+type RawFeedPost = Publication & { createdAt: unknown; updatedAt?: unknown };
 
 const FEED_POST_SELECT = {
-  id: true,
-  content: true,
+  ...publicationSelect,
   createdAt: true,
   updatedAt: true,
-  scheduledAt: true,
-  deletedAt: true,
-  moderation: { select: { postId: true } },
-  author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
 } as const;
 
 /**
  * Prisma where-fragment: not scheduled for the future, author not
  * private, and (Beta 1) neither admin-hidden nor soft-deleted — RSS,
- * JSON Feed, sitemap and explore/tag share pages all go through here.
+ * JSON Feed and sitemap start here; publicPostIds applies the remaining
+ * account-state, content and explicit audience checks in a single batch.
  */
 function publicPostWhere(now: Date, extra: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -427,15 +421,12 @@ function publicPostWhere(now: Date, extra: Record<string, unknown>): Record<stri
   };
 }
 
-function toFeedPosts(raw: unknown, now: Date): FeedPost[] {
+async function toFeedPosts(db: PlatformDb, raw: unknown, now: Date): Promise<FeedPost[]> {
   if (!Array.isArray(raw)) return [];
   const posts: FeedPost[] = [];
+  const allowed = await publicPostIds(db, raw as RawFeedPost[], now);
   for (const row of raw as RawFeedPost[]) {
-    // Belt and braces on top of the query filter.
-    if (!row || row.author?.isPrivate) continue;
-    if (row.deletedAt || row.moderation) continue;
-    const scheduledAt = toDate(row.scheduledAt);
-    if (scheduledAt && scheduledAt.getTime() > now.getTime()) continue;
+    if (!allowed.has(row.id)) continue;
     const createdAt = toDate(row.createdAt);
     if (!createdAt) continue;
     posts.push({
@@ -454,22 +445,22 @@ function toFeedPosts(raw: unknown, now: Date): FeedPost[] {
   return posts;
 }
 
-type PublicUserRow = {
+type SitemapUser = {
   id: string;
-  name: string;
   username: string | null;
-  image: string | null;
-  bio: string | null;
-  isPrivate?: boolean | null;
+  isPrivate: boolean;
+  suspendedUntil: Date | null;
   updatedAt?: unknown;
 };
+
+type PublicUserRow = SitemapUser & { name: string; image: string | null; bio: string | null };
 
 async function fetchPublicUser(db: PlatformDb, username: string): Promise<PublicUserRow | null> {
   const user = (await db.user.findFirst({
     where: { username: username.replace(/^@/, "").toLowerCase() },
-    select: { id: true, name: true, username: true, image: true, bio: true, isPrivate: true, updatedAt: true },
+    select: { id: true, name: true, username: true, image: true, bio: true, isPrivate: true, suspendedUntil: true, updatedAt: true },
   })) as PublicUserRow | null;
-  if (!user || user.isPrivate || !user.username) return null;
+  if (!user?.username || !(await publicAccounts(db, [user])).has(user.id)) return null;
   return user;
 }
 
@@ -565,7 +556,7 @@ function sendText(reply: Reply, status: number, contentType: string, body: strin
   return reply.status(status).header("content-type", contentType).header("cache-control", cache).send(body);
 }
 
-const PUBLIC_CACHE = "public, max-age=300, s-maxage=900";
+const PUBLIC_DATA_CACHE = "no-store";
 
 export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOptions) {
   const web = trimOrigin(options.webOrigin);
@@ -599,7 +590,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const [usersRaw, postsRaw] = await Promise.all([
       db.user.findMany({
         where: { username: { not: null }, isPrivate: false },
-        select: { username: true, isPrivate: true, updatedAt: true },
+        select: { id: true, username: true, isPrivate: true, suspendedUntil: true, updatedAt: true },
         orderBy: { createdAt: "asc" },
         take: 5000,
       }),
@@ -612,21 +603,22 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     ]);
     const entries: SitemapEntry[] = [{ loc: `${web}/` }, { loc: `${server}/s/explore` }];
     if (Array.isArray(usersRaw)) {
-      for (const user of usersRaw as PublicUserRow[]) {
-        if (!user?.username || user.isPrivate) continue;
+      const accounts = await publicAccounts(db, usersRaw as SitemapUser[], at);
+      for (const user of usersRaw as SitemapUser[]) {
+        if (!user?.username || !accounts.has(user.id)) continue;
         entries.push({
           loc: `${server}/s/users/${encodeURIComponent(user.username)}`,
           lastmod: toDate(user.updatedAt),
         });
       }
     }
-    for (const post of toFeedPosts(postsRaw, at)) {
+    for (const post of await toFeedPosts(db, postsRaw, at)) {
       entries.push({
         loc: `${server}/s/posts/${encodeURIComponent(post.id)}`,
         lastmod: post.updatedAt ?? post.createdAt,
       });
     }
-    return sendText(reply, 200, "application/xml; charset=utf-8", renderSitemap(entries), PUBLIC_CACHE);
+    return sendText(reply, 200, "application/xml; charset=utf-8", renderSitemap(entries), PUBLIC_DATA_CACHE);
   });
 
   /* 61. Robots */
@@ -640,7 +632,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const user = await fetchPublicUser(db, username);
     if (!user?.username) return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
     const at = now();
-    const posts = toFeedPosts(
+    const posts = await toFeedPosts(
+      db,
       await db.post.findMany({
         where: publicPostWhere(at, { parentId: null, authorId: user.id }),
         select: FEED_POST_SELECT,
@@ -657,7 +650,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
       items: rssItems(posts, web, server, language),
       language,
     });
-    return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_CACHE);
+    return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_DATA_CACHE);
   });
 
   fastify.get("/rss/tags/:file", async (req: Request, reply: Reply) => {
@@ -667,7 +660,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const at = now();
     // Hashtags live in post content; over-fetch then keep exact matches
     // so #tag does not pull in #taggy.
-    const candidates = toFeedPosts(
+    const candidates = await toFeedPosts(
+      db,
       await db.post.findMany({
         where: publicPostWhere(at, { content: { contains: `#${tag}`, mode: "insensitive" } }),
         select: FEED_POST_SELECT,
@@ -685,7 +679,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
       items: rssItems(posts, web, server, language),
       language,
     });
-    return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_CACHE);
+    return sendText(reply, 200, "application/rss+xml; charset=utf-8", body, PUBLIC_DATA_CACHE);
   });
 
   /* 63. JSON Feed 1.1 per user */
@@ -695,7 +689,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const user = await fetchPublicUser(db, username);
     if (!user?.username) return sendJson(reply, 404, { error: translateServer(language, "errorProfileNotFound") });
     const at = now();
-    const posts = toFeedPosts(
+    const posts = await toFeedPosts(
+      db,
       await db.post.findMany({
         where: publicPostWhere(at, { parentId: null, authorId: user.id }),
         select: FEED_POST_SELECT,
@@ -732,7 +727,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
           tags: parseHashtags(richTextToPlainText(post.content)),
         })),
       },
-      PUBLIC_CACHE,
+      PUBLIC_DATA_CACHE,
     );
   });
 

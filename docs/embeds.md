@@ -69,8 +69,7 @@ The `theme` parameter: `light`, `dark`, or `auto` (default, follows
 `prefers-color-scheme`). The widget is standalone HTML with inline CSS
 (design v2), with no JS required to render; it sends the parent a
 `postMessage` `{type: "incommon:embed-resize", height}`. Responses
-have `Content-Security-Policy: frame-ancestors *`, a short public
-cache, and `noindex`.
+have `Content-Security-Policy: frame-ancestors *`, `Cache-Control: no-store`, and `noindex`.
 
 ## Embed via script (auto-resize)
 
@@ -106,6 +105,23 @@ excluded from these surfaces: their posts and profiles return 404, they are not
 in the sitemap or feeds, and a quote from a private account is skipped
 in the widget. Posts scheduled for the future (`Post.scheduledAt`)
 are also hidden until publication.
+
+RSS, JSON feeds, sitemaps, share cards, oEmbed and widgets require a
+`post_meta_social` record matching **both** the post and its author,
+with `visibility = public`, no spoiler flag and no content warning.
+A quoted post must independently qualify. Unavailable accounts (private,
+deactivated, suspended or pending deletion), moderated or trashed posts,
+and material rejected by the content policy are omitted. Audience and
+account checks do not fall back to publishing content if the database
+is unavailable. Responses containing user data use `no-store`; this
+cannot remove copies saved previously by external crawlers.
+
+**Upgrade:** existing unmarked posts remain usable in the signed-in app,
+but are not exported. Do not guess their intended audience or mass-fill
+public metadata. Authors can explicitly select public visibility for
+posts they wish to share. Apply all tracked migrations before rollout.
+Candidate limits are applied before final screening, so a feed may
+return fewer entries than its maximum even with older public posts.
 
 ## Production requirements (env)
 

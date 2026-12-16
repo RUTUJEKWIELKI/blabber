@@ -1,3 +1,4 @@
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -51,7 +52,7 @@ type Actor = { id: string; email: string | null; role: Role; storedRole: Role };
 async function loadActor(ctx: Ctx): Promise<Actor> {
   const me = await db(ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true },
   });
   if (!me) throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   return {
@@ -715,7 +716,7 @@ export const adminRouter = router({
               select: {
                 id: true, content: true, imageUrl: true, createdAt: true, deletedAt: true,
                 moderation: { select: { postId: true } },
-                author: { select: { id: true, name: true, username: true, role: true, email: true } },
+                author: { select: { id: true, name: true, username: true, role: true, email: true, emailVerified: true } },
                 _count: { select: { reports: true } },
               },
             },
@@ -789,11 +790,16 @@ export const adminRouter = router({
         }
       }
       const status = input.decision === "dismiss" ? "dismissed" : "actioned";
-      await db(ctx).reportReview.upsert({
-        where: { reportId: input.reportId },
-        create: { reportId: input.reportId, status, action, note: input.note ?? null, reviewedById: actor.id },
-        update: { status, action, note: input.note ?? null, reviewedById: actor.id },
-      });
+      // Post deletion cascades to Report and ReportReview. Recreating the
+      // review would violate its FK and return an error after removal.
+      // Keep only the existing content-free audit event in that case.
+      if (action !== "post_deleted") {
+        await db(ctx).reportReview.upsert({
+          where: { reportId: input.reportId },
+          create: { reportId: input.reportId, status, action, note: input.note ?? null, reviewedById: actor.id },
+          update: { status, action, note: input.note ?? null, reviewedById: actor.id },
+        });
+      }
       await audit(ctx as Ctx, actor, "report.review", "report", input.reportId, {
         status, action, postId: report.postId,
       });
@@ -1003,7 +1009,7 @@ export const adminRouter = router({
       },
       orderBy: { createdAt: "desc" }, take: 5,
     }).catch(() => []);
-    return rows.map((a: any) => ({
+    return rows.filter((a: any) => !violatesContentPolicy(a.title, a.body)).map((a: any) => ({
       id: a.id, title: a.title, body: a.body, level: a.level,
       createdAt: new Date(a.createdAt).toISOString(),
     }));

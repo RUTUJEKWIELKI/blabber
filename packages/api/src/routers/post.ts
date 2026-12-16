@@ -9,7 +9,8 @@ import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags } from "../lib/text";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
-import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
+import { checkPostPolicy, filterPostsByVisibility, serializePostMeta } from "../lib/social";
+import { assertOwnedPostAudience, publishPostMetaSchema } from "../lib/publish-post-meta";
 import {
   VISIBLE_POST_WHERE,
   isPostVisible,
@@ -18,6 +19,12 @@ import {
 } from "../lib/post-visibility";
 
 export const MAX_POST_LENGTH = 280;
+
+const visibilitySelect = {
+  id: true, authorId: true, parentId: true, content: true, scheduledAt: true, deletedAt: true,
+  moderation: { select: { postId: true } },
+  author: { select: { isPrivate: true } },
+} as const;
 
 const authorSelect = {
   id: true,
@@ -77,7 +84,7 @@ function postInclude(currentUserId: string) {
   return {
     author: { select: authorSelect },
     moderation: { select: { postId: true } },
-    quotedPost: { select: { id: true, authorId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
+    quotedPost: { select: { id: true, authorId: true, parentId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
     pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
     _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
@@ -91,6 +98,7 @@ type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
 type FeedRow = {
   id: string;
   authorId: string;
+  parentId?: string | null;
   content: string;
   scheduledAt: Date | null;
   author: { isPrivate: boolean };
@@ -117,11 +125,18 @@ async function visibleFeedRows<T extends FeedRow & { quotedPost: FeedRow | null 
   }
   const parents = rows.filter(allowed);
   const quotes = parents.flatMap(({ quotedPost }) => quotedPost && allowed(quotedPost) ? [quotedPost] : []);
-  const visible = await filterPostsByVisibility<FeedRow>(db, [...parents, ...quotes], viewerId);
-  const social = new Map(visible.map((row) => [row.id, row._social]));
+  const allCandidates = [...parents, ...quotes];
+  const parentIds = [...new Set(allCandidates.flatMap((row) => row.parentId ? [row.parentId] : []))];
+  const roots = parentIds.length ? await db.post.findMany({
+    where: { id: { in: parentIds }, parentId: null }, select: visibilitySelect,
+  }) : [];
+  const visible = await filterPostsByVisibility<FeedRow>(db, [...allCandidates, ...roots.filter(allowed)], viewerId);
+  const allowedRoots = new Set(visible.filter((row) => !row.parentId).map((row) => row.id));
+  const visibleWithParents = visible.filter((row) => !row.parentId || allowedRoots.has(row.parentId));
+  const social = new Map(visibleWithParents.map((row) => [row.id, row._social]));
   // The compact quote card cannot display a separate reveal control.
   // Never strip a spoiler or warning while embedding its contents.
-  const quotable = new Set(visible
+  const quotable = new Set(visibleWithParents
     .filter((row) => !row._social?.spoiler && !row._social?.contentWarning)
     .map((row) => row.id));
   return parents.filter((row) => social.has(row.id)).map((row) => ({
@@ -451,19 +466,27 @@ export const postRouter = router({
         linkImage: urlSchema.nullish(),
         scheduledAt: z.string().datetime().nullish(),
         pollOptions: z.array(z.string().trim().min(1).max(80)).min(2).max(4).optional(),
+        meta: publishPostMetaSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (input.parentId && input.meta) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Replies inherit their audience" });
+      }
+      const viewer = ctx.session.user.id;
+      const exclusions = input.parentId || input.quotedPostId ? await viewerExclusions(ctx.db, viewer) : null;
+      const visibleTarget = async (target: FeedRow) =>
+        (await visibleFeedRows(ctx.db, [{ ...target, quotedPost: null }], viewer, exclusions!, new Date())).length > 0;
       let parentId: string | null = null;
       let parentAuthorId: string | null = null;
 
       if (input.parentId) {
         const parent = await ctx.db.post.findUnique({
           where: { id: input.parentId },
-          select: { id: true, parentId: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } },
+          select: visibilitySelect,
         });
 
-        if (!parent || !isPostVisible(parent)) {
+        if (!parent || !isPostVisible(parent) || !await visibleTarget(parent)) {
           throw new TRPCError({ code: "NOT_FOUND", message: "The post you are replying to is gone" });
         }
 
@@ -488,8 +511,8 @@ export const postRouter = router({
 
       let quotedAuthorId: string | null = null;
       if (input.quotedPostId) {
-        const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } } });
-        if (!quoted || !isPostVisible(quoted)) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
+        const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: visibilitySelect });
+        if (!quoted || !isPostVisible(quoted) || !await visibleTarget(quoted)) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
         quotedAuthorId = quoted.authorId;
         const refusal = await checkPostPolicy(ctx.db, {
           postId: quoted.id,
@@ -503,11 +526,12 @@ export const postRouter = router({
       if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Scheduled time must be in the future" });
       }
-      const post = await ctx.db.post.create({
+      const authorId = ctx.session.user.id;
+      const createArgs = {
         data: {
           content: input.content,
           parentId,
-          authorId: ctx.session.user.id,
+          authorId,
           quotedPostId: input.quotedPostId ?? null,
           imageUrl: input.imageUrl ?? null,
           imageAlt: input.imageAlt ?? null,
@@ -519,8 +543,18 @@ export const postRouter = router({
           pollEndsAt: input.pollOptions?.length ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
           ...(input.pollOptions?.length ? { pollOptions: { create: input.pollOptions.map((label, position) => ({ label, position })) } } : {}),
         },
-        include: postInclude(ctx.session.user.id),
-      });
+        include: postInclude(authorId),
+      };
+      const meta = parentId ? undefined : input.meta ?? publishPostMetaSchema.parse({});
+      // Do not publish a row with default visibility before attaching its actual audience.
+      const post = meta ? await ctx.db.$transaction(async (tx) => {
+        await assertOwnedPostAudience(tx, authorId, meta);
+        const created = await tx.post.create(createArgs);
+        const social = await tx.postMetaSocial.create({
+          data: { postId: created.id, authorId, ...meta },
+        });
+        return { ...created, _social: serializePostMeta(social) };
+      }) : await ctx.db.post.create(createArgs);
       // A future-scheduled post must not notify yet: the notification
       // payload carries the content, so REPLY/QUOTE/MENTION would leak
       // an unpublished post. The worker (publishDuePosts) or publishNow
@@ -530,6 +564,7 @@ export const postRouter = router({
           id: post.id,
           authorId: ctx.session.user.id,
           content: input.content,
+          parentId,
           parentAuthorId,
           quotedAuthorId,
         });

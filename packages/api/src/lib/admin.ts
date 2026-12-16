@@ -101,11 +101,12 @@ export function parseAdminEmails(raw: string | undefined | null): Set<string> {
   return emails;
 }
 
-export type RoleCarrier = { role?: unknown; email?: string | null };
+export type RoleCarrier = { role?: unknown; email?: string | null; emailVerified?: boolean };
 
 /**
  * Effective role: the stored User.role, upgraded to admin when the user's
- * email is listed in ADMIN_EMAILS. The env grant is read-only — nothing
+ * verified email is listed in ADMIN_EMAILS. Never use the public profile
+ * badge or a session snapshot as proof. The env grant is read-only — nothing
  * writes it back to the DB — so removing the email from env revokes it.
  * This is the bootstrap path for the first admin (docs/admin.md).
  */
@@ -113,7 +114,7 @@ export function effectiveRole(
   user: RoleCarrier,
   adminEmails: Set<string> = parseAdminEmails(process.env.ADMIN_EMAILS),
 ): Role {
-  if (user.email && adminEmails.has(user.email.trim().toLowerCase())) return "admin";
+  if (user.emailVerified === true && user.email && adminEmails.has(user.email.trim().toLowerCase())) return "admin";
   return normalizeRole(user.role);
 }
 

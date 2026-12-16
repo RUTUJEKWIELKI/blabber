@@ -153,6 +153,15 @@ user feeds return `404` (plain text for RSS, JSON for JSON Feed). Invalid
 tags return `404`; a valid tag with no matches yields an empty feed.
 There is no tag JSON Feed route.
 
+Only posts with matching author and explicit `public` audience metadata
+are syndicated. This also applies to shares and quoted content. Unmarked
+legacy posts, spoilers, warnings, scheduled future posts, restricted or
+moderated material and inactive accounts are not exported. A pending
+deletion also removes the account from public surfaces. The signed-in app
+has its own audience checks. Do not copy its results directly into a feed.
+Screening is applied to bounded candidate sets, so a response may have
+fewer than the maximum number of items.
+
 Deduplicate on RSS `guid` or JSON `items[].id`: both use the canonical
 share URL. Use `link` or `url` to open the web app. RSS supplies a title,
 plain-text description, creator and publication date. JSON items expose
@@ -188,10 +197,10 @@ and `Retry-After: 300`. Check the status before parsing XML or HTML.
 
 | Successful resource | Browser / shared cache lifetime in seconds |
 | --- | --- |
-| Share pages and embed frames | 60 / 300 |
-| RSS, JSON Feed, sitemap | 300 / 900 |
-| Per-post or per-profile SVG, link previews | 300 / 3,600 |
-| oEmbed | 300 / 300 |
+| Share pages and embed frames | `no-store` (Explore and tag landing pages: 60 / 300) |
+| RSS, JSON Feed, sitemap | `no-store` |
+| Post and profile SVG, oEmbed | `no-store` |
+| Link previews | 300 / 3,600 |
 | Embed loader | 3,600 / 3,600 |
 | Default SVG, favicon, robots | 86,400 / 86,400 |
 | Health | `no-store` |

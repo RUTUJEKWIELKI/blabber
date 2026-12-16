@@ -21,8 +21,8 @@ import { UniqueNotifications, UserPicker, type UniquePerson } from "@/components
 import { formatDate } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
-import { uploadErrorKey, uploadImage, IMAGE_ACCEPT } from "@/lib/upload";
-import { trpc, trpcClient } from "@/utils/trpc";
+import { uploadToStorage, uploadErrorKey, uploadImage, IMAGE_ACCEPT } from "@/lib/upload";
+import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/time-capsule")({
   component: TimeCapsulePage,
@@ -32,20 +32,7 @@ export const Route = createFileRoute("/_auth/time-capsule")({
 /** Voice note via the chat presign purpose (audio allowlist lives there). */
 async function uploadAudio(blob: Blob): Promise<string> {
   const contentType = blob.type.split(";")[0] || "audio/webm";
-  const { uploadUrl, publicUrl } = await trpcClient.upload.createPresignedUpload.mutate({
-    contentType,
-    size: blob.size,
-    purpose: "chat",
-  });
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": contentType,
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
-    body: blob,
-  });
-  if (!response.ok) throw new Error("upload.failed");
+  const { publicUrl } = await uploadToStorage(blob, "chat", contentType);
   return publicUrl;
 }
 

@@ -25,6 +25,7 @@ import {
 } from "../lib/beta";
 import { enqueueEmail } from "../lib/email";
 import { createSharedRateLimiter } from "../lib/rate-limit";
+import { communityInvitesRouter } from "./community-invites";
 
 /**
  * Closed beta API (Etap Beta 7, docs/beta-readiness.md): public config /
@@ -43,7 +44,7 @@ function db(ctx: Ctx): any {
 async function requireAdmin(ctx: { session: { user: { id: string } }; db: unknown }) {
   const me = await db(ctx as Ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true },
   });
   if (!me || effectiveRole(me) !== "admin") {
     throw new TRPCError({ code: "FORBIDDEN", message: "Admin access required" });
@@ -85,6 +86,8 @@ function inviteView(invite: any) {
 }
 
 export const betaRouter = router({
+  community: communityInvitesRouter,
+
   /** Public launch config for landing / register. No secrets. */
   config: publicProcedure.query(() => ({ inviteOnly: isBetaInviteOnly() })),
 

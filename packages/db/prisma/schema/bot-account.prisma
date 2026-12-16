@@ -1,0 +1,20 @@
+// A bot is not a User and cannot sign in. A single optional DM credential
+// belongs to this identity only, never to the owner's personal BotToken pool.
+model BotAccount {
+  id             String    @id @default(cuid())
+  ownerId        String
+  owner          User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  handle         String    @unique
+  name           String
+  bio            String    @default("")
+  enabled        Boolean   @default(false)
+  tokenId        String?   @unique
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  botConversations BotConversation[]
+
+  @@index([ownerId, createdAt])
+  @@map("bot_account")
+}

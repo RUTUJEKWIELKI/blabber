@@ -66,7 +66,7 @@ pnpm exec playwright test --config e2e/playwright.config.ts e2e/visual-audit.spe
 | `E2E_BASE_URL` | Web address (default `http://localhost:3001`) |
 | `MAILPIT_URL` | A, G1 — e.g. `http://localhost:8025`; without it tests skip with a reason |
 | `E2E_INVITE_CODE` | A — a `BETA-XXXXX-XXXXX` code with a free use; alternatively the admin creates the code (below) |
-| `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | A (code creation), F — admin account; the email must be in the server's `ADMIN_EMAILS`. The helper signs in, and on first run registers (before enabling `BETA_INVITE_ONLY` or with a multi-use `E2E_INVITE_CODE`) |
+| `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | A (code creation), F — admin account; the verified email must be in the server's `ADMIN_EMAILS`; first-run registration also needs Mailpit. The helper signs in, and on first run registers (before enabling `BETA_INVITE_ONLY` or with a multi-use `E2E_INVITE_CODE`) |
 | `E2E_LIVEKIT=1` | E2 — set only when the server has `LIVEKIT_URL`/`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`; otherwise skip with a reason |
 
 A skip occurs exclusively with a concrete env/project reason (no Mailpit,

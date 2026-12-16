@@ -54,17 +54,7 @@ export type PublicProfile = {
   followingCount: number;
 };
 
-type Db = {
-  post: { findUnique: (args: unknown) => Promise<unknown> };
-  // Beta 1: moderation-hidden posts must 404 on public surfaces too.
-  postModeration?: { findMany: (args: unknown) => Promise<unknown> };
-  user: { findFirst: (args: unknown) => Promise<unknown> };
-  // Optional side tables (Etap 3 visibility, Etap 5 account state). When
-  // the Prisma client predates them these are undefined and the checks
-  // below fail open exactly like the in-app feed does pre-migration.
-  postMetaSocial?: { findMany: (args: unknown) => Promise<unknown> };
-  accountState?: { findUnique: (args: unknown) => Promise<unknown> };
-};
+type Db = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user">;
 
 export type EmbedOptions = {
   db: Db;
@@ -75,6 +65,7 @@ export type EmbedOptions = {
 };
 
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
+import type { Database } from "@blabber/db";
 
 import {
   formatServerDate,
@@ -84,6 +75,7 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
+import { publicAccounts, publicPostCount, publicPostIds, publicationSelect, type PublicAccessDb } from "./public-access";
 
 const SITE_NAME = "incommon";
 
@@ -515,111 +507,34 @@ export function embedJsSource(language: SupportedLanguage = "en"): string {
 
 /* ---------- data access (public fields only) ---------- */
 
-function isFuture(value: unknown): boolean {
-  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
-  return !!date && !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
-}
-
 function toDateOrNull(value: unknown): Date | null {
   const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-type RawAuthor = PublicAuthor & { isPrivate?: boolean | null };
-
-/**
- * Public surfaces may only show posts whose Etap 3 visibility is public
- * (or unset). Friends/close-friends/list/only-me posts 404 here exactly
- * like private-account posts. Missing table/client = pre-migration,
- * every post is plain public (same rule as lib/social.ts).
- */
-async function nonPublicPostIds(db: Db, ids: string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const hidden = new Set<string>();
-  // Beta 1: admin-hidden posts are not public, quoted ones included.
-  if (db.postModeration) {
-    try {
-      const rows = (await db.postModeration.findMany({
-        where: { postId: { in: ids } },
-        select: { postId: true },
-      })) as Array<{ postId: string }>;
-      for (const row of rows) hidden.add(row.postId);
-    } catch {
-      /* pre-migration: nothing can be hidden yet */
-    }
-  }
-  if (!db.postMetaSocial) return hidden;
-  try {
-    const rows = (await db.postMetaSocial.findMany({
-      where: { postId: { in: ids } },
-      select: { postId: true, visibility: true },
-    })) as Array<{ postId: string; visibility: string | null }>;
-    for (const row of rows) {
-      if (row.visibility && row.visibility !== "public") hidden.add(row.postId);
-    }
-    return hidden;
-  } catch {
-    return hidden;
-  }
-}
-
-/** Deactivated accounts (Etap 5) are hidden from public surfaces. */
-async function accountStateOf(
-  db: Db,
-  userId: string,
-): Promise<{ deactivatedAt: unknown; fieldVisibility: unknown } | null> {
-  if (!db.accountState) return null;
-  try {
-    return (await db.accountState.findUnique({ where: { userId } })) as {
-      deactivatedAt: unknown;
-      fieldVisibility: unknown;
-    } | null;
-  } catch {
-    return null;
-  }
-}
-
 async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
-  const post = (await db.post.findUnique({
+  const post = await db.post.findUnique({
     where: { id },
     select: {
-      id: true, content: true, parentId: true, createdAt: true, editedAt: true, scheduledAt: true, deletedAt: true,
-      author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
-      quotedPost: {
-        select: {
-          id: true, content: true, scheduledAt: true, deletedAt: true,
-          author: { select: { id: true, name: true, username: true, image: true, isPrivate: true } },
-        },
-      },
+      ...publicationSelect, parentId: true, createdAt: true, editedAt: true,
+      quotedPost: { select: publicationSelect },
       pollEndsAt: true,
       pollOptions: {
         orderBy: { position: "asc" },
         select: { id: true, label: true, position: true, _count: { select: { votes: true } } },
       },
-      _count: { select: { likes: true, replies: { where: { deletedAt: null, moderation: { is: null } } } } },
+      _count: { select: { likes: true } },
     },
-  })) as {
-    id: string; content: string; parentId: string | null; createdAt: Date; editedAt: Date | null;
-    scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor;
-    quotedPost?: { id: string; content: string; scheduledAt?: unknown; deletedAt?: unknown; author: RawAuthor } | null;
-    pollEndsAt?: unknown;
-    pollOptions?: { id: string; label: string; votes?: unknown; _count?: { votes?: number } }[] | null;
-    _count: { likes: number; replies: number };
-  } | null;
-  // Private accounts, future-scheduled and soft-deleted (trashed) posts
-  // are not public. Admin-hidden is checked via nonPublicPostIds below.
-  if (!post || post.author.isPrivate || isFuture(post.scheduledAt) || post.deletedAt) return null;
-  // Friends-only (etc.) posts and deactivated authors are not public.
-  const [hiddenIds, authorState] = await Promise.all([
-    nonPublicPostIds(db, [post.id, ...(post.quotedPost ? [post.quotedPost.id] : [])]),
-    accountStateOf(db, post.author.id),
-  ]);
-  if (hiddenIds.has(post.id) || authorState?.deactivatedAt) return null;
-
-  const { isPrivate: _authorPrivate, ...author } = post.author;
+  });
+  if (!post) return null;
   const quoted = post.quotedPost;
+  const allowed = await publicPostIds(db, quoted ? [post, quoted] : [post]);
+  if (!allowed.has(post.id)) return null;
+
+  const { id: authorId, name, username, image } = post.author;
+  const author = { id: authorId, name, username, image };
   const quotedPost: PublicQuotedPost | null =
-    quoted && !quoted.author.isPrivate && !isFuture(quoted.scheduledAt) && !quoted.deletedAt && !hiddenIds.has(quoted.id)
+    quoted && allowed.has(quoted.id)
       ? {
           id: quoted.id,
           content: quoted.content,
@@ -630,17 +545,10 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
         }
       : null;
 
-  const options = (post.pollOptions ?? []).map((option) => ({
+  const options = post.pollOptions.map((option) => ({
     id: option.id,
     label: option.label,
-    votes:
-      typeof option._count?.votes === "number"
-        ? option._count.votes
-        : typeof option.votes === "number"
-          ? option.votes
-          : Array.isArray(option.votes)
-            ? option.votes.length
-            : 0,
+    votes: option._count.votes,
   }));
   const poll: PublicPoll | null =
     options.length > 0 ? { endsAt: toDateOrNull(post.pollEndsAt), options } : null;
@@ -653,43 +561,26 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
     editedAt: post.editedAt,
     author,
     likeCount: post._count.likes,
-    replyCount: post._count.replies,
+    replyCount: await publicPostCount(db, "replies", post.id),
     quotedPost,
     poll,
   };
 }
 
 async function fetchProfile(db: Db, username: string): Promise<PublicProfile | null> {
-  const user = (await db.user.findFirst({
+  const user = await db.user.findFirst({
     where: { username: username.replace(/^@/, "").toLowerCase() },
     select: {
       id: true, name: true, username: true, image: true, bio: true, website: true,
-      city: true, country: true, createdAt: true, isPrivate: true,
-      _count: {
-        select: {
-          posts: {
-            where: {
-              parentId: null,
-              deletedAt: null,
-              moderation: { is: null },
-              OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
-            },
-          },
-          followers: true, following: true,
-        },
-      },
+      city: true, country: true, createdAt: true, isPrivate: true, suspendedUntil: true,
+      _count: { select: { followers: true, following: true } },
     },
-  })) as (Omit<PublicProfile, "joinedAt" | "postCount" | "followerCount" | "followingCount"> & {
-    createdAt: Date; isPrivate?: boolean | null;
-    _count: { posts: number; followers: number; following: number };
-  }) | null;
-  if (!user || user.isPrivate) return null;
-  const state = await accountStateOf(db, user.id);
-  if (state?.deactivatedAt) return null;
-  const { isPrivate: _isPrivate, createdAt: _createdAt, _count: _counts, ...profile } = user;
-  // Per-field visibility (Etap 5): public surfaces count as strangers,
-  // so only "everyone" fields survive.
-  const visibility = (state?.fieldVisibility ?? {}) as Record<string, string>;
+  });
+  if (!user) return null;
+  const visibility = (await publicAccounts(db, [user], new Date(), true)).get(user.id);
+  if (!visibility) return null;
+  const { id, name, username: handle, image, bio, website, city, country } = user;
+  const profile = { id, name, username: handle, image, bio, website, city, country };
   if (visibility.website && visibility.website !== "everyone") profile.website = null;
   if (visibility.location && visibility.location !== "everyone") {
     profile.city = null;
@@ -699,7 +590,7 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
   return {
     ...profile,
     joinedAt: user.createdAt,
-    postCount: user._count.posts,
+    postCount: await publicPostCount(db, "profile", user.id),
     followerCount: hideFollowers ? null : user._count.followers,
     followingCount: user._count.following,
   };
@@ -722,7 +613,7 @@ export type Request = {
 };
 export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
-function html(reply: Reply, body: string, status = 200, cache = "public, max-age=60, s-maxage=300") {
+function html(reply: Reply, body: string, status = 200, cache = "no-store") {
   if (replyAlreadySent(reply)) return reply;
   return reply
     .status(status)
@@ -852,7 +743,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const post = await fetchPost(db, id);
     if (!post) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "public, max-age=300, s-maxage=3600")
+      .header("cache-control", "no-store")
       .send(renderOgSvg({
         heading: post.author.name,
         subheading: handle(post.author.username),
@@ -866,7 +757,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const profile = await fetchProfile(db, username);
     if (!profile) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "public, max-age=300, s-maxage=3600")
+      .header("cache-control", "no-store")
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
@@ -895,7 +786,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorPostNotFound") }));
       const title = translateServer(language, "onIncommon", { name: post.author.name });
       return reply.status(200).header("content-type", "application/json; charset=utf-8")
-        .header("cache-control", "public, max-age=300")
+        .header("cache-control", "no-store")
         .send(JSON.stringify({
           version: "1.0",
           type: "rich",
@@ -916,7 +807,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     }
     const title = translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` });
     return reply.status(200).header("content-type", "application/json; charset=utf-8")
-      .header("cache-control", "public, max-age=300")
+      .header("cache-control", "no-store")
       .send(JSON.stringify({
         version: "1.0",
         type: "rich",

@@ -8,12 +8,31 @@ These procedures are **not bot endpoints**. A group administrator is not
 necessarily a site administrator. Check `admin.me` before displaying staff
 controls, then let the server authorize each call.
 
+## Content safety and report handling
+
+The server rejects high-confidence restricted text and known adult
+destination links on supported writes, and redacts matching existing
+content on supported response surfaces. GIF providers are requested with
+their strict ratings. A viewer can report a post; Bot Accounts can report
+a selected message from a conversation. Staff should review reports in
+the existing moderation queues and can hide a post through the normal
+moderation controls. Bot-message reports include the selected message,
+not a conversation export. Keep access to the queue limited and follow
+your installation's retention policy.
+
+This is not a visual or audio classifier. It does not catch all explicit
+media or euphemisms. A deployment can reject exact known upload digests
+with its private checksum denylist and an S3-compatible service that
+enforces signed checksums. Without those settings there is no image
+matching. See the [operator policy and limits](https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/admin.md)
+for configuration and a human review process.
+
 ## Roles and request conventions
 
 `admin.me` is a query with no input. It returns `{ id, role, storedRole,
 isStaff, permissions, verified, suspended, suspendedUntil, suspensionReason }`.
 Use `role` for the effective role. An address in the server's `ADMIN_EMAILS`
-list grants `admin` without changing the database's `storedRole`. Changing
+list grants `admin` only after email verification. It does not change `storedRole`. Changing
 the stored role does not revoke that environment grant.
 
 | Caller | Access |
