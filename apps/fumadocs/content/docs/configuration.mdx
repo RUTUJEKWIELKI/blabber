@@ -145,6 +145,13 @@ the mailer skips real delivery. An accepted API request is not a receipt.
   worker running and verify delivery to a controlled test inbox. An
   enqueue failure can trigger direct delivery instead.
 
+## Bot OAuth
+
+Set the optional server variable `BOT_OAUTH_ENABLED=true` only after applying
+the database migrations and verifying the [bot OAuth flow](./bot-oauth.mdx).
+It is off by default. Disabling it blocks existing delegated OAuth access tokens
+without affecting personal Bot API tokens.
+
 ## Jobs, realtime and notifications
 
 | Setting | What changes |

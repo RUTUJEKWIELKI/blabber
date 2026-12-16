@@ -57,9 +57,9 @@ function fixture(t: TestContext) {
         return tokens.filter((row) => row.ownerId === where.ownerId && row.expiresAt > where.expiresAt.gt).map(metadata);
       },
       findUnique: async ({ where, select }: { where: { tokenHash: string }; select: unknown }) => {
-        assert.deepEqual(select, { ...safeSelect, ownerId: true });
+        assert.deepEqual(select, { ...safeSelect, ownerId: true, oauthApp: { select: { ownerId: true } } });
         const row = tokens.find((entry) => entry.tokenHash === where.tokenHash);
-        return row ? { ...metadata(row), ownerId: row.ownerId } : null;
+        return row ? { ...metadata(row), ownerId: row.ownerId, oauthApp: null } : null;
       },
     },
     post: {

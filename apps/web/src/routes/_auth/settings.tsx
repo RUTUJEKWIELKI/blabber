@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { AccountSecuritySection } from "@/components/account/account-section";
+import { BotOAuthAppsSection } from "@/components/account/bot-oauth-apps-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
 import { PasskeySection } from "@/components/account/passkey-section";
 import { TrashSection } from "@/components/account/trash-section";
@@ -593,7 +594,10 @@ function SettingsPage() {
           <AccountSecuritySection user={user} />
           <PasskeySection />
           {section === "account" && (
-            <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
+            <>
+              <BotTokensSection ownerId={user.id} isPrivate={profileQuery.data?.isPrivate} />
+              <BotOAuthAppsSection ownerId={user.id} />
+            </>
           )}
           <TrashSection />
         </div>

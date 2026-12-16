@@ -66,17 +66,26 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.setErrorHandler((error: any, request: any, reply: any) => {
     const statusCode =
       typeof error?.statusCode === "number" && error.statusCode >= 400 ? error.statusCode : 500;
+    const path = String(request.url ?? "").split("?")[0] || null;
+    // OAuth query/form fields must not land in error messages or persisted stacks.
+    const isBotOAuth = path === "/api/oauth" || path?.startsWith("/api/oauth/");
     if (statusCode >= 500) {
       void writeErrorLog(db, {
         source: "http",
-        message: String(error?.message ?? error),
-        stack: typeof error?.stack === "string" ? error.stack : null,
-        path: String(request.url ?? "").split("?")[0] || null,
+        message: isBotOAuth ? "bot_oauth_request_failed" : String(error?.message ?? error),
+        stack: !isBotOAuth && typeof error?.stack === "string" ? error.stack : null,
+        path,
       });
     }
     // Handler already answered (then threw): the first response stands.
     if (replyAlreadySent(reply)) return;
     // 5xx details stay in ErrorLog; the client only gets the error name.
+    if (isBotOAuth) {
+      reply.header("Cache-Control", "no-store").status(statusCode).send({
+        error: statusCode >= 500 ? "server_error" : "invalid_request",
+      });
+      return;
+    }
     reply.status(statusCode).send({
       statusCode,
       error: error?.name ?? "Error",
