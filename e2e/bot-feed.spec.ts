@@ -24,9 +24,6 @@ async function protectIssuance(page: Page) {
 
 test("account: issue and revoke a read-only bot; preserve separate feed sorts", async ({ page }) => {
   await register(page, uniqueUser("bot"));
-  // /home renders briefly while the new account's interests are loading.
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(page).toHaveURL(/\/home/);
 
   const issuedScopes = await protectIssuance(page);
   await page.goto("/settings?section=account");
@@ -64,8 +61,6 @@ test("account: issue and revoke a read-only bot; preserve separate feed sorts", 
 
 test("developers: publishing requires consent and a one-time token can be copied while masked", async ({ page }) => {
   await register(page, uniqueUser("dev"));
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(page).toHaveURL(/\/home/);
 
   const issuedScopes = await protectIssuance(page);
   await page.goto("/settings?section=account");

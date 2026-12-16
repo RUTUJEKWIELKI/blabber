@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { register } from "./helpers";
 
-// Upload wymaga MinIO/S3 z compose; offline wymaga service workera.
-test("upload zdjęcia do posta (MinIO)", async ({ page }) => {
+// Uploads require MinIO/S3 from Compose; offline mode needs a service worker.
+test("Upload an image to a post (MinIO)", async ({ page }) => {
   await register(page);
   await page.goto("/home");
   const png = Buffer.from(
@@ -14,7 +14,7 @@ test("upload zdjęcia do posta (MinIO)", async ({ page }) => {
   await expect(page.locator("img").first()).toBeVisible({ timeout: 15_000 });
 });
 
-test("offline: strona offline po utracie sieci", async ({ page, context }) => {
+test("Show the offline page after losing the network connection", async ({ page, context }) => {
   await page.goto("/");
   await context.setOffline(true);
   await page.reload();

@@ -5,8 +5,6 @@ import { postCard, register, uniqueText, uniqueUser } from "./helpers";
 test("composer: restore a draft and its audience, then publish and edit on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await register(page, uniqueUser("compose"));
-  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-  await expect(page).toHaveURL(/\/home/);
 
   const editor = page.getByRole("textbox", { name: "Write a post", exact: true });
   const form = page.locator("form").filter({ has: editor });

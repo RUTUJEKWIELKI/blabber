@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * env:check — walidacja pliku env przed deployem. Odmawia dev sekretów
- * i placeholderów w produkcji. Nigdy nie wypisuje wartości.
+ * env:check — validate an environment file before deployment. Reject development
+ * credentials and placeholders in production without displaying secrets.
  *
  *   node scripts/env-check.mjs --production [--file=.env.production]
- *   node scripts/env-check.mjs --file=.env            # tryb dev: tylko ostrzeżenia
+ *   node scripts/env-check.mjs --file=.env            # development: warnings only
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -18,15 +18,15 @@ const path = join(root, file);
 
 if (!existsSync(path)) {
   console.error(
-    `BŁĄD: brak pliku ${file}. ` +
+    `ERROR: file not found: ${file}. ` +
       (production
-        ? "Skopiuj .env.production.example do .env.production i uzupełnij (docs/START-HERE.md)."
-        : "Uruchom pnpm setup:local."),
+        ? "Copy .env.production.example to .env.production and fill it in (docs/START-HERE.md)."
+        : "Run pnpm setup:local."),
   );
   process.exit(1);
 }
 
-const r = new Reporter(`env:check ${file}${production ? " (produkcja)" : ""}`);
+const r = new Reporter(`env:check ${file}${production ? " (production)" : ""}`);
 for (const row of checkEnv(parseEnvFile(path), { production }))
   r.add(production ? row.status : row.status === "FAIL" ? "WARN" : row.status, row.name, row.detail);
 process.exit(r.summary());
