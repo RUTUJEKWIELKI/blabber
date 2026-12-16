@@ -28,7 +28,45 @@
   --v3-ease: var(--ease-out);
 }
 
+/* Base UI controls reset outline-style. Keep keyboard focus visible even
+   on tabs with an inset outline or when a box shadow is suppressed. */
+@layer utilities {
+  .landing-page :focus-visible {
+    outline: var(--focus-ring-width) solid var(--ring);
+  }
+}
+
 @layer components {
+  /* The public noticeboard is paper in daylight and graphite after dark.
+     Inherit the reader's accent and contrast choices from the app. */
+  .landing-page {
+    --landing-paper: color-mix(in srgb, var(--surface) 44%, var(--warning-subtle));
+    --landing-ink: var(--foreground);
+    background-color: var(--landing-paper);
+    color: var(--landing-ink);
+  }
+
+  .dark .landing-page {
+    --landing-paper: var(--background);
+  }
+
+  .landing-frame {
+    width: min(100%, var(--container-7xl));
+    margin-inline: auto;
+    padding-inline: clamp(var(--space-page), 4vw, calc(var(--space-section) * 2));
+  }
+
+  /* Size the three-line headline against its column, not the viewport:
+     the column switches from full width to half at the desktop breakpoint. */
+  .landing-headline {
+    font-size: clamp(var(--text-4xl), 16.5cqi, var(--text-8xl));
+    line-height: 1;
+  }
+
+  .landing-headline:lang(de) {
+    font-size: clamp(var(--text-4xl), 14.5cqi, var(--text-8xl));
+  }
+
   /* One page-heading rhythm for every social page. */
   .v3-page {
     padding-block: var(--v3-space-page);

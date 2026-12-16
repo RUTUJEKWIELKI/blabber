@@ -1,63 +1,60 @@
-import { Link } from "@tanstack/react-router";
+import { HStack } from "@astryxdesign/core/Stack";
+import { ArrowDown } from "lucide-react";
 
+import { LandingDemo } from "@/components/landing-demo";
 import { useI18n } from "@/lib/i18n";
 
-import { ProductPreview } from "./product-preview";
+import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
 
-type LandingHeroProps = {
-  isSignedIn: boolean;
-  isPending: boolean;
-};
-
-export function LandingHero({ isSignedIn, isPending }: LandingHeroProps) {
+export function LandingHero({ access }: { access: LandingAccess }) {
   const { t } = useI18n();
   return (
-    <div className="mx-auto grid max-w-xl grid-cols-1 gap-10 py-12 sm:py-16 lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-16 lg:py-24">
-      <section>
-        <h1 className="text-[clamp(2.25rem,7vw,3.25rem)] font-semibold leading-[1.08] tracking-[-0.02em]">
-          {t("landing.heroTitle1")} <br />{t("landing.heroTitle2")} <br />{t("landing.heroTitle3")}<span className="text-primary-text">.</span>
+    <section
+      aria-labelledby="landing-title"
+      className="mx-auto grid max-w-xl grid-cols-1 items-center gap-7 py-10 sm:gap-10 sm:py-16 lg:max-w-none lg:grid-cols-2 lg:gap-16 lg:py-20 xl:py-24"
+    >
+      <header className="@container min-w-0">
+        <h1 id="landing-title" className="landing-headline font-display font-bold tracking-tighter hyphens-none">
+          {t("landing.heroTitle1")} <br />
+          {t("landing.heroTitle2")} <br />
+          <em className="relative inline-block max-w-full text-primary-text not-italic">
+            {t("landing.heroTitle3")}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 360 25"
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 top-full mt-1.5 w-full text-primary"
+            >
+              <path
+                fill="currentColor"
+                d="M3 16C89 0 264-7 356 11q6 2 0 5C250 4 113 8 45 16c24 0 59 0 84 2-52 0-84 3-115 6-8 1-17-5-11-8Z"
+              />
+            </svg>
+          </em>
         </h1>
-        <p className="mt-5 max-w-md text-[15px] leading-6 text-muted-foreground sm:text-base sm:leading-7">
+        <p className="mt-9 max-w-md text-base leading-relaxed text-pretty text-foreground/80 sm:mt-14 sm:text-lg">
           {t("landing.heroBody")}
         </p>
-        {isPending ? (
-          <p className="mt-4 text-sm text-muted-foreground" role="status">
+
+        {access === "pending" ? (
+          <p role="status" className="mt-7 min-h-12 text-muted-foreground">
             {t("landing.checkingAccount")}
           </p>
         ) : (
-          <>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                to={isSignedIn ? "/home" : "/register"}
-                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,black)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-px"
-              >
-                {isSignedIn ? t("landing.openHome") : t("landing.createAccount")}
-              </Link>
-              {!isSignedIn && (
-                <Link
-                  to="/login"
-                  search={{ returnTo: undefined }}
-                  className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {t("landing.signIn")}
-                </Link>
-              )}
-            </div>
-            {!isSignedIn && (
-              <p className="mt-3">
-                <a
-                  href="#jak-to-dziala"
-                  className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:bg-muted hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {t("landing.seeHow")}
-                </a>
-              </p>
-            )}
-          </>
+          <HStack className="mt-7 gap-y-1" wrap="wrap" align="center" gap={5}>
+            <AccessLink access={access} showArrow />
+            {access !== "member" && <SignInLink />}
+          </HStack>
         )}
-      </section>
+        {(access === "open" || access === "unknown") && (
+          <a href="#jak-to-dziala" className={`${textAction} mt-1 text-muted-foreground sm:mt-5`}>
+            <ArrowDown className="size-4" aria-hidden="true" />
+            {t("landing.seeHow")}
+          </a>
+        )}
+      </header>
 
-      <ProductPreview />
-    </div>
+      <LandingDemo />
+    </section>
   );
 }

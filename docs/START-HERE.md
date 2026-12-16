@@ -9,7 +9,9 @@ that exercises your change:
 - **Run the app:** follow the [quickstart](../apps/fumadocs/content/docs/quickstart.mdx)
   for installation, the server and web env files, migrations, start
   commands and sign-in. Use a disposable Neon-compatible database.
-- **Build an integration:** see [Bot API v1](../apps/fumadocs/content/docs/bot-api.mdx).
+- **Build an integration:** get a token in **Developer settings** (`/developers`),
+  [run a read-only bot](../apps/fumadocs/content/docs/first-bot.mdx),
+  then see [Bot API v1](../apps/fumadocs/content/docs/bot-api.mdx).
   Use a separate credential, not an account password or session cookie.
 - **Change discovery:** read [feed ranking](../apps/fumadocs/content/docs/ranking.mdx)
   and run the [verification checklist](verification.md).

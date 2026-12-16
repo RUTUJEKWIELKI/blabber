@@ -9,6 +9,7 @@ import {
   CalendarRange,
   CircleHelp,
   Clapperboard,
+  CodeXml,
   Compass,
   FileText,
   FolderKanban,
@@ -139,9 +140,16 @@ export function CommandPalette({
       keywords: destination.keywords,
       run: go(destination.path),
     }));
-    // Features without their own route still belong in the index:
-    // Stories live on Home, groups/channels inside Messages.
+    // Destinations without a go-to shortcut still belong in the index.
     pages.push(
+      {
+        id: "developers",
+        label: t("nav.developers"),
+        group: "pages",
+        icon: CodeXml,
+        keywords: "developer-bot-api-tokens",
+        run: go("/developers"),
+      },
       {
         id: "stories",
         label: t("extras.storiesTitle"),

@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" width="600" height="500" fill="#162d36" stroke-linecap="round" stroke-linejoin="round">
+  <title>Putting up a poster for the sketch walk</title>
+  <defs>
+    <pattern id="screen" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+      <circle cx="2" cy="2" r="1.25"/>
+    </pattern>
+    <pattern id="checks" width="19" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(9)">
+      <path d="M0 0h19v7H0zm0 0h7v19H0z" fill="#1c7768" opacity=".58"/>
+    </pattern>
+  </defs>
+
+  <!-- Ground and the enamel noticeboard -->
+  <path fill="#a1e4ce" d="M33 451q21-14 136-14l-42-9q48-8 201-3t207 14l-48 5 96 10q-16 17-153 18l36 6q-61 8-167 2L58 474l45-7-91-6Z"/>
+  <path d="M17 467q128-12 241-6l-83 9-132 1zm330-3 222-15-15 10-61 3-17 5-73 1zm-176-18 17-9 236 4-2 4Z"/>
+  <path d="M143 306h26l2 137-25-1zm279 8 25-2-3 126-24 2Z" fill="#1c7768" stroke="#162d36" stroke-width="3"/>
+  <path d="m145 322 24 6v70l-24 30zm277 4 25-2-3 101-23-23Z"/>
+  <path d="M126 76q140-8 344-6l-2 267q-173 6-341 1Z"/>
+  <path d="M119 77q158-2 347-6l-3 260q-169 6-342 1Z" fill="#1c7768" stroke="#162d36" stroke-width="3"/>
+  <path d="M135 91q142-3 315-4l-2 229-311 3Z" fill="#a1e4ce"/>
+  <path d="M135 91q142-3 315-4l-2 229-311 3Z" fill="url(#screen)" opacity=".32"/>
+  <path d="m136 91 314-5-1 16-305-4-7 171z"/>
+  <path d="M106 83l14-21 348-6 14 22Z" fill="#1c7768" stroke="#162d36" stroke-width="4"/>
+  <path d="m121 65 344-5" stroke="#a1e4ce" stroke-width="3"/>
+  <path d="M105 78q158-4 379-5l-1 10-378 5Z"/>
+
+  <!-- Prints and postcards tucked behind the flyer -->
+  <g transform="rotate(-8 185 157)">
+    <path d="M157 109h71v91h-71Z"/>
+    <path d="M153 106h71v90h-71Z" fill="#fffbee"/>
+    <path d="M160 114h57v64h-57Z" fill="#395aea"/>
+    <path d="m160 159 14-13 9 10 12-19 22 28v13h-57Z"/>
+    <circle cx="175" cy="129" r="8" fill="#fffbee"/>
+    <path d="m166 185 19 1m5 0 10 1" stroke="#162d36" stroke-width="2"/>
+    <circle cx="191" cy="111" r="5" fill="#ff855e"/>
+  </g>
+  <path d="m149 209 80 7-5 80-80-4Z" fill="#1c7768"/>
+  <path d="M369 117l64-12 14 86-69 8Z" fill="#fffbee"/>
+  <path d="m391 135 27-9m-25 16 22-6m-20 15 31-8m-29 17 20-5" stroke="#162d36" stroke-width="3"/>
+  <path d="m387 107 34-7 3 12-34 7Z" fill="#ff855e"/>
+  <path d="m373 204 58 11-2 90-70-2Z" fill="#395aea"/>
+  <path d="M390 256c-18-22 5-32 8-10 14-20 27-3 9 7 19 2 14 22-3 12 0 25-21 17-14 0-22 8-24-11 0-9Z" fill="#fffbee"/>
+  <circle cx="397" cy="256" r="6" fill="#ff855e"/>
+
+  <!-- The same two-tier fountain as in the sketch walk post -->
+  <g transform="rotate(4 297 202)">
+    <path d="m221 117 159-3 5 190-151 4Z"/>
+    <path d="M223 110q58 3 152-1-3 109 4 187l-17-1-1 9-19-2v-3l-67 3v-4h-17l-2 7-18-1-3-7-16 2q6-74 4-189Z" fill="#fffbee"/>
+    <circle cx="298" cy="195" r="58" fill="#ff855e"/>
+    <path d="M240 199a58 58 0 0 0 111 19q-53 34-111-19Z" fill="url(#screen)" opacity=".65"/>
+    <path d="M237 233c3-10 119-14 125-1l-6 16c-11 11-99 10-113 0Z" fill="#395aea"/>
+    <ellipse cx="299" cy="233" rx="61" ry="9" fill="#a1e4ce" stroke="#162d36" stroke-width="3"/>
+    <path d="M276 234q20-6 16-41l13-1q-3 33 17 42Z"/>
+    <path d="M263 178q2 24 36 27 33-3 35-27Z" fill="#395aea"/>
+    <path d="M263 178q39-8 71 0-21 11-71 0Z"/>
+    <path d="M298 178c-10-37-35-43-48-15m48 15c21-50 47-46 51-12m-50 11q6-33-4-48m-19 59q-16 12-13 35m57-37q15 9 14 29" fill="none" stroke="#fffbee" stroke-width="5"/>
+    <path d="m348 175 2 5m-103-8-2 4m52-57-1-3m40 108v4" stroke="#395aea" stroke-width="4"/>
+    <path d="m239 264 117-1m-118 8 64 1m9-1 32-1" stroke="#162d36" stroke-width="4"/>
+    <path d="m238 283-1 17m19-17v17m19-18v19m16-18 1 17m18-18v17m15-17 1 17m15-15 1 15m17-16 2 15" stroke="#162d36" stroke-width="2"/>
+    <circle cx="235" cy="121" r="5"/>
+    <circle cx="363" cy="119" r="5"/>
+    <circle cx="361" cy="117" r="4" fill="#ff855e"/>
+  </g>
+
+  <!-- A spectator on the roof -->
+  <path d="M325 60l9-15m6 13 6-13" stroke="#1c7768" stroke-width="4"/>
+  <path d="M308 26q4-18 14-17c11-1 12 12 22 16l42-4-17 10 13 2q-23 13-38 17c-20 5-37-2-36-24Z" stroke="#a1e4ce" stroke-width="2.8" paint-order="stroke"/>
+  <path d="M322 30q13-7 41 1-27 21-43 7Z" fill="#395aea"/>
+  <path d="m309 19-14 7 14 1Z" fill="#ff855e"/>
+  <circle cx="317" cy="19" r="3" fill="#fffbee"/>
+  <path d="M331 30q11 1 13 6m-20-4q8 2 11 8" stroke="#a1e4ce" stroke-width="2" fill="none"/>
+
+  <!-- Pinning up the print -->
+  <path d="m47 429 33 4-6 28-30 3zm90 5 31-4 5 25-32 6Z" fill="#fffbee" stroke="#162d36" stroke-width="3"/>
+  <path d="M58 301q18-8 80 7c24 25 33 92 42 129l-53 9q-8-22-21-76L84 445l-54-7q33-87 28-137Z" stroke="#a1e4ce" stroke-width="3.5" paint-order="stroke"/>
+  <path d="M62 344q0 17-11 38" stroke="#1c7768" stroke-width="4" fill="none"/>
+  <path d="m107 367 4-17m-73 71q14 6 46 8m44 1 43-7" fill="none" stroke="#a1e4ce" stroke-width="2.5"/>
+  <path d="M42 444q18 5 36 4c5 11 30 10 29 22q-5 5-74 0Zm97 6q19 0 35-8 13 9 23 10 14 2 15 11l-72 7Z" stroke="#162d36" stroke-width="3" fill="#395aea"/>
+  <path d="m38 465 65 1m40-1 64-7m-126-5-5 6m14-3-4 5m92-12-5 6m13-3-4 4" stroke="#fffbee" stroke-width="3"/>
+
+  <path d="M110 135l30-4q12 4 14 24l12 12-10 4q-1 18-21 17l-2 23-38-10 10-35Z" fill="#c26b48" stroke="#162d36" stroke-width="2.8"/>
+  <path d="M113 172q9 14 23 15l-1 11q-15-9-22-26Z"/>
+  <path d="M135 152q4-5 10-3m-6 26q6 5 14 1" stroke="#162d36" stroke-width="2.7" fill="none"/>
+  <ellipse cx="145" cy="158" rx="2.4" ry="3.7"/>
+  <path d="M99 193q-8 6-16-3c-17 1-24-9-20-19-14-6-10-25 1-29-3-13 9-25 21-23 0-13 20-16 29-8 17-11 34-1 34 8 18 2 14 25 0 23q-9 5-17-1-2 14-14 14l-2 16q-12-3-16 22Z" stroke="#a1e4ce" stroke-width="3.5" paint-order="stroke"/>
+  <path d="M117 158c-14-17-22 8-7 12l5-1" fill="#c26b48" stroke="#162d36" stroke-width="2.7"/>
+  <path d="M86 147q-2-10 10-12m-27 21q-4 7 3 12m41-44q8-10 17-3" fill="none" stroke="#a1e4ce" stroke-width="2.5"/>
+  <circle cx="109" cy="173" r="5" fill="#fffbee"/>
+
+  <path d="M102 190q67 12 60 49l-14 20 9 65q-18 10-110-4l-1-47q-1-63 56-83Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M70 213q33 22 81 21M53 241q48 27 93 23M48 271q46 23 103 21M48 303q57 18 105 16" stroke="#fffbee" stroke-width="9" fill="none" stroke-linecap="butt"/>
+  <path d="M46 319q80 15 110 5l2 10q-57 5-114-5Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M108 197q-25 38-42 118" fill="none" stroke="#162d36" stroke-width="15"/>
+  <path d="M108 197q-25 38-42 118" fill="none" stroke="#fffbee" stroke-width="9"/>
+  <path d="M27 277q25-1 58 11l-8 68q-37 0-62-14Z"/>
+  <path d="M24 270q40 2 63 14l-15 68q-42 0-60-15Z" fill="#395aea" stroke="#162d36" stroke-width="3"/>
+  <path d="m20 293 59 13-6 27-58-10Z" fill="url(#screen)" opacity=".7"/>
+  <path d="m23 271 65 12-7 27q-35 2-65-13Z" fill="#395aea" stroke="#162d36" stroke-width="3"/>
+  <path d="M39 285q4-2 6 8 7-10 10-5 3 4-8 12-12-7-8-15Z" fill="#fffbee"/>
+
+  <path d="M174 215q14-18 33-72l-2-16q2-16 6-17 4-1 5 11c5-11 5-22 12-22q5 1 1 14 8-13 11-11 5 1-2 14 12-4 11 3l-9 14q-4 8-15 15-3 15-21 83Z" fill="#c26b48" stroke="#162d36" stroke-width="3"/>
+  <path d="M226 112q-3 5-4 10m15-5-6 4m-15 0q1 10-4 13" fill="none" stroke="#162d36" stroke-width="2"/>
+  <circle cx="242" cy="116" r="5" fill="#ff855e" stroke="#162d36" stroke-width="2"/>
+  <path d="M111 239q-3-29 21-32l35 2 17-34 40 14q-8 61-28 78-14 14-82-12" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M123 211q5 22-4 44M149 209q6 34-5 54m21-53q16 13 47 21M177 192l40 14" stroke="#fffbee" stroke-width="10" fill="none" stroke-linecap="butt"/>
+  <path d="m169 209-3 9m-45 40q33 17 58 15-15 16-52 8Z" fill="url(#screen)"/>
+  <path d="m181 182 40 15 6-14-40-15Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+
+  <!-- Choosing a tear-off slip -->
+  <path d="M383 407q17-4 30 1l17 34-28 11zm107 8 26-9 10 39-27 4Z" fill="#ffb693" stroke="#162d36" stroke-width="3"/>
+  <path d="M400 439q22 1 32-8l13 27q-37 12-73 7-5-8 9-14zm96 3q8 2 28-8l14 22q-5 5-70 5-3-7 12-11Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M371 461q38 3 71-9m26 5 66-6m-141-14 3 7m5-11 3 7m90-9 3 7m5-10 3 7" stroke="#162d36" stroke-width="3" fill="none"/>
+  <path d="M440 282q-15 17-28 30l-53 109 50 11 67-77 8 73 66-9q-10-87-27-134Z" fill="#a1e4ce" stroke="#162d36" stroke-width="3"/>
+  <path d="M440 282q-15 17-28 30l-53 109 50 11 67-77 8 73 66-9q-10-87-27-134Z" fill="url(#checks)"/>
+  <path d="m475 353 8-24 13 96-12 3Z"/>
+  <path d="m364 410 55 11m65-5 63-8" stroke="#162d36" stroke-width="3"/>
+
+  <path d="M515 192q26 8 30 35c3 17 21 24 32 20-9 22-38 32-68 5l-33-46Z" stroke="#a1e4ce" stroke-width="3.5" paint-order="stroke"/>
+  <path d="M523 216q14 35 33 37" stroke="#a1e4ce" stroke-width="2.5" fill="none"/>
+  <path d="M461 153q-17 1-25 34l-14 9 9 7q-2 17 18 19l-4 22 38 6 9-74Z" fill="#ffb693" stroke="#162d36" stroke-width="3"/>
+  <path d="M450 221q9-2 20-17-1 16-22 26Z"/>
+  <path d="M434 208q6 4 11-2m-6-27q5-4 10-1" stroke="#162d36" stroke-width="2.5" fill="none"/>
+  <path d="M442 188q4 5 9-1" fill="none" stroke="#162d36" stroke-width="3"/>
+  <path d="M459 166q3 27 21 25-2 30-7 38l22 10c6-18 25-26 24-49q0-30-24-36Z"/>
+  <path d="M472 191c9-16 20 1 9 9l-6 2Z" fill="#ffb693"/>
+  <circle cx="479" cy="204" r="6" fill="#ff855e" stroke="#162d36" stroke-width="2"/>
+  <path d="M436 155q21-54 70-18 18 13 14 55c-27-6-60-15-87-28Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M508 145q8 21 4 41l-39-10q23-6 35-31Z" fill="url(#screen)" opacity=".8"/>
+  <path d="M451 148q4-9 16-12l-1 14-13 4Z" fill="#fffbee"/>
+  <path d="M469 171q-77 1-83-16-2-8 56 0Z" fill="#ff855e" stroke="#162d36" stroke-width="3"/>
+  <path d="M407 164q34 0 67 7l-6 5q-32-3-61-12Z"/>
+
+  <path d="m450 226 37 2q36 8 47 54l3 42q-40 15-115-3l11-60Z" fill="#395aea" stroke="#162d36" stroke-width="3"/>
+  <path d="M458 231q15 24 11 58l-4 37-41-6-4-31Z" fill="url(#screen)" opacity=".85"/>
+  <path d="M447 228q13 10 40 6l-3-9-33-8Z" fill="#395aea" stroke="#162d36" stroke-width="3"/>
+  <path d="M407 265q-20 8-44 12l-14-4q-3-1-8 2l-15 9q-5 5 2 6l12-3-8 11q-5 6 2 7l5-3q1 7 11 5l16-10q29 1 49-6Z" fill="#ffb693" stroke="#162d36" stroke-width="3"/>
+  <path d="M339 302q2-6 7-9m0 12 6-7" stroke="#162d36" fill="none" stroke-width="2"/>
+  <path d="M481 263q-14 30-31 34-29 8-64 4l-3-35 39-10q17-30 32-26" fill="#395aea" stroke="#162d36" stroke-width="3"/>
+  <path d="M395 264q0 17 3 35m25-43-6 11" fill="none" stroke="#a1e4ce" stroke-width="2.5"/>
+
+  <!-- Rolled sketch paper, tucked into a tote -->
+  <path d="M469 234q15 39 61 85" fill="none" stroke="#162d36" stroke-width="15"/>
+  <path d="M469 234q15 39 61 85" fill="none" stroke="#fffbee" stroke-width="9"/>
+  <path d="m529 314 21-60q7-7 22 7l-21 62Z" fill="#fffbee" stroke="#162d36" stroke-width="3"/>
+  <path d="M549 255q8 9 22 7m-28 10 22 7" stroke="#162d36" fill="none" stroke-width="2.5"/>
+  <path d="m488 302 81 10 7 62q-40 8-82-4Z"/>
+  <path d="m484 299 83 11 1 63q-51 8-83-7Z" fill="#fffbee" stroke="#162d36" stroke-width="3"/>
+  <path d="M524 354q-36-3-15-28 0 1 14 7 18-21 23 0 3 12-22 21Z" fill="#ff855e"/>
+
+  <path d="M246 419q6-15 17-11 13-10 35 0l17-14-7 12 7-1q-15 31-41 29-11 0-18-10l-8 2Z" stroke="#a1e4ce" stroke-width="3.5" paint-order="stroke"/>
+  <path d="M271 443q2-9 0-15m17 14-6-15" stroke="#162d36" stroke-width="2.8"/>
+  <path d="M234 426l13-10 3 8Z" fill="#ff855e"/>
+  <circle cx="254" cy="417" r="2.8" fill="#fffbee"/>
+  <path d="M265 414q15-6 33 1-18 21-33-1Z" fill="#395aea"/>
+</svg>

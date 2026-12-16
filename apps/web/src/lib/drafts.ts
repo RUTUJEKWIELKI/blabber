@@ -109,6 +109,12 @@ function normalizeOptions(options: DraftOptions | null | undefined): DraftOption
   if (!options || typeof options !== "object") return {};
   const out: DraftOptions = {};
   for (const [field, value] of Object.entries(options)) {
+    // Older drafts infer inclusion from the presence of media. An explicit
+    // opt-out must survive reload while retaining the files for re-enabling.
+    if (field === "showImage" && value === false && (options.imageUrl || options.gallery?.length)) {
+      out.showImage = false;
+      continue;
+    }
     if (value === undefined || value === null || value === "" || value === false) continue;
     if (OPTION_DEFAULTS[field] === value) continue;
     if (Array.isArray(value) && value.every((item) => !String(item).trim())) continue;
@@ -180,9 +186,10 @@ export function resolveDraftKey(
 }
 
 export type SaveDraftResult = {
-  /** False when nothing changed (mount/restore) or the draft was removed. */
+  /** True when a draft was written or an existing draft was cleared. */
   changed: boolean;
   removed: boolean;
+  failed?: boolean;
   updatedAt: string;
 };
 
@@ -215,10 +222,16 @@ export function saveDraft(
   };
   try {
     storage.setItem(key, JSON.stringify(record));
-    // Keep the legacy sidecar in sync for keys that predate v2.
-    if (parseDraftKey(key)?.legacy) storage.setItem(`${key}:updated`, updatedAt);
   } catch {
-    // Drafts are a convenience; posting must work without storage.
+    // Do not show the successful save timestamp when storage is denied or full.
+    return { changed: false, removed: false, failed: true, updatedAt: "" };
+  }
+  if (parseDraftKey(key)?.legacy) {
+    try {
+      storage.setItem(`${key}:updated`, updatedAt);
+    } catch {
+      // The record includes its timestamp even if the legacy sidecar failed.
+    }
   }
   return { changed: true, removed: false, updatedAt };
 }

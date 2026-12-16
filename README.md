@@ -15,6 +15,7 @@ messages and group chat, broadcast channels, stories, live rooms, and an
 admin panel, in one TypeScript monorepo you run on your own infrastructure.
 
 [Run locally](apps/fumadocs/content/docs/quickstart.mdx) ·
+[Build your first bot](apps/fumadocs/content/docs/first-bot.mdx) ·
 [Bot API v1](apps/fumadocs/content/docs/bot-api.mdx) ·
 [Feed ranking](apps/fumadocs/content/docs/ranking.mdx) ·
 [Architecture](apps/fumadocs/content/docs/architecture.mdx) ·
@@ -54,8 +55,9 @@ describe earlier snapshots, not the current deployment.
 **Automation**
 
 - [Bot API v1](apps/fumadocs/content/docs/bot-api.mdx) under `/api/bots/v1`:
-  create a scoped token in **Settings → Account → Bot API**, read up to
-  20 eligible posts or publish text as the owner. No DM access.
+  open **Developer settings** (`/developers`) to create a scoped token,
+  test the connection and revoke access. A bot can read up to 20
+  eligible posts or publish text as the owner. No DM access.
   A write token publishes publicly. Use a separate read-only token for
   integrations that only need to read.
 

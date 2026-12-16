@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,7 +67,8 @@ describe("bot credentials", () => {
     expect(submit).toBeDisabled();
     await user.click(read);
     await user.click(submit);
-    await panel.findByText(token);
+    const reveal = await panel.findByRole("button", { name: "Reveal token" });
+    expect(panel.queryByText(token)).not.toBeInTheDocument();
     expect(api).toHaveBeenNthCalledWith(2, expect.stringMatching(/\/api\/bots\/v1\/tokens$/), expect.objectContaining({
       method: "POST", credentials: "include", cache: "no-store", redirect: "error",
       body: JSON.stringify({ name: "Calendar", scopes: ["posts:read"] }),
@@ -76,12 +77,94 @@ describe("bot credentials", () => {
     expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
     await user.click(panel.getByRole("button", { name: "Copy" }));
     expect(copy).toHaveBeenCalledWith(token);
+    await user.click(reveal);
+    expect(panel.getByText(token)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Appearance" }));
     expect(screen.queryByText(token)).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Account" }));
     await screen.findByText("Calendar");
     expect(screen.queryByText(token)).not.toBeInTheDocument();
     expect(api).toHaveBeenCalledTimes(3);
+  });
+
+  it("requires a fresh publishing acknowledgement and resets to read-only after closing", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce(Response.json({ tokens: [] }))
+      .mockResolvedValueOnce(Response.json({ token, credential: { ...credential, scopes: ["posts:write"] } }, { status: 201 }));
+    render(<BotTokensSection ownerId="reader" />);
+    await user.type(await screen.findByLabelText("Token name"), "Calendar");
+    const submit = screen.getByRole("button", { name: "Create token" });
+    const read = screen.getByLabelText("Read my public posts");
+    const write = screen.getByLabelText("Publish publicly as me");
+    await user.click(write);
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByLabelText(/I understand this bot/));
+    expect(submit).toBeEnabled();
+    await user.click(write);
+    await user.click(read);
+    await user.click(write);
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByLabelText(/I understand this bot/));
+    await user.click(submit);
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    await user.click(await screen.findByRole("button", { name: "Copy" }));
+    expect(await screen.findByText(/Could not copy/)).toBeInTheDocument();
+    expect(screen.queryByText(token)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reveal token" }));
+    expect(screen.getByText(token)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide token" }));
+    expect(screen.queryByText(token)).not.toBeInTheDocument();
+    expect(screen.queryByText("Test your connection")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: "Reveal token" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Read my public posts")).toBeChecked();
+    expect(screen.getByLabelText("Publish publicly as me")).not.toBeChecked();
+    expect(api.mock.calls[1]?.[1].body).toBe(JSON.stringify({ name: "Calendar", scopes: ["posts:write"] }));
+  });
+
+  it("copies a non-publishing connection check, never the secret or token name", async () => {
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    api.mockResolvedValueOnce(Response.json({ tokens: [] }))
+      .mockResolvedValueOnce(Response.json({ token, credential }, { status: 201 }));
+    render(<BotTokensSection ownerId="reader" />);
+    await user.type(await screen.findByLabelText("Token name"), credential.name);
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    await user.click(await screen.findByRole("button", { name: "Close" }));
+    await user.click(screen.getByText("Test your connection"));
+    await user.click(screen.getByRole("button", { name: "Copy example" }));
+    const example = copy.mock.calls[0]?.[0];
+    expect(example).toContain("process.env.INCOMMON_TOKEN");
+    expect(example).toContain("/api/bots/v1/me");
+    expect(example).toContain('redirect: "error"');
+    expect(example).not.toContain("POST");
+    expect(example).not.toContain(token);
+    expect(example).not.toContain(credential.name);
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not restore the secret after leaving the page during creation", async () => {
+    const user = userEvent.setup();
+    let finish!: (response: Response) => void;
+    api.mockResolvedValueOnce(Response.json({ tokens: [] }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    render(<BotTokensSection ownerId="reader" />);
+    await user.type(await screen.findByLabelText("Token name"), "Calendar");
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    fireEvent(window, new Event("pagehide"));
+    finish(Response.json({ token, credential }, { status: 201 }));
+    await screen.findByRole("button", { name: "Revoke Calendar" });
+    expect(screen.queryByRole("button", { name: "Reveal token" })).not.toBeInTheDocument();
+    expect(screen.queryByText(token)).not.toBeInTheDocument();
+  });
+
+  it("offers revocation instead of issuance at the active-token limit", async () => {
+    const tokens = Array.from({ length: 10 }, (_, index) => ({ ...credential, id: String(index), name: "Calendar " + index }));
+    api.mockResolvedValueOnce(Response.json({ tokens }));
+    render(<BotTokensSection ownerId="reader" />);
+    await screen.findByText(/You have 10 active tokens/);
+    expect(screen.getByRole("button", { name: "Revoke Calendar 0" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Create token" })).not.toBeInTheDocument();
   });
 
   it("still lets private accounts revoke after a named confirmation, and respects Cancel", async () => {
@@ -121,6 +204,7 @@ describe("bot credentials", () => {
     const { rerender } = render(<BotTokensSection ownerId="reader" />);
     await user.type(await screen.findByLabelText("Token name"), "Calendar");
     await user.click(screen.getByRole("button", { name: "Create token" }));
+    await user.click(await screen.findByRole("button", { name: "Reveal token" }));
     await screen.findByText(token);
     auth.id = "different";
     rerender(<BotTokensSection ownerId="reader" />);

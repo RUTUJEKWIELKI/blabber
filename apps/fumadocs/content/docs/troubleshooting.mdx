@@ -58,13 +58,17 @@ and `packages/api/src/routers/post.ts`.
 
 ## A bot cannot read or publish
 
-Start with `GET /api/bots/v1/me` in the bot process. A `200` confirms
-the owner and returns the granted scopes. It does not grant both
-permissions. The paths in this table are relative to `/api/bots/v1`.
+Open **Developer settings** (`/developers`) in the signed-in web app.
+If a token is visible, store it securely and choose **Close** first.
+Expand **Test your connection**. Run the example in Node with
+`INCOMMON_TOKEN` set, not in the browser. The example checks `GET /api/bots/v1/me`
+and reports its HTTP status. A `200` confirms the token works, not
+that it can publish. Inspect `credential.scopes` in the response to
+check permissions. The paths below are relative to `/api/bots/v1`.
 
 | Response | Check and action |
 | --- | --- |
-| `401 session_required` on `/tokens` | Manage credentials in **Settings → Account → Bot API** using the owner's browser session, without an Authorization header. |
+| `401 session_required` on `/tokens` | Manage credentials in **Developer settings → Bot API** using the owner's browser session, without an Authorization header. |
 | `401 invalid_token` | Check that the bot is using the intended bearer credential. A revoked or expired token cannot be recovered. Replace it in the bot's secret store. |
 | `403 invalid_origin` | Issue and revoke from the configured web origin. Check the browser's origin against the server's allowlist. |
 | `403 insufficient_scope` | `GET /posts` needs `posts:read`; `POST /posts` needs `posts:write`. Issue only the permission the bot needs. |

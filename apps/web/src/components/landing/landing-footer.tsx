@@ -3,43 +3,50 @@ import { Link } from "@tanstack/react-router";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { useI18n } from "@/lib/i18n";
 
-const linkClass =
-  "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-foreground underline-offset-4 transition-colors hover:bg-muted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
 
-export function LandingFooter() {
-  const { t } = useI18n();
+export function LandingFooter({ access, onLanding = false }: { access: LandingAccess; onLanding?: boolean }) {
+  const { t, language } = useI18n();
+
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between">
-        <div>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center text-xl font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <BrandWordmark />
+    <footer
+      lang={language}
+      className={`grid items-center gap-5 py-10 lg:grid-cols-2 ${onLanding
+        ? "landing-frame"
+        : "mx-auto w-full max-w-6xl border-t border-border px-5 sm:px-8"}`}
+    >
+      <p className="text-sm text-muted-foreground">
+        <Link to="/" className="flex min-h-11 w-fit items-center text-xl text-foreground">
+          <BrandWordmark />
+        </Link>
+        {t("landing.footerTagline")}
+      </p>
+      <nav
+        aria-label={t("landing.footerLabel")}
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 lg:justify-end"
+      >
+        {access !== "pending" && access !== "member" && (
+          <>
+            <Link to="/home" className={textAction}>
+              {t("nav.homeShort")}
+            </Link>
+            <SignInLink />
+          </>
+        )}
+        {access === "invite" ? (
+          <Link to="/register" search={{ returnTo: undefined }} className={textAction}>
+            {t("beta7.haveInvite")}
           </Link>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("landing.footerTagline")}
-          </p>
-        </div>
-        <nav aria-label={t("landing.footerLabel")} className="flex flex-wrap items-center gap-1">
-          <Link to="/home" className={linkClass}>
-            {t("nav.homeShort")}
-          </Link>
-          <Link to="/login" search={{ returnTo: undefined }} className={linkClass}>
-            {t("landing.signIn")}
-          </Link>
-          <Link to="/register" search={{ returnTo: undefined }} className={linkClass}>
-            {t("landing.createAccount")}
-          </Link>
-          <Link to="/changelog" className={linkClass}>
-            {t("beta7.navChangelog")}
-          </Link>
-          <Link to="/help" className={linkClass}>
-            {t("beta7.navHelp")}
-          </Link>
-        </nav>
-      </div>
+        ) : (
+          <AccessLink access={access} className={textAction} />
+        )}
+        <Link to="/changelog" className={textAction}>
+          {t("beta7.navChangelog")}
+        </Link>
+        <Link to="/help" className={textAction}>
+          {t("beta7.navHelp")}
+        </Link>
+      </nav>
     </footer>
   );
 }

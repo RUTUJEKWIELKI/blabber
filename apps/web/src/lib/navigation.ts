@@ -37,6 +37,7 @@ export type NavPage =
   | "media"
   | "personalize"
   | "settings"
+  | "developers"
   | "status"
   | "admin";
 
@@ -67,6 +68,7 @@ const SEGMENT_PAGES: Record<string, NavPage> = {
   media: "media",
   personalize: "personalize",
   settings: "settings",
+  developers: "developers",
   status: "status",
   admin: "admin",
   // Hashtag pages are part of discovery.
@@ -140,6 +142,7 @@ export const ROUTE_NAV_PAGES: ReadonlyArray<readonly [string, NavPage | null]> =
   ["/drafts", "drafts"],
   ["/profile", "profile"],
   ["/settings", "settings"],
+  ["/developers", "developers"],
   ["/personalize", "personalize"],
   ["/live", "live"],
   ["/daily", "daily"],

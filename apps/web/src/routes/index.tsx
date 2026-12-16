@@ -1,16 +1,19 @@
+import { Stack } from "@astryxdesign/core/Stack";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { BetaSection } from "@/components/beta7/beta-section";
+import type { LandingAccess } from "@/components/landing/landing-actions";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
-import { FeatureGrid } from "@/components/landing/feature-grid";
-import { LandingCta } from "@/components/landing/landing-cta";
 import { LandingHero } from "@/components/landing/landing-hero";
-import { HowItWorks } from "@/components/landing/how-it-works";
+import { LandingStory } from "@/components/landing-story";
 import { authClient } from "@/lib/auth-client";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
+import { trpc } from "@/utils/trpc";
 
 export function landingHead() {
   const language = getLanguage();
@@ -38,28 +41,49 @@ export const Route = createFileRoute("/")({
   head: landingHead,
 });
 
+function useLandingAccess(): LandingAccess {
+  const { data: session, isPending } = authClient.useSession();
+  const config = useQuery(trpc.beta.config.queryOptions());
+
+  if (isPending) return "pending";
+  if (session) return "member";
+  if (config.isError) return "unknown";
+  if (config.data?.inviteOnly === true) return "invite";
+  if (config.data?.inviteOnly === false) return "open";
+  return "unknown";
+}
+
 function LandingPage() {
   const { t, language } = useI18n();
-  const { data: session, isPending } = authClient.useSession();
+  const access = useLandingAccess();
+
+  // The router scrolls to fragments on arrival from Help or Changelog,
+  // but unlike same-page anchor navigation it leaves focus on the body.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash || document.activeElement !== document.body) return;
+    const target = document.getElementById(hash);
+    if (target?.matches("#tresc, #tresc [tabindex='-1'][id]")) {
+      target.focus({ preventScroll: true });
+    }
+  }, []);
 
   return (
-    <div lang={language} className="min-h-svh bg-background text-foreground [&_section]:scroll-mt-20 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
+    <Stack className="landing-page min-h-svh [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
       <a
+        lang={language}
         href="#tresc"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-foreground focus:px-4 focus:text-background"
       >
         {t("nav.skipToContent")}
       </a>
-      <LandingHeader isSignedIn={Boolean(session)} isPending={isPending} />
-
-      <main id="tresc" lang={language} className="mx-auto w-full max-w-6xl px-5 sm:px-8">
-        <LandingHero isSignedIn={Boolean(session)} isPending={isPending} />
-        <FeatureGrid />
-        <HowItWorks />
-        <BetaSection isSignedIn={Boolean(session)} />
+      <LandingHeader access={access} onLanding />
+      <main id="tresc" tabIndex={-1} lang={language} className="landing-frame">
+        <LandingHero access={access} />
+        <LandingStory />
+        <BetaSection access={access} />
       </main>
-      <LandingCta isSignedIn={Boolean(session)} />
-      <LandingFooter />
-    </div>
+      <LandingFooter access={access} onLanding />
+    </Stack>
   );
 }

@@ -286,6 +286,7 @@ const TITLE_KEYS: Array<[RegExp, MessageKey]> = [
   [/^\/drafts\/?$/, "title.drafts"],
   [/^\/profile\/?$/, "title.profile"],
   [/^\/settings\/?$/, "title.settings"],
+  [/^\/developers\/?$/, "title.developers"],
   [/^\/status\/?$/, "title.status"],
   [/^\/login\/?$/, "title.signIn"],
   [/^\/register\/?$/, "title.createAccount"],

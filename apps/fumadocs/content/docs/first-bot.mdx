@@ -9,9 +9,18 @@ You need [Node.js 24](https://nodejs.org/), an active public test account and a 
 
 ## 1. Get a read-only token
 
-1. In incommon, open **Settings → Account → Bot API**.
-2. Name the token `Post checker`. Keep **Read my public posts** checked and **Publish publicly as me** unchecked.
-3. Click **Create token**. Leave the secret on screen for the next step. It appears only once.
+1. Sign in to the **web app** and open **Developer settings** (`/developers`).
+   On a local install, visit `http://localhost:3001/developers`.
+   **Settings → Account** also has the same **Bot API** panel.
+2. Enter `Post checker` in **Token name**. Keep **Read my public posts**
+   checked and **Publish publicly as me** unchecked.
+3. Choose **Create token**. Keep this view open until you have saved the
+   secret in step 2. It appears only once. If you lose it, revoke the
+   token and create a new one.
+
+**What did I just create?** A credential for a program you run yourself.
+incommon does not host your code. You can have up to 10 active tokens.
+Each expires after 30 days.
 
 ## 2. Save two files
 
@@ -22,17 +31,32 @@ INCOMMON_ORIGIN=http://localhost:3000
 INCOMMON_TOKEN=replace_me
 ```
 
-Using a hosted server? Replace the first value with the **HTTPS API origin** confirmed by your operator, without a path or trailing slash. Never send a token to the docs site or an unverified address.
+For a hosted server, check **API reference → Base URL** in Developer settings
+and confirm the address with your operator. Use only its **HTTPS origin** for
+`INCOMMON_ORIGIN`. For example, `https://api.example.org/api/bots/v1` becomes
+`https://api.example.org`. The script adds the path. Never send a token to
+the docs site or an unverified address.
 
-Click **Copy** in incommon, replace `replace_me` with the token, save the file, clear your clipboard and click **Close**. Never share `.env` or paste the token into code or a terminal command.
+Choose **Copy** while the token is masked (or **Reveal token** if
+manual copying is necessary). Replace `replace_me` with the token, save
+the file, clear your clipboard and choose **Close**. Never share `.env`
+or paste the token into code or a terminal command. Use a secret manager
+instead of a file for a deployed bot.
+
+**Only checking your connection?** After **Close**, expand **Test your
+connection** in the app. Choose **Copy example** and save it as `check.mjs`.
+This shorter example already contains your API address. Check the address
+before running `node --env-file=.env check.mjs` in that folder. It only
+checks `GET /me`. An `HTTP 200` means the token works. To check posts too,
+continue below.
 
 Save this as `first-bot.mjs` in the same folder:
 
 ```js
 const { INCOMMON_ORIGIN: origin, INCOMMON_TOKEN: token } = process.env;
-if (!token || !origin) throw new Error("Check both lines in .env");
-const api = new URL(origin);
-if (api.origin !== origin ||
+if (!token || token === "replace_me" || !origin) throw new Error("Check both lines in .env");
+const api = URL.parse(origin);
+if (!api || api.origin !== origin ||
     (api.protocol !== "https:" && origin !== "http://localhost:3000")) {
   throw new Error("Use an HTTPS API origin or http://localhost:3000");
 }
@@ -40,6 +64,7 @@ if (api.origin !== origin ||
 async function get(path) {
   const res = await fetch(origin + "/api/bots/v1" + path, {
     headers: { Authorization: "Bearer " + token },
+    credentials: "omit",
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
@@ -84,7 +109,10 @@ Latest: none yet
 
 ## Stop or extend the bot
 
-Done testing? In **Settings → Account → Bot API**, choose **Revoke** next to `Post checker` and confirm. Run the command again to see `/me: HTTP 401`, then delete the test `.env`.
+Done testing? In **Developer settings → Bot API**, choose **Revoke**
+next to `Post checker`. Check the name and confirm with **Revoke**. Run the
+bot again to see `/me: HTTP 401`, then delete the test `.env`. Closing the
+browser or deleting the file alone does not revoke a token.
 
 For a reusable typed client, try [incommon.js](./sdk.mdx).
 

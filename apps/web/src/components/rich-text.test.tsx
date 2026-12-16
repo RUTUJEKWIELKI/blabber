@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -121,13 +121,13 @@ describe("spoilers", () => {
   });
 });
 
-function EditorHarness({ initial = "hello world" }: { initial?: string }) {
+function EditorHarness({ initial = "hello world", composer = false }: { initial?: string; composer?: boolean }) {
   const [value, setValue] = useState(initial);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editor = useRichTextEditor({ value, onChange: setValue, textareaRef });
   return (
     <div>
-      <RichTextToolbar editor={editor} fullscreen={{ isFullscreen: false, onToggle: () => undefined }} />
+      <RichTextToolbar variant={composer ? "composer" : undefined} editor={editor} fullscreen={{ isFullscreen: false, onToggle: () => undefined }} />
       <textarea
         aria-label="editor"
         ref={textareaRef}
@@ -196,5 +196,74 @@ describe("rich text toolbar + editor hook", () => {
   it("editing shows the original syntax again", () => {
     render(<EditorHarness initial="**Bold** ||spoiler||" />);
     expect(screen.getByLabelText("editor")).toHaveValue("**Bold** ||spoiler||");
+  });
+});
+
+describe("composer formatting", () => {
+  it("restores multi-line selections before a second tap, undo and redo", () => {
+    render(<EditorHarness composer initial={"top\none\ntwo\nend"} />);
+    const editor = screen.getByLabelText("editor") as HTMLTextAreaElement;
+    const toolbar = within(screen.getByRole("toolbar"));
+    const selection = () => editor.value.slice(editor.selectionStart, editor.selectionEnd);
+    editor.focus();
+    editor.setSelectionRange(4, 11);
+    fireEvent.click(toolbar.getByRole("button", { name: "More…" }));
+    const list = toolbar.getByRole("button", { name: "Bulleted list" });
+    fireEvent.click(list);
+    expect(editor).toHaveFocus();
+    expect(selection()).toBe("- one\n- two");
+    fireEvent.click(list);
+    expect(editor).toHaveValue("top\none\ntwo\nend");
+    expect(selection()).toBe("one\ntwo");
+    fireEvent.click(toolbar.getByRole("button", { name: "Undo" }));
+    expect(selection()).toBe("- one\n- two");
+    fireEvent.click(toolbar.getByRole("button", { name: "Redo" }));
+    expect(selection()).toBe("one\ntwo");
+  });
+
+  it("does not override subsequent typing, user selection or composing shortcuts", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness composer />);
+    const editor = screen.getByLabelText("editor") as HTMLTextAreaElement;
+    editor.focus();
+    editor.setSelectionRange(6, 11);
+    fireEvent.keyDown(editor, { key: "b", ctrlKey: true });
+    expect(editor).toHaveValue("hello **world**");
+    editor.setSelectionRange(0, 5);
+    await user.keyboard("hey");
+    expect(editor).toHaveValue("hey **world**");
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([3, 3]);
+    editor.setSelectionRange(0, 3);
+    for (const key of ["b", "u", "i", "z"]) {
+      expect(fireEvent.keyDown(editor, { key, ctrlKey: true, isComposing: true })).toBe(true);
+    }
+    expect(editor).toHaveValue("hey **world**");
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 3]);
+    fireEvent.keyDown(editor, { key: "i", metaKey: true });
+    expect(editor).toHaveValue("*hey* **world**");
+  });
+
+  it("navigates enabled actions from the keyboard, including More and fullscreen", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness composer />);
+    const toolbar = within(screen.getByRole("toolbar"));
+    const bold = toolbar.getByRole("button", { name: "Bold" });
+    const more = toolbar.getByRole("button", { name: "More…" });
+    await user.tab();
+    expect(bold).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(toolbar.getByRole("button", { name: "Fullscreen editor" })).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(more).toHaveFocus();
+    await user.keyboard("{Enter}{End}");
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(toolbar.getByRole("button", { name: "Numbered list" })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(bold).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.tab();
+    expect(screen.getByLabelText("editor")).toHaveFocus();
   });
 });

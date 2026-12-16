@@ -1,6 +1,7 @@
 import {
   Bold,
   Code,
+  Ellipsis,
   EyeOff,
   Italic,
   Link2,
@@ -18,12 +19,14 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type RefObject,
 } from "react";
 
+import { cn } from "@blabber/ui/lib/utils";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import {
   applyRichFormat,
@@ -62,23 +65,27 @@ export function useRichTextEditor({
   valueRef.current = value;
   const lastTypingPushRef = useRef(0);
 
-  const restoreSelection = useCallback(
-    (start: number, end: number) => {
-      // After React commits the new value, put focus + selection back.
-      requestAnimationFrame(() => {
-        const textarea = textareaRef.current;
-        if (!textarea) return;
-        textarea.focus({ preventScroll: true });
-        try {
-          textarea.setSelectionRange(start, end);
-        } catch {
-          // Selection ranges can throw on some mobile browsers; the
-          // text itself is already applied.
-        }
-      });
-    },
-    [textareaRef],
-  );
+  const pendingEdit = useRef<HistoryEntry | null>(null);
+  const commitEdit = useCallback((entry: HistoryEntry) => {
+    pendingEdit.current = entry;
+    lastTypingPushRef.current = 0;
+    onChange(entry.value);
+  }, [onChange]);
+
+  // Restore a toolbar edit in the same commit, before a second tap or
+  // keystroke. A delayed animation frame could overwrite a newer selection.
+  useLayoutEffect(() => {
+    const entry = pendingEdit.current;
+    pendingEdit.current = null;
+    const textarea = textareaRef.current;
+    if (!entry || !textarea || textarea.value !== entry.value) return;
+    textarea.focus({ preventScroll: true });
+    try {
+      textarea.setSelectionRange(entry.selectionStart, entry.selectionEnd);
+    } catch {
+      // Some mobile browsers don't support setting a range. Keep the edit.
+    }
+  }, [history, textareaRef, value]);
 
   const currentEntry = useCallback((): HistoryEntry => {
     const textarea = textareaRef.current;
@@ -97,30 +104,24 @@ export function useRichTextEditor({
       });
       if (result.value === entry.value) return;
       setHistory((h) => pushHistory(h, entry));
-      lastTypingPushRef.current = 0;
-      onChange(result.value);
-      restoreSelection(result.selectionStart, result.selectionEnd);
+      commitEdit(result);
     },
-    [currentEntry, onChange, restoreSelection, t],
+    [commitEdit, currentEntry, t],
   );
 
   const undo = useCallback(() => {
     const result = undoHistory(historyRef.current, currentEntry());
     if (!result) return;
     setHistory(result.history);
-    lastTypingPushRef.current = 0;
-    onChange(result.entry.value);
-    restoreSelection(result.entry.selectionStart, result.entry.selectionEnd);
-  }, [currentEntry, onChange, restoreSelection]);
+    commitEdit(result.entry);
+  }, [commitEdit, currentEntry]);
 
   const redo = useCallback(() => {
     const result = redoHistory(historyRef.current, currentEntry());
     if (!result) return;
     setHistory(result.history);
-    lastTypingPushRef.current = 0;
-    onChange(result.entry.value);
-    restoreSelection(result.entry.selectionStart, result.entry.selectionEnd);
-  }, [currentEntry, onChange, restoreSelection]);
+    commitEdit(result.entry);
+  }, [commitEdit, currentEntry]);
 
   /**
    * Wrap the textarea's onChange: records coalesced typing history
@@ -128,6 +129,7 @@ export function useRichTextEditor({
    */
   const onValueChange = useCallback(
     (next: string) => {
+      pendingEdit.current = null;
       const now = Date.now();
       const previous = valueRef.current;
       if (next !== previous && (now - lastTypingPushRef.current > 900 || Math.abs(next.length - previous.length) > 1)) {
@@ -146,6 +148,7 @@ export function useRichTextEditor({
   );
 
   const resetHistory = useCallback(() => {
+    pendingEdit.current = null;
     setHistory(EMPTY_HISTORY);
     lastTypingPushRef.current = 0;
   }, []);
@@ -153,7 +156,7 @@ export function useRichTextEditor({
   /** Returns true when the shortcut was handled. Attach to the textarea. */
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+      if (event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
       const key = event.key.toLowerCase();
       const format: RichFormat | null =
         key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "underline" : null;
@@ -225,13 +228,18 @@ export function RichTextToolbar({
   disabled = false,
   className,
   fullscreen,
+  variant,
 }: {
+  variant?: "composer";
   editor: RichTextEditor;
   disabled?: boolean;
   className?: string;
   fullscreen?: { isFullscreen: boolean; onToggle: () => void };
 }) {
   const { t } = useI18n();
+  if (variant === "composer") {
+    return <ComposerToolbar editor={editor} disabled={disabled} className={className} fullscreen={fullscreen} />;
+  }
   return (
     <div
       role="toolbar"
@@ -299,5 +307,109 @@ export function RichTextToolbar({
         </button>
       )}
     </div>
+  );
+}
+
+const formats = GROUPS.flat();
+const primaryFormats = new Set<RichFormat>(["bold", "italic", "link"]);
+const quickFormats = formats.filter(({ format }) => primaryFormats.has(format));
+const extraFormats = formats.filter(({ format }) => !primaryFormats.has(format));
+
+/** Keep common actions, More and fullscreen in reach without horizontal scrolling. */
+function ComposerToolbar({
+  editor,
+  disabled,
+  className,
+  fullscreen,
+}: Parameters<typeof RichTextToolbar>[0]) {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const [tabStop, setTabStop] = useState("bold");
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (expanded && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setExpanded(false);
+      more.current?.focus();
+      return;
+    }
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"))
+      .filter((button) => getComputedStyle(button).display !== "none");
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const target = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+      : (index + step + buttons.length) % buttons.length;
+    buttons[target]?.focus();
+  }
+
+  function action(id: string, label: string, Icon: LucideIcon, onClick: () => void, unavailable = false) {
+    const historyAction = id === "undo" || id === "redo";
+    return (
+      <button
+        key={id}
+        ref={id === "more" ? more : undefined}
+        type="button"
+        disabled={disabled || unavailable}
+        tabIndex={tabStop === id ? 0 : -1}
+        onFocus={() => setTabStop(id)}
+        aria-label={label}
+        title={label}
+        aria-expanded={id === "more" ? expanded : undefined}
+        aria-pressed={id === "fullscreen" ? fullscreen?.isFullscreen : undefined}
+        className={cn(
+          buttonClass,
+          "rounded-(--radius-control) hover:bg-primary/10 hover:text-primary-text aria-expanded:bg-primary/10 aria-expanded:text-primary-text aria-pressed:text-primary-text",
+          historyAction && !expanded && "hidden @xs:flex",
+          id === "fullscreen" && "text-foreground",
+        )}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onClick}
+      >
+        <Icon className="size-4.5" aria-hidden="true" />
+      </button>
+    );
+  }
+
+  function formatButtons(group: typeof formats) {
+    return group.map(({ format, icon, labelKey }) =>
+      action(format, t(labelKey), icon, () => editor.applyFormat(format))
+    );
+  }
+
+  return (
+    <section className={cn("@container min-w-0", className)}>
+      <section
+        role="toolbar"
+        aria-label={t("format.toolbar")}
+        onKeyDown={handleKeyDown}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setTabStop("bold");
+        }}
+        className="flex min-w-0 flex-wrap items-center justify-between rounded-xl bg-muted/50 p-1"
+      >
+        {formatButtons(quickFormats)}
+        {action("more", t("common.more"), Ellipsis, () => setExpanded(!expanded))}
+        <section
+          role="presentation"
+          className={cn("flex items-center @xs:ml-auto", expanded && "basis-full justify-evenly @xs:basis-auto")}
+        >
+          {action("undo", t("format.undo"), Undo2, editor.undo, !editor.canUndo)}
+          {action("redo", t("format.redo"), Redo2, editor.redo, !editor.canRedo)}
+          {fullscreen && action("fullscreen",
+            t(fullscreen.isFullscreen ? "format.exitFullscreen" : "format.fullscreen"),
+            fullscreen.isFullscreen ? Minimize : Maximize, fullscreen.onToggle)}
+        </section>
+        {expanded && (
+          <section role="group" aria-label={t("common.more")} className="mt-1 grid min-w-0 basis-full grid-cols-4 justify-items-center border-t border-border pt-1 @sm:grid-cols-8">
+            {formatButtons(extraFormats)}
+          </section>
+        )}
+      </section>
+    </section>
   );
 }

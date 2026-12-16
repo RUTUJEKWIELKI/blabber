@@ -71,7 +71,7 @@ Treat artifacts as sensitive: they may contain sessions or user content.
 
 | Area | Expected result |
 | --- | --- |
-| [Bot API](../apps/fumadocs/content/docs/bot-api.mdx) | Create a read-only token in Settings → Account. Confirm `GET /me` identifies the owner, writing fails with `403` and a fresh request after revocation fails with `401`. |
+| [Bot API](../apps/fumadocs/content/docs/bot-api.mdx) | Open Developer settings (`/developers`), create a read-only token and confirm it is also listed in Settings → Account. Confirm `GET /me` identifies the owner, writing fails with `403` and a fresh request after revocation fails with `401`. |
 | Bot publishing | With a separate write token, send one intentional test post. Confirm it appears under the owner and that a read-only token cannot see restricted content. Revoke both credentials. |
 | [Feed](../apps/fumadocs/content/docs/ranking.mdx) | Change Recommended to Latest, switch tabs and return. Block and mute a test author. Confirm ineligible posts and nested quotes stay inaccessible. Interrupt page two, retry and check earlier cards are not lost or duplicated. |
 | Account | With closed registration enabled, reject missing and reused codes and redeem a fresh one. Verify password reset via a test mailbox. |
