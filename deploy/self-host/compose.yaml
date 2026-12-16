@@ -34,7 +34,7 @@ services:
       target: server
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://incommon:${IC_APP_PASSWORD:?}@postgres:5432/incommon
+      IC_DB_PASSWORD: ${IC_APP_PASSWORD:?}
       BETTER_AUTH_SECRET: ${IC_AUTH_SECRET:?}
       BETTER_AUTH_URL: ${IC_ORIGIN:?}
       CORS_ORIGIN: ${IC_ORIGIN:?}

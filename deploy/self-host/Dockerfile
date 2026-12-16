@@ -9,7 +9,9 @@ RUN pnpm install --frozen-lockfile && \
 
 FROM workspace AS server
 WORKDIR /app/apps/server
+COPY --chmod=0555 deploy/self-host/docker-entrypoint.sh /usr/local/bin/incommon-entrypoint
 USER node
+ENTRYPOINT ["/usr/local/bin/incommon-entrypoint"]
 # Use the same module graph as the unbundled server and the local CI transport.
 CMD ["node", "--import", "../../packages/db/self-host.mjs", "--import", "tsx", "src/index.ts"]
 
