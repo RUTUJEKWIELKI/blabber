@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, MessageCircleQuestion } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -41,11 +41,14 @@ export function AskProfileSection({
   );
 
   return (
-    <section aria-label={t("unique.askProfileTitle")} className="rounded-[16px] border border-border bg-card text-card-foreground shadow-(--shadow-card) p-4 sm:p-5">
-      <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-        <MessageCircleQuestion className="size-[18px] text-primary-text" aria-hidden="true" />
-        {t("unique.askProfileTitle")}
-      </h2>
+    <details className="group rounded-2xl border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) open:pb-4 @md:px-5">
+      <summary className="cursor-pointer list-none rounded-lg focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <h2 className="flex min-h-12 items-center gap-2 text-body font-semibold">
+          <MessageCircleQuestion className="size-4 text-primary-text" aria-hidden="true" />
+          {t("unique.askProfileTitle")}
+          <ChevronDown className="ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+        </h2>
+      </summary>
 
       {asks.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
@@ -112,6 +115,6 @@ export function AskProfileSection({
           </Link>
         </p>
       )}
-    </section>
+    </details>
   );
 }

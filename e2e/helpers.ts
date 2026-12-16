@@ -322,15 +322,8 @@ export async function messageMenuAction(page: Page, text: string, action: string
 /* Settings toggles                                                    */
 /* ------------------------------------------------------------------ */
 
-/**
- * Settings Toggle rows render a label span + an On/Off button
- * (aria-pressed). Returns that button for the exact label.
- */
 export function settingToggle(page: Page, label: string): Locator {
-  const escaped = label.replace(/"/g, '\\"');
-  return page
-    .locator(`xpath=//span[normalize-space()="${escaped}"]/ancestor::div[1]//button[@aria-pressed]`)
-    .first();
+  return page.getByRole("switch", { name: label, exact: true });
 }
 
 /* ------------------------------------------------------------------ */

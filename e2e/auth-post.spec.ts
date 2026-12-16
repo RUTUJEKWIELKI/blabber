@@ -12,7 +12,11 @@ test("rejestracja i publikacja posta", async ({ page }) => {
 
 test("języki: przełączenie na polski zmienia UI", async ({ page }) => {
   await register(page, uniqueUser("lang"));
-  await page.goto("/settings");
-  await page.getByText("Polski").first().click();
-  await expect(page.getByText(/ustawienia/i).first()).toBeVisible();
+  await page.goto("/settings?section=appearance");
+  await page.getByRole("combobox", { name: "Language" }).click();
+  await page.getByRole("option", { name: "Polski" }).click();
+  await expect(page.getByRole("heading", { name: "Ustawienia", exact: true })).toBeVisible();
+  await page.getByRole("combobox", { name: "Język" }).click();
+  await page.getByRole("option", { name: "English" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 });

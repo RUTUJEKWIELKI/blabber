@@ -33,8 +33,9 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
     await test.step("author switches to a private account", async () => {
       await author.page.goto("/settings");
       const toggle = settingToggle(author.page, "Private account (follow requests)");
-      await expect(toggle).toBeVisible({ timeout: 15_000 });
-      if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+      await expect(toggle).toBeEnabled({ timeout: 15_000 });
+      if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
+      await expect(toggle).toBeChecked();
       await author.page.getByRole("button", { name: "Save profile extras" }).click();
       await expect(author.page.getByText("Profile extras saved")).toBeVisible({
         timeout: 15_000,
@@ -56,7 +57,7 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
     });
 
     await test.step("author accepts the follow request in settings", async () => {
-      await author.page.goto("/settings");
+      await author.page.goto("/settings?section=safety");
       await expect(author.page.getByRole("heading", { name: "Follow requests" })).toBeVisible({
         timeout: 15_000,
       });

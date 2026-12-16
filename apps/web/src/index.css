@@ -540,28 +540,64 @@ html[data-reduce-motion="true"] *::after {
     outline-offset: 0.375rem;
   }
 
-  .social-task main:has(.settings-layout) { max-width: 78rem; }
+  .social-task main:has(.settings-layout) { max-width: 68rem; }
 
   .settings-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: calc(4 * var(--spacing));
-    padding-block: calc(4 * var(--spacing));
+    gap: var(--space-card);
+    padding-block: var(--space-stack) var(--space-section);
+    overflow-wrap: anywhere;
   }
   .settings-heading { grid-column: 1 / -1; }
   .settings-tabs {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding: var(--spacing);
-    border: thin solid var(--border);
-    border-radius: var(--radius-panel);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing);
+    padding: calc(2 * var(--spacing));
     background: var(--card);
-    box-shadow: var(--shadow-card);
+    border: thin solid var(--border);
+    border-radius: var(--radius-dialog);
+  }
+  .settings-tabs [aria-selected="true"] {
+    color: var(--primary-text);
+    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+    font-weight: 600;
+    box-shadow: inset calc(0.75 * var(--spacing)) 0 var(--primary);
   }
   .settings-layout > [role="tabpanel"] { min-width: 0; }
   .settings-layout > [role="tabpanel"] > :first-child { margin-top: 0; }
-  .settings-layout > [role="tabpanel"] > :not(:first-child) { margin-top: calc(4 * var(--spacing)); }
+  .settings-layout > [role="tabpanel"] > :not(:first-child) { margin-top: var(--space-card); }
+  .settings-panel,
+  #settings-panel-account > section {
+    min-width: 0;
+    padding: var(--space-card);
+    border: thin solid var(--border);
+    border-radius: var(--radius-dialog);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+  }
+  #settings-panel-account > section > h2 {
+    font-family: var(--font-display);
+    font-size: var(--v3-text-section);
+    line-height: 1.35;
+  }
+  .settings-layout :is(input, select, textarea) { max-width: 100%; }
+  .settings-panel .settings-groups > :not(:first-child) {
+    padding-top: var(--space-section);
+    border-top: thin solid var(--border);
+  }
+
+  @media (width < 24rem) {
+    .settings-tabs button { font-size: var(--text-meta); }
+    .settings-tabs button > svg { display: none; }
+    #settings-panel-profile label:has([name="accountKind"]) > svg { display: none; }
+  }
+
+  @media (width >= 36rem) {
+    .settings-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .settings-panel, #settings-panel-account > section { padding: var(--space-section); }
+  }
 
   @media (width >= 48rem) {
     .social-content {
@@ -577,13 +613,13 @@ html[data-reduce-motion="true"] *::after {
     }
   }
 
-  @media (width >= 72rem) {
+  @media (width >= 64rem) {
     .settings-layout {
       height: var(--frame-height);
       grid-template-rows: auto minmax(0, 1fr);
-      padding: calc(6 * var(--spacing)) calc(2 * var(--spacing));
       grid-template-columns: 14rem minmax(0, 1fr);
-      gap: calc(5 * var(--spacing));
+      gap: var(--space-section);
+      padding: var(--space-section) var(--space-inline);
     }
     .settings-layout > [role="tabpanel"] {
       overflow-y: auto;
@@ -594,9 +630,9 @@ html[data-reduce-motion="true"] *::after {
     .settings-tabs {
       max-height: 100%;
       align-self: start;
-      flex-direction: column;
-      gap: var(--spacing);
-      padding: calc(2 * var(--spacing));
+      grid-template-columns: minmax(0, 1fr);
+      overflow-y: auto;
+      scrollbar-width: thin;
     }
   }
 
@@ -609,11 +645,6 @@ html[data-reduce-motion="true"] *::after {
       background: color-mix(in srgb, var(--background) 88%, transparent);
       min-height: 100dvh;
     }
-    .settings-tabs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .settings-tabs button { padding-inline: calc(2 * var(--spacing)); overflow-wrap: anywhere; }
   }
 }
 
