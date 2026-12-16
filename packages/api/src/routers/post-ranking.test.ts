@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { rankFeed, rankTrendingTags } from "../lib/feed-ranking";
+import { prepareRecommendations, rankFeed, rankTrendingTags } from "../lib/feed-ranking";
 import { postRouter } from "./post";
 
 const now = new Date("2026-12-15T12:00:00Z");
@@ -70,7 +70,17 @@ type Query = {
   where: { AND?: unknown[]; deletedAt?: unknown };
 };
 
-function feedCaller(rows: readonly { id: string }[]) {
+type InterestQuery = { where: { userId: string; slug: { in: string[] } }; select: { slug: true } };
+
+function feedCaller(rows: readonly { id: string }[], selected: string[] = [], extraError?: unknown) {
+  const interestReads: InterestQuery[] = [];
+  function interests(error?: unknown) {
+    return { findMany: async (query: InterestQuery) => {
+      interestReads.push(query);
+      if (error) throw error;
+      return selected.filter((slug) => query.where.slug.in.includes(slug)).map((slug) => ({ slug }));
+    } };
+  }
   const queries: Query[] = [];
   const empty = { findMany: async () => [] };
   const db = {
@@ -83,6 +93,7 @@ function feedCaller(rows: readonly { id: string }[]) {
     hiddenPost: { findMany: async () => [{ postId: "hidden" }] },
     follow: { findMany: async () => ["friend", "muted"].map((followingId) => ({ followingId })) },
     followedHashtag: { findMany: async () => [{ tag: "art" }] },
+    userInterest: interests(), userInterestExt: interests(extraError),
     friendship: empty, friendListMember: empty, postModeration: empty,
     postMetaSocial: { findMany: async () => [
       { postId: "only", visibility: "onlyMe" }, { postId: "spoiler", spoiler: true },
@@ -98,7 +109,7 @@ function feedCaller(rows: readonly { id: string }[]) {
     },
   };
   return {
-    queries,
+    queries, interestReads,
     api: postRouter.createCaller({ db, session: { user: { id: "reader" } } } as never),
   };
 }
@@ -159,4 +170,101 @@ test("the badge, hashtag suggestions and trends ignore muted words and invisible
   assert.deepEqual(await api.newSince({ since: now.toISOString() }), { count: 1 });
   assert.deepEqual((await api.autocomplete({ query: "#h" })).hashtags, ["hello"]);
   assert.deepEqual(await api.trendingHashtags({ limit: 5 }), [{ tag: "hello", count: 1 }]);
+});
+
+test("catalog interests work from the first page with no follow graph; explicit tags are stronger", () => {
+  const posts = [
+    post("a", "a", 0, "#gaming"),
+    post("b", "b", 0, "I love GAMING!"),
+    post("c", "c", 0, "#gaming_news gaming2"),
+    post("d", "d", 0, "art"),
+    post("e", "e", 0, "#music"),
+  ];
+  const cold = {
+    ...recommended, followingIds: new Set<string>(), followedTags: new Set<string>(),
+    interests: new Set(["gaming", "art"]),
+  };
+  assert.deepEqual(ids(rankFeed(posts, cold)), ["a", "b", "e", "d", "c"]);
+  assert.deepEqual(ids(rankFeed(posts, { ...cold, followedTags: new Set(["music"]) })), ["e", "a", "b", "d", "c"]);
+  assert.deepEqual(ids(rankFeed(posts, { ...cold, interests: new Set() })), ["e", "d", "c", "b", "a"]);
+  assert.deepEqual(ids(rankFeed([
+    post("a", "a", 1, "#gaming #music #art gaming"), post("b", "b", 0, "#music"),
+  ], { ...recommended, interests: cold.interests })), ["b", "a"], "do not stack affinities");
+});
+
+test("no interest or followed-tag signal from warnings, spoilers, URL targets or usernames", () => {
+  const { tags, interests } = prepareRecommendations([
+    post("1", "x", 0, "||#art gaming||"),
+    post("2", "y", 0, "https://example.com/gaming#art @coding [label](https://example.com/esports)"),
+    { ...post("3", "z", 0, "#coding"), _social: { spoiler: true } },
+    { ...post("4", "w", 0, "#music"), _social: { contentWarning: "Sensitive" } },
+    post("5", "v", 0, "**Chess**! #BOOKS"),
+  ]);
+  assert.deepEqual(tags, ["books"]);
+  assert.deepEqual(interests, ["books", "chess"]);
+});
+
+test("a third same-topic post yields to another topic without dropping results or changing weekly", () => {
+  const rows = [
+    post("d", "d", 0, "#gaming"), post("c", "c", 0, "#gaming"), post("b", "b", 0, "#gaming"), post("a"),
+  ];
+  const picks = { ...recommended, interests: new Set(["gaming"]) };
+  assert.deepEqual(ids(rankFeed(rows, picks)), ["d", "c", "a", "b"]);
+  assert.deepEqual(ids(rankFeed([...rows].reverse(), picks)), ["d", "c", "a", "b"]);
+  assert.deepEqual(ids(rankFeed(rows, { mode: "weekly", now })), ["d", "c", "b", "a"]);
+  assert.deepEqual(ids(rankFeed(rows.slice(0, 3), picks)), ["d", "c", "b"]);
+});
+
+test("repeat text is downranked across authors without suppressing short social replies", () => {
+  const first = post("c", "one", 0, "Join our weekly chess club stream!");
+  const duplicate = post("b", "two", 0, "  join OUR  weekly chess club stream! ");
+  const other = post("a", "three", 2);
+  assert.deepEqual(ids(rankFeed([duplicate, first, other], recommended)), ["c", "a", "b"]);
+  assert.deepEqual(ids(rankFeed([post("c", "one", 0, "Hi!"), post("b", "two", 0, "Hi!"), other], recommended)), ["c", "b", "a"]);
+});
+
+test("only visible page interests are read for the viewer; no optional reads on other sorts", async () => {
+  const rows = [
+    post("only", "x", 0, "#science"), post("hidden", "y", 0, "#travel"),
+    post("z"), post("b", "b", 0, "Gaming!"), post("a", "a", 0, "#esports"), post("next", "n", 0, "#design"),
+  ];
+  const { api, interestReads } = feedCaller(rows, ["gaming", "esports"]);
+  const page = await api.list({ limit: 4, sort: "recommended" });
+  assert.deepEqual(ids(page.items), ["a", "b", "z"]);
+  assert.equal(page.nextCursor, "a");
+  assert.deepEqual(interestReads, ["gaming", "esports"].map((slug) => ({
+    where: { userId: "reader", slug: { in: [slug] } }, select: { slug: true },
+  })));
+  await api.list({ sort: "latest" });
+  await api.list({ sort: "top" });
+  await api.list({ sort: "recommended", following: true });
+  await api.list({ sort: "recommended", authorId: "a" });
+  await api.list({ sort: "recommended", query: "gaming" });
+  assert.equal(interestReads.length, 2);
+  assert.equal("signals" in page.items[0]!, false);
+});
+
+test("no matching terms skip reads; optional catalog absence degrades but other errors propagate", async () => {
+  const plain = feedCaller([post("z"), post("a", "a", 0, "New here!")]);
+  await plain.api.list({ sort: "recommended" });
+  assert.deepEqual(plain.interestReads, []);
+  const rows = [post("z"), post("b", "b", 0, "#esports"), post("a", "a", 0, "#gaming")];
+  const partial = feedCaller(rows, ["gaming", "esports"], { code: "P2021" });
+  assert.deepEqual(ids((await partial.api.list({ sort: "recommended" })).items), ["a", "z", "b"]);
+  const broken = feedCaller(rows, [], Error("db unavailable"));
+  await assert.rejects(() => broken.api.list({ sort: "recommended" }), /db unavailable/);
+});
+test("creator aliases are exact hashtag hints, not subscriptions or extra topic slots", async () => {
+  const unrelated = post("z", "z", 0, "gamedev playtest #robloxdevs #indiegames");
+  const dev = post("d", "d", 0, "#RobloxDev");
+  const play = post("c", "c", 0, "#playtesting");
+  const game = post("b", "b", 0, "#indiegame");
+  const rows = [unrelated, dev, play, game];
+  const gaming = feedCaller(rows, ["gaming"]);
+  assert.deepEqual(ids((await gaming.api.list({ sort: "recommended" })).items), ["d", "c", "z", "b"]);
+  assert.deepEqual(ids((await gaming.api.list({ following: true })).items), []);
+  const coding = feedCaller(rows, ["coding"]);
+  assert.deepEqual(ids((await coding.api.list({ sort: "recommended" })).items), ["d", "z", "c", "b"]);
+  assert.deepEqual(prepareRecommendations([unrelated]).interests, []);
+  assert.deepEqual(prepareRecommendations([post("a", "a", 0, "#gamedev #roblox #playtest")]).interests, ["gaming", "coding"]);
 });

@@ -3,6 +3,9 @@ title: How the feed works
 description: Choose a Home sort and see how posts and trending topics are selected.
 ---
 
+For planned retrieval, measurement and audience controls, see the
+[recommendation and trust design](./recommendation-design.mdx).
+
 ## Control what you see
 
 Open **Home → For you → Filter posts** and choose **Latest** for a
@@ -29,29 +32,40 @@ gaining likes while someone scrolls.
 
 ## Why one post appears first
 
-A followed author gets a boost. A post containing a followed hashtag gets
-one smaller boost, even if several tags match. Likes and reposts contribute
-with diminishing returns; a repost counts twice as much as a like. Age
-reduces the score. Views, private bookmarks and chat content are not inputs.
+A followed author gets a boost. The strongest topic match wins: an exact
+followed hashtag is worth 1 point, a selected interest hashtag is worth
+0.75 points, and a whole word matching a selected catalog topic is worth
+0.35 points. The word must be at least four characters, so `#art` can
+match Art but the plain word `art` does not. Free-form interests do not
+affect this ranking. The current matcher is not a multilingual synonym
+model.
+
+For Gaming, explicit hashtag aliases include `#roblox`, `#robloxdev`,
+`#gamedev`, `#playtest`, `#playtesting` and `#indiegame`. The two
+developer aliases also match Coding. They do not subscribe the viewer
+to anything or widen post visibility. Hidden or content-warning text is
+not used for topic affinity. Likes and reposts contribute with diminishing
+returns; a repost counts twice as much as a like. Age reduces the score.
+Views, private bookmarks, chats and domain verification are not inputs.
 
 For example, two posts with no engagement are on the same page. One is
 brand new from an unfamiliar author. Another is six hours old from someone
-you follow. Before author diversity, the older post scores **1** (2 for
-the author minus 1 for age), while the new post scores **0**.
-
-For contributors, these are the base scores before the diversity adjustment:
+you follow. With no topic match, the older post scores **1** (2 for the
+author minus 1 for age), while the new post scores **0** before reranking.
 
 ```text
 engagement  = log2(1 + likes + 2 × reposts)
 recommended = min(3, engagement / 2) + 2 × followsAuthor
-              + matchesFollowedTag − ageHours / 6
+              + strongestTopicMatch − ageHours / 6
 weekly      = min(12, engagement) − ageHours / 36
 ```
 
-Both flags are either 0 or 1. Each earlier appearance of the same author
-on the page subtracts 0.5 points, capped at 2. Repeating the immediately
-previous author costs an additional 1.5. This changes order, not membership:
-one active author can still fill a page. Equal scores prefer the newer post,
+Each earlier appearance of the same author subtracts 0.5 points, capped
+at 2. Repeating the immediately previous author costs an additional 1.5.
+For Recommended only, the third appearance of the same primary topic costs
+1 point and the fourth or later costs 2. Repeating normalized visible text
+of at least 24 characters costs 2. These change order, not membership: one
+active author can still fill a page. Equal scores prefer the newer post,
 then descending post ID.
 
 ## Explore and trends

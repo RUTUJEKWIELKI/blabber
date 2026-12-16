@@ -192,6 +192,7 @@ describe("bot credentials", () => {
     render(<BotTokensSection ownerId="reader" />);
     await user.type(await screen.findByLabelText("Token name"), "Calendar");
     await user.click(screen.getByRole("button", { name: "Create token" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Token creation could not be confirmed");
     await user.click(await screen.findByRole("button", { name: "Reload tokens" }));
     await screen.findByText("Calendar");
     expect(api.mock.calls.map(([, options]) => options.method)).toEqual(["GET", "POST", "GET"]);
@@ -210,5 +211,48 @@ describe("bot credentials", () => {
     rerender(<BotTokensSection ownerId="reader" />);
     expect(screen.queryByText(token)).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Authentication required");
+  });
+});
+
+describe("token list failure recovery", () => {
+  it.each([
+    [503, "bot_setup_required", "Bot tokens are not set up"],
+    [503, "maintenance", "maintenance"],
+    [500, "bot_request_failed", "could not load your token list"],
+    [403, "invalid_origin", "not allowed to manage tokens"],
+    [401, "session_required", "Authentication required"],
+    [429, "rate_limited", "Too many requests"],
+    [200, "bad_response", "invalid token list"],
+  ] as const)("shows safe instructions for GET %i %s and retries only a read", async (status, error, expected) => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce(Response.json({ error, message: token }, { status }))
+      .mockResolvedValueOnce(Response.json({ tokens: [credential] }));
+    render(<BotTokensSection ownerId="reader" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    expect(screen.queryByText(token)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create token" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reload tokens" }));
+    expect(await screen.findByText("Calendar")).toBeVisible();
+    expect(api.mock.calls.map(([, options]) => options.method)).toEqual(["GET", "GET"]);
+  });
+
+  it("distinguishes a network failure loading tokens from a mutation", async () => {
+    api.mockRejectedValueOnce(new Error("offline"));
+    render(<BotTokensSection ownerId="reader" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach the token service");
+  });
+
+  it("never resends a DELETE whose reply was lost", async () => {
+    const user = userEvent.setup();
+    api.mockResolvedValueOnce(Response.json({ tokens: [credential] }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Response.json({ tokens: [] }));
+    render(<BotTokensSection ownerId="reader" />);
+    await user.click(await screen.findByRole("button", { name: "Revoke Calendar" }));
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Revocation could not be confirmed");
+    await user.click(screen.getByRole("button", { name: "Reload tokens" }));
+    await screen.findByText("No active bot tokens.");
+    expect(api.mock.calls.map(([, options]) => options.method)).toEqual(["GET", "DELETE", "GET"]);
   });
 });

@@ -15,6 +15,7 @@ messages and group chat, broadcast channels, stories, live rooms, and an
 admin panel, in one TypeScript monorepo you run on your own infrastructure.
 
 [Run locally](apps/fumadocs/content/docs/quickstart.mdx) ·
+[Self-host on Linux, macOS or Windows](apps/fumadocs/content/docs/self-hosting.mdx) ·
 [Build your first bot](apps/fumadocs/content/docs/first-bot.mdx) ·
 [Bot API v1](apps/fumadocs/content/docs/bot-api.mdx) ·
 [Feed ranking](apps/fumadocs/content/docs/ranking.mdx) ·

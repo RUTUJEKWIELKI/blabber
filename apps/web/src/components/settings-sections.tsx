@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Columns2, Download, GalleryHorizontal, KeyRound, LayoutList, LoaderCircle, MonitorSmartphone, Plus, Shield, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DomainSettings } from "@/components/social/domain-proof";
 import { ProfileEditorMedia } from "@/components/profile-editor-media";
 import { InterestPicker } from "@/components/extras/interest-picker";
 import { QuietSettingsSection } from "@/components/unique/quiet-settings";
@@ -300,8 +301,6 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
   const [pronouns, setPronouns] = useState("");
   const [interestsSection, setInterestsSection] = useState(true);
   const [guestbookEnabled, setGuestbookEnabled] = useState(true);
-  const [domain, setDomain] = useState("");
-  const [domainInfo, setDomainInfo] = useState<{ txtName: string; txtValue: string; metaTag: string } | null>(null);
   const metaPrefilledRef = useRef(false);
   useEffect(() => {
     if (!meta.data || metaPrefilledRef.current) return;
@@ -314,10 +313,9 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
     setPronouns(meta.data.pronouns ?? "");
     setInterestsSection(meta.data.interestsSection);
     setGuestbookEnabled(meta.data.guestbookEnabled);
-    setDomain(meta.data.pendingDomain ?? "");
     // First load only: later invalidations must not overwrite edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta.data?.layout, meta.data?.pendingDomain]);
+  }, [meta.data?.layout]);
   const invalidate = async () => {
     await queryClient.invalidateQueries();
   };
@@ -330,43 +328,10 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
       onError: (e) => toast.error(tError(e)),
     }),
   );
-  const domainStart = useMutation(
-    trpc.social.domainStart.mutationOptions({
-      onSuccess: async (result) => {
-        setDomainInfo(result);
-        await invalidate();
-      },
-      onError: (e) => toast.error(tError(e)),
-    }),
-  );
-  const domainVerify = useMutation(
-    trpc.social.domainVerify.mutationOptions({
-      onSuccess: async (result) => {
-        toast[result.verified ? "success" : "info"](
-          result.verified ? t("social.domainVerified") : t("social.domainNotVerifiedYet"),
-        );
-        await invalidate();
-      },
-      onError: (e) => toast.error(tError(e)),
-    }),
-  );
-  const domainRemove = useMutation(
-    trpc.social.domainRemove.mutationOptions({
-      onSuccess: async () => {
-        setDomain("");
-        setDomainInfo(null);
-        await invalidate();
-      },
-      onError: (e) => toast.error(tError(e)),
-    }),
-  );
   const birthdayPrefs = useMutation(
     trpc.social.setBirthdayReminders.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }),
   );
   const disabled = !meta.data || save.isPending;
-  // Always identify the host these records were issued for, not the
-  // editable input, which may already contain another domain.
-  const recordHost = domainInfo?.txtName ?? meta.data?.pendingDomain;
   return (
     <Section title={t("social.profile3Title")} description={t("social.profile3Body")}>
       <section className="@container min-w-0 space-y-5 [overflow-wrap:anywhere]">
@@ -454,68 +419,7 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
           />
           <p className="text-sm leading-5 text-muted-foreground">{t("social.birthdayRemindersHint")}</p>
         </section>
-        <section aria-labelledby="profile-domain-title" className="space-y-4 border-t border-border pt-5">
-          <header className="space-y-1">
-            <h3 id="profile-domain-title" className="text-base font-semibold">{t("social.domainTitle")}</h3>
-            <p className="text-sm leading-6 text-muted-foreground">{t("social.domainBody")}</p>
-          </header>
-          {meta.data?.domainVerified && meta.data.domain && (
-            <p className="text-sm font-medium text-primary-text">{t("social.domainVerifiedAs", { domain: meta.data.domain })}</p>
-          )}
-          <section className="grid min-w-0 items-end gap-2 @lg:grid-cols-[1fr_auto]">
-            <label className={labelCls}>
-              {t("social.domainLabel")}
-              <input
-                dir="ltr"
-                value={domain}
-                maxLength={253}
-                disabled={!meta.data}
-                autoCapitalize="none"
-                spellCheck={false}
-                onChange={(e) => setDomain(e.target.value)}
-                placeholder="example.com"
-                className={`${inputCls} min-w-0`}
-              />
-            </label>
-            <Button type="button" size="sm" variant="outline" disabled={!domain.trim() || domainStart.isPending} onClick={() => domainStart.mutate({ domain: domain.trim() })}>
-              {t("social.domainStart")}
-            </Button>
-          </section>
-          {recordHost && (domainInfo || meta.data?.domainToken) && (
-            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/50 p-4 text-sm">
-              <h4 className="font-semibold"><bdi dir="ltr" translate="no">{recordHost}</bdi></h4>
-              <p className="leading-5 text-muted-foreground">{t("social.domainInstructions")}</p>
-              <dl className="grid min-w-0 gap-1.5">
-                <dt className="font-medium">{t("social.domainTxtRecord")}</dt>
-                <dd className="rounded-lg border border-border bg-card p-3">
-                  <code dir="ltr" translate="no" className="block font-mono text-xs leading-5 break-all select-all">
-                    {domainInfo?.txtValue ?? `incommon-verify=${meta.data!.domainToken}`}
-                  </code>
-                </dd>
-                <dt className="mt-2 font-medium">{t("social.domainMetaTag")}</dt>
-                <dd className="rounded-lg border border-border bg-card p-3">
-                  <code dir="ltr" translate="no" className="block font-mono text-xs leading-5 wrap-anywhere select-all">
-                    {domainInfo?.metaTag ?? `<meta name="incommon-verify" content="${meta.data!.domainToken}">`}
-                  </code>
-                </dd>
-              </dl>
-            </section>
-          )}
-          {(domainInfo || meta.data?.pendingDomain || meta.data?.domainToken) && (
-            <footer className="flex flex-wrap items-center gap-2">
-              {(domainInfo || meta.data?.domainToken) && (
-                <Button type="button" size="sm" disabled={domainVerify.isPending} onClick={() => domainVerify.mutate()}>
-                  {domainVerify.isPending ? t("common.loading") : t("social.domainVerify")}
-                </Button>
-              )}
-              {(meta.data?.pendingDomain || domainInfo) && (
-                <Button type="button" size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={domainRemove.isPending} onClick={() => domainRemove.mutate()}>
-                  {t("common.delete")}
-                </Button>
-              )}
-            </footer>
-          )}
-        </section>
+        <DomainSettings key={user.id} userId={user.id} data={meta.isError ? undefined : meta.data} />
       </section>
     </Section>
   );

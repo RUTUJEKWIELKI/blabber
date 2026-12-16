@@ -215,16 +215,48 @@ for `pendingDomain` and `domainToken`.
   guestbook prevent signing; three entries per writer per profile per hour
   are allowed. The profile owner uses `social.moderateGuestbook({ entryId, action })`
   with `hide`, `show` or `delete`.
-- `social.domainStart({ domain })` returns the normalized domain and proof
-  instructions. Publish the exact `txtValue` at `txtName` or place the
-  returned `metaTag` on your site. `social.domainVerify` returns
-  `{ verified, method, domain }`; check the boolean, not just request success.
-  The method is `dns`, `metatag` or `null`. `social.domainRemove` clears the
-  association in incommon; it does not edit your website or DNS.
 - `extras.setMusicStatus({ text })` sets a profile status up to 120 characters.
   `extras.setNote({ text })` instead creates a 24-hour note. Empty text
   clears either. `extras.listNotes` returns up to 200 active notes from
   the caller and eligible followed accounts, with the caller first.
+
+### Domain proof and renewal
+
+This confirms **control of one hostname**, not identity, a profile link,
+or an endorsement. It does not improve ranking. Verification is optional.
+
+1. Open **Settings → Profile → Domain verification** and enter the exact
+   host. `social.domainStart({ domain, expectedToken })` returns the normalized
+   host, `token`, `txtName`, `txtValue` and `metaTag`. Repeating a request for
+   the same hostname reuses the active record. Replacing the hostname
+   immediately withdraws the old proof and issues a new record.
+2. Publish the exact TXT value at `txtName` or `_incommon-verify.<host>`.
+   Alternatively put the exact meta tag in the HTML head served at
+   `https://<host>/` (HTTP 200, HTML, maximum 256 KiB). Redirects are not
+   followed. If the root domain redirects to `www`, use DNS for the root or
+   verify the `www` host itself. Leave the record in place for renewal.
+3. **Check now** calls `social.domainVerify({ expectedToken })`. Each check
+   tries DNS first and then HTTPS if necessary. A successful response has
+   `verified: true`, `domain` and `method` (`dns` or `metatag`). Checks are
+   limited to six per account per minute. Wait before retrying a rate limit.
+4. Refresh `social.profileMeta`. Only a current proof exposes `domain`,
+   `domainVerified: true`, `domainVerifiedAt` and `domainExpiresAt` to other
+   viewers. The dates are ISO timestamps. **Manually recheck within 30 days**
+   to renew. Profile views do not perform network checks.
+5. To unlink, confirm removal in settings or call
+   `social.domainRemove({ expectedToken })`. This does not change DNS,
+   website HTML or profile links.
+
+For all three mutations, pass the owner's current `domainToken` as
+`expectedToken` (or `null` before first setup). The field is optional
+for older clients. On `CONFLICT`, reload the current claim instead of
+blindly retrying a stale action. The token is meant to be published in
+the proof; it is not an account credential.
+
+A completed negative check returns `verified: false` and `method: null`
+and withdraws the label. If `reason: "unavailable"` is also present, the
+check was inconclusive; the last proof keeps its **original** expiry.
+Retry later. Expired and pending claims are not displayed to visitors.
 
 ## Boards, events and spaces
 
