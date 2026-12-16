@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Reveal } from "@/components/landing/reveal";
+import { translate, type MessageKey } from "@/lib/i18n";
 import { landingHead } from "@/routes/index";
 import { trpc } from "@/utils/trpc";
 import { routeTree } from "../routeTree.gen";
@@ -16,8 +16,35 @@ vi.mock("@/lib/auth-client", () => ({
   getSessionCached: (...args: unknown[]) => authMocks.getSession(...args),
 }));
 
-function renderLanding() {
-  const queryClient = new QueryClient();
+function t(key: MessageKey) {
+  return translate("pl", key);
+}
+
+function signIn() {
+  const data = {
+    user: { id: "user-1", name: "Alex", email: "person@example.test" },
+    session: { id: "session-1", userId: "user-1" },
+  };
+  authMocks.useSession.mockReturnValue({ data, isPending: false });
+  authMocks.getSession.mockResolvedValue({ data });
+}
+
+async function header() {
+  const nav = await screen.findByRole("navigation", { name: t("landing.navLabel") });
+  return nav.closest("header")!;
+}
+
+async function hero() {
+  const heading = await screen.findByRole("heading", { level: 1 });
+  return within(heading.closest("section")!);
+}
+
+function renderLanding(access: "open" | "invite" | "unknown" = "open") {
+  // Seed the same tRPC cache entry as production, without contacting a server.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  if (access !== "unknown") {
+    queryClient.setQueryData(trpc.beta.config.queryKey(), { inviteOnly: access === "invite" });
+  }
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -30,7 +57,7 @@ function renderLanding() {
     </QueryClientProvider>,
   );
 
-  return { router, user: userEvent.setup() };
+  return { router, user: userEvent.setup(), queryClient };
 }
 
 beforeEach(() => {
@@ -45,32 +72,31 @@ describe("public landing page", () => {
   it("landing uses the shared brand wordmark", async () => {
     renderLanding();
 
-    expect(await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." })).toBeInTheDocument();
-    const brandLink = within(await screen.findByRole("banner")).getByRole("link", { name: "incommon" });
+    const brandLink = within(await header()).getByRole("link", { name: "incommon" });
     expect(brandLink.querySelector(".brand-wordmark")).toBeInTheDocument();
-    expect(brandLink).toHaveClass("inline-flex", "min-h-11");
+    expect(brandLink).toHaveAttribute("href", "/");
   });
 
-  it("explains incommon honestly without unsupported claims", async () => {
+  it("explains incommon with a localized story and an explicitly labeled demo", async () => {
     renderLanding();
 
-    expect(await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." })).toBeInTheDocument();
-    expect(screen.getByText(/Incommon to spokojny mikroblog/i)).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getAllByText(/napisz pierwszy wpis/i).length).toBeGreaterThan(0);
-    expect(screen.getByText("Przykładowa rozmowa")).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveAccessibleName("Jeden wpis. Widzimy się w niedzielę.");
+    expect((await hero()).getByText(t("landing.heroBody"))).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: t("landing.demo.label") })).toHaveAttribute("id", "podglad");
+    expect(document.body.textContent).not.toMatch(/10\s?000|lorem|testimon/i);
   });
 
   it("declares the landing language separately from the English app shell", async () => {
     renderLanding();
 
-    expect(await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." })).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveAttribute("lang", "pl");
+    expect(await screen.findByRole("main")).toHaveAttribute("lang", "pl");
   });
 
   it("create-account CTA opens registration", async () => {
     const { router, user } = renderLanding();
 
-    const registerLink = await within(await screen.findByRole("main")).findByRole("link", { name: "Utwórz konto" });
+    const registerLink = (await hero()).getByRole("link", { name: "Utwórz konto" });
     expect(registerLink).toHaveAttribute("href", "/register");
     await user.click(registerLink);
     await waitFor(() => expect(router.state.location.pathname).toBe("/register"));
@@ -79,170 +105,197 @@ describe("public landing page", () => {
   it("sign-in link opens login", async () => {
     const { router, user } = renderLanding();
 
-    const loginLink = await within(await screen.findByRole("main")).findByRole("link", { name: "Zaloguj się" });
+    const loginLink = (await hero()).getByRole("link", { name: "Zaloguj się" });
     expect(loginLink).toHaveAttribute("href", "/login");
     await user.click(loginLink);
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   });
 
-  it("signed-in visitors can open Home", async () => {
-    authMocks.useSession.mockReturnValue({
-      data: {
-        user: { id: "user-1", name: "Alex", email: "person@example.test" },
-        session: { id: "session-1", userId: "user-1" },
-      },
-      isPending: false,
-    });
-    authMocks.getSession.mockResolvedValue({
-      data: {
-        user: { id: "user-1", name: "Alex", email: "person@example.test" },
-        session: { id: "session-1", userId: "user-1" },
-      },
-    });
+  it("signed-in visitors stay on the landing page until they open Home", async () => {
+    signIn();
     const { router, user } = renderLanding();
 
-    await user.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Otwórz Home" }));
+    const home = (await hero()).getByRole("link", { name: t("landing.openHome") });
+    expect(router.state.location.pathname).toBe("/");
+    await user.click(home);
     await waitFor(() => expect(router.state.location.pathname).toBe("/home"));
   });
 
   it("header shows section anchors and account actions", async () => {
     renderLanding();
 
-    const banner = within(await screen.findByRole("banner"));
-    expect(banner.getByRole("link", { name: "Funkcje" })).toHaveAttribute("href", "#funkcje");
-    expect(banner.getByRole("link", { name: "Jak to działa" })).toHaveAttribute("href", "#jak-to-dziala");
+    const banner = within(await header());
+    expect(banner.getByRole("link", { name: t("landing.features") })).toHaveAttribute("href", "#funkcje");
+    expect(banner.getByRole("link", { name: t("landing.howItWorks") })).toHaveAttribute("href", "#jak-to-dziala");
     expect(banner.getByRole("link", { name: "Podgląd" })).toHaveAttribute("href", "#podglad");
     expect(banner.getByRole("link", { name: "Utwórz konto" })).toHaveAttribute("href", "/register");
     expect(banner.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
-    expect(screen.getByRole("link", { name: "Przejdź do treści" })).toHaveAttribute("href", "#tresc");
+    for (const link of screen.getAllByRole("link")) {
+      const href = link.getAttribute("href");
+      expect(href).toMatch(/^(?:#|\/(?!\/))/);
+      if (href?.startsWith("#")) expect(document.getElementById(href.slice(1))).toBeInTheDocument();
+    }
   });
 
-  it("signed-in header opens Home instead of sign-in", async () => {
-    authMocks.useSession.mockReturnValue({
-      data: { user: { id: "user-1", name: "Alex", email: "person@example.test" }, session: { id: "s-1", userId: "user-1" } },
-      isPending: false,
-    });
+  it("puts the skip link first and gives it a focusable main destination", async () => {
+    const { user } = renderLanding();
+    const skip = await screen.findByRole("link", { name: "Przejdź do treści" });
+    await user.tab();
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute("href", "#tresc");
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("id", "tresc");
+    expect(main).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("signed-in header and footer open Home instead of sign-in", async () => {
+    signIn();
     renderLanding();
 
-    const banner = within(await screen.findByRole("banner"));
-    expect(banner.getByRole("link", { name: "Otwórz Home" })).toHaveAttribute("href", "/home");
-    expect(banner.queryByRole("link", { name: "Zaloguj się" })).not.toBeInTheDocument();
+    for (const landmark of [await header(), screen.getByRole("contentinfo")]) {
+      expect(within(landmark).getByRole("link", { name: t("landing.openHome") })).toHaveAttribute("href", "/home");
+      expect(within(landmark).queryByRole("link", { name: "Zaloguj się" })).not.toBeInTheDocument();
+    }
   });
 
-  it("footer states what incommon is and links to account pages", async () => {
+  it("footer states what incommon is and links to account and support pages", async () => {
     renderLanding();
 
     const footer = within(await screen.findByRole("contentinfo"));
-    expect(footer.getByText("Mikroblog do krótkich wpisów i rozmów.")).toBeInTheDocument();
-    expect(footer.getByRole("link", { name: "Główna" })).toHaveAttribute("href", "/home");
+    expect(footer.getByText(t("landing.footerTagline"))).toBeInTheDocument();
+    expect(footer.getByRole("link", { name: t("nav.homeShort") })).toHaveAttribute("href", "/home");
     expect(footer.getByRole("link", { name: "Utwórz konto" })).toHaveAttribute("href", "/register");
+    expect(footer.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
+    expect(footer.getByRole("link", { name: t("beta7.navChangelog") })).toHaveAttribute("href", "/changelog");
+    expect(footer.getByRole("link", { name: t("beta7.navHelp") })).toHaveAttribute("href", "/help");
   });
 
-  it("hero shows the primary period, calm lede, and honest product preview", async () => {
-    renderLanding();
-
-    const heading = await screen.findByRole("heading", { name: "Krótkie wpisy. Prawdziwe rozmowy." });
-    expect(heading.querySelector("span")).toHaveClass("text-primary-text");
-    expect(screen.getByText(/spokojny mikroblog/)).toBeInTheDocument();
-    const preview = screen.getByLabelText("Podgląd aplikacji incommon");
-    expect(within(preview).getByText("Przykładowa rozmowa")).toBeInTheDocument();
-    expect(within(preview).getByText(/tylko u Ciebie/)).toBeInTheDocument();
-    expect(within(await screen.findByRole("main")).getByRole("link", { name: "Zobacz, jak działa" })).toHaveAttribute("href", "#jak-to-dziala");
-  });
-
-  it("lets visitors like and reply in the local demo", async () => {
-    const { user } = renderLanding();
-    const demo = within(await screen.findByLabelText("Podgląd aplikacji incommon"));
-    const like = demo.getByRole("button", { name: "Polub wpis" });
+  it("keeps local reactions when navigating between demo views without leaving the landing", async () => {
+    const { user, router } = renderLanding();
+    const demo = within(await screen.findByRole("figure", { name: t("landing.demo.label") }));
+    const like = demo.getByRole("button", { name: t("landing.demoLikePost") });
     await user.click(like);
     expect(like).toHaveAttribute("aria-pressed", "true");
-    await user.click(like);
-    expect(like).toHaveAttribute("aria-pressed", "false");
-    const input = demo.getByRole("textbox", { name: "Twoja odpowiedź" });
-    await user.type(input, "   ");
-    const submit = demo.getByRole("button", { name: "Odpowiedz" });
-    expect(submit).toHaveAttribute("aria-disabled", "true");
-    await user.click(submit);
-    expect(demo.getAllByRole("article")).toHaveLength(2);
-    await user.type(input, "Spacer nad rzeką");
-    await user.click(submit);
-    expect(demo.getByText("Spacer nad rzeką")).toBeInTheDocument();
-    expect(input).toHaveValue("");
+    await user.click(demo.getByRole("tab", { name: t("landing.demo.messages") }));
+    await user.click(demo.getByRole("tab", { name: t("landing.demo.feed") }));
+    const liked = demo.getByRole("button", { name: t("landing.demoLikePost") });
+    expect(liked).toHaveAttribute("aria-pressed", "true");
+    await user.click(liked);
+    expect(liked).toHaveAttribute("aria-pressed", "false");
+    expect(router.state.location.pathname).toBe("/");
   });
 
-  it("pending session shows status without CTAs in hero or header", async () => {
+  it("pending session shows a status and no account actions, even when invites are required", async () => {
     authMocks.useSession.mockReturnValue({ data: null, isPending: true });
-    renderLanding();
+    renderLanding("invite");
 
-    expect(await screen.findByText("Sprawdzamy status konta.")).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).queryByRole("link", { name: "Utwórz konto" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("banner")).queryByRole("link", { name: "Utwórz konto" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("banner")).queryByRole("link", { name: "Otwórz Home" })).not.toBeInTheDocument();
+    expect(await screen.findByText(t("landing.checkingAccount"))).toBeInTheDocument();
+    expect(document.querySelector('a[href="/register"], a[href="/login"], a[href="/home"]')).toBeNull();
+    expect(screen.queryByRole("textbox", { name: t("beta7.waitlistEmail") })).not.toBeInTheDocument();
   });
 
   it("session error falls back to signed-out CTAs without a stuck status", async () => {
     authMocks.useSession.mockReturnValue({ data: null, isPending: false, error: { message: "unavailable" } });
     renderLanding();
 
-    const main = within(await screen.findByRole("main"));
-    expect(await main.findByRole("link", { name: "Utwórz konto" })).toBeInTheDocument();
-    expect(screen.queryByText("Sprawdzamy status konta.")).not.toBeInTheDocument();
+    expect((await hero()).getByRole("link", { name: "Utwórz konto" })).toBeInTheDocument();
+    expect(screen.queryByText(t("landing.checkingAccount"))).not.toBeInTheDocument();
   });
 
-  it("features section presents the flagship profile and supporting facts without invented claims", async () => {
+  it("presents the three parts of the story in order, without external actions", async () => {
     renderLanding();
 
-    const section = within(await screen.findByRole("main")).getByText("Kogo chcesz czytać?").closest("section");
-    expect(section).not.toBeNull();
-    expect(within(section!).getByRole("heading", { name: "Profil, który jest Twój" })).toBeInTheDocument();
-    expect(within(section!).getByRole("heading", { name: "Krótkie wpisy, prawdziwa rozmowa" })).toBeInTheDocument();
-    expect(within(section!).getByRole("heading", { name: "Kanał i obserwowani" })).toBeInTheDocument();
-    expect(within(section!).getByRole("heading", { name: "Zakładki, powiadomienia i hashtagi" })).toBeInTheDocument();
-    expect(within(section!).getByRole("heading", { name: "Jasny, ciemny i systemowy motyw" })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/10\s?000|lorem|testimon/i);
-    for (const link of within(section!).queryAllByRole("link")) {
+    const story = within(await screen.findByRole("region", { name: t("landing.story.title") }));
+    const items = story.getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const titles = ["landing.story.feedTitle", "landing.story.conversationTitle", "landing.story.profileTitle"] as const;
+    titles.forEach((key, index) => {
+      expect(within(items[index]!).getByRole("heading", { level: 3, name: t(key) })).toBeInTheDocument();
+    });
+    for (const link of story.queryAllByRole("link")) {
       expect(link.getAttribute("href")).not.toMatch(/^https?:/);
     }
   });
 
-  it("how it works lists the three real steps in order", async () => {
+  it("final CTA shows registration and sign-in for open registration, not a closed beta form", async () => {
     renderLanding();
 
-    const section = within(await screen.findByRole("main")).getByText("Jak to działa").closest("section");
-    expect(section).not.toBeNull();
-    const items = within(section!).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("Załóż konto");
-    expect(items[1]).toHaveTextContent("Uzupełnij profil");
-    expect(items[2]).toHaveTextContent("Napisz pierwszy wpis");
-    expect(items[2]).toHaveTextContent("Opublikuj krótki wpis na Home");
+    const section = (await screen.findByText(t("beta7.landingBodyOpen"))).closest("section")!;
+    expect(section).toHaveAttribute("id", "jak-to-dziala");
+    expect(within(section).getByRole("link", { name: "Utwórz konto" })).toHaveAttribute("href", "/register");
+    expect(within(section).getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
+    expect(within(section).queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("final CTA shows register button and login link for signed-out visitors", async () => {
-    renderLanding();
+  it("final CTA shows Home and no waitlist or guest links for signed-in visitors", async () => {
+    signIn();
+    renderLanding("invite");
 
-    const heading = await screen.findByRole("heading", { name: "Zacznij od własnego profilu." });
-    expect(heading.querySelector("span")).toHaveClass("text-primary-text");
-    const section = heading.closest("section");
-    expect(section).not.toBeNull();
-    const cta = within(section!).getByRole("link", { name: "Utwórz konto" });
-    expect(cta).toHaveAttribute("href", "/register");
-    expect(cta).toHaveClass("bg-primary", "text-primary-foreground", "rounded-full");
-    expect(within(section!).getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
+    await screen.findByRole("main");
+    const section = within(document.getElementById("jak-to-dziala")!);
+    expect(section.getByRole("link", { name: t("landing.openHome") })).toHaveAttribute("href", "/home");
+    expect(screen.queryByRole("textbox", { name: t("beta7.waitlistEmail") })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/register"], a[href="/login"]')).toBeNull();
   });
 
-  it("final CTA shows Home button and no login link for signed-in visitors", async () => {
-    authMocks.useSession.mockReturnValue({
-      data: { user: { id: "user-1", name: "Alex", email: "person@example.test" }, session: { id: "s-1", userId: "user-1" } },
-      isPending: false,
+  it("distinguishes an invite-only waitlist from registration with a code", async () => {
+    const { user } = renderLanding("invite");
+
+    const email = await screen.findByRole("textbox", { name: t("beta7.waitlistEmail") });
+    const section = within(email.closest("section")!);
+    expect(section.getByText(t("beta7.landingBodyInvite"))).toBeInTheDocument();
+    expect(section.getByRole("link", { name: t("beta7.haveInvite") })).toHaveAttribute("href", "/register");
+    expect(screen.queryByRole("link", { name: "Utwórz konto" })).not.toBeInTheDocument();
+    const join = section.getByRole("button", { name: t("beta7.waitlistJoin") });
+    expect(join).toBeDisabled();
+    await user.type(email, "reader@example.test");
+    expect(join).toBeEnabled();
+  });
+
+  it.each([
+    { already: false, message: "beta7.waitlistJoined" },
+    { already: true, message: "beta7.waitlistAlready" },
+  ] as const)("keeps the waitlist draft on failure, then reports $message on retry", async ({ already, message }) => {
+    const attempts: unknown[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (!url.includes("/trpc/beta.joinWaitlist")) return Response.json({ result: { data: null } });
+      const body = JSON.parse(String(init?.body));
+      attempts.push(body[0] ?? body);
+      if (attempts.length === 1) throw new TypeError("Offline");
+      return Response.json([{ result: { data: { ok: true, already, status: "waiting" } } }]);
     });
-    renderLanding();
+    try {
+      const { user } = renderLanding("invite");
+      const email = await screen.findByRole("textbox", { name: t("beta7.waitlistEmail") });
+      const note = screen.getByRole("textbox", { name: t("beta7.waitlistNote") });
+      const submit = screen.getByRole("button", { name: t("beta7.waitlistJoin") });
 
-    const heading = await screen.findByRole("heading", { name: "Zacznij od własnego profilu." });
-    const section = heading.closest("section");
-    expect(section).not.toBeNull();
-    expect(within(section!).getByRole("link", { name: "Otwórz Home" })).toHaveAttribute("href", "/home");
-    expect(within(section!).queryByRole("link", { name: "Zaloguj się" })).not.toBeInTheDocument();
+      await user.type(email, "reader@example.test");
+      await user.type(note, "  Sketching  ");
+      await user.click(submit);
+      expect(await screen.findByRole("alert")).toHaveTextContent(t("beta7.waitlistError"));
+      expect(email).toHaveValue("reader@example.test");
+      expect(note).toHaveValue("  Sketching  ");
+
+      await user.click(submit);
+      expect(await screen.findByText(t(message))).toHaveAttribute("role", "status");
+      expect(email).not.toBeInTheDocument();
+      const input = { email: "reader@example.test", note: "Sketching" };
+      expect(attempts).toEqual([input, input]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not claim registration is open before beta config arrives", async () => {
+    const { queryClient } = renderLanding("unknown");
+
+    expect((await hero()).getByRole("link", { name: t("beta7.checkAccess") })).toHaveAttribute("href", "/register");
+    expect(screen.getByText(t("beta7.landingBodyUnknown"))).toBeInTheDocument();
+    expect(screen.queryByText(t("beta7.landingBodyOpen"))).not.toBeInTheDocument();
+    queryClient.setQueryData(trpc.beta.config.queryKey(), { inviteOnly: true });
+    expect(await screen.findByRole("textbox", { name: t("beta7.waitlistEmail") })).toBeInTheDocument();
+    expect(screen.queryByText(t("beta7.landingBodyUnknown"))).not.toBeInTheDocument();
   });
 
   it("landingHead declares exact title, description, and Open Graph meta", () => {
@@ -265,49 +318,21 @@ describe("public landing page", () => {
     expect(ogImage && "content" in ogImage ? ogImage.content : "").toMatch(/\/og\/default\.svg$/);
   });
 
-  it("landing reveals a section once it enters the viewport", async () => {
-    let observerCallback: IntersectionObserverCallback | undefined;
-    window.IntersectionObserver = class {
-      constructor(callback: IntersectionObserverCallback) {
-        observerCallback = callback;
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return [];
-      }
-      root = null;
-      rootMargin = "";
-      thresholds = [];
-    } as unknown as typeof IntersectionObserver;
-
-    render(
-      <Reveal>
-        <p>Treść sekcji</p>
-      </Reveal>,
-    );
-
-    const revealed = screen.getByText("Treść sekcji").closest("[data-reveal]");
-    expect(revealed).not.toHaveClass("is-visible");
-    act(() => observerCallback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
-    expect(revealed).toHaveClass("is-visible");
-  });
-
-  it("landing reveal shows content immediately when reduced motion is preferred", async () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-
+  it("shows story and account actions immediately with reduced motion and no viewport observer", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
     try {
-      render(
-        <Reveal>
-          <p>Treść dostępna od razu</p>
-        </Reveal>,
-      );
-
-      expect(screen.getByText("Treść dostępna od razu").closest("[data-reveal]")).toHaveClass("is-visible");
+      renderLanding();
+      expect(await screen.findByRole("heading", { name: t("landing.story.title") })).toBeVisible();
+      expect(screen.getByText(t("beta7.landingBodyOpen"))).toBeVisible();
     } finally {
-      window.matchMedia = originalMatchMedia;
+      vi.unstubAllGlobals();
     }
   });
 

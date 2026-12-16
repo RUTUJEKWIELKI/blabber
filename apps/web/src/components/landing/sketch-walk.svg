@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 220">
+  <!-- A tiny screenprint with a warm spot colour. -->
+  <path fill="#fffbee" d="M0 0h560v220H0z"/>
+  <circle fill="#ff855e" cx="358" cy="61" r="44"/>
+  <g stroke="#162d36" fill="none" stroke-width="2.5" stroke-linecap="round">
+    <path d="M183 21q8 0 11 5 2-8 12-9m-45 19q9-2 12 3 3-5 10-5m244-15q9 0 11 6 4-5 10-6"/>
+    <path stroke-width="1.5" d="M348 32h53m-40 4h57M211 50h-69m57 5h-35"/>
+  </g>
+
+  <!-- Old facades and the cafe's folded awning. -->
+  <path fill="#a1e4ce" d="M78 80h72V58h10v22h16v13h19V78h26v29h19v49H72Zm240 73v-33h24V92h31V80l19-14 21 15v20h63v58Z"/>
+  <path fill="#1c7768" d="M172 110h5v9h-5zm13 0h5v9h-5zm182-9h-5v12h5zm11-10h7v22h-7zm18 0h7v22h-7z"/>
+  <path fill="#ff855e" d="M0 0h58l65 57v104H0Z"/>
+  <path fill="#162d36" d="m40 0 85 48-2 12-88-46ZM0 28l69 25-2 37L0 71Zm87 31 16 6v26l-16-3ZM0 102h107v60H0Z"/>
+  <path fill="#fffbee" d="m9 31 6 1-2 51-6-2Zm34 12 4 1 1 46-5-2ZM20 106h5v55h-5zm58 4h4v52h-4z"/>
+  <path fill="#fffbee" d="m0 72 112 18 18 22H0Z"/>
+  <path fill="#ff855e" d="m9 74 21 3 8 36H11zm39 6 18 3 14 29H58zm35 5 16 3 16 24H95Z"/>
+  <path fill="none" stroke="#162d36" stroke-width="2.5" stroke-linejoin="round" d="m0 72 112 18 18 22H0m116 0v48"/>
+  <path fill="#fffbee" d="M46 147h4v14h-4zm-15-4h35v4H31Z"/>
+  <path fill="#a1e4ce" d="M32 126h22l-5 7H36Z"/>
+  <path fill="none" stroke="#fffbee" stroke-width="2" d="M41 126v-14m19 4v11m-2 0h4"/>
+
+  <path fill="none" stroke="#162d36" stroke-width="3" d="M104 60h36m-7 0v9"/>
+  <circle cx="133" cy="80" r="13" fill="#162d36"/>
+  <path fill="#fffbee" d="M125 76h12q1 10-6 10-5 0-6-10Z"/>
+  <circle cx="137" cy="79" r="3" fill="none" stroke="#fffbee" stroke-width="1.5"/>
+
+  <!-- Trees, paving and long afternoon shadows. -->
+  <path fill="#1c7768" d="M95 158q0-30 22-25 7-30 37-13 24-7 32 15 36-22 60 21Zm223 0c-2-22 27-43 50-28 12-23 38-15 42-2 5-31 33-41 56-23l94-47v120Z"/>
+  <path fill="#a1e4ce" d="M162 128c-23-8-28-70-9-73 21-4 35 46 21 67ZM560 1c-24-9-60 2-71 14-35-9-60 16-56 39-41-6-40 44-16 48-2 22 33 25 43 14 26 19 76 8 86-25l14-1Z"/>
+  <path fill="#1c7768" d="M467 79c15-16 49 1 53-32 19 9 22-19 40-12v98c-53 34-97 5-108-7 21-18 3-27 15-47Z"/>
+  <path fill="none" stroke="#162d36" stroke-width="3" stroke-linecap="round" d="M171 159q-3-47-14-77m7 25 5-12m-1 33-14-12m312 3-38-38m70 1 37-24m-64 23-19-29m32 83 59-42m-11 7 3-19"/>
+  <path fill="#162d36" d="m443 75 40 30-7-62 11 38 25-45-19 62 30-13-26 21 18 67h-33l3-58ZM0 159l560-5v11H0Z"/>
+  <path fill="#a1e4ce" d="m0 165 560-3v20l-188-4 55 15-340 5L0 213v-26l112-12-112 1Z"/>
+  <path fill="#1c7768" d="m259 167 115-2 68 19-71-5 39 12-274-4 56-9ZM0 166l110-1-81 19H0Zm560 1-69 1-13 9h82Z"/>
+
+  <!-- Spray, water, and carved basins. -->
+  <path fill="#395aea" d="M182 157q6-74 67-70-54 9-67 70Zm193-7q-20-62-64-60 46-13 64 60ZM272 76c-7-41-40-56-54-16 5-49 57-40 62 12 7-53 56-59 62-14-17-35-48-23-55 19Z"/>
+  <path fill="none" stroke="#395aea" stroke-width="3" stroke-linecap="round" d="m269 12 4 10m18-5 3-7m-13 15V8m-63 66v-5m124-1 1 6m-89 16q-55 6-47 57m99-56q47 10 47 56m-121-91q7-14 18-3m54-1q10-12 21 0"/>
+  <path fill="#162d36" d="m188 149 181-2v18q0 26-92 24t-89-22Z"/>
+  <path fill="#fffbee" d="M192 153h156v17c-18 15-137 19-156-2Z"/>
+  <ellipse fill="#a1e4ce" cx="278" cy="151" rx="90" ry="15" stroke="#162d36" stroke-width="3"/>
+  <ellipse fill="#395aea" cx="277" cy="155" rx="75" ry="10"/>
+  <path fill="#fffbee" d="m265 97 24 1 8 43 14 8v5q-27 5-62 0l1-8 11-7Z"/>
+  <path fill="#162d36" d="M236 80h88q-2 21-31 25l5 31 14 12v6l-24-1-5-46-13-1-8 31 2-35q-22-5-28-22Z"/>
+  <path fill="#a1e4ce" d="M248 89h54q-19 19-54 0Z"/>
+  <ellipse fill="#395aea" cx="279" cy="79" rx="44" ry="7" stroke="#162d36" stroke-width="3"/>
+  <path fill="none" stroke="#fffbee" stroke-width="2.5" stroke-linecap="round" d="M262 77h11m22 3h7m-90 73h19m102 4h11m-106 0h4"/>
+  <path fill="none" stroke="#395aea" stroke-width="4" stroke-linecap="round" d="M246 82q-23 24-14 57m83-57q17 19 9 53m-1 7-1 5m-88-1 1 4"/>
+  <path fill="none" stroke="#162d36" stroke-width="2" stroke-linecap="round" d="M204 170v5m6-4v5m7-3v5m9-4v3m5-2v4m43-75-3 18m-15 22 26 1m-143 24-33 12m-41 27 44-16m148 11 77-1m-37 6h13m67-17 36 7"/>
+
+  <!-- Parked bicycle beside the fountain. -->
+  <g fill="none" stroke="#162d36" stroke-width="3">
+    <circle cx="432" cy="168" r="19"/>
+    <circle cx="494" cy="168" r="19"/>
+    <path stroke="#ff855e" stroke-width="5" stroke-linejoin="round" d="m432 168 16-23 36-3-23 26h-29m30 0-19-32m51 32-14-37"/>
+    <path stroke-linecap="round" d="M437 135h13m33 1-2-10 11-3m-31 39 3 12h6"/>
+  </g>
+  <path fill="#162d36" d="m387 187 115-3 9 3-44 2Zm70-23q10-6 10 5 0 7-11 2Z"/>
+  <path fill="#ff855e" d="M560 170c-28 0-44 19-36 35-27-12-61-4-73 15h109Z"/>
+  <path fill="#1c7768" d="M0 192q53-17 69 14c21-15 69-3 76 14H0Z"/>
+  <path fill="#162d36" d="M0 124c41 8 49 65 42 79 15-25 42-28 47-31q0 27-24 44 52-28 60 4H0Zm560 21q-29 7-21 56-13-17-33-10 1 18 29 29h25Z"/>
+  <path fill="none" stroke="#fffbee" stroke-width="2" d="M16 152q15 26 18 56m8 12 34-36m16 30 19 2m438-40-3 39m-6-3-18-13"/>
+</svg>

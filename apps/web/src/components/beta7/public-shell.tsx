@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 export function PublicShell({ children }: { children: ReactNode }) {
   const { t, language } = useI18n();
   const { data: session, isPending } = authClient.useSession();
+  const access = isPending ? "pending" : session ? "member" : "unknown";
   return (
     <div
       lang={language}
@@ -21,12 +22,12 @@ export function PublicShell({ children }: { children: ReactNode }) {
       >
         {t("nav.skipToContent")}
       </a>
-      <LandingHeader isSignedIn={Boolean(session)} isPending={isPending} />
+      <LandingHeader access={access} />
       <main id="tresc" className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         {children}
         {session && <footer className="mt-6 border-t border-border pt-3"><FeedbackDialog /></footer>}
       </main>
-      <LandingFooter />
+      <LandingFooter access={access} />
     </div>
   );
 }
