@@ -837,6 +837,7 @@ export const pl: Record<MessageKey, string> = {
   "status.couldNotReach": "Nie udało się połączyć z serwerem.",
   "status.checkedAt": "Sprawdzono o {time}.",
   "status.refresh": "Odśwież",
+  "status.publicPage": "Publiczna strona statusu",
   "status.server": "Serwer",
   "status.reachable": "Dostępny",
   "status.respondingError": "Odpowiada błędem",

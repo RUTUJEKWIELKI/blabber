@@ -837,6 +837,7 @@ export const de: Record<MessageKey, string> = {
   "status.couldNotReach": "Der Server konnte nicht erreicht werden.",
   "status.checkedAt": "Geprüft um {time}.",
   "status.refresh": "Aktualisieren",
+  "status.publicPage": "Öffentliche Statusseite",
   "status.server": "Server",
   "status.reachable": "Erreichbar",
   "status.respondingError": "Antwortet mit einem Fehler",
