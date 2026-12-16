@@ -213,15 +213,17 @@ connections fail. Enabling one does not configure the other.
 
 ## Docs service
 
-Set `DOCS_ORIGIN` to the public docs origin, for example
-`https://docs.example.com`, before building. It defaults to
-`http://localhost:4000` and sets the metadata base, **not** the listening
-port or proxy routes. The docs require no API credentials or database.
+On Vercel, open `/docs` on the application domain. The docs service
+also handles `/_next/*`, `/api/search`, `/og/docs/*`, the Markdown
+exports and `/openapi/bot-v1.json`. Its rewrites must come before the
+broader API and web routes. Locally, use `http://localhost:4000/docs`.
 
-Serve the Next.js app on its own origin, including `/api/search`,
-`/_next/*`, `/og/docs/*` and the Markdown exports. The application
-rewrites send `/api/*` to Fastify and the fallback to the web app, not
-to Fumadocs.
+Set `DOCS_ORIGIN` before building to override the origin used for social
+preview images. Supply an origin such as `https://docs.example.com`,
+without a path. By default, the build uses `VERCEL_PROJECT_PRODUCTION_URL`,
+then `VERCEL_URL` over HTTPS, then `http://localhost:4000`. This setting
+does not change the listening port or routing. The docs require no API
+credentials or database.
 
 ## Verify the effective configuration
 

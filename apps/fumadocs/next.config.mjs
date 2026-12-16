@@ -13,7 +13,7 @@ const config = {
       },
       {
         source: "/docs/:path*.txt",
-        destination: "/llms.mdx/docs/:path*.txt",
+        destination: "/llms.mdx/docs/:path*.md",
       },
     ];
   },

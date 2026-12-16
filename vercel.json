@@ -24,6 +24,72 @@
   },
   "rewrites": [
     {
+      "source": "/docs",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/docs/(.*)",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/docs.md",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/docs.txt",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/_next/(.*)",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/api/search",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/og/docs/(.*)",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/llms.txt",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/llms-full.txt",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/llms.mdx/(.*)",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/openapi/bot-v1.json",
+      "destination": {
+        "service": "fumadocs"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"

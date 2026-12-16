@@ -94,6 +94,40 @@ function fixture(t: TestContext) {
   return { app, tokens, posts, owner, state, issue };
 }
 
+test("public discovery accepts either base URL and never personalizes its response", async (t) => {
+  const { app, issue } = fixture(t);
+  const index = await app.inject({ url: prefix });
+  assert.equal(index.statusCode, 200);
+  assert.equal(index.headers["cache-control"], "private, no-store");
+  assert.deepEqual(index.json(), {
+    version: "v1",
+    docs: "/docs/bot-api",
+    openapi: "/openapi/bot-v1.json",
+    endpoints: [
+      { method: "GET", path: prefix + "/me", auth: "bearer", scopes: [] },
+      { method: "GET", path: prefix + "/posts", auth: "bearer", scopes: ["posts:read"] },
+      { method: "POST", path: prefix + "/posts", auth: "bearer", scopes: ["posts:write"] },
+      { method: "GET", path: prefix + "/tokens", auth: "session", scopes: [] },
+      { method: "POST", path: prefix + "/tokens", auth: "session", scopes: [] },
+      { method: "DELETE", path: prefix + "/tokens/{id}", auth: "session", scopes: [] },
+    ],
+  });
+  const { token } = await issue();
+  const withHeaders = await app.inject({
+    url: prefix + "/", headers: { ...session, ...bearer(token), host: "other.example.test" },
+  });
+  assert.equal(withHeaders.statusCode, 200);
+  assert.equal(withHeaders.body, index.body);
+  assert.equal(withHeaders.headers["set-cookie"], undefined);
+  const query = await app.inject({ url: prefix + "?extra=1" });
+  assert.equal(query.statusCode, 400);
+  assert.deepEqual(query.json(), { error: "unexpected_query" });
+  for (const path of ["/me", "/posts", "/tokens"]) {
+    assert.equal((await app.inject({ url: prefix + path })).statusCode, 401);
+  }
+  assert.equal((await app.inject({ url: prefix + "/unknown" })).statusCode, 404);
+});
+
 test("session-only issue, one-time secret, owner-only list and revocation", async (t) => {
   const { app, issue, tokens } = fixture(t);
   const { token, credential } = await issue();
