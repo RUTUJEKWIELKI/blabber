@@ -414,6 +414,37 @@ async function isBlockedEitherWay(ctx: Ctx, otherId: string) {
   return Boolean(row);
 }
 
+/** Membership alone does not grant permission to write to an existing DM.
+ * Resolve the peer at write time, and fail closed on missing or ambiguous rows. */
+async function requireDmWriteAccess(
+  ctx: Ctx,
+  conversationId: string,
+  operation: "send" | "edit" | "forward" | "interact",
+) {
+  const peers = await ctx.db.conversationParticipant.findMany({
+    where: { conversationId, userId: { not: me(ctx) } },
+    select: { userId: true, status: true },
+    take: 2,
+  });
+  const peer = peers[0];
+  if (
+    peers.length !== 1 || !peer ||
+    (peer.status !== "active" && peer.status !== "request") ||
+    (await isBlockedEitherWay(ctx, peer.userId))
+  ) {
+    throw forbidden("You cannot message this person");
+  }
+  // An edit does not create another message. New sends and forwards share
+  // the same one-message budget until the other person accepts the DM.
+  if (peer.status === "request" && operation === "interact") {
+    throw forbidden("Wait for them to accept your message request");
+  }
+  if (peer.status === "request" && (operation === "send" || operation === "forward")) {
+    const sent = await ctx.db.message.count({ where: { conversationId, senderId: me(ctx) } });
+    if (sent >= 1) throw forbidden("Wait for them to accept your message request");
+  }
+}
+
 async function follows(ctx: Ctx, followerId: string, followingId: string) {
   const row = await ctx.db.follow.findUnique({
     where: { followerId_followingId: { followerId, followingId } },
@@ -871,13 +902,7 @@ export const chatRouter = router({
         throw forbidden("Only moderators can mention everyone");
       }
       if (conversation.type === "dm") {
-        const others = await ctx.db.conversationParticipant.findMany({
-          where: { conversationId: input.conversationId, userId: { not: me(ctx) } },
-        });
-        const other = others[0];
-        if (other && (await isBlockedEitherWay(ctx, other.userId))) {
-          throw forbidden("You cannot message this person");
-        }
+        await requireDmWriteAccess(ctx, input.conversationId, "send");
         if (participant.status === "request") {
           // Replying to a message request accepts it.
           await ctx.db.conversationParticipant.update({
@@ -885,14 +910,6 @@ export const chatRouter = router({
             data: { status: "active" },
           });
           participant.status = "active";
-        } else if (other?.status === "request") {
-          // One message until the request is accepted.
-          const sent = await ctx.db.message.count({
-            where: { conversationId: input.conversationId, senderId: me(ctx) },
-          });
-          if (sent >= 1) {
-            throw forbidden("Wait for them to accept your message request");
-          }
         }
       } else if (!canWriteInConversation(conversation.type, participant.role, participant.status)) {
         throw forbidden(
@@ -1029,9 +1046,10 @@ export const chatRouter = router({
   editMessage: protectedProcedure
     .input(z.object({ messageId: z.string().min(1), content: z.string().trim().min(1).max(4000) }))
     .mutation(async ({ ctx, input }) => {
-      const { message } = await requireMessage(ctx, input.messageId);
+      const { message, conversation } = await requireMessage(ctx, input.messageId);
       if (message.senderId !== me(ctx)) throw forbidden("You can only edit your own messages");
       if (message.deletedAt) throw forbidden("That message was deleted");
+      if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "edit");
       await ctx.db.message.update({
         where: { id: input.messageId },
         data: { content: input.content, editedAt: new Date() },
@@ -1089,6 +1107,7 @@ export const chatRouter = router({
     .input(z.object({ messageId: z.string().min(1), pinned: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const { message, conversation, participant } = await requireMessage(ctx, input.messageId);
+      if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       if (conversation.type !== "dm" && !isModeratorRole(participant.role)) {
         throw forbidden("Only moderators can pin messages");
       }
@@ -1107,7 +1126,8 @@ export const chatRouter = router({
   react: protectedProcedure
     .input(z.object({ messageId: z.string().min(1), emoji: z.string().trim().min(1).max(16) }))
     .mutation(async ({ ctx, input }) => {
-      const { message } = await requireMessage(ctx, input.messageId);
+      const { message, conversation } = await requireMessage(ctx, input.messageId);
+      if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       const where = {
         messageId_userId_emoji: { messageId: input.messageId, userId: me(ctx), emoji: input.emoji },
       };
@@ -1137,6 +1157,7 @@ export const chatRouter = router({
       if (!canWriteInConversation(target.type, participant.role, participant.status)) {
         throw forbidden("You cannot write in this conversation");
       }
+      if (target.type === "dm") await requireDmWriteAccess(ctx, input.conversationId, "forward");
       const created = await ctx.db.message.create({
         data: {
           conversationId: input.conversationId,
@@ -1185,7 +1206,8 @@ export const chatRouter = router({
   voteChatPoll: protectedProcedure
     .input(z.object({ messageId: z.string().min(1), optionIndex: z.number().int().min(0).max(5) }))
     .mutation(async ({ ctx, input }) => {
-      const { message } = await requireMessage(ctx, input.messageId);
+      const { message, conversation } = await requireMessage(ctx, input.messageId);
+      if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       if (!message.poll?.options?.length) throw notFound("poll");
       if (input.optionIndex >= message.poll.options.length) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "That poll option does not exist" });
@@ -1234,6 +1256,8 @@ export const chatRouter = router({
 
   typing: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await requireParticipant(ctx, input.conversationId);
+    const conversation = await getConversation(ctx, input.conversationId);
+    if (conversation.type === "dm") await requireDmWriteAccess(ctx, input.conversationId, "interact");
     await publishToConversation(ctx, input.conversationId, { type: "typing" });
     return { ok: true };
   }),
@@ -1383,6 +1407,9 @@ export const chatRouter = router({
     .mutation(async ({ ctx, input }) => {
       const participant = await getParticipant(ctx, input.conversationId, me(ctx));
       if (!participant || participant.status !== "request") throw notFound("message request");
+      if (input.accept && (await getConversation(ctx, input.conversationId)).type === "dm") {
+        await requireDmWriteAccess(ctx, input.conversationId, "interact");
+      }
       await ctx.db.conversationParticipant.update({
         where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
         data: input.accept
@@ -1590,12 +1617,21 @@ export const chatRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const call = await requireCallParty(ctx, input.callId);
+      // A named callee marks a direct call. Allow both parties to terminate
+      // after a block, but never attach user data to its cleanup signal.
+      const directCleanup = Boolean(call.calleeId) && (input.type === "hangup" || input.type === "reject");
+      if (call.calleeId && !directCleanup) {
+        if (!call.conversationId) throw forbidden("You cannot call this person");
+        await requireParticipant(ctx, call.conversationId);
+        await requireDmWriteAccess(ctx, call.conversationId, "interact");
+      }
+      const payload = directCleanup ? {} : input.payload;
       const signal = await ctx.db.callSignal.create({
         data: {
           callId: input.callId,
           fromUserId: me(ctx),
           type: input.type,
-          payload: (input.payload ?? {}) as any,
+          payload: (payload ?? {}) as any,
         },
       });
       if (input.type === "answer" && call.status === "ringing") {
@@ -1618,7 +1654,7 @@ export const chatRouter = router({
           conversationId: call.conversationId ?? undefined,
           callId: input.callId,
           userId: me(ctx),
-          payload: { signalType: input.type, data: input.payload ?? null, signalId: signal.id },
+          payload: { signalType: input.type, data: payload ?? null, signalId: signal.id },
         },
       );
       return { signalId: signal.id };

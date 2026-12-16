@@ -11,6 +11,7 @@ type BotOptions = {
   db: Database;
   webOrigins: readonly string[];
   sessionUserId: (request: FastifyRequest) => Promise<string | null>;
+  allowOAuth?: boolean;
   redis?: null; // force the per-instance limiter in tests
 };
 
@@ -36,7 +37,7 @@ function limited(reply: FastifyReply) {
 // Check current account state on every use. In particular, a bot must not
 // outlive the session purge on deactivation, or retain elevated access to
 // posts after an owner takes their profile private. DB errors fail closed.
-async function activeOwner(db: Database, userId: string) {
+export async function activeOwner(db: Database, userId: string) {
   const [owner, state, deletion] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
@@ -108,13 +109,17 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
     const token = /^Bearer (ibot_[A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization ?? "")?.[1];
     const row = token && await db.botToken.findUnique({
       where: { tokenHash: digest(token) },
-      select: { ...credentialSelect, ownerId: true },
+      select: { ...credentialSelect, ownerId: true, oauthApp: { select: { ownerId: true } } },
     });
     if (!row || row.expiresAt <= new Date()) {
       reply.header("WWW-Authenticate", "Bearer").code(401).send({ error: "invalid_token" });
       return null;
     }
-    const { ownerId, ...credential } = row;
+    const { ownerId, oauthApp, ...credential } = row;
+    if (oauthApp && (!options.allowOAuth || !await activeOwner(db, oauthApp.ownerId))) {
+      reply.header("WWW-Authenticate", "Bearer").code(401).send({ error: "invalid_token" });
+      return null;
+    }
     if (!await automation.allow(ownerId)) {
       limited(reply);
       return null;

@@ -1,0 +1,104 @@
+---
+title: OAuth for bots
+description: Register an app, request consent with S256 PKCE and exchange an authorization code for a scoped Bot API token.
+---
+
+Use OAuth when **another account** should authorize your integration without
+giving you a password, session cookie or personal bot token. For a bot you run
+only for yourself, a [personal token](./first-bot.mdx) is simpler.
+
+This is delegated access to [Bot API v1](./bot-api.mdx), not Google, GitHub
+or Apple sign-in. It grants no browser session, tRPC, DM or event-stream access.
+The app is a public OAuth client: it has a client ID, not a client secret.
+Each authorization uses a fresh proof key (PKCE with S256).
+
+The operator must enable [Bot OAuth](./configuration.mdx#bot-oauth) after
+applying the database migrations. It is off by default. Both the developer
+and the account granting access must be active and public.
+
+## 1. Register the app
+
+1. In incommon, open **Settings → Account → OAuth apps** on the developer account.
+2. Enter a recognizable name and the exact callback URL your application handles,
+   for example `https://app.example.test/incommon/callback`. Register the app and copy its client ID.
+3. Keep the API origin, client ID and redirect URI in trusted application configuration. The user granting access signs in to incommon separately.
+
+Use an HTTPS callback without credentials, wildcards, a query string or a
+fragment. Even a trailing slash changes the URI. Plain HTTP callbacks on
+`localhost` or `127.0.0.1` are for explicitly enabled local development only.
+
+## 2. Start a read-only request
+
+After [installing the SDK](./sdk.mdx), put these functions in your Node.js
+backend. Replace the three example configuration values with your own.
+The two session functions are supplied by **your application**: `savePending`
+stores the pending request for the initiating browser; `takePending` retrieves
+and removes it atomically from that same session.
+
+```js
+import { createOAuthRequest, exchangeOAuthCode, IncommonClient } from "incommon.js";
+
+const config = {
+  origin: "https://api.example.test",
+  clientId: "example-client-id",
+  redirectUri: "https://app.example.test/incommon/callback",
+  scopes: ["posts:read"],
+};
+
+export async function beginAuthorization(savePending) {
+  const { authorizationUrl, state, codeVerifier } = await createOAuthRequest(config);
+  await savePending({ state, codeVerifier });
+  return authorizationUrl;
+}
+
+export async function finishAuthorization(callbackUrl, takePending) {
+  const pending = await takePending();
+  if (!pending) throw new Error("Restart authorization");
+  const grant = await exchangeOAuthCode({
+    ...config,
+    state: pending.state,
+    codeVerifier: pending.codeVerifier,
+    callbackUrl,
+  });
+  const client = new IncommonClient({ origin: config.origin, token: grant.accessToken });
+  const { owner, credential } = await client.me();
+  return { ownerId: owner.id, credentialId: credential.id, client };
+}
+```
+
+- **Start route:** save the pending values server-side with a short expiry. Redirect the browser to the returned authorization URL. Keep the verifier out of URLs and browser storage. Allow one pending attempt per session or track attempts separately.
+- **Consent:** the signed-in user checks the requesting app, callback and exact permissions, then allows or denies access. Denial must never create a token. Ask only for `posts:read` unless the user specifically wants public publishing.
+- **Callback route:** pass the complete absolute callback URL, including its query string, to `finishAuthorization`. Use your configured callback origin, not an untrusted request header. The SDK checks the callback and state before exchanging a code. Do not fetch a callback URL supplied by a user.
+- **After success:** keep the client server-side. Bind the verified owner ID to the correct user in your application, and use `client.listPosts()` to read eligible posts. If you need a later job, store the token securely with its expiry. Never return the token or the client to the browser.
+
+On denial, expiry or validation failure, discard pending state and require a
+fresh authorization. Do not log callback URLs, authorization codes, verifiers
+or tokens. Redirect the browser to a clean application URL after processing the callback.
+
+## HTTP contract
+
+All paths below are on the trusted **API origin**. App management uses the
+incommon browser session, not a bearer token. Mutations also require a trusted
+web origin. The SDK handles the authorization request and code exchange, not app registration.
+
+| Route | Request or result |
+| --- | --- |
+| `GET /api/oauth/apps` | List the signed-in developer's apps. |
+| `POST /api/oauth/apps` | JSON `{ name, redirectUri }`. Registers a public client. |
+| `DELETE /api/oauth/apps/:id` | The developer deletes their own app and invalidates its grants. |
+| `GET /api/oauth/authorize` | Browser request with `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge` and `code_challenge_method=S256`. |
+| `POST /api/oauth/authorize` | The server's consent form submits the signed-in user's decision. Do not automate consent. |
+| `POST /api/oauth/token` | Form-encoded `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. No client secret. |
+
+The `scope` value lists one or both permissions separated by a space:
+`posts:read` and `posts:write`. Neither includes the other. The consent
+request expires after five minutes. An approved code is single-use and
+expires after five minutes. The token response contains `access_token`,
+`token_type` (`Bearer`), `expires_in` (seconds) and `scope`. Access tokens
+last one hour. **No refresh token is issued.** Reauthorize after expiry.
+
+## Revoke access and test the result
+
+- **Account granting access:** in **Settings → Account → Bot API**, revoke the credential for the app. A new `client.me()` request with that token should return HTTP 401.
+- **Developer retiring an integration:** delete the registration under **OAuth apps**. This invalidates tokens and pending authorizations for that app, not just your own token. Use a disposable registration for testing.
+- **Before release:** test denial, read-only approval, an empty post list, expiry and revocation with separate test accounts. Do not automatically retry a code exchange if its outcome is unknown. Start a new flow instead.

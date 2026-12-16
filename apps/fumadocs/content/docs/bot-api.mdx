@@ -8,7 +8,8 @@ user. Published posts appear under the owner's name. Start with a
 disposable public account and `posts:read`. A read-only token cannot post. Bot API v1 is HTTP only: no WebSocket, SSE,
 or webhook subscriptions. [See the scheduled alternative](./realtime.mdx#what-bots-can-do-instead).
 
-New to bots? [Build your first bot](./first-bot.mdx) before using this reference.
+New to bots? [Build your first bot](./first-bot.mdx) before using this reference. For typed clients, see [incommon.js](./sdk.mdx).
+The optional [OAuth app flow](./bot-oauth.mdx) issues short-lived tokens after user consent.
 
 Download the [Bot API v1 OpenAPI document](/openapi/bot-v1.json) for client tooling.
 Use the API origin, not the documentation site. All paths below start
@@ -64,7 +65,7 @@ stores a SHA-256 digest, not a recoverable secret.
 A credential contains `id`, `name`, `scopes`, `createdAt` and `expiresAt`.
 Use a nonempty name up to 64 characters after trimming, without control
 characters. Supply one or both distinct scopes: `posts:read` and
-`posts:write`. Neither implies the other. Tokens expire after **30 days**,
+`posts:write`. Neither implies the other. Personal tokens expire after **30 days**,
 with up to **10 active tokens per owner**.
 
 ## 2. Confirm identity before reading

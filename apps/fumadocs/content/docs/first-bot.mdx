@@ -52,7 +52,7 @@ if (credential.scopes.length !== 1 || credential.scopes[0] !== "posts:read") {
   throw new Error("Use a read-only token");
 }
 const { posts } = await get("/posts");
-console.log("Connected as @" + owner.username);
+console.log("Connected as " + (owner.username ? "@" + owner.username : owner.id));
 console.log("Eligible posts:", posts.length);
 console.log("Latest:", posts[0]?.createdAt ?? "none yet");
 ```
@@ -85,5 +85,7 @@ Latest: none yet
 ## Stop or extend the bot
 
 Done testing? In **Settings → Account → Bot API**, choose **Revoke** next to `Post checker` and confirm. Run the command again to see `/me: HTTP 401`, then delete the test `.env`.
+
+For a reusable typed client, try [incommon.js](./sdk.mdx).
 
 To [run on a schedule](./integration-recipes.mdx#monitor-an-account-on-a-schedule) or [publish a post with confirmation](./integration-recipes.mdx#confirm-a-one-off-public-post), start with the [shared client](./integration-recipes.mdx#prepare-a-bot-client). Keep publishing on a separate write-only token. See [realtime options for bots](./realtime.mdx#what-bots-can-do-instead) for what polling can and cannot recover.

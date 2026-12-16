@@ -1,9 +1,8 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
-
-const ts = createRequire(new URL("../../../package.json", import.meta.url))("typescript");
+// TypeScript 7 no longer exposes the JavaScript compiler API used here.
+import ts from "typescript-ast";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const routerEntry = join(root, "packages/api/src/routers/index.ts");
