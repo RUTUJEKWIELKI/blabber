@@ -9,7 +9,7 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 test("registered app uses consent and PKCE; removing the app revokes access", async ({ browser, page, request }) => {
   test.skip(process.env.BOT_OAUTH_ENABLED !== "true", "The test server must opt into Bot OAuth");
   const api = "http://localhost:3000";
-  const redirectUri = "http://localhost:3001/oauth-test-callback";
+  const redirectUri = "http://localhost:3001/robots.txt";
   const developer = uniqueUser("oauthdev");
   const grantingUser = uniqueUser("oauthuser");
   await register(page, developer);
@@ -43,20 +43,17 @@ test("registered app uses consent and PKCE; removing the app revokes access", as
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }).toString();
 
-    let code: string | null = null;
-    let stateMatches = false;
-    await grantPage.route(redirectUri + "?**", async (route) => {
-      const result = new URL(route.request().url());
-      code = result.searchParams.get("code");
-      stateMatches = result.searchParams.get("state") === state;
-      await route.fulfill({ contentType: "text/plain", body: "Callback received" });
-    });
     await grantPage.goto(authorize.href);
     await expect(grantPage.getByRole("heading", { name: "Allow access to your incommon account?" })).toBeVisible();
     await expect(grantPage.getByText("@" + grantingUser.username, { exact: true })).toBeVisible();
-    await grantPage.getByRole("button", { name: "Allow access", exact: true }).click();
-    await expect(grantPage.getByText("Callback received", { exact: true })).toBeVisible();
-    expect(stateMatches && typeof code === "string").toBe(true);
+    await Promise.all([
+      grantPage.waitForURL((url) => url.origin + url.pathname === redirectUri, { waitUntil: "commit" }),
+      grantPage.getByRole("button", { name: "Allow access", exact: true }).click(),
+    ]);
+    const result = new URL(grantPage.url());
+    const code = result.searchParams.get("code");
+    expect(result.searchParams.get("state") === state && Boolean(code)).toBe(true);
+    await grantPage.goto("about:blank");
     const tokenResponse = await request.post(api + "/api/oauth/token", { form: {
       grant_type: "authorization_code", client_id: clientId,
       redirect_uri: redirectUri, code: code ?? "", code_verifier: verifier,
