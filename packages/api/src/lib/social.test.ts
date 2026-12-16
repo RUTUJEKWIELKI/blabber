@@ -205,7 +205,7 @@ test("verifyDomainToken: DNS TXT match, metatag match, private IP refused", asyn
   const token = "abc123";
   const dnsOk = await verifyDomainToken("example.com", token, {
     resolveTxt: async (name) => (name === "example.com" ? [[domainTxtValue(token)]] : []),
-    fetchFn: async () => {
+    requestHomepage: async () => {
       throw new Error("must not fetch when DNS matches");
     },
   });
@@ -214,8 +214,8 @@ test("verifyDomainToken: DNS TXT match, metatag match, private IP refused", asyn
   const metaOk = await verifyDomainToken("example.com", token, {
     resolveTxt: async () => [],
     lookupAll: async () => [{ address: "93.184.216.34" }],
-    fetchFn: async () =>
-      new Response(`<html><head><meta name="incommon-verify" content="${token}"></head></html>`, { status: 200 }),
+    requestHomepage: async () =>
+      new Response(`<html><head><meta name="incommon-verify" content="${token}"></head></html>`, { headers: { "content-type": "text/html" } }),
   });
   assert.deepEqual(metaOk, { verified: true, method: "metatag" });
 
@@ -223,7 +223,7 @@ test("verifyDomainToken: DNS TXT match, metatag match, private IP refused", asyn
   const privateIp = await verifyDomainToken("example.com", token, {
     resolveTxt: async () => [],
     lookupAll: async () => [{ address: "127.0.0.1" }],
-    fetchFn: async () => {
+    requestHomepage: async () => {
       fetched = true;
       return new Response("nope", { status: 200 });
     },

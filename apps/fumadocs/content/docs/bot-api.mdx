@@ -198,6 +198,19 @@ fall back to per-instance counters if Redis is unavailable.
 | `409` | Revoke an unused token for `token_limit`. For `retry_issuance`, retry after a short delay. |
 | `413` / `415` | Both POST bodies are limited to 4,096 bytes. Use JSON with its content type. |
 | `429` | Pause at least the `Retry-After` interval (60 seconds), then stagger retries. |
+| `503` | `maintenance`: wait for `Retry-After`. For `bot_setup_required`, the operator must finish database setup before reloading the token list. |
+
+An empty list is different from a failed read. **Reload tokens** repeats
+only the metadata request. If creation was interrupted, first revoke any
+new credential whose secret was lost. After an interrupted revocation,
+check whether the credential is still listed before trying again.
+
+For operators: building the app generates a Prisma client; it does not
+apply database migrations. Check the target database and backups, then
+use the documented production migration procedure. This revision needs
+both `20261217040000_bot_tokens` and `20261217050000_bot_oauth`, even when
+OAuth issuance is disabled. A successful discovery index does not prove
+that authenticated token storage is ready.
 
 Application errors use an `error` field. Proxies and framework errors
 can have a different shape. Check HTTP status before parsing a response,

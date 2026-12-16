@@ -1,3 +1,4 @@
+import { profileDomain } from "../lib/domain-verification";
 import { readPage } from "../lib/reader";
 import { createSharedRateLimiter } from "../lib/rate-limit";
 import { randomBytes } from "node:crypto";
@@ -237,6 +238,12 @@ async function requireVisibleStory(db: any, me: string, storyId: string) {
 }
 
 const readerLimit = createSharedRateLimiter({ name: "private-reader", limit: 20, windowMs: 60000 });
+
+const domainLimit = createSharedRateLimiter({ name: "domain-verify", limit: 6, windowMs: 60_000 });
+const expectedToken = z.string().max(128).nullable().optional();
+function domainConflict(): never {
+  throw new TRPCError({ code: "CONFLICT", message: "Domain verification changed" });
+}
 
 export const socialRouter = router({
   readPage: protectedProcedure.input(z.object({ url: z.string().max(2048) })).mutation(async ({ ctx, input }) => {
@@ -1215,11 +1222,7 @@ export const socialRouter = router({
         interestsSection: meta?.interestsSection ?? true,
         interests: interests.map((row: any) => row.slug as string),
         guestbookEnabled: meta?.guestbookEnabled ?? true,
-        domain: meta?.domainVerifiedAt ? (meta.domain ?? null) : null,
-        domainVerified: Boolean(meta?.domainVerifiedAt),
-        // Owner-only verification state (never the token to anyone else).
-        pendingDomain: isSelf ? (meta?.domain ?? null) : null,
-        domainToken: isSelf ? (meta?.domainToken ?? null) : null,
+        ...profileDomain(meta, isSelf),
         badges,
         guestbook: guestbook
           .map((entry: any) => ({
@@ -1307,57 +1310,72 @@ export const socialRouter = router({
     }),
 
   domainStart: protectedProcedure
-    .input(z.object({ domain: z.string().trim().min(4).max(253) }))
+    .input(z.object({ domain: z.string().trim().min(1).max(253), expectedToken }))
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
-      const me = ctx.session.user.id;
+      const userId = ctx.session.user.id;
       const domain = normalizeDomain(input.domain);
       if (!domain) throw new TRPCError({ code: "BAD_REQUEST", message: "Enter a valid domain" });
-      const existing = await db.profileMeta.findUnique({ where: { userId: me } });
-      const token =
-        existing?.domain === domain && existing?.domainToken
-          ? existing.domainToken
-          : randomBytes(18).toString("hex");
-      await db.profileMeta.upsert({
-        where: { userId: me },
-        create: { userId: me, domain, domainToken: token, domainVerifiedAt: null },
-        update: {
-          domain,
-          domainToken: token,
-          ...(existing?.domain === domain ? {} : { domainVerifiedAt: null }),
-        },
+
+      const existing = await db.profileMeta.upsert({
+        where: { userId }, create: { userId }, update: {},
       });
+      if (input.expectedToken !== undefined && input.expectedToken !== existing.domainToken) domainConflict();
+      // Retrying the same challenge must not invalidate an already published record.
+      let token: string = existing.domainToken;
+      if (existing.domain !== domain || !token) {
+        token = randomBytes(18).toString("hex");
+        const changed = await db.profileMeta.updateMany({
+          where: { userId, domain: existing.domain, domainToken: existing.domainToken },
+          data: { domain, domainToken: token, domainVerifiedAt: null },
+        });
+        if (changed.count !== 1) domainConflict();
+      }
       return {
-        domain,
-        token,
-        txtName: domain,
-        txtValue: domainTxtValue(token),
+        domain, token, txtName: domain, txtValue: domainTxtValue(token),
         metaTag: `<meta name="incommon-verify" content="${token}">`,
       };
     }),
 
-  domainVerify: protectedProcedure.mutation(async ({ ctx }) => {
-    const db = ctx.db as any;
-    const me = ctx.session.user.id;
-    const meta = await db.profileMeta.findUnique({ where: { userId: me } });
-    if (!meta?.domain || !meta?.domainToken) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Start domain verification first" });
-    }
-    if (meta.domainVerifiedAt) return { verified: true, method: null, domain: meta.domain };
-    const result = await verifyDomainToken(meta.domain, meta.domainToken);
-    if (result.verified) {
-      await db.profileMeta.update({ where: { userId: me }, data: { domainVerifiedAt: new Date() } });
-    }
-    return { verified: result.verified, method: result.method, domain: meta.domain };
-  }),
+  domainVerify: protectedProcedure
+    .input(z.object({ expectedToken }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const db = ctx.db as any;
+      const userId = ctx.session.user.id;
+      const meta = await db.profileMeta.findUnique({ where: { userId } });
+      if (input?.expectedToken !== undefined && meta?.domainToken !== input.expectedToken) domainConflict();
+      if (!meta?.domain || !meta?.domainToken) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Start domain verification first" });
+      }
+      if (!await domainLimit.allow(userId)) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many domain checks" });
+      }
 
-  domainRemove: protectedProcedure.mutation(async ({ ctx }) => {
-    const db = ctx.db as any;
-    await db.profileMeta.upsert({
-      where: { userId: ctx.session.user.id },
-      create: { userId: ctx.session.user.id },
-      update: { domain: null, domainToken: null, domainVerifiedAt: null },
-    });
-    return { removed: true };
-  }),
+      // Never reuse a previous success. Results only apply to the exact claim checked,
+      // including its previous timestamp, so a late response cannot overwrite a newer check.
+      const { domain, domainToken, domainVerifiedAt } = meta;
+      const result = await verifyDomainToken(domain, domainToken);
+      const next = result.verified ? new Date() : result.reason === "unavailable" ? domainVerifiedAt : null;
+      const changed = await db.profileMeta.updateMany({
+        where: { userId, domain, domainToken, domainVerifiedAt },
+        data: { domainVerifiedAt: next },
+      });
+      if (changed.count !== 1) domainConflict();
+      return { ...result, domain: domain as string };
+    }),
+
+  domainRemove: protectedProcedure
+    .input(z.object({ expectedToken }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const db = ctx.db as any;
+      const changed = await db.profileMeta.updateMany({
+        where: {
+          userId: ctx.session.user.id,
+          ...(input?.expectedToken !== undefined ? { domainToken: input.expectedToken } : {}),
+        },
+        data: { domain: null, domainToken: null, domainVerifiedAt: null },
+      });
+      if (!changed.count && input?.expectedToken) domainConflict();
+      return { removed: true };
+    }),
 });

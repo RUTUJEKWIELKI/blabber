@@ -11,7 +11,7 @@
 
 import { invisiblePostIds, isPostVisible } from "./post-visibility";
 
-import { fetchWithTimeout, getBreaker, withTimeout } from "./resilience";
+import { fetchWithTimeout, getBreaker } from "./resilience";
 
 export type PostVisibility = "public" | "friends" | "closeFriends" | "list" | "onlyMe";
 export type ReplyPolicy = "everyone" | "following" | "friends" | "nobody";
@@ -473,100 +473,8 @@ export function validateStoryElements(input: unknown): StoryElement[] {
 }
 
 // ---------------------------------------------------------------------------
-// Domain verification (Profile 3.0). The owner publishes the token as a
-// DNS TXT record `incommon-verify=<token>` on the domain (or the
-// _incommon-verify subdomain), or as <meta name="incommon-verify">.
-// ---------------------------------------------------------------------------
-
-export function normalizeDomain(input: string): string | null {
-  const value = input.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\.$/, "");
-  if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value)) return null;
-  if (value.endsWith(".local") || value.endsWith(".internal") || value === "localhost") return null;
-  return value;
-}
-
-export function domainTxtValue(token: string): string {
-  return `incommon-verify=${token}`;
-}
-
-/** True for loopback/private/link-local/reserved IPs (SSRF guard). */
-export function isPrivateIp(ip: string): boolean {
-  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-  const lower = ip.toLowerCase();
-  if (lower === "::1" || lower === "::") return true;
-  if (lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) return true;
-  if (lower.startsWith("::ffff:")) return isPrivateIp(lower.slice(7));
-  return false;
-}
-
-/**
- * Live domain check: DNS TXT first, then the metatag over HTTPS with an
- * SSRF guard (every resolved address must be public, redirects are not
- * followed, body read is capped). Returns which method matched.
- */
-export async function verifyDomainToken(
-  domain: string,
-  token: string,
-  deps: {
-    resolveTxt?: (name: string) => Promise<string[][]>;
-    lookupAll?: (name: string) => Promise<Array<{ address: string }>>;
-    fetchFn?: typeof fetch;
-  } = {},
-): Promise<{ verified: boolean; method: "dns" | "metatag" | null }> {
-  const expected = domainTxtValue(token);
-  const resolveTxt =
-    deps.resolveTxt ??
-    (async (name: string) => {
-      const dns = await import("node:dns/promises");
-      return dns.resolveTxt(name);
-    });
-  for (const name of [domain, `_incommon-verify.${domain}`]) {
-    try {
-      const records = await withTimeout(resolveTxt(name), 5_000, "dns txt");
-      if (records.some((chunks) => chunks.join("").trim() === expected)) {
-        return { verified: true, method: "dns" };
-      }
-    } catch {
-      // No TXT record (or NXDOMAIN): fall through to the metatag check.
-    }
-  }
-  try {
-    const lookupAll =
-      deps.lookupAll ??
-      (async (name: string) => {
-        const dns = await import("node:dns/promises");
-        return dns.lookup(name, { all: true });
-      });
-    const addresses = await withTimeout(lookupAll(domain), 5_000, "dns lookup");
-    if (!addresses.length || addresses.some((row) => isPrivateIp(row.address))) {
-      return { verified: false, method: null };
-    }
-    const fetchFn = deps.fetchFn ?? fetch;
-    const response = await fetchFn(`https://${domain}/`, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(8000),
-      headers: { "user-agent": "incommon-domain-verify/1.0" },
-    });
-    if (!response.ok) return { verified: false, method: null };
-    const body = (await response.text()).slice(0, 256 * 1024);
-    const meta = body.match(/<meta[^>]+name=["']incommon-verify["'][^>]*>/i)?.[0] ?? "";
-    const content = meta.match(/content=["']([^"']+)["']/i)?.[1]?.trim();
-    if (content === token) return { verified: true, method: "metatag" };
-  } catch {
-    // Network/TLS failure: not verified, owner can retry.
-  }
-  return { verified: false, method: null };
-}
+// Keep existing imports stable while isolating the network and proof rules.
+export { domainTxtValue, isPrivateIp, normalizeDomain, verifyDomainToken } from "./domain-verification";
 
 // ---------------------------------------------------------------------------
 // LibreTranslate (optional). Without LIBRETRANSLATE_URL the feature is

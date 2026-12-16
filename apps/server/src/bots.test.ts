@@ -6,6 +6,7 @@ import type { Database } from "@blabber/db";
 import Fastify from "fastify";
 
 import { registerBotRoutes } from "./bots";
+import { registerMaintenance } from "./maintenance";
 
 const prefix = "/api/bots/v1";
 const origin = "https://web.example.test";
@@ -251,4 +252,36 @@ test("REST bot publication cannot bypass content checks or echo blocked text", a
   assert.equal(response.statusCode, 400);
   assert.deepEqual(response.json(), { error: "content_policy" });
   assert.deepEqual(posts, []);
+});
+
+test("an unavailable token schema is never an empty list or a leaked database exception", async (t) => {
+  for (const [dbCode, status, code] of [
+    ["P2021", 503, "bot_setup_required"],
+    ["P2022", 503, "bot_setup_required"],
+    ["P1001", 500, "bot_request_failed"],
+  ] as const) {
+    const app = Fastify({ logger: false });
+    t.after(() => app.close());
+    const errors: unknown[] = [];
+    registerMaintenance(app, {
+      featureFlag: { findUnique: async () => null },
+      errorLog: { create: async (entry) => errors.push(entry) },
+    });
+    const db = { botToken: { findMany: async () => {
+      throw Object.assign(new Error("internal-db-detail"), { code: dbCode });
+    } } };
+    registerBotRoutes(app, {
+      db: db as unknown as Database, redis: null, webOrigins: [origin],
+      sessionUserId: async (req) => req.headers.cookie ? "owner" : null,
+    });
+    const url = prefix + "/tokens";
+    assert.equal((await app.inject({ url })).statusCode, 401);
+    const list = await app.inject({ url, headers: session });
+    assert.equal(list.statusCode, status);
+    assert.deepEqual(list.json(), { statusCode: status, error: code, message: code });
+    assert.equal(list.headers["cache-control"], "private, no-store");
+    assert.equal(errors.length, 1);
+    assert.match(JSON.stringify(errors), new RegExp(code));
+    assert.doesNotMatch(JSON.stringify(errors), /internal-db-detail|test=owner|P2021|P2022|P1001/);
+  }
 });

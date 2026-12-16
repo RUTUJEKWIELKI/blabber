@@ -66,11 +66,20 @@ and the `social.*` procedures return a missing-table error.
   hidden entries are visible only to the owner.
 - Badges: `Badge`/`UserBadge` from Stage 6 displayed on the profile
   (no tables = no badges).
-- Domain verification: a token, a TXT record `incommon-verify=<token>` on
-  the domain or `_incommon-verify.<domain>`, alternatively a meta tag
-  `<meta name="incommon-verify">` fetched over HTTPS with SSRF protection
-  (all resolved addresses must be public, no redirects,
-  size limit). Without a domain the profile works normally, without the badge.
+- Domain verification proves control of an exact hostname, not identity,
+  endorsement, safety or account status. It is separate from the website
+  link, admin badges and feed ranking. Publish `incommon-verify=<token>` as
+  a DNS TXT value at the host or `_incommon-verify.<host>`. Alternatively,
+  place the supplied meta tag in the HTML head of the HTTPS home page.
+  The verifier checks resolved addresses, connects to a vetted address
+  using the original hostname for TLS, follows no redirects and accepts
+  HTML pages no larger than 256 KiB. DNS is preferred for redirecting hosts.
+- A successful **Check now** grants a 30-day display window. Recheck
+  manually before expiry; reads never contact external hosts. A definite
+  miss clears the proof. A temporary failure is not a renewal; the
+  previous evidence retains its original expiry. Changing the domain or
+  unlinking it invalidates its old proof. The public profile displays the
+  last successful check and expiry, not a blue account check mark.
 - Profile QR from `lib/qr.ts` (Stage 1), an "as another person" preview
   (hides owner controls and hidden guestbook entries).
 - Settings: a Profile 3.0 block inside the profile section

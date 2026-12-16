@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, BookOpen, ChevronDown, Eye, Globe, Music, QrCode, Sparkles, Users } from "lucide-react";
+import { BookOpen, ChevronDown, Eye, Music, QrCode, Sparkles, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ import { profileShareUrl } from "@/lib/share";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInterestName } from "../extras/shared";
+import { ProfileDomain } from "./domain-proof";
 import { FriendButton } from "./friend-button";
 import { StoryElements } from "./story-elements";
 import { STORY_BACKGROUND_CLASSES, type SocialStory } from "./types";
@@ -162,12 +163,7 @@ export function Profile3Sections({
           </Button>
         )}
         {data.pronouns && <span className="text-sm text-muted-foreground">{data.pronouns}</span>}
-        {data.domainVerified && data.domain && (
-          <span className="inline-flex max-w-full items-center gap-1 text-sm font-medium text-primary-text [&>svg]:shrink-0">
-            <BadgeCheck className="size-4" aria-hidden="true" />
-            <Globe className="size-4" aria-hidden="true" /> {data.domain}
-          </span>
-        )}
+        {!meta.isError && <ProfileDomain data={data} />}
       </div>
       {previewAsOther && (
         <p className="rounded-[14px] bg-accent px-3.5 py-2.5 text-sm" role="status">

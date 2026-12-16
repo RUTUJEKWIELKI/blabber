@@ -275,7 +275,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 const port = Number(process.env.PORT) > 0 ? Number(process.env.PORT) : 3000;
-fastify.listen({ port, host: "0.0.0.0" }, (err) => {
+const host = ENV.SERVER_LISTEN_SCOPE === "local" ? "127.0.0.1" : "0.0.0.0";
+fastify.listen({ port, host }, (err) => {
   if (err) {
     fastify.log.error(err);
     process.exit(1);

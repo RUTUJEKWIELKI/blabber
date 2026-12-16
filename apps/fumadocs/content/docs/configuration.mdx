@@ -51,6 +51,7 @@ The server schema requires all six entries below. The **web** and
 | `BETTER_AUTH_SECRET` | At least 32 characters. Generate a fresh random secret for each environment and keep it consistent across its replicas. |
 | `BETTER_AUTH_URL` | Public API origin for authentication, redirects and share URLs. No route suffix. |
 | `CORS_ORIGIN` | Public web origin. Put the canonical browser origin first if using multiple origins. |
+| `SERVER_LISTEN_SCOPE` | Set to `local` for a native loopback-only API. The default `network` permits a reverse proxy in another container to connect. |
 | `POLAR_ACCESS_TOKEN` | Nonempty server-only value, even for local work unrelated to billing. |
 | `POLAR_SUCCESS_URL` | Valid public redirect URL. |
 

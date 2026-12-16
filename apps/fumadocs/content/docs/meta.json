@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "quickstart",
+    "self-hosting",
     "using-incommon",
     "api",
     "realtime",
@@ -13,6 +14,7 @@
     "bot-oauth",
     "integration-recipes",
     "ranking",
+    "recommendation-design",
     "architecture",
     "data-model",
     "configuration",

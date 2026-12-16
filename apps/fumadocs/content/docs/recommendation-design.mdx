@@ -1,0 +1,59 @@
+---
+title: Recommendation and trust design
+description: Planned candidate retrieval, ranking, audience controls, and domain proof for incommon.
+---
+
+This is a design and rollout plan, not a description of a deployed machine-learning system.
+See [how the feed works today](./ranking.mdx) for behavior supported by the current release.
+
+## Who we are building for first
+
+Start with small Roblox game creators and people who enjoy playtesting. The promise is a useful first reply even when the creator has no followers. A creator shares a short clip and asks a concrete question. A tester finds it because they want to give that kind of feedback, not because the account is already popular.
+
+Keep three distinct controls:
+
+- **Purpose and interests:** optional, editable onboarding choices such as sharing a project, giving feedback, or discovering games. Explicit language preferences and chosen topics seed recommendations. Skipping must still produce a useful feed. Never infer sensitive traits or use private profile fields for expansion.
+- **Distribution intent:** an optional public “Feedback wanted” signal is a reason to consider a post for the matching public pool, not permission to change its audience. Ask the author to supply one focused question.
+- **Post audience:** who may read this particular post. Save the choice with the post before any feed, notification, index or embed can see it. Existing restricted audiences stay restricted even when a post also has a topic, is quoted, or has strong engagement.
+
+Invite a small cohort of creators and testers together. A sparse topic should offer related, eligible posts or an honest empty state. Do not silently relax audience restrictions or explicit language filters.
+
+## For You request flow
+
+The public [X For You implementation](https://github.com/xai-org/x-algorithm) is a useful reference for separating candidate sources, visibility, scoring and blending. incommon can adopt those boundaries without pretending to have X's traffic, training data or model.
+
+| Stage | Contract |
+| --- | --- |
+| 1. Viewer context | Load explicit topic and language preferences, followed authors/tags, recent public feedback actions, and active account exclusions. Keep private messages and bookmarks out of the model. Never share a viewer's personalized cache with another viewer. |
+| 2. Candidate retrieval | In parallel, pull bounded lists of followed accounts, preferred public topics/languages, recent public discovery and a small new-author pool. Enforce per-source deadlines; one failing source must not empty a healthy feed. Deduplicate by post ID and retain source attribution. |
+| 3. Eligibility | Check account state and both block directions, mutes, per-post audience, post state, hidden content and moderation. Public discovery accepts only eligible public posts. Recheck at delivery, including on later pages, and redact ineligible embedded or quoted content. Rank cannot grant access. |
+| 4. Ranking | Start with an explainable model: explicit match, followed author, freshness, and bounded engagement from distinct accounts. Treat reports as a safety signal, not generic negative engagement; never let a report by itself give someone control over visibility. Use “Not interested” to update the viewer's preferences; no verification, subscription or domain badge bonus. |
+| 5. Reranking | Reduce consecutive appearances by the same author, near duplicates and clusters of the same topic. Reserve some discovery for new authors and track their actual exposure. These preferences can soften in a sparse feed; eligibility cannot. |
+| 6. Page and explain | Keep ordered IDs stable for a bounded browsing session with an opaque viewer-bound cursor. Delete or skip newly ineligible IDs rather than resurfacing them. Show a short truthful reason drawn from the winning source, such as “Because you follow #robloxdev.” Provide chronological Following as an independent control. |
+| 7. Learn | Record qualified impressions, unique public actions and explicit feedback only with a documented retention window. Use impressions as denominators. Deduplicate events, exclude bots and self-interactions where appropriate, and compare outcomes by language, account age and candidate source. |
+
+Start with bounded PostgreSQL retrieval and batched checks. An illustrative first experiment is 160 unique candidates maximum and 20 delivered cards; neither number should be treated as a measured capacity. Prioritize eligible fallback: if one source or optional scoring fails, serve a simpler chronological display from healthy sources. If authorization cannot be checked, do not serve the affected candidates.
+
+### Ranking evolution and release gates
+
+1. **Deterministic baseline:** test cold starts with no follows, inactive interests, one prolific author, language preferences, deleted or blocked posts, identical timestamps, multiple pages and partial source failure. Keep Following and Quiet behavior independent. Instrument candidate counts, dropped IDs, and retrieval/rank time separately.
+2. **Shadow evaluation:** evaluate new candidate mixes on the same eligible set; do not score future actions or label unexposed posts as negative. Add generated fixtures for concentrated engagement and sparse topics. Add session and exposure accounting before training any model.
+3. **Small viewer-level experiment:** start with an opt-in cohort and a stable holdout. Primary product outcome: percentage of first public feedback requests that get an author-marked helpful reply from a different person within 24 hours. Track time to first useful reply, empty pages, new-author exposure, hides/reports, p95 latency and weekly return. Compare within language and activity cohorts, not just the global average. Roll back with a flag if safety, latency or diversity regress; no ranking experiment gets a privacy exception.
+4. **Learned ranking only once justified:** use time-based train/test splits and an interpretable model to predict separate outcomes, such as a helpful reply or hide. Keep training and serving feature definitions aligned. Consider embeddings for public candidate retrieval after benchmarks show exact topics and graph retrieval miss useful posts. Keep the deterministic path as fallback; don't optimize for time spent alone.
+
+## Domain control, not account identity
+
+A bio website URL and a verified domain claim are independent. Proof shows the account could publish the assigned DNS TXT record or approved HTTPS proof for the exact hostname at the time checked. It does not show who runs the account, whether the website is safe, or who owns the registrable domain. It must not increase recommendation reach.
+
+Separate the owner's lifecycle from the public display:
+
+| State | Owner sees | Public profile |
+| --- | --- | --- |
+| No claim | Start a claim | No verification mark |
+| Pending | Exact hostname, record name/value or HTML instructions, method choice, last result and retry | No verification mark |
+| Current | Method, last successful check and renewal date | Neutral hostname label that explains what was verified |
+| Expired or revoked | Clear reason and restart/recheck | No verification mark |
+
+Rechecks must read live proof. Bind a check result atomically to the same user, normalized hostname, and challenge so a removed or replaced claim cannot be resurrected. Distinguish an authoritative missing or mismatched proof from temporary DNS/HTTPS failures. Temporary failures must never extend the last successful check; expiry puts a finite limit on stale proofs. For future uniqueness enforcement, define the scope as the normalized exact hostname, design an explicit transfer/recovery flow, and reconcile existing duplicate claims before adding a constraint.
+
+Keep proofs out of other users' API responses, logs and analytics. For HTTP verification use bounded, validated public fetches; don't treat redirects to another hostname as proof of the original requested hostname unless an explicit reviewed policy rebinds the proof. Add per-account and per-host throttles, bounded payloads and timeouts, audit state transitions without secrets, and make failed background refreshes observable aggregate-wise. Never make DNS changes on the user's behalf as part of verification.

@@ -423,7 +423,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       },
@@ -588,7 +588,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       }
@@ -670,7 +670,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       }
@@ -730,7 +730,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       }
@@ -786,7 +786,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       },
@@ -888,7 +888,7 @@
             "$ref": "#/components/responses/ServerError"
           },
           "503": {
-            "$ref": "#/components/responses/Maintenance"
+            "$ref": "#/components/responses/BotUnavailable"
           }
         }
       }
@@ -1543,6 +1543,34 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/ServerError"
+            }
+          }
+        }
+      },
+      "BotUnavailable": {
+        "description": "Maintenance or missing Bot API setup. For maintenance, wait for Retry-After. For bot_setup_required, contact the administrator.",
+        "headers": {
+          "Retry-After": {
+            "description": "Present during maintenance.",
+            "schema": { "type": "integer", "const": 300 }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                { "$ref": "#/components/responses/Maintenance/content/application~1json/schema" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["statusCode", "error", "message"],
+                  "properties": {
+                    "statusCode": { "const": 503 },
+                    "error": { "const": "bot_setup_required" },
+                    "message": { "const": "bot_setup_required" }
+                  }
+                }
+              ]
             }
           }
         }

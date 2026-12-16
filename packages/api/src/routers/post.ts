@@ -3,14 +3,15 @@ import { z } from "zod";
 
 import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
-import { rankFeed, rankTrendingTags } from "../lib/feed-ranking";
+import { prepareRecommendations, rankFeed, rankTrendingTags } from "../lib/feed-ranking";
 import { notify, notifyPostPublished } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { parseHashtags } from "../lib/text";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
-import { checkPostPolicy, filterPostsByVisibility, serializePostMeta } from "../lib/social";
+import { checkPostPolicy, filterPostsByVisibility, isMissingTableError, serializePostMeta } from "../lib/social";
 import { assertOwnedPostAudience, publishPostMetaSchema } from "../lib/publish-post-meta";
+import { isBaseInterestSlug, isExtraInterestSlug } from "../lib/unique";
 import {
   VISIBLE_POST_WHERE,
   isPostVisible,
@@ -162,6 +163,13 @@ async function followingFilter(db: Context["db"], viewerId: string, exclusions: 
     matches: (post: { authorId: string; content: string }) =>
       authors.has(post.authorId) || parseHashtags(post.content).some((tag) => tags.has(tag)),
   };
+}
+
+// A deployment missing an optional interest table can still rank using
+// remaining signals. Do not mask other failures or catch visibility errors.
+function missingCatalog(error: unknown): never[] {
+  if (isMissingTableError(error)) return [];
+  throw error;
 }
 
 function weeklyWhere(exclusions: Exclusions, now: Date) {
@@ -365,13 +373,25 @@ export const postRouter = router({
         !input.likedById && !input.bookmarkedOnly && !input.repliesByAuthorId && !input.pinnedOnly &&
         !input.repostedById && !input.scheduledOnly;
       if (recommended && page.length > 1) {
-        const tags = [...new Set(page.flatMap((post) => parseHashtags(post.content)))];
-        const followed = tags.length ? await ctx.db.followedHashtag.findMany({
-          where: { userId: currentUserId, tag: { in: tags } }, select: { tag: true },
-        }) : [];
+        const { tags, interests, signals } = prepareRecommendations(page);
+        const base = interests.filter(isBaseInterestSlug);
+        const extra = interests.filter(isExtraInterestSlug);
+        const [followed, selectedBase, selectedExtra] = await Promise.all([
+          tags.length ? ctx.db.followedHashtag.findMany({
+            where: { userId: currentUserId, tag: { in: tags } }, select: { tag: true },
+          }) : [],
+          base.length ? ctx.db.userInterest.findMany({
+            where: { userId: currentUserId, slug: { in: base } }, select: { slug: true },
+          }).catch(missingCatalog) : [],
+          extra.length ? ctx.db.userInterestExt.findMany({
+            where: { userId: currentUserId, slug: { in: extra } }, select: { slug: true },
+          }).catch(missingCatalog) : [],
+        ]);
         page = rankFeed(page, {
           mode: "recommended", now, followingIds: new Set(exclusions.followingIds),
           followedTags: new Set(followed.map(({ tag }) => tag)),
+          interests: new Set([...selectedBase, ...selectedExtra].map(({ slug }) => slug)),
+          signals,
         });
       }
 
