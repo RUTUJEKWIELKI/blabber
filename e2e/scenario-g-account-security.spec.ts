@@ -57,7 +57,7 @@ test("G2: enable TOTP two-factor and pass the sign-in challenge", async ({ brows
   const account = await newAccount(browser, "totp");
   const { page, user } = account;
   try {
-    await page.goto("/settings");
+    await page.goto("/settings?section=account");
     const security = page.getByRole("region", { name: "Account security" });
     await security.getByLabel("Account password").fill(user.password);
 
@@ -125,7 +125,7 @@ test("G3: passkey via CDP virtual authenticator (chromium only)", async ({
       },
     });
 
-    await page.goto("/settings");
+    await page.goto("/settings?section=account");
     const passkeys = page.getByRole("region", { name: "Passkeys" });
     await expect(passkeys.getByText("No passkeys yet.")).toBeVisible({ timeout: 15_000 });
     await passkeys.getByLabel(/Passkey name/).fill("E2E virtual key");
@@ -151,7 +151,7 @@ test("G4: devices, data export and account deletion grace period", async ({ brow
     await login(secondPage, account.user);
 
     await test.step("both devices listed; revoking the other signs it out", async () => {
-      await account.page.goto("/settings");
+      await account.page.goto("/settings?section=account");
       const security = account.page.getByRole("region", { name: "Account security" });
       await expect(security.getByText("Devices and sessions")).toBeVisible({ timeout: 15_000 });
       await expect(security.getByText("This device")).toBeVisible();
