@@ -67,12 +67,13 @@ type Query = {
   take?: number;
   cursor?: { id: string };
   orderBy?: unknown;
-  where: { AND?: unknown[]; deletedAt?: unknown };
+  where: { AND?: unknown[]; deletedAt?: unknown; id?: { in?: string[] } };
+  select?: { authorId?: boolean };
 };
 
 type InterestQuery = { where: { userId: string; slug: { in: string[] } }; select: { slug: true } };
 
-function feedCaller(rows: readonly { id: string }[], selected: string[] = [], extraError?: unknown) {
+function feedCaller(rows: readonly { id: string; authorId: string; quotedPost?: { id: string; authorId: string } | null }[], selected: string[] = [], extraError?: unknown) {
   const interestReads: InterestQuery[] = [];
   function interests(error?: unknown) {
     return { findMany: async (query: InterestQuery) => {
@@ -82,6 +83,7 @@ function feedCaller(rows: readonly { id: string }[], selected: string[] = [], ex
     } };
   }
   const queries: Query[] = [];
+  const policyRows = [...rows, ...rows.flatMap((row) => row.quotedPost ? [row.quotedPost] : [])];
   const empty = { findMany: async () => [] };
   const db = {
     user: { ...empty, findUnique: async () => ({ mutedWords: ["quiet"], suspendedUntil: null }) },
@@ -95,13 +97,16 @@ function feedCaller(rows: readonly { id: string }[], selected: string[] = [], ex
     followedHashtag: { findMany: async () => [{ tag: "art" }] },
     userInterest: interests(), userInterestExt: interests(extraError),
     friendship: empty, friendListMember: empty, postModeration: empty,
-    postMetaSocial: { findMany: async () => [
-      { postId: "only", visibility: "onlyMe" }, { postId: "spoiler", spoiler: true },
-      { postId: "warning", contentWarning: "Sensitive" },
-    ] },
+    accountState: empty, accountDeletion: empty,
+    postMetaSocial: { findMany: async () => policyRows.map(({ id, authorId }) => ({
+      postId: id, authorId, visibility: id === "only" ? "onlyMe" : "public",
+      spoiler: id === "spoiler", contentWarning: id === "warning" ? "Sensitive" : null,
+    })) },
     post: {
       findMany: async (query: Query) => {
-        if (query.where.deletedAt) return []; // invisiblePostIds lookup
+        if (query.select?.authorId && query.where.id?.in) {
+          return policyRows.filter(({ id }) => query.where.id?.in?.includes(id));
+        }
         queries.push(query);
         const start = query.cursor ? rows.findIndex((row) => row.id === query.cursor?.id) + 1 : 0;
         return rows.slice(start, start + (query.take ?? rows.length));
@@ -150,7 +155,7 @@ test("invisible rows and quotes are filtered before ranking; an empty page still
   const { api } = feedCaller([...hidden, ...quoted]);
   const first = await api.list({ limit: hidden.length - 1, sort: "recommended" });
   assert.deepEqual(first.items, []);
-  assert.equal(first.nextCursor, "moderated");
+  assert.ok(first.nextCursor && !first.nextCursor.includes("moderated"), "do not reveal a hidden cursor ID");
   const second = await api.list({ cursor: first.nextCursor, sort: "recommended" });
   assert.equal(second.items.length, quoted.length);
   assert.deepEqual(second.items.flatMap((row) => row.quotedPost ? [row.quotedPost.id] : []), ["safe"]);

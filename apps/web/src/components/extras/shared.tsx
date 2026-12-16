@@ -24,7 +24,7 @@ export type PersonUser = {
   username: string | null;
   image: string | null;
   bio?: string | null;
-  followerCount?: number;
+  followerCount?: number | null;
   isSelf?: boolean;
   isFollowing?: boolean;
 };
@@ -137,8 +137,10 @@ export function PersonRow({
           {user.bio && <span className="block truncate text-sm text-muted-foreground"><RichText content={user.bio} mode="snippet" /></span>}
           <SharedLine shared={shared} />
           <span className="block text-xs text-muted-foreground">
-            {t("count.followers", { count: user.followerCount ?? 0 })}
-            {typeof score === "number" && score > 0 ? ` · ${t("extras.cgMatch", { count: formatNumber(score) })}` : ""}
+            {[
+              user.followerCount != null ? t("count.followers", { count: user.followerCount }) : null,
+              typeof score === "number" && score > 0 ? t("extras.cgMatch", { count: formatNumber(score) }) : null,
+            ].filter(Boolean).join(" · ")}
           </span>
         </span>
       </Link>

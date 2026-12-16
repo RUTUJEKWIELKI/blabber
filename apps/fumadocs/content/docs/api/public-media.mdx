@@ -15,7 +15,7 @@ requires an [app session](./auth-account.mdx). For automation, see the
 | --- | --- |
 | Share a link in a messenger | `/s/posts/:id` or `/s/users/:username` |
 | Show a card on your site | `/embed/…`, `/embed.js` or `/oembed` |
-| Show a preview of a different website inside the app | `/link-preview?url=…` |
+| Share an external URL | Include it in the post text. Automatic previews are disabled. |
 | Subscribe without a session | `/rss/…` or `/feed/users/:username.json` |
 | Check a deployment | `/health` |
 
@@ -58,8 +58,11 @@ at least one letter or underscore. A valid tag need not have any posts.
 Share and embed cards use a signed-out view. Unavailable posts and
 profiles, including private profiles, return `404` rather than a login
 prompt. A bad tag also returns `404`. Share error pages request
-`noindex` and `no-store`. Do not treat cached cards as a live visibility
-check.
+`noindex` and `no-store`. Only published, unmoderated, undeleted top-level
+posts with an explicit public audience matching the author are eligible.
+Warnings, spoilers and unavailable authors are excluded; quotes must pass
+the same checks independently. These anonymous endpoints do not identify
+blocked or logged-in visitors. They cannot recall third-party copies.
 
 - `GET /og/default.svg` supplies the site card. `GET /og/posts/:id.svg`
   and `GET /og/users/:username.svg` render a specific card or return
@@ -114,35 +117,22 @@ curl -sS -G "$API/oembed" \
   `width` and `height`. The loader and oEmbed routes advertise wildcard
   CORS for uncredentialed requests.
 
-## Preview an external website
+## External link previews are disabled
 
-```bash
-curl -sS -G "$API/link-preview" --data-urlencode "url=https://example.com/"
-```
+Do not send draft URLs for preview. The legacy `GET /link-preview`
+route returns `503` with `{ "error": "link_preview_disabled" }` and
+`Cache-Control: no-store`. It never requests the destination. Do not
+retry or fetch the page from the browser as a fallback. Keep the link
+in the post text and allow publishing without a card.
 
-Send one public HTTP(S) page URL, never a private or signed link. The
-server requests HTML, follows up to three redirects under a four-second
-deadline and reads at most 512 KiB. It prefers Open Graph metadata,
-then Twitter Card and HTML fallbacks. Browser access is scoped to the
-first web origin; this is not a general-purpose cross-origin API.
-
-| Response | Meaning |
-| --- | --- |
-| `200` JSON | Final `url` plus nullable `title` (300 characters), `description` (1,000), `image` (resolved URL) and `siteName` (metadata up to 200 characters, or hostname). |
-| `400` | Missing, invalid or disallowed URL, including a disallowed redirect. |
-| `502` | Upstream failure, invalid or excessive redirects, or a non-HTML result. |
-| `504` | Upstream timeout. |
-
-Render metadata as text. If the preview fails, keep the original link
-rather than preventing the user from posting. Responses use localized
-`error` strings, so branch on the status instead of matching English text.
+This does not disable sharing incommon posts or profiles via oEmbed.
 
 ## Subscribe and index
 
 | GET on the API | Response |
 | --- | --- |
 | `/rss/users/:username.xml` | RSS 2.0, up to 50 top-level posts, newest first. |
-| `/rss/tags/:tag.xml` | RSS 2.0, up to 50 exact hashtag matches from the latest 200 candidates. Can include replies. |
+| `/rss/tags/:tag.xml` | RSS 2.0, up to 50 exact hashtag matches from the latest 200 candidates. Top-level posts only. |
 | `/feed/users/:username.json` | JSON Feed 1.1, up to 50 top-level posts, newest first. |
 | `/sitemap.xml` | XML with the web root, Explore share link, up to 5,000 public usernames and 500 recent top-level post links. |
 | `/robots.txt` | Allows the site, disallows `/embed/` and `/oembed` and points to the sitemap. |
@@ -197,10 +187,9 @@ and `Retry-After: 300`. Check the status before parsing XML or HTML.
 
 | Successful resource | Browser / shared cache lifetime in seconds |
 | --- | --- |
-| Share pages and embed frames | `no-store` (Explore and tag landing pages: 60 / 300) |
-| RSS, JSON Feed, sitemap | `no-store` |
-| Post and profile SVG, oEmbed | `no-store` |
-| Link previews | 300 / 3,600 |
+| Post/profile shares, home share, embed frames, oEmbed | `no-store` |
+| RSS, JSON Feed, sitemap, per-post and per-profile SVG | `no-store` |
+| Explore and tag share pages (no individual posts) | 60 / 300 |
 | Embed loader | 3,600 / 3,600 |
 | Default SVG, favicon, robots | 86,400 / 86,400 |
 | Health | `no-store` |
@@ -221,7 +210,7 @@ One MiB is 1,048,576 bytes.
 
 | Purpose | Accepted types | Maximum per file |
 | --- | --- | --- |
-| `post`, `avatar`, `banner` | Images | `S3_UPLOAD_MAX_MB`, default 8 MiB |
+| `publicPost`, `post`, `avatar`, `banner` | Images | `S3_UPLOAD_MAX_MB`, default 8 MiB |
 | `story` | Images and video | 8 MiB |
 | `sticker` | Images | 2 MiB |
 | `chat` | Images, video, audio and documents | 25 MiB |
@@ -236,6 +225,11 @@ even when the server allows larger images. Above 300 KiB it can downsize
 and convert to WebP if smaller; GIF and AVIF stay untouched. Sign the
 **result**, not the original. The API checks the declared MIME type and
 length, not the contents of the file.
+
+For post images, select a public audience **before uploading**.
+The `publicPost` ticket requires a public account; publication rechecks
+the account and audience. The image is readable by link immediately
+after upload, even if a draft is abandoned, scheduled or later restricted.
 
 ### 2. PUT the exact body
 
@@ -254,7 +248,7 @@ async function uploadPostImage(file: File) {
   if (!contentType || file.size === 0) throw new Error("Choose an image");
 
   const ticket = await trpcClient.upload.createPresignedUpload.mutate({
-    purpose: "post",
+    purpose: "publicPost",
     contentType,
     size: file.size,
   });
@@ -274,14 +268,15 @@ async function uploadPostImage(file: File) {
 ```
 
 This example uses the web app's typed client. In the app, prefer
-`uploadImage(file, "post")` from `apps/web/src/lib/upload.ts` for its
+`uploadImage(file, "publicPost")` from `apps/web/src/lib/upload.ts` for its
 validation, optimization and localized errors.
 
 ### 3. Attach only after a successful PUT
 
 | Purpose | What to pass to the next call |
 | --- | --- |
-| `post` | `post.create`: `imageUrl` from `publicUrl`, plus post content and optional `imageAlt` (up to 300 characters). |
+| `publicPost` | `post.create`: `imageUrl` from `publicUrl`, plus post content, `meta: { visibility: "public" }` and optional `imageAlt` (up to 300 characters). |
+| `post` | Legacy public image preset, also used by projects and time capsules. It does not provide private file access. |
 | `avatar` | Better Auth `authClient.updateUser({ image: publicUrl })`. |
 | `banner` | `user.updateProfile`: `bannerUrl` from `publicUrl`. |
 | `story` | `social.createStory2`: `mediaUrl` from `publicUrl` and the matching `mediaType`. |

@@ -4,13 +4,10 @@
 // LibreTranslate client. Pure helpers first (unit-tested in
 // social.test.ts), then the defensive DB helpers the post feed uses.
 //
-// Defensive rule: before the social migration runs, the side tables do
-// not exist and every post must behave as a plain public post. Only
-// "table does not exist" errors fail open that way; any other error is
-// rethrown so a real bug never silently leaks friends-only posts.
-
-import { invisiblePostIds, isPostVisible } from "./post-visibility";
-
+// A missing audience is private. Never interpret migration failures,
+// orphaned metadata or an unknown visibility as permission to publish.
+import { containsMutedWord, viewerExclusions } from "./features";
+import { isPostVisible } from "./post-visibility";
 import { fetchWithTimeout, getBreaker } from "./resilience";
 
 export type PostVisibility = "public" | "friends" | "closeFriends" | "list" | "onlyMe";
@@ -43,8 +40,6 @@ export type VisibilityContext = {
 export function canViewPost(ctx: VisibilityContext): boolean {
   if (ctx.viewerId === ctx.authorId) return true;
   switch (ctx.visibility) {
-    case undefined:
-    case null:
     case "public":
       return true;
     case "friends":
@@ -564,7 +559,7 @@ export function serializePostMeta(row: any): PostSocialMeta {
   return {
     postId: row.postId,
     authorId: row.authorId,
-    visibility: row.visibility ?? "public",
+    visibility: row.visibility ?? "onlyMe",
     friendsListId: row.friendsListId ?? null,
     kind: row.kind ?? "post",
     threadId: row.threadId ?? null,
@@ -598,6 +593,7 @@ export type ViewerSocialSets = {
   friendAuthorIds: Set<string>;
   closeFriendAuthorIds: Set<string>;
   memberListIds: Set<string>;
+  memberListOwners: Map<string, string>;
 };
 
 /** Friendship/list sets for one viewer; empty before the migration runs. */
@@ -606,6 +602,7 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
     friendAuthorIds: new Set(),
     closeFriendAuthorIds: new Set(),
     memberListIds: new Set(),
+    memberListOwners: new Map(),
   };
   try {
     const [friendships, memberships] = await Promise.all([
@@ -613,7 +610,10 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
         where: { status: "accepted", OR: [{ userAId: viewerId }, { userBId: viewerId }] },
         select: { userAId: true, userBId: true, closeByA: true, closeByB: true },
       }),
-      db.friendListMember.findMany({ where: { userId: viewerId }, select: { listId: true } }),
+      db.friendListMember.findMany({
+        where: { userId: viewerId },
+        select: { listId: true, list: { select: { ownerId: true } } },
+      }),
     ]);
     for (const row of friendships) {
       const other = row.userAId === viewerId ? row.userBId : row.userAId;
@@ -622,68 +622,226 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
       const authorMarkedViewer = row.userAId === viewerId ? row.closeByB : row.closeByA;
       if (authorMarkedViewer) sets.closeFriendAuthorIds.add(other);
     }
-    for (const row of memberships) sets.memberListIds.add(row.listId);
+    for (const row of memberships) {
+      sets.memberListIds.add(row.listId);
+      sets.memberListOwners.set(row.listId, row.list.ownerId);
+    }
   } catch (error) {
     if (!isMissingTableError(error)) throw error;
   }
   return sets;
 }
 
+type AccessOptions = {
+  /** Preview surfaces have no spoiler or warning reveal controls. */
+  requirePreview?: boolean;
+  /** Reserved for the owner's schedule manager, never an embedded post. */
+  scheduledOwnerIds?: ReadonlySet<string>;
+  /** A hint for callers already inside a transaction, never reused across snapshots. */
+  exclusions?: Awaited<ReturnType<typeof viewerExclusions>>;
+};
+
+// Do not compare updatedAt: views and pinning change that timestamp too.
+// Compare the exact content and references already fetched for rendering.
+const publishedFields = {
+  id: true, authorId: true, parentId: true, quotedPostId: true, content: true,
+  imageUrl: true, imageAlt: true, linkUrl: true, linkTitle: true, linkDescription: true, linkImage: true,
+} as const;
+const fieldNames = Object.keys(publishedFields) as (keyof typeof publishedFields)[];
+
+type AccessRow = Record<keyof typeof publishedFields, string | null> & {
+  id: string;
+  authorId: string;
+  content: string;
+  scheduledAt: Date | null;
+  deletedAt: Date | null;
+  moderation: { postId: string } | null;
+  author: { isPrivate: boolean; suspendedUntil: Date | null };
+};
+
+type Decision = { row: AccessRow; meta: PostSocialMeta | null };
+
 /**
- * Attach `_social` meta to post rows and drop the ones the viewer may
- * not see. Posts without a meta row are public (legacy + pre-migration).
- * Beta 1: admin-hidden and soft-deleted posts are dropped for everyone
- * (including the author — the trash/admin panel are the only places
- * they remain visible), even when the caller's query forgot the
- * VISIBLE_POST_WHERE fragment.
+ * Read fresh policy inputs in batches. A reply is never more public than
+ * its parent, and a thread part cannot outlive its root. Quotes are
+ * independent posts: their embedded targets are checked separately.
+ * Ancestors are never returned as an incidental result of checking a leaf.
  */
+async function resolvePostAccess(
+  db: any,
+  viewerId: string,
+  ids: readonly string[],
+  options: AccessOptions,
+): Promise<Map<string, Decision>> {
+  if (!viewerId || !ids.length) return new Map();
+  // A full Prisma client can start a snapshot; an interactive transaction
+  // client cannot and must use its enclosing transaction. No stale exclusions
+  // from a previous snapshot can authorize new candidate content.
+  if (typeof db.$transaction === "function") {
+    return db.$transaction(
+      (tx: any) => resolveInSnapshot(tx, viewerId, ids, { ...options, exclusions: undefined }),
+      { isolationLevel: "RepeatableRead" },
+    );
+  }
+  return resolveInSnapshot(db, viewerId, ids, options);
+}
+
+async function resolveInSnapshot(
+  db: any,
+  viewerId: string,
+  ids: readonly string[],
+  options: AccessOptions,
+): Promise<Map<string, Decision>> {
+  const requested = new Set(ids.filter(Boolean));
+  const result = new Map<string, Decision>();
+  if (!viewerId || !requested.size) return result;
+  const now = new Date();
+  const records = new Map<string, Decision>();
+  const visited = new Set<string>();
+  let pending = requested;
+  // Products currently allow one level of replies. A fixed depth protects
+  // against malformed chains, and unresolved dependencies always deny.
+  for (let depth = 0; depth < 5 && pending.size; depth++) {
+    const batch = [...pending].filter((id) => !visited.has(id));
+    if (!batch.length) break;
+    for (const id of batch) visited.add(id);
+    const [rows, metaById]: [AccessRow[], Map<string, PostSocialMeta>] = await Promise.all([
+      db.post.findMany({
+        where: { id: { in: batch } },
+        select: {
+          ...publishedFields, scheduledAt: true, deletedAt: true,
+          moderation: { select: { postId: true } },
+          author: { select: { isPrivate: true, suspendedUntil: true } },
+        },
+      }),
+      loadPostMetaMap(db, batch),
+    ]);
+    pending = new Set();
+    for (const row of rows) {
+      const meta = metaById.get(row.id) ?? null;
+      if (meta && meta.authorId !== row.authorId) continue;
+      records.set(row.id, { row, meta });
+      if (row.parentId) pending.add(row.parentId);
+      if (meta?.threadId && meta.threadId !== row.id) pending.add(meta.threadId);
+      if (meta?.bestReplyId && requested.has(row.id)) pending.add(meta.bestReplyId);
+    }
+  }
+  if (!records.size) return result;
+  const authorIds = [...new Set([...records.values()].map(({ row }) => row.authorId))];
+  const [sets, exclusions, inactive, deleting] = await Promise.all([
+    loadViewerSocialSets(db, viewerId),
+    options.exclusions ?? viewerExclusions(db, viewerId),
+    db.accountState.findMany({
+      where: { userId: { in: authorIds }, deactivatedAt: { not: null } }, select: { userId: true },
+    }),
+    db.accountDeletion.findMany({
+      where: { userId: { in: authorIds }, completedAt: null, cancelledAt: null }, select: { userId: true },
+    }),
+  ]);
+  const excluded = new Set<string>(exclusions.authorIds);
+  for (const { userId } of [...inactive, ...deleting]) excluded.add(userId);
+  const hidden = new Set<string>(exclusions.hiddenPostIds);
+  const following = new Set<string>(exclusions.followingIds);
+
+  const decisions = new Map<string, boolean>();
+  function allowed(id: string): boolean {
+    if (decisions.has(id)) return decisions.get(id)!;
+    decisions.set(id, false); // includes cyclic references
+    const record = records.get(id);
+    if (!record) return false;
+    const { row, meta } = record;
+    if (!row.author || excluded.has(row.authorId) || hidden.has(id) ||
+        row.deletedAt !== null || row.moderation !== null ||
+        (row.author.suspendedUntil && row.author.suspendedUntil > now)) return false;
+    // Wall-clock due is not publication. Only the worker or publishNow
+    // can release a queued post by atomically clearing scheduledAt.
+    if (row.scheduledAt !== null &&
+        !(row.authorId === viewerId && options.scheduledOwnerIds?.has(id) && !options.requirePreview)) return false;
+    if (options.requirePreview && (!meta || meta.spoiler || meta.contentWarning)) return false;
+    if (row.authorId !== viewerId) {
+      if (row.author.isPrivate !== false && !following.has(row.authorId)) return false;
+      if (containsMutedWord(row.content, exclusions.mutedWords)) return false;
+      if (meta?.visibility === "list" &&
+          (!meta.friendsListId || sets.memberListOwners.get(meta.friendsListId) !== row.authorId)) return false;
+    }
+    if (!canViewPost({
+      viewerId, authorId: row.authorId, visibility: meta?.visibility,
+      friendsListId: meta?.friendsListId, ...sets,
+    })) return false;
+    if (row.parentId && !allowed(row.parentId)) return false;
+    if (meta?.threadId && meta.threadId !== id &&
+        (records.get(meta.threadId)?.row.authorId !== row.authorId || !allowed(meta.threadId))) return false;
+    decisions.set(id, true);
+    return true;
+  }
+  for (const id of requested) {
+    if (!allowed(id)) continue;
+    const { row, meta } = records.get(id)!;
+    // A pin is not authority to disclose a reply's ID or list membership.
+    const best = meta?.bestReplyId;
+    result.set(id, { row, meta: meta && {
+      ...meta,
+      friendsListId: row.authorId === viewerId ? meta.friendsListId : null,
+      bestReplyId: best && records.get(best)?.row.parentId === id && allowed(best) ? best : null,
+    } });
+  }
+  return result;
+}
+
+export async function readablePostIds(
+  db: any,
+  viewerId: string,
+  ids: readonly string[],
+  options: AccessOptions = {},
+): Promise<Set<string>> {
+  return new Set((await resolvePostAccess(db, viewerId, ids, options)).keys());
+}
+
+/** Return only the fields needed for an already authorized preview. */
+export async function readablePostPreviews(
+  db: any,
+  viewerId: string,
+  ids: readonly string[],
+  options: Pick<AccessOptions, "exclusions"> = {},
+): Promise<Map<string, { id: string; content: string; parentId: string | null }>> {
+  const allowed = await resolvePostAccess(db, viewerId, ids, { ...options, requirePreview: true });
+  const previews = new Map<string, { id: string; content: string; parentId: string | null }>();
+  for (const [id, { row }] of allowed) {
+    previews.set(id, { id, content: row.content, parentId: row.parentId });
+  }
+  return previews;
+}
+
+/** Never attach fresh permission to stale content or a different author. */
 export async function filterPostsByVisibility<T extends { id: string; authorId: string }>(
   db: any,
   posts: T[],
   viewerId: string,
+  options: AccessOptions = {},
 ): Promise<Array<T & { _social: PostSocialMeta | null }>> {
-  if (!posts.length) return [];
-  const [metaMap, sets, invisible] = await Promise.all([
-    loadPostMetaMap(db, posts.map((post) => post.id)),
-    loadViewerSocialSets(db, viewerId),
-    invisiblePostIds(db, posts.map((post) => post.id)),
-  ]);
+  const allowed = await resolvePostAccess(db, viewerId, posts.map((post) => post.id), options);
   const out: Array<T & { _social: PostSocialMeta | null }> = [];
   for (const post of posts) {
-    if (invisible.has(post.id) || !isPostVisible(post as never)) continue;
-    const meta = metaMap.get(post.id) ?? null;
-    const visible = canViewPost({
-      viewerId,
-      authorId: post.authorId,
-      visibility: meta?.visibility,
-      friendsListId: meta?.friendsListId,
-      ...sets,
-    });
-    if (visible) out.push({ ...post, _social: meta });
+    const decision = allowed.get(post.id);
+    if (!decision || decision.row.authorId !== post.authorId || !isPostVisible(post as never)) continue;
+    const candidate: Partial<Record<keyof typeof publishedFields, unknown>> = post;
+    if (fieldNames.some((field) => field in candidate && candidate[field] !== decision.row[field])) continue;
+    out.push({ ...post, _social: decision.meta });
   }
   return out;
 }
 
-/**
- * Reply/quote gate for routers/post.ts create. Returns a refusal reason
- * or null when allowed. Missing tables = allowed (pre-migration).
- */
+/** Check read access before evaluating more restrictive reply/quote rules. */
 export async function checkPostPolicy(
   db: any,
   input: { postId: string; authorId: string; viewerId: string; kind: "reply" | "quote" },
 ): Promise<string | null> {
-  const invisible = await invisiblePostIds(db, [input.postId]);
-  if (invisible.has(input.postId)) return "That post does not exist";
+  const access = await resolvePostAccess(db, input.viewerId, [input.postId], {});
+  const target = access.get(input.postId);
+  if (!target || target.row.authorId !== input.authorId) return "That post does not exist";
   if (input.viewerId === input.authorId) return null;
-  let meta: PostSocialMeta | null = null;
-  try {
-    const row = await db.postMetaSocial.findUnique({ where: { postId: input.postId } });
-    meta = row ? serializePostMeta(row) : null;
-  } catch (error) {
-    if (isMissingTableError(error)) return null;
-    throw error;
-  }
-  if (!meta) return null;
+  const meta = target.meta;
+  if (!meta) return "That post does not exist";
   if (input.kind === "reply" && meta.discussionClosed) return "Discussion is closed";
   const policy = input.kind === "reply" ? meta.replyPolicy : meta.quotePolicy;
   if (!policy || policy === "everyone") return null;

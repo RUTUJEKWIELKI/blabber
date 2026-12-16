@@ -40,7 +40,8 @@ const PAGES = [
 ] as const;
 
 const OUT_DIR = path.join("test-results", "visual");
-const AUTH_STATE = path.join(OUT_DIR, "auth-state.json");
+// Never persist authenticated cookies in the screenshot artifact directory.
+let authState: Awaited<ReturnType<BrowserContext["storageState"]>>;
 
 test.describe("visual audit", () => {
   test.beforeAll(async ({ browser }, testInfo) => {
@@ -53,7 +54,7 @@ test.describe("visual audit", () => {
     await context.addInitScript(preferenceScript(), { language: "en", theme: "light" });
     const page = await context.newPage();
     await register(page, uniqueUser("visual"));
-    await context.storageState({ path: AUTH_STATE });
+    authState = await context.storageState();
     await context.close();
   });
 
@@ -76,7 +77,7 @@ test.describe("visual audit", () => {
               viewport,
               locale,
               colorScheme: theme,
-              ...(auth ? { storageState: AUTH_STATE } : {}),
+              ...(auth ? { storageState: authState } : {}),
             });
             // App-level preferences win over storageState: language via
             // incommon:language, theme via next-themes' vite-ui-theme.

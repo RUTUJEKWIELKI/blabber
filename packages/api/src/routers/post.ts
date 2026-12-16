@@ -6,11 +6,14 @@ import { protectedProcedure, router } from "../index";
 import { prepareRecommendations, rankFeed, rankTrendingTags } from "../lib/feed-ranking";
 import { notify, notifyPostPublished } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
-import { parseHashtags } from "../lib/text";
+import { parseHashtags, plainTextSnippet } from "../lib/text";
+import { interactionWhere, visiblePostCards } from "../lib/post-cards";
+import { postCursor, readPostCursor } from "../lib/post-cursor";
+import { readablePostIds } from "../lib/social";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
 import { checkPostPolicy, filterPostsByVisibility, isMissingTableError, serializePostMeta } from "../lib/social";
-import { assertOwnedPostAudience, publishPostMetaSchema } from "../lib/publish-post-meta";
+import { assertOwnedPostAudience, inheritedReplyMeta, publishPostMetaSchema } from "../lib/publish-post-meta";
 import { isBaseInterestSlug, isExtraInterestSlug } from "../lib/unique";
 import {
   VISIBLE_POST_WHERE,
@@ -20,12 +23,6 @@ import {
 } from "../lib/post-visibility";
 
 export const MAX_POST_LENGTH = 280;
-
-const visibilitySelect = {
-  id: true, authorId: true, parentId: true, content: true, scheduledAt: true, deletedAt: true,
-  moderation: { select: { postId: true } },
-  author: { select: { isPrivate: true } },
-} as const;
 
 const authorSelect = {
   id: true,
@@ -74,7 +71,7 @@ function serializePost(post: PostRecord, currentUserId: string) {
     bookmarkNote: post.bookmarks.find((b: any) => b.userId === currentUserId)?.note ?? null,
     bookmarkCollectionId: post.bookmarks.find((b: any) => b.userId === currentUserId)?.collectionId ?? null,
     hashtags: parseHashtags(post.content),
-    // Etap 3 social meta (visibility/kind/spoiler/policies); null = plain post.
+    // Missing social metadata denotes an owner-only legacy post.
     social: post._social ?? null,
     parentAuthorId: post._parentAuthorId ?? null,
     isBestReply: Boolean(post._isBestReply),
@@ -86,9 +83,9 @@ function postInclude(currentUserId: string) {
     author: { select: authorSelect },
     moderation: { select: { postId: true } },
     quotedPost: { select: { id: true, authorId: true, parentId: true, scheduledAt: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } } },
-    pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
+    pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: { where: interactionWhere(currentUserId) } } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
-    _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
+    _count: { select: { likes: { where: interactionWhere(currentUserId) }, replies: { where: VISIBLE_POST_WHERE }, reposts: { where: interactionWhere(currentUserId) }, quotes: { where: VISIBLE_POST_WHERE } } },
     likes: { where: { userId: currentUserId }, select: { userId: true } },
     reposts: { where: { userId: currentUserId }, select: { userId: true } },
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
@@ -96,56 +93,7 @@ function postInclude(currentUserId: string) {
 }
 
 type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
-type FeedRow = {
-  id: string;
-  authorId: string;
-  parentId?: string | null;
-  content: string;
-  scheduledAt: Date | null;
-  author: { isPrivate: boolean };
-};
 const newestFirst = [{ createdAt: "desc" as const }, { id: "desc" as const }];
-
-/**
- * SQL already restricts parent rows, but a nested quote is a to-one
- * relation with its own audience. Check both in the same visibility
- * batch and redact an unavailable quote without dropping its parent.
- */
-async function visibleFeedRows<T extends FeedRow & { quotedPost: FeedRow | null }>(
-  db: Context["db"], rows: T[], viewerId: string, exclusions: Exclusions, now: Date,
-) {
-  const hidden = new Set(exclusions.hiddenPostIds);
-  const excluded = new Set(exclusions.authorIds);
-  const following = new Set(exclusions.followingIds);
-  function allowed(row: FeedRow) {
-    return !hidden.has(row.id) && !excluded.has(row.authorId) &&
-      (row.authorId === viewerId ||
-        ((!row.author.isPrivate || following.has(row.authorId)) &&
-          !containsMutedWord(row.content, exclusions.mutedWords) &&
-          (!row.scheduledAt || row.scheduledAt <= now)));
-  }
-  const parents = rows.filter(allowed);
-  const quotes = parents.flatMap(({ quotedPost }) => quotedPost && allowed(quotedPost) ? [quotedPost] : []);
-  const allCandidates = [...parents, ...quotes];
-  const parentIds = [...new Set(allCandidates.flatMap((row) => row.parentId ? [row.parentId] : []))];
-  const roots = parentIds.length ? await db.post.findMany({
-    where: { id: { in: parentIds }, parentId: null }, select: visibilitySelect,
-  }) : [];
-  const visible = await filterPostsByVisibility<FeedRow>(db, [...allCandidates, ...roots.filter(allowed)], viewerId);
-  const allowedRoots = new Set(visible.filter((row) => !row.parentId).map((row) => row.id));
-  const visibleWithParents = visible.filter((row) => !row.parentId || allowedRoots.has(row.parentId));
-  const social = new Map(visibleWithParents.map((row) => [row.id, row._social]));
-  // The compact quote card cannot display a separate reveal control.
-  // Never strip a spoiler or warning while embedding its contents.
-  const quotable = new Set(visibleWithParents
-    .filter((row) => !row._social?.spoiler && !row._social?.contentWarning)
-    .map((row) => row.id));
-  return parents.filter((row) => social.has(row.id)).map((row) => ({
-    ...row,
-    _social: social.get(row.id) ?? null,
-    quotedPost: row.quotedPost && quotable.has(row.quotedPost.id) ? row.quotedPost : null,
-  }));
-}
 
 // A case-insensitive substring is a first pass for Following,
 // but #art must not also subscribe someone to #artificial.
@@ -179,7 +127,7 @@ function weeklyWhere(exclusions: Exclusions, now: Date) {
     author: { isPrivate: false },
     authorId: { notIn: exclusions.authorIds },
     id: { notIn: exclusions.hiddenPostIds },
-    OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+    scheduledAt: null,
   };
 }
 
@@ -194,7 +142,7 @@ const postContentSchema = z
 async function requireOwnPost(
   ctx: { db: any; session: { user: { id: string } } },
   id: string,
-  action: string,
+  _action: string,
   options: { allowTrashed?: boolean; allowHidden?: boolean } = {},
 ) {
   const post = await ctx.db.post.findUnique({
@@ -204,11 +152,8 @@ async function requireOwnPost(
       deletedAt: true, moderation: { select: { postId: true } },
     },
   });
-  if (!post) {
+  if (!post || post.authorId !== ctx.session.user.id) {
     throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-  }
-  if (post.authorId !== ctx.session.user.id) {
-    throw new TRPCError({ code: "FORBIDDEN", message: `You can only ${action} your own posts` });
   }
   // Beta 1: trashed posts only exist in the trash (restore/deleteForever);
   // admin-hidden posts cannot be edited/pinned/published around moderation.
@@ -222,12 +167,12 @@ async function requireOwnPost(
 }
 
 /** Fetch a post that must be visible to interact with (like/bookmark/...). */
-async function requireVisiblePost(ctx: { db: any }, id: string, select: Record<string, unknown>) {
+async function requireVisiblePost(ctx: { db: any; session: { user: { id: string } } }, id: string, select: Record<string, unknown>) {
   const post = await ctx.db.post.findUnique({
     where: { id },
     select: { ...select, deletedAt: true, moderation: { select: { postId: true } } },
   });
-  if (!post || !isPostVisible(post)) {
+  if (!post || !isPostVisible(post) || !(await readablePostIds(ctx.db, ctx.session.user.id, [id])).has(id)) {
     throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   }
   return post;
@@ -267,12 +212,10 @@ export const postRouter = router({
       if (exclusions.authorIds.length) and.push({ authorId: { notIn: exclusions.authorIds } });
       const where: Record<string, unknown> = { ...VISIBLE_POST_WHERE, AND: and };
       if (exclusions.hiddenPostIds.length) where.id = { notIn: exclusions.hiddenPostIds };
-      if (input.scheduledOnly) {
-        and.push({ authorId: currentUserId });
-        where.scheduledAt = { gt: now };
-      } else {
-        where.OR = [{ scheduledAt: null }, { scheduledAt: { lte: now } }];
-      }
+      // Crossing the due time only makes a row eligible for the worker.
+      // Publication is the committed transition to a null schedule.
+      if (input.scheduledOnly) and.push({ authorId: currentUserId });
+      where.scheduledAt = input.scheduledOnly ? { not: null } : null;
 
       // Search (free text or hashtag) matches in JS over a bounded
       // candidate window: Postgres `contains` cannot fold Polish
@@ -286,12 +229,12 @@ export const postRouter = router({
         where.parentId = { not: null };
         where.authorId = input.repliesByAuthorId;
       } else if (input.likedById) {
-        where.likes = { some: { userId: input.likedById } };
+        where.likes = { some: { userId: input.likedById, ...interactionWhere(currentUserId) } };
       } else if (input.repostedById) {
-        where.reposts = { some: { userId: input.repostedById } };
+        where.reposts = { some: { userId: input.repostedById, ...interactionWhere(currentUserId) } };
       } else if (input.bookmarkedOnly) {
         where.bookmarks = { some: { userId: currentUserId, ...(input.collectionId ? { collectionId: input.collectionId } : {}) } };
-      } else if (!isSearch) {
+      } else if (!isSearch && !input.scheduledOnly) {
         where.parentId = null;
       }
       // Searching includes replies: trending-hashtag counts include them,
@@ -315,8 +258,10 @@ export const postRouter = router({
       if (input.mediaFilter === "poll") where.pollOptions = { some: {} };
       if (input.mediaFilter === "hashtag") where.content = { contains: "#" };
 
-      const orderBy = input.sort === "top"
-        ? [{ likes: { _count: "desc" as const } }, { replies: { _count: "desc" as const } }, ...newestFirst]
+      const anchor = await readPostCursor(ctx.db, currentUserId, input.cursor, input.scheduledOnly);
+      // Do not rank using raw reply counts: those include private replies.
+      const orderBy = input.sort === "top" && !following
+        ? [{ likes: { _count: "desc" as const } }, ...newestFirst]
         : newestFirst;
 
       if (isSearch) {
@@ -326,7 +271,7 @@ export const postRouter = router({
         // repeating it. Privacy/safety filters are already in `where`.
         const parsed = parsedSearch ?? parseSearchQuery("");
         const matched: PostRecord[] = [];
-        let cursor = input.cursor ?? undefined;
+        let cursor = anchor;
         let scanned = 0;
         let exhausted = false;
         let lastScannedId: string | null = null;
@@ -344,7 +289,7 @@ export const postRouter = router({
           cursor = lastScannedId ?? undefined;
           if (batch.length < 100) exhausted = true;
           const hits = batch.filter((post) => matchesFilters(post) && postMatchesSearch(post, parsed, searchHashtag));
-          matched.push(...(await visibleFeedRows(ctx.db, hits, currentUserId, exclusions, now)));
+          matched.push(...(await visiblePostCards(ctx.db, hits, currentUserId, exclusions, input.scheduledOnly)));
           if (exhausted) break;
         }
         const page = matched.slice(0, input.limit);
@@ -352,7 +297,7 @@ export const postRouter = router({
           items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
           nextCursor: matched.length > input.limit
             ? (page.at(-1)?.id ?? null)
-            : exhausted ? null : lastScannedId,
+            : postCursor(currentUserId, exhausted ? null : lastScannedId, page),
         };
       }
 
@@ -361,10 +306,10 @@ export const postRouter = router({
         include: postInclude(currentUserId),
         orderBy,
         take: input.limit + 1,
-        ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+        ...(anchor ? { cursor: { id: anchor }, skip: 1 } : {}),
       });
 
-      const visible = await visibleFeedRows(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, now);
+      const visible = await visiblePostCards(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, input.scheduledOnly);
       const hasMore = posts.length > input.limit;
       // Do not rank the lookahead or compute the cursor from display order:
       // each chronological slice is consumed once, even if likes change.
@@ -399,12 +344,12 @@ export const postRouter = router({
         items: page.map((post: PostRecord) => serializePost(post, currentUserId)),
         // Filtering can empty/shorten the page; the cursor must still
         // advance past the scanned window or older posts strand.
-        nextCursor: nextFeedCursor({
+        nextCursor: postCursor(currentUserId, nextFeedCursor({
           scannedIds: posts.map((post: PostRecord) => post.id),
           visibleIds: visible.map((post: PostRecord) => post.id),
           limit: input.limit,
           hasMore,
-        }),
+        }), page),
       };
     }),
 
@@ -420,8 +365,9 @@ export const postRouter = router({
         take: 500,
       });
       const unmuted = recent.filter((post) => !containsMutedWord(post.content, exclusions.mutedWords));
-      const visible = await filterPostsByVisibility(ctx.db, unmuted, viewerId);
-      return rankTrendingTags(visible.filter((post) => !post._social || post._social.visibility === "public"))
+      const visible = await filterPostsByVisibility(ctx.db, unmuted, viewerId, { exclusions, requirePreview: true });
+      return rankTrendingTags(visible.filter((post) => post._social?.visibility === "public")
+        .map((post) => ({ authorId: post.authorId, content: plainTextSnippet(post.content) })))
         .slice(0, input?.limit ?? 8);
     }),
 
@@ -440,8 +386,7 @@ export const postRouter = router({
       // Opening the detail view must not reveal a quote that the feed
       // redacted, or a reply outside this viewer's audience.
       const exclusions = await viewerExclusions(ctx.db, currentUserId);
-      const now = new Date();
-      const [visiblePost] = await visibleFeedRows(ctx.db, [post], currentUserId, exclusions, now);
+      const [visiblePost] = await visiblePostCards(ctx.db, [post], currentUserId, exclusions);
       if (!visiblePost) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
@@ -456,10 +401,10 @@ export const postRouter = router({
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         // Bounded: a viral thread must not turn one byId into an
         // unbounded include-heavy scan. Oldest-first keeps the thread
-        // readable; replyCount still reports the true total.
+        // readable. Counts are always viewer-specific and bounded.
         take: 500,
       });
-      const visibleReplies = await visibleFeedRows(ctx.db, replyRows, currentUserId, exclusions, now);
+      const visibleReplies = await visiblePostCards(ctx.db, replyRows, currentUserId, exclusions);
       // Pinned best reply first, the rest chronological.
       const bestReplyId = visiblePost._social?.bestReplyId ?? null;
       const replies = visibleReplies
@@ -486,107 +431,79 @@ export const postRouter = router({
         linkImage: urlSchema.nullish(),
         scheduledAt: z.string().datetime().nullish(),
         pollOptions: z.array(z.string().trim().min(1).max(80)).min(2).max(4).optional(),
-        meta: publishPostMetaSchema.optional(),
+        meta: z.union([publishPostMetaSchema, z.strictObject({ visibility: z.literal("inherit") })]).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      if (input.parentId && input.meta) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Replies inherit their audience" });
-      }
-      const viewer = ctx.session.user.id;
-      const exclusions = input.parentId || input.quotedPostId ? await viewerExclusions(ctx.db, viewer) : null;
-      const visibleTarget = async (target: FeedRow) =>
-        (await visibleFeedRows(ctx.db, [{ ...target, quotedPost: null }], viewer, exclusions!, new Date())).length > 0;
-      let parentId: string | null = null;
-      let parentAuthorId: string | null = null;
-
-      if (input.parentId) {
-        const parent = await ctx.db.post.findUnique({
-          where: { id: input.parentId },
-          select: visibilitySelect,
-        });
-
-        if (!parent || !isPostVisible(parent) || !await visibleTarget(parent)) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "The post you are replying to is gone" });
-        }
-
-        if (parent.parentId) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Replies can only be added to a top-level post",
-          });
-        }
-
-        parentId = parent.id;
-        parentAuthorId = parent.authorId;
-        // Etap 3: reply policy + closed discussion (no meta = allowed).
-        const refusal = await checkPostPolicy(ctx.db, {
-          postId: parent.id,
-          authorId: parent.authorId,
-          viewerId: ctx.session.user.id,
-          kind: "reply",
-        });
-        if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
+      const authorId = ctx.session.user.id;
+      const parentId = input.parentId ?? null;
+      const meta = input.meta ?? (parentId ? { visibility: "inherit" as const } : null);
+      if (!meta || Boolean(parentId) !== (meta.visibility === "inherit")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choose an audience for posts; replies inherit their audience" });
       }
 
-      let quotedAuthorId: string | null = null;
-      if (input.quotedPostId) {
-        const quoted = await ctx.db.post.findUnique({ where: { id: input.quotedPostId }, select: visibilitySelect });
-        if (!quoted || !isPostVisible(quoted) || !await visibleTarget(quoted)) throw new TRPCError({ code: "NOT_FOUND", message: "The post you are quoting is gone" });
-        quotedAuthorId = quoted.authorId;
-        const refusal = await checkPostPolicy(ctx.db, {
-          postId: quoted.id,
-          authorId: quoted.authorId,
-          viewerId: ctx.session.user.id,
-          kind: "quote",
-        });
-        if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
-      }
+      const publication = meta.visibility === "inherit" ? inheritedReplyMeta : meta;
       const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
-      if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
+      if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Scheduled time must be in the future" });
       }
-      const authorId = ctx.session.user.id;
-      const createArgs = {
-        data: {
-          content: input.content,
-          parentId,
-          authorId,
-          quotedPostId: input.quotedPostId ?? null,
-          imageUrl: input.imageUrl ?? null,
-          imageAlt: input.imageAlt ?? null,
-          linkUrl: input.linkUrl ?? null,
-          linkTitle: input.linkTitle ?? null,
-          linkDescription: input.linkDescription ?? null,
-          linkImage: input.linkImage ?? null,
-          scheduledAt,
-          pollEndsAt: input.pollOptions?.length ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
-          ...(input.pollOptions?.length ? { pollOptions: { create: input.pollOptions.map((label, position) => ({ label, position })) } } : {}),
-        },
-        include: postInclude(authorId),
-      };
-      const meta = parentId ? undefined : input.meta ?? publishPostMetaSchema.parse({});
-      // Do not publish a row with default visibility before attaching its actual audience.
-      const post = meta ? await ctx.db.$transaction(async (tx) => {
-        await assertOwnedPostAudience(tx, authorId, meta);
-        const created = await tx.post.create(createArgs);
+      // Target authorization, list ownership and both writes are a single
+      // operation. A missing table or a failed policy write rolls back the post.
+      const post = await ctx.db.$transaction(async (tx) => {
+        await assertOwnedPostAudience(tx, authorId, publication, input);
+        for (const [kind, id] of [["reply", parentId], ["quote", input.quotedPostId]] as const) {
+          if (!id) continue;
+          const target = await tx.post.findUnique({
+            where: { id },
+            select: { id: true, parentId: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } },
+          });
+          if (!target || !isPostVisible(target)) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+          }
+          const refusal = await checkPostPolicy(tx, { postId: id, authorId: target.authorId, viewerId: authorId, kind });
+          if (refusal) throw new TRPCError({ code: "FORBIDDEN", message: refusal });
+          if (kind === "reply" && target.parentId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Replies can only be added to a top-level post" });
+          }
+        }
+        const created = await tx.post.create({
+          data: {
+            content: input.content,
+            parentId,
+            authorId,
+            quotedPostId: input.quotedPostId ?? null,
+            imageUrl: input.imageUrl ?? null,
+            imageAlt: input.imageAlt ?? null,
+            linkUrl: input.linkUrl ?? null,
+            linkTitle: input.linkTitle ?? null,
+            linkDescription: input.linkDescription ?? null,
+            linkImage: input.linkImage ?? null,
+            scheduledAt,
+            pollEndsAt: input.pollOptions?.length ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
+            ...(input.pollOptions?.length ? { pollOptions: { create: input.pollOptions.map((label, position) => ({ label, position })) } } : {}),
+          },
+          // Quote previews go through the full read path, including warnings.
+          include: { ...postInclude(authorId), quotedPost: false },
+        });
         const social = await tx.postMetaSocial.create({
-          data: { postId: created.id, authorId, ...meta },
+          data: { postId: created.id, authorId, ...publication },
         });
         return { ...created, _social: serializePostMeta(social) };
-      }) : await ctx.db.post.create(createArgs);
+      }, { isolationLevel: "RepeatableRead" });
       // A future-scheduled post must not notify yet: the notification
       // payload carries the content, so REPLY/QUOTE/MENTION would leak
       // an unpublished post. The worker (publishDuePosts) or publishNow
       // sends them when the post actually goes live.
-      if (!scheduledAt || scheduledAt.getTime() <= Date.now()) {
+      if (post.scheduledAt === null) {
         await notifyPostPublished(ctx.db, {
           id: post.id,
-          authorId: ctx.session.user.id,
+          authorId,
           content: input.content,
           parentId,
-          parentAuthorId,
-          quotedAuthorId,
+          quotedPostId: input.quotedPostId,
+        }).catch(() => {
+          // A committed write is not a failed publish. Retrying it creates duplicates.
+          console.warn("Post notification dispatch failed");
         });
       }
 
@@ -615,7 +532,10 @@ export const postRouter = router({
               ])
             )[1]
           : await update;
-      return serializePost(post, ctx.session.user.id);
+      // Editing one's own post does not grant renewed access to a quote.
+      const [visible] = await visiblePostCards(ctx.db, [post], ctx.session.user.id, undefined, true);
+      if (!visible) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      return serializePost(visible, ctx.session.user.id);
     }),
 
   // Beta 1 soft delete: the post moves to the author's trash, invisible
@@ -727,7 +647,7 @@ export const postRouter = router({
         liked = true;
       }
 
-      const likeCount = await ctx.db.like.count({ where: { postId: post.id } });
+      const likeCount = await ctx.db.like.count({ where: { postId: post.id, ...interactionWhere(currentUserId) } });
 
       return { liked, likeCount };
     }),
@@ -794,7 +714,7 @@ export const postRouter = router({
       }
       reposted = true;
     }
-    const repostCount = await ctx.db.repost.count({ where: { postId: post.id } });
+    const repostCount = await ctx.db.repost.count({ where: { postId: post.id, ...interactionWhere(ctx.session.user.id) } });
     return { reposted, repostCount };
   }),
 
@@ -812,7 +732,11 @@ export const postRouter = router({
   }),
 
   editHistory: protectedProcedure.input(z.object({ id: z.string().min(1) })).query(async ({ ctx, input }) => {
-    await requireVisiblePost(ctx, input.id, { id: true });
+    // A public current version does not make earlier private versions public.
+    const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
+    if (post.authorId !== ctx.session.user.id) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+    }
     const rows = await ctx.db.postEditHistory.findMany({ where: { postId: input.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20 });
     return rows.map((row: any) => ({ id: row.id, content: row.content, createdAt: row.createdAt.toISOString() }));
   }),
@@ -820,8 +744,8 @@ export const postRouter = router({
   likers: protectedProcedure.input(z.object({ id: z.string().min(1), limit: z.number().int().min(1).max(50).default(30) })).query(async ({ ctx, input }) => {
     await requireVisiblePost(ctx, input.id, { id: true });
     const rows = await ctx.db.like.findMany({
-      where: { postId: input.id },
-      include: { user: { select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, ...VISIBLE_POST_WHERE } } } } } } },
+      where: { postId: input.id, ...interactionWhere(ctx.session.user.id) },
+      select: { user: { select: { id: true, name: true, username: true, image: true } } },
       // Like has a composite PK (no id column): userId is the tiebreak.
       orderBy: [{ createdAt: "desc" }, { userId: "desc" }], take: input.limit,
     });
@@ -832,7 +756,7 @@ export const postRouter = router({
       select: { followingId: true },
     });
     const followingIds = new Set(mine.map((follow: any) => follow.followingId));
-    return rows.map((row: any) => ({ id: row.user.id, name: row.user.name, username: row.user.username, image: row.user.image, bio: row.user.bio, followerCount: row.user._count.followers, postCount: row.user._count.posts, isSelf: row.user.id === ctx.session.user.id, isFollowing: followingIds.has(row.user.id) }));
+    return rows.map((row: any) => ({ id: row.user.id, name: row.user.name, username: row.user.username, image: row.user.image, isSelf: row.user.id === ctx.session.user.id, isFollowing: followingIds.has(row.user.id) }));
   }),
 
   hide: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
@@ -867,8 +791,8 @@ export const postRouter = router({
         parentId: null, createdAt: { gt: new Date(input.since) },
         authorId: { notIn: [viewerId, ...exclusions.authorIds] },
         id: { notIn: exclusions.hiddenPostIds },
+        scheduledAt: null,
         AND: [
-          { OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] },
           { OR: [{ author: { isPrivate: false } }, { authorId: { in: exclusions.followingIds } }] },
           ...(following ? [following.where] : []),
         ],
@@ -879,13 +803,16 @@ export const postRouter = router({
     });
     const matches = recent.filter((post) => (!following || following.matches(post)) &&
       !containsMutedWord(post.content, exclusions.mutedWords));
-    const visible = await filterPostsByVisibility(ctx.db, matches, viewerId);
+    const visible = await filterPostsByVisibility(ctx.db, matches, viewerId, { exclusions });
     return { count: visible.length };
   }),
 
   cancelScheduled: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-    await requireOwnPost(ctx, input.id, "cancel");
-    await ctx.db.post.delete({ where: { id: input.id } });
+    // A stale schedule card must not delete an already-published post.
+    const result = await ctx.db.post.deleteMany({
+      where: { id: input.id, authorId: ctx.session.user.id, scheduledAt: { not: null }, ...VISIBLE_POST_WHERE },
+    });
+    if (result.count !== 1) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
     return { cancelled: true };
   }),
   publishNow: protectedProcedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
@@ -894,7 +821,7 @@ export const postRouter = router({
     // the winner bumps createdAt and sends the deferred REPLY/QUOTE/
     // MENTION notifications; a repeat call is a no-op success.
     const claimed = await ctx.db.post.updateMany({
-      where: { id: input.id, scheduledAt: { not: null } },
+      where: { id: input.id, authorId: ctx.session.user.id, scheduledAt: { not: null }, ...VISIBLE_POST_WHERE },
       data: { scheduledAt: null, createdAt: new Date() },
     });
     if (claimed.count === 1) {
@@ -929,8 +856,8 @@ export const postRouter = router({
       include: postInclude(viewerId),
       take: ids.length,
     });
-    const visible = await visibleFeedRows(ctx.db, posts, viewerId, exclusions, now);
-    const eligible = visible.filter((post) => (!post._social || post._social.visibility === "public") &&
+    const visible = await visiblePostCards(ctx.db, posts, viewerId, exclusions);
+    const eligible = visible.filter((post) => post._social?.visibility === "public" &&
       !containsMutedWord(post.content, exclusions.mutedWords));
     return rankFeed(eligible, { mode: "weekly", now })
       .slice(0, input?.limit ?? 10)
@@ -954,7 +881,7 @@ export const postRouter = router({
     const recent = await ctx.db.post.findMany({
       where: {
         ...VISIBLE_POST_WHERE,
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }],
+        scheduledAt: null,
         AND: [{ OR: [{ author: { isPrivate: false } }, { authorId: currentUserId }, { authorId: { in: exclusions.followingIds } }] }],
         ...(exclusions.authorIds.length ? { authorId: { notIn: exclusions.authorIds } } : {}),
         ...(exclusions.hiddenPostIds.length ? { id: { notIn: exclusions.hiddenPostIds } } : {}),
@@ -962,9 +889,9 @@ export const postRouter = router({
       select: { id: true, authorId: true, content: true }, take: 300, orderBy: newestFirst,
     });
     const unmuted = recent.filter((post) => !containsMutedWord(post.content, exclusions.mutedWords));
-    const visible = await filterPostsByVisibility(ctx.db, unmuted, currentUserId);
+    const visible = await filterPostsByVisibility(ctx.db, unmuted, currentUserId, { exclusions, requirePreview: true });
     const tags = new Set<string>();
-    for (const row of visible) for (const tag of parseHashtags(row.content)) if (foldSearchText(tag).startsWith(q)) tags.add(tag);
+    for (const row of visible) for (const tag of parseHashtags(plainTextSnippet(row.content))) if (foldSearchText(tag).startsWith(q)) tags.add(tag);
     return { users, hashtags: [...tags].slice(0, 6) };
   }),
 });

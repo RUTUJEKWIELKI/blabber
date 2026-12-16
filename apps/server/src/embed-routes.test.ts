@@ -54,6 +54,10 @@ const profile = {
 
 function fakeDb() {
   return {
+    async $transaction(project: (db: unknown) => Promise<unknown>, options: unknown) {
+      assert.deepEqual(options, { isolationLevel: "RepeatableRead" });
+      return project(this);
+    },
     post: {
       findUnique: async ({ where }: any) => (where.id === "post1" ? post : null),
       findMany: async () => [],
@@ -65,7 +69,7 @@ function fakeDb() {
     accountState: { findMany: async () => [] },
     accountDeletion: { findMany: async () => [] },
     postMetaSocial: { findMany: async () => [
-      { postId: "post1", authorId: "u1", visibility: "public", spoiler: false, contentWarning: null },
+      { postId: "post1", authorId: "u1", visibility: "public", spoiler: false, contentWarning: null, threadId: null, threadPosition: null },
     ] },
     $queryRaw: async () => [{ count: 1n }],
     featureFlag: { findUnique: async () => null },
@@ -235,10 +239,10 @@ test(".env.schema keeps public origins @public and secrets sensitive", () => {
   };
   // These values appear in share/embed/auth-redirect responses by
   // design; marking them sensitive makes varlock throw mid-response.
-  for (const key of ["CORS_ORIGIN", "BETTER_AUTH_URL", "POLAR_SUCCESS_URL"]) {
+  for (const key of ["CORS_ORIGIN", "BETTER_AUTH_URL", "POLAR_SUCCESS_URL", "AWS_ACCESS_KEY_ID"]) {
     assert.match(annotationFor(key), /@public/, `${key} must stay @public`);
   }
-  for (const key of ["BETTER_AUTH_SECRET", "DATABASE_URL", "POLAR_ACCESS_TOKEN"]) {
+  for (const key of ["BETTER_AUTH_SECRET", "DATABASE_URL", "POLAR_ACCESS_TOKEN", "AWS_SECRET_ACCESS_KEY"]) {
     assert.doesNotMatch(annotationFor(key), /@public/, `${key} must stay sensitive`);
   }
 });
@@ -260,12 +264,15 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
   const rows = [
     sample("visible"), sample("missing"), sample("mismatch"), sample("private"),
     sample("warned"), sample("spoiler"), sample("unknown"), sample("later", { scheduledAt: new Date("2099-01-01") }),
+    sample("overdue", { scheduledAt: new Date("2000-01-01") }),
     sample("deleted", { deletedAt: new Date() }), sample("hidden", { moderation: { postId: "hidden" } }),
+    sample("reply", { parentId: "unavailable" }),
     sample("blocked", { imageUrl: "https://pornhub.com/example" }),
     sample("deactivated", { author: unavailable("paused") }),
     sample("closing", { author: unavailable("closing") }),
     sample("suspended", { author: { ...unavailable("suspended"), suspendedUntil: new Date("2099-01-01") } }),
     sample("locked", { author: { ...unavailable("locked"), isPrivate: true } }),
+    sample("thread-part"), sample("orphaned-thread-part"),
   ];
   const app = publicApp({
     ...fakeDb(),
@@ -280,6 +287,8 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
       postId: id,
       authorId: id === "mismatch" ? "unrelated" : author.id,
       visibility: id === "private" ? "friends" : id === "unknown" ? "new-mode" : "public",
+      threadId: id === "thread-part" ? "private" : id === "visible" ? "visible" : null,
+      threadPosition: id === "thread-part" || id === "orphaned-thread-part" ? 2 : id === "visible" ? 1 : null,
       spoiler: id === "spoiler",
       contentWarning: id === "warned" ? "warning" : null,
     })) },
@@ -304,6 +313,7 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
   for (const url of ["/s/posts/private", "/og/posts/private.svg", "/oembed?url=" + encodeURIComponent(SERVER + "/s/posts/private")]) {
     const res = await app.inject({ url });
     assert.equal(res.statusCode, 404, url);
+    assert.equal(res.headers["cache-control"], "no-store");
     assert.ok(!res.body.includes("entry-private"));
   }
 });
@@ -315,7 +325,7 @@ test("disabling a quoted author removes only the quote, not the public parent", 
     ...fakeDb(),
     post: { findUnique: async () => ({ ...post, quotedPost: quote }) },
     postMetaSocial: { findMany: async () => [post, quote].map(({ id, author }) => ({
-      postId: id, authorId: author.id, visibility: "public", spoiler: false, contentWarning: null,
+      postId: id, authorId: author.id, visibility: "public", spoiler: false, contentWarning: null, threadId: null, threadPosition: null,
     })) },
     accountState: { findMany: async () => paused ? [{ userId: "u2", deactivatedAt: new Date() }] : [] },
   });
@@ -349,6 +359,59 @@ test("unavailable profiles do not produce shares or feeds; a failed policy looku
   for (const url of ["/s/posts/post1", "/embed/users/ada", "/sitemap.xml", "/feed/users/ada.json"]) {
     const res = await app.inject({ url });
     assert.equal(res.statusCode, 500, url);
+    assert.equal(res.headers["cache-control"], "no-store");
     assert.doesNotMatch(res.body, /hello embed|bio text/);
+  }
+});
+
+test("signed-out cards respect profile field settings after a visibility change", async (t) => {
+  let visibility: Record<string, unknown> = {};
+  const user = { ...profile, website: "https://profile.example.test", city: "Exampleville", country: "Exampleland" };
+  const app = publicApp({
+    ...fakeDb(),
+    user: { findFirst: async () => user },
+    accountState: { findMany: async () => [{ userId: user.id, deactivatedAt: null, fieldVisibility: visibility }] },
+  });
+  t.after(() => app.close());
+  const url = "/embed/users/ada?lang=en";
+  const first = await app.inject({ url });
+  assert.equal(first.statusCode, 200);
+  assert.match(first.body, /Exampleville/);
+  assert.match(first.body, /profile\.example\.test/);
+  assert.match(first.body, /4 followers/);
+  visibility = { website: "followers", location: "onlyMe", followers: false };
+  const second = await app.inject({ url });
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.headers["cache-control"], "no-store");
+  assert.doesNotMatch(second.body, /Exampleville|Exampleland|profile\.example\.test|4 followers/);
+  assert.match(second.body, /bio text/);
+});
+
+test("changing audience, withholding metadata or deleting a post invalidates every guest preview", async (t) => {
+  const db = fakeDb();
+  let audience: string | null = "public";
+  let deletedAt: Date | null = null;
+  const app = publicApp({
+    ...db,
+    post: { findUnique: async () => ({ ...post, deletedAt }) },
+    postMetaSocial: { findMany: async () => audience === null ? [] : [
+      { postId: post.id, authorId: post.author.id, visibility: audience, spoiler: false, contentWarning: null, threadId: null, threadPosition: null },
+    ] },
+  });
+  t.after(() => app.close());
+  for (const [mode, deleted, status] of [
+    ["public", false, 200], ["friends", false, 404], [null, false, 404], ["public", true, 404],
+  ] as const) {
+    audience = mode;
+    deletedAt = deleted ? new Date() : null;
+    for (const url of [
+      "/embed/posts/post1", "/s/posts/post1", "/og/posts/post1.svg",
+      "/oembed?url=" + encodeURIComponent(SERVER + "/s/posts/post1"),
+    ]) {
+      const res = await app.inject({ url });
+      assert.equal(res.statusCode, status, url);
+      assert.equal(res.headers["cache-control"], "no-store", url);
+      if (status === 404) assert.doesNotMatch(res.body, /hello embed|Ada/);
+    }
   }
 });

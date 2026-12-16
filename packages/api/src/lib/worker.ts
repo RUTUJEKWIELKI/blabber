@@ -137,7 +137,7 @@ export async function publishDuePosts(
     // Claim + publish in one atomic update (mirrors post.publishNow:
     // scheduledAt cleared, createdAt bumped so it lands at the top).
     const claimed = await db.post.updateMany({
-      where: { id: post.id, scheduledAt: { lte: now }, deletedAt: null },
+      where: { id: post.id, scheduledAt: { lte: now }, deletedAt: null, moderation: { is: null } },
       data: { scheduledAt: null, createdAt: now },
     });
     if (claimed.count === 0) continue;
@@ -151,15 +151,9 @@ export async function publishDuePosts(
         error: error instanceof Error ? error.message : String(error),
       });
     });
-    const followers = await db.follow.findMany({
-      where: { followingId: post.authorId },
-      select: { followerId: true },
-      take: 1000,
-    });
-    publish(
-      [post.authorId, ...followers.map((row: Db) => row.followerId)],
-      { type: "post-published", userId: post.authorId, payload: { postId: post.id } },
-    );
+    // A follow is not an audience grant. The owner gets a refresh hint;
+    // other clients discover this post only via authorized reads.
+    publish([post.authorId], { type: "post-published" });
     log("published scheduled post", { postId: post.id });
   }
   return published;
@@ -603,6 +597,22 @@ export type PushJobPayload = {
 };
 
 /**
+ * A queued job may outlive its audience. Only the existing non-post
+ * producers may supply snippets. Unknown and post jobs (including retries)
+ * are content-free hints: the client must read an authorized inbox.
+ */
+function pushDisplay(payload: PushJobPayload) {
+  const { tag = "", url = "" } = payload;
+  const conversation = tag.startsWith("conversation:") && /^\/messages\/[a-zA-Z0-9_-]+$/.test(url) &&
+    tag === "conversation:" + url.slice("/messages/".length);
+  if (conversation || (tag.startsWith("capsule:") && url === "/time-capsule") ||
+      (tag.startsWith("countdown:") && url === "/home") || (tag === "test" && url === "/messages")) {
+    return { title: payload.title ?? "incommon", body: plainTextSnippet(payload.body ?? ""), url, tag };
+  }
+  return { title: "incommon", body: "…", url: "/notifications", tag: "notifications" };
+}
+
+/**
  * Deliver a push job. Dead subscriptions (404/410) are deleted;
  * transient failures are re-queued as a new push-send job addressed to
  * ONLY the failed subscriptions (backoff, capped at PUSH_MAX_ATTEMPTS),
@@ -626,6 +636,7 @@ export async function runPushSend(
     log("push-send skipped: VAPID not configured", { userIds: userIds.length });
     return { sent: 0, gone: 0, failed: 0, retryQueued: false };
   }
+  const display = pushDisplay(payload);
   const subscriptions = await db.pushSubscription.findMany({
     where: {
       userId: { in: userIds },
@@ -638,12 +649,7 @@ export async function runPushSend(
   for (const subscription of subscriptions) {
     const result = await sendPush(
       subscription,
-      {
-        title: payload.title ?? "incommon",
-        body: plainTextSnippet(payload.body ?? ""),
-        url: payload.url,
-        tag: payload.tag,
-      },
+      display,
       { config, send: deps.send },
     );
     if (result.ok) sent += 1;
@@ -665,10 +671,7 @@ export async function runPushSend(
         userIds,
         subscriptionIds: failedIds,
         pushAttempt: attempt + 1,
-        title: payload.title,
-        body: payload.body,
-        url: payload.url,
-        tag: payload.tag,
+        ...display,
       },
     });
     retryQueued = true;

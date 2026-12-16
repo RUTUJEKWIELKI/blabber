@@ -1,10 +1,11 @@
 import { Button } from "@blabber/ui/components/button";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import SocialAppShell from "@/components/social-app-shell";
 import { getSessionCached } from "@/lib/auth-client";
+import { cachedViewer, setCachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
@@ -14,13 +15,16 @@ export const Route = createFileRoute("/_auth")({
   pendingMs: 0,
   pendingComponent: AuthPendingComponent,
   errorComponent: AuthRouteError,
-  beforeLoad: async ({ location }) => {
+  beforeLoad: async ({ location, context, cause }) => {
     // Cached/deduped: beforeLoad runs on every navigation (and
     // intent preload), which used to mean a get-session per click.
-    const session = await getSessionCached();
+    // A login callback can navigate before Better Auth emits its signal.
+    // Re-check at the public → authenticated boundary, not on every click.
+    const session = await getSessionCached({ force: cause === "enter" });
     if (session.error) {
       throw session.error;
     }
+    setCachedViewer(context.queryClient, session.data?.user.id ?? null);
     if (!session.data) {
       throw redirect({
         to: "/login",
@@ -107,6 +111,14 @@ function AuthRouteError({ reset }: { reset: () => void }) {
  */
 function AuthLayout() {
   const router = useRouter();
+  const { queryClient, session } = Route.useRouteContext();
+  const activeViewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(queryClient));
+  const ownerId = session.data!.user.id;
+  // Evict mounted observer state too when another tab changes accounts.
+  const changedViewer = activeViewer !== undefined && activeViewer !== ownerId;
+  useEffect(() => {
+    if (changedViewer && !router.state.isLoading) void router.invalidate();
+  }, [changedViewer, router]);
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -139,6 +151,7 @@ function AuthLayout() {
     };
   }, [router]);
 
+  if (changedViewer) return <AuthPendingComponent />;
   if (showSkeleton && pending && isPathTransition(pending.from, pending.to)) {
     return (
       <SocialAppShell>
@@ -146,5 +159,5 @@ function AuthLayout() {
       </SocialAppShell>
     );
   }
-  return <Outlet />;
+  return <Outlet key={ownerId} />;
 }

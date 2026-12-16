@@ -1,7 +1,7 @@
 import { trpcClient } from "../utils/trpc";
 import type { MessageKey } from "./i18n";
 
-export type UploadPurpose = "post" | "avatar" | "banner" | "story";
+export type UploadPurpose = "post" | "publicPost" | "avatar" | "banner" | "story";
 
 /**
  * Client-side image limits. These must stay in sync with the backend
@@ -75,6 +75,7 @@ export type UploadDeps = {
 /** Longest edge kept per purpose; larger images are downscaled client-side. */
 export const MAX_IMAGE_EDGE: Record<UploadPurpose, number> = {
   post: 2048,
+  publicPost: 2048,
   banner: 2048,
   story: 1440,
   avatar: 512,

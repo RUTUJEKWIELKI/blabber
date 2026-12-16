@@ -280,9 +280,24 @@ export async function publishPost(page: Page, text: string): Promise<void> {
   await expect(postCard(page, text)).toBeVisible({ timeout: 15_000 });
 }
 
+export async function reportPost(page: Page, text: string, details: string): Promise<void> {
+  const card = postCard(page, text);
+  await card.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Report post", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Report post" });
+  await expect(dialog).toBeVisible();
+  // This is a custom combobox, not a native <select>.
+  await expect(dialog.getByRole("combobox")).toContainText("Spam");
+  await dialog.getByLabel("Details (optional)").fill(details);
+  await dialog.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Report sent. Thank you.")).toBeVisible();
+  await expect(dialog).not.toBeVisible();
+}
+
 export async function gotoProfile(page: Page, username: string): Promise<void> {
   await page.goto(`/users/by-username/${username}`);
-  await expect(page.getByText(`@${username}`)).toBeVisible({ timeout: 15_000 });
+  const profile = page.getByRole("region", { name: /'s profile$/ });
+  await expect(profile.getByText(`@${username}`, { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,8 +339,7 @@ export function messageRow(page: Page, text: string): Locator {
   return page
     .locator(
       `xpath=//p[normalize-space()="${escaped}"]/ancestor::div[.//button[normalize-space()="React"]][1]`,
-    )
-    .first();
+    );
 }
 
 export async function messageMenuAction(page: Page, text: string, action: string): Promise<void> {
@@ -391,6 +405,6 @@ export function totpSecretFromUri(uri: string): string {
 
 /** 1x1 transparent PNG for upload tests. */
 export const PNG_1X1 = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=",
   "base64",
 );

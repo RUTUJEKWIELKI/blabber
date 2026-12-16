@@ -11,6 +11,7 @@ const authMocks = vi.hoisted(() => ({
   useSession: vi.fn(),
   getSession: vi.fn(),
   signOut: vi.fn(),
+  leaveViewerSession: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-client", () => ({
@@ -20,6 +21,7 @@ vi.mock("@/lib/auth-client", () => ({
     signOut: authMocks.signOut,
   },
   getSessionCached: (...args: unknown[]) => authMocks.getSession(...args),
+  leaveViewerSession: authMocks.leaveViewerSession,
 }));
 
 function makeSession(name: string, email = "person@example.test") {
@@ -55,6 +57,7 @@ beforeEach(() => {
   authMocks.useSession.mockReturnValue({ data: null, isPending: false });
   authMocks.getSession.mockResolvedValue({ data: null });
   authMocks.signOut.mockReset();
+  authMocks.leaveViewerSession.mockReset();
 });
 
 describe("protected social pages", () => {
@@ -210,6 +213,7 @@ describe("protected social pages", () => {
 
     expect(await screen.findByText(/could not sign out/i)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/profile");
+    expect(authMocks.leaveViewerSession).not.toHaveBeenCalled();
     await user.click(signOutButton);
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
@@ -231,18 +235,24 @@ describe("protected social pages", () => {
     const signOutButton = await screen.findByRole("button", { name: "Sign out" });
     await user.click(signOutButton);
     expect(signOutButton).toBeDisabled();
+    expect(authMocks.leaveViewerSession).not.toHaveBeenCalled();
 
     completeSignOut();
+    await waitFor(() => expect(authMocks.leaveViewerSession).toHaveBeenCalledOnce());
   });
 
   it("sign-out clears the session and returns to the landing page", async () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
     authMocks.signOut.mockImplementation(({ fetchOptions }) => fetchOptions.onSuccess());
     const { router, user } = renderAt("/profile");
+    authMocks.leaveViewerSession.mockImplementationOnce(() => {
+      expect(router.state.location.pathname).toBe("/profile");
+    });
 
     await user.click(await screen.findByRole("button", { name: "Sign out" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(authMocks.signOut).toHaveBeenCalledOnce();
+    expect(authMocks.leaveViewerSession).toHaveBeenCalledOnce();
   });
 });

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { peopleCards, personSelect } from "../lib/people-privacy";
 import { protectedProcedure, router } from "../index";
 import {
   aggregateWrapped,
@@ -22,9 +23,11 @@ import {
 } from "../lib/extras";
 import { isSpaceConversationVisible } from "../lib/chat";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
-import { filterPostsByVisibility } from "../lib/social";
+import { filterPostsByVisibility, readablePostIds } from "../lib/social";
+import { interactionWhere, visiblePostCards } from "../lib/post-cards";
+import { postCursor, readPostCursor } from "../lib/post-cursor";
 import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
-import { parseHashtags } from "../lib/text";
+import { parseHashtags, plainTextSnippet } from "../lib/text";
 
 // Extras: stories, notes, events, interests + Common Ground, discover,
 // custom feeds, boards/moments, co-authors, local feed, music status,
@@ -101,6 +104,7 @@ function serializePost(post: any, currentUserId: string) {
     bookmarkCollectionId:
       post.bookmarks.find((b: any) => b.userId === currentUserId)?.collectionId ?? null,
     hashtags: parseHashtags(post.content),
+    social: post._social ?? null,
   };
 }
 
@@ -109,11 +113,11 @@ function postInclude(currentUserId: string) {
     author: { select: authorSelect },
     moderation: { select: { postId: true } },
     quotedPost: {
-      select: { id: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } },
+      select: { id: true, authorId: true, content: true, createdAt: true, imageUrl: true, imageAlt: true, deletedAt: true, moderation: { select: { postId: true } }, author: { select: authorSelect } },
     },
-    pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: true } } } },
+    pollOptions: { orderBy: { position: "asc" }, include: { _count: { select: { votes: { where: interactionWhere(currentUserId) } } } } },
     pollVotes: { where: { userId: currentUserId }, select: { optionId: true } },
-    _count: { select: { likes: true, replies: { where: VISIBLE_POST_WHERE }, reposts: true, quotes: { where: VISIBLE_POST_WHERE } } },
+    _count: { select: { likes: { where: interactionWhere(currentUserId) }, replies: { where: VISIBLE_POST_WHERE }, reposts: { where: interactionWhere(currentUserId) }, quotes: { where: VISIBLE_POST_WHERE } } },
     likes: { where: { userId: currentUserId }, select: { userId: true } },
     reposts: { where: { userId: currentUserId }, select: { userId: true } },
     bookmarks: { where: { userId: currentUserId }, select: { userId: true, note: true, collectionId: true } },
@@ -124,11 +128,10 @@ type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
 
 /** Base visibility filter shared by feed-like queries (mirrors post.list). */
 function visiblePostWhere(me: string, exclusions: Exclusions): Record<string, unknown> {
-  const now = new Date();
   const where: Record<string, unknown> = {
     ...VISIBLE_POST_WHERE,
     parentId: null,
-    OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { authorId: me }],
+    scheduledAt: null,
     AND: [
       {
         OR: [
@@ -153,12 +156,13 @@ async function postPage(
   limit: number,
   keep?: (post: any) => boolean,
 ) {
+  const anchor = await readPostCursor(db, me, cursor);
   const rows = await db.post.findMany({
     where,
     include: postInclude(me),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    ...(anchor ? { cursor: { id: anchor }, skip: 1 } : {}),
   });
   const hasMore = rows.length > limit;
   const candidates = (hasMore ? rows.slice(0, limit) : rows).filter(
@@ -168,26 +172,18 @@ async function postPage(
   );
   // Etap 3/5: friends/close-friends/list/only-me posts must not leak
   // through custom/discover/local feeds (same gate as post.list).
-  const page = await filterPostsByVisibility(db, candidates, me);
-  await stripInvisibleQuotes(db, page, me);
+  const page = await visiblePostCards(db, candidates, me, exclusions);
   return {
     items: page.map((post: any) => serializePost(post, me)),
     // Cursor follows the raw page, so JS-side filtering (exact hashtags,
     // muted words) can shorten a page but never loops or skips posts.
-    nextCursor: hasMore ? (rows[limit - 1]?.id ?? null) : null,
+    nextCursor: postCursor(me, hasMore ? (rows[limit - 1]?.id ?? null) : null, page),
   };
 }
 
-/** Null out quoted posts the viewer may not see (friends-only etc.). */
-async function stripInvisibleQuotes(db: any, posts: any[], me: string): Promise<void> {
-  const quoted = posts
-    .map((post) => post.quotedPost)
-    .filter(Boolean)
-    .map((post: any) => ({ id: post.id, authorId: post.author.id }));
-  if (!quoted.length) return;
-  const visible = new Set((await filterPostsByVisibility(db, quoted, me)).map((post) => post.id));
-  for (const post of posts) {
-    if (post.quotedPost && !visible.has(post.quotedPost.id)) post.quotedPost = null;
+async function requirePostAccess(db: any, viewerId: string, postId: string) {
+  if (!(await readablePostIds(db, viewerId, [postId])).has(postId)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
   }
 }
 
@@ -196,19 +192,6 @@ async function usersById(db: any, ids: string[]) {
   if (!unique.length) return new Map<string, any>();
   const users = await db.user.findMany({ where: { id: { in: unique } }, select: userSelect });
   return new Map(users.map((user: any) => [user.id, user]));
-}
-
-function personDTO(user: any, followingIds: string[], me: string) {
-  return {
-    id: user.id,
-    name: user.name,
-    username: user.username,
-    image: user.image,
-    bio: user.bio ?? null,
-    followerCount: user._count?.followers ?? 0,
-    isSelf: user.id === me,
-    isFollowing: followingIds.includes(user.id),
-  };
 }
 
 async function myInterestSlugs(db: any, me: string): Promise<string[]> {
@@ -627,7 +610,7 @@ export const extrasRouter = router({
           }),
           db.user.findMany({
             where: { id: { in: candidateIds } },
-            select: { ...userSelect, bio: true, _count: { select: { followers: true } } },
+            select: personSelect,
           }),
         ])
       : [[], []];
@@ -639,15 +622,15 @@ export const extrasRouter = router({
     }
     const people = rankPeople<{ id: string; user: any; slugs: string[]; followerCount: number }>(
       mine,
-      candidateUsers.map((user: any) => ({
+      (await peopleCards(ctx.db, me, candidateUsers, { publicOnly: true })).map(user => ({
         id: user.id,
         user,
         slugs: slugsByUser.get(user.id) ?? [],
-        followerCount: user._count?.followers ?? 0,
+        followerCount: user.followerCount ?? 0,
       })),
       20,
     ).map((ranked) => ({
-      user: personDTO(ranked.user, exclusions.followingIds, me),
+      user: ranked.user,
       shared: ranked.shared,
       score: ranked.score,
     }));
@@ -763,15 +746,19 @@ export const extrasRouter = router({
         OR: [
           ...mine.map((slug) => ({ content: { contains: `#${slug}`, mode: "insensitive" } })),
         ],
-        AND: [{ OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }] }],
+        scheduledAt: null,
       },
-      select: { content: true },
+      select: { id: true, authorId: true, content: true },
       orderBy: { createdAt: "desc" },
       take: 1000,
     });
     const tagCounts = new Map<string, number>();
-    for (const post of recent) {
-      for (const tag of parseHashtags(post.content)) {
+    const readable = await filterPostsByVisibility<{ id: string; authorId: string; content: string }>(
+      db, recent, me, { exclusions, requirePreview: true },
+    );
+    for (const post of readable) {
+      if (post._social?.visibility !== "public") continue;
+      for (const tag of parseHashtags(plainTextSnippet(post.content))) {
         if (mine.includes(tag)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
       }
     }
@@ -810,7 +797,7 @@ export const extrasRouter = router({
             }),
             db.user.findMany({
               where: { id: { in: candidateIds } },
-              select: { ...userSelect, bio: true, _count: { select: { followers: true } } },
+              select: personSelect,
             }),
           ]);
           const slugsByUser = new Map<string, string[]>();
@@ -821,15 +808,15 @@ export const extrasRouter = router({
           }
           people = rankPeople<{ id: string; user: any; slugs: string[]; followerCount: number }>(
             mine,
-            users.map((user: any) => ({
+            (await peopleCards(ctx.db, me, users, { publicOnly: true })).map(user => ({
               id: user.id,
               user,
               slugs: slugsByUser.get(user.id) ?? [],
-              followerCount: user._count?.followers ?? 0,
+              followerCount: user.followerCount ?? 0,
             })),
             limit,
           ).map((ranked) => ({
-            user: personDTO(ranked.user, exclusions.followingIds, me),
+            user: ranked.user,
             shared: ranked.shared,
             score: ranked.score,
           }));
@@ -841,15 +828,15 @@ export const extrasRouter = router({
       if (people.length < limit) {
         const listed = new Set(people.map((person) => person.user.id));
         const popular = await db.user.findMany({
-          where: { id: { notIn: [me, ...exclusions.authorIds, ...listed] } },
-          select: { ...userSelect, bio: true, _count: { select: { followers: true } } },
+          where: { id: { notIn: [me, ...exclusions.authorIds, ...listed] }, isPrivate: false },
+          select: personSelect,
           orderBy: [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
-          take: limit - people.length,
+          take: (limit - people.length) * 3,
         });
         people = [
           ...people,
-          ...popular.map((user: any) => ({
-            user: personDTO(user, exclusions.followingIds, me),
+          ...(await peopleCards(ctx.db, me, popular, { publicOnly: true, limit: limit - people.length })).map(user => ({
+            user,
             shared: [],
             score: 0,
           })),
@@ -1044,8 +1031,7 @@ export const extrasRouter = router({
       const posts = postIds.length
         ? await db.post.findMany({ where: { id: { in: postIds }, ...VISIBLE_POST_WHERE }, include: postInclude(me) })
         : [];
-      const visiblePosts = await filterPostsByVisibility(db, posts, me);
-      await stripInvisibleQuotes(db, visiblePosts, me);
+      const visiblePosts = await visiblePostCards(db, posts, me);
       const postById = new Map(visiblePosts.map((post: any) => [post.id, serializePost(post, me)]));
       return {
         board: {
@@ -1089,10 +1075,7 @@ export const extrasRouter = router({
       if (!board || board.userId !== me) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That board does not exist" });
       }
-      if (input.postId) {
-        const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
-        if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
+      if (input.postId) await requirePostAccess(db, me, input.postId);
       const item = await db.boardItem.create({
         data: {
           boardId: board.id,
@@ -1159,6 +1142,7 @@ export const extrasRouter = router({
         select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } },
       });
       if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      await requirePostAccess(db, me, input.postId);
       if (post.authorId !== me) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the post author can invite co-authors" });
       }
@@ -1167,6 +1151,7 @@ export const extrasRouter = router({
       }
       const target = await db.user.findUnique({ where: { id: input.userId }, select: { id: true } });
       if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
+      await requirePostAccess(db, input.userId, input.postId);
       const existing = await db.postCollaborator.findUnique({
         where: { postId_userId: { postId: post.id, userId: input.userId } },
       });
@@ -1186,6 +1171,7 @@ export const extrasRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
+      if (input.accept) await requirePostAccess(db, me, input.postId);
       const invite = await db.postCollaborator.findUnique({
         where: { postId_userId: { postId: input.postId, userId: me } },
       });
@@ -1204,8 +1190,10 @@ export const extrasRouter = router({
     .input(z.object({ postId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
+      await requirePostAccess(db, ctx.session.user.id, input.postId);
+      const exclusions = await viewerExclusions(db, ctx.session.user.id);
       const rows = await db.postCollaborator.findMany({
-        where: { postId: input.postId },
+        where: { postId: input.postId, userId: { notIn: exclusions.authorIds } },
         orderBy: { createdAt: "asc" },
         take: 50,
       });
@@ -1374,7 +1362,7 @@ export const extrasRouter = router({
       views: viewsAgg._sum?.viewCount ?? 0,
       bookmarksReceived,
       repostsReceived,
-      topPosts: topRows.map((post: any) => serializePost(post, me)),
+      topPosts: (await visiblePostCards(db, topRows, me)).map((post) => serializePost(post, me)),
       last14Days: bucketByDay({
         postDates: recentPosts.map((row: any) => row.createdAt),
         likeDates: recentLikes.map((row: any) => row.createdAt),
@@ -1392,6 +1380,7 @@ export const extrasRouter = router({
       const me = ctx.session.user.id;
       const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, deletedAt: true, moderation: { select: { postId: true } } } });
       if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      await requirePostAccess(db, me, post.id);
       const tags = normalizeTags(input.tags);
       // Tagging a post that is not bookmarked yet bookmarks it.
       await db.bookmark.upsert({
@@ -1460,8 +1449,10 @@ export const extrasRouter = router({
               post.authorId === me ||
               exclusions.followingIds.includes(post.authorId)),
         );
-      const visibleByAudience = await filterPostsByVisibility(db, visible, me);
-      await stripInvisibleQuotes(db, visibleByAudience, me);
+      if (exclusions.authorIds.includes(collection.userId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That shared collection does not exist" });
+      }
+      const visibleByAudience = await visiblePostCards(db, visible, me, exclusions);
       return {
         id: collection.id,
         name: collection.name,

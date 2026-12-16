@@ -3,7 +3,7 @@
  *
  * These routes are intentionally unauthenticated so link crawlers
  * (Discord, Facebook, X, Telegram, ...) and third-party pages can render
- * previews. They expose ONLY data already visible to signed-in users:
+ * previews. They expose only explicitly public top-level posts and public profiles:
  * post content, author name/username/avatar, like/reply counts, and
  * profile bio/website/location/counts. Never email, date of birth,
  * gender or phone number. See docs/embeds.md.
@@ -54,10 +54,8 @@ export type PublicProfile = {
   followingCount: number;
 };
 
-type Db = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user">;
-
 export type EmbedOptions = {
-  db: Db;
+  db: PublicReader;
   /** Public origin of the web app, e.g. https://incommon.example */
   webOrigin: string;
   /** Public origin of this server, e.g. https://api.incommon.example */
@@ -65,8 +63,6 @@ export type EmbedOptions = {
 };
 
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
-import type { Database } from "@blabber/db";
-
 import {
   formatServerDate,
   formatServerNumber,
@@ -75,7 +71,15 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
-import { publicAccounts, publicPostCount, publicPostIds, publicationSelect, type PublicAccessDb } from "./public-access";
+import {
+  publicAccounts,
+  publicPostCount,
+  publicPostIds,
+  publicationSelect,
+  readPublic,
+  type PublicReader,
+  type PublicSnapshot,
+} from "./public-access";
 
 const SITE_NAME = "incommon";
 
@@ -512,11 +516,11 @@ function toDateOrNull(value: unknown): Date | null {
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
+async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | null> {
   const post = await db.post.findUnique({
     where: { id },
     select: {
-      ...publicationSelect, parentId: true, createdAt: true, editedAt: true,
+      ...publicationSelect, createdAt: true, editedAt: true,
       quotedPost: { select: publicationSelect },
       pollEndsAt: true,
       pollOptions: {
@@ -567,7 +571,7 @@ async function fetchPost(db: Db, id: string): Promise<PublicPost | null> {
   };
 }
 
-async function fetchProfile(db: Db, username: string): Promise<PublicProfile | null> {
+async function fetchProfile(db: PublicSnapshot, username: string): Promise<PublicProfile | null> {
   const user = await db.user.findFirst({
     where: { username: username.replace(/^@/, "").toLowerCase() },
     select: {
@@ -581,12 +585,13 @@ async function fetchProfile(db: Db, username: string): Promise<PublicProfile | n
   if (!visibility) return null;
   const { id, name, username: handle, image, bio, website, city, country } = user;
   const profile = { id, name, username: handle, image, bio, website, city, country };
-  if (visibility.website && visibility.website !== "everyone") profile.website = null;
-  if (visibility.location && visibility.location !== "everyone") {
+  // Omitted keys default to everyone. Unknown or invalid values never do.
+  if (visibility.website !== undefined && visibility.website !== "everyone") profile.website = null;
+  if (visibility.location !== undefined && visibility.location !== "everyone") {
     profile.city = null;
     profile.country = null;
   }
-  const hideFollowers = Boolean(visibility.followers && visibility.followers !== "everyone");
+  const hideFollowers = visibility.followers !== undefined && visibility.followers !== "everyone";
   return {
     ...profile,
     joinedAt: user.createdAt,
@@ -613,12 +618,12 @@ export type Request = {
 };
 export type FastifyLike = { get: (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => void };
 
-function html(reply: Reply, body: string, status = 200, cache = "no-store") {
+function html(reply: Reply, body: string, status = 200) {
   if (replyAlreadySent(reply)) return reply;
   return reply
     .status(status)
     .header("content-type", "text/html; charset=utf-8")
-    .header("cache-control", cache)
+    .header("cache-control", "no-store")
     .send(body);
 }
 
@@ -633,6 +638,8 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   const web = trimOrigin(options.webOrigin);
   const server = trimOrigin(options.serverOrigin);
   const { db } = options;
+  const postById = (id: string) => readPublic(db, (tx) => fetchPost(tx, id));
+  const profileByName = (username: string) => readPublic(db, (tx) => fetchProfile(tx, username));
 
   const homeShare = async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
@@ -656,9 +663,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   fastify.get("/s/home", homeShare);
 
   fastify.get("/s/posts/:id", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const post = await fetchPost(db, req.params.id ?? "");
-    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404, "no-store");
+    const post = await postById(req.params.id ?? "");
+    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404);
     const shareUrl = `${server}/s/posts/${encodeURIComponent(post.id)}`;
     const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
     const title = post.author.username
@@ -683,9 +691,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/s/users/:username", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const profile = await fetchProfile(db, req.params.username ?? "");
-    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404, "no-store");
+    const profile = await profileByName(req.params.username ?? "");
+    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404);
     const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
     const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
     const description = profile.bio
@@ -713,20 +722,22 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/embed/posts/:id", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const post = await fetchPost(db, req.params.id ?? "");
+    const post = await postById(req.params.id ?? "");
     embedHeaders(reply);
-    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404, "no-store");
+    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404);
     return html(reply, renderPostEmbed(post, { webOrigin: web, theme, language }));
   });
 
   fastify.get("/embed/users/:username", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const profile = await fetchProfile(db, req.params.username ?? "");
+    const profile = await profileByName(req.params.username ?? "");
     embedHeaders(reply);
-    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404, "no-store");
+    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
     return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
   });
 
@@ -738,12 +749,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/og/posts/:file", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const id = (req.params.file ?? "").replace(/\.svg$/, "");
-    const post = await fetchPost(db, id);
+    const post = await postById(id);
     if (!post) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "no-store")
       .send(renderOgSvg({
         heading: post.author.name,
         subheading: handle(post.author.username),
@@ -752,12 +763,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/og/users/:file", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.svg$/, "");
-    const profile = await fetchProfile(db, username);
+    const profile = await profileByName(username);
     if (!profile) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
     return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "no-store")
       .send(renderOgSvg({
         heading: profile.name,
         subheading: handle(profile.username),
@@ -766,6 +777,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   });
 
   fastify.get("/oembed", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     reply.header("access-control-allow-origin", "*");
     const format = req.query.format ?? "json";
@@ -782,11 +794,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const width = Number.isFinite(maxwidth) && maxwidth > 0 ? Math.min(560, Math.floor(maxwidth)) : 560;
 
     if (target.kind === "post") {
-      const post = await fetchPost(db, target.id);
+      const post = await postById(target.id);
       if (!post) return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorPostNotFound") }));
       const title = translateServer(language, "onIncommon", { name: post.author.name });
       return reply.status(200).header("content-type", "application/json; charset=utf-8")
-        .header("cache-control", "no-store")
         .send(JSON.stringify({
           version: "1.0",
           type: "rich",
@@ -801,13 +812,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         }));
     }
 
-    const profile = await fetchProfile(db, target.username);
+    const profile = await profileByName(target.username);
     if (!profile || !profile.username) {
       return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorProfileNotFound") }));
     }
     const title = translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` });
     return reply.status(200).header("content-type", "application/json; charset=utf-8")
-      .header("cache-control", "no-store")
       .send(JSON.stringify({
         version: "1.0",
         type: "rich",

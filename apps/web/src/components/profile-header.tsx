@@ -44,9 +44,9 @@ export type Profile = {
   website: string | null;
   bio: string | null;
   joinedAt: string;
-  postCount: number;
+  postCount: number | null;
   followerCount: number | null;
-  followingCount: number;
+  followingCount: number | null;
   isSelf: boolean;
   isFollowing: boolean;
   isPrivate?: boolean;

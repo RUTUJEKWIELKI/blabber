@@ -70,26 +70,55 @@ describe("post composer", () => {
     await user.click(button("Post"));
     await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
     const publish = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("post.create"));
-    expect(JSON.parse(String(publish?.[1]?.body))[0]).toMatchObject({ content });
+    expect(JSON.parse(String(publish?.[1]?.body))[0]).toMatchObject({ content, meta: { visibility: "public" } });
     expect(text).toHaveValue("");
   });
 
-  it("submits a restricted audience with the original post, never as a second write", async () => {
-    saveDraft(localStorage, draftStorageKey(author.id), {
-      content: "For my friends",
-      options: { visibility: "friends" },
-    });
+  it("submits a restricted audience in one write and preserves the entire draft until commit", async () => {
+    const key = draftStorageKey(author.id);
     const onPosted = vi.fn();
-    const { user } = renderComposer({ onPosted });
-    vi.mocked(fetch).mockResolvedValueOnce(success({ id: "created" }));
+    const policy = { visibility: "friends", spoiler: true, quotePolicy: "nobody" } as const;
+    const { user } = renderComposer({ onPosted, initialContent: "For my friends", initialOptions: policy });
+    const text = screen.getByLabelText("Write a post");
+    const server = vi.mocked(fetch);
+    const pending = Promise.withResolvers<Response>();
+    server.mockReturnValueOnce(pending.promise);
+    await user.click(button("Post"));
+    await waitFor(() => expect(server).toHaveBeenCalledOnce());
+    expect(String(server.mock.calls[0]?.[0])).toContain("post.create");
+    expect(JSON.parse(String(server.mock.calls[0]?.[1]?.body))[0]).toMatchObject({
+      content: "For my friends", meta: policy,
+    });
+    expect(onPosted).not.toHaveBeenCalled();
+    expect(text).toHaveValue("For my friends");
+    expect(readDraft(localStorage, key)?.options).toMatchObject(policy);
+    await act(async () => pending.reject(new Error("Publication failed")));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(text).toHaveValue("For my friends");
+    expect(readDraft(localStorage, key)?.options).toMatchObject(policy);
+    expect(onPosted).not.toHaveBeenCalled();
+
+    server.mockResolvedValueOnce(success({ id: "created", social: policy }));
     await user.click(button("Post"));
     await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
-    const writes = vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === "POST");
-    expect(writes).toHaveLength(1);
-    expect(String(writes[0]?.[0])).toContain("post.create");
-    expect(JSON.parse(String(writes[0]?.[1]?.body))[0]).toMatchObject({
-      content: "For my friends", meta: { visibility: "friends", friendsListId: null },
-    });
+    const writes = server.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(writes).toHaveLength(2);
+    expect(writes.every(([url]) => String(url).includes("post.create"))).toBe(true);
+    expect(text).toHaveValue("");
+    expect(readDraft(localStorage, key)).toBeNull();
+  });
+
+  it("never fetches a preview or transmits an unsent link in the background", async () => {
+    vi.useFakeTimers();
+    try {
+      const content = "See https://example.test/notes?draft=private";
+      renderComposer({ initialContent: content });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Write a post")).toHaveValue(content);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("offers modes before focus, keeps one body, and previews the right format and limit", async () => {
@@ -172,6 +201,46 @@ describe("post composer", () => {
     expect(String(writes[0]?.[1]?.body)).not.toContain("example.test");
   });
 
+  it("blocks restricted uploads from paste, drop and pickers before a file leaves the device", async () => {
+    const upload = vi.spyOn(uploads, "uploadImage");
+    const { user } = renderComposer({ initialContent: "Friends", initialOptions: { visibility: "friends" } });
+    const text = screen.getByLabelText("Write a post");
+    const file = new File(["photo"], "new.png", { type: "image/png" });
+    fireEvent.paste(text, { clipboardData: { items: [{ kind: "file", type: file.type, getAsFile: () => file }] } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/Images require a public post/);
+    await user.click(button("Image"));
+    expect(screen.queryByLabelText("Add gallery photos")).toBeNull();
+    expect(screen.queryByLabelText("Image URL")).toBeNull();
+    fireEvent.drop(text, { dataTransfer: { files: [file] } });
+    expect(upload).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(button("Post")).toBeEnabled();
+  });
+
+  it("keeps attached drafts local after audience narrowing until the author turns images off", async () => {
+    const imageUrl = "https://example.test/image.jpg";
+    const content = "Notes https://example.test/article";
+    const { user } = renderComposer({ initialContent: content, initialOptions: { imageUrl, gallery: [imageUrl] } });
+    expect(screen.getByText(/Anyone with the link/)).toBeVisible();
+    await user.click(button("Options"));
+    await user.click(screen.getByRole("combobox", { name: "Who can see this" }));
+    await user.click(await screen.findByRole("option", { name: "Only me" }));
+    expect(button("Post")).toBeDisabled();
+    expect(screen.getByText(/Images require a public post/)).toBeVisible();
+    const text = screen.getByLabelText("Write a post");
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readDraft(localStorage, draftStorageKey(author.id))?.options).toMatchObject({
+      visibility: "onlyMe", imageUrl, gallery: [imageUrl],
+    });
+    await user.click(button("Image"));
+    await user.click(button("Post"));
+    await waitFor(() => expect(text).toHaveValue(""));
+    const body = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("post.create"))?.[1]?.body;
+    expect(JSON.parse(String(body))[0]).toMatchObject({ content, imageUrl: null, meta: { visibility: "onlyMe" } });
+    expect(String(body)).not.toContain(imageUrl);
+  });
+
   it("appends pasted files to a gallery without replacing its primary or exceeding eight images", async () => {
     const key = draftStorageKey(author.id);
     const gallery = Array.from({ length: 7 }, (_, i) => `https://example.test/${i}.png`);
@@ -185,9 +254,10 @@ describe("post composer", () => {
     await screen.findByText("Gallery photos: 8/8");
     fireEvent.paste(text, { clipboardData: { items: [image] } });
     expect(upload).toHaveBeenCalledOnce();
-    expect(readDraft(localStorage, key)?.options).toMatchObject({
+    expect(upload).toHaveBeenCalledWith(file, "publicPost");
+    await waitFor(() => expect(readDraft(localStorage, key)?.options).toMatchObject({
       imageUrl: gallery[0], imageAlt: "Beach", gallery: [...gallery, url],
-    });
+    }));
   });
 
   it("does not claim to save a draft when local storage is full", async () => {
@@ -220,7 +290,7 @@ describe("post composer", () => {
     fireEvent.keyDown(text, { key: "Enter", ctrlKey: true });
     await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
     expect(server).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(String(server.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ content: "hello", parentId: "p1" });
+    expect(JSON.parse(String(server.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ content: "hello", parentId: "p1", meta: { visibility: "inherit" } });
     expect(text).toHaveValue("");
     expect(readDraft(localStorage, draftStorageKey(author.id, "p1"))).toBeNull();
   });

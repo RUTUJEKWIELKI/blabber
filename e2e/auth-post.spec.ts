@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { publishPost, register, uniqueText, uniqueUser } from "./helpers";
+import { gotoProfile, postCard, publishPost, register, uniqueText, uniqueUser } from "./helpers";
 
-test("register and publish a post", async ({ page }) => {
-  await register(page);
-  await publishPost(page, uniqueText("E2E post"));
+test("register and publish a post", { tag: ["@p0-signup", "@p0-publish"] }, async ({ page }) => {
+  const author = await register(page);
+  const text = uniqueText("E2E post");
+  await publishPost(page, text);
+  // A local optimistic card does not prove that the server stored the post.
+  await gotoProfile(page, author.username);
+  await expect(postCard(page, text)).toBeVisible();
 });
 
 test("language: switch the interface to Polish and back to English", async ({ page }) => {

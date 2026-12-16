@@ -444,6 +444,8 @@ export const de: Record<MessageKey, string> = {
   "composer.altPlaceholder": "Beschreibe das Bild",
   "composer.draftRestored": "Entwurf wiederhergestellt",
   "composer.singlePostOnly": "Umfragen und geplante Zeiten gelten nur für einzelne Beiträge. Dies wird sofort ohne Umfrage veröffentlicht.",
+  "composer.publicImagesOnly": "Bilder sind nur bei öffentlichen Beiträgen von öffentlichen Konten möglich. Deaktiviere Bild, um ohne Bilder zu posten. Bereits hochgeladene Dateien bleiben eventuell per Link zugänglich.",
+  "composer.publicUploadHint": "Jeder mit dem Link kann ein Bild sofort nach dem Upload sehen, auch vor der Veröffentlichung oder wenn du später die Zielgruppe änderst.",
   "composer.imagesOff": "Bilder sind deaktiviert und werden nicht veröffentlicht. Aktiviere sie wieder, um sie hinzuzufügen.",
   "composer.galleryPriority": "Der Feed zeigt die Galerie statt des einzelnen Bildes. Der Alternativtext beschreibt das erste Foto der Galerie.",
   "composer.threadGalleryOnly": "Threads enthalten nur Galeriefotos. Das einzelne Bild wird nicht veröffentlicht.",

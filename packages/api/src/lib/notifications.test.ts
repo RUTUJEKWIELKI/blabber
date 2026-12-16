@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { notifyPostPublished } from "./notifications";
+import { notificationFixture } from "../../test/notification-fixture";
+import { notify, notifyPostPublished } from "./notifications";
 
 type Row = { recipientId: string; actorId: string; type: string; postId?: string | null };
 
 function fakeDb(existing: Row[] = []) {
   const created: Row[] = [];
+  const { db: policy } = notificationFixture(["post-1", "post-2"], "me");
   const db = {
+    ...policy,
     notification: {
       createMany: async ({ data }: { data: Row[] }) => {
         created.push(...data);
@@ -16,10 +19,12 @@ function fakeDb(existing: Row[] = []) {
       findMany: async () => existing,
     },
     user: {
+      ...policy.user,
       findMany: async ({ where }: any) =>
         (where.username.in as string[]).map((username) => ({ id: `user-${username}` })),
     },
     post: {
+      ...policy.post,
       findUnique: async ({ where }: any) => ({ authorId: `author-of-${where.id}` }),
     },
   };
@@ -73,4 +78,30 @@ describe("notifyPostPublished", () => {
       ["REPLY:user-bob"],
     );
   });
+});
+
+
+test("mention creation checks the recipient and fails closed if policy cannot be established", async () => {
+  const { db, blocks, metadata } = notificationFixture();
+  const created: Row[] = [];
+  const store = {
+    ...db,
+    notification: { createMany: async ({ data }: { data: Row[] }) => created.push(...data) },
+  };
+  const send = () => notify(store as never, {
+    actorId: "writer", postId: "p1", type: "MENTION", recipientIds: ["reader", "blocked", "reader", "writer"],
+  });
+  blocks.push({ blockerId: "writer", blockedId: "blocked" });
+  await send();
+  assert.deepEqual(created.map(row => row.recipientId), ["reader"]);
+  metadata[0]!.visibility = "onlyMe";
+  await send();
+  metadata[0]!.visibility = "public";
+  metadata[0]!.spoiler = true;
+  await send();
+  metadata.length = 0;
+  await send();
+  store.blockedUser.findMany = async () => { throw new Error("Policy unavailable"); };
+  await send();
+  assert.equal(created.length, 1);
 });

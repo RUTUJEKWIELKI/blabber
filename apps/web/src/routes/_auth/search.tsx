@@ -306,9 +306,11 @@ function SearchPage() {
                                 </span>
                               )}
                             </span>
-                            <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                              {t("count.followers", { count: person.followerCount })}
-                            </span>
+                            {person.followerCount != null && (
+                              <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                                {t("count.followers", { count: person.followerCount })}
+                              </span>
+                            )}
                           </Link>
                           {!person.isSelf && (
                             <FollowButton userId={person.id} name={person.name} isFollowing={person.isFollowing} />

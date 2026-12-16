@@ -39,12 +39,12 @@ test("local policy checks destinations, narrow promotions and normalized Unicode
 
 test("tRPC checks nested content before creating posts, articles, profiles or DMs", async () => {
   for (const operation of [
-    () => caller.post.create({ content: denied }),
-    () => caller.post.create({ content: "Poll", pollOptions: ["yes", denied] }),
-    () => caller.post.create({ content: "Photo", linkImage: denied }),
-    () => caller.social.createThread({ text: denied }),
+    () => caller.post.create({ content: denied, meta: { visibility: "public" } }),
+    () => caller.post.create({ content: "Poll", pollOptions: ["yes", denied], meta: { visibility: "public" } }),
+    () => caller.post.create({ content: "Photo", linkImage: denied, meta: { visibility: "public" } }),
+    () => caller.social.createThread({ text: denied, visibility: "public" }),
     () => caller.social.createStory2({ elements: [{ type: "question", prompt: denied }] }),
-    () => caller.social.createArticle({ title: "Test", content: "body", gallery: [denied] }),
+    () => caller.social.createArticle({ title: "Test", content: "body", gallery: [denied], visibility: "public" }),
     () => caller.user.updateProfile({ name: "Test", username: "test", bio: denied }),
     () => caller.user.updateProfile({ name: "Test", username: "test", profileLinks: [{ label: "site", url: denied }] }),
     () => caller.chat.sendMessage({ conversationId: "dm", mediaUrl: denied }),
@@ -77,12 +77,22 @@ test("legacy surfaces and SSE redact without mutating evidence or exposing restr
 
 test("reports accept evidence and moderator deletion honors cascade without recreating evidence", async () => {
   const events: unknown[] = [];
+  const empty = { findMany: async () => [] };
   const reportDb = {
     ...db,
     post: {
       findUnique: async () => ({ id: "post", deletedAt: null, moderation: null }),
+      findMany: async () => [{
+        id: "post", authorId: "author", parentId: null, quotedPostId: null, content: "evidence",
+        imageUrl: null, imageAlt: null, linkUrl: null, linkTitle: null, linkDescription: null,
+        linkImage: null, scheduledAt: null, deletedAt: null, moderation: null,
+        author: { isPrivate: false, suspendedUntil: null },
+      }],
       delete: async () => { events.push("deleted"); },
     },
+    postMetaSocial: { findMany: async () => [{ postId: "post", authorId: "author", visibility: "public" }] },
+    mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
+    accountState: empty, accountDeletion: empty, friendship: empty, friendListMember: empty,
     report: {
       upsert: async () => { events.push("reported"); },
       findUnique: async () => ({ id: "report", postId: "post", post: { authorId: "author" } }),

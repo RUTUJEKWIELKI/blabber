@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import {
-  canViewPost,
+  readablePostIds,
   canViewStory,
   daysUntilAnniversary,
   domainTxtValue,
@@ -17,7 +17,6 @@ import {
   friendshipYears,
   isMissingTableError,
   libreTranslateConfigured,
-  loadPostMetaMap,
   loadViewerSocialSets,
   normalizeDomain,
   readingTimeMinutes,
@@ -31,7 +30,7 @@ import {
   type StoryElement,
 } from "../lib/social";
 import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
-import { assertOwnedPostAudience, publishPostMetaSchema } from "../lib/publish-post-meta";
+import { assertOwnedPostAudience, editPostMetaSchema, publishPostMetaSchema } from "../lib/publish-post-meta";
 
 // Social layer (Etap 3, docs/social.md): friends + lists + post
 // visibility, Stories 2.0, Profile 3.0, publishing editor (threads,
@@ -47,10 +46,6 @@ const urlSchema = z
   .trim()
   .max(500)
   .refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL starting with https://");
-const visibilitySchema = z.enum(["public", "friends", "closeFriends", "list", "onlyMe"]);
-const replyPolicySchema = z.enum(["everyone", "following", "friends", "nobody"]);
-const quotePolicySchema = z.enum(["everyone", "nobody"]);
-
 type Person = { id: string; name: string; username: string | null; image: string | null };
 
 async function usersById(db: any, ids: string[]): Promise<Map<string, Person>> {
@@ -158,26 +153,12 @@ async function requireOwnPostMeta(db: any, me: string, postId: string) {
   return post;
 }
 
-const metaInput = {
-  visibility: visibilitySchema.optional(),
-  friendsListId: z.string().min(1).nullish(),
-  spoiler: z.boolean().optional(),
-  contentWarning: z.string().trim().max(120).nullish(),
-  replyPolicy: replyPolicySchema.optional(),
-  quotePolicy: quotePolicySchema.optional(),
-  gallery: z.array(urlSchema).max(8).optional(),
-};
-
 async function upsertPostMeta(db: any, me: string, postId: string, data: Record<string, unknown>) {
-  if (data.visibility === "list") {
-    const list = data.friendsListId
-      ? await db.friendList.findFirst({ where: { id: data.friendsListId, ownerId: me }, select: { id: true } })
-      : null;
-    if (!list) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick one of your friend lists" });
-  }
+  // Closing a discussion or editing a spoiler on a legacy post must never
+  // turn missing metadata into an implicitly public audience.
   const row = await db.postMetaSocial.upsert({
     where: { postId },
-    create: { postId, authorId: me, ...data },
+    create: { postId, authorId: me, ...data, visibility: data.visibility ?? "onlyMe" },
     update: data,
   });
   return serializePostMeta(row);
@@ -494,7 +475,7 @@ export const socialRouter = router({
         take: input.limit * 2,
         select: { id: true, authorId: true, content: true, imageUrl: true, createdAt: true },
       });
-      const visible = await filterPostsByVisibility(db, posts, me);
+      const visible = await filterPostsByVisibility(db, posts, me, { requirePreview: true });
       const people = await usersById(db, [me, input.userId]);
       return {
         items: visible.slice(0, input.limit).map((post: any) => ({
@@ -511,13 +492,18 @@ export const socialRouter = router({
   // Publishing editor: meta, threads, articles, best reply, diff, translate
   // -----------------------------------------------------------------------
   setPostMeta: protectedProcedure
-    .input(z.object({ postId: z.string().min(1), ...metaInput }))
+    .input(editPostMetaSchema.safeExtend({ postId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
-      await requireOwnPostMeta(db, me, input.postId);
       const { postId, ...data } = input;
-      return { meta: await upsertPostMeta(db, me, postId, data) };
+      return ctx.db.$transaction(async (tx) => {
+        const post = await requireOwnPostMeta(tx, me, postId);
+        if (post.parentId && (data.visibility !== undefined || data.friendsListId !== undefined)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Replies inherit their audience" });
+        }
+        await assertOwnedPostAudience(tx, me, data, { parentId: post.parentId });
+        return { meta: await upsertPostMeta(tx, me, postId, data) };
+      });
     }),
 
   postMeta: protectedProcedure
@@ -527,28 +513,21 @@ export const socialRouter = router({
       const me = ctx.session.user.id;
       const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, authorId: true, deletedAt: true, moderation: { select: { postId: true } } } });
       if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      const meta = (await loadPostMetaMap(db, [post.id])).get(post.id) ?? null;
-      const sets = await loadViewerSocialSets(db, me);
-      if (!canViewPost({ viewerId: me, authorId: post.authorId, visibility: meta?.visibility, friendsListId: meta?.friendsListId, ...sets })) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      }
-      return { meta };
+      const [visible] = await filterPostsByVisibility(db, [post], me);
+      if (!visible) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      return { meta: visible._social };
     }),
 
   createThread: protectedProcedure
     .input(
-      z.object({ text: z.string().trim().min(1).max(5600), ...metaInput }).refine(
-        ({ text: _text, ...meta }) => publishPostMetaSchema.safeParse(meta).success,
-        { message: "Invalid publication settings" },
-      ),
+      publishPostMetaSchema.safeExtend({ text: z.string().trim().min(1).max(5600) }),
     )
     .mutation(async ({ ctx, input }) => {
       const me = ctx.session.user.id;
       const parts = splitThread(input.text, 280);
       if (!parts.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
       if (parts.length > 20) throw new TRPCError({ code: "BAD_REQUEST", message: "Threads can have at most 20 posts" });
-      const { text: _text, ...metaData } = input;
-      const publication = publishPostMetaSchema.parse(metaData);
+      const { text: _text, ...publication } = input;
       return ctx.db.$transaction(async (tx) => {
         await assertOwnedPostAudience(tx, me, publication);
         const created: Array<{ id: string; position: number }> = [];
@@ -572,21 +551,17 @@ export const socialRouter = router({
 
   createArticle: protectedProcedure
     .input(
-      z.object({
+      publishPostMetaSchema.safeExtend({
         title: z.string().trim().min(1).max(140),
         content: z.string().trim().min(1).max(20000),
         imageUrl: urlSchema.nullish(),
-        ...metaInput,
-      }).refine(({ title: _title, content: _content, imageUrl: _image, ...meta }) => publishPostMetaSchema.safeParse(meta).success,
-        { message: "Invalid publication settings" },
-      ),
+      }),
     )
     .mutation(async ({ ctx, input }) => {
       const me = ctx.session.user.id;
-      const { title, content, imageUrl, ...metaData } = input;
-      const publication = publishPostMetaSchema.parse(metaData);
+      const { title, content, imageUrl, ...publication } = input;
       return ctx.db.$transaction(async (tx) => {
-        await assertOwnedPostAudience(tx, me, publication);
+        await assertOwnedPostAudience(tx, me, publication, { imageUrl });
         const post = await tx.post.create({
           data: { content, authorId: me, parentId: null, imageUrl: imageUrl ?? publication.gallery?.[0] ?? null },
           select: { id: true },
@@ -614,7 +589,7 @@ export const socialRouter = router({
       });
       const byId = new Map(posts.map((post: any) => [post.id, post]));
       const ordered = metas.map((m: any) => byId.get(m.postId)).filter(Boolean);
-      const visible = await filterPostsByVisibility(db, ordered, me);
+      const visible = await filterPostsByVisibility(db, ordered, me, { requirePreview: true });
       return {
         items: visible.map((post: any) => ({
           id: post.id,
@@ -648,7 +623,8 @@ export const socialRouter = router({
           where: { id: input.replyId },
           select: { id: true, parentId: true, deletedAt: true, moderation: { select: { postId: true } } },
         });
-        if (!reply || !isPostVisible(reply) || reply.parentId !== input.postId) {
+        if (!reply || !isPostVisible(reply) || reply.parentId !== input.postId ||
+            !(await readablePostIds(db, me, [input.replyId])).has(input.replyId)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That reply does not belong to this post" });
         }
       }
@@ -660,8 +636,12 @@ export const socialRouter = router({
     .input(z.object({ postId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
-      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, content: true, deletedAt: true, moderation: { select: { postId: true } } } });
-      if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, authorId: true, content: true, deletedAt: true, moderation: { select: { postId: true } } } });
+      // Versions have no audience snapshot; current access is not retroactive.
+      if (!post || post.authorId !== ctx.session.user.id ||
+          !(await filterPostsByVisibility(db, [post], ctx.session.user.id)).length) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+      }
       const rows = await db.postEditHistory.findMany({
         where: { postId: input.postId },
         orderBy: { createdAt: "asc" },
@@ -697,9 +677,7 @@ export const socialRouter = router({
         select: { id: true, authorId: true, content: true, deletedAt: true, moderation: { select: { postId: true } } },
       });
       if (!post || !isPostVisible(post)) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      const meta = (await loadPostMetaMap(db, [post.id])).get(post.id) ?? null;
-      const sets = await loadViewerSocialSets(db, me);
-      if (!canViewPost({ viewerId: me, authorId: post.authorId, visibility: meta?.visibility, friendsListId: meta?.friendsListId, ...sets })) {
+      if (!(await filterPostsByVisibility(db, [post], me)).length) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       }
       try {

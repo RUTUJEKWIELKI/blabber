@@ -1,12 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
-import { applyProfilePrivacy, fieldVisibleTo, normalizeFieldVisibility } from "../lib/account";
+import { applyProfilePrivacy } from "../lib/account";
 import { notify } from "../lib/notifications";
 import { isUniqueViolation } from "../lib/prisma-errors";
-import { isMissingTableError } from "../lib/social";
-import { viewerExclusions } from "../lib/features";
+import {
+  accountSelect, canReadNetwork, peopleAccess, personSelect, projectPeople, publicPostCounts,
+} from "../lib/people-privacy";
 import { parseSearchQuery, personMatchesSearch } from "../lib/search";
 
 export const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
@@ -56,7 +58,7 @@ const optionalDateOfBirth = z
   });
 
 const profileSelect = {
-  id: true,
+  ...accountSelect,
   name: true,
   email: true,
   image: true,
@@ -69,7 +71,6 @@ const profileSelect = {
   website: true,
   isBusiness: true,
   bio: true,
-  isPrivate: true,
   bannerStyle: true,
   bannerUrl: true,
   statusText: true,
@@ -163,38 +164,16 @@ function serializeProfile(
  * their own lists; previewAsOther downgrades the owner to a stranger.
  */
 async function canSeeFollowLists(
-  ctx: { db: any },
+  ctx: Context,
   targetId: string,
   viewerId: string,
   previewAsOther: boolean,
 ): Promise<boolean> {
   if (targetId === viewerId && !previewAsOther) return true;
-  let fieldVisibility = normalizeFieldVisibility(null);
-  try {
-    const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: targetId } });
-    fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
-  } catch (error) {
-    if (!isMissingTableError(error)) throw error;
-  }
-  const viewerFollowsOwner = previewAsOther
-    ? false
-    : Boolean(
-        await ctx.db.follow.findUnique({
-          where: { followerId_followingId: { followerId: viewerId, followingId: targetId } },
-          select: { followerId: true },
-        }),
-      );
-  if (!fieldVisibleTo(fieldVisibility, "followers", { isSelf: false, viewerFollowsOwner })) {
-    return false;
-  }
-  if (!viewerFollowsOwner) {
-    const target = await ctx.db.user.findUnique({
-      where: { id: targetId },
-      select: { isPrivate: true },
-    });
-    if (target?.isPrivate) return false;
-  }
-  return true;
+  const target = await ctx.db.user.findUnique({ where: { id: targetId }, select: accountSelect });
+  if (!target) return false;
+  const access = (await peopleAccess(ctx.db, viewerId, [target], { previewAsOther })).get(targetId);
+  return Boolean(access && canReadNetwork(target, access));
 }
 
 export const userRouter = router({
@@ -229,50 +208,47 @@ export const userRouter = router({
       const previewAsOther = Boolean(input.previewAsOther) && user.id === viewerId;
       const effectiveIsSelf = user.id === viewerId && !previewAsOther;
 
-      // Etap 5: deactivated profiles are hidden (self still sees own,
-      // but not in preview — strangers cannot see it at all),
-      // per-field visibility is applied to the DTO below.
-      let fieldVisibility = normalizeFieldVisibility(null);
-      try {
-        const state = await (ctx.db as any).accountState?.findUnique({ where: { userId: user.id } });
-        if (state?.deactivatedAt && !effectiveIsSelf) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
-        }
-        fieldVisibility = normalizeFieldVisibility(state?.fieldVisibility);
-      } catch (error) {
-        if (error instanceof TRPCError) throw error;
-        if (!isMissingTableError(error)) throw error;
+      if (effectiveIsSelf) return serializeProfile(user, viewerId, false);
+
+      const access = (await peopleAccess(ctx.db, viewerId, [user], { previewAsOther })).get(user.id);
+      if (!access) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
       }
 
-      const follow =
-        effectiveIsSelf || previewAsOther
-          ? null
-          : await ctx.db.follow.findUnique({
-              where: {
-                followerId_followingId: { followerId: viewerId, followingId: user.id },
-              },
-              select: { followerId: true },
-            });
-
-      const requested = effectiveIsSelf || previewAsOther ? null : await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: viewerId, targetId: user.id } }, select: { requesterId: true } });
-      const myFollowing = previewAsOther ? [] : await ctx.db.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } });
-      const mutualRows = effectiveIsSelf || previewAsOther ? [] : await ctx.db.follow.findMany({
-        where: { followingId: user.id, followerId: { in: myFollowing.map((f: any) => f.followingId) } },
-        include: { follower: { select: { id: true, name: true, username: true, image: true } } }, take: 5,
+      const network = canReadNetwork(user, access);
+      const [requested, mutualRows, counts] = await Promise.all([
+        previewAsOther ? null : ctx.db.followRequest.findUnique({
+          where: { requesterId_targetId: { requesterId: viewerId, targetId: user.id } },
+          select: { requesterId: true },
+        }),
+        !network || previewAsOther ? [] : ctx.db.follow.findMany({
+          where: { followingId: user.id, follower: { followers: { some: { followerId: viewerId } } } },
+          select: { follower: { select: { ...accountSelect, name: true, username: true, image: true } } },
+          take: 5,
+        }),
+        publicPostCounts(ctx.db, user.isPrivate ? [] : [user.id], previewAsOther ? null : viewerId),
+      ]);
+      const mutualAccess = await peopleAccess(ctx.db, viewerId, mutualRows.map(row => row.follower), { discovery: true });
+      const mutualFollowers = mutualRows.flatMap(({ follower }) => {
+        const visibility = mutualAccess.get(follower.id);
+        if (!visibility || !canReadNetwork(follower, visibility)) return [];
+        const { id, name, username, image } = follower;
+        return [{ id, name, username, image }];
       });
-      // In preview the serializer must not see the owner as viewer, so
-      // isSelf/private fields come out exactly as for a stranger.
-      const dto = serializeProfile(
-        { ...user, followRequested: Boolean(requested), mutualFollowers: mutualRows.map((r: any) => r.follower) },
-        previewAsOther ? null : viewerId,
-        Boolean(follow),
-      );
-      return applyProfilePrivacy(dto, fieldVisibility, {
-        isSelf: effectiveIsSelf,
-        // A previewing owner is a non-follower stranger, even for
-        // "followers"-visible fields.
-        viewerFollowsOwner: previewAsOther ? false : Boolean(follow),
-      });
+      const dto = serializeProfile(user, previewAsOther ? null : viewerId, access.viewerFollowsOwner);
+      const locked = user.isPrivate && !access.viewerFollowsOwner;
+      return applyProfilePrivacy({
+        ...dto,
+        ...(locked ? {
+          bio: null, statusText: null, musicStatus: null, profileLinks: [], bannerUrl: null,
+          website: null, email: null, city: null, country: null, region: null, birthday: null, showBirthday: false,
+        } : {}),
+        postCount: user.isPrivate ? null : counts.get(user.id) ?? 0,
+        followerCount: network ? user._count.followers : null,
+        followingCount: network ? user._count.following : null,
+        followRequested: Boolean(requested),
+        mutualFollowers,
+      }, access.fieldVisibility, access);
     }),
 
   search: protectedProcedure
@@ -283,39 +259,16 @@ export const userRouter = router({
 
       // Folded JS matching (diacritics, token order) over a bounded
       // window; blocked/muted accounts never appear in people results.
-      const exclusions = await viewerExclusions(ctx.db, ctx.session.user.id);
       const parsed = parseSearchQuery(query.replace(/^@/, ""));
       const candidates = await ctx.db.user.findMany({
-        where: exclusions.authorIds.length ? { id: { notIn: exclusions.authorIds } } : {},
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          image: true,
-          bio: true,
-          _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
-        },
+        select: personSelect,
         orderBy: input.sort === "newest" ? [{ createdAt: "desc" }] : [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
         take: 500,
       });
-      const users = candidates.filter((user: any) => personMatchesSearch(user, parsed)).slice(0, 12);
-
-      const follows = await ctx.db.follow.findMany({
-        where: { followerId: ctx.session.user.id, followingId: { in: users.map((u: { id: string }) => u.id) } },
-        select: { followingId: true },
+      return projectPeople(ctx.db, ctx.session.user.id, candidates, {
+        match: person => personMatchesSearch(person, parsed),
+        limit: 12,
       });
-      const followingIds = new Set(follows.map((follow: { followingId: string }) => follow.followingId));
-      return users.map((user: (typeof users)[number]) => ({
-        id: user.id,
-        name: user.name,
-        username: user.username,
-        image: user.image,
-        bio: user.bio,
-        followerCount: user._count.followers,
-        postCount: user._count.posts,
-        isSelf: user.id === ctx.session.user.id,
-        isFollowing: followingIds.has(user.id),
-      }));
     }),
 
   updateProfile: protectedProcedure
@@ -460,35 +413,14 @@ export const userRouter = router({
     .input(z.object({ limit: z.number().int().min(1).max(20).default(5) }).optional())
     .query(async ({ ctx, input }) => {
       const viewerId = ctx.session.user.id;
-      const follows = await ctx.db.follow.findMany({
-        where: { followerId: viewerId },
-        select: { followingId: true },
-      });
-      const excluded = [viewerId, ...follows.map((follow: { followingId: string }) => follow.followingId)];
+      const limit = input?.limit ?? 5;
       const users = await ctx.db.user.findMany({
-        where: { id: { notIn: excluded } },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          image: true,
-          bio: true,
-          _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
-        },
+        where: { id: { not: viewerId }, isPrivate: false, followers: { none: { followerId: viewerId } } },
+        select: personSelect,
         orderBy: [{ followers: { _count: "desc" } }, { createdAt: "asc" }],
-        take: input?.limit ?? 5,
+        take: limit * 3,
       });
-      return users.map((user: (typeof users)[number]) => ({
-        id: user.id,
-        name: user.name,
-        username: user.username,
-        image: user.image,
-        bio: user.bio,
-        followerCount: user._count.followers,
-        postCount: user._count.posts,
-        isSelf: false,
-        isFollowing: false,
-      }));
+      return projectPeople(ctx.db, viewerId, users, { publicOnly: true, limit });
     }),
 
   followers: protectedProcedure
@@ -511,39 +443,18 @@ export const userRouter = router({
       }
       const rows = await ctx.db.follow.findMany({
         where: { followingId: input.userId },
-        include: {
-          follower: {
-            select: {
-              id: true, name: true, username: true, image: true, bio: true,
-              _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
-            },
-          },
-        },
-        // Follow has a composite PK (no id): followerId breaks ties so
-        // offset pages cannot repeat/skip rows created in the same ms.
+        include: { follower: { select: personSelect } },
         orderBy: [{ createdAt: "desc" }, { followerId: "desc" }],
         take: input.limit + 1,
         skip: input.offset,
       });
       const hasMore = rows.length > input.limit;
       const page = hasMore ? rows.slice(0, input.limit) : rows;
-      const mine = await ctx.db.follow.findMany({
-        where: { followerId: ctx.session.user.id, followingId: { in: page.map((r: (typeof page)[number]) => r.follower.id) } },
-        select: { followingId: true },
-      });
-      const followingIds = new Set(mine.map((follow: { followingId: string }) => follow.followingId));
       return {
-        items: page.map((row: (typeof page)[number]) => ({
-          id: row.follower.id,
-          name: row.follower.name,
-          username: row.follower.username,
-          image: row.follower.image,
-          bio: row.follower.bio,
-          followerCount: row.follower._count.followers,
-          postCount: row.follower._count.posts,
-          isSelf: row.follower.id === ctx.session.user.id,
-          isFollowing: followingIds.has(row.follower.id),
-        })),
+        items: await projectPeople(ctx.db, viewerId, page.map(row => row.follower), {
+          previewAsOther,
+          hidePrivateNetwork: input.userId !== viewerId || previewAsOther,
+        }),
         nextOffset: hasMore ? input.offset + input.limit : null,
       };
     }),
@@ -566,51 +477,44 @@ export const userRouter = router({
       }
       const rows = await ctx.db.follow.findMany({
         where: { followerId: input.userId },
-        include: {
-          following: {
-            select: {
-              id: true, name: true, username: true, image: true, bio: true,
-              _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } },
-            },
-          },
-        },
+        include: { following: { select: personSelect } },
         orderBy: [{ createdAt: "desc" }, { followingId: "desc" }],
         take: input.limit + 1,
         skip: input.offset,
       });
       const hasMore = rows.length > input.limit;
       const page = hasMore ? rows.slice(0, input.limit) : rows;
-      const mine = await ctx.db.follow.findMany({
-        where: { followerId: ctx.session.user.id, followingId: { in: page.map((r: (typeof page)[number]) => r.following.id) } },
-        select: { followingId: true },
-      });
-      const followingIds = new Set(mine.map((follow: { followingId: string }) => follow.followingId));
       return {
-        items: page.map((row: (typeof page)[number]) => ({
-          id: row.following.id,
-          name: row.following.name,
-          username: row.following.username,
-          image: row.following.image,
-          bio: row.following.bio,
-          followerCount: row.following._count.followers,
-          postCount: row.following._count.posts,
-          isSelf: row.following.id === ctx.session.user.id,
-          isFollowing: followingIds.has(row.following.id),
-        })),
+        items: await projectPeople(ctx.db, viewerId, page.map(row => row.following), {
+          previewAsOther,
+          hidePrivateNetwork: input.userId !== viewerId || previewAsOther,
+        }),
         nextOffset: hasMore ? input.offset + input.limit : null,
       };
     }),
 
 
-  trendingPeople: protectedProcedure.input(z.object({ limit: z.number().int().min(1).max(20).default(8) }).optional()).query(async ({ ctx, input }) => {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const rows = await ctx.db.follow.groupBy({ by: ["followingId"], where: { createdAt: { gte: since } }, _count: { followingId: true }, orderBy: { _count: { followingId: "desc" } }, take: input?.limit ?? 8 });
-    const users = await ctx.db.user.findMany({ where: { id: { in: rows.map((r: any) => r.followingId) } }, select: { id: true, name: true, username: true, image: true, bio: true, _count: { select: { followers: true, posts: { where: { parentId: null, deletedAt: null, moderation: { is: null } } } } } } });
-    const byId = new Map(users.map((u: any) => [u.id, u]));
-    const mine = await ctx.db.follow.findMany({ where: { followerId: ctx.session.user.id }, select: { followingId: true } });
-    const followingIds = new Set(mine.map((f: any) => f.followingId));
-    return rows.map((row: any) => byId.get(row.followingId)).filter(Boolean).map((user: any) => ({ id: user.id, name: user.name, username: user.username, image: user.image, bio: user.bio, followerCount: user._count.followers, postCount: user._count.posts, isSelf: user.id === ctx.session.user.id, isFollowing: followingIds.has(user.id) }));
-  }),
+  trendingPeople: protectedProcedure
+    .input(z.object({ limit: z.number().int().min(1).max(20).default(8) }).optional())
+    .query(async ({ ctx, input }) => {
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const limit = input?.limit ?? 8;
+      const rows = await ctx.db.follow.groupBy({
+        by: ["followingId"],
+        where: { createdAt: { gte: since }, following: { isPrivate: false } },
+        _count: { followingId: true },
+        orderBy: { _count: { followingId: "desc" } },
+        take: limit * 3,
+      });
+      const users = await ctx.db.user.findMany({
+        where: { id: { in: rows.map(row => row.followingId) } },
+        select: personSelect,
+      });
+      const byId = new Map(users.map(user => [user.id, user]));
+      const ordered = rows.flatMap(row => byId.get(row.followingId) ?? []);
+      return projectPeople(ctx.db, ctx.session.user.id, ordered, { publicOnly: true, limit });
+    }),
+
   toggleFollow: protectedProcedure
     .input(z.object({ userId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
@@ -622,13 +526,18 @@ export const userRouter = router({
 
       const target = await ctx.db.user.findUnique({
         where: { id: input.userId },
-        select: { id: true, isPrivate: true },
+        select: accountSelect,
       });
 
-      if (!target) {
+      const access = target && (await peopleAccess(ctx.db, followerId, [target])).get(target.id);
+      if (!target || !access) {
         throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
       }
 
+      const visibleCount = (following: boolean) =>
+        canReadNetwork(target, { ...access, viewerFollowsOwner: following })
+          ? ctx.db.follow.count({ where: { followingId: target.id } })
+          : null;
       const existing = await ctx.db.follow.findUnique({
         where: {
           followerId_followingId: { followerId, followingId: target.id },
@@ -638,7 +547,7 @@ export const userRouter = router({
         const requested = await ctx.db.followRequest.findUnique({ where: { requesterId_targetId: { requesterId: followerId, targetId: target.id } } });
         if (requested) {
           await ctx.db.followRequest.deleteMany({ where: { requesterId: followerId, targetId: target.id } });
-          const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
+          const followerCount = await visibleCount(false);
           return { following: false, requested: false, followerCount };
         }
         try {
@@ -648,7 +557,7 @@ export const userRouter = router({
           // Concurrent identical request already created it (and notified).
           if (!isUniqueViolation(error)) throw error;
         }
-        const followerCount = await ctx.db.follow.count({ where: { followingId: target.id } });
+        const followerCount = await visibleCount(false);
         return { following: false, requested: true, followerCount };
       }
 
@@ -678,9 +587,7 @@ export const userRouter = router({
         following = true;
       }
 
-      const followerCount = await ctx.db.follow.count({
-        where: { followingId: target.id },
-      });
+      const followerCount = await visibleCount(following);
 
       return { following, requested: false, followerCount };
     }),

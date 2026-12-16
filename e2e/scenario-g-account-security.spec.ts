@@ -19,7 +19,7 @@ import {
  * session revoke, data export and account deletion (grace period).
  */
 
-test("G1: password reset through the Mailpit link", async ({ browser }) => {
+test("G1: password reset through the Mailpit link", { tag: "@p0-recovery" }, async ({ browser }) => {
   const account = await newAccount(browser, "reset");
   const fresh = await newContext(browser);
   const page = await fresh.newPage();
@@ -32,6 +32,9 @@ test("G1: password reset through the Mailpit link", async ({ browser }) => {
     });
 
     const link = await waitForMailLink(account.user.email, /reset-password/);
+    if (process.env.P0_RELEASE_SMOKE === "true" && new URL(link).origin !== new URL(process.env.BETTER_AUTH_URL!).origin) {
+      throw new Error("Password recovery link did not target the test API");
+    }
     await page.goto(link);
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
     const newPassword = "E2e-reset-password-456!";

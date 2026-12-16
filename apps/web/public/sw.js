@@ -1,7 +1,7 @@
 /* incommon service worker: app-shell cache only.
    Navigations are network-first with an offline fallback; API, tRPC and
    auth traffic is never cached. Bump CACHE_VERSION to invalidate. */
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_NAME = `incommon-shell-${CACHE_VERSION}`;
 const SHELL_URLS = [
   "/",
@@ -31,7 +31,10 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+        Promise.all(
+          keys.filter((key) => key.startsWith("incommon-shell-") && key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -39,11 +42,18 @@ self.addEventListener("activate", (event) => {
 
 function isNeverCached(url) {
   return (
-    url.pathname.startsWith("/api/") ||
+    /^\/(?:api|rss|feed|og|oembed|link-preview|docs|events|health)(?:\/|$)/.test(url.pathname) ||
+    url.pathname === "/docs.md" ||
+    url.pathname === "/sitemap.xml" ||
     url.pathname.startsWith("/trpc") ||
     url.pathname.startsWith("/s/") ||
     url.pathname.startsWith("/embed")
   );
+}
+
+function canStore(response) {
+  return response.status === 200 && !response.redirected &&
+    !/\b(?:no-store|private)\b/i.test(response.headers.get("cache-control") || "");
 }
 
 self.addEventListener("fetch", (event) => {
@@ -58,7 +68,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          // A navigation is not necessarily the app shell. Caching a feed,
+          // docs page or share as index.html could replay it offline.
+          if ((url.pathname === "/" || url.pathname === "/index.html") &&
+              !url.search && canStore(response) &&
+              /^text\/html\b/i.test(response.headers.get("content-type") || "")) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy)).catch(() => undefined);
           }
@@ -74,11 +88,11 @@ self.addEventListener("fetch", (event) => {
 
   // Static assets: cache-first, then network (and remember hashed build assets).
   event.respondWith(
-    caches.match(request).then(
+    caches.open(CACHE_NAME).then((cache) => cache.match(request)).then(
       (cached) =>
         cached ||
         fetch(request).then((response) => {
-          if (response.ok && (url.pathname.startsWith("/assets/") || SHELL_URLS.includes(url.pathname))) {
+          if (canStore(response) && !url.search && (url.pathname.startsWith("/assets/") || SHELL_URLS.includes(url.pathname))) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }

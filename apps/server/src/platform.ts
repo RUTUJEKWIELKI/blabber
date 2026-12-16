@@ -4,13 +4,12 @@
  *
  * Like embed.ts these routes are unauthenticated and expose ONLY public
  * data: posts/profiles of private accounts (User.isPrivate) and posts
- * scheduled for the future (Post.scheduledAt) are never shown. Never
+ * pending publication (non-null Post.scheduledAt) are never shown. Never
  * email, date of birth, gender or phone number. See docs/embeds.md.
  */
 
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
-
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
 import { checkServices, overallStatus } from "./health-services";
 import {
@@ -20,23 +19,21 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
-import { publicAccounts, publicPostIds, publicationSelect, type PublicAccessDb, type Publication } from "./public-access";
+import {
+  publicAccounts,
+  publicPostIds,
+  publicationSelect,
+  readPublic,
+  type PublicReader,
+  type PublicSnapshot,
+} from "./public-access";
 
 export const SERVER_VERSION = "0.1.0";
 const SITE_NAME = "incommon";
 const STARTED_AT = Date.now();
 
-type PlatformDb = PublicAccessDb & {
-  post: { findMany: (args: unknown) => Promise<unknown> };
-  user: {
-    findMany: (args: unknown) => Promise<unknown>;
-    findFirst: (args: unknown) => Promise<unknown>;
-  };
-  $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
-};
-
 export type PlatformOptions = {
-  db: PlatformDb;
+  db: PublicReader;
   /** Public origin of the web app, e.g. https://incommon.example (CORS_ORIGIN) */
   webOrigin: string;
   /** Public origin of this server, e.g. https://api.incommon.example (BETTER_AUTH_URL) */
@@ -397,43 +394,43 @@ type FeedPost = {
   author: { id: string; name: string; username: string | null; image: string | null };
 };
 
-type RawFeedPost = Publication & { createdAt: unknown; updatedAt?: unknown };
-
 const FEED_POST_SELECT = {
   ...publicationSelect,
   createdAt: true,
   updatedAt: true,
 } as const;
 
-/**
- * Prisma where-fragment: not scheduled for the future, author not
- * private, and (Beta 1) neither admin-hidden nor soft-deleted — RSS,
- * JSON Feed and sitemap start here; publicPostIds applies the remaining
- * account-state, content and explicit audience checks in a single batch.
- */
-function publicPostWhere(now: Date, extra: Record<string, unknown>): Record<string, unknown> {
-  return {
-    ...extra,
-    deletedAt: null,
-    moderation: { is: null },
-    author: { is: { isPrivate: false } },
-    OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
-  };
-}
-
-async function toFeedPosts(db: PlatformDb, raw: unknown, now: Date): Promise<FeedPost[]> {
-  if (!Array.isArray(raw)) return [];
+/** Select bounded candidates; publicPostIds checks the account and audience. */
+async function fetchFeedPosts(
+  db: PublicSnapshot,
+  now: Date,
+  filter: { authorId?: string; tag?: string },
+  take: number,
+): Promise<FeedPost[]> {
+  const rows = await db.post.findMany({
+    where: {
+      parentId: null,
+      deletedAt: null,
+      moderation: { is: null },
+      author: { is: { isPrivate: false } },
+      scheduledAt: null,
+      ...(filter.authorId ? { authorId: filter.authorId } : {}),
+      ...(filter.tag ? { content: { contains: "#" + filter.tag, mode: "insensitive" } } : {}),
+    },
+    select: FEED_POST_SELECT,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take,
+  });
+  const allowed = await publicPostIds(db, rows, now);
   const posts: FeedPost[] = [];
-  const allowed = await publicPostIds(db, raw as RawFeedPost[], now);
-  for (const row of raw as RawFeedPost[]) {
+  for (const row of rows) {
     if (!allowed.has(row.id)) continue;
-    const createdAt = toDate(row.createdAt);
-    if (!createdAt) continue;
+    if (filter.authorId && row.author.id !== filter.authorId) continue;
     posts.push({
       id: row.id,
       content: row.content,
-      createdAt,
-      updatedAt: toDate(row.updatedAt),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
       author: {
         id: row.author.id,
         name: row.author.name,
@@ -445,23 +442,14 @@ async function toFeedPosts(db: PlatformDb, raw: unknown, now: Date): Promise<Fee
   return posts;
 }
 
-type SitemapUser = {
-  id: string;
-  username: string | null;
-  isPrivate: boolean;
-  suspendedUntil: Date | null;
-  updatedAt?: unknown;
-};
-
-type PublicUserRow = SitemapUser & { name: string; image: string | null; bio: string | null };
-
-async function fetchPublicUser(db: PlatformDb, username: string): Promise<PublicUserRow | null> {
-  const user = (await db.user.findFirst({
+async function fetchUserFeed(db: PublicSnapshot, username: string, now: Date) {
+  const user = await db.user.findFirst({
     where: { username: username.replace(/^@/, "").toLowerCase() },
-    select: { id: true, name: true, username: true, image: true, bio: true, isPrivate: true, suspendedUntil: true, updatedAt: true },
-  })) as PublicUserRow | null;
-  if (!user?.username || !(await publicAccounts(db, [user])).has(user.id)) return null;
-  return user;
+    select: { id: true, name: true, username: true, image: true, bio: true, isPrivate: true, suspendedUntil: true },
+  });
+  if (!user?.username || !(await publicAccounts(db, [user], now)).has(user.id)) return null;
+  const posts = await fetchFeedPosts(db, now, { authorId: user.id }, 50);
+  return { user: { ...user, username: user.username }, posts };
 }
 
 /* ---------- 60/61. Sitemap + robots ---------- */
@@ -567,52 +555,40 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   const startedAt = options.startedAt ?? STARTED_AT;
   const version = options.version ?? SERVER_VERSION;
 
-  /* 5. Link preview — CORS only for the web origin, never "*". */
-  fastify.get("/link-preview", async (req: Request, reply: Reply) => {
-    const language = requestLanguage(req);
+  // Legacy clients may still request previews. Do not fetch a user-supplied
+  // destination: the server cannot enforce a public-only network boundary.
+  fastify.get("/link-preview", async (_req: Request, reply: Reply) => {
     reply.header("access-control-allow-origin", web).header("vary", "Origin");
-    const url = req.query.url;
-    if (!url) return sendJson(reply, 400, { error: translateServer(language, "errorMissingUrl") });
-    if (isBlockedPreviewUrl(url)) return sendJson(reply, 400, { error: translateServer(language, "errorUrlNotAllowed") });
-    const result = await fetchLinkPreview(url, fetchFn);
-    if (!result.ok) return sendJson(reply, result.status, { error: translateServer(language, result.error) });
-    return sendJson(
-      reply,
-      200,
-      { url: result.finalUrl, ...result.preview },
-      "public, max-age=300, s-maxage=3600",
-    );
+    void fetchLinkPreview;
+    return sendJson(reply, 503, { error: "link_preview_disabled" });
   });
 
   /* 60. Sitemap */
   fastify.get("/sitemap.xml", async (_req: Request, reply: Reply) => {
     const at = now();
-    const [usersRaw, postsRaw] = await Promise.all([
-      db.user.findMany({
+    reply.header("cache-control", PUBLIC_DATA_CACHE);
+    const { users, posts } = await readPublic(db, async (tx) => {
+      const candidates = await tx.user.findMany({
         where: { username: { not: null }, isPrivate: false },
         select: { id: true, username: true, isPrivate: true, suspendedUntil: true, updatedAt: true },
         orderBy: { createdAt: "asc" },
         take: 5000,
-      }),
-      db.post.findMany({
-        where: publicPostWhere(at, { parentId: null }),
-        select: FEED_POST_SELECT,
-        orderBy: { createdAt: "desc" },
-        take: 500,
-      }),
-    ]);
-    const entries: SitemapEntry[] = [{ loc: `${web}/` }, { loc: `${server}/s/explore` }];
-    if (Array.isArray(usersRaw)) {
-      const accounts = await publicAccounts(db, usersRaw as SitemapUser[], at);
-      for (const user of usersRaw as SitemapUser[]) {
-        if (!user?.username || !accounts.has(user.id)) continue;
-        entries.push({
-          loc: `${server}/s/users/${encodeURIComponent(user.username)}`,
-          lastmod: toDate(user.updatedAt),
-        });
-      }
+      });
+      const accounts = await publicAccounts(tx, candidates, at);
+      return {
+        users: candidates.filter((user) => accounts.has(user.id)),
+        posts: await fetchFeedPosts(tx, at, {}, 500),
+      };
+    });
+    const entries: SitemapEntry[] = [{ loc: web + "/" }, { loc: server + "/s/explore" }];
+    for (const user of users) {
+      if (!user.username) continue;
+      entries.push({
+        loc: server + "/s/users/" + encodeURIComponent(user.username),
+        lastmod: toDate(user.updatedAt),
+      });
     }
-    for (const post of await toFeedPosts(db, postsRaw, at)) {
+    for (const post of posts) {
       entries.push({
         loc: `${server}/s/posts/${encodeURIComponent(post.id)}`,
         lastmod: post.updatedAt ?? post.createdAt,
@@ -629,19 +605,10 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   fastify.get("/rss/users/:file", async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.xml$/, "");
-    const user = await fetchPublicUser(db, username);
-    if (!user?.username) return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
-    const at = now();
-    const posts = await toFeedPosts(
-      db,
-      await db.post.findMany({
-        where: publicPostWhere(at, { parentId: null, authorId: user.id }),
-        select: FEED_POST_SELECT,
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      }),
-      at,
-    );
+    reply.header("cache-control", PUBLIC_DATA_CACHE);
+    const feed = await readPublic(db, (tx) => fetchUserFeed(tx, username, now()));
+    if (!feed) return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
+    const { user, posts } = feed;
     const body = renderRss({
       title: `${user.name} (@${user.username}) · ${SITE_NAME}`,
       link: `${web}/users/${encodeURIComponent(user.id)}`,
@@ -660,16 +627,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     const at = now();
     // Hashtags live in post content; over-fetch then keep exact matches
     // so #tag does not pull in #taggy.
-    const candidates = await toFeedPosts(
-      db,
-      await db.post.findMany({
-        where: publicPostWhere(at, { content: { contains: `#${tag}`, mode: "insensitive" } }),
-        select: FEED_POST_SELECT,
-        orderBy: { createdAt: "desc" },
-        take: 200,
-      }),
-      at,
-    );
+    reply.header("cache-control", PUBLIC_DATA_CACHE);
+    const candidates = await readPublic(db, (tx) => fetchFeedPosts(tx, at, { tag }, 200));
     const posts = candidates.filter((post) => parseHashtags(richTextToPlainText(post.content)).includes(tag)).slice(0, 50);
     const body = renderRss({
       title: `#${tag} · ${SITE_NAME}`,
@@ -686,19 +645,10 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   fastify.get("/feed/users/:file", async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
     const username = (req.params.file ?? "").replace(/\.json$/, "");
-    const user = await fetchPublicUser(db, username);
-    if (!user?.username) return sendJson(reply, 404, { error: translateServer(language, "errorProfileNotFound") });
-    const at = now();
-    const posts = await toFeedPosts(
-      db,
-      await db.post.findMany({
-        where: publicPostWhere(at, { parentId: null, authorId: user.id }),
-        select: FEED_POST_SELECT,
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      }),
-      at,
-    );
+    reply.header("cache-control", PUBLIC_DATA_CACHE);
+    const feed = await readPublic(db, (tx) => fetchUserFeed(tx, username, now()));
+    if (!feed) return sendJson(reply, 404, { error: translateServer(language, "errorProfileNotFound") });
+    const { user, posts } = feed;
     const profileShare = `${server}/s/users/${encodeURIComponent(user.username)}`;
     return sendJson(
       reply,

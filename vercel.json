@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "dot/p0-privacy-release": false
+    }
+  },
   "services": {
     "fumadocs": {
       "root": "apps/fumadocs",

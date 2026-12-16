@@ -75,8 +75,8 @@ export async function activeOwner(db: Database, userId: string) {
 }
 
 // PostMetaSocial has no Prisma relation. Join it *before* LIMIT, and
-// require an explicit public marker: the composer can create a post
-// before setting its audience. No legacy fallback on this export surface.
+// require an explicit public marker. Re-check account availability in the
+// same snapshot as the exported posts, even after bearer authorization.
 function publicPosts(db: Database, ownerId: string) {
   return db.$queryRaw<{ id: string; content: string; createdAt: Date }[]>`
     SELECT p."id", p."content", p."createdAt"
@@ -84,10 +84,20 @@ function publicPosts(db: Database, ownerId: string) {
       JOIN "user" u ON u."id" = p."authorId"
       JOIN "post_meta_social" m ON m."postId" = p."id" AND m."authorId" = p."authorId"
      WHERE p."authorId" = ${ownerId} AND u."isPrivate" = false
+       AND (u."suspendedUntil" IS NULL OR u."suspendedUntil" <= NOW())
+       AND NOT EXISTS (SELECT 1 FROM "account_state" s WHERE s."userId" = u."id" AND s."deactivatedAt" IS NOT NULL)
+       AND NOT EXISTS (
+         SELECT 1 FROM "account_deletion" d
+          WHERE d."userId" = u."id"
+            AND d."cancelledAt" IS NULL
+            AND d."completedAt" IS NULL
+       )
        AND p."parentId" IS NULL AND p."quotedPostId" IS NULL
-       AND p."deletedAt" IS NULL AND (p."scheduledAt" IS NULL OR p."scheduledAt" <= ${new Date()})
+       AND p."deletedAt" IS NULL AND p."scheduledAt" IS NULL
        AND NOT EXISTS (SELECT 1 FROM "post_moderation" h WHERE h."postId" = p."id")
        AND m."visibility" = 'public' AND m."spoiler" = false AND m."contentWarning" IS NULL
+       AND ((m."threadId" IS NULL AND m."threadPosition" IS NULL)
+            OR (m."threadId" = p."id" AND m."threadPosition" = 1))
      ORDER BY p."createdAt" DESC, p."id" DESC
      LIMIT 20
   `;

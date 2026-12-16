@@ -87,24 +87,28 @@ height based on `postMessage`, validating the sender's origin.
 
 ## Privacy model — important
 
-Posts and profiles in the app are behind login, but the share/embed
-surfaces are **public and read-only**, because Discord's crawler and an external
-site have no session. Only data already visible to
-logged-in users is shared:
+Shares, embeds, Open Graph images, oEmbed, feeds and the sitemap use the same
+**signed-out** policy. They do not authenticate a viewer. A block limits
+signed-in interactions but cannot revoke anonymous access to a public post.
+Use a limited audience or a private profile when needed.
 
-- post: content, author (name, @username, avatar), date, like
-  and reply counts;
-- profile: name, @username, avatar, bio, website, city/country,
-  post/follower/following counts.
-
-**Never** exposed: email, date of birth, gender, or phone
-number (the queries in `embed.ts` select only public fields).
-Consequence: anyone who knows a `/s/posts/:id` link or a username can
-see the content without an account. Private accounts (`User.isPrivate`) are
-excluded from these surfaces: their posts and profiles return 404, they are not
-in the sitemap or feeds, and a quote from a private account is skipped
-in the widget. Posts scheduled for the future (`Post.scheduledAt`)
-are also hidden until publication.
+- The post must be top-level, published, not deleted or hidden by moderation,
+  and have matching, explicitly public author metadata. Missing or unknown
+  visibility, spoilers and content warnings are excluded. Never make legacy
+  posts public by inference. Only the first post in a multi-post thread
+  can be shown here. Quoted content must pass independently.
+- Private, suspended, deactivated and pending-deletion accounts are excluded.
+  Website, location and follower counts respect their signed-out settings.
+  No email, date of birth, gender or phone number is selected. Post and
+  direct reply counts exclude restricted entries.
+- Reads use a fresh database snapshot. Unavailable entries return 404 or are
+  omitted from lists. A failed policy lookup aborts the request. Responses
+  carrying account or post data use `Cache-Control: no-store`. Purge old
+  CDN entries when releasing this change. The new service worker drops
+  older incommon app-shell caches on activation.
+- Removing a public post cannot recall a copy already saved by a third-party
+  crawler, feed reader or visitor. Uploaded post media uses public object URLs
+  independently of the surrounding post. Revoking a post is not object revocation.
 
 RSS, JSON feeds, sitemaps, share cards, oEmbed and widgets require a
 `post_meta_social` record matching **both** the post and its author,
@@ -143,7 +147,7 @@ The `/embed/posts/:id` widget also shows — read-only, with no way to
 vote — the quoted post (author + content, link to the post) and the poll:
 options with a bar, percentage, and vote count, the total vote count, and the
 end date ("Ends …" / "Poll ended …"). A quote from a private account or a
-post scheduled for the future is not shown.
+post awaiting publication (including an overdue one) is not shown.
 
 ## Explore and tags (share)
 
@@ -156,7 +160,7 @@ post scheduled for the future is not shown.
 
 - `GET /sitemap.xml` — the web app home page, `/s/explore`,
   public profiles (`/s/users/:username`, without private accounts, limit
-  5000), and the latest 500 public top-level posts
+  5000), and up to 500 recent public top-level posts
   (`/s/posts/:id`) with `lastmod`.
 - `GET /robots.txt` — `Allow: /`, `Disallow: /embed/` and `/oembed`
   (widgets and the oEmbed endpoint are not to be indexed), and a
@@ -166,8 +170,8 @@ post scheduled for the future is not shown.
 
 | URL | Format |
 | --- | --- |
-| `GET /rss/users/:username.xml` | RSS 2.0, the user's latest 50 public posts (top level). |
-| `GET /rss/tags/:tag.xml` | RSS 2.0, the latest 50 public posts with the exact hashtag `#tag` (not `#taggy`). |
+| `GET /rss/users/:username.xml` | RSS 2.0, up to 50 recent public posts (top level). |
+| `GET /rss/tags/:tag.xml` | RSS 2.0, up to 50 recent public top-level posts with the exact hashtag `#tag` (not `#taggy`). |
 | `GET /feed/users/:username.json` | JSON Feed 1.1, the same posts as the user's RSS. |
 
 The RSS channel has `atom:link rel="self"`, each entry has a `guid` (share link),
@@ -177,29 +181,18 @@ from post content (there is no separate hashtag table).
 
 ## Link preview (`/link-preview`)
 
-```
-GET /link-preview?url=<https://…>
-→ { "url": "<final URL>", "title": …, "description": …, "image": …, "siteName": … }
-```
+External previews are disabled. The composer keeps ordinary links in the
+post text without sending draft URLs to a preview service. This does not
+remove existing cards or affect sharing incommon posts and profiles.
 
-The server fetches the page and returns Open Graph metadata (with Twitter Card /
-`<title>` / meta description fallbacks); fields can be `null`.
-CORS: only the web app origin (`CORS_ORIGIN`), never `*`.
+The legacy `GET /link-preview` route ignores its query and returns HTTP
+`503` with `{ "error": "link_preview_disabled" }` and `Cache-Control: no-store`.
+Clients should skip the card without retrying. Purge any previously cached
+preview responses when deploying this change.
 
-SSRF protection: only `http`/`https`, a URL with credentials is rejected,
-blocked are `localhost`, `*.localhost`, `*.local`, single-label names
-(intranet), and private/loopback/link-local/reserved IP literals —
-IPv4 (`0/8`, `10/8`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`,
-CGNAT `100.64/10`, multicast/reserved) and IPv6 (`::1`, `::`,
-`fc00::/7`, `fe80::/10`, multicast, IPv4-mapped addresses). At most
-3 redirects, each revalidated; 4 s timeout; only
-`text/html`; the response is read as a stream up to 512 KB. Errors: 400
-(disallowed/missing URL), 502 (upstream), 504 (timeout).
-
-**Limitation:** hostnames are not resolved via DNS before
-fetching, so a public name pointing to a private address
-(DNS rebinding) is not detected — IP literals and local names
-are blocked, not DNS results.
+There is no runtime switch to enable outbound preview requests. Revisit
+this only with an isolated fetcher that enforces a public-only network
+boundary on every connection, including redirects.
 
 ## Health
 

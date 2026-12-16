@@ -19,6 +19,7 @@ type OptionsProps = {
   hasQuote: boolean;
   optionsPanelId: string;
   visibility: Visibility;
+  uploadingImage: boolean;
   setVisibility: (value: Visibility) => void;
   friendsListId: string;
   setFriendsListId: (id: string) => void;
@@ -58,16 +59,20 @@ type DetailsProps = OptionsProps & PollProps & MediaProps & {
   optionsOpen: boolean;
   showPoll: boolean;
   showImage: boolean;
+  mediaRestricted: boolean;
 };
 
 // The composer owns the draft. A collapsed panel or a temporary switch to
 // another mode must never reset controls the user has already filled in.
 export function PostComposerDetails(props: DetailsProps) {
+  const { t } = useI18n();
   return (
     <>
       {props.optionsOpen && <PostOptions {...props} />}
       {props.showPoll && props.mode === "post" && <PollEditor {...props} />}
-      {props.showImage && <ImageEditor {...props} />}
+      {props.showImage && (props.mediaRestricted
+        ? <p role="status" className="text-sm text-muted-foreground">{t("composer.publicImagesOnly")}</p>
+        : <ImageEditor {...props} />)}
     </>
   );
 }
@@ -91,6 +96,7 @@ function PostOptions(props: OptionsProps) {
               {t("social.visibility")}
               <Select
                 aria-label={t("social.visibility")}
+                disabled={props.uploadingImage}
                 value={props.visibility}
                 onValueChange={(value) => props.setVisibility(value as Visibility)}
                 options={[
@@ -276,7 +282,7 @@ function ImageEditor({
       // Validate the whole batch before starting network work for any file.
       files.forEach(validateImageFile);
       const urls = firstPhoto ? [firstPhoto] : [];
-      for (const file of files) urls.push(await uploadImage(file, "post"));
+      for (const file of files) urls.push(await uploadImage(file, "publicPost"));
       setGallery((rows) => [...rows, ...urls].slice(0, MAX_GALLERY));
       if ((primary || !imageUrl) && urls[0]) setImageUrl(urls[0]);
     } catch (error) {
@@ -304,6 +310,7 @@ function ImageEditor({
           {uploadingImage ? t("upload.uploading") : t("social.galleryHint", { count: gallery.length })}
         </p>
       </header>
+      <p className="text-xs leading-relaxed text-muted-foreground">{t("composer.publicUploadHint")}</p>
       <fieldset className="flex min-w-0 flex-wrap gap-2">
         {primary && <ImageUploadButton label={t("upload.chooseImage")} uploading={uploadingImage} onFile={handleImageFile} className={picker} />}
         <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), picker, "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60")}>

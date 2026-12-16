@@ -6,7 +6,7 @@ import {
   confirmAdminAction,
   gotoProfile,
   newAccount,
-  postCard,
+  reportPost,
   publishPost,
   uniqueText,
 } from "./helpers";
@@ -33,16 +33,7 @@ test("F: report, admin hide, appeal, restore", async ({ browser }) => {
 
     await test.step("reporter reports the post", async () => {
       await gotoProfile(reporter.page, author.user.username);
-      const card = postCard(reporter.page, postText);
-      await card.getByRole("button", { name: "Report post" }).click();
-      const dialog = reporter.page.getByRole("dialog", { name: "Report post" });
-      await expect(dialog).toBeVisible();
-      await dialog.getByLabel("Reason").selectOption("Spam");
-      await dialog.getByLabel("Details (optional)").fill(details);
-      await dialog.getByRole("button", { name: "Send report" }).click();
-      await expect(reporter.page.getByText("Report sent. Thank you.")).toBeVisible({
-        timeout: 15_000,
-      });
+      await reportPost(reporter.page, postText, details);
     });
 
     await test.step("admin upholds the report with hide-post enforcement", async () => {

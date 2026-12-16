@@ -6,6 +6,20 @@ import { defineConfig, devices } from "@playwright/test";
 // and Silo, applies migrations to an empty database, builds both apps,
 // then starts the server on :3000 and Vite preview on :3001.
 //
+// Full local runs retain debug artifacts. Never publish raw trace files,
+// videos or session data. The P0 gate only reports its pass/fail results.
+const smoke = process.env.P0_RELEASE_SMOKE === "true";
+if (smoke) {
+  for (const key of ["E2E_BASE_URL", "MAILPIT_URL", "VITE_SERVER_URL", "BETTER_AUTH_URL"] as const) {
+    const value = process.env[key];
+    if (!value) throw new Error(`P0 requires ${key} on the disposable local stack`);
+    const url = new URL(value);
+    if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.protocol !== "http:" ||
+        url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+      throw new Error(`P0 refuses non-local or non-origin ${key}`);
+    }
+  }
+}
 // Screenshots, traces and videos from failed tests go to test-results/;
 // the HTML report goes to playwright-report/.
 const fakeMedia = {
@@ -24,21 +38,24 @@ const fakeMedia = {
 export default defineConfig({
   testDir: ".",
   // Scenarios drive several accounts end to end; 60 s was too tight.
-  timeout: 180_000,
+  ...(smoke ? { grep: /@p0-/, globalTimeout: 300_000 } : {}),
+  timeout: smoke ? 90_000 : 180_000,
   expect: { timeout: 15_000 },
-  retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  retries: smoke ? 0 : process.env.CI ? 1 : 0,
+  workers: smoke ? 1 : process.env.CI ? 2 : undefined,
   outputDir: "test-results",
-  reporter: process.env.CI
+  reporter: smoke
+    ? [["list"], ["./release-reporter.ts"]]
+    : process.env.CI
     ? [["list"], ["html", { open: "never" }], ["junit", { outputFile: "test-results/junit.xml" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
     // Web dev/preview runs on 3001 (apps/web/vite.config.ts).
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001",
     locale: "en-US",
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    trace: smoke ? "off" : "retain-on-failure",
+    screenshot: smoke ? "off" : "only-on-failure",
+    video: smoke ? "off" : "retain-on-failure",
   },
   projects: [
     {

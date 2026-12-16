@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { t } from "../index";
+import { notificationFixture } from "../../test/notification-fixture";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
 import { socialRouter } from "./social";
@@ -48,9 +49,17 @@ function caller(router: never, db: unknown, viewerId: string): any {
 describe("toggle race safety", () => {
   test("toggleLike: concurrent create (P2002) answers liked, notifies once total", async () => {
     let notifications = 0;
+    const empty = { findMany: async () => [] };
     const db = baseDb({
+      mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
+      accountState: empty, accountDeletion: empty, friendship: empty, friendListMember: empty,
+      postMetaSocial: { findMany: async () => [{ postId: "post-1", authorId: "author-1", visibility: "public" }] },
       post: {
         findUnique: async () => ({ id: "post-1", authorId: "author-1", deletedAt: null, moderation: null }),
+        findMany: async () => [{
+          id: "post-1", authorId: "author-1", author: { isPrivate: false }, content: "Published",
+          parentId: null, deletedAt: null, scheduledAt: null, moderation: null,
+        }],
       },
       like: {
         findUnique: async () => null,
@@ -79,7 +88,11 @@ describe("toggle race safety", () => {
           select?.isPrivate ? { id: "target-1", isPrivate: false } : { suspendedUntil: null },
         findMany: async () => [],
       },
+      accountState: { findMany: async () => [] },
+      accountDeletion: { findMany: async () => [] },
+      blockedUser: { findMany: async () => [] },
       follow: {
+        findMany: async () => [],
         findUnique: async () => null,
         create: async () => {
           throw p2002();
@@ -143,14 +156,16 @@ describe("scheduled post notifications", () => {
       },
     });
     const api = caller(postRouter as never, db, "author-2");
-    await api.create({ content: "hello @alice", scheduledAt: future.toISOString() });
+    await api.create({ content: "hello @alice", meta: { visibility: "public" }, scheduledAt: future.toISOString() });
     assert.deepEqual(created, []);
   });
 
   test("immediately-published post notifies mentions at creation", async () => {
     const created: Array<{ type: string; recipientId: string }> = [];
+    const { db: policy } = notificationFixture(["post-new"], "author-2");
     const db = baseDb({
-      post: { create: async () => createdPostRow(null) },
+      ...policy,
+      post: { ...policy.post, create: async () => createdPostRow(null) },
       user: {
         findUnique: async () => ({ suspendedUntil: null }),
         findMany: async () => [{ id: "user-alice" }],
@@ -164,7 +179,7 @@ describe("scheduled post notifications", () => {
       },
     });
     const api = caller(postRouter as never, db, "author-2");
-    await api.create({ content: "hello @alice" });
+    await api.create({ content: "hello @alice", meta: { visibility: "public" } });
     assert.deepEqual(
       created.map((row) => `${row.type}:${row.recipientId}`),
       ["MENTION:user-alice"],
@@ -172,44 +187,40 @@ describe("scheduled post notifications", () => {
   });
 
   test("notification list hides content of a future-scheduled post", async () => {
+    const { db: policy, posts } = notificationFixture(["post-secret"], "a");
+    posts[0]!.scheduledAt = new Date(Date.now() + 60 * 60_000);
     const db = baseDb({
+      ...policy,
       notification: {
-        findMany: async () => [
-          {
-            id: "n1",
-            type: "MENTION",
-            actor: { id: "a", name: "A", username: "a", image: null },
-            post: {
-              id: "post-secret",
-              content: "secret draft",
-              parentId: null,
-              scheduledAt: new Date(Date.now() + 60 * 60_000),
-              deletedAt: null,
-              moderation: null,
-            },
-            readAt: null,
-            createdAt: new Date(),
-          },
-        ],
-        createMany: async () => ({ count: 0 }),
+        findMany: async () => [{
+          id: "n1", type: "MENTION", postId: "post-secret", actorId: "a",
+          actor: { id: "a", name: "A", username: "a", image: null },
+          readAt: null, createdAt: new Date(),
+        }],
       },
     });
     const api = caller(notificationRouter as never, db, "viewer-notif");
-    const result = await api.list({ limit: 20 });
-    assert.equal(result.items[0]?.post, null);
+    assert.deepEqual(await api.list({ limit: 20 }), { items: [], nextCursor: null });
   });
 });
 
 describe("private account follow lists", () => {
   function privateDb(viewerFollows: boolean) {
     return baseDb({
-      accountState: { findUnique: async () => ({ fieldVisibility: {} }) },
+      user: { findUnique: async () => ({ id: "owner-private", isPrivate: true, suspendedUntil: null }) },
+      accountState: { findMany: async () => [] },
+      accountDeletion: { findMany: async () => [] },
+      blockedUser: { findMany: async () => [] },
+      mutedUser: { findMany: async () => [] },
+      $queryRaw: async () => [],
       follow: {
         findUnique: async () => (viewerFollows ? { followerId: "viewer" } : null),
         findMany: async (args: any) => {
-          if (!args.include) return []; // viewer's own follow set
+          if (!args.include) return viewerFollows ? [{ followingId: "owner-private" }] : [];
           const person = {
             id: "person-1",
+            isPrivate: false,
+            suspendedUntil: null,
             name: "Person",
             username: "person",
             image: null,
@@ -324,10 +335,12 @@ test("notification previews recheck the current audience, warning and reply pare
   const db = baseDb({
     user: { findUnique: async () => ({ mutedWords: [], suspendedUntil: null }) },
     mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
-    friendship: empty, friendListMember: empty,
+    friendship: empty, friendListMember: empty, accountState: empty, accountDeletion: empty,
+    post: { findMany: async () => rows },
     notification: { findMany: async () => rows.map((row) => ({
-      id: "notification-" + row.id, actor: { id: "writer", name: "Writer" },
-      type: "MENTION", post: row, readAt: null, createdAt: new Date(),
+      id: "notification-" + row.id, actorId: "writer", postId: row.id,
+      actor: { id: "writer", name: "Writer" }, type: "MENTION",
+      post: row, readAt: null, createdAt: new Date(),
     })) },
     postMetaSocial: { findMany: async () => [
       { postId: "public", authorId: "writer", visibility: "public" },
@@ -337,7 +350,7 @@ test("notification previews recheck the current audience, warning and reply pare
   });
   const result = await caller(notificationRouter as never, db, "notification-viewer").list({ limit: 20 });
   assert.deepEqual(result.items.map((row: { post: { id: string } | null }) => row.post?.id ?? null),
-    ["public", null, null, null, null]);
+    ["public"]);
 });
 
 test("an article writes its metadata inside the publication transaction", async () => {

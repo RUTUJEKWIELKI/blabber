@@ -1,16 +1,23 @@
 import { TRPCError } from "@trpc/server";
+import { peopleCards, personSelect } from "../lib/people-privacy";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
+import { notificationPreviews } from "../lib/notifications";
+import { readablePostIds } from "../lib/social";
 import {
   aggregateRegions, aggregateRewind, canReadJournal, challengeState, clampSpeed,
   DEFAULT_PAGES, didYouMean, extractHashtags, goalProgress, groupNotifications,
   isPermutation, isQuietNow, partitionNotifications, rewindRange, sanitizeHexColor,
-  SIDEBAR_MODULES, tallyPoll, validateBallot,
+  SIDEBAR_MODULES, tallyPoll, validateBallot, visibleDigest, visibleSearchAlerts,
 } from "../lib/beta5";
-import { containsMutedWord, viewerExclusions } from "../lib/features";
+import { viewerExclusions } from "../lib/features";
+import { childCounts, interactionWhere } from "../lib/post-cards";
+import { plainTextSnippet } from "../lib/text";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch, textMatchesSearch } from "../lib/search";
-import { filterPostsByVisibility } from "../lib/social";
+import { checkPostPolicy, filterPostsByVisibility } from "../lib/social";
+import { allowedNotifications, notify } from "../lib/notifications";
+import { inheritedReplyMeta } from "../lib/publish-post-meta";
 import { VISIBLE_POST_WHERE } from "../lib/post-visibility";
 
 // Beta 5+6 (docs/beta5-6.md): Notification Center 2.0, Search 2.0, Media
@@ -93,7 +100,7 @@ export type NotifCenterDTO = {
   searchAlerts: { id: string; query: string; newCount: number; createdAt: string }[];
 };
 export type SearchAllDTO = {
-  people: (PersonDTO & { bio: string | null; followerCount: number })[];
+  people: (PersonDTO & { bio: string | null; followerCount: number | null })[];
   posts: {
     id: string; content: string; imageUrl: string | null; imageAlt: string | null;
     createdAt: string; author: PersonDTO; likeCount: number; replyCount: number;
@@ -137,11 +144,9 @@ async function usersById(ctx: Ctx, ids: string[]): Promise<Map<string, PersonDTO
 const postSearchWhere = async (ctx: Ctx, extra: Record<string, unknown>) => {
   const exclusions = await viewerExclusions(db(ctx), me(ctx));
   const where: Record<string, unknown> = {
-    // Never hidden/trashed posts; a scheduled post whose time has passed
-    // is published even though scheduledAt stays set (the old
-    // `scheduledAt: null` hid exactly those posts from search).
+    // A due post remains queued until publication clears its schedule.
     ...VISIBLE_POST_WHERE,
-    OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: me(ctx) }],
+    scheduledAt: null,
     AND: [{ OR: [
       { author: { isPrivate: false } }, { authorId: me(ctx) },
       { authorId: { in: exclusions.followingIds } },
@@ -162,7 +167,7 @@ export const beta5Router = router({
       const [rows, snoozes, mutes, prefs, digest, alerts] = await Promise.all([
         db(c).notification.findMany({
           where: { recipientId: me(c) },
-          include: { actor: { select: userSelect }, post: { select: { id: true, content: true, parentId: true } } },
+          include: { actor: { select: userSelect } },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200,
         }),
         db(c).notificationSnooze.findMany({ where: { userId: me(c) } }).catch(() => []),
@@ -171,11 +176,14 @@ export const beta5Router = router({
         db(c).notificationDigest.findFirst({
           where: { userId: me(c) }, orderBy: { createdAt: "desc" },
         }).catch(() => null),
-        db(c).searchAlert.findMany({
-          where: { userId: me(c), readAt: null }, orderBy: { createdAt: "desc" }, take: 20,
-        }).catch(() => []),
+        visibleSearchAlerts(db(c), me(c)),
       ]);
-      const items: NotifItemDTO[] = rows.map((row: any) => ({
+      const [inbox, visibleThreads, summary] = await Promise.all([
+        notificationPreviews(db(c), me(c), rows),
+        readablePostIds(db(c), me(c), mutes.map((mute: any) => mute.threadKey), { requirePreview: true }),
+        digest && visibleDigest(db(c), me(c), digest.periodStart, digest.periodEnd),
+      ]);
+      const items: NotifItemDTO[] = inbox.map((row: any) => ({
         id: row.id, type: row.type, actor: row.actor, post: row.post,
         threadKey: row.post ? (row.post.parentId ?? row.post.id) : null,
         readAt: iso(row.readAt), createdAt: iso(row.createdAt)!,
@@ -193,17 +201,15 @@ export const beta5Router = router({
         snoozed: snoozed.map((item) => ({ ...item, snoozedUntil: snoozeUntilById.get(item.id) ?? null })),
         muted,
         history: visible.filter((item) => item.readAt).slice(0, 50),
-        mutedThreads: mutes.map((m: any) => ({ threadKey: m.threadKey, createdAt: iso(m.createdAt)! })),
+        mutedThreads: mutes.filter((m: any) => visibleThreads.has(m.threadKey)).map((m: any) => ({ threadKey: m.threadKey, createdAt: iso(m.createdAt)! })),
         prefs,
         quietActive: isQuietNow(prefs, input?.localMinute ?? 720),
         digest: digest ? {
           id: digest.id, periodStart: iso(digest.periodStart)!, periodEnd: iso(digest.periodEnd)!,
-          summary: digest.summary as { total: number; byType: Record<string, number>; topPostId: string | null },
+          summary,
           readAt: iso(digest.readAt), createdAt: iso(digest.createdAt)!,
         } : null,
-        searchAlerts: alerts.map((a: any) => ({
-          id: a.id, query: a.query, newCount: a.newCount, createdAt: iso(a.createdAt)!,
-        })),
+        searchAlerts: alerts,
       };
     }),
 
@@ -229,9 +235,10 @@ export const beta5Router = router({
     .mutation(async ({ ctx, input }) => {
       const c = ctx as Ctx;
       const existing = await db(c).notification.findUnique({
-        where: { id: input.id }, select: { recipientId: true },
+        where: { id: input.id }, select: { recipientId: true, actorId: true, type: true, postId: true },
       });
-      if (!existing || existing.recipientId !== me(c)) throw notFound("Notification not found");
+      if (!existing || existing.recipientId !== me(c) ||
+          !(await notificationPreviews(db(c), me(c), [existing])).length) throw notFound("Notification not found");
       const snoozedUntil = new Date(Date.now() + input.hours * 3_600_000);
       await db(c).notificationSnooze.upsert({
         where: { userId_notificationId: { userId: me(c), notificationId: input.id } },
@@ -273,24 +280,35 @@ export const beta5Router = router({
     .input(z.object({ notificationId: z.string().min(1), text: z.string().trim().min(1).max(500) }))
     .mutation(async ({ ctx, input }) => {
       const c = ctx as Ctx;
-      const source = await db(c).notification.findUnique({
-        where: { id: input.notificationId },
-        select: { recipientId: true, actorId: true, postId: true, post: { select: { parentId: true } } },
-      });
-      if (!source || source.recipientId !== me(c)) throw notFound("Notification not found");
-      if (!source.postId) throw badRequest("This notification has no post to reply to");
-      const reply = await db(c).post.create({
-        data: {
-          content: input.text, authorId: me(c),
-          parentId: source.post?.parentId ?? source.postId,
-        },
-        select: { id: true },
-      });
-      if (source.actorId !== me(c)) {
-        await db(c).notification.create({
-          data: { recipientId: source.actorId, actorId: me(c), type: "REPLY", postId: reply.id },
-        }).catch(() => undefined);
-      }
+      const viewerId = me(c);
+      const reply = await ctx.db.$transaction(async (tx) => {
+        const source = await tx.notification.findUnique({
+          where: { id: input.notificationId },
+          select: { recipientId: true, actorId: true, type: true, postId: true, post: { select: { parentId: true } } },
+        });
+        if (!source || source.recipientId !== viewerId || !(await allowedNotifications(tx, viewerId, [source])).length) {
+          throw notFound("Notification not found");
+        }
+        if (!source.postId || !source.post) throw badRequest("This notification has no post to reply to");
+        const parentId = source.post.parentId ?? source.postId;
+        const parent = await tx.post.findUnique({
+          where: { id: parentId }, select: { authorId: true, parentId: true },
+        });
+        if (!parent || parent.parentId) throw notFound("Post not found");
+        const refusal = await checkPostPolicy(tx, { postId: parentId, authorId: parent.authorId, viewerId, kind: "reply" });
+        if (refusal) throw forbidden(refusal);
+        const created = await tx.post.create({
+          data: { content: input.text, authorId: viewerId, parentId },
+          select: { id: true },
+        });
+        await tx.postMetaSocial.create({
+          data: { postId: created.id, authorId: viewerId, ...inheritedReplyMeta },
+        });
+        return { id: created.id, recipientId: source.actorId };
+      }, { isolationLevel: "RepeatableRead" });
+      await notify(ctx.db, {
+        recipientIds: [reply.recipientId], actorId: viewerId, type: "REPLY", postId: reply.id,
+      }).catch(() => console.warn("Reply notification dispatch failed"));
       await db(c).notification.update({
         where: { id: input.notificationId }, data: { readAt: new Date() },
       }).catch(() => undefined);
@@ -328,23 +346,26 @@ export const beta5Router = router({
       // No content `contains` prefilter: it cannot fold diacritics or
       // match tokens/author/link fields, so matching runs in JS over a
       // bounded, privacy-filtered candidate window (A03).
-      const { where, exclusions } = await postSearchWhere(c, {
+      const { where: baseWhere, exclusions } = await postSearchWhere(c, {});
+      const where = {
+        ...baseWhere,
         ...(Object.keys(dateRange).length ? { createdAt: dateRange } : {}),
         ...(input.mediaOnly || input.kind === "media" ? { imageUrl: { not: null } } : {}),
-      });
+      };
       const [peopleRows, postRows, spaceRows, channelRows, eventRows, recentForTags, history] = await Promise.all([
         want("people") ? db(c).user.findMany({
           where: exclusions.authorIds.length ? { id: { notIn: exclusions.authorIds } } : {},
-          select: { ...userSelect, bio: true, _count: { select: { followers: true } } },
+          select: personSelect,
           orderBy: { followers: { _count: "desc" } },
           take: 500,
         }) : [],
-        want("posts") || want("media") ? db(c).post.findMany({
+        want("posts") || want("media") ? ctx.db.post.findMany({
           where,
           select: {
             id: true, content: true, imageUrl: true, imageAlt: true, createdAt: true,
             authorId: true, linkUrl: true, linkTitle: true, linkDescription: true,
-            author: { select: userSelect }, _count: { select: { likes: true, replies: true } },
+            author: { select: userSelect },
+            _count: { select: { likes: { where: interactionWhere(me(c)) } } },
           },
           orderBy: { createdAt: "desc" }, take: 500,
         }) : [],
@@ -365,41 +386,46 @@ export const beta5Router = router({
           },
           orderBy: { startsAt: "asc" }, take: 200,
         }).catch(() => []) : [],
-        db(c).post.findMany({
-          where: {
-            ...VISIBLE_POST_WHERE,
-            OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { authorId: me(c) }],
-            AND: [{ OR: [
-              { author: { isPrivate: false } }, { authorId: me(c) },
-              { authorId: { in: exclusions.followingIds } },
-            ] }],
-            ...(exclusions.authorIds.length ? { authorId: { notIn: exclusions.authorIds } } : {}),
-            ...(exclusions.hiddenPostIds.length ? { id: { notIn: exclusions.hiddenPostIds } } : {}),
-            content: { contains: "#" },
-          },
-          select: { content: true }, orderBy: { createdAt: "desc" }, take: 300,
+        ctx.db.post.findMany({
+          where: { ...baseWhere, content: { contains: "#" } },
+          select: { id: true, authorId: true, content: true },
+          orderBy: { createdAt: "desc" }, take: 300,
         }),
         db(c).searchHistory.findMany({
           where: { userId: me(c) }, orderBy: { createdAt: "desc" }, take: 20,
         }).catch(() => []),
       ]);
-      const people = peopleRows.filter((person: any) => personMatchesSearch(person, parsed)).slice(0, 12);
+      const people = await peopleCards(ctx.db, me(c), peopleRows, {
+        match: person => personMatchesSearch(person, parsed), limit: 12,
+      });
       const spaces = spaceRows.filter((s: any) => textMatchesSearch([s.name, s.description], parsed)).slice(0, 12);
       const channels = channelRows.filter((ch: any) => textMatchesSearch([ch.name, ch.description], parsed)).slice(0, 12);
       const events = eventRows.filter((e: any) => textMatchesSearch([e.title, e.description, e.location], parsed)).slice(0, 12);
+      // Search results, media and autocomplete have no warning reveal UI.
+      // Gate both candidate windows together before matching or counting.
+      const previews = await filterPostsByVisibility(ctx.db, [
+        ...postRows.map(row => ({ ...row, source: "post" as const })),
+        ...recentForTags.map(row => ({ ...row, source: "tag" as const })),
+      ], me(c), { exclusions, requirePreview: true });
       const tagCounts = new Map<string, number>();
-      for (const row of recentForTags) {
-        for (const tag of extractHashtags(row.content)) {
+      for (const row of previews) {
+        if (row.source !== "tag") continue;
+        for (const tag of extractHashtags(plainTextSnippet(row.content))) {
           tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
         }
       }
-      // Muted words, then per-post social visibility (friends/list/
-      // onlyMe meta): search must not leak what the feed would hide.
-      const matchedPosts = postRows.filter(
-        (p: any) => postMatchesSearch(p, parsed) &&
-          (p.author.id === me(c) || !containsMutedWord(p.content, exclusions.mutedWords)),
-      );
-      const visiblePosts = (await filterPostsByVisibility(db(c), matchedPosts, me(c))).slice(0, 30);
+      const visiblePosts = previews.filter(row => row.source === "post")
+        .map(row => ({
+          ...row,
+          content: plainTextSnippet(row.content),
+          imageAlt: row.imageAlt === null ? null : plainTextSnippet(row.imageAlt),
+          // A link preview may have been derived from an inline spoiler.
+          ...(row.content.includes("||") ? { linkUrl: null, linkTitle: null, linkDescription: null } : {}),
+        }))
+        .filter(row => postMatchesSearch(row, parsed)).slice(0, 30);
+      const counts = await childCounts(ctx.db, visiblePosts.map(p => p.id), me(c), exclusions, {
+        requirePreview: true,
+      });
       const foldedTerm = foldSearchText(term);
       const hashtagHits = [...tagCounts.entries()]
         .filter(([tag]) => foldSearchText(tag).includes(foldedTerm))
@@ -411,19 +437,18 @@ export const beta5Router = router({
         ...history.map((h: any) => h.query),
       ];
       return {
-        people: people.map((p: any) => ({
-          id: p.id, name: p.name, username: p.username, image: p.image,
-          bio: p.bio as string | null, followerCount: p._count.followers as number,
+        people: people.map(({ id, name, username, image, bio, followerCount }) => ({
+          id, name, username, image, bio, followerCount,
         })),
-        posts: visiblePosts.map((p: any) => ({
+        posts: visiblePosts.map(p => ({
           id: p.id, content: p.content, imageUrl: p.imageUrl, imageAlt: p.imageAlt,
-          createdAt: iso(p.createdAt)!, author: p.author as PersonDTO,
-          likeCount: p._count.likes as number, replyCount: p._count.replies as number,
+          createdAt: iso(p.createdAt)!, author: p.author,
+          likeCount: p._count.likes, replyCount: counts.get(p.id)?.replies ?? 0,
         })),
-        media: visiblePosts.filter((p: any) => p.imageUrl).map((p: any) => ({
-          id: p.id, imageUrl: p.imageUrl as string, imageAlt: p.imageAlt as string | null,
-          content: p.content, createdAt: iso(p.createdAt)!, author: p.author as PersonDTO,
-        })),
+        media: visiblePosts.flatMap(p => p.imageUrl ? [{
+          id: p.id, imageUrl: p.imageUrl, imageAlt: p.imageAlt,
+          content: p.content, createdAt: iso(p.createdAt)!, author: p.author,
+        }] : []),
         communities: spaces.map((s: any) => ({
           id: s.id, name: s.name, description: s.description as string | null,
           createdAt: iso(s.createdAt)!,
@@ -529,8 +554,9 @@ export const beta5Router = router({
 
   searchAlertsRead: protectedProcedure.mutation(async ({ ctx }) => {
     const c = ctx as Ctx;
+    const alerts = await visibleSearchAlerts(db(c), me(c));
     const result = await db(c).searchAlert.updateMany({
-      where: { userId: me(c), readAt: null }, data: { readAt: new Date() },
+      where: { userId: me(c), readAt: null, id: { in: alerts.map(alert => alert.id) } }, data: { readAt: new Date() },
     }).catch(() => ({ count: 0 }));
     return { updated: result.count as number };
   }),
@@ -567,9 +593,9 @@ export const beta5Router = router({
     .input(z.object({ scope: z.enum(["mine", "all"]).default("all") }).optional())
     .query(async ({ ctx, input }): Promise<MediaItemDTO[]> => {
       const c = ctx as Ctx;
-      const { where } = await postSearchWhere(c, { imageUrl: { not: null } });
+      const { where, exclusions } = await postSearchWhere(c, { imageUrl: { not: null } });
       if (input?.scope === "mine") where.authorId = me(c);
-      const posts = await db(c).post.findMany({
+      const posts = await ctx.db.post.findMany({
         where,
         select: {
           id: true, content: true, imageUrl: true, imageAlt: true, createdAt: true,
@@ -577,18 +603,14 @@ export const beta5Router = router({
         },
         orderBy: { createdAt: "desc" }, take: 60,
       });
-      const metas = await db(c).postMetaSocial.findMany({
-        where: { postId: { in: posts.map((p: any) => p.id) } },
-        select: { postId: true, gallery: true },
-      }).catch(() => []);
-      const galleryByPost = new Map(metas.map((m: any) => [m.postId, m.gallery]));
-      return posts.map((p: any) => ({
-        id: p.id as string, content: p.content as string,
-        imageUrl: p.imageUrl as string, imageAlt: p.imageAlt as string | null,
-        gallery: (Array.isArray(galleryByPost.get(p.id)) ? galleryByPost.get(p.id) : []) as string[],
-        mine: p.authorId === me(c), author: p.author as PersonDTO,
-        createdAt: iso(p.createdAt)!,
-      }));
+      // Read gallery URLs only from the metadata that granted this preview.
+      const previews = await filterPostsByVisibility(ctx.db, posts, me(c), { exclusions, requirePreview: true });
+      return previews.flatMap(p => p.imageUrl ? [{
+        id: p.id, content: plainTextSnippet(p.content), imageUrl: p.imageUrl,
+        imageAlt: p.imageAlt === null ? null : plainTextSnippet(p.imageAlt),
+        gallery: p._social?.gallery ?? [],
+        mine: p.authorId === me(c), author: p.author, createdAt: iso(p.createdAt)!,
+      }] : []);
     }),
 
   /** Reorder the photos of my own post gallery (permutation only). */
