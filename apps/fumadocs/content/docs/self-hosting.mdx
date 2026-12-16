@@ -1,0 +1,339 @@
+---
+title: Self-host on Linux, macOS or Windows
+description: Start a private incommon instance, check a real sign-in and post, then decide whether to publish it through HTTPS.
+---
+
+**Just trying incommon? Leave your router alone.** A browser on the same
+computer does not need port forwarding, a public IP address or a domain.
+
+| Goal | Start here |
+| --- | --- |
+| Run a local instance with a guided setup | [Linux wizard](#linux-wizard) |
+| Run the web app and API from source | [macOS](#macos), [Windows](#windows) or [Linux without Docker](#linux-without-docker) |
+| Let people outside your home network connect | [Public HTTPS](#public-https) |
+| Only preview the documentation | [Docs quickstart](./quickstart.mdx) |
+
+Choose **one** local path. Use a fresh checkout and a separate database.
+Do not copy a production environment file into a test installation.
+
+## Linux wizard
+
+This path runs the web app, API, Caddy, PostgreSQL 16 and an internal
+Neon WebSocket proxy on the same host. You do not need a hosted
+database. The default stack publishes only a loopback port. It does
+not change your firewall or router. Treat this as a setup recipe,
+not a verified end-to-end Docker deployment on every platform.
+
+1. Install Git, Bash, curl, OpenSSL and [Docker Engine with the Compose plugin](https://docs.docker.com/compose/install/).
+   Use Engine 28 or later, the modern Compose plugin and BuildKit. Start Docker. Use
+   a trusted account with Docker access and an internet connection
+   for the initial build.
+2. Check both the daemon and the plugin. Clone the repository if you have
+   not done so already.
+
+```bash
+docker info
+docker compose version
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+cd incommon
+bash scripts/host-linux.sh --help
+bash scripts/host-linux.sh --dry-run
+```
+
+3. Review the plan before starting the wizard. Run it from the repository root.
+
+```bash
+bash scripts/host-linux.sh
+```
+
+4. Follow the prompts and wait for the health check. Open
+   [localhost:8080](http://localhost:8080) on this computer, then
+   [test the instance](#test-the-instance). No port forwarding is needed.
+5. To stop the local stack, run the following in the same checkout.
+
+```bash
+bash scripts/host-linux.sh --stop
+```
+
+Rerun the wizard to start again. Keep its credentials in
+`$HOME/.config/incommon/local.env` private and backed up, along with
+your database. Stopping is not the same as erasing a database. Do not
+remove volumes while troubleshooting. This stack leaves out Fumadocs,
+SMTP, payments, uploads, TURN and LiveKit. To run Fumadocs separately, use
+the [docs-only quickstart](./quickstart.mdx#get-the-source).
+
+### Windows with WSL 2
+
+Prefer a local Docker database on Windows instead of a hosted one?
+
+1. In an administrator PowerShell window, run
+   [`wsl --install`](https://learn.microsoft.com/en-us/windows/wsl/install).
+   Restart if prompted. Launch Ubuntu and create your Linux user.
+2. Install Docker Desktop for Windows, switch to Linux containers and
+   enable [WSL integration](https://docs.docker.com/desktop/features/wsl/)
+   for Ubuntu. You do not need a second Docker daemon in that distro.
+3. In **Ubuntu**, not PowerShell, run these commands. Keep the checkout
+   in your Linux home directory, not under `/mnt/c`.
+
+```bash
+cd ~
+sudo apt update
+sudo apt install git curl openssl
+docker info
+docker compose version
+```
+
+4. Follow the [Linux wizard](#linux-wizard) from the clone step in that
+   Ubuntu terminal. Open `http://localhost:8080` in your Windows browser.
+   Do not expose WSL ports to the network to fix a local connection.
+
+## From source
+
+In this path the **web app and API run on your machine**. The database
+can be remote: use a disposable Neon-compatible PostgreSQL database.
+The API uses PrismaNeon over WebSockets. A plain PostgreSQL container on
+port 5432 can pass migrations yet fail at sign-in. See the
+[database settings](./configuration.mdx#database-connections).
+
+### macOS
+
+1. Open Terminal. Run `git --version`; install the Command Line Tools if
+   macOS prompts you. Install [Node.js 24](https://nodejs.org/en/download)
+   for your Mac, including npm. Reopen Terminal.
+2. Run the following in a directory you own. Skip the npm install if
+   `pnpm --version` already reports `12.26.0`.
+
+```bash
+node --version
+npm install --global pnpm@12.26.0
+pnpm --version
+umask 077
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+cd incommon
+```
+
+3. Continue to [configure the apps](#configure-the-apps). Use
+   `nano apps/server/.env` and `nano apps/web/.env` for the two files.
+   Save each with Control+O, Enter, then exit with Control+X.
+
+For a fully local database instead, install Docker Desktop for Mac,
+check that all images support your Mac's CPU, and follow the
+[Linux wizard](#linux-wizard) in Terminal with Bash, curl and OpenSSL.
+Use the native path above if an image lacks a compatible build.
+
+### Windows
+
+1. Install [Git for Windows](https://git-scm.com/downloads/win) and
+   [Node.js 24](https://nodejs.org/en/download) with npm. Open a new
+   **PowerShell** window as your normal user. Use a short local path,
+   outside a synced folder.
+2. Check the tools, install the pinned pnpm version if needed and clone.
+
+```powershell
+git --version
+node --version
+npm.cmd install --global pnpm@12.26.0
+pnpm.cmd --version
+Set-Location $HOME
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+Set-Location .\incommon
+```
+
+3. Continue to [configure the apps](#configure-the-apps). In PowerShell,
+   use `pnpm.cmd` in place of `pnpm` if script execution is restricted.
+   Run `notepad apps\server\.env` and `notepad apps\web\.env` from the
+   checkout. Save as **All files**, UTF-8, not `.env.txt`.
+   Confirm the names with `Get-Item -Force apps\server\.env, apps\web\.env`.
+
+### Linux without Docker
+
+1. Install Git and [Node.js 24](https://nodejs.org/en/download) with npm
+   for your account. For example, on Ubuntu or Debian use
+   `sudo apt install git` for Git. Do not run pnpm as root.
+2. In a private working directory, run:
+
+```bash
+git --version
+node --version
+npm install --global pnpm@12.26.0
+pnpm --version
+umask 077
+git clone https://github.com/RUTUJEKWIELKI/blabber.git incommon
+cd incommon
+```
+
+3. Continue below. Edit the files with `nano apps/server/.env` and
+   `nano apps/web/.env` or another plain-text editor.
+
+### Configure the apps
+
+1. Check that Node reports `v24.x` and pnpm reports `12.26.0`.
+   Run these commands from the folder containing `pnpm-lock.yaml`:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm setup:local
+```
+
+2. The setup command creates a missing **root** `.env`. Warnings about
+   Docker and the two missing app files are expected on a fresh native
+   install. Skip its Compose suggestion. Generate a private signing
+   secret in a terminal you are not sharing:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+3. Create **`apps/server/.env`**. Fill the two empty values with your
+   test database connection string and the generated secret. The Polar
+   placeholder is for isolated non-billing development only.
+
+```dotenv
+NODE_ENV=development
+SERVER_LISTEN_SCOPE=local
+DATABASE_URL=
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
+CORS_ORIGIN=http://localhost:3001
+POLAR_ACCESS_TOKEN=local-nonbilling-only
+POLAR_SUCCESS_URL=http://localhost:3001
+```
+
+4. If the connection is pooled, add `DATABASE_URL_UNPOOLED` with the
+   direct connection string for the **same test database**. Check any
+   existing shell or `.env.local` overrides before migrating.
+5. Create **`apps/web/.env`**. Everything prefixed with `VITE_` can be
+   exposed to the browser. Never put the secret or database URL here.
+
+```dotenv
+NODE_ENV=development
+VITE_SERVER_URL=http://localhost:3000
+```
+
+6. Generate the client and apply the checked-in migrations. Stop if
+   the target is unexpected or the final command reports pending or
+   failed migrations. Do not reset the database.
+
+```bash
+pnpm db:generate
+pnpm --filter @blabber/db exec prisma migrate deploy
+pnpm --filter @blabber/db exec prisma migrate status
+```
+
+### Start the native apps
+
+With `SERVER_LISTEN_SCOPE=local` the API binds to `127.0.0.1`. The Vite
+command below also uses a local bind. If another configuration overrides
+either setting, stop before registering. Never forward these ports.
+
+1. In terminal A, start the API. Leave it running.
+
+```bash
+pnpm --filter server exec varlock run -- node --use-system-ca --import tsx src/index.ts
+```
+
+2. In terminal B, open the same repository root and start the web app.
+
+```bash
+pnpm --filter web exec vite dev --host localhost --strictPort
+```
+
+3. Open [API health](http://localhost:3000/health). Check
+   `services.database` is `"ok"`, then open
+   [the web app](http://localhost:3001). Keep both URLs on `localhost`;
+   mixing it with `127.0.0.1` changes the browser origin.
+4. After testing, press Ctrl+C in each terminal. Restart with the same
+   two commands. Keep the environment files private and reuse the signing
+   secret; no new install is needed just to restart.
+
+## Test the instance
+
+1. Register a disposable account, then sign out and back in. If the
+   instance is invitation-only, use a test invitation.
+2. Write a short text post. Reload its page and confirm the post is still
+   there. A working landing page alone does not test the database.
+3. Check what is enabled before inviting others. Email, uploads, push
+   notifications and calls need their own [configuration](./configuration.mdx).
+   A green database check does not verify any of them.
+
+## Public HTTPS
+
+Only follow these steps for a host and network you administer. Use a
+dedicated Linux host that stays awake, not the native dev servers.
+Public DNS can disclose your home IP address. Anyone can reach the site,
+and the wizard's public instance allows new registrations. Only start
+it if you intend to run an open test instance. Back up the data, test a
+restore and review [release checks](./operations.mdx)
+before inviting anyone.
+
+The `incommon-public` stack is a **different instance** from
+`incommon-local`. Each has its own database, volumes and credentials.
+Public mode does not move your local posts or accounts. Keep
+`$HOME/.config/incommon/public.env` private. Preview the changes first:
+
+```bash
+bash scripts/host-linux.sh --public --dry-run
+```
+
+1. **Reserve a LAN address.** Find the host's address with
+   `ip -4 addr`. In your router's DHCP settings, reserve it for this
+   machine, for example `192.168.1.50`. Substitute your own address below.
+2. **Check the router's WAN address.** A WAN address in `10.0.0.0/8`,
+   `172.16.0.0/12`, `192.168.0.0/16` or
+   [`100.64.0.0/10`](https://www.rfc-editor.org/rfc/rfc6598) is not
+   public IPv4. Another router or carrier-grade NAT may be in the way.
+   A rule on just this router cannot solve that. Ask your ISP about
+   public IPv4 or use a server with its own public address.
+3. **Configure DNS.** Point an A record for a hostname you control,
+   for example `social.example.org`, to the public IPv4 address, not
+   the LAN address. Update it when your public IP changes. Only publish
+   an AAAA record if IPv6 reaches this host and its firewall is configured.
+   IPv4 forwarding rules do not restrict IPv6.
+4. **Review the host.** Check that no other service owns ports 80 or
+   443. Limit inbound traffic to the intended reverse proxy. Check
+   Docker's published ports as well as the host firewall. Do not put
+   the machine in a router DMZ or enable automatic forwarding.
+5. **Add two router rules.** Look for **NAT**, **Port forwarding** or
+   **Virtual server**. Select TCP and create one entry per row. Save both.
+
+| External port | LAN destination | Purpose |
+| --- | --- | --- |
+| TCP 80 | `192.168.1.50:80` | HTTP redirect and certificate validation |
+| TCP 443 | `192.168.1.50:443` | HTTPS for the site and API |
+
+6. **Start the public proxy.** From the checkout, run
+   `bash scripts/host-linux.sh --public`. Enter your hostname without a
+   scheme or path. Only confirm public access when the destination is
+   correct. [Caddy](https://caddyserver.com/docs/automatic-https) needs
+   working DNS and reachable ports to obtain and renew its certificate.
+7. **Verify from outside.** On a phone with Wi-Fi off, open
+   `https://social.example.org` using your real hostname. Check the
+   certificate, sign in, post and reload. Test HTTP redirects to HTTPS.
+   If mobile data works but home Wi-Fi does not, your router may not
+   support NAT loopback. Use local DNS rather than adding extra ports.
+
+Do **not** forward the development servers, local preview, database,
+Redis, storage console or Docker daemon. These two rules serve web
+traffic, not a TURN relay or LiveKit media. For a separate media
+deployment, see the [deployment runbook](https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/deployment.md).
+
+**Take it offline:** remove both forwarding rules and corresponding
+firewall allowances. Stop the public stack with the command below,
+then remove obsolete DNS records. Test again from mobile data. Keep
+backups and volumes; deleting DNS alone does not prevent connections.
+
+```bash
+bash scripts/host-linux.sh --public --stop
+```
+
+## If something fails
+
+| Symptom | First check |
+| --- | --- |
+| `pnpm` not found | Reopen the terminal, then check the Node installation and npm global bin directory on PATH. |
+| Port in use | Stop the conflicting process you own. Do not silently move Vite to a different port without changing the configured origins. |
+| Migrations pass, API returns 503 | Check the runtime database URL, WebSocket connectivity and the selected database. |
+| Sign-in loops | Check the scheme, host and port in both app files. Restart the API and web app after edits. |
+| Certificate not issued | Check A and AAAA records, ISP port restrictions, competing services and both router rules. Do not bypass the certificate warning. |
+
+For more checks, see [troubleshooting](./troubleshooting.mdx).

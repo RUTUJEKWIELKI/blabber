@@ -1,0 +1,72 @@
+# Use with scripts/host-linux.sh. No service publishes a port by default.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${IC_ADMIN_PASSWORD:?}
+      APP_PASSWORD: ${IC_APP_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/10-incommon.sql:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # PrismaNeon needs WebSocket transport; only allow this specific Postgres.
+  wsproxy:
+    image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
+    environment:
+      ALLOW_ADDR_REGEX: '^postgres:5432$$'
+      LOG_CONN_INFO: 'false'
+    networks: [database]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/self-host/Dockerfile
+      target: server
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://incommon:${IC_APP_PASSWORD:?}@postgres:5432/incommon
+      BETTER_AUTH_SECRET: ${IC_AUTH_SECRET:?}
+      BETTER_AUTH_URL: ${IC_ORIGIN:?}
+      CORS_ORIGIN: ${IC_ORIGIN:?}
+      POLAR_SUCCESS_URL: ${IC_ORIGIN:?}
+      # Required by the environment schema, not a payment provider credential.
+      POLAR_ACCESS_TOKEN: self-host-payments-not-configured
+    networks: [database, default]
+    depends_on:
+      wsproxy: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>r.json()).then(b=>process.exit(b.db==='ok'?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 8s
+      retries: 18
+    restart: unless-stopped
+
+  edge:
+    build:
+      context: ../..
+      dockerfile: deploy/self-host/Dockerfile
+      target: edge
+    environment:
+      IC_ORIGIN: ${IC_ORIGIN:?}
+    depends_on:
+      server: {condition: service_healthy}
+    volumes:
+      - certs:/data
+    restart: unless-stopped
+
+networks:
+  database:
+    internal: true
+volumes:
+  db:
+  certs:

@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "quickstart",
+    "self-hosting",
     "using-incommon",
     "api",
     "realtime",
