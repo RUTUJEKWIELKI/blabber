@@ -14,7 +14,7 @@ catalog:
   zod: ^4.6.7
   typescript: ^7.0.2
   "@types/node": ^26.6.6
-  varlock: 1.25.0
+  varlock: 1.26.0
   "@trpc/server": ^11.36.8
   better-auth: 1.7.30
   lucide-react: ^1.89.0
