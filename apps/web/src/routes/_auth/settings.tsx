@@ -6,8 +6,8 @@ import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowUpRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -589,6 +589,14 @@ function SettingsPage() {
           aria-labelledby="settings-tab-account"
           hidden={section !== "account"}
         >
+          <Link
+            to="/developers"
+            className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 font-semibold shadow-(--shadow-card) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Settings2 aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
+            {t("nav.developers")}
+            <ArrowUpRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
+          </Link>
           <AccountSection />
           <AccountSecuritySection user={user} />
           <PasskeySection />

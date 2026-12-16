@@ -56,6 +56,12 @@ const results = JSON.parse(await get("/api/search?query=token", "application/jso
 assert.ok(results.some((item) => item.url.startsWith("/docs/bot-api")), "token search");
 const firstBotResults = JSON.parse(await get("/api/search?query=first%20bot", "application/json"));
 assert.ok(firstBotResults.some((item) => item.url.startsWith("/docs/first-bot")), "first bot search");
+const developerResults = JSON.parse(await get("/api/search?query=developer%20settings", "application/json"));
+assert.ok(developerResults.some((item) => item.url === "/docs/using-incommon#developer-settings"), "developer settings search");
+const firstBot = await get("/docs/first-bot.md", "text/");
+for (const step of ["/developers", "INCOMMON_TOKEN", "node --env-file=.env first-bot.mjs", "Revoke"]) {
+  assert.ok(firstBot.includes(step), "first bot instructions: " + step);
+}
 const realtimeResults = JSON.parse(await get("/api/search?query=realtime%20quickstart", "application/json"));
 assert.ok(realtimeResults.some((item) => item.url.startsWith("/docs/realtime")), "realtime quickstart search");
 const realtimeDoc = await get("/docs/realtime.md", "text/");

@@ -1,0 +1,200 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { draftStorageKey, readDraft, saveDraft } from "@/lib/drafts";
+import { I18nProvider } from "@/lib/i18n";
+import * as uploads from "@/lib/upload";
+import { trpc } from "@/utils/trpc";
+import { PostComposer } from "./post-composer";
+
+const author = { id: "composer-user", name: "Alex" };
+const button = (name: string) => screen.getByRole("button", { name });
+
+function renderComposer(props: Partial<ComponentProps<typeof PostComposer>> = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  client.setQueryDefaults(trpc.social.friendsOverview.queryKey(), {
+    initialData: { lists: [] },
+    staleTime: Infinity,
+  });
+  const result = render(
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <PostComposer currentUser={author} {...props} />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return { ...result, client, user: userEvent.setup() };
+}
+
+function success(data: unknown) {
+  return Response.json([{ result: { data } }]);
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.localStorage.setItem("incommon:language", "en");
+  vi.stubGlobal("fetch", vi.fn(async () => success({ lists: [] })));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("post composer", () => {
+  it("offers modes before focus, keeps one body, and previews the right format and limit", async () => {
+    const { user } = renderComposer();
+    const text = screen.getByLabelText("Write a post");
+    expect(button("Single post")).toHaveAttribute("aria-pressed", "true");
+    await user.click(button("Thread"));
+    expect(text).toHaveAttribute("maxlength", "5600");
+    const body = "An update from the team. ".repeat(14);
+    fireEvent.change(text, { target: { value: body } });
+    await user.click(button("Preview"));
+    const preview = screen.getByRole("region", { name: "Preview" });
+    expect(within(preview).getByText("Thread 2/2")).toBeInTheDocument();
+    expect(button("Publish thread")).toBeEnabled();
+
+    await user.click(button("Single post"));
+    expect(button("Post")).toBeDisabled();
+    expect(text).toHaveValue(body);
+    await user.click(button("Article"));
+    expect(text).toHaveAttribute("maxlength", "20000");
+    expect(button("Publish article")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Article title"), { target: { value: "Team news" } });
+    expect(button("Publish article")).toBeEnabled();
+    expect(within(preview).getByRole("heading", { name: "Team news" })).toBeVisible();
+    expect(text).toHaveValue(body);
+  });
+
+  it("reflects a restored audience and warns when only single posts can be scheduled", async () => {
+    const key = draftStorageKey(author.id);
+    saveDraft(localStorage, key, {
+      content: "For my friends",
+      options: { schedule: "2030-10-10T10:00", visibility: "friends" },
+    });
+    const { user } = renderComposer();
+    expect(screen.getByText("Draft restored")).toBeVisible();
+    expect(screen.getByText("Friends only")).toBeVisible();
+    expect(button("Schedule")).toBeEnabled();
+    await user.click(button("Article"));
+    expect(screen.getByText(/publish immediately without a poll/)).toBeVisible();
+    expect(screen.getByText("Draft saved")).toBeVisible();
+    await user.click(button("Single post"));
+    expect(button("Schedule")).toBeEnabled();
+    expect(readDraft(localStorage, key)?.options).toMatchObject({ visibility: "friends", schedule: "2030-10-10T10:00" });
+  });
+
+  it.each([
+    ["post", "Post", "post.create"],
+    ["thread", "Publish thread", "social.createThread"],
+    ["article", "Publish article", "social.createArticle"],
+  ] as const)("keeps disabled images out of a restored %s", async (mode, label, procedure) => {
+    const key = draftStorageKey(author.id);
+    const imageUrl = "https://example.test/cover.jpg";
+    const gallery = [imageUrl, "https://example.test/secondary.jpg"];
+    saveDraft(localStorage, key, {
+      content: "Text only",
+      options: { mode, articleTitle: "News", imageUrl, gallery },
+    });
+    const first = renderComposer();
+    expect(button("Image")).toHaveAttribute("aria-pressed", "true");
+    await first.user.click(button("Image"));
+    expect(readDraft(localStorage, key)?.options).toMatchObject({ showImage: false, imageUrl, gallery });
+    first.unmount();
+
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ onPosted });
+    expect(button("Image")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/Images are off/)).toBeVisible();
+    fireEvent.drop(screen.getByLabelText("Write a post"), {
+      dataTransfer: { files: [new File(["photo"], "new.png", { type: "image/png" })] },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(/Images are off/);
+    expect(button("Image")).toHaveAttribute("aria-pressed", "false");
+    const server = vi.mocked(fetch);
+    server.mockResolvedValueOnce(success({ id: "created", posts: [{ id: "created" }] }));
+    await user.click(button(label));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    const writes = server.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(String(writes[0]?.[0])).toContain(procedure);
+    expect(String(writes[0]?.[1]?.body)).not.toContain("example.test");
+  });
+
+  it("appends pasted files to a gallery without replacing its primary or exceeding eight images", async () => {
+    const key = draftStorageKey(author.id);
+    const gallery = Array.from({ length: 7 }, (_, i) => `https://example.test/${i}.png`);
+    const url = "https://example.test/new.png";
+    const upload = vi.spyOn(uploads, "uploadImage").mockResolvedValue(url);
+    renderComposer({ initialContent: "Photos", initialOptions: { imageUrl: gallery[0], imageAlt: "Beach", gallery } });
+    const text = screen.getByLabelText("Write a post");
+    const file = new File(["photo"], "new.png", { type: "image/png" });
+    const image = { kind: "file", type: file.type, getAsFile: () => file };
+    fireEvent.paste(text, { clipboardData: { items: [image] } });
+    await screen.findByText("Gallery photos: 8/8");
+    fireEvent.paste(text, { clipboardData: { items: [image] } });
+    expect(upload).toHaveBeenCalledOnce();
+    expect(readDraft(localStorage, key)?.options).toMatchObject({
+      imageUrl: gallery[0], imageAlt: "Beach", gallery: [...gallery, url],
+    });
+  });
+
+  it("does not claim to save a draft when local storage is full", async () => {
+    renderComposer();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Quota exceeded"); });
+    fireEvent.change(screen.getByLabelText("Write a post"), { target: { value: "Keep me" } });
+    expect(screen.getByText("Draft not saved on this device")).toBeVisible();
+    expect(screen.queryByText("Draft saved")).toBeNull();
+    expect(button("Post")).toBeEnabled();
+  });
+
+  it("keeps a failed reply in the editor and retries once, without submitting during IME composition", async () => {
+    const onPosted = vi.fn();
+    const { user } = renderComposer({ parentId: "p1", onPosted });
+    const text = screen.getByLabelText("Write a reply");
+    expect(screen.queryByRole("group", { name: "Post type" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Options" })).toBeNull();
+    await user.type(text, "hello");
+    const server = vi.mocked(fetch);
+    server.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(success({ id: "new" }));
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true, isComposing: true });
+    expect(server).not.toHaveBeenCalled();
+    await user.click(button("Reply"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(text).toHaveValue("hello");
+    expect(readDraft(localStorage, draftStorageKey(author.id, "p1"))?.content).toBe("hello");
+
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
+    expect(server).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(server.mock.calls[1]?.[1]?.body))[0]).toMatchObject({ content: "hello", parentId: "p1" });
+    expect(text).toHaveValue("");
+    expect(readDraft(localStorage, draftStorageKey(author.id, "p1"))).toBeNull();
+  });
+
+  it("ignores stale autocomplete results and keeps the selected option connected to the textarea", async () => {
+    const { client, user } = renderComposer({ parentId: "p1" });
+    const delayed = Promise.withResolvers<unknown>();
+    vi.spyOn(client, "fetchQuery")
+      .mockImplementationOnce(() => delayed.promise)
+      .mockResolvedValueOnce({ users: [], hashtags: ["camp", "camera"] });
+    const text = screen.getByLabelText("Write a reply");
+    await user.click(text);
+    fireEvent.change(text, { target: { value: "#c" } });
+    fireEvent.change(text, { target: { value: "#ca" } });
+    const camera = await screen.findByRole("option", { name: "#camera" });
+    await act(async () => delayed.resolve({ users: [], hashtags: ["old"] }));
+    await user.keyboard("{ArrowDown}");
+    expect(text).toHaveAttribute("aria-activedescendant", camera.id);
+    await user.keyboard("{Enter}");
+    expect(text).toHaveValue("#camera ");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+});

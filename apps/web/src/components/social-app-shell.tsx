@@ -4,7 +4,7 @@ import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, ChevronDown, CircleEllipsis, CircleHelp, Clapperboard, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
+import { Activity, Bell, Bookmark, CalendarDays, CalendarRange, ChevronDown, CircleEllipsis, CircleHelp, Clapperboard, CodeXml, Compass, FileText, FolderKanban, Hash, Home, Hourglass, Image, LayoutGrid, MapPin, MessageCircle, MessagesSquare, Palette, PenLine, Radio, Rss, Search, Settings, Shield, Sprout, UserRound, Users, UsersRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
@@ -82,6 +82,7 @@ const moreDestinations = [
   { page: "status", to: "/status", label: "nav.status", icon: Activity },
   { page: "personalize", to: "/personalize", label: "beta5.navPersonalize", icon: Palette },
   { page: "settings", to: "/settings", label: "nav.settings", icon: Settings },
+  { page: "developers", to: "/developers", label: "nav.developers", icon: CodeXml },
 ] as const;
 
 type MoreDestination = (typeof moreDestinations)[number] | {
@@ -92,7 +93,7 @@ const moreGroups = [
   { title: "nav.groupDiscover", icon: Compass, pages: ["live", "daily", "feeds", "events", "local"] },
   { title: "nav.groupCommunity", icon: Users, pages: ["friends", "spaces", "ask", "commonGround", "common"] },
   { title: "nav.groupCreate", icon: PenLine, pages: ["projects", "boards", "studio", "timeCapsule", "media"] },
-  { title: "nav.groupAccount", icon: UserRound, pages: ["status", "personalize", "settings", "admin"] },
+  { title: "nav.groupAccount", icon: UserRound, pages: ["status", "personalize", "settings", "developers", "admin"] },
 ] satisfies { title: MessageKey; icon: typeof Home; pages: MoreDestination["page"][] }[];
 
 function RightRail() {
@@ -556,7 +557,7 @@ export default function SocialAppShell({
   const mobileExtras = destinations.filter(d => d.mobileHidden);
   // Task views (messages/settings) drop the right rail (A17).
   const hideRail = isTaskViewPath(location.pathname);
-  const wideMain = location.pathname === "/messages" || location.pathname.startsWith("/messages/");
+  const wideMain = activePage === "developers" || location.pathname === "/messages" || location.pathname.startsWith("/messages/");
 
   return (
     <>

@@ -26,6 +26,8 @@ to the docs index. A filtered install is for docs only; run a full
 - Run `pnpm --filter fumadocs types:check` and `pnpm --filter fumadocs build`.
   To inspect the build, stop the dev server and run
   `pnpm --filter fumadocs exec next start --port 4000`.
+- Run `node --test apps/fumadocs/scripts/first-bot.test.mjs` to exercise
+  the starter script against mocked responses. No API credentials are needed.
 - Run `node apps/fumadocs/scripts/check-docs.mjs` against the local server.
   Follow the index links, search for “token”, open a result and check
   `/docs/bot-api.md`, `/llms.txt` and `/llms-full.txt`. Verify the source

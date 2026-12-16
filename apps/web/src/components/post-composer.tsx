@@ -1,17 +1,19 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
-import { Select } from "@blabber/ui/components/select";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, ImagePlus, SlidersHorizontal, X } from "lucide-react";
+import {
+  AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, Eye, FileText,
+  Globe2, ImagePlus, ListOrdered, Loader2, LockKeyhole, PenLine, SlidersHorizontal, Users, X,
+} from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
-import { ImageUploadButton } from "@/components/image-upload-button";
+import { PostComposerDetails } from "./post-composer-details";
 import { useI18n } from "@/lib/i18n";
 import { deleteLocalDraft, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
 import { formatDateTime } from "@/lib/format";
@@ -27,6 +29,14 @@ export const MAX_THREAD_LENGTH = 5600;
 export const MAX_ARTICLE_LENGTH = 20000;
 
 export type ComposerMode = "post" | "thread" | "article";
+
+const modes = [
+  { value: "post", icon: PenLine },
+  { value: "thread", icon: ListOrdered },
+  { value: "article", icon: FileText },
+] as const;
+
+const toolClass = "min-h-11 min-w-11 gap-1.5 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary-text aria-expanded:bg-primary/10 aria-expanded:text-primary-text";
 
 /** Split long text into post-sized thread parts (preview + count). */
 export function splitThreadPreview(text: string, maxLength = MAX_POST_LENGTH): string[] {
@@ -97,7 +107,7 @@ export function PostComposer({
   const restoredDraft = useRef(Boolean(draftIdentity.stored && (draftIdentity.stored.content || Object.keys(draftIdentity.stored.options).length)));
   const [showPoll, setShowPoll] = useState(Boolean(storedOptions.showPoll));
   const [pollOptions, setPollOptions] = useState(storedOptions.pollOptions?.length ? storedOptions.pollOptions : ["", ""]);
-  const [showImage, setShowImage] = useState(Boolean(storedOptions.showImage || storedOptions.imageUrl || storedOptions.gallery?.length));
+  const [showImage, setShowImage] = useState(storedOptions.showImage ?? Boolean(storedOptions.imageUrl || storedOptions.gallery?.length));
   const [imageUrl, setImageUrl] = useState(storedOptions.imageUrl ?? "");
   const [imageAlt, setImageAlt] = useState(storedOptions.imageAlt ?? "");
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -120,10 +130,12 @@ export function PostComposer({
   const [showPreview, setShowPreview] = useState(false);
   const [focused, setFocused] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(draftIdentity.stored?.updatedAt || null);
   const friendsOverview = useQuery({ ...trpc.social.friendsOverview.queryOptions(), enabled: !parentId && !quotedPost });
   const friendLists = friendsOverview.data?.lists ?? [];
   const [suggestionIndex, setSuggestionIndex] = useState(0);
+  const suggestionRequest = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const optionsPanelId = useId();
@@ -133,24 +145,39 @@ export function PostComposer({
   const richEditor = useRichTextEditor({ value: content, onChange: setContent, textareaRef });
   const firstUrl = useMemo(() => content.match(/https?:\/\/[^\s<>"]+/)?.[0]?.replace(/[),.!?;:]+$/, "") ?? "", [content]);
   useEffect(() => {
-    if (!firstUrl) { setLinkPreview(null); return; }
+    setLinkPreview(null);
+    setLinkLoading(false);
+    if (!firstUrl || mode !== "post") return;
+    const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
       setLinkLoading(true);
       try {
-        const server = getServerOrigin();
-        const response = await fetch(`${server}/link-preview?url=${encodeURIComponent(firstUrl)}`, { credentials: "include" });
-        if (response.ok) setLinkPreview(await response.json());
-        else setLinkPreview(null);
-      } catch { setLinkPreview(null); } finally { setLinkLoading(false); }
+        const response = await fetch(`${getServerOrigin()}/link-preview?url=${encodeURIComponent(firstUrl)}`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        const preview = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) setLinkPreview(preview);
+      } catch {
+        // A preview is optional; the original link is still in the text.
+      } finally {
+        if (!controller.signal.aborted) setLinkLoading(false);
+      }
     }, 700);
-    return () => window.clearTimeout(timeout);
-  }, [firstUrl]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [firstUrl, mode]);
 
   // Autosave content + attachments/options as one record. saveDraft
   // no-ops when the snapshot is unchanged, so opening the composer (or
   // /drafts) never moves updatedAt; only a real edit does (A04).
   useEffect(() => {
-    if (!draftIdentity.key) return;
+    if (!draftIdentity.key) {
+      setSaveFailed(Boolean(content.trim() || articleTitle || imageUrl || gallery.length || showPoll || schedule));
+      return;
+    }
     try {
       const result = saveDraft(window.localStorage, draftIdentity.key, {
         content,
@@ -161,45 +188,14 @@ export function PostComposer({
           replyPolicy, quotePolicy,
         },
       });
+      if (result.changed || result.failed || result.removed) restoredDraft.current = false;
+      setSaveFailed(Boolean(result.failed));
       setSavedAt(result.updatedAt || null);
     } catch {
-      // Drafts are a convenience; posting must work without storage.
+      setSaveFailed(true);
+      setSavedAt(null);
     }
   }, [content, mode, articleTitle, imageUrl, imageAlt, gallery, showPoll, pollOptions, showImage, schedule, visibility, friendsListId, spoiler, contentWarning, replyPolicy, quotePolicy, draftIdentity.key]);
-
-  const createPost = useMutation(
-    trpc.post.create.mutationOptions({
-      onSuccess: async (post) => {
-        richEditor.resetHistory();
-        setContent("");
-        setImageUrl("");
-        setImageAlt("");
-        setShowImage(false);
-        setShowPoll(false);
-        setPollOptions(["", ""]);
-        setSchedule("");
-        setGallery([]);
-        setMode("post");
-        setArticleTitle("");
-        setVisibility("public");
-        setFriendsListId("");
-        setSpoiler(false);
-        setContentWarning("");
-        setReplyPolicy("everyone");
-        setQuotePolicy("everyone");
-        if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
-        restoredDraft.current = false;
-        setError(null);
-        toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
-        await queryClient.invalidateQueries();
-        onPosted?.(post);
-      },
-      onError: (mutationError) => {
-        setError(mutationError.message);
-      },
-      onSettled: () => { submittingRef.current = false; },
-    }),
-  );
 
   const resetEditor = async () => {
     richEditor.resetHistory();
@@ -209,6 +205,8 @@ export function PostComposer({
     setSpoiler(false);
     setContentWarning("");
     setShowPreview(false);
+    setOptionsOpen(false);
+    dismissSuggestions();
     setImageUrl("");
     setImageAlt("");
     setShowImage(false);
@@ -220,11 +218,26 @@ export function PostComposer({
     setFriendsListId("");
     setReplyPolicy("everyone");
     setQuotePolicy("everyone");
-    if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
+    try {
+      if (draftIdentity.key) deleteLocalDraft(window.localStorage, draftIdentity.key);
+    } catch {
+      // Storage can become inaccessible while a post is being submitted.
+    }
     restoredDraft.current = false;
     setError(null);
     await queryClient.invalidateQueries();
   };
+  const createPost = useMutation(
+    trpc.post.create.mutationOptions({
+      onSuccess: async (post) => {
+        toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
+        await resetEditor();
+        onPosted?.(post);
+      },
+      onError: (mutationError) => setError(mutationError.message),
+      onSettled: () => { submittingRef.current = false; },
+    }),
+  );
   const setMeta = useMutation(trpc.social.setPostMeta.mutationOptions({}));
   const createThread = useMutation(
     trpc.social.createThread.mutationOptions({
@@ -255,18 +268,30 @@ export function PostComposer({
     contentWarning: contentWarning.trim() || null,
     replyPolicy,
     quotePolicy,
-    gallery: gallery.length ? gallery : undefined,
+    gallery: showImage && gallery.length ? gallery : undefined,
   });
   const metaIsDefault =
-    visibility === "public" && !spoiler && !contentWarning.trim() && replyPolicy === "everyone" && quotePolicy === "everyone" && gallery.length === 0;
+    visibility === "public" && !spoiler && !contentWarning.trim() && replyPolicy === "everyone" && quotePolicy === "everyone" && (!showImage || gallery.length === 0);
 
-  const optionsActive = !metaIsDefault || Boolean(schedule);
+  const publishing = createPost.isPending || createThread.isPending || createArticle.isPending;
+  const standalone = !parentId && !quotedPost;
+  const optionsActive = visibility !== "public" || spoiler || Boolean(contentWarning.trim()) ||
+    replyPolicy !== "everyone" || quotePolicy !== "everyone" || Boolean(schedule && mode === "post");
+  const audience = {
+    public: t("social.visibilityPublic"),
+    friends: t("social.visibilityFriends"),
+    closeFriends: t("social.visibilityCloseFriends"),
+    onlyMe: t("social.visibilityOnlyMe"),
+    list: friendLists.find((list: { id: string }) => list.id === friendsListId)?.name ??
+      (friendsListId ? t("social.visibilityList") : t("social.visibilityPickList")),
+  }[visibility];
+  const AudienceIcon = visibility === "public" ? Globe2 : visibility === "onlyMe" ? LockKeyhole : Users;
   const expanded =
-    focused || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
+    fullscreen.isFullscreen || focused || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
     showPoll || showImage || optionsOpen || showPreview;
   const maxLength = parentId || quotedPost || mode === "post" ? MAX_POST_LENGTH : mode === "thread" ? MAX_THREAD_LENGTH : MAX_ARTICLE_LENGTH;
   const remaining = maxLength - content.length;
-  const threadParts = mode === "thread" ? splitThreadPreview(content) : [];
+  const threadParts = useMemo(() => mode === "thread" ? splitThreadPreview(content) : [], [content, mode]);
   const canSubmit =
     content.trim().length > 0 &&
     content.length <= maxLength &&
@@ -286,12 +311,25 @@ export function PostComposer({
   const circumference = 2 * Math.PI * 9;
 
   async function handleImageFile(file: File) {
-    if (parentId || uploadingImage) return;
+    if (parentId || uploadingImage || publishing) return;
+    // A paste/drop must not silently re-enable a disabled set of photos.
+    if (!showImage && (imageUrl || gallery.length)) {
+      setError("composer.imagesOff");
+      return;
+    }
+    const useGallery = mode === "thread" || gallery.length > 0;
+    if (gallery.length >= 8) return;
     setShowImage(true);
     setUploadingImage(true);
     setError(null);
     try {
-      setImageUrl(await uploadImage(file, "post"));
+      const url = await uploadImage(file, "post");
+      if (useGallery) {
+        setGallery((rows) => [...rows, url].slice(0, 8));
+      } else {
+        setImageUrl(url);
+        if (imageUrl && imageUrl !== url) setImageAlt("");
+      }
     } catch (uploadError) {
       // Dictionary key for client failures, API message otherwise;
       // tMessage localizes both at render time.
@@ -306,8 +344,9 @@ export function PostComposer({
 
   function submit() {
     if (submittingRef.current) return;
-    if (!canSubmit || createPost.isPending || createThread.isPending || createArticle.isPending || uploadingImage) return;
+    if (!canSubmit || publishing || uploadingImage) return;
     submittingRef.current = true;
+    dismissSuggestions();
     setError(null);
     if (!parentId && !quotedPost && mode === "thread") {
       createThread.mutate({ text: content.trim(), ...socialMeta() });
@@ -317,7 +356,7 @@ export function PostComposer({
       createArticle.mutate({
         title: articleTitle.trim(),
         content: content.trim(),
-        imageUrl: gallery[0] ?? (showImage && imageUrl.trim() ? imageUrl.trim() : null),
+        imageUrl: showImage ? (gallery[0] ?? (imageUrl.trim() || null)) : null,
         ...socialMeta(),
       });
       return;
@@ -349,36 +388,50 @@ export function PostComposer({
     });
   }
 
+  function dismissSuggestions() {
+    suggestionRequest.current += 1;
+    setSuggestions([]);
+  }
+
   async function updateSuggestions(value: string, caret: number) {
+    const request = ++suggestionRequest.current;
     const before = value.slice(0, caret);
     const match = before.match(/([@#])([\p{L}\p{N}_]{1,30})$/u);
-    if (!match) { setSuggestions([]); return; }
+    setSuggestions([]);
+    if (!match) return;
     try {
       const result = await queryClient.fetchQuery(trpc.post.autocomplete.queryOptions({ query: match[2]! }));
+      if (request !== suggestionRequest.current || textareaRef.current?.value !== value ||
+          textareaRef.current.selectionStart !== caret) return;
       const items = match[1] === "@"
         ? result.users.filter((u: any) => u.username).map((u: any) => ({ label: `@${u.username} · ${u.name}`, insert: `@${u.username} ` }))
         : result.hashtags.map((tag: string) => ({ label: `#${tag}`, insert: `#${tag} ` }));
       setSuggestions(items); setSuggestionIndex(0);
-    } catch { setSuggestions([]); }
+    } catch {
+      // Autocomplete is optional. A later request may already have succeeded.
+    }
   }
   function applySuggestion(item: { insert: string }) {
     const caret = textareaRef.current?.selectionStart ?? content.length;
     const before = content.slice(0, caret).replace(/[@#][\p{L}\p{N}_]{1,30}$/u, item.insert);
-    richEditor.onValueChange(before + content.slice(caret));
-    setSuggestions([]);
+    const next = before + content.slice(caret);
+    richEditor.onValueChange(next);
+    dismissSuggestions();
     textareaRef.current?.focus();
+    requestAnimationFrame(() => {
+      if (textareaRef.current?.value === next) textareaRef.current.setSelectionRange(before.length, before.length);
+    });
   }
   return (
     <form
       ref={fullscreen.ref}
       className={cn(
-        "rounded-[14px] border border-border bg-card p-3.5 text-card-foreground shadow-(--shadow-card) transition-shadow duration-150 focus-within:shadow-(--shadow-popover) sm:p-4",
+        "@container min-w-0 rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-(--shadow-card) transition-colors focus-within:border-primary/50 sm:p-4",
         fullscreen.className,
         fullscreen.isFullscreen && "overflow-y-auto overscroll-contain rounded-none border-0 p-4 sm:p-6",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
-        className,
+        !fullscreen.isFullscreen && className,
       )}
-      onFocus={() => setFocused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
@@ -387,11 +440,8 @@ export function PostComposer({
         submit();
       }}
       onKeyDown={(event) => {
-        // Escape closes the Options panel before anything else and
-        // returns focus to its button (A14). Suggestions handle their
-        // own Escape in the textarea and stop here via defaultPrevented
-        // only when they consumed it; check them explicitly.
-        if (event.key === "Escape" && optionsOpen && suggestions.length === 0) {
+        // Escape dismisses suggestions before Options and fullscreen.
+        if (event.key === "Escape" && !event.defaultPrevented && optionsOpen && suggestions.length === 0) {
           event.preventDefault();
           event.stopPropagation();
           setOptionsOpen(false);
@@ -421,101 +471,171 @@ export function PostComposer({
         if (file) void handleImageFile(file);
       }}
     >
-      <div className={cn("flex min-w-0 gap-3", fullscreen.isFullscreen && "mx-auto w-full max-w-[720px]")}>
-        <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 text-xs" />
-        <div className="min-w-0 flex-1">
-          {fullscreen.isFullscreen && (
-            <div className="mb-1 flex justify-end">
-              <button
-                type="button"
-                aria-label={t("format.exitFullscreen")}
-                title={t("format.exitFullscreen")}
-                onClick={() => void fullscreen.exit()}
-                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-              >
-                <X className="size-5" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          <label htmlFor={fieldId} className="sr-only">
-            {parentId ? t("composer.writeReply") : t("composer.writePost")}
-          </label>
-          <textarea
-            id={fieldId}
-            data-post-composer={!parentId ? true : undefined}
-            value={content}
-            autoFocus={autoFocus}
-            maxLength={maxLength}
-            rows={1}
-            placeholder={placeholder ?? t("composer.placeholder")}
-            ref={textareaRef}
-            aria-autocomplete="list"
-            aria-expanded={suggestions.length > 0}
-            onChange={(event) => { richEditor.onValueChange(event.target.value); void updateSuggestions(event.target.value, event.target.selectionStart ?? event.target.value.length); }}
-            onPaste={(event) => {
-              if (parentId) return;
-              const file = [...event.clipboardData.items]
-                .find((item) => item.kind === "file" && item.type.startsWith("image/"))
-                ?.getAsFile();
-              if (!file) return;
-              event.preventDefault();
-              void handleImageFile(file);
-            }}
-            onKeyDown={(event) => {
-              if (richEditor.handleKeyDown(event)) return;
-              if (suggestions.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-                event.preventDefault();
-                setSuggestionIndex((i) => (i + (event.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length);
-              } else if (suggestions.length && (event.key === "Enter" || event.key === "Tab")) {
-                event.preventDefault(); applySuggestion(suggestions[suggestionIndex]!);
-              } else if (event.key === "Escape") setSuggestions([]);
-              else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-                event.preventDefault();
-                submit();
-              }
-            }}
-            className={cn("w-full resize-none overflow-y-auto bg-transparent py-1.5 text-[15px] leading-[1.45] font-normal text-foreground outline-none placeholder:text-muted-foreground", fullscreen.isFullscreen ? "min-h-40" : expanded ? "min-h-12" : "min-h-10")}
-            aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
-            aria-invalid={Boolean(error)}
-          />
-
-          {expanded && (
-            <div className="-ml-2 mt-1 flex items-center gap-1">
-              <RichTextToolbar
-                editor={richEditor}
-                className="min-w-0 flex-1"
-                fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
-              />
-              {(parentId || quotedPost) && (
-                <button
+      <section
+        className={cn("min-w-0 space-y-3", fullscreen.isFullscreen && "mx-auto w-full max-w-[720px]")}
+      >
+        {standalone && (
+          <header className="flex items-center gap-2">
+            <section
+              role="group"
+              aria-label={t("social.composerMode")}
+              className="flex min-w-0 flex-1 items-stretch gap-0.5 rounded-xl bg-muted/70 p-1"
+            >
+              {modes.map(({ value, icon: Icon }) => (
+                <Button
+                  key={value}
                   type="button"
-                  aria-pressed={showPreview}
-                  onClick={() => setShowPreview((v) => !v)}
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={mode === value}
+                  disabled={publishing || uploadingImage}
+                  onClick={() => setMode(value)}
                   className={cn(
-                    "min-h-11 shrink-0 cursor-pointer rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                    showPreview ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    "min-w-0 flex-auto rounded-lg px-1 text-xs @xs:px-2 @xs:text-sm",
+                    mode === value
+                      ? "bg-card font-semibold text-primary-text shadow-(--shadow-card) hover:bg-card"
+                      : "font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
                   )}
                 >
-                  {t("social.preview")}
-                </button>
-              )}
-            </div>
-          )}
-          {(parentId || quotedPost) && showPreview && content.trim() && (
-            <div className="mt-2 rounded-[14px] bg-muted/50 p-3.5 text-[15px] leading-[1.45] font-normal" aria-label={t("social.preview")}>
-              <RichText content={content} />
-            </div>
-          )}
+                  <Icon aria-hidden="true" className="hidden size-4 @sm:block" />
+                  {t(`social.mode.${value}`)}
+                </Button>
+              ))}
+            </section>
+          </header>
+        )}
 
-          {quotedPost && <QuotedPost post={quotedPost} />}
-          {/* Portalled + anchored to the textarea: suggestions flip
-              above the composer near the viewport bottom instead of
-              pushing layout or clipping inside fullscreen/scroll
-              containers. Focus stays in the textarea (arrow keys are
-              handled there); outside click / Escape dismiss. */}
+        <header className="flex min-w-0 items-center gap-2.5">
+          <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 shrink-0 text-xs" />
+          <section className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-foreground" title={currentUser.name}>{currentUser.name}</p>
+            {standalone && (
+              <p
+                className={cn("mt-0.5 flex items-center gap-1 text-xs", visibility === "public" ? "text-muted-foreground" : "font-medium text-primary-text")}
+                title={`${t("social.visibility")}: ${audience}`}
+              >
+                <AudienceIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                <small className="truncate text-xs">{audience}</small>
+              </p>
+            )}
+          </section>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={t("social.preview")}
+            title={t("social.preview")}
+            aria-pressed={showPreview}
+            onClick={() => setShowPreview((open) => !open)}
+            className={toolClass}
+          >
+            <Eye className="size-4.5" aria-hidden="true" />
+            <small className="hidden text-sm @xs:inline">{t("social.preview")}</small>
+          </Button>
+          {fullscreen.isFullscreen && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("format.exitFullscreen")}
+              title={t("format.exitFullscreen")}
+              onClick={() => void fullscreen.exit()}
+              className="rounded-xl text-muted-foreground"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </Button>
+          )}
+        </header>
+
+        <fieldset className="min-w-0 space-y-3" disabled={publishing}>
+          <section className="min-w-0 rounded-xl border border-border bg-background/60 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
+            {mode === "article" && standalone && (
+              <input
+                aria-label={t("social.articleTitle")}
+                value={articleTitle}
+                maxLength={140}
+                onChange={(event) => setArticleTitle(event.target.value)}
+                placeholder={t("social.articleTitlePlaceholder")}
+                className="block min-h-12 w-full rounded-t-xl focus-visible:shadow-none border-b border-border bg-transparent px-3 text-lg font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary"
+              />
+            )}
+            <label htmlFor={fieldId} className="sr-only">
+              {parentId ? t("composer.writeReply") : t("composer.writePost")}
+            </label>
+            <textarea
+              id={fieldId}
+              data-post-composer={!parentId ? true : undefined}
+              value={content}
+              autoFocus={autoFocus}
+              maxLength={maxLength}
+              rows={1}
+              placeholder={placeholder ?? t("composer.placeholder")}
+              ref={textareaRef}
+              aria-autocomplete="list"
+              aria-controls={suggestions.length ? `${fieldId}-suggestions` : undefined}
+              aria-activedescendant={suggestions.length ? `${fieldId}-option-${suggestionIndex}` : undefined}
+              onChange={(event) => {
+                richEditor.onValueChange(event.target.value);
+                void updateSuggestions(event.target.value, event.target.selectionStart);
+              }}
+              // Expanding on a footer pointer-down would move that button
+              // before pointer-up, cancelling the first tap.
+              onFocus={() => setFocused(true)}
+              onBlur={dismissSuggestions}
+              onClick={dismissSuggestions}
+              onPaste={(event) => {
+                if (parentId) return;
+                const file = [...event.clipboardData.items]
+                  .find((item) => item.kind === "file" && item.type.startsWith("image/"))
+                  ?.getAsFile();
+                if (!file) return;
+                event.preventDefault();
+                void handleImageFile(file);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (richEditor.handleKeyDown(event)) {
+                  dismissSuggestions();
+                  return;
+                }
+                if (suggestions.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                  event.preventDefault();
+                  setSuggestionIndex((i) => (i + (event.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length);
+                } else if (suggestions.length && (event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+                  event.preventDefault();
+                  applySuggestion(suggestions[suggestionIndex]!);
+                } else if (event.key === "Escape" && suggestions.length) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dismissSuggestions();
+                } else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                  event.preventDefault();
+                  submit();
+                } else if (["Escape", "Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+                  dismissSuggestions();
+                }
+              }}
+              className={cn(
+                "block w-full resize-none overflow-y-auto rounded-xl bg-transparent p-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:shadow-none",
+                fullscreen.isFullscreen ? "min-h-52" : mode === "article" ? "min-h-36" : expanded ? "min-h-24" : "min-h-16",
+              )}
+              aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
+              aria-invalid={Boolean(error)}
+            />
+            {expanded && (
+              <RichTextToolbar
+                variant="composer"
+                editor={richEditor}
+                className="min-w-0 border-t border-border px-1 py-1"
+                fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+              />
+            )}
+          </section>
+
           <AnchoredOverlay
+            id={`${fieldId}-suggestions`}
             open={suggestions.length > 0}
-            onClose={() => setSuggestions([])}
+            onClose={dismissSuggestions}
             anchor={textareaRef}
             side="bottom"
             align="start"
@@ -523,252 +643,52 @@ export function PostComposer({
             role="listbox"
             aria-label={t("composer.suggestions")}
             restoreFocus={false}
-            className="rounded-[14px] border border-border bg-popover text-popover-foreground shadow-(--shadow-popover)"
+            className="rounded-xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover)"
           >
-            <ul>
-              {suggestions.map((item, index) => (
-                <li key={item.insert}><button type="button" role="option" aria-selected={index === suggestionIndex} onMouseDown={(e) => { e.preventDefault(); applySuggestion(item); }} className={`min-h-11 w-full cursor-pointer truncate px-3 text-left text-[15px] transition-colors hover:bg-muted/60 ${index === suggestionIndex ? "bg-accent font-medium" : ""}`} title={item.label}>{item.label}</button></li>
-              ))}
-            </ul>
+            {suggestions.map((item, index) => (
+              <button
+                key={item.insert}
+                id={`${fieldId}-option-${index}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={index === suggestionIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => applySuggestion(item)}
+                className="block min-h-11 w-full cursor-pointer truncate px-3 text-left text-sm transition-colors hover:bg-muted/60 aria-selected:bg-accent aria-selected:font-medium"
+                title={item.label}
+              >
+                {item.label}
+              </button>
+            ))}
           </AnchoredOverlay>
-          {linkLoading && <p className="mt-2 text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
-          {linkPreview && (
-            <div className="mt-3 flex gap-3 rounded-[14px] bg-background p-3">
-              {linkPreview.image && <img src={linkPreview.image} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" />}
-              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold" title={linkPreview.title || linkPreview.url}>{linkPreview.title || linkPreview.url}</p>{linkPreview.description && <p className="line-clamp-2 text-sm break-words text-muted-foreground">{linkPreview.description}</p>}<p className="truncate text-xs text-muted-foreground" title={linkPreview.siteName || linkPreview.url}>{linkPreview.siteName || linkPreview.url}</p></div>
-              <button type="button" aria-label={t("composer.removePreview")} className="min-h-11 min-w-11 shrink-0 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => setLinkPreview(null)}><X className="size-4" aria-hidden="true" /></button>
-            </div>
+
+          {standalone && mode === "article" && (
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("format.hint")}</p>
           )}
-          {!parentId && !quotedPost && expanded && (
-            <div className="mt-2 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-[10px] border border-border bg-muted/60 p-0.5" role="group" aria-label={t("social.composerMode")}>
-                  {(["post", "thread", "article"] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={mode === value}
-                      onClick={() => setMode(value)}
-                      className={cn(
-                        "min-h-10 cursor-pointer rounded-[8px] px-3 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                        mode === value ? "bg-card font-semibold text-foreground shadow-(--shadow-card)" : "font-medium text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {t(`social.mode.${value}` as never)}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  aria-pressed={showPreview}
-                  onClick={() => setShowPreview((v) => !v)}
-                  className={cn(
-                    "min-h-10 cursor-pointer rounded-[8px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                    showPreview ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {t("social.preview")}
-                </button>
-                {mode === "thread" && content.trim() && (
-                  <span className="text-xs text-muted-foreground">{t("social.threadParts", { count: threadParts.length })}</span>
-                )}
-                {mode === "article" && content.trim() && (
-                  <span className="text-xs text-muted-foreground">{t("social.readingTime", { count: readingTimeMinutes(content) })}</span>
-                )}
-              </div>
-              {mode === "article" && (
-                <label className="block text-sm font-medium">
-                  {t("social.articleTitle")}
-                  <input value={articleTitle} maxLength={140} onChange={(e) => setArticleTitle(e.target.value)} placeholder={t("social.articleTitlePlaceholder")} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                </label>
-              )}
-              {mode === "article" && <p className="text-xs text-muted-foreground">{t("format.hint")}</p>}
-              {showPreview && content.trim() && (
-                <div className="rounded-[14px] bg-card p-3.5" aria-label={t("social.preview")}>
-                  {mode === "article" ? (
-                    <>
-                      {articleTitle.trim() && <h3 className="mb-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{articleTitle.trim()}</h3>}
-                      <MarkdownLite source={content} />
-                    </>
-                  ) : mode === "thread" ? (
-                    <ol className="space-y-2">
-                      {threadParts.map((part, index) => (
-                        <li key={index} className="rounded-[12px] bg-card p-3 text-[15px] leading-[1.45] font-normal whitespace-pre-wrap break-words">
-                          <span className="mb-1 block text-xs font-medium text-muted-foreground">{index + 1}/{threadParts.length}</span>
-                          <RichText content={part} />
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <div className="text-[15px] leading-[1.45] font-normal break-words"><RichText content={content} /></div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-          {!parentId && optionsOpen && (
-            <div id={optionsPanelId} role="group" aria-label={t("composer.options")} className="mt-2.5 space-y-3 rounded-[12px] bg-muted/50 p-3.5">
-              {!quotedPost && (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-medium">
-                      {t("social.visibility")}
-                      <Select value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        <option value="public">{t("social.visibilityPublic")}</option>
-                        <option value="friends">{t("social.visibilityFriends")}</option>
-                        <option value="closeFriends">{t("social.visibilityCloseFriends")}</option>
-                        <option value="list">{t("social.visibilityList")}</option>
-                        <option value="onlyMe">{t("social.visibilityOnlyMe")}</option>
-                      </Select>
-                    </label>
-                    {visibility === "list" && (
-                      <label className="block text-sm font-medium">
-                        {t("social.visibilityPickList")}
-                        <Select value={friendsListId} onChange={(e) => setFriendsListId(e.target.value)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                          <option value="">{t("social.visibilityPickList")}</option>
-                          {friendLists.map((list: any) => (
-                            <option key={list.id} value={list.id}>{list.name}</option>
-                          ))}
-                        </Select>
-                      </label>
-                    )}
-                    <label className="block text-sm font-medium">
-                      {t("social.replyPolicy")}
-                      <Select value={replyPolicy} onChange={(e) => setReplyPolicy(e.target.value as typeof replyPolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        <option value="everyone">{t("social.policyEveryone")}</option>
-                        <option value="following">{t("social.policyFollowing")}</option>
-                        <option value="friends">{t("social.policyFriends")}</option>
-                        <option value="nobody">{t("social.policyNobody")}</option>
-                      </Select>
-                    </label>
-                    <label className="block text-sm font-medium">
-                      {t("social.quotePolicy")}
-                      <Select value={quotePolicy} onChange={(e) => setQuotePolicy(e.target.value as typeof quotePolicy)} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        <option value="everyone">{t("social.policyEveryone")}</option>
-                        <option value="nobody">{t("social.policyNobody")}</option>
-                      </Select>
-                    </label>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-                      <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} className="size-5" />
-                      {t("social.spoiler")}
-                    </label>
-                    <label className="min-w-[min(14rem,100%)] flex-1 text-sm font-medium">
-                      {t("social.contentWarning")}
-                      <input value={contentWarning} maxLength={120} onChange={(e) => setContentWarning(e.target.value)} placeholder={t("social.contentWarningPlaceholder")} className="mt-1 min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                    </label>
-                  </div>
-                </>
-              )}
-              {mode === "post" && (
-                <label className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium">
-                  <CalendarClock className="size-[18px] text-primary-text" aria-hidden="true" /> {t("composer.schedule")}
-                  <input type="datetime-local" value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label={t("composer.scheduleTime")} className="min-h-11 min-w-0 rounded-[10px] border border-border bg-card px-3 text-base font-normal text-foreground outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-                </label>
-              )}
-            </div>
-          )}
-          {!parentId && (showPoll || showImage) && (
-            <div className="mt-2.5 space-y-2.5">
-              {showPoll && <div className="space-y-2 rounded-[12px] bg-muted/50 p-3.5">
-                <p className="text-xs text-muted-foreground">{t("composer.pollEnds24")}</p>
-                {pollOptions.map((option, index) => (
-                  <label key={index} className="block text-sm">{t("composer.optionN", { count: index + 1 })}
-                    <input value={option} maxLength={80} onChange={(e) => setPollOptions(pollOptions.map((o, i) => i === index ? e.target.value : o))} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
-                ))}
-                {pollOptions.length < 4 && <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-[10px] border-primary/30 bg-transparent px-3.5 font-medium text-primary-text hover:bg-primary/10 hover:text-primary-text" onClick={() => setPollOptions([...pollOptions, ""])}>{t("composer.addOption")}</Button>}
-              </div>}
-              {showImage && <div className="space-y-2 rounded-[12px] bg-muted/50 p-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <ImageUploadButton label={t("upload.chooseImage")} uploading={uploadingImage} onFile={(file) => void handleImageFile(file)} />
-                  <span className="text-xs text-muted-foreground">{t("upload.formatsHint")}</span>
-                </div>
-                <p className="text-xs text-muted-foreground">{t("upload.dropHint")}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-primary/30 bg-card px-3.5 text-sm font-medium text-primary-text transition-colors hover:bg-primary/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-                    {t("social.galleryAdd")}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                      multiple
-                      className="sr-only"
-                      disabled={uploadingImage || gallery.length >= 8}
-                      onChange={async (event) => {
-                        const files = [...(event.target.files ?? [])].slice(0, 8 - gallery.length);
-                        event.target.value = "";
-                        if (!files.length) return;
-                        setUploadingImage(true);
-                        try {
-                          const urls: string[] = [];
-                          for (const file of files) urls.push(await uploadImage(file, "post"));
-                          setGallery((rows) => [...rows, ...urls].slice(0, 8));
-                          if (!imageUrl && urls[0]) setImageUrl(urls[0]);
-                        } catch (uploadError) {
-                          setError(uploadErrorKey(uploadError) ?? (uploadError instanceof Error ? uploadError.message : "upload.failed"));
-                        } finally {
-                          setUploadingImage(false);
-                        }
-                      }}
-                    />
-                  </label>
-                  <span className="text-xs text-muted-foreground">{t("social.galleryHint", { count: gallery.length })}</span>
-                </div>
-                {gallery.length > 0 && (
-                  <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {gallery.map((url) => (
-                      <li key={url} className="relative">
-                        <img src={url} alt="" className="aspect-square w-full rounded-[14px] border border-border object-cover" />
-                        <button
-                          type="button"
-                          aria-label={t("upload.removeImage")}
-                          onClick={() => setGallery((rows) => rows.filter((row) => row !== url))}
-                          className="absolute top-1 right-1 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full bg-foreground/80 text-background backdrop-blur-sm transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          <X className="size-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <span role="status" className="sr-only">{uploadingImage ? t("upload.uploading") : ""}</span>
-                <label className="block text-sm">{t("composer.imageUrl")}<input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://example.com/photo.jpg" className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
-                <label className="block text-sm">{t("composer.altText")}<input value={imageAlt} maxLength={300} onChange={(e) => setImageAlt(e.target.value)} placeholder={t("composer.altPlaceholder")} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>
-                {imageUrl && <div className="relative">
-                  <img src={imageUrl} alt={imageAlt} className="max-h-64 w-full rounded-[14px] border border-border object-cover" />
-                  <button type="button" aria-label={t("upload.removeImage")} onClick={() => { setImageUrl(""); setImageAlt(""); }} className="absolute top-2 right-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full bg-foreground/80 text-background backdrop-blur-sm transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><X className="size-4" aria-hidden="true" /></button>
-                </div>}
-              </div>}
-            </div>
-          )}
-          {schedule && mode === "post" && !optionsOpen && (
-            <p className="mt-2 text-[13px] font-medium text-primary-text">
-              {t("post.scheduledFor", { date: formatDateTime(schedule, language) })}
-            </p>
-          )}
-          <div className="-ml-2 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
-            {!parentId && mode === "post" && (
-              <button type="button" aria-pressed={showPoll} aria-label={t("composer.poll")} title={t("composer.poll")} onClick={() => setShowPoll((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showPoll ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
-                <BarChart3 className="size-[19px]" aria-hidden="true" />
-                <span className="composer-tool-label hidden sm:inline">{t("composer.poll")}</span>
-              </button>
+
+          <footer
+            id={`${fieldId}-hint`}
+            className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground", !expanded && !savedAt && !saveFailed && "sr-only")}
+          >
+            {saveFailed && <p role="status" className="text-destructive">{t("composer.draftNotSaved")}</p>}
+            {savedAt && (
+              <p className="flex items-center gap-1" title={formatDateTime(savedAt, language)}>
+                <Check className="size-3.5 text-primary-text" aria-hidden="true" />
+                {restoredDraft.current ? t("composer.draftRestored") : t("composer.draftSaved")}
+              </p>
             )}
-            {!parentId && (
-              <button type="button" aria-pressed={showImage} aria-label={t("composer.image")} title={t("composer.image")} onClick={() => setShowImage((v) => !v)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", showImage ? "bg-primary/10 text-primary-text" : "text-primary-text hover:bg-primary/10")}>
-                <ImagePlus className="size-[19px]" aria-hidden="true" />
-                <span className="composer-tool-label hidden sm:inline">{t("composer.image")}</span>
-              </button>
+            {mode === "thread" && content.trim() && (
+              <p className={threadParts.length > 20 ? "font-semibold text-destructive" : undefined}>
+                {t("social.threadParts", { count: threadParts.length })} / 20
+              </p>
             )}
-            {!parentId && (
-              <button ref={optionsButtonRef} type="button" aria-expanded={optionsOpen} aria-controls={optionsPanelId} onClick={() => setOptionsOpen((v) => !v)} className={cn("relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring", optionsOpen ? "bg-primary/10 text-primary-text" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-                <SlidersHorizontal className="size-[18px]" aria-hidden="true" />
-                {t("composer.options")}
-                {optionsActive && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />}
-              </button>
+            {mode === "article" && content.trim() && (
+              <p>{t("social.readingTime", { count: readingTimeMinutes(content) })}</p>
             )}
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2 pl-2">
-            <p id={`${fieldId}-hint`} className={cn("flex items-center gap-2 text-[13px] tabular-nums text-muted-foreground", !expanded && !content && "composer-idle-hint")}>
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
+            <p className="ml-auto flex items-center gap-1.5">
+              <small className="mr-2 hidden text-xs @xl:inline">{t("composer.ctrlEnter")}</small>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="-rotate-90">
                 <circle cx="12" cy="12" r="9" fill="none" stroke="var(--border)" strokeWidth="2.5" />
                 <circle
                   cx="12"
@@ -782,39 +702,179 @@ export function PostComposer({
                   strokeDashoffset={circumference * (1 - progress)}
                 />
               </svg>
-              <span aria-hidden="true" className={remaining <= 20 ? "font-semibold text-destructive" : undefined}>
+              <small aria-hidden="true" className={cn("text-xs", remaining <= 20 && "font-semibold text-destructive")}>
                 {content.length}/{maxLength}
-              </span>
-              <span className="sr-only" aria-live="polite" aria-atomic="true">
+              </small>
+              <small className="sr-only" aria-live="polite" aria-atomic="true">
                 {t("count.charactersLeft", { count: remaining })}
-              </span>
-              {(content.length > 0 || savedAt) && (
-                <span className="hidden sm:inline">
-                  &middot; {restoredDraft.current ? t("composer.draftRestored") : t("composer.draftSaved")}
-                  {savedAt ? ` ${formatDateTime(savedAt, language)}` : ""}
-                </span>
-              )}
-              <span className="hidden lg:inline">&middot; {t("composer.ctrlEnter")}</span>
+              </small>
             </p>
-            <Button type="submit" className="min-h-11 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:border-transparent disabled:bg-primary/50 disabled:text-primary-foreground" disabled={!canSubmit || createPost.isPending || createThread.isPending || createArticle.isPending || uploadingImage}>
-              {createPost.isPending || createThread.isPending || createArticle.isPending ? (
-                t("composer.posting")
-              ) : (
-                <>
-                  {schedule && mode === "post" ? t("composer.schedule") : parentId ? t("composer.reply") : mode === "thread" ? t("social.publishThread") : mode === "article" ? t("social.publishArticle") : t("composer.post")}
-                </>
-              )}
-            </Button>
-            </div>
-          </div>
+          </footer>
 
+          {showPreview && (
+            <section aria-label={t("social.preview")} className="min-w-0 space-y-2 rounded-xl bg-muted/50 p-3 text-base leading-relaxed wrap-anywhere">
+              <h3 className="text-xs font-semibold text-muted-foreground">{t("social.preview")}</h3>
+              {mode === "article" && articleTitle.trim() && (
+                <h4 className="text-xl leading-tight font-semibold tracking-tight">{articleTitle.trim()}</h4>
+              )}
+              {!content.trim() ? (
+                <p className="text-muted-foreground">{placeholder ?? t("composer.placeholder")}</p>
+              ) : mode === "article" ? (
+                <MarkdownLite source={content} />
+              ) : mode === "thread" ? (
+                <ol className="space-y-3">
+                  {threadParts.map((part, index) => (
+                    <li key={index} className="border-l-2 border-primary/30 pl-3">
+                      <p className="mb-1 text-xs font-semibold text-primary-text">
+                        {t("social.threadPosition", { position: index + 1, total: threadParts.length })}
+                      </p>
+                      <RichText content={part} />
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <RichText content={content} />
+              )}
+            </section>
+          )}
+
+          {quotedPost && <QuotedPost post={quotedPost} />}
+
+          {linkLoading && <p className="text-xs text-muted-foreground" role="status">{t("composer.loadingPreview")}</p>}
+          {linkPreview && (
+            <aside className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-background/60 p-2 @sm:gap-3">
+              {linkPreview.image && <img src={linkPreview.image} alt="" referrerPolicy="no-referrer" className="size-12 shrink-0 rounded-lg object-cover @sm:size-16" />}
+              <hgroup className="min-w-0 flex-1">
+                <p className="truncate text-xs text-muted-foreground" title={linkPreview.siteName || linkPreview.url}>
+                  {linkPreview.siteName || linkPreview.url}
+                </p>
+                <h3 className="truncate text-sm font-semibold" title={linkPreview.title || linkPreview.url}>
+                  {linkPreview.title || linkPreview.url}
+                </h3>
+                {linkPreview.description && <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">{linkPreview.description}</p>}
+              </hgroup>
+              <Button
+                variant="ghost"
+                size="icon"
+                type="button"
+                aria-label={t("composer.removePreview")}
+                className="rounded-full text-muted-foreground"
+                onClick={() => setLinkPreview(null)}
+              >
+                <X className="size-4" aria-hidden="true" />
+              </Button>
+            </aside>
+          )}
+
+          {!parentId && (
+            <PostComposerDetails
+              {...{
+                mode, hasQuote: Boolean(quotedPost), optionsOpen, optionsPanelId,
+                visibility, setVisibility, friendsListId, setFriendsListId, friendLists,
+                replyPolicy, setReplyPolicy, quotePolicy, setQuotePolicy,
+                spoiler, setSpoiler, contentWarning, setContentWarning, schedule, setSchedule,
+                showPoll, pollOptions, setPollOptions, showImage, uploadingImage, setUploadingImage,
+                handleImageFile, imageUrl, setImageUrl, imageAlt, setImageAlt, gallery, setGallery, setError,
+              }}
+            />
+          )}
+          {schedule && mode === "post" && !optionsOpen && (
+            <p className="flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-medium text-primary-text">
+              <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
+              {t("post.scheduledFor", { date: formatDateTime(schedule, language) })}
+            </p>
+          )}
+          {mode !== "post" && (schedule || showPoll) && (
+            <p role="status" className="text-sm font-medium text-destructive">{t("composer.singlePostOnly")}</p>
+          )}
+          {!showImage && error !== "composer.imagesOff" && (imageUrl || gallery.length > 0) && (
+            <p role="status" className="text-sm text-muted-foreground">{t("composer.imagesOff")}</p>
+          )}
+          {mode === "thread" && showImage && imageUrl && !gallery.includes(imageUrl) && (
+            <p role="status" className="text-sm font-medium text-destructive">{t("composer.threadGalleryOnly")}</p>
+          )}
           {error && (
-            <p id={`${fieldId}-error`} className="mt-3 text-sm text-destructive" role="alert">
+            <p id={`${fieldId}-error`} className="flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm wrap-anywhere text-destructive" role="alert">
+              <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               {tMessage(error)}
             </p>
           )}
-        </div>
-      </div>
+          <footer className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t border-border pt-3">
+            {!parentId && (
+              <section className="flex min-w-0 items-center gap-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={showImage}
+                  aria-label={t("composer.image")}
+                  title={t("composer.image")}
+                  disabled={uploadingImage}
+                  onClick={() => {
+                    if (error === "composer.imagesOff") setError(null);
+                    setShowImage((open) => !open);
+                  }}
+                  className={toolClass}
+                >
+                  <ImagePlus className="size-5" aria-hidden="true" />
+                  <small className="hidden text-sm @md:inline">{t("composer.image")}</small>
+                  {showImage && gallery.length > 0 && <small className="text-xs font-semibold text-primary-text">{gallery.length}</small>}
+                </Button>
+                {mode === "post" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={showPoll}
+                    aria-label={t("composer.poll")}
+                    title={t("composer.poll")}
+                    onClick={() => setShowPoll((open) => !open)}
+                    className={toolClass}
+                  >
+                    <BarChart3 className="size-5" aria-hidden="true" />
+                    <small className="hidden text-sm @md:inline">{t("composer.poll")}</small>
+                  </Button>
+                )}
+                <Button
+                  ref={optionsButtonRef}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("composer.options")}
+                  title={t("composer.options")}
+                  aria-expanded={optionsOpen}
+                  aria-controls={optionsPanelId}
+                  onClick={() => setOptionsOpen((open) => !open)}
+                  className={cn(toolClass, "relative")}
+                >
+                  <SlidersHorizontal className="size-4.5" aria-hidden="true" />
+                  <small className="hidden text-sm @xs:inline">{t("composer.options")}</small>
+                  {optionsActive && <i aria-hidden="true" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
+                </Button>
+              </section>
+            )}
+            <Button
+              type="submit"
+              className="ml-auto min-h-11 min-w-20 rounded-xl px-2 text-sm font-semibold @xs:px-4"
+              disabled={!canSubmit || publishing || uploadingImage}
+            >
+              {publishing ? (
+                <>
+                  <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+                  {t("composer.posting")}
+                </>
+              ) : (
+                <>
+                  {schedule && mode === "post" ? t("composer.schedule") : parentId ? t("composer.reply") : mode === "thread" ? t("social.publishThread") : mode === "article" ? t("social.publishArticle") : t("composer.post")}
+                  {schedule && mode === "post"
+                    ? <CalendarClock className="hidden size-4 @xs:block" aria-hidden="true" />
+                    : <ArrowUp className="hidden size-4 @xs:block" aria-hidden="true" />}
+                </>
+              )}
+            </Button>
+          </footer>
+        </fieldset>
+      </section>
     </form>
   );
 }

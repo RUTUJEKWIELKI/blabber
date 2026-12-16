@@ -41,6 +41,16 @@ describe("draft lifecycle (A04)", () => {
     expect(drafts[1]?.parentId).toBe("p1");
   });
 
+  it("does not claim to save a new edit when storage is full", () => {
+    const storage = fakeStorage();
+    const key = draftStorageKey("user-a");
+    saveDraft(storage, key, { content: "previous", options: {} }, t1);
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    expect(saveDraft(storage, key, { content: "edited", options: {} }, t2))
+      .toEqual({ changed: false, removed: false, failed: true, updatedAt: "" });
+    expect(readDraft(storage, key)).toMatchObject({ content: "previous", updatedAt: t1.toISOString() });
+  });
+
   it("listing is a pure read and does not touch updatedAt", () => {
     const storage = fakeStorage({
       "incommon:draft:post": "szkic",

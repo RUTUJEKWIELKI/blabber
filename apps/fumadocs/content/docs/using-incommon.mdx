@@ -315,8 +315,19 @@ Open `/settings` and choose a section, or append its query string.
 | **Appearance** (`?section=appearance`) | Change feed density, language, contrast, text size, accent, post time format, animation and sound. |
 | **Discovery** (`?section=discovery`) | Update interests, region and music status. Set **Quiet Mode**, question permissions and interest visibility. |
 | **Safety & privacy** (`?section=safety`) | Accept or reject follow requests, save comma-separated muted words, unmute people or unblock accounts. To mute or block someone, start on their profile. |
-| **Account** (`?section=account`) | Review sessions, security, **Privacy center**, passkeys, **Bot API**, data export and **Trash**. |
+| **Account** (`?section=account`) | Review sessions, security, **Privacy center**, passkeys, **Developer settings**, **Bot API**, data export and **Trash**. |
 | **Your last 14 days** (`?section=activity`) | Compare posts written, likes received and new followers by day. |
+
+### Developer settings
+
+Open **More → Account → Developer settings** (`/developers`) in the signed-in
+app or find **Developer settings** with `Ctrl+K`. **Settings → Account**
+manages the same **Bot API** tokens. Give each integration its own token so
+you can revoke a single bot without interrupting the others.
+
+Start with [a read-only post checker](./first-bot.mdx). Giving a token
+a name does not create a new public profile or start a process. You
+run the code on your own machine or service. Publishing uses your name.
 
 ### Appearance and accessibility
 
