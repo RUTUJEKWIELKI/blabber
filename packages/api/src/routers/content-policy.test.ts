@@ -98,9 +98,15 @@ test("reports accept evidence and moderator deletion honors cascade without recr
     session, db: { ...reportDb, user: { findUnique: async () => ({ id: "mod", role: "moderator" }) } },
   } as never);
   assert.deepEqual(await moderator.admin.reviewReport(action), { status: "actioned", action: "post_deleted" });
-  assert.equal(events[1], "deleted");
-  assert.equal(events.length, 3);
-  assert.ok(!JSON.stringify(events).includes(denied));
+  assert.deepEqual(events, ["reported", "deleted", {
+    data: {
+      actorId: "mod",
+      action: "report.review",
+      targetType: "report",
+      targetId: "report",
+      details: { status: "actioned", action: "post_deleted", postId: "post" },
+    },
+  }]);
 });
 
 test("public announcements exclude legacy restricted content even without a session", async () => {

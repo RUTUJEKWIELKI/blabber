@@ -1,6 +1,9 @@
 packages:
   - apps/*
   - packages/*
+overrides:
+  # GHSA-7589-6fvf-x4pw: Prisma CLI pins the affected Effect release.
+  "effect@3.20.0": 3.22.1
 allowBuilds:
   # These postinstall scripts only suggest running astryx init.
   "@astryxdesign/cli": false

@@ -22,6 +22,7 @@ function fixture(t: TestContext) {
   const owner = { role: "admin", isPrivate: false, suspendedUntil: null };
   let writes = 0;
   let checks = 0;
+  let authLookups = 0;
   const db = {
     $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
     user: { findUnique: async () => owner },
@@ -29,8 +30,10 @@ function fixture(t: TestContext) {
     accountDeletion: { findFirst: async () => null },
     blockedUser: { findFirst: async () => null },
     botAccount: {
-      findUnique: async ({ where }: { where: { tokenHash: string } }) =>
-        where.tokenHash === data.tokenHash ? row : null,
+      findUnique: async ({ where }: { where: { tokenHash: string } }) => {
+        authLookups++;
+        return where.tokenHash === data.tokenHash ? row : null;
+      },
       findFirst: async ({ where }: { where: { id: string; tokenId?: string; ownerId?: string } }) => {
         checks++;
         assert.equal(where.id, row.id);
@@ -54,7 +57,7 @@ function fixture(t: TestContext) {
   };
   registerBotInbox(app, db as unknown as Database);
   const api = (id: string) => botChatRouter.createCaller({ db, session: { user: { id } } } as never);
-  return { app, bot, row, api, owner, counts: () => ({ checks, writes }) };
+  return { app, bot, row, api, owner, authLookups: () => authLookups, counts: () => ({ checks, writes }) };
 }
 
 test("DM credential is distinct from ordinary bot credentials, sessions and mixed auth", async t => {
@@ -103,4 +106,30 @@ test("account-bound mutations and a per-participant message budget", async t => 
   for (let n = 0; n < 8; n++) await user.send(input);
   await assert.rejects(user.send(input), { code: "TOO_MANY_REQUESTS" });
   assert.equal(counts().writes, 8);
+});
+
+
+test("the three inbox routes share an IP quota enforced before authentication", async t => {
+  const { app, bot, authLookups } = fixture(t);
+  const remoteAddress = "192.0.2.10";
+  const thread = inbox + "/" + randomUUID();
+  const routes = [
+    { method: "GET", url: inbox },
+    { method: "GET", url: thread },
+    { method: "POST", url: thread, payload: { content: "Hi" } },
+  ] as const;
+  // Only test against the in-process Fastify adapter with synthetic data.
+  for (let n = 0; n < 300; n++) {
+    const response = await app.inject({ ...routes[n % routes.length], remoteAddress });
+    assert.equal(response.statusCode, 401);
+  }
+  for (const route of routes) {
+    const response = await app.inject({ ...route, remoteAddress, headers: bot });
+    assert.equal(response.statusCode, 429);
+    assert.deepEqual(response.json(), { error: "rate_limited" });
+    assert.equal(String(response.headers["retry-after"]), "60");
+    assert.match(String(response.headers["cache-control"]), /no-store/);
+  }
+  assert.equal(authLookups(), 0, "limited requests should never look up a token");
+  assert.equal((await app.inject({ ...routes[0], remoteAddress: "192.0.2.11" })).statusCode, 401);
 });
