@@ -3,7 +3,7 @@
   "info": {
     "title": "incommon Bot API",
     "version": "1.0.0",
-    "description": "A bot acts as the account that issued its token. Use the API origin, not the documentation site. Only the six Bot API v1 operations below are part of this contract. Do not send query parameters. Bot route responses use Cache-Control: private, no-store. All operations share an IP limit of 1,200 requests per minute. Respect Retry-After. Examples use synthetic data only."
+    "description": "A bot acts as the account that issued its token. Use the API origin, not the documentation site. Only the discovery index is public. Do not send query parameters. Bot route responses use Cache-Control: private, no-store. All operations share an IP limit of 1,200 requests per minute. Respect Retry-After. Examples use synthetic data only."
   },
   "servers": [
     {
@@ -23,6 +23,10 @@
   ],
   "tags": [
     {
+      "name": "Discovery",
+      "description": "Public metadata. No token or session required."
+    },
+    {
       "name": "Credentials",
       "description": "For the owner's signed-in browser only. Use its Better Auth session cookie and omit Authorization. The owner has 30 management requests per minute, including at most five issuance attempts."
     },
@@ -32,6 +36,31 @@
     }
   ],
   "paths": {
+    "/": {
+      "get": {
+        "tags": ["Discovery"],
+        "summary": "Discover Bot API v1 operations",
+        "operationId": "getBotApiIndex",
+        "description": "GET /api/bots/v1 and GET /api/bots/v1/ return the same static index. This does not validate credentials. Resolve docs and openapi on the documentation origin if hosted separately.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public version, documentation links and authenticated operations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotApiIndex"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnexpectedQuery" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "500": { "$ref": "#/components/responses/ServerError" },
+          "503": { "$ref": "#/components/responses/Maintenance" }
+        }
+      }
+    },
     "/tokens": {
       "get": {
         "tags": [
@@ -610,6 +639,35 @@
       }
     },
     "schemas": {
+      "BotApiIndex": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "docs", "openapi", "endpoints"],
+        "properties": {
+          "version": { "type": "string", "const": "v1" },
+          "docs": { "type": "string", "const": "/docs/bot-api" },
+          "openapi": { "type": "string", "const": "/openapi/bot-v1.json" },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["method", "path", "auth", "scopes"],
+              "properties": {
+                "method": { "type": "string", "enum": ["GET", "POST", "DELETE"] },
+                "path": { "type": "string", "pattern": "^/api/bots/v1/" },
+                "auth": { "type": "string", "enum": ["bearer", "session"] },
+                "scopes": {
+                  "description": "An empty list does not remove the authentication requirement.",
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": { "type": "string", "enum": ["posts:read", "posts:write"] }
+                }
+              }
+            }
+          }
+        }
+      },
       "CredentialName": {
         "type": "string",
         "minLength": 1,

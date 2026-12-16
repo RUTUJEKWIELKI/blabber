@@ -17,6 +17,23 @@ with `/api/bots/v1`. In local development the full base is
 `http://localhost:3000/api/bots/v1`. Use HTTPS outside localhost.
 Send JSON for POST requests. Do not send query parameters.
 
+## Check the API without a token
+
+Send `GET /api/bots/v1` (with or without the trailing slash) before creating
+a token. For example, on a local server:
+
+```sh
+curl http://localhost:3000/api/bots/v1
+```
+
+The public JSON response includes `version`, `docs`, `openapi` and an
+`endpoints` list. Each entry gives the HTTP method, full path, authentication
+type and required scopes. An empty `scopes` list still requires the indicated
+bearer token or browser session. To check a token, use `GET /me` instead.
+
+The documentation links are relative to the site root. If you run Fumadocs
+separately, open them on the docs origin (locally, `http://localhost:4000`).
+
 ## 1. Create a read-only token
 
 1. Sign in to the web app and open **Developer settings** (`/developers`).

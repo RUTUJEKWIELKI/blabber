@@ -30,6 +30,22 @@ const credentialSelect = {
 const tokenTtl = 30 * 24 * 60 * 60 * 1000;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
+const prefix = "/api/bots/v1";
+// Static, origin-relative links: never derive the public index from request headers or credentials.
+const discovery = {
+  version: "v1",
+  docs: "/docs/bot-api",
+  openapi: "/openapi/bot-v1.json",
+  endpoints: [
+    { method: "GET", path: prefix + "/me", auth: "bearer", scopes: [] },
+    { method: "GET", path: prefix + "/posts", auth: "bearer", scopes: ["posts:read"] },
+    { method: "POST", path: prefix + "/posts", auth: "bearer", scopes: ["posts:write"] },
+    { method: "GET", path: prefix + "/tokens", auth: "session", scopes: [] },
+    { method: "POST", path: prefix + "/tokens", auth: "session", scopes: [] },
+    { method: "DELETE", path: prefix + "/tokens/{id}", auth: "session", scopes: [] },
+  ],
+} as const;
+
 function limited(reply: FastifyReply) {
   return reply.code(429).header("Retry-After", "60").send({ error: "rate_limited" });
 }
@@ -145,6 +161,8 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       }
     });
 
+    api.get("/", { prefixTrailingSlash: "both" }, async () => discovery);
+
     api.get("/tokens", async (req, reply) => {
       const ownerId = await sessionOwner(req, reply);
       if (!ownerId) return reply;
@@ -223,5 +241,5 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       });
       return reply.code(201).send({ post });
     });
-  }, { prefix: "/api/bots/v1" });
+  }, { prefix });
 }

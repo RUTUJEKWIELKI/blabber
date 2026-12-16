@@ -42,12 +42,19 @@ to the docs index. A filtered install is for docs only; run a full
 
 ## Hosting
 
-Serve this app at the root of a **separate docs origin** with a Next.js
-runtime. Set `DOCS_ORIGIN` to the public docs origin (for example,
-`https://docs.example.com`) **before building** so social previews use
-the right host. The default is `http://localhost:4000`. It needs its own `/_next/*`, `/api/search`, `/og/docs/*` and
-Markdown routes in addition to `/docs/*`. The monorepo's
-[vercel.json](../../vercel.json) declares a service but its current
-rewrites send `/api/*` to Fastify and the fallback to the web SPA.
-Do not assume the main application origin serves these guides. The
-Compose stack does not start the docs service.
+On Vercel, open `/docs` on the **application domain**. The public root
+`/` belongs to the web app. The [service rewrites](../../vercel.json)
+send docs pages and exports, `/_next/*`, `/api/search`, `/og/docs/*`
+and `/openapi/bot-v1.json` to Next.js. Keep these before Fastify's
+`/api/*` and `/og/*` rules and the web fallback. The first match wins.
+
+Social previews use `DOCS_ORIGIN` if set before building. Supply an
+HTTP(S) origin such as `https://docs.example.com`, **without** `/docs`,
+credentials, a query or a fragment. Otherwise the build uses Vercel's
+`VERCEL_PROJECT_PRODUCTION_URL`, then `VERCEL_URL` (both hostnames use
+HTTPS), then `http://localhost:4000`. Run
+`node --test apps/fumadocs/scripts/docs-origin.test.mjs` to check this order.
+
+For standalone hosting, run the Next.js app at the root of a separate
+origin. Only this standalone root redirects to `/docs`. The Compose
+stack does not start the docs service.

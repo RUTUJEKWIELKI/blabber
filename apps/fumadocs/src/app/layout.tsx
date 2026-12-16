@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { RootProvider } from "fumadocs-ui/provider/next";
 
+import { docsMetadataBase } from "@/lib/docs-origin";
 import { appName } from "@/lib/shared";
 
 import "./global.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.DOCS_ORIGIN ?? "http://localhost:4000"),
+  metadataBase: docsMetadataBase(process.env),
   title: { default: appName, template: "%s | " + appName },
 };
 
