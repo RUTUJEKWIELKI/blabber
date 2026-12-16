@@ -431,3 +431,17 @@ test("listS3BucketUsage pages, caches for the TTL and does not cache failures", 
   });
   resetS3BucketUsageCacheForTests();
 });
+
+test("known media hashes block every purpose, require an exact digest, and bind it to a signed header", async () => {
+  const deps = { config: configured, rateLimiter: createRateLimiter(), blockedHashes: "A".repeat(64) };
+  const file = { userId: "user", purpose: "post", contentType: "image/png", size: 10 } as const;
+  await assert.rejects(createImageUpload(file, deps), { code: "CHECKSUM_REQUIRED" });
+  await assert.rejects(createImageUpload({ ...file, sha256: "b".repeat(64) }, { ...deps, blockedHashes: "misconfigured" }), { code: "POLICY_UNAVAILABLE" });
+  for (const purpose of ["post", "avatar", "banner", "story", "chat", "sticker"] as const) {
+    await assert.rejects(createImageUpload({ ...file, purpose, sha256: "a".repeat(64) }, deps), { code: "CONTENT_POLICY" });
+  }
+  const allowed = await createImageUpload({ ...file, sha256: "b".repeat(64) }, deps);
+  const url = new URL(allowed.uploadUrl);
+  assert.match(url.searchParams.get("X-Amz-SignedHeaders") ?? "", /x-amz-checksum-sha256/);
+  assert.equal(url.searchParams.has("x-amz-checksum-sha256"), false);
+});

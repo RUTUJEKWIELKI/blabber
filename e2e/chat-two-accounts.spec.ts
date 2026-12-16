@@ -22,7 +22,6 @@ test("DM delivery, reconnect and block enforcement", {
     const reply = uniqueText("Reply");
     await sendChat(bob.page, reply, "enter");
     await expect(messageRow(alice.page, reply)).toBeVisible({ timeout: 20_000 });
-
     const catchUp = uniqueText("During disconnect");
     await test.step("missed messages are reconciled exactly once without reloading", async () => {
       await bob.context.setOffline(true);

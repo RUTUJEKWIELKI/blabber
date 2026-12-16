@@ -1,4 +1,5 @@
 import { AccountKind } from "@/components/account-kind";
+import { useCommunityJoin } from "@/components/community-join";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { Input } from "@blabber/ui/components/input";
@@ -164,6 +165,7 @@ export default function SignUpForm({
 }) {
   const { t, tMessage, formatNumber } = useI18n();
   const navigate = useNavigate();
+  const invitation = useCommunityJoin();
   const { isPending } = authClient.useSession();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Closed beta (Etap Beta 7): invite field shows when the server is
@@ -237,7 +239,8 @@ export default function SignUpForm({
               : {}),
           } as Parameters<typeof authClient.signUp.email>[0],
           {
-            onSuccess: () => {
+            onSuccess: async ({ data }) => {
+              await invitation.finish(data?.user?.id);
               navigate({ to: getAuthDestination(returnTo) });
               toast.success(t("auth.accountCreated"));
             },
@@ -410,6 +413,7 @@ export default function SignUpForm({
         }}
         className="space-y-5"
       >
+        {invitation.card}
         <AccountKind business={business} onChange={setBusiness} />
         {renderTextField("name", t(business ? "kind.name" : "common.name"), {
           autoComplete: business ? "organization" : "name",

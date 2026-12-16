@@ -59,7 +59,7 @@ verification/password reset (`enqueueMail` hook in `@blabber/auth`),
 new device alert, waitlist invitation. When writing to the
 queue fails (e.g. missing migration), the sender sends directly — an
 auth email never silently disappears. No SMTP = terminal
-skip with the link logged (as before), no retry. The job payload (reset
+skip with a generic diagnostic only, no retry. The job payload (reset
 links!) is **cleared** after delivery/exhausting attempts;
 dedupe keys do not contain tokens. In the admin response, `emailed`
 means "sent or queued", `emailQueued` distinguishes.

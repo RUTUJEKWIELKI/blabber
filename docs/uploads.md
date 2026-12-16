@@ -206,6 +206,31 @@ exposed via tRPC.
 - S3 keys should have permissions only for this bucket
   (`s3:PutObject` on `uploads/*`; `GetObject` only if the bucket is private).
 
+## Blocking known file hashes
+
+By default, the API receives no file bytes or fingerprint. To reject known
+files, set the server-only environment variable
+`MODERATION_BLOCKED_SHA256` to a comma- or whitespace-separated list of
+64-character SHA-256 hex digests from a trusted source. Restart each API
+instance. A malformed list prevents signing rather than disabling the check.
+Do not publish this list or add it to application logs.
+
+This requires HTTPS (or localhost), a bucket that enforces SHA-256 PUT
+checksums, and CORS allowing the `x-amz-checksum-sha256` request header.
+Deploy the updated client first. Test in staging using a **harmless**
+fixture: block its digest, confirm no upload URL is issued, and verify
+that storage rejects a PUT whose bytes differ from the signed checksum.
+A provider that ignores checksums is not suitable for this mode.
+
+When the policy is enabled the first presign request asks the client for a
+checksum. The shared web uploader hashes the final bytes after any image
+compression and resubmits exactly once. A permitted digest is signed as a
+required, base64-encoded PUT header. This applies to posts, profile images,
+banners, stories, chat files, voice notes and stickers. The server does
+not save digests for uploads. Exact matching cannot classify new imagery,
+re-encoded files, links or existing bucket objects. See
+[moderation](admin.md#explicit-content-review) for review and removal.
+
 ## Database
 
 Profile banner as an image: the `User.bannerUrl` column (nullable, next to the

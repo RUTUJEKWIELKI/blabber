@@ -14,6 +14,8 @@
  * {@link isPostVisible} when the quoted row carries the marker fields.
  */
 
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
@@ -45,6 +47,13 @@ export function trashPurgeCutoff(now: Date = new Date()): Date {
 type VisibilityMarkers = {
   deletedAt?: Date | string | null;
   moderation?: unknown;
+  content?: string | null;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  linkUrl?: string | null;
+  linkTitle?: string | null;
+  linkDescription?: string | null;
+  linkImage?: string | null;
 };
 
 /**
@@ -57,6 +66,8 @@ export function isPostVisible(post: VisibilityMarkers | null | undefined): boole
   if (!post) return false;
   if (post.deletedAt) return false;
   if (post.moderation) return false;
+  if (violatesContentPolicy(post.content, post.imageUrl, post.imageAlt, post.linkUrl,
+    post.linkTitle, post.linkDescription, post.linkImage)) return false;
   return true;
 }
 

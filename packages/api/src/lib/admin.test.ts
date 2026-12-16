@@ -64,14 +64,17 @@ test("parseAdminEmails splits, trims, lowercases, drops junk", () => {
   assert.equal(parseAdminEmails("").size, 0);
 });
 
-test("effectiveRole: ADMIN_EMAILS upgrades to admin without touching stored role", () => {
+test("ADMIN_EMAILS requires proof of mailbox ownership and preserves stored roles", () => {
   const admins = parseAdminEmails("boss@example.com");
-  assert.equal(effectiveRole({ role: "user", email: "Boss@example.com" }, admins), "admin");
-  assert.equal(effectiveRole({ role: "moderator", email: "boss@example.com" }, admins), "admin");
+  assert.equal(effectiveRole({ role: "user", email: "Boss@example.com" }, admins), "user");
+  assert.equal(effectiveRole({ role: "user", email: "Boss@example.com", emailVerified: false }, admins), "user");
+  assert.equal(effectiveRole({ role: "user", email: "Boss@example.com", emailVerified: true }, admins), "admin");
+  assert.equal(effectiveRole({ role: "moderator", email: "boss@example.com" }, admins), "moderator");
+  assert.equal(effectiveRole({ role: "moderator", email: "boss@example.com", emailVerified: true }, admins), "admin");
   assert.equal(effectiveRole({ role: "moderator", email: "mod@example.com" }, admins), "moderator");
   assert.equal(effectiveRole({ role: "admin", email: "a@example.com" }, admins), "admin");
   assert.equal(effectiveRole({ email: null }, admins), "user");
-  assert.equal(isAdmin({ role: "user", email: "boss@example.com" }, admins), true);
+  assert.equal(isAdmin({ role: "user", email: "boss@example.com", emailVerified: true }, admins), true);
   assert.equal(isAdmin({ role: "moderator", email: "mod@example.com" }, admins), false);
 });
 

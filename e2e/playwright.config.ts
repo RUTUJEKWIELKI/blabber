@@ -20,6 +20,8 @@ if (smoke) {
     }
   }
 }
+// Screenshots, traces and videos from failed tests go to test-results/;
+// the HTML report goes to playwright-report/.
 const fakeMedia = {
   launchOptions: {
     args: [

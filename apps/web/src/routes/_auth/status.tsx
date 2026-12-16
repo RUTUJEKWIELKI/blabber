@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import SocialAppShell from "@/components/social-app-shell";
@@ -84,8 +84,19 @@ async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
   };
 }
 
+function publicStatusUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {
+    // A missing or invalid deployment setting leaves the built-in page unchanged.
+  }
+}
+
 function StatusPage() {
   const { t, language, formatNumber } = useI18n();
+  const publicStatus = publicStatusUrl(import.meta.env.VITE_PUBLIC_STATUS_URL);
   const [state, setState] = useState<HealthState>({ phase: "loading" });
   const abortRef = useRef<AbortController | null>(null);
 
@@ -213,6 +224,11 @@ function StatusPage() {
         )}
 
         <nav className="flex flex-wrap items-center gap-5 border-t border-border pt-3 text-sm font-semibold text-primary-text">
+          {publicStatus && (
+            <a className="inline-flex min-h-11 items-center gap-2 hover:underline" href={publicStatus}>
+              {t("status.publicPage")} <ExternalLink aria-hidden="true" className="size-4" />
+            </a>
+          )}
           <Link className="inline-flex min-h-11 items-center hover:underline" to="/explore">{t("nav.explore")}</Link>
           <Link className="inline-flex min-h-11 items-center hover:underline" to="/search">{t("nav.search")}</Link>
           <Link className="inline-flex min-h-11 items-center hover:underline" to="/help">{t("beta7.navHelp")}</Link>

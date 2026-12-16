@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Weryfikacja migracji na CZYSTEJ bazie (wymaga Dockera i pnpm).
-# Użycie: ./scripts/verify-migrations.sh [KEEP=1]
+# Verify all migrations against a clean database. Requires Docker and pnpm.
+# Usage: [KEEP=1] ./scripts/verify-migrations.sh
 #
-# Beta 1 poprawki względem pierwszej wersji:
-#   - poprawny domyślny użytkownik Postgresa z compose (blabber, nie incommon),
-#   - tylko usługa postgres (migracje nie potrzebują redis/minio/livekit),
-#   - osobna, jednorazowa baza *_verify tworzona i kasowana przez skrypt
-#     zamiast destrukcyjnego `prisma migrate reset` na bazie z DATABASE_URL,
-#   - `prisma migrate deploy` od zera (baseline + wszystkie migracje),
-#     potem `migrate status` i statyczny audyt scripts/audit-migrations.mjs,
-#   - twardy timeout oczekiwania na Postgresa z kodem błędu.
+# Start PostgreSQL only. Create an isolated, disposable database instead of
+# running prisma migrate reset against DATABASE_URL. Apply the baseline and
+# migrations, check migration status, then run the static migration audit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,18 +13,18 @@ POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-blabber-dev-password}"
 POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 VERIFY_DB="${VERIFY_DB:-blabber_migrations_verify}"
 
-# Guard: skrypt kasuje i tworzy bazę VERIFY_DB — nazwa musi być jawnie
-# testowa, żeby nigdy nie trafić w bazę produkcyjną przez pomyłkę w env.
+# This script drops and recreates VERIFY_DB. Require an explicit test suffix
+# to guard against a misconfigured production database name.
 case "$VERIFY_DB" in
   *_verify|*_test) ;;
   *)
-    echo "BŁĄD: VERIFY_DB='$VERIFY_DB' nie kończy się na _verify/_test — odmawiam." >&2
+    echo "ERROR: refusing to proceed. VERIFY_DB='$VERIFY_DB' must end in _verify or _test." >&2
     exit 1
     ;;
 esac
 
 docker compose up -d postgres
-echo "Czekam na Postgresa (użytkownik: $POSTGRES_USER)..."
+echo "Waiting for PostgreSQL (user: $POSTGRES_USER)..."
 ready=0
 for _ in $(seq 1 30); do
   if docker compose exec -T postgres pg_isready -U "$POSTGRES_USER" >/dev/null 2>&1; then
@@ -39,7 +34,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 if [ "$ready" -ne 1 ]; then
-  echo "BŁĄD: Postgres nie odpowiada po 60 s." >&2
+  echo "ERROR: PostgreSQL did not respond within 60 seconds." >&2
   docker compose logs --tail=50 postgres >&2 || true
   exit 1
 fi
@@ -49,7 +44,7 @@ psql_admin() {
     psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 "$@"
 }
 
-echo "Tworzę czystą bazę $VERIFY_DB..."
+echo "Creating an empty database: $VERIFY_DB..."
 psql_admin -c "DROP DATABASE IF EXISTS \"$VERIFY_DB\" WITH (FORCE);"
 psql_admin -c "CREATE DATABASE \"$VERIFY_DB\";"
 
@@ -57,10 +52,10 @@ export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhos
 
 cleanup() {
   if [ "${KEEP:-0}" = "1" ]; then
-    echo "KEEP=1: baza $VERIFY_DB zostaje do inspekcji."
+    echo "KEEP=1: keeping database $VERIFY_DB for inspection."
   else
     psql_admin -c "DROP DATABASE IF EXISTS \"$VERIFY_DB\" WITH (FORCE);" >/dev/null
-    echo "Baza $VERIFY_DB usunięta."
+    echo "Removed database $VERIFY_DB."
   fi
 }
 trap cleanup EXIT
@@ -105,4 +100,4 @@ ROLLBACK;
 SQL
 } | docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
   psql -X -U "$POSTGRES_USER" -d "$VERIFY_DB" -v ON_ERROR_STOP=1
-echo "OK: wszystkie migracje zastosowane na czystej bazie $VERIFY_DB."
+echo "OK: applied all migrations to the empty database $VERIFY_DB."

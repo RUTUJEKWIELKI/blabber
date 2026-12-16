@@ -365,7 +365,9 @@ const defaultSigner: PresignSigner = (client, command, expiresIn) =>
     // Content-Type/Cache-Control from the command entirely. Signing them
     // binds the upload to the validated type and the immutable cache
     // header — the client MUST send both headers verbatim on the PUT.
-    signableHeaders: new Set(["content-type", "cache-control"]),
+    signableHeaders: new Set(["content-type", "cache-control", "x-amz-checksum-sha256"]),
+    // Keep a policy-required digest in the signed headers, not the URL.
+    unhoistableHeaders: new Set(["x-amz-checksum-sha256"]),
   });
 
 /**
@@ -381,6 +383,7 @@ export async function createPresignedUploadUrl(options: {
   key: string;
   contentType: string;
   size: number;
+  checksumSha256?: string;
   expiresIn?: number;
   client?: S3Client;
   sign?: PresignSigner;
@@ -390,6 +393,7 @@ export async function createPresignedUploadUrl(options: {
     Key: options.key,
     ContentType: options.contentType,
     ContentLength: options.size,
+    ...(options.checksumSha256 ? { ChecksumSHA256: options.checksumSha256 } : {}),
     CacheControl: "public, max-age=31536000, immutable",
   });
   return (options.sign ?? defaultSigner)(
@@ -570,7 +574,7 @@ export const uploadRateLimiter: RateLimiter = {
   check: (key) => sharedUploadLimiter.allow(key),
 };
 
-export type UploadErrorCode = "NOT_CONFIGURED" | "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" | "RATE_LIMITED";
+export type UploadErrorCode = "NOT_CONFIGURED" | "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" | "RATE_LIMITED" | "CONTENT_POLICY" | "CHECKSUM_REQUIRED" | "POLICY_UNAVAILABLE";
 
 export class UploadError extends Error {
   readonly code: UploadErrorCode;
@@ -598,8 +602,8 @@ export type PresignedUpload = {
  * shared across purposes.
  */
 export async function createImageUpload(
-  input: { userId: string; contentType: string; size: number; purpose: UploadPurpose },
-  deps?: { config?: S3Config; rateLimiter?: RateLimiter; client?: S3Client; sign?: PresignSigner },
+  input: { userId: string; contentType: string; size: number; purpose: UploadPurpose; sha256?: string },
+  deps?: { config?: S3Config; rateLimiter?: RateLimiter; client?: S3Client; sign?: PresignSigner; blockedHashes?: string },
 ): Promise<PresignedUpload> {
   const config = deps?.config ?? readS3Config();
   if (!isS3Configured(config)) throw new UploadError("NOT_CONFIGURED");
@@ -607,8 +611,23 @@ export async function createImageUpload(
   const validation = validateUpload(input, maxBytesForPurpose(input.purpose, config.maxBytes));
   if (!validation.ok) throw new UploadError(validation.code);
 
+  // Direct PUT bytes never reach this server. When the operator supplies
+  // known-bad hashes, require a digest of the final bytes and bind it into
+  // the signature so a client cannot claim one file and upload another.
+  // Never send the list to a client, persist the digest, or log file names.
+  const blocked = (deps?.blockedHashes ?? process.env.MODERATION_BLOCKED_SHA256)?.trim();
+  if (blocked && !input.sha256) throw new UploadError("CHECKSUM_REQUIRED");
   if (!(await (deps?.rateLimiter ?? uploadRateLimiter).check(input.userId))) {
     throw new UploadError("RATE_LIMITED");
+  }
+  let checksumSha256: string | undefined;
+  if (blocked) {
+    const hashes = blocked.toLowerCase().split(/[\s,]+/);
+    if (!hashes.every((hash) => /^[a-f0-9]{64}$/.test(hash))) throw new UploadError("POLICY_UNAVAILABLE");
+    const digest = input.sha256?.toLowerCase();
+    if (!digest || !/^[a-f0-9]{64}$/.test(digest)) throw new UploadError("CHECKSUM_REQUIRED");
+    if (hashes.includes(digest)) throw new UploadError("CONTENT_POLICY");
+    checksumSha256 = Buffer.from(digest, "hex").toString("base64");
   }
 
   const key = buildUploadKey(input.userId, validation.ext, undefined, input.purpose);
@@ -618,6 +637,7 @@ export async function createImageUpload(
     // Sign the normalized content type the client must send on the PUT.
     contentType: input.contentType.split(";")[0]?.trim().toLowerCase() ?? input.contentType,
     size: input.size,
+    checksumSha256,
     client: deps?.client,
     sign: deps?.sign,
   });

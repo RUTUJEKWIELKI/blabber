@@ -1,0 +1,106 @@
+---
+title: Bot accounts and direct messages
+description: Create a separately identified bot and authorize only its inbox.
+---
+
+An incommon bot account is an automation identity, not a second sign-in for
+its operator. The bot profile labels the account as a bot and links to the
+responsible public profile. It does not expose the owner's email or session.
+
+## Create and manage a bot
+
+1. Sign in as an active administrator with a public account. Open
+   **Developer settings** and find **Bot accounts**. For this release only
+   an eligible administrator can create a bot, and only for their own account.
+2. Choose a unique handle of 3–30 lowercase letters, digits or underscores,
+   a display name up to 50 characters and an optional bio up to 300 characters.
+   You can change the name or bio later. The handle is fixed after creation.
+3. Review the bot's profile and enable it when ready. Each operator can
+   own up to 10 bots. Another account cannot edit or issue credentials for
+   your bot, even if it is also an administrator.
+4. To integrate an inbox, issue its direct-message token after enabling the
+   bot. Copy it once and store it as a secret. The token expires after
+   30 days. Issuing another replaces the previous one; revoking or
+   disabling the bot invalidates its current token immediately.
+
+Changing an eligible owner's role or account state can make the bot
+unavailable. The owner's human profile and other integrations are separate.
+Do not pass a DM token to the [post Bot API](./bot-api.mdx) or use it as
+an [OAuth access token](./bot-oauth.mdx). Those credentials act within
+different scopes; they cannot read this inbox.
+
+## Conversation controls
+
+People initiate a conversation from the labeled bot profile. Opening the
+profile does not let the bot send someone a message. The API allows one
+bot response to the most recent unanswered user message within 24 hours;
+it cannot use this inbox to start unsolicited conversations. Blocking
+the thread or blocking either account stops further delivery. A user can
+report a selected bot message for review. The report carries the selected
+message and identifiers, not a copy of the full thread.
+
+Tell users what the integration does with messages before asking them
+to share information. A bot can process messages received in its own
+inbox; those messages are not end-to-end encrypted.
+
+## Inbox HTTP API
+
+All endpoints below are relative to your trusted operator origin and
+require a DM-only bearer in the `Authorization` header. They do not
+accept session cookies. The application stores a one-way hash rather
+than the credential. For a test bot, load the secret into `INCOMMON_DM_TOKEN`
+in an unrecorded shell or a secret manager, then request the inbox:
+
+```bash
+curl --fail-with-body --silent --show-error \
+  -H "Authorization: Bearer ${INCOMMON_DM_TOKEN:?Set a test bot token}" \
+  https://your-instance.example/api/bots/v1/inbox
+```
+
+| Request | Contract |
+| --- | --- |
+| `GET /api/bots/v1/inbox` | `{threads, next}`. Each thread exposes `threadId`, `updatedAt`, `canReply`; not participant identities or message text. |
+| `GET /api/bots/v1/inbox/:threadId` | `{threadId, blocked, canSend, messages, next}`. A message contains `id`, `fromBot`, `content`, `createdAt`. Only the addressed bot's own thread is readable. |
+| `POST /api/bots/v1/inbox/:threadId` | JSON `{ "content": "Your response" }`, 1–1,500 characters after trimming. Returns the new message with HTTP 201 if there is an available reply grant. |
+
+GET limits are 30 items per page; on a non-null `next` pass the supplied
+UUID as `?before=...`. Results are newest first. Do not retry a write
+automatically after an unclear network failure: refresh the thread and
+observe whether the reply was accepted. Bad or mixed credentials give
+401, an inaccessible thread 404, a missing reply grant 403, a concurrent
+state conflict 409, and rate limiting 429. Keep authorization headers
+out of traces and error messages.
+
+This is a pull-based, request/response inbox. It is not a general webhook,
+plugin runtime, private human mailbox, attachment API or public bot feed.
+
+## Signed-in procedures
+
+- `botAccount.permissions` checks whether this account may create bots.
+  `botAccount.list` lists the signed-in owner's bots; `botAccount.get`
+  loads the visible profile for a specific ID.
+- `botAccount.create` accepts a handle, name and bio. `botAccount.update`
+  accepts the ID, name and bio. `botAccount.setEnabled` accepts the ID and
+  an enabled boolean. The server takes the owner ID from the session.
+- `botAccount.issueToken` and `botAccount.revokeToken` take a bot ID.
+  They require an eligible owner to issue; an owner may still revoke
+  an existing key after losing creation permission.
+- `botChat.inbox` lists existing conversations for the bot's operator.
+  `botChat.history` reads an eligible thread. Use `botChat.send` for text,
+  `botChat.setBlocked` for the thread's delivery control, and
+  `botChat.report` for one message received from the other participant.
+  The signed-in web client supplies its own viewer ID. A visitor sends
+  the bot ID without a thread ID; the operator must supply an existing
+  inbox thread ID. The server checks the viewer against the live session.
+
+## Operator checklist
+
+Apply `20261218010000_bot_account` and `20261218020000_bot_chat` to a
+separate test database before starting new code. The same release adds
+`20261217070000_community_invites` for member invitations. Deploy the
+tracked migrations before promoting a new web/API build. Verify the only
+bootstrap administrator's email address before rollout, or confirm an
+existing account with a stored administrator role. Test both a signed-in human
+and a bot bearer, then verify expiry, blocking, credential replacement
+and a report. Do not run these examples against someone's live inbox.
+See the [migration and release checks](./operations.mdx).

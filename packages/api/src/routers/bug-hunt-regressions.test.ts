@@ -5,6 +5,7 @@ import { t } from "../index";
 import { notificationFixture } from "../../test/notification-fixture";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
+import { socialRouter } from "./social";
 import { userRouter } from "./user";
 
 /**
@@ -22,10 +23,6 @@ const p2002 = () => Object.assign(new Error("unique violation"), { code: "P2002"
 
 function baseDb(overrides: Record<string, unknown> = {}) {
   return {
-    $transaction<T>(run: (tx: unknown) => Promise<T>) {
-      return run(this);
-    },
-    postMetaSocial: { create: async ({ data }: { data: unknown }) => data },
     user: {
       findUnique: async ({ select }: any) =>
         select?.isPrivate ? { isPrivate: true } : { suspendedUntil: null },
@@ -35,6 +32,11 @@ function baseDb(overrides: Record<string, unknown> = {}) {
       createMany: async () => ({ count: 0 }),
       findMany: async () => [],
     },
+    postMetaSocial: {
+      create: async ({ data }: { data: unknown }) => data,
+      findUnique: async () => null,
+    },
+    $transaction(run: (tx: unknown) => Promise<unknown>) { return run(this); },
     ...overrides,
   };
 }
@@ -242,4 +244,132 @@ describe("private account follow lists", () => {
     assert.equal((await api.followers({ userId: "owner-private" })).items[0]?.id, "person-1");
     assert.equal((await api.following({ userId: "owner-private" })).items[0]?.id, "person-1");
   });
+});
+
+describe("publication audience", () => {
+  function transactionFixture({ owned = true, failMeta = false } = {}) {
+    const events: string[] = [];
+    let visibleRows = 0;
+    let committedMeta: { visibility: string; spoiler: boolean; contentWarning: string | null } | null = null;
+    const db = baseDb({
+      user: {
+        findUnique: async () => ({ suspendedUntil: null }),
+        findMany: async () => [{ id: "alice" }],
+      },
+      post: { create: async () => { throw new Error("metadata publication must not write outside the transaction"); } },
+      notification: { createMany: async () => { events.push("notify"); }, findMany: async () => [] },
+      postMetaSocial: { findUnique: async () => { events.push("read-committed-meta"); return committedMeta; } },
+      $transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+        let pendingRows = 0;
+        let pendingMeta: typeof committedMeta = null;
+        const result = await run({
+          friendList: { findFirst: async ({ where }: { where: { ownerId: string; id: string } }) => {
+            events.push("check-list");
+            assert.deepEqual(where, { ownerId: "author-2", id: "list-1" });
+            return owned ? { id: where.id } : null;
+          } },
+          post: { create: async () => { pendingRows++; events.push("insert-post"); return createdPostRow(null); } },
+          postMetaSocial: { create: async ({ data }: { data: NonNullable<typeof committedMeta> }) => {
+            events.push("insert-meta");
+            if (failMeta) throw new Error("simulated metadata failure");
+            pendingMeta = data;
+            return data;
+          } },
+        });
+        visibleRows += pendingRows;
+        committedMeta = pendingMeta;
+        events.push("commit");
+        return result;
+      },
+    });
+    return { api: caller(postRouter as never, db, "author-2"), events, visibleRows: () => visibleRows };
+  }
+
+  test("restricted post and its selected list commit together, with no mention preview", async () => {
+    const fixture = transactionFixture();
+    const result = await fixture.api.create({ content: "hello @alice", meta: { visibility: "list", friendsListId: "list-1" } });
+    assert.equal(result.social.visibility, "list");
+    assert.equal(result.social.friendsListId, "list-1");
+    assert.equal(fixture.visibleRows(), 1);
+    assert.deepEqual(fixture.events, ["check-list", "insert-post", "insert-meta", "commit", "read-committed-meta"]);
+  });
+
+  test("metadata failure cannot leave a public post behind", async () => {
+    const fixture = transactionFixture({ failMeta: true });
+    await assert.rejects(fixture.api.create({ content: "hello @alice", meta: { visibility: "onlyMe" } }));
+    assert.equal(fixture.visibleRows(), 0);
+    assert.deepEqual(fixture.events, ["insert-post", "insert-meta"]);
+  });
+
+  test("a list must belong to the author; denial writes nothing", async () => {
+    const fixture = transactionFixture({ owned: false });
+    await assert.rejects(
+      fixture.api.create({ content: "hello", meta: { visibility: "list", friendsListId: "list-1" } }),
+      { code: "BAD_REQUEST" },
+    );
+    assert.equal(fixture.visibleRows(), 0);
+    assert.deepEqual(fixture.events, ["check-list"]);
+  });
+
+  test("unknown audience fields and a conflicting list id are rejected by input validation", async () => {
+    const fixture = transactionFixture();
+    await assert.rejects(fixture.api.create({ content: "hello", meta: { visibility: "public", friendsListId: "list-1" } }), { code: "BAD_REQUEST" });
+    await assert.rejects(fixture.api.create({ content: "hello", meta: { visibility: "onlyMe", authorId: "anyone" } }), { code: "BAD_REQUEST" });
+    assert.deepEqual(fixture.events, []);
+  });
+});
+
+test("notification previews recheck the current audience, warning and reply parent's access", async () => {
+  const post = (id: string, parentId: string | null = null) => ({
+    id, authorId: "writer", content: "sample note", parentId, scheduledAt: null, deletedAt: null,
+    moderation: null, author: { isPrivate: false, suspendedUntil: null },
+  });
+  const rows = [
+    { ...post("public"), parent: null },
+    { ...post("restricted"), parent: null },
+    { ...post("warned"), parent: null },
+    { ...post("reply", "restricted"), parent: post("restricted") },
+    { ...post("no-marker"), parent: null },
+  ];
+  const empty = { findMany: async () => [] };
+  const db = baseDb({
+    user: { findUnique: async () => ({ mutedWords: [], suspendedUntil: null }) },
+    mutedUser: empty, blockedUser: empty, hiddenPost: empty, follow: empty,
+    friendship: empty, friendListMember: empty, accountState: empty, accountDeletion: empty,
+    post: { findMany: async () => rows },
+    notification: { findMany: async () => rows.map((row) => ({
+      id: "notification-" + row.id, actorId: "writer", postId: row.id,
+      actor: { id: "writer", name: "Writer" }, type: "MENTION",
+      post: row, readAt: null, createdAt: new Date(),
+    })) },
+    postMetaSocial: { findMany: async () => [
+      { postId: "public", authorId: "writer", visibility: "public" },
+      { postId: "restricted", authorId: "writer", visibility: "onlyMe" },
+      { postId: "warned", authorId: "writer", visibility: "public", contentWarning: "Sensitive topic" },
+    ] },
+  });
+  const result = await caller(notificationRouter as never, db, "notification-viewer").list({ limit: 20 });
+  assert.deepEqual(result.items.map((row: { post: { id: string } | null }) => row.post?.id ?? null),
+    ["public"]);
+});
+
+test("an article writes its metadata inside the publication transaction", async () => {
+  let committed = false;
+  const db = baseDb({
+    $transaction: async (run: (tx: unknown) => Promise<unknown>) => {
+      const result = await run({
+        post: { create: async () => ({ id: "article-test" }) },
+        postMetaSocial: { create: async ({ data }: { data: Record<string, unknown> }) => {
+          assert.equal(data.visibility, "onlyMe");
+          assert.equal(data.kind, "article");
+          throw Error("metadata write failed");
+        } },
+      });
+      committed = true;
+      return result;
+    },
+  });
+  await assert.rejects(caller(socialRouter as never, db, "article-test-owner")
+    .createArticle({ title: "Test", content: "Private article", visibility: "onlyMe" }));
+  assert.equal(committed, false);
 });

@@ -1,5 +1,5 @@
-// Walidacja zmiennych środowiskowych produkcji/bety.
-// Zwraca listę { status: PASS|FAIL|WARN|SKIP, name, detail } — nigdy wartości.
+// Validate production and beta environment variables.
+// Report status, name and diagnostics without exposing secret values.
 import { isLocalhostUrl, looksLikeDevSecret, secretVerdict } from "./common.mjs";
 
 const REQUIRED_SECRETS = [
@@ -18,7 +18,7 @@ const REQUIRED_PLAIN = [
 const PUBLIC_HTTPS = ["BETTER_AUTH_URL", "CORS_ORIGIN", "VITE_SERVER_URL", "S3_PUBLIC_URL", "POLAR_SUCCESS_URL"];
 
 /**
- * @param {Map<string,string>} env  sparsowany plik env (albo process.env jako Mapa)
+ * @param {Map<string,string>} env  parsed environment file or process.env converted to a Map
  * @param {{production?: boolean}} opts
  */
 export function checkEnv(env, { production = true } = {}) {
@@ -27,71 +27,71 @@ export function checkEnv(env, { production = true } = {}) {
   const add = (status, name, detail) => rows.push({ status, name, detail });
 
   if (production && get("NODE_ENV") !== "production")
-    add("FAIL", "NODE_ENV", `musi być "production" (jest: ${get("NODE_ENV") || "brak"})`);
+    add("FAIL", "NODE_ENV", `must be "production" (current: ${get("NODE_ENV") || "missing"})`);
   else add("PASS", "NODE_ENV", get("NODE_ENV") || "(dev)");
 
   for (const [key, min] of REQUIRED_SECRETS) {
     const v = secretVerdict(get(key), { minLength: min });
-    // LiveKit/TURN są opcjonalne funkcjonalnie, ale w compose produkcyjnym
-    // usługi wstają zawsze — dev sekret tam to realne ryzyko, więc FAIL.
+    // Production Compose always starts LiveKit and TURN, even if unused.
+    // Fail on development credentials for either service.
     add(v.ok ? "PASS" : "FAIL", key, v.reason);
   }
   for (const key of REQUIRED_PLAIN)
     get(key) && !looksLikeDevSecret(get(key))
-      ? add("PASS", key, "ustawiona")
-      : add("FAIL", key, get(key) ? "wygląda na placeholder" : "brak");
+      ? add("PASS", key, "set")
+      : add("FAIL", key, get(key) ? "looks like a placeholder" : "missing");
 
   for (const key of PUBLIC_HTTPS) {
     const value = get(key);
-    if (!value) { add("FAIL", key, "brak"); continue; }
-    if (production && isLocalhostUrl(value)) { add("FAIL", key, "localhost w produkcji"); continue; }
-    if (production && !value.startsWith("https://")) { add("FAIL", key, "musi być https:// w produkcji"); continue; }
+    if (!value) { add("FAIL", key, "missing"); continue; }
+    if (production && isLocalhostUrl(value)) { add("FAIL", key, "localhost is not allowed in production"); continue; }
+    if (production && !value.startsWith("https://")) { add("FAIL", key, "production requires https://"); continue; }
     if (looksLikeDevSecret(value)) { add("FAIL", key, "placeholder/example"); continue; }
-    add("PASS", key, "publiczny origin");
+    add("PASS", key, "public origin");
   }
 
   const livekit = get("LIVEKIT_URL");
-  if (!livekit) add("WARN", "LIVEKIT_URL", "brak — pokoje tylko tekstowe");
+  if (!livekit) add("WARN", "LIVEKIT_URL", "missing; rooms will be text only");
   else if (looksLikeDevSecret(livekit)) add("FAIL", "LIVEKIT_URL", "placeholder/example");
   else if (production && !livekit.startsWith("wss://"))
-    add("FAIL", "LIVEKIT_URL", "w produkcji musi być wss:// (mixed content na HTTPS)");
-  else add("PASS", "LIVEKIT_URL", "ustawiony");
+    add("FAIL", "LIVEKIT_URL", "production requires wss:// to prevent mixed content on HTTPS");
+  else add("PASS", "LIVEKIT_URL", "set");
 
   const turn = get("TURN_URLS");
-  if (!turn) add("WARN", "TURN_URLS", "brak — rozmowy 1:1 mogą nie przejść przez NAT");
+  if (!turn) add("WARN", "TURN_URLS", "missing; direct calls may fail behind NAT");
   else if (looksLikeDevSecret(turn)) add("FAIL", "TURN_URLS", "placeholder/example");
   else if (production && /localhost|127\.0\.0\.1/.test(turn))
-    add("FAIL", "TURN_URLS", "localhost w produkcji");
-  else add("PASS", "TURN_URLS", "ustawione");
+    add("FAIL", "TURN_URLS", "localhost is not allowed in production");
+  else add("PASS", "TURN_URLS", "set");
 
   if (production && !get("TURN_EXTERNAL_IP"))
-    add("WARN", "TURN_EXTERNAL_IP", "brak — za NAT-em coturn ogłosi zły adres; ustaw publiczne IP");
+    add("WARN", "TURN_EXTERNAL_IP", "missing; set the public IP so coturn advertises the right address behind NAT");
   if (production && !get("APP_DOMAIN"))
-    add("WARN", "APP_DOMAIN", "brak — profil Caddy (automatyczny HTTPS) wymaga domen APP/API/LIVE/FILES_DOMAIN");
+    add("WARN", "APP_DOMAIN", "missing; the Caddy profile needs APP_DOMAIN, API_DOMAIN, LIVE_DOMAIN and FILES_DOMAIN for automatic HTTPS");
 
-  // DATABASE_URL: w compose produkcyjnym budowane z POSTGRES_*; jeśli ktoś
-  // ustawił ręcznie, nie może wskazywać localhosta ani mieć dev hasła.
+  // Production Compose builds DATABASE_URL from POSTGRES_*. Check any
+  // manual override for placeholder or development credentials.
   const db = get("DATABASE_URL");
   if (db) {
-    if (looksLikeDevSecret(db)) add("FAIL", "DATABASE_URL", "zawiera dev/placeholder poświadczenia");
-    else add("PASS", "DATABASE_URL", "ustawione ręcznie (sprawdź zgodność z POSTGRES_*)");
-  } else add("PASS", "DATABASE_URL", "zbuduje compose z POSTGRES_*");
+    if (looksLikeDevSecret(db)) add("FAIL", "DATABASE_URL", "contains development or placeholder credentials");
+    else add("PASS", "DATABASE_URL", "set manually; check against POSTGRES_*");
+  } else add("PASS", "DATABASE_URL", "Compose will build this from POSTGRES_*");
 
   const polar = get("POLAR_ACCESS_TOKEN");
   if (!polar || looksLikeDevSecret(polar))
-    add("WARN", "POLAR_ACCESS_TOKEN", "brak/placeholder — schema serwera go wymaga; ustaw prawdziwy albo świadomie placeholder na betę bez płatności");
-  else add("PASS", "POLAR_ACCESS_TOKEN", "ustawiony");
+    add("WARN", "POLAR_ACCESS_TOKEN", "missing or placeholder; the server schema requires a value. Use a placeholder only for a beta without payments.");
+  else add("PASS", "POLAR_ACCESS_TOKEN", "set");
 
   if (!get("SMTP_HOST") || !get("SMTP_FROM"))
-    add("WARN", "SMTP", "brak SMTP_HOST/SMTP_FROM — maile weryfikacji/resetu/zaproszeń nie wyjdą (linki tylko w logach/panelu)");
-  else add("PASS", "SMTP", "skonfigurowane");
+    add("WARN", "SMTP", "SMTP_HOST or SMTP_FROM missing; verification, password reset and invitation emails will not be sent");
+  else add("PASS", "SMTP", "configured");
 
   if (!get("ADMIN_EMAILS"))
-    add("WARN", "ADMIN_EMAILS", "brak — nikt nie dostanie roli admina automatycznie (pierwszy admin!)");
-  else add("PASS", "ADMIN_EMAILS", "ustawione");
+    add("WARN", "ADMIN_EMAILS", "missing; the first administrator will not be assigned automatically");
+  else add("PASS", "ADMIN_EMAILS", "set");
 
-  if (get("BETA_INVITE_ONLY") === "true") add("PASS", "BETA_INVITE_ONLY", "true (rejestracja tylko z kodem)");
-  else add("WARN", "BETA_INVITE_ONLY", "nie jest true — rejestracja otwarta dla każdego");
+  if (get("BETA_INVITE_ONLY") === "true") add("PASS", "BETA_INVITE_ONLY", "true (registration requires an invite code)");
+  else add("WARN", "BETA_INVITE_ONLY", "not true; registration is open to everyone");
 
   return rows;
 }

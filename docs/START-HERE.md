@@ -73,7 +73,7 @@ SMTP_SECURE=false
 ```
 
 Trigger a reset for your test account. Inspect
-[Mailpit](http://localhost:58025). A logged link does not prove delivery.
+[Mailpit](http://localhost:58025). The server does not log the link.
 For real email, configure the provider's SMTP settings and verify the
 sending domain. Treat logs and reset links as sensitive.
 
@@ -107,7 +107,7 @@ delete the associated volumes.
 ## First admin and closed beta
 
 1. While access is restricted, create an account at an address you
-   control. Set `ADMIN_EMAILS` in the **API** environment and restart.
+   control and verify the address. Set `ADMIN_EMAILS` in the **API** environment and restart.
    Confirm access to `/admin` with that account. The environment
    override does not persist to the database. Check stored
    [administrator roles](admin.md) before removing it.

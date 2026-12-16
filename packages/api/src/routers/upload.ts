@@ -8,6 +8,9 @@ import { createImageUpload, UploadError } from "../lib/s3";
 // Error messages are a contract with the web UI, which maps them to i18n
 // strings. Do not reword without updating the client mapping.
 const UPLOAD_ERRORS = {
+  CONTENT_POLICY: { code: "BAD_REQUEST", message: "error.contentPolicy" },
+  CHECKSUM_REQUIRED: { code: "PRECONDITION_FAILED", message: "upload.checksumRequired" },
+  POLICY_UNAVAILABLE: { code: "PRECONDITION_FAILED", message: "upload.failed" },
   NOT_CONFIGURED: { code: "PRECONDITION_FAILED", message: "Image uploads are not configured" },
   UNSUPPORTED_TYPE: { code: "BAD_REQUEST", message: "Unsupported image type" },
   TOO_LARGE: { code: "PAYLOAD_TOO_LARGE", message: "Image is too large" },
@@ -26,6 +29,7 @@ export const uploadRouter = router({
       z.object({
         contentType: z.string().min(1).max(100),
         size: z.number().int().positive(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
         purpose: z.enum(["post", "publicPost", "avatar", "banner", "chat", "story", "sticker"]),
       }),
     )

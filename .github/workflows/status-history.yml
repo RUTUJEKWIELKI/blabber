@@ -1,0 +1,28 @@
+name: Record public status history
+
+on:
+  schedule:
+    # Offset from the busy top of the hour; GitHub can delay or drop runs.
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: public-status-history
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.repository == 'RUTUJEKWIELKI/blabber' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Record and publish one observation
+        run: bash scripts/publish-status-history.sh

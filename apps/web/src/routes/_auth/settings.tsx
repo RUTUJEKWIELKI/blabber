@@ -18,6 +18,7 @@ import { AccountSecuritySection } from "@/components/account/account-section";
 import { BotOAuthAppsSection } from "@/components/account/bot-oauth-apps-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
 import { PasskeySection } from "@/components/account/passkey-section";
+import { CommunityInvites } from "@/components/account/community-invites";
 import { TrashSection } from "@/components/account/trash-section";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
@@ -591,6 +592,7 @@ function SettingsPage() {
             <ArrowUpRight aria-hidden="true" className="ml-auto size-5 shrink-0 text-muted-foreground" />
           </Link>
           <AccountSection />
+          {section === "account" && <CommunityInvites ownerId={user.id} />}
           <AccountSecuritySection user={user} />
           <PasskeySection />
           {section === "account" && (

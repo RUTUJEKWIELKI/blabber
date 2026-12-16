@@ -1,7 +1,8 @@
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 
 export type PublicReader = Pick<Database, "$transaction">;
-type PublicAccessDb = Pick<Database, "accountState" | "accountDeletion" | "postMetaSocial">;
+export type PublicAccessDb = Pick<Database, "accountState" | "accountDeletion" | "postMetaSocial">;
 export type PublicSnapshot = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user">;
 
 /**
@@ -17,6 +18,11 @@ type Candidate = {
   id: string;
   isPrivate: boolean;
   suspendedUntil: Date | null;
+  name?: string;
+  username?: string | null;
+  image?: string | null;
+  bio?: string | null;
+  website?: string | null;
 };
 
 export async function publicAccounts(
@@ -29,6 +35,7 @@ export async function publicAccounts(
   for (const user of candidates) {
     if (!user?.id || user.isPrivate !== false) continue;
     if (user.suspendedUntil !== null && !(user.suspendedUntil <= now)) continue;
+    if (violatesContentPolicy(user.name, user.username, user.image, user.bio, user.website)) continue;
     available.set(user.id, {});
   }
   if (!available.size) return available;
@@ -61,27 +68,37 @@ export const publicationSelect = {
   id: true,
   content: true,
   parentId: true,
+  imageUrl: true,
+  imageAlt: true,
+  linkUrl: true,
   scheduledAt: true,
   deletedAt: true,
   moderation: { select: { postId: true } },
   author: { select: { id: true, name: true, username: true, image: true, isPrivate: true, suspendedUntil: true } },
+  pollOptions: { select: { label: true } },
 } as const;
 
 export type Publication = {
   id: string;
   content: string;
   parentId: string | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  linkUrl: string | null;
   scheduledAt: Date | null;
   deletedAt: Date | null;
   moderation: { postId: string } | null;
-  author: Candidate & { name: string; username: string | null; image: string | null };
+  author: Required<Omit<Candidate, "bio" | "website">>;
+  pollOptions?: Array<{ label: string }> | null;
 };
 
 /** No preview may bypass a restricted audience, spoiler or content warning. */
 export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now = new Date()) {
   const candidates = rows.filter((row) =>
     row.parentId === null && row.deletedAt === null && row.moderation === null &&
-    row.scheduledAt === null,
+    row.scheduledAt === null &&
+    !violatesContentPolicy(row.content, row.imageUrl, row.imageAlt, row.linkUrl) &&
+    !row.pollOptions?.some(({ label }) => violatesContentPolicy(label)),
   );
   if (!candidates.length) return new Set<string>();
   const [accounts, metadata] = await Promise.all([

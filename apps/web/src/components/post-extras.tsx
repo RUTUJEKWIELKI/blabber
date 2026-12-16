@@ -141,14 +141,14 @@ export function ReportDialog({ post, open, onClose }: { post: FeedPost; open: bo
   const [reason, setReason] = useState("Spam");
   const [details, setDetails] = useState("");
   const mutation = useMutation(trpc.post.report.mutationOptions({
-    onSuccess: () => { toast.success(t("extras.reportSent")); onClose(); },
+    onSuccess: () => { setDetails(""); setReason("Spam"); toast.success(t("extras.reportSent")); onClose(); },
     onError: (e) => toast.error(tError(e)),
   }));
   return <SimpleDialog open={open} title={t("post.reportPost")} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); if (!mutation.isPending) mutation.mutate({ id: post.id, reason, details: details || undefined }); }} className="space-y-4">
       <label className="block text-sm font-medium">{t("extras.reason")}
         <Select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-11 w-full rounded-[12px] border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {([["Spam", "extras.reasonSpam"], ["Harassment", "extras.reasonHarassment"], ["Hate speech", "extras.reasonHate"], ["Misinformation", "extras.reasonMisinformation"], ["Other", "extras.reasonOther"]] as const).map(([value, label]) => <option key={value} value={value}>{t(label as MessageKey)}</option>)}
+          {([["Spam", "extras.reasonSpam"], ["explicit_sexual_content", "extras.reasonExplicit"], ["Harassment", "extras.reasonHarassment"], ["Hate speech", "extras.reasonHate"], ["Misinformation", "extras.reasonMisinformation"], ["Other", "extras.reasonOther"]] as const).map(([value, label]) => <option key={value} value={value}>{t(label as MessageKey)}</option>)}
         </Select></label>
       <label className="block text-sm font-medium">{t("extras.detailsOptional")}
         <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-[12px] border border-border bg-card px-3 py-2 text-base outline-none focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" /></label>

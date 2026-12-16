@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight, BookOpen, CodeXml, Copy } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { BotAccountsSection } from "@/components/account/bot-accounts-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
 import SocialAppShell from "@/components/social-app-shell";
 import { getBotApiBaseUrl } from "@/lib/bot-api-url";
@@ -107,6 +108,7 @@ function DeveloperSettings() {
           <h1 className="v3-title">{t("nav.developers")}</h1>
           <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">{t("developers.intro")}</p>
         </header>
+        <BotAccountsSection ownerId={user.id} />
         <section className="min-w-0 lg:col-span-5">
           <BotTokensSection ownerId={user.id} isPrivate={profile.data?.isPrivate} />
         </section>

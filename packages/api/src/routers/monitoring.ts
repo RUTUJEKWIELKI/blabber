@@ -53,7 +53,7 @@ function db(ctx: Ctx): any {
 async function requireSystemView(ctx: Ctx): Promise<{ id: string }> {
   const me = await db(ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true },
   });
   if (!me) throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   if (!can(effectiveRole(me), "system.view")) {

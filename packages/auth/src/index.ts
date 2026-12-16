@@ -1,13 +1,25 @@
 import type { Database } from "@blabber/db";
+import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { passkey } from "@better-auth/passkey";
 import { multiSession, twoFactor } from "better-auth/plugins";
 
+import { violatesContentPolicy } from "./content-policy";
 import { deliverAuthMail } from "./mailer";
 import { sanitizeProfileFields } from "./profile-fields";
 
 export { sanitizeProfileFields } from "./profile-fields";
+
+// Better Auth's signup/update and OAuth profile imports bypass tRPC.
+function checkedProfile<T extends Record<string, unknown>>(input: T): T {
+  const data = sanitizeProfileFields(input);
+  if (violatesContentPolicy(data.name, data.username, data.image, data.website,
+    data.bio, data.city, data.country)) {
+    throw new APIError("BAD_REQUEST", { message: "error.contentPolicy" });
+  }
+  return data;
+}
 
 export { deliverAuthMail, readSmtpConfig, sendMail } from "./mailer";
 export type { SmtpConfig } from "./mailer";
@@ -17,8 +29,7 @@ export type { SmtpConfig } from "./mailer";
  * three required values is optional and env-driven: an OAuth provider is
  * registered only when both its id and secret are present, and auth mail
  * goes through SMTP only when SMTP_HOST + SMTP_FROM are set (otherwise
- * the link is logged server-side for local development — never silently
- * dropped, never reported as sent).
+ * a generic delivery warning is logged without the link or address).
  */
 export type AuthConfig = {
   BETTER_AUTH_URL: string;
@@ -160,8 +171,9 @@ export function createAuth(
     if (hooks.enqueueMail) {
       try {
         if (await hooks.enqueueMail(mail)) return;
-      } catch (error) {
-        console.error("[auth] mail enqueue failed, sending directly", error);
+      } catch {
+        // Queue errors may include the message payload or recovery URL.
+        console.error("[auth] mail enqueue failed, sending directly");
       }
     }
     await deliverAuthMail(mailEnv, mail);
@@ -220,7 +232,7 @@ export function createAuth(
             // Deliberately NOT caught: throwing here is the registration
             // gate (closed beta). Existing accounts never hit this hook.
             await hooks.onUserCreateBefore?.({ email: user.email, name: user.name });
-            return { data: sanitizeProfileFields(user) };
+            return { data: checkedProfile(user) };
           },
           after: async (user) => {
             if (!hooks.onUserCreated) return;
@@ -234,7 +246,7 @@ export function createAuth(
         update: {
           // update-user accepts the same additionalFields as sign-up;
           // apply the same limits so it cannot bypass profile rules.
-          before: async (user) => ({ data: sanitizeProfileFields(user) }),
+          before: async (user) => ({ data: checkedProfile(user) }),
         },
       },
       session: {

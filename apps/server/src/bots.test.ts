@@ -111,6 +111,9 @@ test("public discovery accepts either base URL and never personalizes its respon
       { method: "GET", path: prefix + "/tokens", auth: "session", scopes: [] },
       { method: "POST", path: prefix + "/tokens", auth: "session", scopes: [] },
       { method: "DELETE", path: prefix + "/tokens/{id}", auth: "session", scopes: [] },
+      { method: "GET", path: prefix + "/inbox", auth: "dm-bearer", scopes: [] },
+      { method: "GET", path: prefix + "/inbox/{threadId}", auth: "dm-bearer", scopes: [] },
+      { method: "POST", path: prefix + "/inbox/{threadId}", auth: "dm-bearer", scopes: [] },
     ],
   });
   const { token } = await issue();
@@ -237,6 +240,18 @@ test("an owner can retire credentials at the cap, even while private", async (t)
   assert.equal((await app.inject(create)).statusCode, 403);
   owner.isPrivate = false;
   assert.equal((await app.inject(create)).statusCode, 201);
+});
+
+test("REST bot publication cannot bypass content checks or echo blocked text", async (t) => {
+  const { app, issue, posts } = fixture(t);
+  const { token } = await issue(["posts:write"]);
+  const response = await app.inject({
+    method: "POST", url: prefix + "/posts", headers: bearer(token),
+    payload: { content: "https://cdn.pornhub.com/fixture" },
+  });
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.json(), { error: "content_policy" });
+  assert.deepEqual(posts, []);
 });
 
 test("an unavailable token schema is never an empty list or a leaked database exception", async (t) => {

@@ -74,7 +74,7 @@ export type EmailSendFn = (
 
 /**
  * Deliver one queued email. SMTP unconfigured is a terminal skip (the
- * link is logged like the pre-RC1 direct path, never reported sent);
+ * diagnostic contains no address or link, never reported sent);
  * SMTP failures throw so the job queue retries with backoff. The smtp
  * circuit breaker makes a dead mail server fail fast between attempts
  * instead of stacking 30s timeouts.
