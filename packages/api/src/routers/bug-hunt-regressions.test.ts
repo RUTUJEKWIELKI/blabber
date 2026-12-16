@@ -26,7 +26,6 @@ function baseDb(overrides: Record<string, unknown> = {}) {
     $transaction<T>(run: (tx: unknown) => Promise<T>) {
       return run(this);
     },
-    postMetaSocial: { create: async ({ data }: { data: unknown }) => data },
     user: {
       findUnique: async ({ select }: any) =>
         select?.isPrivate ? { isPrivate: true } : { suspendedUntil: null },
@@ -40,7 +39,6 @@ function baseDb(overrides: Record<string, unknown> = {}) {
       create: async ({ data }: { data: unknown }) => data,
       findUnique: async () => null,
     },
-    $transaction(run: (tx: unknown) => Promise<unknown>) { return run(this); },
     ...overrides,
   };
 }
