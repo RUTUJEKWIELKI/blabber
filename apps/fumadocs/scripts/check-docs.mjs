@@ -1,10 +1,23 @@
 // Run against the local Next server, without a database or user session.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 const origin = "http://127.0.0.1:4000";
 const content = new URL("../content/docs/", import.meta.url);
-const { pages } = JSON.parse(await readFile(new URL("meta.json", content), "utf8"));
+async function findPages(directory, prefix = "") {
+  const members = await readdir(directory, { withFileTypes: true });
+  const result = [];
+  for (const member of members) {
+    const name = prefix + member.name;
+    if (member.isDirectory()) result.push(...await findPages(new URL(member.name + "/", directory), name + "/"));
+    if (member.isFile() && name.endsWith(".mdx")) {
+      const slug = name.replace(/\.mdx$/, "").replace(/(^|\/)index$/, "");
+      result.push({ slug: name, path: slug ? "/docs/" + slug.replace(/\/$/, "") : "/docs" });
+    }
+  }
+  return result;
+}
+const pages = await findPages(content);
 
 async function get(path, type) {
   const res = await fetch(origin + path, { redirect: "manual" });
@@ -19,10 +32,9 @@ assert.equal(new URL(home.headers.get("location"), origin).pathname, "/docs");
 
 const index = await get("/llms.txt", "text/plain");
 const full = await get("/llms-full.txt", "text/plain");
-const routes = new Set(pages.map((slug) => slug === "index" ? "/docs" : "/docs/" + slug));
-for (const slug of pages) {
-  const path = slug === "index" ? "/docs" : "/docs/" + slug;
-  const source = await readFile(new URL(slug + ".mdx", content), "utf8");
+const routes = new Set(pages.map(({ path }) => path));
+for (const { slug, path } of pages) {
+  const source = await readFile(new URL(slug, content), "utf8");
   const title = source.match(/^title: (.+)$/m)?.[1];
   assert.ok(title, slug + " title");
   const html = await get(path, "text/html");
@@ -42,4 +54,14 @@ for (const slug of pages) {
 
 const results = JSON.parse(await get("/api/search?query=token", "application/json"));
 assert.ok(results.some((item) => item.url.startsWith("/docs/bot-api")), "token search");
-console.log("Verified redirect, " + routes.size + " pages, links, Markdown, exports and search.");
+const openApi = JSON.parse(await get("/openapi/bot-v1.json", "application/json"));
+assert.ok(openApi.openapi.startsWith("3.1."));
+for (const [path, methods] of Object.entries({
+  "/tokens": ["get", "post"],
+  "/tokens/{id}": ["delete"],
+  "/me": ["get"],
+  "/posts": ["get", "post"],
+})) {
+  for (const method of methods) assert.ok(openApi.paths[path]?.[method], method + " " + path);
+}
+console.log("Verified redirect, " + routes.size + " pages, links, Markdown, exports, search and Bot API OpenAPI.");

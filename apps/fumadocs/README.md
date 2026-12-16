@@ -18,7 +18,7 @@ to the docs index. A filtered install is for docs only; run a full
 
 - Add a page to [content/docs](content/docs) with a unique `title` and
   `description` in the front matter. Include the slug in
-  [meta.json](content/docs/meta.json). Use relative `.mdx` links between
+  [meta.json](content/docs/meta.json) (or the section’s own `meta.json`). Use relative `.mdx` links between
   guides so GitHub and the site's link resolver both find the source.
 - [src/lib/source.ts](src/lib/source.ts) drives the sidebar, search and
   Markdown exports. [src/lib/shared.ts](src/lib/shared.ts) sets branding
@@ -30,6 +30,10 @@ to the docs index. A filtered install is for docs only; run a full
   Follow the index links, search for “token”, open a result and check
   `/docs/bot-api.md`, `/llms.txt` and `/llms-full.txt`. Verify the source
   link resolves under `apps/fumadocs/content/docs` after merge.
+- After changing the app’s tRPC router registration, regenerate the
+  [procedure index](content/docs/api/procedures.mdx) from a full monorepo
+  install with `node apps/fumadocs/scripts/check-api-reference.mjs --write`.
+  Run the same command without `--write` to check for drift.
 - Keep examples safe to copy. Never paste live origins with credentials,
   cookies, tokens, private messages or production logs into MDX. Every
   page is publicly searchable and exported in plain text.
