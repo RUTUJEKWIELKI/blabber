@@ -720,11 +720,20 @@ html[data-reduce-motion="true"] *::after {
       background: transparent;
     }
     .settings-tabs [role="tab"] {
+      position: relative;
       min-height: calc(13 * var(--spacing));
+      padding-inline-end: calc(6 * var(--spacing));
     }
-    .settings-tabs [aria-selected="true"] {
-      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--primary) 14%, transparent));
-      box-shadow: inset calc(-0.75 * var(--spacing)) 0 var(--primary);
+    .settings-tabs [role="tab"]::after {
+      content: "";
+      position: absolute;
+      right: calc(-1 * var(--spacing));
+      width: calc(2 * var(--spacing));
+      height: calc(2 * var(--spacing));
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 var(--spacing) var(--background);
+      opacity: 0;
     }
     .settings-tabs [role="tab"] > svg {
       width: calc(8 * var(--spacing));
@@ -733,9 +742,31 @@ html[data-reduce-motion="true"] *::after {
       border-radius: var(--radius-control);
       background: var(--card);
     }
-    .settings-tabs [aria-selected="true"] > svg {
+    .settings-tabs [role="tab"]:is(:hover, :focus-visible, [aria-selected="true"]) {
+      color: var(--primary-text);
+      background: transparent;
+      box-shadow: none;
+    }
+    .settings-tabs [role="tab"]:is(:hover, :focus-visible) > svg {
+      background: color-mix(in srgb, var(--primary) 16%, var(--card));
+      transform: rotate(-8deg) scale(1.08);
+    }
+    .settings-tabs [role="tab"]:is(:hover, :focus-visible)::after {
+      opacity: 1;
+      background: var(--background);
+      outline: thin solid var(--primary);
+    }
+    .settings-tabs [role="tab"][aria-selected="true"]::after {
+      opacity: 1;
+      background: var(--primary);
+    }
+    .settings-tabs [role="tab"][aria-selected="true"] > svg {
       color: var(--primary-foreground);
       background: var(--primary);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .settings-tabs [role="tab"] > svg { transition: transform 160ms ease, background-color 160ms ease; }
+      .settings-tabs [role="tab"]::after { transition: opacity 160ms ease; }
     }
     @media (height >= 26rem) {
       .settings-tabs {
@@ -746,6 +777,33 @@ html[data-reduce-motion="true"] *::after {
   }
 
   @media (width < 48rem) {
+    .profile-drawer {
+      width: min(88vw, 22rem);
+      padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      background-image: radial-gradient(ellipse 100% 12rem at top left, color-mix(in srgb, var(--primary) 16%, transparent), transparent);
+    }
+    .profile-drawer nav > section > button { min-height: calc(12 * var(--spacing)); }
+    @media (prefers-reduced-motion: no-preference) {
+      .profile-drawer { animation: open-profile-drawer 220ms ease-out; }
+    }
+    @keyframes open-profile-drawer {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(0); }
+    }
+    .social-navigation nav a[aria-current="page"] {
+      color: var(--primary-text);
+      background: transparent;
+    }
+    .social-navigation nav a[aria-current="page"]::before {
+      content: "";
+      position: absolute;
+      top: calc(-1.5 * var(--spacing));
+      height: calc(.75 * var(--spacing));
+      width: calc(7 * var(--spacing));
+      background: var(--primary);
+      border-radius: 0 0 var(--radius-control) var(--radius-control);
+    }
     .social-shell {
       background: var(--sidebar) center / cover fixed;
       background-image: var(--wallpaper, none);
