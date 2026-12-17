@@ -720,20 +720,10 @@ html[data-reduce-motion="true"] *::after {
       background: transparent;
     }
     .settings-tabs [role="tab"] {
-      position: relative;
       min-height: calc(13 * var(--spacing));
-      padding-inline-end: calc(6 * var(--spacing));
-    }
-    .settings-tabs [role="tab"]::after {
-      content: "";
-      position: absolute;
-      right: calc(-1 * var(--spacing));
-      width: calc(2 * var(--spacing));
-      height: calc(2 * var(--spacing));
-      border-radius: 50%;
-      background: var(--primary);
-      box-shadow: 0 0 0 var(--spacing) var(--background);
-      opacity: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--muted-foreground);
     }
     .settings-tabs [role="tab"] > svg {
       width: calc(8 * var(--spacing));
@@ -742,31 +732,13 @@ html[data-reduce-motion="true"] *::after {
       border-radius: var(--radius-control);
       background: var(--card);
     }
-    .settings-tabs [role="tab"]:is(:hover, :focus-visible, [aria-selected="true"]) {
-      color: var(--primary-text);
-      background: transparent;
-      box-shadow: none;
-    }
     .settings-tabs [role="tab"]:is(:hover, :focus-visible) > svg {
+      color: var(--primary-text);
       background: color-mix(in srgb, var(--primary) 16%, var(--card));
-      transform: rotate(-8deg) scale(1.08);
-    }
-    .settings-tabs [role="tab"]:is(:hover, :focus-visible)::after {
-      opacity: 1;
-      background: var(--background);
-      outline: thin solid var(--primary);
-    }
-    .settings-tabs [role="tab"][aria-selected="true"]::after {
-      opacity: 1;
-      background: var(--primary);
     }
     .settings-tabs [role="tab"][aria-selected="true"] > svg {
       color: var(--primary-foreground);
       background: var(--primary);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .settings-tabs [role="tab"] > svg { transition: transform 160ms ease, background-color 160ms ease; }
-      .settings-tabs [role="tab"]::after { transition: opacity 160ms ease; }
     }
     @media (height >= 26rem) {
       .settings-tabs {
