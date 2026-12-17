@@ -372,7 +372,7 @@ function SettingsPage() {
                 aria-controls={`settings-panel-${id}`}
                 onClick={() => selectSection(id)}
                 tabIndex={section === id ? 0 : -1}
-                className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:gap-3 lg:px-3"
+                className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-none px-2 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:gap-3 lg:px-3"
               >
                 <Icon className="size-4 shrink-0 lg:size-5" aria-hidden="true" />
                 {t(SETTINGS_SECTION_LABELS[id])}

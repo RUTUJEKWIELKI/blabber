@@ -29,7 +29,7 @@ function LanguageMenu() {
         <bdi className="hidden md:inline" lang={language}>{current}</bdi>
         <ChevronDown aria-hidden="true" className="hidden size-4 md:inline" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 overscroll-contain">
+      <DropdownMenuContent align="end" className="w-52 max-h-[min(var(--available-height),40dvh,16rem)] overscroll-contain">
         <DropdownMenuRadioGroup
           aria-label={label}
           value={language}
@@ -43,7 +43,7 @@ function LanguageMenu() {
               value={code}
               lang={code}
               dir="auto"
-              className="cursor-pointer"
+              className="cursor-pointer pointer-fine:min-h-9 pointer-fine:py-1 data-checked:bg-primary/10 data-checked:font-semibold data-checked:text-primary-text"
               closeOnClick
             >
               {LANGUAGE_NAMES[code]}
