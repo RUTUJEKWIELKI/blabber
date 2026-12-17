@@ -1,7 +1,1 @@
-{
-  "git": {
-    "deploymentEnabled": {
-      "status-history": false
-    }
-  }
-}
+{"git":{"deploymentEnabled":{"status-history":false}}}
