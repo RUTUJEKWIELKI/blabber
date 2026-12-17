@@ -74,9 +74,9 @@ export async function preparePage(page: Page, language = "en"): Promise<void> {
 }
 
 /** The first load registers the production worker; wait for its cache and client claim. */
-export async function openControlledLanding(page: Page): Promise<void> {
+export async function openControlledLanding(page: Page, url = "/"): Promise<void> {
   await preparePage(page);
-  await page.goto("/");
+  await page.goto(url);
   await expect(page.locator("#landing-title")).toBeVisible();
   await expect.poll(
     () => page.evaluate(() => {

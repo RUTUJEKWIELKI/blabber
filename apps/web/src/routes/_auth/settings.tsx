@@ -323,7 +323,20 @@ function SettingsPage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="settings-layout">
+      <section
+        className="settings-layout"
+        onFocusCapture={({ target }) => {
+          if (!(target instanceof HTMLElement) || !window.matchMedia("(width < 48rem)").matches) return;
+          // WebKit can leave the focused control behind the fixed mobile rail.
+          window.requestAnimationFrame(() => {
+            if (document.activeElement !== target) return;
+            const navigation = document.querySelector<HTMLElement>(".social-navigation");
+            if (!navigation || getComputedStyle(navigation).position !== "fixed") return;
+            const overlap = target.getBoundingClientRect().bottom + 8 - navigation.getBoundingClientRect().top;
+            if (overlap > 0) window.scrollBy({ top: overlap, behavior: "instant" });
+          });
+        }}
+      >
         <header className="settings-heading flex items-center justify-between gap-3">
           <h1 className="v3-title">{t("nav.settings")}</h1>
           <Link

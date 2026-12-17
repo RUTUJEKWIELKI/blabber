@@ -41,6 +41,11 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
 
     reply.hijack();
     const raw = reply.raw;
+    // Hijacking bypasses Fastify's normal header serialization. Keep the
+    // headers already set by hooks, including credentialed, allowlisted CORS.
+    for (const [name, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) raw.setHeader(name, value);
+    }
     raw.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
