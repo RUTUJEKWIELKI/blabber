@@ -578,12 +578,24 @@ export function serializePostMeta(row: any): PostSocialMeta {
   };
 }
 
+// Do not implicitly select every Prisma scalar. A missing optional column
+// aborts the whole PostgreSQL snapshot, including the batched post read.
+export const postMetaFields = {
+  postId: true, authorId: true, visibility: true, friendsListId: true,
+  kind: true, threadId: true, threadPosition: true, threadTotal: true,
+  title: true, gallery: true, spoiler: true, contentWarning: true,
+  replyPolicy: true, quotePolicy: true, discussionClosed: true, bestReplyId: true,
+} as const satisfies Record<Exclude<keyof PostSocialMeta, "language">, true>;
+
 /** Meta rows for the given posts; empty map before the migration runs. */
-export async function loadPostMetaMap(db: any, postIds: string[]): Promise<Map<string, PostSocialMeta>> {
+export async function loadPostMetaMap(db: any, postIds: string[], includeLanguage = false): Promise<Map<string, PostSocialMeta>> {
   const map = new Map<string, PostSocialMeta>();
   if (!postIds.length) return map;
   try {
-    const rows = await db.postMetaSocial.findMany({ where: { postId: { in: postIds } } });
+    const rows = await db.postMetaSocial.findMany({
+      where: { postId: { in: postIds } },
+      select: includeLanguage ? { ...postMetaFields, language: true } : postMetaFields,
+    });
     for (const row of rows) map.set(row.postId, serializePostMeta(row));
   } catch (error) {
     if (!isMissingTableError(error)) throw error;
@@ -635,6 +647,8 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
 }
 
 type AccessOptions = {
+  /** Only the offline ranking experiments need the feed preferences migration. */
+  includeLanguage?: boolean;
   /** Preview surfaces have no spoiler or warning reveal controls. */
   requirePreview?: boolean;
   /** Reserved for the owner's schedule manager, never an embedded post. */
@@ -716,7 +730,7 @@ async function resolveInSnapshot(
           author: { select: { isPrivate: true, suspendedUntil: true } },
         },
       }),
-      loadPostMetaMap(db, batch),
+      loadPostMetaMap(db, batch, options.includeLanguage),
     ]);
     pending = new Set();
     for (const row of rows) {

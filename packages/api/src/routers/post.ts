@@ -17,7 +17,7 @@ import { postCursor, readPostCursor } from "../lib/post-cursor";
 import { readablePostIds } from "../lib/social";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
-import { checkPostPolicy, filterPostsByVisibility, isMissingTableError, serializePostMeta } from "../lib/social";
+import { checkPostPolicy, filterPostsByVisibility, isMissingTableError, postMetaFields, serializePostMeta } from "../lib/social";
 import { assertOwnedPostAudience, inheritedReplyMeta, publishPostMetaSchema } from "../lib/publish-post-meta";
 import { isBaseInterestSlug, isExtraInterestSlug } from "../lib/unique";
 import {
@@ -581,6 +581,7 @@ export const postRouter = router({
         });
         const social = await tx.postMetaSocial.create({
           data: { postId: created.id, authorId, ...publication },
+          select: postMetaFields,
         });
         if (media && parentId) {
           const sealed = sealReplyImage(media, { id: created.id, parentId, authorId });

@@ -408,3 +408,18 @@ test("replaying an explicit undo cannot repost; callers without intent can still
   await assert.rejects(intent(true), { code: "NOT_FOUND" });
   assert.equal(creates, 1);
 });
+
+test("feed and trending tags do not require the offline language column", async () => {
+  const { db, api, metadata } = fixture([post("visible"), post("private")]);
+  metadata.get("private")!.visibility = "onlyMe";
+  const findMany = db.postMetaSocial.findMany;
+  db.postMetaSocial.findMany = async (args: Parameters<typeof findMany>[0] & { select?: Record<string, boolean> }) => {
+    // An implicit select fetches every scalar, including columns not yet migrated.
+    assert.ok(args.select?.visibility);
+    assert.ok(!args.select.language);
+    return findMany(args);
+  };
+  assert.deepEqual((await api.list({})).items.map(item => item.id), ["visible"]);
+  assert.deepEqual(await api.trendingHashtags({}), [{ tag: "topic", count: 1 }]);
+  assert.deepEqual((await api.topWeek({})).map(item => item.id), ["visible"]);
+});
