@@ -55,7 +55,7 @@ async function deliver(db: Context["db"], viewerId: string, window: readonly Sna
       }),
     ]);
     const graph = new Set([viewerId, ...exclusions.followingIds]);
-    const readable = await filterPostsByVisibility(tx, candidates, viewerId, { exclusions });
+    const readable = await filterPostsByVisibility(tx, candidates, viewerId, { exclusions, includeLanguage: true });
     const allowed = readable.filter(({ id, authorId, author, _social: meta }) => {
       const row = entries.get(id);
       if (!row) return false;

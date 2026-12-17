@@ -159,7 +159,7 @@ export function readForYouSeed(db: Pick<Database, "$transaction">, viewerId: str
         deletedAt: true, scheduledAt: true, moderation: { select: { postId: true } },
       },
     }) : [];
-    const readable = await filterPostsByVisibility(tx, rows, viewerId);
+    const readable = await filterPostsByVisibility(tx, rows, viewerId, { includeLanguage: true });
     const allowed = new Map(readable.map((row) => [row.id, row]));
     const candidates: Record<CandidateSource, string[]> = { graph: [], interests: [], fresh: [], underexposed: [] };
     const eligible = new Map<string, EligibleFeatures & { language?: string | null }>();
