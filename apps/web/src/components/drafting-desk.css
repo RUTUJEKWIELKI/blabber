@@ -23,7 +23,7 @@
 .drafting-desk-mode[data-slot="button"] {
   align-self: stretch;
   min-inline-size: 0;
-  min-block-size: 2.75rem;
+  min-block-size: max(2.75rem, 44px);
   height: auto;
   padding: .3rem .5rem;
   border: 0;
@@ -41,7 +41,7 @@
 }
 .drafting-desk-byline { display: flex; flex-wrap: wrap; align-items: center; gap: .05rem .55rem; }
 .drafting-desk-audience {
-  display: inline-flex; min-block-size: 2.75rem; min-inline-size: 0; max-inline-size: 100%;
+  display: inline-flex; min-block-size: max(2.75rem, 44px); min-inline-size: 0; max-inline-size: 100%;
   align-items: center; gap: .25rem; padding-inline: .2rem; border-radius: .2rem;
   color: var(--muted-foreground); cursor: pointer; font-size: .78rem;
 }
