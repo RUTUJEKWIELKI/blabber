@@ -712,6 +712,30 @@ html[data-reduce-motion="true"] *::after {
     .settings-tabs {
       align-self: start;
       grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+      border: 0;
+      border-inline-end: thin solid var(--border);
+      border-radius: 0;
+      background: transparent;
+    }
+    .settings-tabs [role="tab"] {
+      min-height: calc(13 * var(--spacing));
+    }
+    .settings-tabs [aria-selected="true"] {
+      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--primary) 14%, transparent));
+      box-shadow: inset calc(-0.75 * var(--spacing)) 0 var(--primary);
+    }
+    .settings-tabs [role="tab"] > svg {
+      width: calc(8 * var(--spacing));
+      height: calc(8 * var(--spacing));
+      padding: calc(1.75 * var(--spacing));
+      border-radius: var(--radius-control);
+      background: var(--card);
+    }
+    .settings-tabs [aria-selected="true"] > svg {
+      color: var(--primary-foreground);
+      background: var(--primary);
     }
     @media (height >= 26rem) {
       .settings-tabs {

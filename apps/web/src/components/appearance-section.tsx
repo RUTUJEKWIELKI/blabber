@@ -39,18 +39,24 @@ function ThemePreview({ mode }: { mode: typeof modes[number]["id"] }) {
           className={`block w-full ${tone === "dark" ? "bg-slate-900 text-slate-100" : "bg-white text-slate-900"} ${mode === "system" && tone === "dark" ? "absolute inset-0 [clip-path:inset(0_0_0_50%)]" : ""}`}
           fill="currentColor"
         >
-          <path d="M0 0h38v76H0z" opacity=".06" />
-          <circle cx="11" cy="12" r="4" fill="var(--primary)" />
-          {[24, 34, 44].map((y) => <rect key={y} x="7" y={y} width="23" height="3" rx="1.5" opacity=".28" />)}
-          <rect x="7" y="59" width="23" height="9" rx="4.5" fill="var(--primary)" />
-          {[10, 43].map((y) => (
-            <g key={y} transform={`translate(47 ${y})`}>
-              <circle cx="6" cy="6" r="6" fill={y === 10 ? "var(--primary)" : "currentColor"} opacity={y === 10 ? 1 : 0.3} />
-              <rect x="18" y="2" width="30" height="4" rx="2" opacity=".65" />
-              <rect x="18" y="11" width="84" height="3" rx="1.5" opacity=".22" />
-              <rect x="18" y="18" width={y === 10 ? 65 : 45} height="3" rx="1.5" opacity=".22" />
+          <rect width="160" height="76" fill="var(--primary)" opacity={tone === "light" ? .13 : .08} />
+          {tone === "light" ? (
+            <g fill="var(--primary)">
+              <circle cx="48" cy="27" r="21" opacity=".14" />
+              <circle cx="48" cy="27" r="14" />
             </g>
-          ))}
+          ) : (
+            <g>
+              <path d="M104 10a14 14 0 1 0 17 18 15 15 0 0 1-17-18Z" />
+              {[[18, 19], [49, 31], [72, 12], [87, 22], [135, 14], [146, 34]].map(([x, y]) =>
+                <path key={x} transform={`translate(${x} ${y})`} d="M0-3 1-1 3 0 1 1 0 3-1 1-3 0-1-1Z" />)}
+            </g>
+          )}
+          <g fill="var(--primary)">
+            <path d="M0 48Q24 28 59 44T122 43T160 36V76H0Z" opacity=".28" />
+            <path d="M0 57C49 70 89 21 160 55V76H0Z" opacity=".55" />
+            <path d="M0 54C50 37 96 87 160 56V76H0Z" opacity=".92" />
+          </g>
         </svg>
       ))}
     </span>

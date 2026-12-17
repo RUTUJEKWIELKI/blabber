@@ -336,6 +336,24 @@ describe("public landing page", () => {
     }
   });
 
+  it("filters native names and codes and clears the search on reopen", async () => {
+    const { user } = renderLanding();
+    const trigger = within(await header()).getByRole("button", { name: "Język: Polski" });
+    await user.click(trigger);
+    const search = await screen.findByRole("searchbox");
+    await user.type(search, "portugues");
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1);
+    expect(screen.getByRole("menuitemradio")).toHaveAttribute("lang", "pt-BR");
+    await user.type(search, "xyz");
+    expect(screen.queryAllByRole("menuitemradio")).toHaveLength(0);
+    await user.keyboard("{Escape}");
+    await user.click(trigger);
+    const reopened = await screen.findByRole("searchbox");
+    expect(reopened).toHaveValue("");
+    await user.type(reopened, "zh-hant{Enter}");
+    await waitFor(() => expect(localStorage.getItem("incommon:language")).toBe("zh-Hant"));
+  });
+
   it("offers every supported language to guests and carries their choice into login", async () => {
     const { user, router } = renderLanding();
     const menuButton = within(await header()).getByRole("button", { name: "Język: Polski" });
