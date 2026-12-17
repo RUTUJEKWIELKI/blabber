@@ -1,9 +1,10 @@
 import { HStack } from "@astryxdesign/core/Stack";
 import { Button } from "@blabber/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@blabber/ui/components/tabs";
-import { Bookmark, Heart, MessageCircle, Newspaper, UserRound } from "lucide-react";
+import { MessageCircle, Newspaper, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 
+import { PostActionButton } from "./post-action-button";
 import { useI18n, type I18n } from "@/lib/i18n";
 import portrait from "./landing/mia.svg";
 import sketch from "./landing/sketch-walk.svg";
@@ -45,7 +46,8 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
         className="min-h-32 w-full grow rounded-lg object-cover"
       />
       <HStack className="-mx-3 -mt-2" justify="between" wrap="wrap">
-        <Button
+        <PostActionButton
+          action="like"
           variant="ghost"
           size="sm"
           aria-pressed={liked}
@@ -54,10 +56,10 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
           onClick={() => setLiked(!liked)}
           className="cursor-pointer aria-pressed:text-primary-text"
         >
-          <Heart aria-hidden="true" fill={liked ? "currentColor" : "none"} />
           {t("landing.demoLike")}
-        </Button>
-        <Button
+        </PostActionButton>
+        <PostActionButton
+          action="bookmark"
           variant="ghost"
           size="sm"
           aria-pressed={saved}
@@ -66,9 +68,8 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
           onClick={() => setSaved(!saved)}
           className="cursor-pointer aria-pressed:text-primary-text"
         >
-          <Bookmark aria-hidden="true" fill={saved ? "currentColor" : "none"} />
           {t("landing.demoSave")}
-        </Button>
+        </PostActionButton>
       </HStack>
     </article>
   );

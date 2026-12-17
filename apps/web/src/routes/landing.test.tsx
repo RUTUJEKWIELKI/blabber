@@ -174,6 +174,12 @@ describe("public landing page", () => {
     const { user, router } = renderLanding();
     const demo = within(await screen.findByRole("figure", { name: t("landing.demo.label") }));
     const like = demo.getByRole("button", { name: t("landing.demoLikePost") });
+    const save = demo.getByRole("button", { name: t("landing.demoSavePost") });
+    expect(save).toHaveAttribute("aria-pressed", "false");
+    await user.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    await user.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "false");
     await user.click(like);
     expect(like).toHaveAttribute("aria-pressed", "true");
     await user.click(demo.getByRole("tab", { name: t("landing.demo.messages") }));

@@ -721,10 +721,9 @@ html[data-reduce-motion="true"] *::after {
     }
     .settings-tabs [role="tab"] {
       min-height: calc(13 * var(--spacing));
-    }
-    .settings-tabs [aria-selected="true"] {
-      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--primary) 14%, transparent));
-      box-shadow: inset calc(-0.75 * var(--spacing)) 0 var(--primary);
+      background: transparent;
+      box-shadow: none;
+      color: var(--muted-foreground);
     }
     .settings-tabs [role="tab"] > svg {
       width: calc(8 * var(--spacing));
@@ -733,7 +732,11 @@ html[data-reduce-motion="true"] *::after {
       border-radius: var(--radius-control);
       background: var(--card);
     }
-    .settings-tabs [aria-selected="true"] > svg {
+    .settings-tabs [role="tab"]:is(:hover, :focus-visible) > svg {
+      color: var(--primary-text);
+      background: color-mix(in srgb, var(--primary) 16%, var(--card));
+    }
+    .settings-tabs [role="tab"][aria-selected="true"] > svg {
       color: var(--primary-foreground);
       background: var(--primary);
     }
@@ -746,6 +749,33 @@ html[data-reduce-motion="true"] *::after {
   }
 
   @media (width < 48rem) {
+    .profile-drawer {
+      width: min(88vw, 22rem);
+      padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      background-image: radial-gradient(ellipse 100% 12rem at top left, color-mix(in srgb, var(--primary) 16%, transparent), transparent);
+    }
+    .profile-drawer nav > section > button { min-height: calc(12 * var(--spacing)); }
+    @media (prefers-reduced-motion: no-preference) {
+      .profile-drawer { animation: open-profile-drawer 220ms ease-out; }
+    }
+    @keyframes open-profile-drawer {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(0); }
+    }
+    .social-navigation nav a[aria-current="page"] {
+      color: var(--primary-text);
+      background: transparent;
+    }
+    .social-navigation nav a[aria-current="page"]::before {
+      content: "";
+      position: absolute;
+      top: calc(-1.5 * var(--spacing));
+      height: calc(.75 * var(--spacing));
+      width: calc(7 * var(--spacing));
+      background: var(--primary);
+      border-radius: 0 0 var(--radius-control) var(--radius-control);
+    }
     .social-shell {
       background: var(--sidebar) center / cover fixed;
       background-image: var(--wallpaper, none);
@@ -818,4 +848,62 @@ html[data-reduce-motion="true"] *::after {
     background: var(--warning-subtle);
     color: var(--warning);
   }
+}
+
+/* Keep the optimistic state visible while the toggle is in flight. */
+button:disabled:has(> .post-action-icon) {
+  background: transparent;
+  border-color: transparent;
+}
+.post-action-icon > svg {
+  fill: currentColor;
+  fill-opacity: 0;
+  transition: fill-opacity 180ms ease, color 180ms ease;
+}
+[aria-pressed="true"] > .post-action-icon > svg {
+  fill-opacity: 1;
+}
+[aria-pressed="true"] > .post-action-icon[data-action="like"] {
+  color: var(--color-red-500);
+}
+[aria-pressed="true"] > .post-action-icon[data-action="bookmark"] {
+  color: var(--primary-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .post-action-icon[data-animate] {
+    &[data-action="like"] > svg {
+      animation: heart-spring 460ms ease-out;
+    }
+    &[data-action="like"]::after {
+      content: "";
+      position: absolute;
+      inset: 42%;
+      border-radius: 50%;
+      pointer-events: none;
+      box-shadow: 0 -1.25rem, .78rem -.95rem, .72rem 1rem, 0 1.25rem,
+        -.6rem 1rem, -1.25rem .15rem, -.9rem -.95rem;
+      animation: heart-sparks 420ms ease-out both;
+    }
+    &[data-action="bookmark"] > svg {
+      animation: bookmark-snap 330ms ease-out;
+    }
+  }
+}
+
+@keyframes heart-spring {
+  30% { transform: scale(1.28); }
+  56% { transform: scale(.93); }
+  78% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+@keyframes heart-sparks {
+  0% { opacity: 0; transform: scale(.45); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+@keyframes bookmark-snap {
+  40% { transform: translateY(22%); }
+  72% { transform: translateY(-6%); }
+  100% { transform: translateY(0); }
 }
