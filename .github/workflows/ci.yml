@@ -356,7 +356,8 @@ jobs:
         run: pnpm exec playwright test --config e2e/playwright.config.ts --project=chromium
       - name: Live room WebSocket connect and disconnect
         if: matrix.suite == 'signaling'
-        run: pnpm exec playwright test --config e2e/playwright.config.ts e2e/scenario-e-calls-live.spec.ts --project=chromium --project=mobile --grep 'E2: LiveKit' --retries=0
+        run: >-
+          pnpm exec playwright test --config e2e/playwright.config.ts e2e/scenario-e-calls-live.spec.ts --project=chromium --project=mobile --grep 'E2: LiveKit' --retries=0
       - name: Full Playwright regression suite
         if: matrix.suite == 'full'
         env:
