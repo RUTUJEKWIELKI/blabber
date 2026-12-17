@@ -146,7 +146,7 @@ describe("protected social pages", () => {
     expect(screen.getByRole("img", { name: "Initials for Alex" })).toHaveTextContent("A");
     expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
       "href",
-      "/settings",
+      "/settings?section=profile",
     );
   });
 

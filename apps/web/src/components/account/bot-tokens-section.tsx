@@ -355,7 +355,7 @@ export function BotTokensSection({ ownerId, isPrivate }: { ownerId: string; isPr
   const session = authClient.useSession();
   return (
     <section aria-label={t("botTokens.title")} className="@container mt-6 min-w-0 rounded-2xl border border-border bg-card p-4 shadow-(--shadow-card) sm:p-6">
-      <h2 className="v3-section-title flex items-center gap-2 font-semibold">
+      <h2 id="settings-account-bots" tabIndex={-1} className="v3-section-title flex items-center gap-2 font-semibold">
         <Bot className="size-5 text-primary-text" aria-hidden="true" />
         {t("botTokens.title")}
       </h2>

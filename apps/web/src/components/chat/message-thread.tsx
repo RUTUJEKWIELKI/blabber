@@ -8,7 +8,7 @@ import {
   ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Phone,
   Pin, Search, Settings2, Video, X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
@@ -35,6 +35,7 @@ import { ChannelComments } from "./etap1-panels";
 import { ConversationSettings, wallpaperClass } from "./chat-settings";
 import { ChatComposer } from "./composer";
 import { ReactionPicker } from "./stickers";
+import { ThreadViewport } from "./thread-viewport";
 
 type Panel = "none" | "settings" | "gallery" | "search";
 
@@ -166,8 +167,7 @@ function ScopedThread({
   const fullscreen = useFullscreen();
   const [optimistic, setOptimistic] = useState<ThreadRow[]>([]);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
-  const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800 });
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800, following: true });
   const typingTimers = useRef(new Map<string, number>());
 
   // SSE events invalidate these queries as they happen; polling is
@@ -213,7 +213,14 @@ function ScopedThread({
   );
   const virtualized = groups.length > 40;
   const range = virtualized
-    ? windowRange({ heights: groupHeights, ...scrollState, overscan: 6 })
+    ? windowRange({
+        heights: groupHeights,
+        viewportHeight: scrollState.viewportHeight,
+        scrollTop: scrollState.following
+          ? Math.max(0, groupHeights.reduce((sum, height) => sum + height, 0) - scrollState.viewportHeight)
+          : scrollState.scrollTop,
+        overscan: 6,
+      })
     : { start: 0, end: groups.length, topSpacer: 0, bottomSpacer: 0 };
   const visibleGroups = groups.slice(range.start, range.end);
   const pinned = messages.filter((message) => message.pinnedAt && !message.deleted);
@@ -266,7 +273,8 @@ function ScopedThread({
     },
     onError: (error: unknown) => toast.error(tError(error)),
   });
-  const markRead = useMutation(chat.markRead.mutationOptions({ onError: () => undefined }));
+  const { mutate: markRead } = useMutation(chat.markRead.mutationOptions({ onError: () => undefined }));
+  const acknowledgeLatest = useCallback(() => markRead({ conversationId }), [markRead, conversationId]);
   const editMessage = useMutation(chat.editMessage.mutationOptions(mutationOptions(t("chat.messageEdited"))));
   const deleteMessage = useMutation(chat.deleteMessage.mutationOptions(mutationOptions(t("chat.messageDeleted"))));
   const pinMessage = useMutation(
@@ -303,16 +311,6 @@ function ScopedThread({
   }, [messages, optimistic]);
 
   const lastMessageId = messages[messages.length - 1]?.id;
-  useEffect(() => {
-    markRead.mutate({ conversationId });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, lastMessageId]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [lastMessageId, conversationId]);
-
   useChatEvents((event) => {
     if (event.type === "resync") {
       // Stream reconnected after a drop: refetch everything (Etap 1).
@@ -578,18 +576,18 @@ function ScopedThread({
         </div>
       )}
 
-      {panel === "settings" ? (
+      {panel === "settings" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ConversationSettings conversation={conversation} myId={myId} />
         </div>
-      ) : (
-        <div
-          ref={scrollRef}
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            setScrollState({ scrollTop: element.scrollTop, viewportHeight: element.clientHeight });
-          }}
-          className={cn("min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4", wallpaperClass(conversation.wallpaper))}
+      )}
+        <ThreadViewport
+          active={panel !== "settings"}
+          latestId={mergedMessages.at(-1)?.id}
+          confirmedId={lastMessageId}
+          onRead={acknowledgeLatest}
+          onMetrics={setScrollState}
+          wallpaper={wallpaperClass(conversation.wallpaper)}
         >
           {messagesQuery.hasNextPage && (
             <div className="mb-3 text-center">
@@ -923,8 +921,7 @@ function ScopedThread({
               {typingNames.length === 1 ? t("chat.typing", { name: typingNames[0]! }) : t("chat.typingMany")}
             </p>
           )}
-        </div>
-      )}
+        </ThreadViewport>
 
       {conversation.type === "channel" && !canPost && (
         <div className="border-t border-border px-4 py-3 text-center">

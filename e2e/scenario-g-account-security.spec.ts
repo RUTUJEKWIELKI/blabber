@@ -76,7 +76,7 @@ test("G2: enable TOTP two-factor and pass the sign-in challenge", async ({ brows
     const secret = totpSecretFromUri(body.totpURI as string);
 
     await expect(security.getByText(/Scan this code/)).toBeVisible({ timeout: 15_000 });
-    await expect(security.getByText("Backup codes")).toBeVisible();
+    await expect(security.getByRole("heading", { name: "Backup codes", exact: true })).toBeVisible();
     await security.getByLabel("Code from the app").fill(totpCode(secret));
     await security.getByRole("button", { name: "Verify and enable" }).click();
     await expect(page.getByText("Two-factor authentication is on")).toBeVisible({
@@ -157,8 +157,8 @@ test("G4: devices, data export and account deletion grace period", async ({ brow
       await account.page.goto("/settings?section=account");
       const security = account.page.getByRole("region", { name: "Account security" });
       await expect(security.getByText("Devices and sessions")).toBeVisible({ timeout: 15_000 });
-      await expect(security.getByText("This device")).toBeVisible();
-      const revoke = security.getByRole("button", { name: "Revoke" }).first();
+      await expect(security.getByText("This device", { exact: true })).toBeVisible();
+      const revoke = security.getByRole("button", { name: "Revoke", exact: true });
       await expect(revoke).toBeVisible({ timeout: 15_000 });
       await revoke.click();
       await expect(account.page.getByText("Session revoked")).toBeVisible({ timeout: 15_000 });

@@ -926,6 +926,7 @@ export const en = {
   "chat.requestPending": "Request sent — waiting for acceptance.",
   "chat.requestAccepted": "Request accepted.",
   "chat.requestDeclined": "Request declined.",
+  "chat.jumpToLatest": "Jump to latest message",
   "chat.unread": "Unread",
   "chat.muted": "Muted",
   "chat.pinnedConversation": "Pinned",

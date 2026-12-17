@@ -9,7 +9,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
@@ -17,6 +16,8 @@ import {
   type PersonUser,
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
+import { Shapes } from "lucide-react";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
@@ -266,7 +267,7 @@ function SpacesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.spacesTitle")} subtitle={t("extras.spacesSubtitle")} />
+        <RoomHeading title={t("extras.spacesTitle")} subtitle={t("extras.spacesSubtitle")} icon={Shapes} />
         {openSpaceId ? (
           <SpaceDetail spaceId={openSpaceId} onBack={() => setOpenSpaceId(null)} />
         ) : (

@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import { createServer, request } from "node:http";
+
 import { expect, test } from "@playwright/test";
 
 import {
@@ -7,6 +10,7 @@ import {
   newContext,
   openDm,
   openControlledLanding,
+  postCard,
   uniqueText,
 } from "./helpers";
 
@@ -37,9 +41,9 @@ test("H1: composer draft survives reload and can be published", async ({ browser
     await expect(account.page.getByText("Draft restored")).toBeVisible();
 
     await account.page.getByRole("button", { name: "Post", exact: true }).click();
-    await expect(account.page.getByText(draft, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    // A textarea can match the draft text before the write is acknowledged.
+    await expect(postCard(account.page, draft)).toBeVisible();
+    await expect(composer).toHaveValue("");
     // Publishing clears the stored draft.
     await account.page.reload();
     await expect(account.page.getByPlaceholder("What's on your mind?")).toHaveValue("", {
@@ -75,27 +79,68 @@ test("H2: offline send is marked, retry after reconnect delivers once", async ({
   }
 });
 
-test("H3: offline fallback page from the service worker (prod build)", async ({ page, context }) => {
-  await openControlledLanding(page);
-  // Evict only the shell entry in this isolated context to force the worker's
-  // fallback path. Normal cached navigation is covered by upload-offline.
-  const evicted = await page.evaluate(async () => {
-    const names = (await caches.keys()).filter((key) => key.startsWith("incommon-shell-"));
-    if (names.length !== 1 || !names[0]) return false;
-    const cache = await caches.open(names[0]);
-    return cache.delete("/index.html");
-  });
-  expect(evicted, "An installed worker must cache the app shell").toBe(true);
-  try {
-    await context.setOffline(true);
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  } finally {
-    await context.setOffline(false);
+test("H3: offline fallback page from the service worker (prod build)", async ({ page, baseURL }) => {
+  const upstream = new URL(baseURL ?? "http://localhost:3001");
+  if (upstream.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(upstream.hostname)) {
+    throw new Error("H3 requires a local production preview");
   }
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator("#landing-title")).toBeVisible();
+  // Some browser engines' "offline" emulation does not cover fetches
+  // initiated by workers. Break the real network request at a loopback proxy
+  // instead, without substituting the worker or the fallback response.
+  const path = "/?offline-fallback=1";
+  let disconnected = false;
+  let failedRequests = 0;
+  const proxy = createServer((incoming, outgoing) => {
+    if (disconnected && incoming.url === path) {
+      failedRequests++;
+      incoming.socket.destroy();
+      return;
+    }
+    const backend = request({
+      hostname: upstream.hostname,
+      port: upstream.port,
+      method: incoming.method,
+      path: incoming.url,
+      headers: { ...incoming.headers, host: upstream.host },
+    }, (response) => {
+      outgoing.writeHead(response.statusCode ?? 502, response.headers);
+      response.pipe(outgoing);
+    });
+    backend.on("error", () => {
+      if (!outgoing.headersSent) outgoing.writeHead(502);
+      outgoing.end();
+    });
+    incoming.pipe(backend);
+  });
+
+  proxy.listen(0, "127.0.0.1");
+  try {
+    await once(proxy, "listening");
+    const address = proxy.address();
+    if (!address || typeof address === "string") throw new Error("Missing test proxy address");
+    const origin = `http://127.0.0.1:${address.port}`;
+    await openControlledLanding(page, origin);
+    // Evict the app shell only. The offline fallback must still be cached.
+    const evicted = await page.evaluate(async () => {
+      const names = (await caches.keys()).filter((key) => key.startsWith("incommon-shell-"));
+      if (names.length !== 1 || !names[0]) return false;
+      const cache = await caches.open(names[0]);
+      return cache.delete("/index.html");
+    });
+    expect(evicted, "An installed worker must cache the app shell").toBe(true);
+    disconnected = true;
+    await page.goto(origin + path);
+    expect(failedRequests).toBeGreaterThan(0);
+    await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    disconnected = false;
+    await retry.click();
+    await expect(page.locator("#landing-title")).toBeVisible();
+  } finally {
+    proxy.close();
+    proxy.closeAllConnections();
+  }
 });
 
 test("H4: PWA update prompt (MOCK service worker)", async ({ browser }) => {

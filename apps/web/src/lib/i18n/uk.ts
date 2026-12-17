@@ -929,6 +929,7 @@ export const uk: Record<MessageKey, string> = {
   "chat.requestPending": "Запит надіслано — очікується підтвердження.",
   "chat.requestAccepted": "Запит прийнято.",
   "chat.requestDeclined": "Запит відхилено.",
+  "chat.jumpToLatest": "Перейти до найновішого повідомлення",
   "chat.unread": "Непрочитано",
   "chat.muted": "Без звуку",
   "chat.pinnedConversation": "Закріплено",

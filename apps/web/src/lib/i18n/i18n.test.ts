@@ -84,9 +84,52 @@ describe("dictionary completeness", () => {
     expect(translate(code, "title.messages")).toContain(translate(code, "nav.messages"));
     expect(translate(code, "title.settings")).toBe(`${translate(code, "nav.settings")} | incommon`);
     expect(translate(code, "beta5.titlePersonalize")).toContain(translate(code, "beta5.navPersonalize"));
-    expect(translate(code, "home.beFirst")).toBe(en["home.beFirst"]);
+    // Signed-in surfaces are only partially covered; unsupported copy still falls back.
+    expect(translate(code, "chat.disappearWeek")).toBe(en["chat.disappearWeek"]);
     expect(translate(code, "count.posts", { count: 1 })).toBe("1 post");
     expect(translate(code, "count.posts", { count: 0 })).toBe("0 posts");
+  });
+
+  it.each(ENTRY_LANGUAGES)("localizes inbox and Home actions without translating message content in %s", (code) => {
+    for (const key of [
+      "chat.searchPlaceholder", "chat.folderRequests", "chat.catalog", "chat.selectConversation",
+      "chat.messagePlaceholder", "chat.send", "chat.emptyThread", "chat.jumpToLatest",
+      "home.filterPosts", "home.refresh", "home.beFirst", "home.followingHint", "feed.loadMore",
+    ] as const) {
+      // A valid translation may equal English (e.g. Norwegian "Send").
+      expect(dictionaries[code]?.[key]?.trim(), code + ":" + key).toBeTruthy();
+    }
+    const original = "¡Mañana! 猫 🐈";
+    expect(translate(code, "chat.youPrefix", { text: original })).toContain(original);
+    expect(translate(code, "chat.replyingTo", { name: "Rin" })).toContain("Rin");
+    expect(translate(code, "chat.typing", { name: "Rin" })).toContain("Rin");
+  });
+
+  it.each(ENTRY_LANGUAGES)("localizes the complete composer audience menu in %s", (code) => {
+    const choices = [
+      "social.visibilityPublic", "social.visibilityFriends", "social.visibilityCloseFriends",
+      "social.visibilityList", "social.visibilityOnlyMe",
+    ] as const;
+    for (const key of [
+      ...choices, "common.privateAccount", "social.visibility", "social.visibilityPickList",
+      "social.composerMode", "social.preview",
+    ] as const) {
+      expect(dictionaries[code]?.[key]?.trim(), code + ":" + key).toBeTruthy();
+    }
+    const labels = choices.map((key) => translate(code, key));
+    expect(new Set(labels).size).toBe(choices.length);
+  });
+
+  it.each(ENTRY_LANGUAGES)("localizes the Explore, Search and Notifications headings in %s", (code) => {
+    expect(translate(code, "explore.title")).toBe(translate(code, "nav.explore"));
+    expect(translate(code, "search.title")).toBe(translate(code, "nav.search"));
+    expect(translate(code, "notifications.title")).toBe(translate(code, "nav.notifications"));
+    for (const key of [
+      "explore.subtitle", "explore.postsLabel", "explore.topWeek", "search.subtitle",
+      "notifications.subtitle", "notifications.filterLabel", "beta5.notifCenter",
+    ] as const) {
+      expect(dictionaries[code]?.[key]?.trim(), code + ":" + key).toBeTruthy();
+    }
   });
 
   it("defines one/few/many/other for every plural base", () => {

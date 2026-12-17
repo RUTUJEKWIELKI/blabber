@@ -23,6 +23,8 @@ test("publish an uploaded image and read it back from storage", { tag: "@p0-uplo
   await expect(postCard(page, text)).toBeVisible();
   await gotoProfile(page, user.username);
   const image = postCard(page, text).getByRole("img", { name: description });
+  // Visibility alone does not trigger native lazy loading off-screen.
+  await image.scrollIntoViewIfNeeded();
   await expect(image).toBeVisible();
   await expect(image).toHaveJSProperty("naturalWidth", 1);
   const src = new URL((await image.getAttribute("src"))!);

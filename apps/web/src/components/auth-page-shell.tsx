@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
+import { RoomMark } from "@/components/common-room-masthead";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -22,26 +23,20 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
         <PublicPreferences />
       </header>
 
-      <section className="flex flex-1 items-center justify-center px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8">
-        <div className="w-full max-w-md">
-          <p className="mb-6 text-center text-xl font-semibold leading-7 tracking-[-0.01em]">
-            {t("auth.shellTitle")}
-            <span className="text-primary-text">.</span>
-          </p>
-          <div className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-6 duration-200 motion-reduce:animate-none sm:p-8">
-            {children}
-          </div>
-          <ul className="mt-6 grid gap-2">
+      <section className="room-entry">
+        <div className="room-entry-form">{children}</div>
+        <div className="room-entry-note">
+          <RoomMark className="room-entry-stamp" />
+          <p className="room-display">{t("auth.shellTitle")}</p>
+          <p className="room-entry-description">{t("auth.shellBody")}</p>
+          <ul className="room-entry-points">
             {PANEL_POINTS.map((point) => (
-              <li key={point} className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-                </span>
-                {t(point as MessageKey)}
+              <li key={point}>
+                <Check className="size-4 shrink-0 text-primary-text" strokeWidth={2.2} aria-hidden="true" />
+                <span>{t(point as MessageKey)}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-center text-xs text-muted-foreground">{t("auth.shellBody")}</p>
         </div>
       </section>
     </main>

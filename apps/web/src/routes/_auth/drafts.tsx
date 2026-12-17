@@ -7,6 +7,7 @@ import { PostComposer } from "@/components/post-composer";
 import { deleteLocalDraft, listLocalDrafts, type LocalDraft } from "@/lib/drafts";
 import { PostFeed } from "@/components/post-feed";
 import { undoToast } from "@/components/undo-toast";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -31,10 +32,7 @@ function DraftsPage() {
   return (
     <SocialAppShell activePage="drafts">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
-          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("drafts.title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("drafts.subtitle")}</p>
-        </div>
+        <RoomHeading title={t("drafts.title")} subtitle={t("drafts.subtitle")} icon={FileText} />
         <h2 className="mt-8 flex items-center gap-2 text-[17px] leading-6 font-semibold"><FileText className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.local")}</h2>
         {drafts.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("drafts.none")}</p>
         : <ul className="mt-3 space-y-3">{drafts.map((draft) => (

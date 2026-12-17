@@ -42,3 +42,31 @@ test("Common Room on a phone opens the full thread instead of an invisible mini 
     await closeAccounts(author, peer);
   }
 });
+
+test("Explore opens with the community directory and archive pages reflow on phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await register(page);
+  await page.goto("/explore");
+  const directory = page.getByRole("navigation", { name: "Community", exact: true });
+  const spaces = directory.getByRole("link", { name: /^Spaces/ });
+  await expect(spaces).toBeVisible();
+  const top = page.getByRole("tab", { name: "Top this week" });
+  await expect(top).toBeAttached();
+  expect(await spaces.evaluate((link) =>
+    Boolean(link.compareDocumentPosition(document.getElementById("explore-posts-top")!) & Node.DOCUMENT_POSITION_FOLLOWING),
+  )).toBe(true);
+  await page.getByRole("tab", { name: "Latest", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]tab=latest/);
+  await expect(page.getByRole("tab", { name: "Latest", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.goto("/explore?tab=latest");
+  const latest = page.getByRole("tab", { name: "Latest", exact: true });
+  await expect(latest).toHaveAttribute("aria-selected", "true");
+  expect(await latest.evaluate((button) =>
+    Boolean(button.compareDocumentPosition(document.querySelector(".room-directory")!) & Node.DOCUMENT_POSITION_FOLLOWING),
+  )).toBe(true);
+  for (const [path, title] of [["bookmarks", "Bookmarks"], ["drafts", "Drafts"], ["notifications", "Notifications"]]) {
+    await page.goto("/" + path);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});

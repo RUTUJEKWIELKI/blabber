@@ -31,7 +31,7 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await candidate.click();
       await dialog.getByRole("button", { name: "Create", exact: true }).click();
       await expect(owner.page).toHaveURL(/\/messages\//, { timeout: 15_000 });
-      await expect(owner.page.getByText(groupName).first()).toBeVisible({ timeout: 15_000 });
+      await expect(owner.page.getByRole("heading", { name: groupName, exact: true })).toBeVisible({ timeout: 15_000 });
     });
 
     await test.step("member sees the group and can write", async () => {
@@ -47,11 +47,11 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await owner.page.getByRole("button", { name: "Conversation settings" }).click();
       const inviteSection = owner.page.getByRole("region", { name: "Invite link" });
       const generate = inviteSection.getByRole("button", { name: "Generate a new code" });
-      if (await generate.isVisible().catch(() => false)) await generate.click();
-      await expect(inviteSection.getByText(/Invite code:/)).toBeVisible({ timeout: 15_000 });
-      const text = (await inviteSection.textContent()) ?? "";
-      inviteCode = text.match(/Invite code:\s*([A-Za-z0-9_-]+)/)?.[1] ?? "";
-      expect(inviteCode, `invite code parsed from settings: ${text}`).not.toBe("");
+      await generate.click();
+      // Read only the token, not the adjacent Copy button's label.
+      const code = inviteSection.locator("p").filter({ hasText: /^Invite code:/ }).locator("span");
+      await expect(code).toHaveText(/^[a-f0-9]{48}$/, { timeout: 15_000 });
+      inviteCode = (await code.textContent())!.trim();
     });
 
     await test.step("invited joins with the code", async () => {
@@ -59,10 +59,8 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await invited.page.getByRole("button", { name: "Join with an invite code" }).click();
       await invited.page.getByLabel("Invite code").fill(inviteCode);
       await invited.page.getByRole("button", { name: "Join", exact: true }).click();
-      await expect(invited.page.getByText("Joined the conversation.")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(invited.page.getByText(groupName).first()).toBeVisible({ timeout: 15_000 });
+      await expect(invited.page).toHaveURL(owner.page.url(), { timeout: 15_000 });
+      await expect(invited.page.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
     });
 
     await test.step("owner promotes member to admin", async () => {
@@ -76,8 +74,10 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
 
     const announcement = uniqueText("D announcement");
     await test.step("owner sets an announcement, everyone sees the banner", async () => {
-      await owner.page.getByLabel("Announcement", { exact: true }).fill(announcement);
-      await owner.page.getByRole("button", { name: "Save", exact: true }).click();
+      const field = owner.page.getByRole("textbox", { name: "Announcement", exact: true });
+      const settings = owner.page.getByRole("region", { name: "Conversation settings", exact: true });
+      await field.fill(announcement);
+      await settings.filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
       await expect(owner.page.getByText("Settings saved.")).toBeVisible({ timeout: 15_000 });
       await owner.page.getByRole("button", { name: "Conversation settings" }).click();
       await expect(owner.page.getByText(announcement)).toBeVisible({ timeout: 15_000 });
@@ -91,7 +91,7 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await owner.page.getByRole("button", { name: "Conversation settings" }).click();
       const members = owner.page.getByRole("region", { name: "Members" });
       const row = members.locator("li").filter({ hasText: invited.user.name }).first();
-      await row.getByRole("button", { name: "Remove from conversation" }).click();
+      await row.getByRole("button", { name: `Remove ${invited.user.name} from the conversation`, exact: true }).click();
       await expect(owner.page.getByText("Member removed.")).toBeVisible({ timeout: 15_000 });
       await expect(
         members.locator("li").filter({ hasText: invited.user.name }),

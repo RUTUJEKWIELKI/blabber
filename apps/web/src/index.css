@@ -624,21 +624,111 @@ html[data-reduce-motion="true"] *::after {
     padding-block: var(--space-stack) var(--space-section);
     overflow-wrap: anywhere;
   }
-  .settings-heading { grid-column: 1 / -1; }
+  /* A compact section index on small screens and a ruled ledger on wide
+     screens. Logical borders preserve the reading order in RTL layouts. */
+  .settings-heading {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding-block: .85rem;
+    border-block-start: .25rem solid var(--primary);
+    border-block-end: 1px solid var(--border);
+  }
+  .settings-profile-link {
+    display: inline-flex;
+    min-block-size: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    gap: .5rem;
+    padding-inline: .5rem;
+    border-radius: var(--radius-control);
+    color: var(--muted-foreground);
+    font-size: .875rem;
+  }
+  .settings-profile-link:hover { color: var(--foreground); background: var(--surface-hover); }
   .settings-tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--spacing);
-    padding: calc(2 * var(--spacing));
-    background: var(--card);
-    border: thin solid var(--border);
-    border-radius: var(--radius-dialog);
+    gap: 1px;
+    padding: 1px;
+    background: var(--border);
   }
-  .settings-tabs [aria-selected="true"] {
-    color: var(--primary-text);
-    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  .settings-tab {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 3rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .65rem;
+    color: var(--muted-foreground);
+    background: var(--card);
+    text-align: start;
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .settings-tab-icon { inline-size: 1rem; block-size: 1rem; }
+  .settings-folio { display: none; }
+  .settings-tab:hover { background: var(--surface-hover); color: var(--foreground); }
+  .settings-tab[aria-selected="true"] {
+    background: color-mix(in srgb, var(--primary) 9%, var(--card));
+    color: var(--foreground);
+    font-weight: 650;
+  }
+  .settings-tab[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block: .5rem;
+    inset-inline-start: 0;
+    border-inline-start: .2rem solid var(--primary);
+  }
+  .settings-tab:focus-visible, .settings-profile-link:focus-visible, .settings-directory :is(summary, a):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .settings-directory {
+    padding-inline: var(--space-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+  }
+  .settings-directory summary {
+    display: flex;
+    min-block-size: 3rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
     font-weight: 600;
-    box-shadow: inset calc(0.75 * var(--spacing)) 0 var(--primary);
+    cursor: pointer;
+    list-style: none;
+  }
+  .settings-directory summary::-webkit-details-marker { display: none; }
+  .settings-directory[open] summary svg { transform: rotate(180deg); }
+  .settings-directory nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0 1rem;
+    padding-block-end: .5rem;
+  }
+  .settings-directory nav a {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: .15rem;
+    border-block-start: 1px solid var(--border);
+    color: var(--primary-text);
+    font-size: .875rem;
+  }
+  .settings-directory nav a:hover { text-decoration: underline; }
+  #settings-panel-account :is(h2, h3)[tabindex="-1"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: .25rem;
   }
   /* Keep visually hidden labels anchored to their own panel. Otherwise
      absolute controls can extend the shell past the last visible field. */
@@ -666,8 +756,7 @@ html[data-reduce-motion="true"] *::after {
   }
 
   @media (width < 24rem) {
-    .settings-tabs button { font-size: var(--text-meta); }
-    .settings-tabs button > svg { display: none; }
+    .settings-tab { gap: .375rem; padding-inline: .525rem; }
     #settings-panel-profile label:has([name="accountKind"]) > svg { display: none; }
   }
 
@@ -714,32 +803,26 @@ html[data-reduce-motion="true"] *::after {
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
       padding: 0;
-      border: 0;
-      border-inline-end: thin solid var(--border);
-      border-radius: 0;
+      border-block-start: 1px solid var(--border);
       background: transparent;
     }
-    .settings-tabs [role="tab"] {
-      min-height: calc(13 * var(--spacing));
+    .settings-tab {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      min-block-size: 3.25rem;
+      gap: .75rem;
+      padding-inline: .875rem;
+      border-block-end: 1px solid var(--border);
       background: transparent;
-      box-shadow: none;
+    }
+    .settings-tab-icon { inline-size: 1.15rem; block-size: 1.15rem; }
+    .settings-folio {
+      display: block;
       color: var(--muted-foreground);
+      font-size: .75rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 400;
     }
-    .settings-tabs [role="tab"] > svg {
-      width: calc(8 * var(--spacing));
-      height: calc(8 * var(--spacing));
-      padding: calc(1.75 * var(--spacing));
-      border-radius: var(--radius-control);
-      background: var(--card);
-    }
-    .settings-tabs [role="tab"]:is(:hover, :focus-visible) > svg {
-      color: var(--primary-text);
-      background: color-mix(in srgb, var(--primary) 16%, var(--card));
-    }
-    .settings-tabs [role="tab"][aria-selected="true"] > svg {
-      color: var(--primary-foreground);
-      background: var(--primary);
-    }
+    .settings-tab[aria-selected="true"] :is(.settings-tab-icon, .settings-folio) { color: var(--primary-text); }
     @media (height >= 26rem) {
       .settings-tabs {
         position: sticky;
@@ -1056,5 +1139,92 @@ button:disabled:has(> .post-action-icon) {
 }
 
 @layer utilities {
-  .settings-heading .room-display { font-size: clamp(1.6rem, 3vw, 2.45rem); }
+  .settings-heading .room-display { font-size: clamp(1.8rem, 4vw, 2.85rem); }
+}
+
+@layer utilities {
+  .room-section-heading {
+    display: grid;
+    gap: .55rem;
+    align-items: center;
+    border-block-start: 4px solid var(--primary);
+    border-block-end: 1px solid var(--border);
+    padding-block: clamp(.85rem, 3vw, 1.6rem);
+  }
+  .room-section-title { display: flex; align-items: center; gap: .65rem; min-inline-size: 0; }
+  .room-section-title h1 { font-size: clamp(1.7rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
+  .room-section-description { color: var(--muted-foreground); max-inline-size: 65ch; overflow-wrap: anywhere; }
+  .room-section-actions { justify-self: start; }
+  .room-directory {
+    margin-block-start: 1.15rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: .4rem;
+    padding: clamp(.85rem, 3vw, 1.4rem);
+  }
+  .room-directory-label { font-family: Georgia, "Times New Roman", serif; font-size: 1.45rem; line-height: 1.2; }
+  .room-directory-section { margin-block-start: 1.1rem; }
+  .room-directory-section h3 { margin-block-end: .25rem; }
+  .room-directory-links { display: grid; column-gap: 1.25rem; }
+  .room-directory-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding-block: .7rem;
+    border-block-start: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .room-directory-entry:hover { background: var(--surface-hover); }
+  .room-directory-entry:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  @media (width >= 40rem) {
+    .room-directory-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .room-section-heading:has(.room-section-actions) { grid-template-columns: minmax(0, 1fr) auto; }
+    .room-section-actions { grid-column: 2; grid-row: 1 / span 2; }
+  }
+}
+
+@layer utilities {
+  .room-entry {
+    display: grid;
+    align-items: start;
+    justify-content: center;
+    grid-template-columns: minmax(0, 29rem);
+    gap: 1.15rem;
+    padding: clamp(1rem, 3vw, 2rem) clamp(.85rem, 3vw, 2rem) max(2rem, env(safe-area-inset-bottom));
+    margin: auto;
+    inline-size: min(100%, 66rem);
+  }
+  .room-entry-form, .room-entry-note { min-inline-size: 0; overflow-wrap: anywhere; }
+  .room-entry-form {
+    padding: clamp(.85rem, 3.2vw, 2rem);
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-block-start: 4px solid var(--primary);
+    border-radius: .4rem;
+  }
+  .room-entry-note {
+    background: color-mix(in srgb, var(--card) 87%, var(--warning-subtle));
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px solid var(--border);
+    border-radius: .4rem;
+  }
+  .room-entry-stamp { inline-size: 3.5rem; color: var(--primary-text); margin-block-end: .65rem; }
+  .room-entry-note .room-display { font-size: clamp(1.45rem, 3.5vw, 2.7rem); }
+  .room-entry-description { color: var(--muted-foreground); margin-block-start: .65rem; }
+  .room-entry-points { margin-block-start: 1rem; }
+  .room-entry-points li {
+    display: flex;
+    align-items: baseline;
+    gap: .55rem;
+    padding-block: .55rem;
+    font-size: .875rem;
+    border-block-start: 1px solid var(--border);
+  }
+  @media (width >= 56rem) {
+    .room-entry { grid-template-columns: minmax(0, 24rem) minmax(0, 29rem); gap: clamp(1rem, 3vw, 2.2rem); }
+    .room-entry-note { grid-column: 1; grid-row: 1; }
+    .room-entry-form { grid-column: 2; grid-row: 1; }
+  }
 }

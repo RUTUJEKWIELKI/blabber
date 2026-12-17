@@ -929,6 +929,7 @@ export const fr: Record<MessageKey, string> = {
   "chat.requestPending": "Demande envoyée — en attente d'acceptation.",
   "chat.requestAccepted": "Demande acceptée.",
   "chat.requestDeclined": "Demande refusée.",
+  "chat.jumpToLatest": "Aller au dernier message",
   "chat.unread": "Non lu",
   "chat.muted": "En sourdine",
   "chat.pinnedConversation": "Épinglée",

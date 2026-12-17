@@ -1,3 +1,4 @@
+import { cn } from "@blabber/ui/lib/utils";
 import { buttonVariants } from "@blabber/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@blabber/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
@@ -36,10 +37,14 @@ export function ProfileTabs({
 
   return (
     <Tabs key={isSelf ? "owner" : "visitor"} defaultValue="posts" className="@container mt-3 gap-3">
+      <h2 className="border-t-2 border-foreground pt-3 font-semibold">{t("profile.contentLabel")}</h2>
       <TabsList
         activateOnFocus
         aria-label={t("profile.contentLabel")}
-        className="sticky top-12 z-(--layer-sticky) items-stretch gap-0 rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card) lg:top-0"
+        className={cn(
+          "sticky top-12 z-(--layer-sticky) grid items-stretch gap-0 border-y border-border bg-card @md:flex @md:flex-wrap lg:top-0",
+          isSelf ? "grid-cols-6" : "grid-cols-2",
+        )}
       >
         {profileTabIds(isSelf).map((id) => {
           const { icon: Icon, label } = tabs[id];
@@ -49,10 +54,13 @@ export function ProfileTabs({
               id={`profile-tab-${id}`}
               value={id}
               title={label}
-              className="min-w-0 flex-1 cursor-pointer rounded-xl px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal after:hidden hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text [&_svg]:size-5"
+              className={cn(
+                "min-w-0 max-w-full flex-auto cursor-pointer px-2 py-2 text-sm leading-tight wrap-anywhere whitespace-normal after:inset-x-2 after:rounded-none hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text",
+                isSelf && (id === "bookmarks" || id === "reposts" ? "col-span-3" : "col-span-2"),
+              )}
             >
-              <Icon aria-hidden="true" className="size-5 @xl:hidden @3xl:block" />
-              <span className="sr-only @xl:not-sr-only">{label}</span>
+              <Icon aria-hidden="true" className="hidden size-4 @2xl:block" />
+              <span>{label}</span>
             </TabsTrigger>
           );
         })}

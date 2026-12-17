@@ -154,7 +154,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
 
   return (
     <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
-      <h2 className="text-xl font-semibold">{t("account.title")}</h2>
+      <h2 id="settings-account-security" tabIndex={-1} className="text-xl font-semibold">{t("account.title")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("account.body")}</p>
       <div className="mt-4">
         {data?.migrationPending && (

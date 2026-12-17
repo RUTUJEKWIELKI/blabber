@@ -3,7 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { register, uniqueUser } from "./helpers";
 
 // Never persist an issuance response in CI trace, screenshot or video.
-test.use({ trace: "off", screenshot: "off", video: "off" });
+// Inspect the real response before it reaches the page. A controlling worker
+// can put it outside Playwright's interception, notably in WebKit.
+test.use({ trace: "off", screenshot: "off", video: "off", serviceWorkers: "block" });
 
 const placeholderToken = "ibot_" + "x".repeat(43);
 
@@ -11,7 +13,7 @@ async function protectIssuance(page: Page) {
   // The token is not needed to manage the credential. Replace only the
   // returned secret before rendering so even failure DOM snapshots are safe.
   let issuedScopes: string[] | null = null;
-  await page.route("**/api/bots/v1/tokens", async (route) => {
+  await page.context().route((url) => url.pathname === "/api/bots/v1/tokens", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     const response = await route.fetch({ maxRedirects: 0 });
     if (response.status() !== 201) return route.fulfill({ status: response.status(), json: {} });

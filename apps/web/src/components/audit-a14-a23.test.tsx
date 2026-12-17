@@ -147,13 +147,13 @@ describe("notifications (A22)", () => {
 });
 
 describe("explore (A20)", () => {
-  it("posts come before the catalog; tiles carry descriptions", async () => {
+  it("the community directory precedes the post tabs and explains destinations", async () => {
     renderAt("/explore");
     expect(await screen.findByRole("heading", { name: "Explore" })).toBeInTheDocument();
     const postsTabs = screen.getByRole("tablist", { name: "Explore posts" });
     const catalog = screen.getByRole("heading", { name: "More to explore" });
     expect(
-      postsTabs.compareDocumentPosition(catalog) &
+      catalog.compareDocumentPosition(postsTabs) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(

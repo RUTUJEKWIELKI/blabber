@@ -33,7 +33,7 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
       await expect(bob.page.getByText(hello)).toBeVisible({ timeout: 20_000 });
       await bob.page.getByText(hello).first().click();
       await expect(bob.page).toHaveURL(/\/messages\//);
-      await expect(bob.page.getByText(hello, { exact: true })).toBeVisible();
+      await expect(messageRow(bob.page, hello)).toBeVisible();
     });
 
     await test.step("alice sees the read receipt", async () => {
@@ -62,10 +62,10 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
       // Attachment is staged first; Send uploads it (chat composer).
       await expect(alice.page.getByText("e2e.png")).toBeVisible();
       await alice.page.getByRole("button", { name: "Send", exact: true }).click();
-      await expect(alice.page.getByRole("img", { name: "Photo" }).last()).toBeVisible({
+      await expect(alice.page.getByRole("img", { name: "e2e.png", exact: true })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(bob.page.getByRole("img", { name: "Photo" }).last()).toBeVisible({
+      await expect(bob.page.getByRole("img", { name: "e2e.png", exact: true })).toBeVisible({
         timeout: 20_000,
       });
     });
@@ -76,10 +76,10 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
       const editor = alice.page.getByLabel("Edit message");
       await editor.fill(edited);
       await alice.page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(alice.page.getByText(edited, { exact: true })).toBeVisible({
+      await expect(messageRow(alice.page, edited)).toBeVisible({
         timeout: 15_000,
       });
-      await expect(bob.page.getByText(edited, { exact: true })).toBeVisible({
+      await expect(messageRow(bob.page, edited)).toBeVisible({
         timeout: 20_000,
       });
     });
@@ -101,11 +101,11 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
       await bob.context.setOffline(true);
       await sendChat(alice.page, offlineText);
       await bob.context.setOffline(false);
-      await expect(bob.page.getByText(offlineText, { exact: true })).toBeVisible({
+      await expect(messageRow(bob.page, offlineText)).toBeVisible({
         timeout: 30_000,
       });
       // No duplicate after reconnect (SSE + polling dedup).
-      await expect(bob.page.getByText(offlineText, { exact: true })).toHaveCount(1);
+      await expect(messageRow(bob.page, offlineText)).toHaveCount(1);
     });
 
     await test.step("bob blocks alice; alice can no longer reach him", async () => {
@@ -114,7 +114,10 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
       await expect(bob.page.getByText(`Blocked ${alice.user.name}`)).toBeVisible({
         timeout: 15_000,
       });
-      await expect(bob.page.getByRole("button", { name: "Unblock", exact: true })).toBeVisible();
+      await expect(bob.page.getByRole("heading", { name: "Profile not found" })).toBeVisible();
+      await bob.page.goto("/settings?section=safety");
+      const blockedAccount = bob.page.getByRole("listitem").filter({ hasText: alice.user.name });
+      await expect(blockedAccount.getByRole("button", { name: "Unblock", exact: true })).toBeVisible();
 
       await alice.page.goto(dmUrl);
       const blockedText = uniqueText("C should not arrive");
