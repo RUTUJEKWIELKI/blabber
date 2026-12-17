@@ -17,7 +17,7 @@ import authRouteSource from "../routes/_auth/route.tsx?raw";
 import settingsSource from "../routes/_auth/settings.tsx?raw";
 import spacesSource from "../routes/_auth/spaces.tsx?raw";
 import timeCapsuleSource from "../routes/_auth/time-capsule.tsx?raw";
-import loaderSource from "../components/loader.tsx?raw";
+import Loader from "../components/loader";
 
 describe("A08 route transitions", () => {
   it("maps destinations to their optimistic title keys", () => {
@@ -36,9 +36,14 @@ describe("A08 route transitions", () => {
   });
 
   it("pending states are skeletons, not a full-screen session block", () => {
-    expect(authRouteSource).toContain("PageSkeleton");
+    const view = render(<Loader />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    view.rerender(<Loader sessionCheck embedded />);
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
+    expect(screen.getByRole("status").querySelectorAll(".room-loader-row")).toHaveLength(3);
+    expect(authRouteSource).toContain("<Loader embedded />");
     expect(authRouteSource).not.toContain("min-h-svh w-full max-w-xl items-center justify-center");
-    expect(loaderSource).not.toContain("checkingSession");
     expect(authRouteSource).toContain("onBeforeNavigate");
     expect(authRouteSource).toContain("document.title");
   });

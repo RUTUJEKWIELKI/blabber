@@ -66,8 +66,10 @@ const mobileExtras = destinations
 function RightRail() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const trendingQuery = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 8 }));
-  const suggestionsQuery = useQuery(trpc.user.suggestions.queryOptions({ limit: 5 }));
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [trendingOpen, setTrendingOpen] = useState(false);
+  const trendingQuery = useQuery({ ...trpc.post.trendingHashtags.queryOptions({ limit: 8 }), enabled: trendingOpen });
+  const suggestionsQuery = useQuery({ ...trpc.user.suggestions.queryOptions({ limit: 5 }), enabled: peopleOpen });
   // Real search input (A17): typing stays in the rail, suggestions
   // appear below, Enter/submit goes to /search with the query.
   const [railQuery, setRailQuery] = useState("");
@@ -93,8 +95,14 @@ function RightRail() {
   const trending = trendingTags(trendingQuery.data);
 
   return (
-    <aside className="social-rail hidden min-w-0 border-l border-border bg-card p-3.5 lg:block">
+    <aside className="social-rail room-rail hidden min-w-0 p-4 xl:block">
       <div className="space-y-4 overflow-y-auto overscroll-contain pb-4">
+        <section className="room-shelf" aria-labelledby="room-shelf-title">
+          <h2 id="room-shelf-title">{t("room.shelf")}</h2>
+          <Link to="/bookmarks"><Bookmark aria-hidden="true" className="size-4 shrink-0" />{t("nav.bookmarks")}</Link>
+          <Link to="/drafts"><FileText aria-hidden="true" className="size-4 shrink-0" />{t("nav.drafts")}</Link>
+          <Link to="/profile"><UserRound aria-hidden="true" className="size-4 shrink-0" />{t("nav.profile")}</Link>
+        </section>
         <form
           role="search"
           className="relative"
@@ -150,10 +158,8 @@ function RightRail() {
             </ul>
           )}
         </form>
-        <section aria-labelledby="rail-suggestions" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
-          <h2 id="rail-suggestions" className="text-[17px] font-semibold">
-            {t("nav.peopleToFollow")}
-          </h2>
+        <details className="room-rail-details" onToggle={(event) => setPeopleOpen(event.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-suggestions">{t("nav.peopleToFollow")}</summary>
           {suggestionsQuery.isPending ? (
             <div className="mt-3">
               <PeopleSkeleton />
@@ -198,12 +204,10 @@ function RightRail() {
               ))}
             </ul>
           )}
-        </section>
+        </details>
 
-        <section aria-labelledby="rail-trending" className="rounded-[14px] border border-border bg-card px-4 py-3.5 shadow-(--shadow-card)">
-          <h2 id="rail-trending" className="text-[17px] font-semibold">
-            {t("nav.trending")}
-          </h2>
+        <details className="room-rail-details" onToggle={(event) => setTrendingOpen(event.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-trending">{t("nav.trending")}</summary>
           {trendingQuery.isPending ? (
             <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
               <PeopleSkeleton />
@@ -231,7 +235,7 @@ function RightRail() {
               ))}
             </ul>
           )}
-        </section>
+        </details>
 
         <p className="px-2 text-xs leading-5 text-muted-foreground">
           {t("shell.pressShortcuts").split("?")[0]}<kbd className="font-sans font-semibold text-foreground">?</kbd>{t("shell.pressShortcuts").split("?")[1]}
@@ -525,13 +529,14 @@ export default function SocialAppShell({
   const drawerActive = activeInMore || mobileExtras.some(d => d.page === activePage);
   // Task views (messages/settings) drop the right rail (A17).
   const hideRail = isTaskViewPath(location.pathname);
+  const wideShelf = useMediaQuery("(width >= 80rem)");
   const wideMain = activePage === "developers" || location.pathname === "/messages" || location.pathname.startsWith("/messages/");
 
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className={cn("social-shell", hideRail && "social-task")}>
-      <div className="social-navigation fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-transparent md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-3">
+    <div className={cn("social-shell", hideRail && "social-task", wideMain && "room-task-wide")}>
+      <div className="social-navigation room-navigation fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-transparent md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-3">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
@@ -572,7 +577,7 @@ export default function SocialAppShell({
                     </span>
                   )}
                 </span>
-                <span className="sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:text-sm lg:leading-5">{label}</span>
+                <span className="room-nav-label min-w-0 max-w-full truncate md:sr-only lg:not-sr-only lg:text-sm lg:leading-5">{label}</span>
               </Link>
               {page === "search" && (
                 <button
@@ -677,7 +682,7 @@ export default function SocialAppShell({
         </main>
       </div>
 
-      {!hideRail && <RightRail />}
+      {!hideRail && wideShelf && <RightRail />}
 
       {moreOpen && (
         <OverlayPortal>

@@ -5,7 +5,7 @@ import type { MessageKey } from "../en";
 type EntryKey =
   | Extract<MessageKey,
       | `nav.${string}` | `title.${string}`
-      | `landing.${string}` | `auth.${string}` | `kind.${string}`
+      | `room.${string}` | `landing.${string}` | `auth.${string}` | `kind.${string}`
       | `validation.${string}` | `meta.${string}` | `account.oauth${string}`
       | `beta7.invite${string}` | `beta7.landing${string}` | `beta7.waitlist${string}`
     >
@@ -30,6 +30,9 @@ type EntryKey =
   | "beta7.navHelp"
   | "beta7.titleChangelog"
   | "beta7.titleHelp"
+  | "common.checkingSession"
+  | "chat.unread"
+  | "chat.subtitle"
   | "chat.title"
   | "common.bio"
   | "common.cancel"

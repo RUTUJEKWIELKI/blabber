@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "ユーザー名は20文字以内で入力してください",
   "validation.usernameMin": "ユーザー名は3文字以上で入力してください",
   "validation.website": "https:// で始まる正しいURLを入力してください",
+  "room.title": "みんなの広場",
+  "room.intro": "近況を見たり、質問したり、趣味の合う人を見つけたりできます。",
+  "room.shelf": "マイシェルフ",
+  "room.shortcuts": "広場のショートカット",
+  "room.noUnread": "未読の会話はありません。",
+  "room.miniChatPhone": "ミニウィンドウには広い画面が必要です。ここから会話を開けます。",
+  "common.checkingSession": "セッションを確認中…",
+  "chat.unread": "未読",
+  "chat.subtitle": "ダイレクトメッセージ、グループ、チャンネルを一か所で。",
 } satisfies EntryDictionary;

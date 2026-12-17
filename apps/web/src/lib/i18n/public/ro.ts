@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Numele de utilizator poate avea cel mult 20 de caractere",
   "validation.usernameMin": "Numele de utilizator trebuie să aibă cel puțin 3 caractere",
   "validation.website": "Introdu o adresă web validă care începe cu https://",
+  "room.title": "Sala comună",
+  "room.intro": "Află noutățile, pune o întrebare și găsește oameni cu aceleași interese.",
+  "room.shelf": "Raftul tău",
+  "room.shortcuts": "Scurtături din sală",
+  "room.noUnread": "Nu ai conversații necitite.",
+  "room.miniChatPhone": "Minifereastra are nevoie de un ecran mai lat. Deschide aici conversația completă.",
+  "common.checkingSession": "Se verifică sesiunea…",
+  "chat.unread": "Necitite",
+  "chat.subtitle": "Mesaje directe, grupuri și canale într-un singur loc.",
 } satisfies EntryDictionary;

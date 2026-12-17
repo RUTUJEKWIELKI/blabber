@@ -235,6 +235,7 @@ export function ConversationList({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [folder, setFolder] = useState<FolderFilter>("all");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [createKind, setCreateKind] = useState<"group" | "channel" | null>(null);
   const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
@@ -266,7 +267,7 @@ export function ConversationList({
   });
   const globalSearch = useQuery({
     ...chat.searchMessages.queryOptions({ query: query.trim() }),
-    enabled: query.trim().length >= 2,
+    enabled: !unreadOnly && query.trim().length >= 2,
   });
 
   useChatEvents((event) => {
@@ -306,8 +307,9 @@ export function ConversationList({
 
   const items = useMemo(() => {
     const raw = (listQuery.data?.items ?? []) as ConversationSummary[];
-    return sortConversations(filterConversations(raw, query));
-  }, [listQuery.data, query]);
+    const matching = filterConversations(raw, query);
+    return sortConversations(unreadOnly ? matching.filter(item => item.unreadCount > 0) : matching);
+  }, [listQuery.data, query, unreadOnly]);
   const folders = useMemo(
     () => conversationFolders((allQuery.data?.items ?? []) as ConversationSummary[]),
     [allQuery.data],
@@ -414,6 +416,16 @@ export function ConversationList({
         />
       </div>
 
+      {folder !== "requests" && (
+        <div className="mt-2 px-1">
+          <button type="button" aria-pressed={unreadOnly}
+            onClick={() => setUnreadOnly(value => !value)}
+            className="min-h-11 rounded-control border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text">
+            {t("chat.unread")}
+          </button>
+        </div>
+      )}
+
       {(() => {
         // Filters proportional to the list (A18): a few conversations
         // get one toggle instead of a row of chips; the chips stay
@@ -449,7 +461,7 @@ export function ConversationList({
         );
       })()}
 
-      {query.trim().length >= 2 && searchHits.length > 0 && (
+      {!unreadOnly && query.trim().length >= 2 && searchHits.length > 0 && (
         <section className="mb-3 rounded-2xl border border-border bg-card shadow-(--shadow-card)" aria-label={t("chat.searchResults")}>
           <h3 className="border-b border-border px-4 py-2 text-sm font-semibold">{t("chat.searchResults")}</h3>
           <ul className="divide-y divide-border">
@@ -509,8 +521,8 @@ export function ConversationList({
         ) : items.length === 0 ? (
           <EmptyState
             illustration="messages"
-            title={query ? t("chat.noResults") : t("chat.emptyTitle")}
-            body={query ? undefined : t("chat.emptyBody")}
+            title={query ? t("chat.noResults") : unreadOnly ? t("room.noUnread") : t("chat.emptyTitle")}
+            body={query || unreadOnly ? undefined : t("chat.emptyBody")}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -542,7 +554,7 @@ export function ConversationList({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2">
-                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-semibold")} title={name}>{name}</span>
+                          <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-medium")} title={name}>{name}</span>
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary-text" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
                           <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary-text" : "text-muted-foreground")}>
@@ -575,7 +587,14 @@ export function ConversationList({
                         <MoreHorizontal className="size-5" aria-hidden="true" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" sideOffset={8} className="w-56">
-                        <DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => openMiniChat(item.id)}>
+                        <DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => {
+                          if (window.matchMedia("(width < 48rem)").matches) {
+                            toast.info(t("room.miniChatPhone"));
+                            void navigate({ to: "/messages/$conversationId", params: { conversationId: item.id } });
+                          } else {
+                            openMiniChat(item.id);
+                          }
+                        }}>
                           <SquareArrowOutUpRight className="size-[18px]" aria-hidden="true" />
                           {t("chat.miniChat")}
                         </DropdownMenuItem>

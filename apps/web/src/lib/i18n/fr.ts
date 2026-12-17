@@ -3021,4 +3021,10 @@ export const fr: Record<MessageKey, string> = {
   "extras.studioChartUnit": "Publications et mentions J’aime par jour",
   "settings.deviceOn": "{browser} sur {os}",
   "post.viewPostBy": "Voir la publication de {name}",
+  "room.title": "Le salon commun",
+  "room.intro": "Prenez des nouvelles, posez une question et rencontrez des gens qui partagent vos intérêts.",
+  "room.shelf": "Votre étagère",
+  "room.shortcuts": "Raccourcis du salon",
+  "room.noUnread": "Aucune conversation non lue.",
+  "room.miniChatPhone": "La mini-fenêtre nécessite un écran plus large. Ouvrez la conversation complète ici.",
 };

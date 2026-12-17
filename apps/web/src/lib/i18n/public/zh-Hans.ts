@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "用户名不能超过 20 个字符",
   "validation.usernameMin": "用户名至少需要 3 个字符",
   "validation.website": "请输入以 https:// 开头的有效网址",
+  "room.title": "共享会客厅",
+  "room.intro": "看看大家的近况，提出问题，找到志同道合的人。",
+  "room.shelf": "你的收藏架",
+  "room.shortcuts": "会客厅快捷入口",
+  "room.noUnread": "没有未读对话。",
+  "room.miniChatPhone": "小窗模式需要更宽的屏幕。你可以在这里打开完整对话。",
+  "common.checkingSession": "正在检查会话…",
+  "chat.unread": "未读",
+  "chat.subtitle": "私信、群组和频道汇聚一处。",
 } satisfies EntryDictionary;

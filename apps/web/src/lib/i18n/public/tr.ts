@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Kullanıcı adı en fazla 20 karakter olabilir",
   "validation.usernameMin": "Kullanıcı adı en az 3 karakter olmalı",
   "validation.website": "https:// ile başlayan geçerli bir web adresi gir",
+  "room.title": "Ortak Oda",
+  "room.intro": "Yenilikleri takip et, soru sor ve ortak ilgi alanlarına sahip kişiler bul.",
+  "room.shelf": "Rafın",
+  "room.shortcuts": "Oda kısayolları",
+  "room.noUnread": "Okunmamış sohbet yok.",
+  "room.miniChatPhone": "Mini pencere daha geniş bir ekran gerektirir. Sohbetin tamamını burada aç.",
+  "common.checkingSession": "Oturum kontrol ediliyor…",
+  "chat.unread": "Okunmamış",
+  "chat.subtitle": "Doğrudan mesajlar, gruplar ve kanallar tek bir yerde.",
 } satisfies EntryDictionary;

@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Brugernavnet må højst være på 20 tegn",
   "validation.usernameMin": "Brugernavnet skal bestå af mindst 3 tegn",
   "validation.website": "Angiv en gyldig webadresse, der begynder med https://",
+  "room.title": "Fællesrummet",
+  "room.intro": "Se, hvad der er sket, stil et spørgsmål, og find folk med samme interesser.",
+  "room.shelf": "Din hylde",
+  "room.shortcuts": "Genveje i rummet",
+  "room.noUnread": "Ingen ulæste samtaler.",
+  "room.miniChatPhone": "Minivinduet kræver en bredere skærm. Åbn hele samtalen her.",
+  "common.checkingSession": "Kontrollerer sessionen…",
+  "chat.unread": "Ulæste",
+  "chat.subtitle": "Direkte beskeder, grupper og kanaler på ét sted.",
 } satisfies EntryDictionary;

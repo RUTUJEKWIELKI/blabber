@@ -1,16 +1,13 @@
 import { subscribe, type RealtimeEvent } from "@blabber/api/lib/realtime";
 import { createRealtime, rawSql } from "@neon/realtime/server";
-import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-
-import { auth } from "./services";
 
 // Server-sent events for chat: messages, typing, read receipts, reactions,
 // call signaling and live-room events, published by the chat router through
 // the in-memory bus in @blabber/api. Auth is the same session cookie the
 // tRPC context uses; EventSource sends it because the web origin is
 // credentialed in CORS. A 25s heartbeat keeps proxies from idling the
-// stream out. Single-instance only (see the bus module for the caveat).
+// stream out. A configured Redis bridge also delivers cross-instance events.
 export type RealtimeHandle = { closeAll: () => void; connectionCount: () => number };
 
 export function unreadNotificationsQuery(userId: string) {
@@ -20,7 +17,10 @@ export function unreadNotificationsQuery(userId: string) {
   );
 }
 
-export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle {
+export function registerRealtimeRoutes(
+  fastify: FastifyInstance,
+  sessionUserId: (request: FastifyRequest) => Promise<string | null>,
+): RealtimeHandle {
   const openStreams = new Set<() => void>();
   const { DATABASE_URL, NEON_REALTIME_SECRET, NEON_REALTIME_URL } = process.env;
   const neon = DATABASE_URL && NEON_REALTIME_SECRET && NEON_REALTIME_URL
@@ -31,16 +31,19 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
       })
     : null;
   const streamHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-    });
-    if (!session) {
+    const userId = await sessionUserId(request);
+    if (!userId) {
       reply.status(401).send({ error: "unauthorized" });
       return;
     }
 
     reply.hijack();
     const raw = reply.raw;
+    // Hijacking skips Fastify's normal header serialization. Carry over
+    // the headers supplied by hooks, including credentialed CORS.
+    for (const [name, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) raw.setHeader(name, value);
+    }
     raw.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
@@ -52,7 +55,7 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
     const send = (event: RealtimeEvent) => {
       raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     };
-    const unsubscribe = subscribe(session.user.id, send);
+    const unsubscribe = subscribe(userId, send);
     const heartbeat = setInterval(() => raw.write(":ping\n\n"), 25_000);
 
     let cleaned = false;
@@ -77,7 +80,7 @@ export function registerRealtimeRoutes(fastify: FastifyInstance): RealtimeHandle
     request.raw.on("close", cleanup);
     raw.on("close", cleanup);
     if (neon) {
-      void neon.subscribe(unreadNotificationsQuery(session.user.id)).then((subscription) => {
+      void neon.subscribe(unreadNotificationsQuery(userId)).then((subscription) => {
         if (cleaned) {
           subscription.unsubscribe();
           return;

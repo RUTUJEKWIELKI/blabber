@@ -30,6 +30,9 @@ const fakeMedia = {
       "--use-fake-ui-for-media-stream",
       // Fake screen capture for getDisplayMedia (scenario E).
       "--auto-select-desktop-capture-source=Entire screen",
+      // The isolated LiveKit runner intentionally advertises loopback
+      // instead of any public media endpoint.
+      ...(process.env.E2E_LIVEKIT === "1" ? ["--allow-loopback-in-peer-connection"] : []),
     ],
   },
   permissions: ["camera", "microphone", "notifications"] as const,

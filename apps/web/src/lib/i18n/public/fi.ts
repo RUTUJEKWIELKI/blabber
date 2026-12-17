@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Käyttäjänimessä saa olla enintään 20 merkkiä",
   "validation.usernameMin": "Käyttäjänimessä on oltava vähintään 3 merkkiä",
   "validation.website": "Anna kelvollinen verkko-osoite, jonka alussa on https://",
+  "room.title": "Yhteinen huone",
+  "room.intro": "Katso kuulumiset, kysy jotain ja löydä samanhenkisiä ihmisiä.",
+  "room.shelf": "Oma hylly",
+  "room.shortcuts": "Huoneen pikavalinnat",
+  "room.noUnread": "Ei lukemattomia keskusteluja.",
+  "room.miniChatPhone": "Pikkuikkuna vaatii leveämmän näytön. Avaa koko keskustelu tästä.",
+  "common.checkingSession": "Tarkistetaan istuntoa…",
+  "chat.unread": "Lukemattomat",
+  "chat.subtitle": "Yksityisviestit, ryhmät ja kanavat yhdessä paikassa.",
 } satisfies EntryDictionary;

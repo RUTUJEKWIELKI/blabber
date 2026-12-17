@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "O nome de usuário deve ter no máximo 20 caracteres",
   "validation.usernameMin": "O nome de usuário deve ter pelo menos 3 caracteres",
   "validation.website": "Digite um endereço válido que comece com https://",
+  "room.title": "A sala comum",
+  "room.intro": "Veja as novidades, faça uma pergunta e encontre pessoas com os mesmos interesses.",
+  "room.shelf": "Sua estante",
+  "room.shortcuts": "Atalhos da sala",
+  "room.noUnread": "Não há conversas não lidas.",
+  "room.miniChatPhone": "A minijanela precisa de uma tela mais larga. Abra a conversa completa aqui.",
+  "common.checkingSession": "Verificando a sessão…",
+  "chat.unread": "Não lidas",
+  "chat.subtitle": "Mensagens diretas, grupos e canais em um só lugar.",
 } satisfies EntryDictionary;

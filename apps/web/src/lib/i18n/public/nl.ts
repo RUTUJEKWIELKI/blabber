@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "De gebruikersnaam mag maximaal 20 tekens bevatten",
   "validation.usernameMin": "De gebruikersnaam moet minstens 3 tekens bevatten",
   "validation.website": "Vul een geldig webadres in dat begint met https://",
+  "room.title": "De gemeenschappelijke ruimte",
+  "room.intro": "Praat bij, stel een vraag en vind mensen die je interesses delen.",
+  "room.shelf": "Jouw plank",
+  "room.shortcuts": "Snelkoppelingen in de ruimte",
+  "room.noUnread": "Geen ongelezen gesprekken.",
+  "room.miniChatPhone": "Het minivenster heeft een breder scherm nodig. Open hier het hele gesprek.",
+  "common.checkingSession": "Sessie controleren…",
+  "chat.unread": "Ongelezen",
+  "chat.subtitle": "Directe berichten, groepen en kanalen op één plek.",
 } satisfies EntryDictionary;

@@ -40,6 +40,16 @@ describe("dictionary completeness", () => {
     }
   });
 
+  it("ships Common Room, inbox and loader copy in every supported locale", () => {
+    const keys = ["room.title", "room.intro", "room.shelf", "room.shortcuts", "room.noUnread", "room.miniChatPhone",
+      "common.checkingSession", "chat.unread", "chat.subtitle"] as const;
+    for (const language of SUPPORTED_LANGUAGES) {
+      for (const key of keys) {
+        expect(dictionaries[language]?.[key]?.trim(), language + ":" + key).toBeTruthy();
+      }
+    }
+  });
+
   it("lists every supported language once, with a native name and a loaded dictionary", () => {
     expect(new Set(SUPPORTED_LANGUAGES).size).toBe(SUPPORTED_LANGUAGES.length);
     for (const language of SUPPORTED_LANGUAGES) {

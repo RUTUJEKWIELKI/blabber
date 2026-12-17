@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "ชื่อผู้ใช้ยาวได้ไม่เกิน 20 ตัวอักษร",
   "validation.usernameMin": "ชื่อผู้ใช้ต้องมีอย่างน้อย 3 ตัวอักษร",
   "validation.website": "โปรดกรอกที่อยู่เว็บไซต์ที่ถูกต้องโดยขึ้นต้นด้วย https://",
+  "room.title": "ห้องส่วนรวม",
+  "room.intro": "ติดตามข่าวคราว ถามคำถาม และพบคนที่สนใจเรื่องเดียวกัน",
+  "room.shelf": "ชั้นของคุณ",
+  "room.shortcuts": "ทางลัดในห้อง",
+  "room.noUnread": "ไม่มีการสนทนาที่ยังไม่ได้อ่าน",
+  "room.miniChatPhone": "หน้าต่างย่อต้องใช้หน้าจอที่กว้างขึ้น เปิดการสนทนาแบบเต็มที่นี่",
+  "common.checkingSession": "กำลังตรวจสอบเซสชัน…",
+  "chat.unread": "ยังไม่ได้อ่าน",
+  "chat.subtitle": "ข้อความส่วนตัว กลุ่ม และช่องในที่เดียว",
 } satisfies EntryDictionary;

@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Uživatelské jméno může mít nejvýše 20 znaků",
   "validation.usernameMin": "Uživatelské jméno musí mít alespoň 3 znaky",
   "validation.website": "Zadejte platnou adresu webu začínající na https://",
+  "room.title": "Společenská místnost",
+  "room.intro": "Zjistěte, co je nového, zeptejte se a najděte lidi se stejnými zájmy.",
+  "room.shelf": "Vaše polička",
+  "room.shortcuts": "Zkratky místnosti",
+  "room.noUnread": "Nemáte žádné nepřečtené konverzace.",
+  "room.miniChatPhone": "Miniokno potřebuje širší obrazovku. Celou konverzaci otevřete zde.",
+  "common.checkingSession": "Ověřování relace…",
+  "chat.unread": "Nepřečtené",
+  "chat.subtitle": "Soukromé zprávy, skupiny a kanály na jednom místě.",
 } satisfies EntryDictionary;

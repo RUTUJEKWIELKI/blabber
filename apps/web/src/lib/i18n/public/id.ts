@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Nama pengguna maksimal 20 karakter",
   "validation.usernameMin": "Nama pengguna minimal 3 karakter",
   "validation.website": "Masukkan alamat situs web yang valid dan diawali dengan https://",
+  "room.title": "Ruang Bersama",
+  "room.intro": "Lihat kabar terbaru, ajukan pertanyaan, dan temukan orang dengan minat serupa.",
+  "room.shelf": "Rak Anda",
+  "room.shortcuts": "Pintasan ruang",
+  "room.noUnread": "Tidak ada percakapan yang belum dibaca.",
+  "room.miniChatPhone": "Jendela mini memerlukan layar yang lebih lebar. Buka percakapan lengkap di sini.",
+  "common.checkingSession": "Memeriksa sesi…",
+  "chat.unread": "Belum dibaca",
+  "chat.subtitle": "Pesan langsung, grup, dan kanal dalam satu tempat.",
 } satisfies EntryDictionary;

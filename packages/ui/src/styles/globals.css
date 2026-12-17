@@ -571,7 +571,7 @@ html[data-text-size="l"] {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  /* Heading rhythm; text-*/font-* utilities still win (utilities layer). */
+  /* Heading rhythm; text and font utilities still win. */
   :where(h1) {
     font-size: 1.375rem;
     font-weight: 650;

@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "यूज़रनेम अधिकतम 20 अक्षरों का हो सकता है",
   "validation.usernameMin": "यूज़रनेम कम से कम 3 अक्षरों का होना चाहिए",
   "validation.website": "वेबसाइट का सही पता डालें जो https:// से शुरू होता हो",
+  "room.title": "साझा कक्ष",
+  "room.intro": "नई बातें जानें, सवाल पूछें और समान रुचियों वाले लोगों से मिलें।",
+  "room.shelf": "आपकी शेल्फ़",
+  "room.shortcuts": "कक्ष के शॉर्टकट",
+  "room.noUnread": "कोई अपठित बातचीत नहीं है।",
+  "room.miniChatPhone": "छोटी विंडो के लिए चौड़ी स्क्रीन चाहिए। पूरी बातचीत यहाँ खोलें।",
+  "common.checkingSession": "सत्र जाँचा जा रहा है…",
+  "chat.unread": "अपठित",
+  "chat.subtitle": "सीधे संदेश, समूह और चैनल एक ही जगह।",
 } satisfies EntryDictionary;

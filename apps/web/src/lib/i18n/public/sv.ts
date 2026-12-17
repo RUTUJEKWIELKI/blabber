@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "Användarnamnet får innehålla högst 20 tecken",
   "validation.usernameMin": "Användarnamnet måste innehålla minst 3 tecken",
   "validation.website": "Ange en giltig webbadress som börjar med https://",
+  "room.title": "Samlingsrummet",
+  "room.intro": "Se vad som hänt, ställ en fråga och hitta personer med samma intressen.",
+  "room.shelf": "Din hylla",
+  "room.shortcuts": "Genvägar i rummet",
+  "room.noUnread": "Inga olästa konversationer.",
+  "room.miniChatPhone": "Minifönstret kräver en bredare skärm. Öppna hela konversationen här.",
+  "common.checkingSession": "Kontrollerar sessionen…",
+  "chat.unread": "Olästa",
+  "chat.subtitle": "Direktmeddelanden, grupper och kanaler på ett ställe.",
 } satisfies EntryDictionary;

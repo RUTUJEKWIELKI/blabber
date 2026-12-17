@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
 
+import { RoomMark } from "@/components/common-room-masthead";
 import { ContentTabs } from "@/components/content-tabs";
 import { chat, type ChatMessage } from "@/components/chat/chat-api";
 import { CallHistory, ChatPrivacySettings } from "@/components/chat/chat-settings";
@@ -76,9 +77,9 @@ function MessagesPage() {
 
   return (
     <SocialAppShell activePage="messages">
-      <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) bg-background/90 py-3 backdrop-blur-sm">
-          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("chat.title")}</h1>
+      <section className="room-inbox">
+        <div className="room-inbox-heading">
+          <h1 className="room-display">{t("chat.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
         </div>
         {stickerPack && (
@@ -93,15 +94,18 @@ function MessagesPage() {
           active={view}
           onChange={setView}
           tabs={tabs}
-          className="mt-5"
+          className="room-inbox-tabs mt-5"
         />
 
         <div className="mt-4" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
           {view === "conversations" && (
             <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
               <ConversationList myId={myId} initialInvite={invite} />
-              <div className="hidden h-[calc(var(--frame-height,100dvh)-10rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
-                <p className="max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.selectConversation")}</p>
+              <div className="room-inbox-empty hidden h-[calc(var(--frame-height,100dvh)-10rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
+                <div className="room-inbox-empty-content">
+                  <RoomMark className="mx-auto mb-2 size-20 text-primary-text" />
+                  <p className="max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.selectConversation")}</p>
+                </div>
               </div>
             </div>
           )}

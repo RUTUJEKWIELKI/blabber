@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "使用者名稱最多 20 個字元",
   "validation.usernameMin": "使用者名稱至少要有 3 個字元",
   "validation.website": "請輸入以 https:// 開頭的有效網址",
+  "room.title": "共享會客室",
+  "room.intro": "看看大家的近況、提出問題，並找到志同道合的人。",
+  "room.shelf": "你的收藏架",
+  "room.shortcuts": "會客室捷徑",
+  "room.noUnread": "沒有未讀對話。",
+  "room.miniChatPhone": "小視窗模式需要較寬的螢幕。你可以在這裡開啟完整對話。",
+  "common.checkingSession": "正在檢查工作階段…",
+  "chat.unread": "未讀",
+  "chat.subtitle": "私人訊息、群組與頻道集中在同一處。",
 } satisfies EntryDictionary;

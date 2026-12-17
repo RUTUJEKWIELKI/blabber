@@ -292,4 +292,13 @@ export default {
   "validation.usernameMax": "A felhasználónév legfeljebb 20 karakter lehet",
   "validation.usernameMin": "A felhasználónév legalább 3 karakter legyen",
   "validation.website": "Adj meg egy érvényes, https:// kezdetű webcímet",
+  "room.title": "A közös szoba",
+  "room.intro": "Nézd meg az újdonságokat, kérdezz, és találj hasonló érdeklődésű embereket.",
+  "room.shelf": "A polcod",
+  "room.shortcuts": "A szoba parancsikonjai",
+  "room.noUnread": "Nincs olvasatlan beszélgetésed.",
+  "room.miniChatPhone": "A miniablakhoz szélesebb képernyő kell. Nyisd meg itt a teljes beszélgetést.",
+  "common.checkingSession": "Munkamenet ellenőrzése…",
+  "chat.unread": "Olvasatlan",
+  "chat.subtitle": "Közvetlen üzenetek, csoportok és csatornák egy helyen.",
 } satisfies EntryDictionary;

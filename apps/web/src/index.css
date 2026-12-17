@@ -907,3 +907,154 @@ button:disabled:has(> .post-action-icon) {
   72% { transform: translateY(-6%); }
   100% { transform: translateY(0); }
 }
+
+@layer utilities {
+  /* Common Room: one paper surface, a graphic stamp, and room doors.
+     Theme tokens, rather than a fixed palette, keep custom accents usable. */
+  .room-masthead {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(3rem, 11vw, 8rem);
+    gap: clamp(.5rem, 2vw, 1.5rem);
+    align-items: center;
+    margin-block: clamp(.8rem, 4vw, 2.5rem) 1rem;
+    padding: clamp(1rem, 3.2vw, 2.25rem);
+    border: 1px solid var(--border);
+    border-block-start: 4px solid var(--primary);
+    background: color-mix(in srgb, var(--card) 88%, var(--warning-subtle));
+    border-radius: .4rem;
+  }
+
+  .room-masthead-copy { min-inline-size: 0; overflow-wrap: anywhere; }
+  .room-display {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.7rem, 4vw, 3.25rem);
+    line-height: 1.05;
+    letter-spacing: -.045em;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .room-masthead-copy p { margin-block-start: .65rem; max-inline-size: 38ch; color: var(--muted-foreground); }
+  .room-masthead-mark { color: var(--primary-text); inline-size: 100%; }
+  .room-doors {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: .5rem 1rem;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: .55rem;
+  }
+  .room-doors a {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    padding-inline: .5rem;
+    font-size: .875rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+    color: var(--foreground);
+    text-underline-offset: .24rem;
+  }
+  .room-doors a:hover { text-decoration: underline; }
+  .room-doors a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .room-door-arrow { color: var(--muted-foreground); }
+  .room-navigation a[aria-current="page"] { color: var(--primary-text); background: var(--accent); }
+  .room-nav-label { line-height: 1.15; }
+  .room-loader { width: min(100%, 46rem); padding-block: clamp(1.5rem, 5vw, 4rem); margin-inline: auto; }
+  .room-loader-standalone { padding-inline: 1rem; }
+  .room-loader-heading { display: flex; align-items: center; gap: .9rem; color: var(--primary-text); min-width: 0; }
+  .room-loader-line { inline-size: min(12rem, 60%); block-size: .75rem; background: var(--muted); border-radius: .15rem; }
+  .room-loader-sheet { margin-block-start: 1rem; border-block: 1px solid var(--border); background: var(--card); }
+  .room-loader-row { display: flex; gap: .9rem; align-items: center; padding: 1.1rem; }
+  .room-loader-row + .room-loader-row { border-block-start: 1px solid var(--border); }
+  .room-loader-row i { inline-size: 2rem; block-size: 2rem; flex-shrink: 0; border-radius: 50%; background: var(--muted); }
+  .room-loader-row span { flex: 1; min-inline-size: 0; }
+  .room-loader-row b { display: block; inline-size: 65%; block-size: .5rem; border-radius: .125rem; background: var(--muted); }
+  .room-loader-row b + b { margin-block-start: .55rem; inline-size: 90%; }
+  .room-loader-row:nth-child(2) b { inline-size: 47%; }
+  .room-loader-row:nth-child(2) b + b { inline-size: 75%; }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-reduce-motion="true"]) .room-loader-heading svg {
+      animation: room-mark-settle 330ms ease-out both;
+    }
+  }
+  @keyframes room-mark-settle {
+    from { opacity: .55; transform: translateY(3px); }
+  }
+  @media (width >= 48rem) {
+    .social-shell .home-stream { --stream-inset: max(1.25rem, (100cqi - 46rem) / 2); }
+    .room-task-wide .social-content { padding-inline: clamp(1rem, 3vw, 2rem); }
+  }
+  @media (width >= 80rem) {
+    .social-shell:not(.social-task) { grid-template-columns: var(--nav-width) minmax(0, 1fr) clamp(17rem, 22%, 22rem); }
+  }
+}
+
+@layer utilities {
+  .room-inbox { padding-block: clamp(.85rem, 3vw, 2rem); }
+  .room-inbox-heading {
+    border-block-start: 4px solid var(--primary);
+    border-block-end: 1px solid var(--border);
+    padding-block: 1.15rem 1rem;
+  }
+  .room-inbox-thread { min-inline-size: 0; }
+  .room-inbox-empty {
+    background-color: var(--card);
+    background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--border) calc(100% - 1px));
+    background-size: 100% 2.25rem;
+  }
+  .room-inbox-empty-content { background: var(--card); padding: 1rem; }
+}
+
+@layer utilities {
+  .room-rail { background: transparent; padding-block-start: 2rem; }
+  .room-shelf {
+    display: grid;
+    gap: .15rem;
+    padding: .8rem 1rem .5rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-block-start: 3px solid var(--primary);
+    border-radius: .4rem;
+  }
+  .room-shelf h2 { font-size: .9rem; font-weight: 700; }
+  .room-shelf a {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-block-size: 2.75rem;
+    font-size: .875rem;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+  .room-shelf a + a { border-block-start: 1px solid var(--border); }
+  .room-shelf a:hover { color: var(--primary-text); }
+  .room-rail-details { padding-inline: .65rem; border-block-end: 1px solid var(--border); }
+  .room-rail-details > summary:focus-visible, .room-shelf a:focus-visible { outline: 2px solid var(--ring); }
+  @media (64rem <= width < 80rem) {
+    .social-shell:not(.social-task) { grid-template-columns: var(--nav-width) minmax(0, 1fr); }
+    .social-shell:not(.social-task) .social-content { border-start-end-radius: var(--radius-panel); border-end-end-radius: var(--radius-panel); }
+  }
+}
+
+@layer utilities {
+  @media (width < 30rem) {
+    .room-masthead { padding-block: .9rem .65rem; }
+    .room-doors { gap: .15rem .5rem; }
+    .room-doors a { padding-inline: .4rem; font-size: .8125rem; }
+    .room-door-arrow { display: none; }
+    .room-inbox-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-radius: .6rem;
+    }
+    .room-inbox-tabs button { white-space: normal; overflow-wrap: anywhere; }
+  }
+}
+
+@layer utilities {
+  .settings-heading .room-display { font-size: clamp(1.6rem, 3vw, 2.45rem); }
+}
