@@ -663,7 +663,7 @@ export const socialRouter = router({
   editHistoryDiff: protectedProcedure
     .input(z.object({ postId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+      const db = ctx.db;
       const post = await db.post.findUnique({ where: { id: input.postId }, select: { id: true, authorId: true, content: true, deletedAt: true, moderation: { select: { postId: true } } } });
       // Versions have no audience snapshot; current access is not retroactive.
       if (!post || post.authorId !== ctx.session.user.id ||
@@ -672,15 +672,14 @@ export const socialRouter = router({
       }
       const rows = await db.postEditHistory.findMany({
         where: { postId: input.postId },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 20,
       });
-      // Each history row is the content before an edit; diff it against
-      // the next version (the following row, or the current content).
-      const versions = [...rows.map((row: any) => ({ content: row.content, createdAt: row.createdAt })), null];
+      // Only the most recent prior version is adjacent to current content.
+      // Keep that end of the history when applying the 20-row limit.
       return {
-        items: rows.map((row: any, index: number) => {
-          const next = versions[index + 1]?.content ?? post.content;
+        items: rows.map((row, index) => {
+          const next = rows[index - 1]?.content ?? post.content;
           return {
             id: row.id,
             createdAt: row.createdAt.toISOString(),
@@ -688,7 +687,7 @@ export const socialRouter = router({
             after: next,
             diff: wordDiff(row.content, next),
           };
-        }).reverse(),
+        }),
       };
     }),
 

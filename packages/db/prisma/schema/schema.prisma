@@ -55,13 +55,13 @@ model Post {
   @@index([parentId, createdAt])
   @@index([createdAt])
   // Beta 4 perf: feed (top-level + scheduled window, newest first),
-  // quote lookups, scheduled-post scans. Trigram search indexes live
-  // only in migration 20261216040000_perf_indexes (Prisma cannot
-  // express pg_trgm GIN); see docs/performance.md.
+  // quote lookups and scheduled-post scans. The perf_indexes migration
+  // installs pg_trgm before creating the GIN indexes in this schema.
   @@index([parentId, scheduledAt, createdAt])
   @@index([quotedPostId])
   @@index([scheduledAt])
   @@index([deletedAt])
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "post_content_trgm_idx")
   @@map("post")
 }
 
@@ -315,6 +315,7 @@ model Conversation {
   @@index([spaceId])
   @@index([createdById, createdAt])
   @@index([lastMessageAt])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "conversation_name_trgm_idx")
   @@map("conversation")
 }
 
@@ -382,6 +383,7 @@ model Message {
   @@index([conversationId, deletedAt, createdAt])
   @@index([scheduledAt])
   @@index([expiresAt])
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "message_content_trgm_idx")
   @@map("message")
 }
 

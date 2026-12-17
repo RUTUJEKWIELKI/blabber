@@ -57,6 +57,10 @@ jobs:
         run: node scripts/check-i18n.mjs
       - name: Migration vs schema audit
         run: node scripts/audit-migrations.mjs
+      - name: Backup, restore and migration script guards
+        run: |
+          bash scripts/backup-restore.test.sh
+          bash scripts/verify-migrations.test.sh
 
   unit:
     name: Unit tests (web + api + server) with coverage
@@ -156,6 +160,9 @@ jobs:
       - name: Migration status (must be up to date)
         working-directory: packages/db
         run: pnpm exec prisma migrate status
+      - name: Deployed schema matches Prisma
+        working-directory: packages/db
+        run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
 
       - name: Restore synthetic private content and roll back a write
         env:
@@ -173,6 +180,19 @@ jobs:
         env:
           RUN_POST_PUBLISH_PG: "1"
         run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/post-publish.pg.test.ts src/routers/ask-feedback.pg.test.ts
+
+      - name: Account and chat write consistency against real PostgreSQL
+        working-directory: packages/api
+        env:
+          RUN_ACCOUNT_PG: "1"
+          RUN_CHAT_PG: "1"
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts
+
+      - name: Scheduled jobs and account lifecycle against real PostgreSQL
+        working-directory: packages/api
+        env:
+          RUN_WORKER_PG: "1"
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test src/lib/worker.pg.test.ts
 
       - name: Private reply images against real PostgreSQL
         working-directory: packages/api

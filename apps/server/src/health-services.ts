@@ -10,7 +10,7 @@
 import { connect as netConnect } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
-import { retryWithBackoff } from "@blabber/api/lib/resilience";
+import { retryWithBackoff, withTimeout } from "@blabber/api/lib/resilience";
 import { checkS3Health } from "@blabber/api/lib/s3";
 
 export type ServiceStatus = "ok" | "error" | "not_configured";
@@ -29,13 +29,6 @@ type HealthDb = {
   $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
   job?: { count: (args: unknown) => Promise<number> };
 };
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
-  ]);
-}
 
 export async function checkDatabase(db: HealthDb): Promise<ServiceStatus> {
   if (!db.$queryRaw) return "error";
@@ -60,41 +53,50 @@ export function checkRedis(
   const raw = env.REDIS_URL?.trim();
   if (!raw) return Promise.resolve("not_configured");
   let url: URL;
+  let password: string;
+  let user: string;
   try {
     url = new URL(raw);
+    if (!url.hostname || !["redis:", "rediss:"].includes(url.protocol)) return Promise.resolve("error");
+    user = decodeURIComponent(url.username);
+    password = decodeURIComponent(url.password);
   } catch {
     return Promise.resolve("error");
   }
-  const port = Number(url.port) || 6379;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const port = Number(url.port || 6379);
   const useTls = url.protocol === "rediss:";
-  return new Promise((resolve) => {
+  // RESP bulk lengths are bytes, not JS characters. Whitespace and
+  // punctuation in URL-decoded credentials must not split commands.
+  const command = (...args: string[]) =>
+    `*${args.length}\r\n` + args.map(arg => `$${Buffer.byteLength(arg)}\r\n${arg}\r\n`).join("");
+  const auth = password ? command("AUTH", ...(user ? [user] : []), password) : "";
+  const expected = (auth ? "+OK\r\n" : "") + "+PONG\r\n";
+  return new Promise<ServiceStatus>((resolve) => {
     const socket = useTls
-      ? tlsConnect({ host: url.hostname, port, servername: url.hostname })
-      : netConnect({ host: url.hostname, port });
+      ? tlsConnect({ host, port, servername: host })
+      : netConnect({ host, port });
     let buffer = "";
     let settled = false;
     const done = (status: ServiceStatus) => {
       if (settled) return;
       settled = true;
+      clearTimeout(deadline);
       socket.destroy();
       resolve(status);
     };
-    socket.setTimeout(timeoutMs, () => done("error"));
-    socket.on("error", () => done("error"));
-    socket.on("connect", () => {
-      const password = url.password ? decodeURIComponent(url.password) : "";
-      const user = url.username ? decodeURIComponent(url.username) : "";
-      if (password) {
-        socket.write(user ? `AUTH ${user} ${password}\r\n` : `AUTH ${password}\r\n`);
-      }
-      socket.write("PING\r\n");
-    });
+    // A socket inactivity timeout alone misses early EOF and can be
+    // extended indefinitely by a peer trickling response bytes.
+    const deadline = setTimeout(() => done("error"), timeoutMs);
+    socket.once("close", () => done("error"));
+    socket.once("error", () => done("error"));
+    socket.once(useTls ? "secureConnect" : "connect", () => socket.write(auth + command("PING")));
     socket.on("data", (chunk) => {
       buffer += chunk.toString("utf8");
-      if (buffer.includes("+PONG")) done("ok");
-      else if (buffer.includes("-ERR") || buffer.includes("-NOAUTH")) done("error");
+      if (buffer === expected) done("ok");
+      else if (!expected.startsWith(buffer)) done("error");
     });
-  });
+  }).catch(() => "error" as const);
 }
 
 /**

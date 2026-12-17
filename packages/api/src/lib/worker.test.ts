@@ -48,7 +48,7 @@ function fakeJobDb(jobs: Record<string, unknown>[]) {
     },
     // cleanup-expired handler delegates
     message: { findMany: async () => [] },
-    story: { deleteMany: async () => ({ count: 0 }) },
+    $transaction: (run: (tx: unknown) => Promise<unknown>) => run({ $queryRaw: async () => [] }),
     note: { deleteMany: async () => ({ count: 0 }) },
   };
 }
@@ -248,7 +248,7 @@ test("purgeTrashedPosts deletes only posts past the 30 day cutoff", async () => 
     },
   };
   assert.deepEqual(await purgeTrashedPosts(db, now, silent), { purged: 1, s3Jobs: 1 });
-  assert.deepEqual(deletedWhere, { id: { in: ["old"] }, deletedAt: { not: null } });
+  assert.deepEqual(deletedWhere, { id: { in: ["old"] }, deletedAt: { lte: new Date("2026-11-15T12:00:00.000Z") } });
   assert.equal(jobs[0]!.type, "s3-delete");
 });
 

@@ -75,9 +75,10 @@ repost ordering, channel catalog (`type, isPublic, lastMessageAt`),
 message unread/thread (`conversationId, deletedAt, createdAt`) and
 expiry/scheduled scans, `user.createdAt`. Plus `pg_trgm` GIN indexes
 for the `contains … insensitive` search queries (post content, user
-name/username, conversation name, message content) — Prisma cannot
-express these, so `prisma migrate dev` may propose dropping them as
-unmanaged; do not accept that.
+name/username, conversation name, message content). The mapped Prisma
+indexes specify `type: Gin` and `ops: raw("gin_trgm_ops")` to match
+the existing SQL. Apply the migration history, not `db push`: the
+migration installs the required PostgreSQL extension before the indexes.
 
 Cursor pagination already existed for feed, notifications and chat
 messages; no new pagination was added (see audit doc for
