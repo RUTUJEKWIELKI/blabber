@@ -320,7 +320,7 @@ describe("i18n labels", () => {
   it("translates navigation labels", () => {
     expect(translate("en", "nav.home")).toBe("Home");
     expect(translate("pl", "nav.home")).toBe("Strona główna");
-    expect(translate("pl", "nav.bookmarks")).toBe("Zakładki");
+    expect(translate("pl", "nav.bookmarks")).toBe("Zapisane");
     expect(translate("pl", "nav.peopleToFollow")).toBe("Kogo obserwować");
     expect(translate("en", "nav.shortcuts")).toBe("Keyboard shortcuts");
   });

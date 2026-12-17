@@ -3,10 +3,11 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
-import { Bookmark, Download, Eye, EyeOff, Flag, Heart, History, Languages, Lock, MessageCircle, MessageSquareOff, MoreHorizontal, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users, X } from "lucide-react";
+import { Download, Eye, EyeOff, Flag, History, Languages, Lock, MessageCircle, MessageSquareOff, MoreHorizontal, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users, X } from "lucide-react";
 import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 
+import { PostActionButton } from "./post-action-button";
 import { formatCompactNumber, formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
 import { clampCount, displayViewCount } from "@/lib/feed-ui";
 import { useI18n } from "@/lib/i18n";
@@ -147,7 +148,11 @@ export const PostCard = memo(function PostCard({
 
   const likeMutation = useMutation(
     trpc.post.toggleLike.mutationOptions({
-      onSuccess: invalidate,
+      onSuccess: async result => {
+        setLiked(result.liked);
+        setLikeCount(result.likeCount);
+        await invalidate();
+      },
       onError: (error) => toast.error(tError(error)),
     }),
   );
@@ -155,7 +160,12 @@ export const PostCard = memo(function PostCard({
   const bookmarkMutation = useMutation(
     trpc.post.toggleBookmark.mutationOptions({
       onSuccess: async (result) => {
-        toast.success(result.bookmarked ? t("post.savedBookmarks") : t("post.removedBookmarks"));
+        setBookmarked(result.bookmarked);
+        toast.success(result.bookmarked ? t("post.saved") : t("post.removedBookmarks"), {
+          id: `bookmark-${post.id}`,
+          position: "bottom-center",
+          duration: 1800,
+        });
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -639,7 +649,8 @@ export const PostCard = memo(function PostCard({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button
+          <PostActionButton
+            action="like"
             type="button"
             variant="ghost"
             size="sm"
@@ -664,9 +675,8 @@ export const PostCard = memo(function PostCard({
               })
             }
           >
-            <Heart className={cn("size-[18px] shrink-0", liked && "fill-current")} strokeWidth={1.8} aria-hidden="true" />
             {!hideStats && <span className="tabular-nums">{compactCount(clampCount(likeCount))}</span>}
-          </Button>
+          </PostActionButton>
 
           <span
             className="inline-flex min-h-11 min-w-0 items-center gap-1 px-1.5 text-[13px] tabular-nums text-muted-foreground"
@@ -677,7 +687,8 @@ export const PostCard = memo(function PostCard({
             {!hideStats && <span className="tabular-nums">{compactCount(displayViewCount(post.viewCount))}</span>}
           </span>
 
-          <Button
+          <PostActionButton
+            action="bookmark"
             type="button"
             variant="ghost"
             size="sm"
@@ -696,9 +707,7 @@ export const PostCard = memo(function PostCard({
                 );
               })
             }
-          >
-            <Bookmark className={cn("size-[18px] shrink-0", bookmarked && "fill-current")} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
+          />
 
           <Button
             ref={shareButtonRef}
