@@ -11,10 +11,10 @@ A database row is not a public response.
 
 ## Find a model
 
-The incommon schema in `packages/db/prisma/schema` contains **120 Prisma
-models in 12 files**. The **19 tracked migrations** in
-`packages/db/prisma/migrations` create 120 application tables, from
-`20261213000000_baseline_initial` through `20261217040000_bot_tokens`.
+The incommon schema in `packages/db/prisma/schema` contains **131 Prisma
+models in 16 files**. The **28 tracked migrations** in
+`packages/db/prisma/migrations` create 131 application tables, from
+`20261213000000_baseline_initial` through `20261218050000_space_rules_pin`.
 These are repository counts, not a reading from a running database.
 
 | File | Models | Start here for |
@@ -23,8 +23,12 @@ These are repository counts, not a reading from a running database.
 | `account.prisma` | 4 | Two-factor sign-in, deactivation, deletion and login history |
 | `beta1.prisma` | 1 | Passkeys |
 | `beta.prisma` | 6 | Invites, reservations, redemptions, waitlist, feedback and tour |
-| `bots.prisma` | 1 | Bot credentials issued by a user |
-| `schema.prisma` | 38 | Posts, follows, conversations, calls, rooms, stories and collections |
+| `bots.prisma` | 4 | Bot credentials, OAuth applications, requests and codes |
+| `bot-account.prisma` | 1 | Separate bot identities and owner controls |
+| `bot-chat.prisma` | 2 | Bot conversations and messages |
+| `community-invites.prisma` | 1 | Community invite issuance and acceptance |
+| `feed.prisma` | 1 | Feed preference revisions, languages and topics |
+| `schema.prisma` | 41 | Posts, receipts, private reply media, conversations, calls and collections |
 | `social.prisma` | 10 | Friends, audiences, story elements and profiles |
 | `etap1.prisma` | 8 | Message metadata, receipts, comments, stickers, push and jobs |
 | `live.prisma` | 3 | LiveKit sessions, admission and device settings |
@@ -229,6 +233,20 @@ pnpm audit:migrations
 It checks tracked SQL against model tables, columns, indexes and foreign
 keys. It does **not** execute SQL, validate every type or default, or
 check a live database. For release commands, use [tests and deployment](./operations.mdx).
+
+After replaying the migrations on a **dedicated disposable database**,
+run this read-only check from `packages/db` to compare PostgreSQL with
+the Prisma models, not just the migration ledger:
+
+```bash
+pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
+```
+
+Exit code 2 means Prisma detected drift; review it instead of applying
+generated DDL. SQL-only constraints and partial indexes need separate
+checks. Use the default `public` schema: a second schema in an existing
+database does not isolate extension installation or the baseline's
+constraint-name checks.
 
 1. **Match the target.** The runtime uses `DATABASE_URL` through the
    Prisma Neon adapter. The CLI prefers `DATABASE_URL_UNPOOLED` when

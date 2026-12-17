@@ -121,6 +121,9 @@ BACKUP_MODE=docker ENV_FILE=.env.production bash scripts/backup.sh /srv/backups/
 ```
 
 - Custom `pg_dump` format (compression, selective restore), `--no-owner`.
+  Each run privately stages its own randomly suffixed archive, publishes
+  the SHA-256 sidecar first, then renames the completed dump into place.
+  Install `sha256sum` or `shasum` on the host. Keep both files together.
 - Requires `pg_dump` (the postgresql-client package) at a version ≥ the
   server version.
 - Schedule (cron example, 03:17 in the scheduler’s timezone; inject the
@@ -155,9 +158,16 @@ before confirming.
 )
 ```
 
-- `scripts/restore.sh` verifies a checksum if the sidecar exists, asks for confirmation
-  (unless `RESTORE_YES=1`), and runs `pg_restore --clean --if-exists` — it
-  **overwrites** objects in the target database.
+- `scripts/restore.sh` requires a matching `.dump.sha256` sidecar and asks
+  for confirmation unless `RESTORE_YES=1`. For a legacy backup without a
+  sidecar, recover its digest from independently trusted records first.
+  A checksum alone cannot authenticate an untrusted backup.
+- `pg_restore --clean --if-exists --single-transaction --exit-on-error`
+  **overwrites** target objects on success but rolls back cleanup and
+  restoration together on error. Keep writers offline and allow sufficient
+  locks and free space for the entire transaction.
+- Run `bash scripts/backup-restore.test.sh` for offline wrapper checks.
+  This does not replace the real scratch restore above.
 - Test a restore at least once a month and after every change to the backup
   procedure; record the date and result (checklist in beta-readiness).
 - Production restore: stop the application, restore, apply migrations newer

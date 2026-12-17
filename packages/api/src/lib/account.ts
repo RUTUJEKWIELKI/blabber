@@ -45,6 +45,17 @@ export function deletionDate(requestedAt: Date): Date {
   return new Date(requestedAt.getTime() + DELETION_GRACE_DAYS * DAY_MS);
 }
 
+// A legacy double-submit can have identical timestamps. On ties, prefer
+// evidence of cancellation over an arbitrary active row. New requests
+// advance the timestamp under the account lock.
+export function latestDeletionOrder() {
+  return [
+    { requestedAt: "desc" as const },
+    { cancelledAt: { sort: "desc" as const, nulls: "last" as const } },
+    { id: "desc" as const },
+  ];
+}
+
 export type DeletionState =
   | { status: "none" }
   | { status: "grace"; requestedAt: Date; deleteAfter: Date; daysLeft: number }

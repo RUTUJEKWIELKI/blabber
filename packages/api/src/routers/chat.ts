@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
 import {
   canReceiveCall,
@@ -21,6 +22,7 @@ import {
 } from "../lib/chat";
 import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
+import { isUniqueViolation } from "../lib/prisma-errors";
 import { publish, type RealtimeEvent } from "../lib/realtime";
 import { plainTextSnippet } from "../lib/text";
 import { createPresignedDownloadUrls, extractUploadKey, isSafeUploadKey } from "../lib/s3";
@@ -437,14 +439,135 @@ async function requireDmWriteAccess(
   ) {
     throw forbidden("You cannot message this person");
   }
-  // An edit does not create another message. New sends and forwards share
-  // the same one-message budget until the other person accepts the DM.
+  // Editing or replaying an existing send does not consume another slot.
+  // The insertion transaction enforces the shared send/forward budget.
   if (peer.status === "request" && operation === "interact") {
     throw forbidden("Wait for them to accept your message request");
   }
-  if (peer.status === "request" && (operation === "send" || operation === "forward")) {
-    const sent = await ctx.db.message.count({ where: { conversationId, senderId: me(ctx) } });
-    if (sent >= 1) throw forbidden("Wait for them to accept your message request");
+  return peer.status;
+}
+
+type ChatWrite = {
+  conversationId: string;
+  content?: string | null;
+  mediaKey?: string | null;
+  mediaUrl?: string | null;
+  mediaName?: string | null;
+  mediaType?: string | null;
+  sticker?: string | null;
+  replyToId?: string | null;
+  forwardedFromId?: string;
+  poll?: { question: string; options: string[] } | null;
+  clientMessageId?: string | null;
+  scheduledAt?: Date | null;
+  disappearingSeconds?: number | null;
+};
+
+/** A message must never commit without its attachment, receipt or publication state. */
+async function writeChatMessage(
+  ctx: { db: Context["db"]; session: Ctx["session"] },
+  conversation: { type: string; disappearingSeconds: number | null },
+  input: ChatWrite,
+) {
+  const { conversationId, clientMessageId, forwardedFromId } = input;
+  const senderId = me(ctx);
+  const receipt = clientMessageId ? {
+    conversationId_senderId_clientMessageId: { conversationId, senderId, clientMessageId },
+  } : null;
+  const write = () => ctx.db.$transaction(async tx => {
+    const current = { ...ctx, db: tx };
+    const dm = conversation.type === "dm";
+    const membership = () => requireParticipant(current, conversationId, { allowRequest: dm && !forwardedFromId });
+    const peerStatus = () => requireDmWriteAccess(current, conversationId, forwardedFromId ? "forward" : "send");
+    let member = await membership();
+    let pending = dm && await peerStatus() === "request";
+    if (pending || member.status === "request") {
+      // Both sides lock the same request row. A concurrent first reply may
+      // already have accepted it, so refresh eligibility before deduplicating.
+      await tx.$queryRaw`SELECT 1 FROM "conversation_participant"
+        WHERE "conversationId" = ${conversationId} AND status = 'request'
+        ORDER BY "userId" FOR UPDATE`;
+      member = await membership();
+      pending = await peerStatus() === "request";
+    }
+    if (!forwardedFromId && containsEveryone(input.content) && !canUseEveryone(member.role)) {
+      throw forbidden("Only moderators can mention everyone");
+    }
+    if ((!dm || forwardedFromId) && !canWriteInConversation(conversation.type, member.role, member.status)) {
+      throw forbidden(
+        conversation.type === "channel" && !forwardedFromId
+          ? "Only moderators can post in this channel"
+          : "You cannot write in this conversation",
+      );
+    }
+    if (receipt) {
+      const prior = await tx.messageMeta.findUnique({ where: receipt, select: { messageId: true } });
+      if (prior) return { replay: prior.messageId } as const;
+    }
+    if (pending && await tx.message.count({ where: { conversationId, senderId } })) {
+      throw forbidden("Wait for them to accept your message request");
+    }
+    if (input.replyToId) {
+      const replyTo = await tx.message.findUnique({
+        where: { id: input.replyToId }, select: { conversationId: true },
+      });
+      if (!replyTo || replyTo.conversationId !== conversationId) throw notFound("message");
+    }
+    if (dm && member.status === "request") {
+      // Accept only if the reply itself commits and the request is still open.
+      await tx.conversationParticipant.update({
+        where: { conversationId_userId: { conversationId, userId: senderId }, status: "request" },
+        data: { status: "active" },
+      });
+    }
+    // A legacy forward can legitimately have no side row. A failed read
+    // must not be mistaken for that case and create an empty attachment.
+    const sourceMeta = forwardedFromId
+      ? await tx.messageMeta.findUnique({ where: { messageId: forwardedFromId }, select: { mediaKey: true } })
+      : null;
+    const mediaKey = sourceMeta?.mediaKey ?? input.mediaKey ?? null;
+    const now = new Date();
+    const scheduled = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : null;
+    const message = await tx.message.create({
+      data: {
+        conversationId, senderId, forwardedFromId,
+        content: input.content ?? null,
+        mediaUrl: mediaKey ? null : (input.mediaUrl ?? null),
+        mediaType: input.mediaType ?? null,
+        mediaName: input.mediaName ?? null,
+        replyToId: input.replyToId ?? null,
+        sticker: input.sticker ?? null,
+        poll: input.poll ?? undefined,
+        pollVotes: input.poll ? {} : undefined,
+        scheduledAt: input.scheduledAt ?? null,
+        expiresAt: disappearingExpiresAt(
+          scheduled ?? now, input.disappearingSeconds ?? conversation.disappearingSeconds,
+        ),
+      },
+      include: messageInclude,
+    });
+    await tx.messageMeta.create({
+      data: {
+        messageId: message.id, conversationId, senderId,
+        clientMessageId: clientMessageId ?? null, mediaKey, publishedAt: scheduled ? null : now,
+      },
+    });
+    await tx.conversation.updateMany({
+      where: { id: conversationId, OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: message.createdAt } }] },
+      data: { lastMessageAt: message.createdAt },
+    });
+    return { message, now, scheduled } as const;
+  });
+  try {
+    return await write();
+  } catch (error) {
+    // The failed transaction already rolled back its message. Look up only
+    // the winner for this sender and conversation, outside the transaction.
+    if (receipt && isUniqueViolation(error)) {
+      const winner = await ctx.db.messageMeta.findUnique({ where: receipt, select: { messageId: true } });
+      if (winner) return { replay: winner.messageId } as const;
+    }
+    throw error;
   }
 }
 
@@ -523,81 +646,91 @@ export const chatRouter = router({
       if (input.userId === me(ctx)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot message yourself" });
       }
-      const target = await ctx.db.user.findUnique({
-        where: { id: input.userId },
-        select: { id: true, isPrivate: true, chatWhoCanMessage: true },
-      });
-      if (!target) throw notFound("profile");
-      if (await isBlockedEitherWay(ctx, input.userId)) {
-        throw forbidden("You cannot message this person");
-      }
-      const existing = await ctx.db.conversation.findFirst({
-        where: {
-          type: "dm",
-          AND: [
-            { participants: { some: { userId: me(ctx) } } },
-            { participants: { some: { userId: input.userId } } },
-          ],
-        },
-        include: { participants: true },
-      });
-      if (existing) {
-        // Reopening a DM I left reactivates my side; the other side keeps
-        // its status (a pending request stays pending).
-        const mine = existing.participants.find((row: any) => row.userId === me(ctx));
-        if (mine && mine.status !== "active") {
-          await ctx.db.conversationParticipant.update({
-            where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) } },
-            data: { status: "active", leftAt: null },
-          });
-        }
-        const other = existing.participants.find((row: any) => row.userId === input.userId);
-        return { conversationId: existing.id, requestPending: other?.status === "request" };
-      }
-      // Anti-spam: cap brand-new DMs per rolling day.
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const recent = await ctx.db.conversation.count({
-        where: { type: "dm", createdById: me(ctx), createdAt: { gte: since } },
-      });
-      if (recent >= 20) {
-        throw new TRPCError({
-          code: "TOO_MANY_REQUESTS",
-          message: "Too many new conversations today, try again later",
+      const { created, conversationId, requestPending } = await ctx.db.$transaction(async tx => {
+        // There is no unique key for the unordered pair in the participant table.
+        // Lock that pair only, also covering simultaneous starts from opposite sides.
+        const pair = JSON.stringify([me(ctx), input.userId].sort());
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('chat.dm.pair'), hashtext(${pair}))`;
+        const current = { ...ctx, db: tx };
+        const target = await tx.user.findUnique({
+          where: { id: input.userId },
+          select: { id: true, isPrivate: true, chatWhoCanMessage: true },
         });
-      }
-      const [senderFollowsRecipient, recipientFollowsSender] = await Promise.all([
-        follows(ctx, me(ctx), input.userId),
-        follows(ctx, input.userId, me(ctx)),
-      ]);
-      const requestPending = dmNeedsRequest({
-        recipientIsPrivate: target.isPrivate,
-        senderFollowsRecipient,
-        recipientFollowsSender,
-        chatWhoCanMessage: target.chatWhoCanMessage,
-      });
-      const conversation = await ctx.db.conversation.create({
-        data: {
-          type: "dm",
-          createdById: me(ctx),
-          participants: {
-            create: [
-              { userId: me(ctx), role: "owner", status: "active" },
-              {
-                userId: input.userId,
-                role: "member",
-                status: requestPending ? "request" : "active",
-              },
+        if (!target) throw notFound("profile");
+        if (await isBlockedEitherWay(current, input.userId)) {
+          throw forbidden("You cannot message this person");
+        }
+        const existing = await tx.conversation.findFirst({
+          where: {
+            type: "dm",
+            AND: [
+              { participants: { some: { userId: me(ctx) } } },
+              { participants: { some: { userId: input.userId } } },
             ],
           },
-        },
+          // Old duplicates can exist: both peers must reopen the same thread.
+          orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+          include: { participants: true },
+        });
+        if (existing) {
+          // Reopening a DM I left reactivates my side; the other side keeps
+          // its status (a pending request stays pending).
+          const mine = existing.participants.find(row => row.userId === me(ctx));
+          if (mine && mine.status !== "active") {
+            await tx.conversationParticipant.update({
+              where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) } },
+              data: { status: "active", leftAt: null },
+            });
+          }
+          const other = existing.participants.find(row => row.userId === input.userId);
+          return { created: false, conversationId: existing.id, requestPending: other?.status === "request" };
+        }
+        // Serialize the rolling-day count only for new DMs by the same sender.
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('chat.dm.creator'), hashtext(${me(ctx)}))`;
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const recent = await tx.conversation.count({
+          where: { type: "dm", createdById: me(ctx), createdAt: { gte: since } },
+        });
+        if (recent >= 20) {
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: "Too many new conversations today, try again later",
+          });
+        }
+        const [senderFollowsRecipient, recipientFollowsSender] = await Promise.all([
+          follows(current, me(ctx), input.userId),
+          follows(current, input.userId, me(ctx)),
+        ]);
+        const requestPending = dmNeedsRequest({
+          recipientIsPrivate: target.isPrivate,
+          senderFollowsRecipient,
+          recipientFollowsSender,
+          chatWhoCanMessage: target.chatWhoCanMessage,
+        });
+        const conversation = await tx.conversation.create({
+          data: {
+            type: "dm",
+            createdById: me(ctx),
+            participants: {
+              create: [
+                { userId: me(ctx), role: "owner", status: "active" },
+                {
+                  userId: input.userId,
+                  role: "member",
+                  status: requestPending ? "request" : "active",
+                },
+              ],
+            },
+          },
+        });
+        return { created: true, conversationId: conversation.id, requestPending };
       });
-      publish([input.userId], {
-        type: "conversation",
-        conversationId: conversation.id,
-        userId: me(ctx),
-        payload: { requestPending },
-      });
-      return { conversationId: conversation.id, requestPending };
+      if (created) {
+        publish([input.userId], {
+          type: "conversation", conversationId, userId: me(ctx), payload: { requestPending },
+        });
+      }
+      return { conversationId, requestPending };
     }),
 
   createGroup: protectedProcedure
@@ -892,125 +1025,24 @@ export const chatRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const conversation = await getConversation(ctx, input.conversationId);
-      const participant = await requireParticipant(ctx, input.conversationId, {
-        allowRequest: conversation.type === "dm",
-      });
       if (input.mediaKey && !isSafeUploadKey(input.mediaKey)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid attachment" });
       }
       if (!input.content && !input.mediaUrl && !input.mediaKey && !input.sticker && !input.poll) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
       }
-      if (containsEveryone(input.content) && !canUseEveryone(participant.role)) {
-        throw forbidden("Only moderators can mention everyone");
+      const result = await writeChatMessage(ctx, conversation, input);
+      if (result.replay !== undefined) {
+        const existing = await fetchMessageDto(ctx, result.replay);
+        if (!existing) throw notFound("message");
+        return existing;
       }
-      if (conversation.type === "dm") {
-        await requireDmWriteAccess(ctx, input.conversationId, "send");
-        if (participant.status === "request") {
-          // Replying to a message request accepts it.
-          await ctx.db.conversationParticipant.update({
-            where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
-            data: { status: "active" },
-          });
-          participant.status = "active";
-        }
-      } else if (!canWriteInConversation(conversation.type, participant.role, participant.status)) {
-        throw forbidden(
-          conversation.type === "channel"
-            ? "Only moderators can post in this channel"
-            : "You cannot write in this conversation",
-        );
-      }
-      if (input.clientMessageId) {
-        const existingMeta = await ctx.db.messageMeta
-          .findUnique({
-            where: {
-              conversationId_senderId_clientMessageId: {
-                conversationId: input.conversationId,
-                senderId: me(ctx),
-                clientMessageId: input.clientMessageId,
-              },
-            },
-          })
-          .catch(() => null);
-        if (existingMeta) {
-          const existing = await fetchMessageDto(ctx, existingMeta.messageId);
-          if (existing) return existing;
-        }
-      }
-      if (input.replyToId) {
-        const replyTo = await ctx.db.message.findUnique({
-          where: { id: input.replyToId },
-          select: { conversationId: true },
-        });
-        if (!replyTo || replyTo.conversationId !== input.conversationId) {
-          throw notFound("message");
-        }
-      }
-      const now = new Date();
-      const message = await ctx.db.message.create({
-        data: {
-          conversationId: input.conversationId,
-          senderId: me(ctx),
-          content: input.content ?? null,
-          // Private attachments store only the object key (in MessageMeta).
-          mediaUrl: input.mediaKey ? null : (input.mediaUrl ?? null),
-          mediaType: input.mediaType ?? null,
-          mediaName: input.mediaName ?? null,
-          replyToId: input.replyToId ?? null,
-          sticker: input.sticker ?? null,
-          poll: input.poll ?? undefined,
-          pollVotes: input.poll ? {} : undefined,
-          scheduledAt: input.scheduledAt ?? null,
-          expiresAt: disappearingExpiresAt(
-            input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now,
-            input.disappearingSeconds ?? conversation.disappearingSeconds,
-          ),
-        },
-        include: messageInclude,
-      });
-      try {
-        await ctx.db.messageMeta.create({
-          data: {
-            messageId: message.id,
-            conversationId: input.conversationId,
-            senderId: me(ctx),
-            clientMessageId: input.clientMessageId ?? null,
-            mediaKey: input.mediaKey ?? null,
-            publishedAt:
-              !input.scheduledAt || input.scheduledAt <= now ? now : null,
-          },
-        });
-      } catch (error) {
-        // Concurrent resend with the same clientMessageId won the race:
-        // drop our duplicate row and return the original.
-        if (input.clientMessageId) {
-          await ctx.db.message.delete({ where: { id: message.id } }).catch(() => undefined);
-          const winner = await ctx.db.messageMeta.findUnique({
-            where: {
-              conversationId_senderId_clientMessageId: {
-                conversationId: input.conversationId,
-                senderId: me(ctx),
-                clientMessageId: input.clientMessageId,
-              },
-            },
-          });
-          if (winner) {
-            const dto = await fetchMessageDto(ctx, winner.messageId);
-            if (dto) return dto;
-          }
-        }
-        throw error;
-      }
-      await ctx.db.conversation.update({
-        where: { id: input.conversationId },
-        data: { lastMessageAt: message.createdAt },
-      });
+      const { message, now, scheduled } = result;
       await attachMetas(ctx, [message]);
       const dto = serializeMessage(message, me(ctx));
       // Scheduled messages go out when due; until then only the author
       // sees them, so nothing is published now.
-      if (!input.scheduledAt || input.scheduledAt <= now) {
+      if (!scheduled) {
         const recipients = await ctx.db.conversationParticipant.findMany({
           where: {
             conversationId: input.conversationId,
@@ -1156,55 +1188,19 @@ export const chatRouter = router({
       const { message } = await requireMessage(ctx, input.messageId);
       if (message.deletedAt) throw forbidden("That message was deleted");
       const target = await getConversation(ctx, input.conversationId);
-      const participant = await requireParticipant(ctx, input.conversationId);
-      if (!canWriteInConversation(target.type, participant.role, participant.status)) {
-        throw forbidden("You cannot write in this conversation");
-      }
-      if (target.type === "dm") await requireDmWriteAccess(ctx, input.conversationId, "forward");
       // Forwarding supplies IDs only, so check the copied fields as well.
       assertAllowedContent({
         content: message.content, mediaUrl: message.mediaUrl,
         mediaName: message.mediaName, sticker: message.sticker,
       });
-      const created = await ctx.db.message.create({
-        data: {
-          conversationId: input.conversationId,
-          senderId: me(ctx),
-          content: message.content,
-          mediaUrl: message.mediaUrl,
-          mediaType: message.mediaType,
-          mediaName: message.mediaName,
-          sticker: message.sticker,
-          forwardedFromId: message.id,
-          expiresAt: disappearingExpiresAt(new Date(), target.disappearingSeconds),
-        },
-        include: messageInclude,
+      const result = await writeChatMessage(ctx, target, {
+        conversationId: input.conversationId,
+        forwardedFromId: message.id,
+        content: message.content, mediaUrl: message.mediaUrl, mediaType: message.mediaType,
+        mediaName: message.mediaName, sticker: message.sticker,
       });
-      const sourceMeta = await ctx.db.messageMeta
-        .findUnique({ where: { messageId: message.id } })
-        .catch(() => null);
-      await ctx.db.messageMeta
-        .create({
-          data: {
-            messageId: created.id,
-            conversationId: input.conversationId,
-            senderId: me(ctx),
-            mediaKey: sourceMeta?.mediaKey ?? null,
-            publishedAt: new Date(),
-          },
-        })
-        .catch(() => undefined);
-      if (sourceMeta?.mediaKey) {
-        // Forwarded private attachment: no public URL on the copy either.
-        await ctx.db.message
-          .update({ where: { id: created.id }, data: { mediaUrl: null } })
-          .catch(() => undefined);
-        created.mediaUrl = null;
-      }
-      await ctx.db.conversation.update({
-        where: { id: input.conversationId },
-        data: { lastMessageAt: created.createdAt },
-      });
+      if (result.replay !== undefined) throw notFound("message");
+      const created = result.message;
       await attachMetas(ctx, [created]);
       const dto = serializeMessage(created, me(ctx));
       await publishToConversation(ctx, input.conversationId, { type: "message", message: dto });
@@ -1220,8 +1216,12 @@ export const chatRouter = router({
       if (input.optionIndex >= message.poll.options.length) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "That poll option does not exist" });
       }
-      const pollVotes = { ...(message.pollVotes ?? {}), [me(ctx)]: input.optionIndex };
-      await ctx.db.message.update({ where: { id: input.messageId }, data: { pollVotes } });
+      // Merge into the locked row instead of replacing all votes with a stale snapshot.
+      const voted = await ctx.db.$executeRaw`
+        UPDATE "message" SET "pollVotes" = COALESCE("pollVotes", '{}'::jsonb)
+          || jsonb_build_object(${me(ctx)}::text, ${input.optionIndex}::integer)
+        WHERE id = ${input.messageId} AND "deletedAt" IS NULL AND poll IS NOT NULL`;
+      if (!voted) throw notFound("poll");
       const dto = await fetchMessageDto(ctx, input.messageId);
       await publishToConversation(ctx, message.conversationId, {
         type: "message-edited",
@@ -1634,26 +1634,29 @@ export const chatRouter = router({
         await requireDmWriteAccess(ctx, call.conversationId, "interact");
       }
       const payload = directCleanup ? {} : input.payload;
-      const signal = await ctx.db.callSignal.create({
-        data: {
-          callId: input.callId,
-          fromUserId: me(ctx),
-          type: input.type,
-          payload: (payload ?? {}) as any,
-        },
-      });
-      if (input.type === "answer" && call.status === "ringing") {
-        await ctx.db.callLog.update({ where: { id: input.callId }, data: { status: "active" } });
-      }
-      if (input.type === "hangup" || input.type === "reject") {
-        await ctx.db.callLog.update({
-          where: { id: input.callId },
-          data: {
-            status: input.type === "reject" ? "rejected" : "ended",
-            endedAt: new Date(),
-          },
-        });
-      }
+      const data = {
+        callId: input.callId,
+        fromUserId: me(ctx),
+        type: input.type,
+        payload: (payload ?? {}) as any,
+      };
+      // Persist the transition and its signal together. A delayed answer
+      // must not reopen an ended call. ICE remains a single insert.
+      const transition = input.type === "answer"
+        ? { status: "active" }
+        : input.type === "hangup" || input.type === "reject"
+          ? { status: input.type === "reject" ? "rejected" : "ended", endedAt: new Date() }
+          : null;
+      const signal = transition
+        ? await ctx.db.$transaction(async tx => {
+            const changed = await tx.callLog.updateMany({
+              where: { id: input.callId, status: { in: ["ringing", "active"] }, endedAt: null },
+              data: transition,
+            });
+            if (!changed.count) throw new TRPCError({ code: "CONFLICT" });
+            return tx.callSignal.create({ data });
+          })
+        : await ctx.db.callSignal.create({ data });
       const recipients = await callRecipients(ctx, call);
       publish(
         recipients.filter((id) => id !== me(ctx)),
@@ -1674,14 +1677,13 @@ export const chatRouter = router({
       await requireCallParty(ctx, input.callId);
       const rows = await ctx.db.callSignal.findMany({
         where: { callId: input.callId },
-        orderBy: { createdAt: "asc" },
+        // Apply the cursor before the page limit, including millisecond ties.
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        ...(input.sinceId ? { cursor: { id: input.sinceId, callId: input.callId }, skip: 1 } : {}),
         take: 500,
       });
-      const start = input.sinceId
-        ? rows.findIndex((row: any) => row.id === input.sinceId) + 1
-        : 0;
       return {
-        items: rows.slice(start).map((row: any) => ({
+        items: rows.map(row => ({
           id: row.id,
           callId: row.callId,
           fromUserId: row.fromUserId,
