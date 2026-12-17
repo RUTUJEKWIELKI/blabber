@@ -182,7 +182,7 @@ export function ProfileHeader({
       className="@container min-w-0 space-y-3 wrap-anywhere"
     >
       <article className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-(--shadow-card)">
-        <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} />
+        <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="profile-cover" />
         <header className="px-4 pb-4 @md:px-6 @md:pb-5">
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
             <UserAvatar
@@ -327,7 +327,7 @@ export function ProfileHeader({
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @md:px-6 [&::-webkit-details-marker]:hidden">
               <Lock className="size-4" aria-hidden="true" />
               {t("social.profile3Title")}
-              <ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown className="profile-chevron ml-auto size-4 group-open:rotate-180" aria-hidden="true" />
             </summary>
             <dl className="grid gap-x-6 gap-y-3 px-4 pt-1 pb-4 @md:grid-cols-2 @md:px-6">
               <div>

@@ -158,6 +158,11 @@ export async function notifyPostPublished(
     quotedAuthorId?: string | null;
   },
 ): Promise<void> {
+  // No recipients means no preview-policy or deduplication reads. A caller
+  // may pass an already resolved author instead of the original post ID.
+  const usernames = parseMentions(post.content ?? "");
+  if (!post.parentId && !post.quotedPostId && !post.parentAuthorId && !post.quotedAuthorId && !usernames.length) return;
+
   // The notification inbox can show a post preview. Keep restricted
   // and warning-gated publication out of that separate visibility surface.
   if (db.postMetaSocial?.findUnique) {
@@ -211,7 +216,6 @@ export async function notifyPostPublished(
     postId: post.id,
   });
 
-  const usernames = parseMentions(post.content ?? "");
   if (usernames.length) {
     const users = await db.user.findMany({
       where: { username: { in: usernames } },

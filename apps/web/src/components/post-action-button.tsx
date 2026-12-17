@@ -1,6 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { Bookmark, Heart } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 type Props = ComponentProps<typeof Button> & {
   action: "like" | "bookmark";
@@ -12,6 +12,22 @@ export function PostActionButton({ action, onClick, children, ...props }: Props)
   const [animate, setAnimate] = useState(false);
   const pressed = props["aria-pressed"];
   const Icon = action === "like" ? Heart : Bookmark;
+  const icon = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    if (!animate) return;
+    // A reduced-motion click has no keyframes, and cancelling a running
+    // animation never fires animationend. Neither should replay later.
+    const effect = pressed && icon.current?.getAnimations?.().find(item => "animationName" in item);
+    if (!effect) {
+      setAnimate(false);
+      return;
+    }
+    let current = true;
+    const finish = () => { if (current) setAnimate(false); };
+    void effect.finished.then(finish, finish);
+    return () => { current = false; };
+  }, [animate, pressed]);
 
   return (
     <Button
@@ -27,7 +43,7 @@ export function PostActionButton({ action, onClick, children, ...props }: Props)
         data-action={action}
         data-animate={(animate && pressed) || undefined}
       >
-        <Icon className="size-full" strokeWidth={1.8} onAnimationEnd={() => setAnimate(false)} />
+        <Icon ref={icon} className="size-full" strokeWidth={1.8} />
       </span>
       {children}
     </Button>

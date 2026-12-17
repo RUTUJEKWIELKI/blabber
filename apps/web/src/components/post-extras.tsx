@@ -89,7 +89,7 @@ export function PollView({ post }: { post: FeedPost }) {
               );
             }}
             className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-[12px] border px-3 text-left text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-primary/15" style={{ width: `${Math.min(100, Math.max(0, option.percent))}%` }} />
+            <span aria-hidden="true" className="post-poll-fill absolute inset-0 origin-left bg-primary/15 rtl:origin-right" style={{ transform: `scaleX(${Math.min(100, Math.max(0, option.percent)) / 100})` }} />
             <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatPercent(option.percent / 100, language, 2)}</span></span>
           </button>
         ))}

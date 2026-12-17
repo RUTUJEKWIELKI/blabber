@@ -1,5 +1,4 @@
 import { HStack } from "@astryxdesign/core/Stack";
-import { Button } from "@blabber/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@blabber/ui/components/tabs";
 import { MessageCircle, Newspaper, UserRound } from "lucide-react";
 import { useId, useState } from "react";
@@ -43,7 +42,7 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
         alt=""
         width={560}
         height={220}
-        className="min-h-32 w-full grow rounded-lg object-cover"
+        className="landing-print min-h-32 w-full grow rounded-lg object-cover"
       />
       <HStack className="-mx-3 -mt-2" justify="between" wrap="wrap">
         <PostActionButton
@@ -79,7 +78,7 @@ function SampleConversation({ t }: DemoProps) {
   return (
     <article className="flex h-full flex-col px-4 py-5 @sm/demo:p-6">
       <Byline t={t} />
-      <ol className="mt-4 flex grow flex-col justify-evenly gap-3 border-t border-border pt-4 text-base @sm/demo:gap-5 @sm/demo:pt-6">
+      <ol className="landing-replies mt-4 flex grow flex-col justify-evenly gap-3 border-t border-border pt-4 text-base @sm/demo:gap-5 @sm/demo:pt-6">
         {(["landing.demo.ask", "landing.demo.answer", "landing.demo.reply"] as const).map((key) => {
           const fromMia = key === "landing.demo.answer";
           return (
@@ -107,7 +106,7 @@ function SampleProfile({ t }: DemoProps) {
         src={portrait}
         width={88}
         height={88}
-        className="relative -mt-12 ml-3 size-22 rounded-full ring-4 ring-card"
+        className="landing-portrait relative -mt-12 ml-3 size-22 rounded-full ring-4 ring-card"
         alt=""
       />
       <p className="mt-4">
@@ -133,14 +132,10 @@ export function LandingDemo() {
       <figcaption id={caption} className="mb-2 flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground">
         {t("landing.demo.label")}
         <svg aria-hidden="true" viewBox="0 0 52 38" className="mr-3 w-11 shrink-0 text-primary-text">
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2.5"
-            d="M3 16C36 27 47 7 37 4c-9-3-15 14 10 29m-13-2 14 3-2-12"
-          />
+          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5">
+            <path className="landing-pointer" pathLength={1} d="M3 16C36 27 47 7 37 4c-9-3-15 14 10 29" />
+            <path className="landing-tip" pathLength={1} d="M34 31l14 3-2-12" />
+          </g>
         </svg>
       </figcaption>
       <Tabs

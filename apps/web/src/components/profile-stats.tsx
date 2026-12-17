@@ -139,7 +139,7 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
               <strong className="max-w-full text-lg leading-6 font-semibold tabular-nums">{formatNumber(count)}</strong>
               <small className="max-w-full text-meta text-muted-foreground group-aria-expanded:text-primary-text">
                 {label}
-                <ChevronDown className="ml-0.5 hidden size-3.5 align-middle group-aria-expanded:rotate-180 @md:inline" aria-hidden="true" />
+                <ChevronDown className="profile-chevron ml-0.5 hidden size-3.5 align-middle group-aria-expanded:rotate-180 @md:inline" aria-hidden="true" />
               </small>
             </button>
           </li>

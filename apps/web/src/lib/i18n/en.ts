@@ -882,7 +882,7 @@ export const en = {
   "status.serverTime": "Server time",
   "status.endpoint": "Endpoint",
   "status.http": "HTTP",
-  "status.responseTime": "Response time",
+  "status.responseTime": "Health check response time",
   "status.checked": "Checked",
   "status.noHealthRoute": "The server has no {health} route yet, so this check used {root}. Version, database and server time will appear here once {health} reports them.",
   "tags.followingToast": "Following #{tag} — it now feeds your Following tab",
