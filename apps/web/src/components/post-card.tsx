@@ -8,6 +8,8 @@ import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent }
 import { toast } from "sonner";
 
 import { PostActionButton } from "./post-action-button";
+import { refreshPostReaction } from "./post-reactions";
+import { cachedViewer } from "@/lib/viewer-cache";
 import { formatCompactNumber, formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
 import { clampCount, displayViewCount } from "@/lib/feed-ui";
 import { useI18n } from "@/lib/i18n";
@@ -97,9 +99,11 @@ export const PostCard = memo(function PostCard({
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const editEditor = useRichTextEditor({ value: draft, onChange: setDraft, textareaRef: editTextareaRef });
   const editFullscreen = useFullscreen<HTMLFormElement>();
+  const article = useRef<HTMLElement>(null);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [bookmarked, setBookmarked] = useState(Boolean(post.bookmarkedByMe));
+  const [bookmarkNote, setBookmarkNote] = useState(post.bookmarkNote);
   const [reposted, setReposted] = useState(Boolean(post.repostedByMe));
   const [repostCount, setRepostCount] = useState(post.repostCount ?? 0);
   const [pinned, setPinned] = useState(Boolean(post.pinnedAt));
@@ -132,15 +136,35 @@ export const PostCard = memo(function PostCard({
   const quiet = useQuiet();
   const hideStats = quiet.active && quiet.prefs.quietHideStats;
 
+  // A refresh of one field must not undo another pending reaction, or
+  // reset a confirmed count when editing the post or changing its pin.
   useEffect(() => {
+    if (inFlightRef.current.has("like")) return;
     setLiked(post.likedByMe);
     setLikeCount(post.likeCount);
+  }, [post.id, post.likedByMe, post.likeCount]);
+  useEffect(() => {
+    if (inFlightRef.current.has("bookmark")) return;
     setBookmarked(Boolean(post.bookmarkedByMe));
+    setBookmarkNote(post.bookmarkNote);
+  }, [post.id, post.bookmarkedByMe, post.bookmarkNote]);
+  useEffect(() => {
+    if (inFlightRef.current.has("repost")) return;
     setReposted(Boolean(post.repostedByMe));
     setRepostCount(post.repostCount ?? 0);
-    setPinned(Boolean(post.pinnedAt));
+  }, [post.id, post.repostedByMe, post.repostCount]);
+  useEffect(() => { setPinned(Boolean(post.pinnedAt)); }, [post.id, post.pinnedAt]);
+  useEffect(() => {
     if (!editing) setDraft(post.content);
-  }, [post.likedByMe, post.likeCount, post.bookmarkedByMe, post.repostedByMe, post.repostCount, post.pinnedAt, post.content, editing]);
+  }, [post.id, post.content, editing]);
+
+  function sameViewer() {
+    const viewer = cachedViewer(queryClient);
+    return viewer === undefined || viewer === currentUserId;
+  }
+  function reactionError(error: unknown) {
+    if (sameViewer()) toast.error(tError(error));
+  }
 
   const invalidate = async () => {
     await queryClient.invalidateQueries();
@@ -148,27 +172,26 @@ export const PostCard = memo(function PostCard({
 
   const likeMutation = useMutation(
     trpc.post.toggleLike.mutationOptions({
-      onSuccess: async result => {
-        setLiked(result.liked);
-        setLikeCount(result.likeCount);
-        await invalidate();
+      onSuccess: () => {
+        if (!sameViewer()) return;
+        refreshPostReaction(queryClient, currentUserId, post, "like", !!article.current);
       },
-      onError: (error) => toast.error(tError(error)),
+      onError: reactionError,
     }),
   );
 
   const bookmarkMutation = useMutation(
     trpc.post.toggleBookmark.mutationOptions({
-      onSuccess: async (result) => {
-        setBookmarked(result.bookmarked);
+      onSuccess: result => {
+        if (!sameViewer()) return;
         toast.success(result.bookmarked ? t("post.saved") : t("post.removedBookmarks"), {
           id: `bookmark-${post.id}`,
           position: "bottom-center",
           duration: 1800,
         });
-        await invalidate();
+        refreshPostReaction(queryClient, currentUserId, post, "bookmark", !!article.current);
       },
-      onError: (error) => toast.error(tError(error)),
+      onError: reactionError,
     }),
   );
 
@@ -245,7 +268,32 @@ export const PostCard = memo(function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post.id]);
 
-  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({ onSuccess: async (r) => { setReposted(r.reposted); setRepostCount(r.repostCount); toast.success(r.reposted ? t("post.reposted") : t("post.repostRemoved")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
+  const repostMutation = useMutation(trpc.post.toggleRepost.mutationOptions({
+    onSuccess: result => {
+      if (!sameViewer()) return;
+      toast.success(result.reposted ? t("post.reposted") : t("post.repostRemoved"));
+      refreshPostReaction(queryClient, currentUserId, post, "repost", !!article.current);
+    },
+    onError: reactionError,
+  }));
+  // React Query batches observer notifications. Apply the receipt after
+  // prop synchronization so it wins if a pre-write snapshot and the
+  // acknowledgement are delivered to React in the very same render.
+  useEffect(() => {
+    if (!likeMutation.data) return;
+    setLiked(likeMutation.data.liked);
+    setLikeCount(likeMutation.data.likeCount);
+  }, [likeMutation.data]);
+  useEffect(() => {
+    if (!bookmarkMutation.data) return;
+    setBookmarked(bookmarkMutation.data.bookmarked);
+    if (!bookmarkMutation.data.bookmarked) setBookmarkNote(null);
+  }, [bookmarkMutation.data]);
+  useEffect(() => {
+    if (!repostMutation.data) return;
+    setReposted(repostMutation.data.reposted);
+    setRepostCount(repostMutation.data.repostCount);
+  }, [repostMutation.data]);
   const hideMutation = useMutation(trpc.post.hide.mutationOptions({ onSuccess: () => { undoToast({ message: t("post.hiddenToast"), undoLabel: t("design.undo"), onUndo: () => unhideMutation.mutate({ id: post.id }) }); }, onError: (e) => toast.error(tError(e)) }));
   const publishNowMutation = useMutation(trpc.post.publishNow.mutationOptions({ onSuccess: async () => { toast.success(t("post.publishedNow")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
@@ -327,6 +375,7 @@ export const PostCard = memo(function PostCard({
 
   return (
     <article
+      ref={article}
       data-post-card={post.id}
       data-read={read || undefined}
       tabIndex={-1}
@@ -566,7 +615,7 @@ export const PostCard = memo(function PostCard({
             </button>
           )}
           {post.scheduledAt && <div className="mt-2 flex flex-wrap items-center gap-2"><p className="text-[13px] font-medium text-primary-text">{t("post.scheduledFor", { date: formatDateTime(post.scheduledAt, language) })}</p>{isOwnPost && <><Button type="button" size="sm" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90" disabled={publishNowMutation.isPending} onClick={() => guardAction("publishNow", (done) => publishNowMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.publishNow")}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" disabled={cancelScheduledMutation.isPending} onClick={() => guardAction("cancelScheduled", (done) => cancelScheduledMutation.mutate({ id: post.id }, { onSettled: done }))}>{t("post.cancelScheduled")}</Button></>}</div>}
-          {post.bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} <RichText content={post.bookmarkNote} mode="snippet" /></p>}
+          {bookmarked && bookmarkNote && <p className="mt-2 rounded-[12px] bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground">{t("post.yourNote")} <RichText content={bookmarkNote} mode="snippet" /></p>}
           </>
         )}
 
@@ -610,7 +659,7 @@ export const PostCard = memo(function PostCard({
                 />
               }
             >
-              <Repeat2 className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <Repeat2 className="post-repost-icon size-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
               {!hideStats && <span className="tabular-nums">{compactCount(clampCount(repostCount))}</span>}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">

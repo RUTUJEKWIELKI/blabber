@@ -20,8 +20,20 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
   const callee = await newAccount(browser, "callee");
   try {
     await openDm(caller.page, callee.user.username);
-    // Callee must be in the app for the incoming-call signal (SSE).
-    await callee.page.goto("/messages");
+    // A page load may finish before the authenticated SSE request is ready.
+    // Wait for the actual stream to respond instead of racing a one-shot ring.
+    const [events] = await Promise.all([
+      callee.page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/events" && response.ok(),
+      ),
+      callee.page.goto("/messages"),
+    ]);
+    expect(await events.headerValue("content-type")).toContain("text/event-stream");
+    const appOrigin = new URL(callee.page.url()).origin;
+    if (new URL(events.url()).origin !== appOrigin) {
+      expect(await events.headerValue("access-control-allow-origin")).toBe(appOrigin);
+      expect(await events.headerValue("access-control-allow-credentials")).toBe("true");
+    }
 
     await test.step("caller starts a video call", async () => {
       await caller.page.getByRole("button", { name: "Video call" }).click();
@@ -67,10 +79,10 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
 
     await test.step("caller hangs up; callee sees the call end", async () => {
       await caller.page.getByRole("button", { name: "Hang up" }).click();
-      await expect(caller.page.getByRole("dialog", { name: "Incoming call" })).toHaveCount(0, {
+      await expect(caller.page.getByRole("dialog", { name: "Video call" })).toHaveCount(0, {
         timeout: 15_000,
       });
-      await expect(callee.page.getByRole("dialog", { name: "Incoming call" })).toHaveCount(0, {
+      await expect(callee.page.getByRole("dialog", { name: "Video call" })).toHaveCount(0, {
         timeout: 20_000,
       });
     });

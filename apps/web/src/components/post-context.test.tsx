@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +38,9 @@ function openReply(deny = false, askOwner?: string) {
   if (askOwner) { parent.author.id = askOwner; parent.content = "#Ask What helps?"; }
   const helpful: { postId: string; replyId: string | null }[] = [];
   const views: string[] = [];
+  const writes: string[] = [];
+  const like = Promise.withResolvers<boolean>();
+  const bookmark = Promise.withResolvers<boolean>();
   let muted = false;
   const muteIntents: { threadKey: string; muted: boolean }[] = [];
   let release!: () => void;
@@ -68,6 +71,13 @@ function openReply(deny = false, askOwner?: string) {
         post.isBestReply = input[i].replyId === post.id;
         return { result: { data: { meta: { bestReplyId: input[i].replyId } } } };
       }
+      if (method === "post.toggleLike" || method === "post.toggleBookmark") {
+        writes.push(method);
+        const isLike = method === "post.toggleLike";
+        return (isLike ? like : bookmark).promise.then(ok => ok
+          ? { result: { data: isLike ? { liked: true, likeCount: 7 } : { bookmarked: true } } }
+          : { error: { message: "Unavailable", code: -32003, data: { code: "FORBIDDEN" } } });
+      }
       if (method === "post.toggleRepost") {
         intents.push(input[i]);
         post.repostedByMe = input[i].reposted;
@@ -77,7 +87,7 @@ function openReply(deny = false, askOwner?: string) {
       return { result: { data: [] } };
     });
     if (deny) await responseGate;
-    return Response.json(results);
+    return Response.json(await Promise.all(results));
   });
   const router = createRouter({
     routeTree,
@@ -85,7 +95,7 @@ function openReply(deny = false, askOwner?: string) {
     context: { queryClient: cache, trpc },
   });
   render(<QueryClientProvider client={cache}><RouterProvider router={router} /></QueryClientProvider>);
-  return { router, user: userEvent.setup(), views, intents, release, muteIntents, helpful };
+  return { router, user: userEvent.setup(), views, intents, release, muteIntents, helpful, cache, like, bookmark, writes };
 }
 
 beforeEach(() => {
@@ -138,12 +148,62 @@ describe("reply deep links", () => {
   });
 
   it("names the undo action and sends an explicit false intent", async () => {
-    const { user, intents } = openReply();
+    const { user, intents, views } = openReply();
     const article = await screen.findByRole("article", { name: "Sam" });
     await user.click(within(article).getByRole("button", { name: "Undo repost" }));
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Undo repost" }));
     await waitFor(() => expect(intents).toEqual([{ id: "direct", reposted: false }]));
-    expect(await within(article).findByRole("button", { name: "Repost" })).toHaveAttribute("aria-pressed", "false");
+    const repost = await within(article).findByRole("button", { name: "Repost" });
+    await waitFor(() => expect(repost).toBeEnabled());
+    expect(repost).toHaveAttribute("aria-pressed", "false");
+    expect(views).toEqual(["direct"]);
+  });
+
+  it("reacts before the write, protects a pending like, then uses the server count without a second view", async () => {
+    const { user, cache, views, like, bookmark, writes } = openReply();
+    const card = within(await screen.findByRole("article", { name: "Sam" }));
+    const heart = card.getByRole("button", { name: "Like post by Sam" });
+    const save = card.getByRole("button", { name: "Bookmark post" });
+    await user.click(heart);
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    expect(heart).toHaveTextContent("1");
+    await user.click(heart);
+    await user.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(writes).toEqual(["post.toggleLike", "post.toggleBookmark"]));
+    bookmark.resolve(true);
+    await waitFor(() => expect(save).toBeEnabled());
+    // Simulate an independent refresh while the like is still in flight.
+    await act(async () => {
+      cache.setQueryData(trpc.post.byId.queryKey({ id: "direct" }), old =>
+        old && { ...old, post: { ...old.post, bookmarkedByMe: true, likeCount: 4 } });
+    });
+    expect(heart).toBeDisabled();
+    expect(heart).toHaveTextContent("1");
+    like.resolve(true);
+    await waitFor(() => expect(heart).toBeEnabled());
+    expect(heart).toHaveTextContent("7");
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    expect(views).toEqual(["direct"]);
+  });
+
+  it("rolls back both buttons and the count after rejected writes", async () => {
+    const { user, views, like, bookmark } = openReply();
+    const card = within(await screen.findByRole("article", { name: "Sam" }));
+    const heart = card.getByRole("button", { name: "Like post by Sam" });
+    const save = card.getByRole("button", { name: "Bookmark post" });
+    await user.click(heart);
+    await user.click(save);
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    like.resolve(false);
+    bookmark.resolve(false);
+    await waitFor(() => expect(heart).toBeEnabled());
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(heart).toHaveAttribute("aria-pressed", "false");
+    expect(heart).toHaveTextContent("0");
+    expect(save).toHaveAttribute("aria-pressed", "false");
+    expect(views).toEqual(["direct"]);
   });
 });
 

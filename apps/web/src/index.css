@@ -3,6 +3,7 @@
 @import "@blabber/ui/globals.css";
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
+@import "./motion.css";
 /* Self-host the subsetted Twemoji font, not a per-message image service.
    Engines without COLRv0 support keep their platform emoji. */
 @import "@emoji-components/twemoji-font/twemoji.css" supports(font-tech(color-COLRv0));
@@ -33,6 +34,8 @@
   --v3-focus-offset: var(--focus-ring-offset);
   --v3-motion-fast: var(--duration-fast);
   --v3-motion: var(--duration-normal);
+  /* The theme’s slow token varies; keep signature flourishes near 300ms. */
+  --v3-motion-settle: calc(2 * var(--v3-motion-fast));
   --v3-ease: var(--ease-out);
 }
 
@@ -186,32 +189,6 @@
     --color-text-error: var(--destructive);
     --color-border-error: var(--destructive);
   }
-
-  /* Micro-interactions: transform/opacity only, short and quiet. */
-  .v3-enter {
-    animation: v3-enter var(--v3-motion) var(--v3-ease);
-  }
-
-  .v3-press {
-    transition:
-      transform var(--v3-motion-fast) var(--v3-ease),
-      opacity var(--v3-motion-fast) var(--v3-ease);
-  }
-
-  .v3-press:active {
-    transform: translateY(1px);
-  }
-}
-
-@keyframes v3-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 @layer base {
@@ -326,27 +303,6 @@
   }
 }
 
-/* Reduced motion: OS setting and the in-app preference both win. */
-@media (prefers-reduced-motion: reduce) {
-  .v3-enter {
-    animation: none;
-  }
-  .v3-press {
-    transition: none;
-  }
-  .v3-press:active {
-    transform: none;
-  }
-}
-
-html[data-reduce-motion="true"] .v3-enter {
-  animation: none;
-}
-
-html[data-reduce-motion="true"] .v3-press {
-  transition: none;
-}
-
 /*
  * A27 accessibility pass (point fixes, not a WCAG claim):
  * - focus-visible gets a second, surface-coloured halo so the ring
@@ -377,6 +333,8 @@ html[data-reduce-motion="true"] .v3-press {
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -389,6 +347,8 @@ html[data-reduce-motion="true"] {
 html[data-reduce-motion="true"] *,
 html[data-reduce-motion="true"] *::before,
 html[data-reduce-motion="true"] *::after {
+  animation-delay: 0s !important;
+  transition-delay: 0s !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
@@ -757,7 +717,9 @@ html[data-reduce-motion="true"] *::after {
     }
     .profile-drawer nav > section > button { min-height: calc(12 * var(--spacing)); }
     @media (prefers-reduced-motion: no-preference) {
-      .profile-drawer { animation: open-profile-drawer 220ms ease-out; }
+      :where(html[data-reduce-motion="false"]) .profile-drawer {
+        animation: open-profile-drawer var(--v3-motion) var(--v3-ease);
+      }
     }
     @keyframes open-profile-drawer {
       from { transform: translateX(-100%); }
@@ -858,7 +820,7 @@ button:disabled:has(> .post-action-icon) {
 .post-action-icon > svg {
   fill: currentColor;
   fill-opacity: 0;
-  transition: fill-opacity 180ms ease, color 180ms ease;
+  transition: fill-opacity var(--v3-motion-fast) ease, color var(--v3-motion-fast) ease;
 }
 [aria-pressed="true"] > .post-action-icon > svg {
   fill-opacity: 1;
@@ -871,9 +833,9 @@ button:disabled:has(> .post-action-icon) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduce-motion="true"]) .post-action-icon[data-animate] {
+  :where(html[data-reduce-motion="false"]) .post-action-icon[data-animate] {
     &[data-action="like"] > svg {
-      animation: heart-spring 460ms ease-out;
+      animation: heart-spring var(--v3-motion-settle) ease-out;
     }
     &[data-action="like"]::after {
       content: "";
@@ -883,10 +845,10 @@ button:disabled:has(> .post-action-icon) {
       pointer-events: none;
       box-shadow: 0 -1.25rem, .78rem -.95rem, .72rem 1rem, 0 1.25rem,
         -.6rem 1rem, -1.25rem .15rem, -.9rem -.95rem;
-      animation: heart-sparks 420ms ease-out both;
+      animation: heart-sparks calc(.9 * var(--v3-motion-settle)) ease-out both;
     }
     &[data-action="bookmark"] > svg {
-      animation: bookmark-snap 330ms ease-out;
+      animation: bookmark-snap var(--v3-motion) ease-out;
     }
   }
 }

@@ -2,7 +2,7 @@ import { ExternalLinks } from "@/components/external-link";
 import { Theme } from "@astryxdesign/core/theme";
 import { Toaster } from "@blabber/ui/components/sonner";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import {
   HeadContent,
   Link,
@@ -62,7 +62,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootComponent() {
-  useEffect(() => {
+  // Apply the stored motion preference before the first painted frame.
+  useLayoutEffect(() => {
     applyStoredPreferences();
   }, []);
 

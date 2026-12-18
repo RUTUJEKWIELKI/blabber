@@ -1,0 +1,299 @@
+/* One motion vocabulary. The app supplies its preference before paint.
+   No preference yet, unsupported media queries, or either opt-out = still. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(html[data-reduce-motion="false"]) .v3-enter {
+      animation: v3-enter var(--v3-motion) var(--v3-ease);
+    }
+  }
+}
+
+@keyframes v3-enter {
+  from { opacity: 0; transform: translateY(var(--spacing)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The icons move independently of their tap targets and unread counts.
+   Never animate an entire rail: the shell can remount on each route. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-reduce-motion="false"]) {
+    & .v3-press {
+      transition:
+        transform var(--v3-motion-fast) var(--v3-ease),
+        background-color var(--v3-motion-fast) var(--ease-standard);
+    }
+    & .v3-press:enabled:active {
+      transform: translateY(calc(.25 * var(--spacing))) scale(.97);
+    }
+
+    & .shell-chevron { transition: rotate var(--v3-motion) var(--v3-ease); }
+    & [data-nav-icon] {
+      transition: transform var(--v3-motion-fast) var(--v3-ease);
+    }
+    & [data-nav-icon="notifications"] {
+      --nav-lift: rotate(12deg);
+      transform-origin: 50% 20%;
+    }
+    & [data-nav-icon="explore"] { --nav-lift: rotate(24deg); }
+    & .social-navigation a:focus-visible [data-nav-icon] {
+      transform: var(--nav-lift, translateY(-8%));
+    }
+    & .social-shell a:focus-visible .brand-wordmark::after {
+      animation: shell-punctuation var(--v3-motion-settle) var(--v3-ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      & .social-navigation a:hover [data-nav-icon] {
+        transform: var(--nav-lift, translateY(-8%));
+      }
+      & .social-shell a:hover .brand-wordmark::after {
+        animation: shell-punctuation var(--v3-motion-settle) var(--v3-ease);
+      }
+    }
+    & .social-navigation a:active [data-nav-icon] { transform: scale(.88); }
+  }
+}
+
+/* A single pen-dot flick on the wordmark, not a looping decoration. */
+@keyframes shell-punctuation {
+  40% { transform: translateY(-165%); }
+  75% { transform: scale(1.16, .82); }
+}
+
+/* A pen stroke leads from the headline to Mia’s sketchbook. Wait for
+   stored preferences and never gate the copy, links or tabs on motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-reduce-motion="false"]) .landing-page {
+    .landing-ink {
+      animation: landing-underline var(--v3-motion-settle) ease-in-out;
+    }
+
+    .landing-pointer,
+    .landing-tip {
+      stroke-dasharray: 1 2;
+      animation: landing-draw var(--v3-motion-settle) linear var(--v3-motion-settle) backwards;
+    }
+
+    .landing-tip {
+      animation-duration: var(--v3-motion-fast);
+      animation-delay: calc(2 * var(--v3-motion-settle));
+    }
+
+    /* The demo keeps every sheet mounted for a stable layout. Only
+       animate the new illustration or replies, never the focus target. */
+    [role="tabpanel"]:not([inert])[aria-hidden="false"] {
+      &:not([data-activation-direction="none"]) .landing-print,
+      .landing-portrait {
+        animation: landing-press var(--v3-motion) var(--v3-ease);
+      }
+
+      .landing-replies > li {
+        transform-origin: bottom right;
+        animation: landing-reply var(--v3-motion) var(--v3-ease) backwards;
+      }
+      .landing-replies > li:nth-child(2) {
+        transform-origin: bottom left;
+        animation-delay: calc(var(--v3-motion-fast) / 2);
+      }
+      .landing-replies > li:nth-child(3) {
+        animation-delay: var(--v3-motion-fast);
+      }
+    }
+
+    a > :is(.landing-next, .landing-down) {
+      transition: transform var(--v3-motion-fast) var(--v3-ease);
+    }
+    a:focus-visible > .landing-next { transform: translateX(20%); }
+    a:focus-visible > .landing-down { transform: translateY(20%); }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover > .landing-next { transform: translateX(20%); }
+      a:hover > .landing-down { transform: translateY(20%); }
+    }
+  }
+}
+
+@keyframes landing-underline {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes landing-draw {
+  from { stroke-dashoffset: 1.1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes landing-press {
+  from { transform: scale(.96) rotate(-1deg); }
+  to { transform: none; }
+}
+
+@keyframes landing-reply {
+  from { transform: translateY(var(--space-inline)) scale(.97); }
+  to { transform: none; }
+}
+
+/* Avoid the global reduced-motion fallback starting even a tiny transition. */
+.profile-chevron, .profile-content-tab::after { transition-property: none; }
+
+@media (forced-colors: active) {
+  .profile-content-tab[aria-selected="true"]::after {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+@media (width < 48rem) {
+  .profile-content-tab { scroll-margin-block-end: calc(22 * var(--spacing) + env(safe-area-inset-bottom)); }
+}
+
+/* Only the linework on the default profile cover unfolds. Uploaded
+   artwork, editor previews and the content below stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-reduce-motion="false"]) .profile-cover > svg > g {
+    transform-origin: center;
+    animation: profile-wave-unfold calc(2 * var(--v3-motion)) var(--v3-ease);
+  }
+
+  :where(html[data-reduce-motion="false"]) .profile-chevron {
+    transition: rotate var(--v3-motion) var(--v3-ease);
+  }
+
+  :where(html[data-reduce-motion="false"]) .profile-content-tab::after {
+    transition: scale var(--v3-motion) var(--v3-ease), opacity var(--v3-motion-fast) var(--v3-ease);
+  }
+}
+
+@keyframes profile-wave-unfold {
+  from {
+    transform: translateY(4%) scaleY(0.55);
+    opacity: 0.08;
+  }
+}
+
+/* The inactive sun and moon sit lower on the horizon. Keep these resting
+   positions independent of motion, so changing the preference is instant. */
+.settings-layout :is(.theme-sky, .density-line) { transition-property: none; }
+.settings-layout [data-theme-option]:has(> input:not(:checked)) .theme-sky {
+  transform: translateY(12%);
+}
+.settings-layout .density-line {
+  transform-origin: left;
+  &:is([dir="rtl"], [dir="rtl"] *) { transform-origin: right; }
+}
+.settings-layout input:not(:checked) + * .density-line { transform: scaleX(.72); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-reduce-motion="false"]) .settings-layout {
+    /* next-themes temporarily disables transitions with !important on a
+       palette change. Only the artwork’s transform opts back in. */
+    & [data-theme-option] .theme-sky {
+      transition: transform var(--v3-motion-settle) var(--v3-ease) !important;
+    }
+    & .density-line {
+      transition: transform var(--v3-motion) var(--v3-ease);
+    }
+    & .settings-tabs [role="tab"] > svg,
+    & [aria-labelledby="accent-title"] button > svg,
+    & .wallpaper-option::before {
+      transition: transform var(--v3-motion-fast) var(--v3-ease);
+    }
+    & .settings-tabs [role="tab"]:active > svg,
+    & [aria-labelledby="accent-title"] button:enabled:active > svg,
+    & .wallpaper-option:active::before {
+      transform: scale(.94);
+    }
+
+    /* Lay the marker in the first radio’s grid cell. One track + its gap
+       keeps it aligned even when labels wrap, resize or run right-to-left. */
+    & .appearance-segments:has(> label:nth-child(-n+3) > :checked) {
+      --segment-step: calc(100% + var(--spacing));
+      &:is([dir="rtl"], [dir="rtl"] *) { --segment-step: calc(-100% - var(--spacing)); }
+      &::before, & > label:first-child { grid-area: 1 / 1; }
+      &::before {
+        content: "";
+        pointer-events: none;
+        border-radius: var(--radius-control);
+        background: var(--card);
+        box-shadow: var(--shadow-card);
+        transition: transform var(--v3-motion) var(--v3-ease);
+      }
+      &:has(> label:nth-child(2) > :checked)::before { transform: translateX(var(--segment-step)); }
+      &:has(> label:nth-child(3) > :checked)::before { transform: translateX(calc(2 * var(--segment-step))); }
+      & > label:has(> :checked) {
+        background: transparent;
+        box-shadow: none;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .appearance-segments > label:has(> :checked) { text-decoration: underline; }
+}
+
+/* Move the feedback, not the reading position or the control's hit area. */
+.stream-toolbar [role="tab"][aria-selected="false"]::after {
+  transform: scaleX(.24);
+}
+.post-poll-fill, .composer-progress {
+  transition-property: none;
+}
+
+/* Keep an inert pseudo-element mounted even with motion off. Enabling
+   motion later must not replay a notification that's already visible. */
+[data-feed-arrival]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--focus-ring-width) solid var(--primary);
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.06, 1.22);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-reduce-motion="false"]) {
+    .stream-toolbar [role="tab"]::after {
+      transition: transform var(--v3-motion) var(--v3-ease), background-color var(--v3-motion-fast);
+    }
+    [data-feed-arrival]::before {
+      transition: transform var(--v3-motion-settle) var(--v3-ease), opacity var(--v3-motion-settle);
+      @starting-style {
+        opacity: .55;
+        transform: scale(1);
+      }
+    }
+
+    .post-poll-fill {
+      transition: transform var(--v3-motion-settle) var(--v3-ease);
+    }
+    .post-repost-icon, .composer-tool > svg, .composer-publish-arrow {
+      transition: transform var(--v3-motion-fast) var(--v3-ease);
+    }
+    [aria-expanded="true"] > .post-repost-icon {
+      transform: rotate(-15deg);
+    }
+    .composer-tool:is([aria-pressed="true"], [aria-expanded="true"]) > svg {
+      transform: scale(1.1);
+    }
+    button:enabled:focus-visible > .composer-publish-arrow {
+      transform: translateY(-12%);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      button:enabled:hover > .composer-publish-arrow {
+        transform: translateY(-12%);
+      }
+    }
+
+    .composer-progress {
+      transition: stroke-dashoffset var(--v3-motion-fast) var(--v3-ease);
+    }
+    .composer-saved-mark {
+      transition: transform var(--v3-motion) var(--v3-ease), opacity var(--v3-motion-fast);
+      @starting-style {
+        transform: scale(.65);
+        opacity: 0;
+      }
+    }
+  }
+}

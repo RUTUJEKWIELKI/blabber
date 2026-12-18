@@ -49,7 +49,7 @@ export function ProfileTabs({
               id={`profile-tab-${id}`}
               value={id}
               title={label}
-              className="min-w-0 flex-1 cursor-pointer rounded-xl px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal after:hidden hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text [&_svg]:size-5"
+              className="profile-content-tab min-w-0 flex-1 cursor-pointer rounded-xl px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text after:inset-x-0 after:bottom-1 after:mx-auto after:w-5 after:scale-x-0 after:bg-current after:opacity-0 data-active:after:scale-x-100 data-active:after:bg-current data-active:after:opacity-100 [&_svg]:size-5"
             >
               <Icon aria-hidden="true" className="size-5 @xl:hidden @3xl:block" />
               <span className="sr-only @xl:not-sr-only">{label}</span>
@@ -58,7 +58,7 @@ export function ProfileTabs({
         })}
       </TabsList>
       <TabsContent value="posts" className="space-y-3">
-        {pinnedPost && <PostCard post={pinnedPost} currentUserId={currentUserId} />}
+        {pinnedPost && <PostCard key={pinnedPost.id} post={pinnedPost} currentUserId={currentUserId} />}
         <PostFeed
           currentUserId={currentUserId}
           authorId={profileId}

@@ -92,6 +92,10 @@ export function CallHost({ myId }: { myId?: string }) {
     async (signal: Signal) => {
       const current = callRef.current;
       if (!current || seenSignals.current.has(signal.id)) return;
+      // While ringing, don't advance the signal cursor past the persisted
+      // offer/ICE before the callee has accepted and created a peer. Accept
+      // reads them back in order. Cancellation must still arrive immediately.
+      if (current.phase === "incoming" && signal.type !== "hangup" && signal.type !== "reject") return;
       if (myId && signal.senderId === myId) {
         seenSignals.current.add(signal.id);
         lastSignalId.current = signal.id;

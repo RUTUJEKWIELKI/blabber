@@ -46,7 +46,7 @@ export function AskProfileSection({
         <h2 className="flex min-h-12 items-center gap-2 text-body font-semibold">
           <MessageCircleQuestion className="size-4 text-primary-text" aria-hidden="true" />
           {t("unique.askProfileTitle")}
-          <ChevronDown className="ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+          <ChevronDown className="profile-chevron ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
         </h2>
       </summary>
 

@@ -2,7 +2,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { matchQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, Eye, FileText, MessageCircleQuestion,
   Globe2, ImagePlus, ListOrdered, Loader2, LockKeyhole, PenLine, SlidersHorizontal, Users, X,
@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n";
 import { beginPublication, deleteLocalDraft, isEmptyDraft, matchesDraft, type PublishAttempt, readDraft, resolveDraftKey, saveDraft, type DraftOptions } from "@/lib/drafts";
 import { formatDateTime } from "@/lib/format";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
+import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { ReplyImagePicker, type PendingImage } from "./reply-image";
 import { QuotedPost } from "./post-extras";
@@ -38,7 +39,7 @@ const modes = [
   { value: "article", icon: FileText },
 ] as const;
 
-const toolClass = "min-h-11 min-w-11 gap-1.5 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary-text aria-expanded:bg-primary/10 aria-expanded:text-primary-text";
+const toolClass = "composer-tool min-h-11 min-w-11 gap-1.5 rounded-xl px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary-text aria-expanded:bg-primary/10 aria-expanded:text-primary-text";
 
 /** Split long text into post-sized thread parts (preview + count). */
 export function splitThreadPreview(text: string, maxLength = MAX_POST_LENGTH): string[] {
@@ -187,7 +188,7 @@ export function PostComposer({
     }
   }, [draftSnapshot, draftIdentity.key]);
 
-  const resetEditor = async (attempt?: PublishAttempt) => {
+  const resetEditor = () => {
     attemptRef.current = null;
     richEditor.resetHistory();
     setContent("");
@@ -211,27 +212,94 @@ export function PostComposer({
     setReplyPolicy("everyone");
     setQuotePolicy("everyone");
     setPostLanguage(undefined);
+    restoredDraft.current = false;
+    setError(null);
+  };
+
+  // Navigating back during a write restores the same draft. Observe just
+  // that pending mutation, never its body. The author can start a new draft
+  // immediately, but the unchanged copy must not offer a duplicate submit.
+  const publicationMeta = { draftKey: draftIdentity.key, authorId: currentUser.id, savedAt };
+  const [restoredWrite, setRestoredWrite] = useState(() => draftIdentity.stored?.updatedAt
+    ? queryClient.getMutationCache().find({
+      status: "pending",
+      predicate: ({ meta }) => meta?.draftKey === draftIdentity.key && meta.authorId === currentUser.id &&
+        meta.savedAt === draftIdentity.stored?.updatedAt,
+    }) : undefined);
+  const awaitingWrite = Boolean(restoredWrite && draftIdentity.stored && matchesDraft(draftSnapshot, draftIdentity.stored));
+  useEffect(() => {
+    if (!restoredWrite) return;
+    const settle = () => {
+      if (restoredWrite.state.status === "pending") return;
+      if (restoredDraft.current && !submittingRef.current) {
+        if (restoredWrite.state.status === "success") {
+          // Only the original mutation cleans up storage and refreshes the feed.
+          preserveNewerDraft.current = true;
+          resetEditor();
+        } else if (restoredWrite.state.error) {
+          setError(restoredWrite.state.error.message);
+        }
+      }
+      setRestoredWrite(undefined);
+    };
+    const unsubscribe = queryClient.getMutationCache().subscribe(event => {
+      if (event.type === "updated" && event.mutation === restoredWrite) settle();
+    });
+    settle();
+    return unsubscribe;
+  }, [queryClient, restoredWrite]);
+
+  const finishPublication = (post: unknown, message: string, attempt?: PublishAttempt) => {
+    // Cleanup belongs to the submitted draft. A new tab or a return to the
+    // editor may have replaced it, even for formats without an attempt ID.
     try {
       if (draftIdentity.key) {
         const current = readDraft(window.localStorage, draftIdentity.key);
-        preserveNewerDraft.current = Boolean(attempt && current && (
-          current.attempt ? current.attempt.key !== attempt.key : !matchesDraft(draftSnapshot, current)
+        preserveNewerDraft.current = Boolean(current && (
+          current.attempt ? current.attempt.key !== attempt?.key : !matchesDraft(draftSnapshot, current)
         ));
         if (!preserveNewerDraft.current) deleteLocalDraft(window.localStorage, draftIdentity.key);
       }
     } catch {
       // Storage can become inaccessible while a post is being submitted.
     }
-    restoredDraft.current = false;
-    setError(null);
-    await queryClient.invalidateQueries();
+
+    // A write can finish after sign-out. Do not refresh another viewer's
+    // queries or notify them about the previous account's submission.
+    const viewer = cachedViewer(queryClient);
+    if (viewer !== undefined && viewer !== currentUser.id) return;
+    toast.success(message);
+    resetEditor();
+
+    // A confirmed write is complete even if refreshing a long feed is slow
+    // or fails. Keep ranking, visibility and scheduling on the server; never
+    // insert the draft into arbitrary cached feeds or re-fetch the whole shell.
+    const affected = [
+      trpc.post.list.pathFilter(), trpc.post.newSince.pathFilter(),
+      trpc.post.topWeek.pathFilter(), trpc.post.trendingHashtags.pathFilter(), trpc.post.autocomplete.pathFilter(),
+      trpc.extras.localFeed.pathFilter(), trpc.extras.customFeedPosts.pathFilter(), trpc.extras.getSharedCustomFeed.pathFilter(),
+      trpc.extras.commonGround.pathFilter(), trpc.social.askFeedback.pathFilter(),
+      trpc.beta5.searchAll.pathFilter(), trpc.beta5.mediaLibrary.pathFilter(), trpc.beta5.rewind.pathFilter(),
+      trpc.user.profile.pathFilter(), trpc.safety.authorStats.pathFilter(),
+      trpc.extras.creatorStats.pathFilter(), trpc.extras.wrapped.pathFilter(),
+      trpc.admin.dashboard.pathFilter(), trpc.admin.listPosts.pathFilter(),
+      trpc.admin.listUsers.pathFilter(), trpc.admin.userDetail.pathFilter(),
+    ];
+    // Only replies and quotes change counters on existing posts. Fetching
+    // unrelated detail pages would also increment their view counts.
+    if (parentId || quotedPost) {
+      affected.push(trpc.post.byId.pathFilter(), trpc.extras.getBoard.pathFilter(), trpc.extras.getSharedCollection.pathFilter());
+    }
+    void queryClient.invalidateQueries({
+      predicate: (query) => affected.some(filter => matchQuery(filter, query)),
+    });
+    onPosted?.(post);
   };
   const createPost = useMutation(
     trpc.post.create.mutationOptions({
-      onSuccess: async (post, variables) => {
-        toast.success(schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"));
-        await resetEditor(variables.attempt);
-        onPosted?.(post);
+      meta: publicationMeta,
+      onSuccess: (post, variables) => {
+        finishPublication(post, schedule ? t("composer.scheduled") : parentId ? t("composer.replyPosted") : t("composer.published"), variables.attempt);
       },
       onError: (mutationError) => setError(mutationError.message),
       onSettled: () => { submittingRef.current = false; },
@@ -239,10 +307,9 @@ export function PostComposer({
   );
   const createThread = useMutation(
     trpc.social.createThread.mutationOptions({
-      onSuccess: async (result) => {
-        toast.success(t("social.threadPublished", { count: result.posts.length }));
-        await resetEditor();
-        onPosted?.(result);
+      meta: publicationMeta,
+      onSuccess: (result) => {
+        finishPublication(result, t("social.threadPublished", { count: result.posts.length }));
       },
       onError: (mutationError) => setError(mutationError.message),
       onSettled: () => { submittingRef.current = false; },
@@ -250,10 +317,9 @@ export function PostComposer({
   );
   const createArticle = useMutation(
     trpc.social.createArticle.mutationOptions({
-      onSuccess: async (result) => {
-        toast.success(t("social.articlePublished"));
-        await resetEditor();
-        onPosted?.(result);
+      meta: publicationMeta,
+      onSuccess: (result) => {
+        finishPublication(result, t("social.articlePublished"));
       },
       onError: (mutationError) => setError(mutationError.message),
       onSettled: () => { submittingRef.current = false; },
@@ -295,6 +361,7 @@ export function PostComposer({
   const askActive = offerAsk && /^#ask(?:\s|$)/i.test(content);
   const canAddAsk = !/#ask(?![\p{L}\p{N}_])/iu.test(content) && remaining >= 5;
   const canSubmit =
+    !awaitingWrite &&
     (!replyImage || Boolean(replyImage.alt.trim())) &&
     !(mediaRestricted && showImage && (imageUrl.trim() || gallery.length)) &&
     content.trim().length > 0 &&
@@ -385,10 +452,8 @@ export function PostComposer({
       // Bypass the shared mutation cache: image bytes must never outlive
       // this composer via an offline retry or a persisted mutation.
       setSendingImage(true);
-      void trpcClient.post.create.mutate({ ...payload, replyImage }).then(async post => {
-        toast.success(t("composer.replyPosted"));
-        await resetEditor();
-        onPosted?.(post);
+      void trpcClient.post.create.mutate({ ...payload, replyImage }).then(post => {
+        finishPublication(post, t("composer.replyPosted"));
       }).catch(err => setError(err instanceof Error ? err.message : "upload.failed"))
         .finally(() => { submittingRef.current = false; setSendingImage(false); });
       return;
@@ -721,7 +786,7 @@ export function PostComposer({
             {saveFailed && <p role="status" className="text-destructive">{t("composer.draftNotSaved")}</p>}
             {savedAt && (
               <p className="flex items-center gap-1" title={formatDateTime(savedAt, language)}>
-                <Check className="size-3.5 text-primary-text" aria-hidden="true" />
+                <Check className={cn("size-3.5 text-primary-text", !restoredDraft.current && "composer-saved-mark")} aria-hidden="true" />
                 {restoredDraft.current ? t("composer.draftRestored") : t("composer.draftSaved")}
               </p>
             )}
@@ -745,6 +810,7 @@ export function PostComposer({
                   stroke={remaining <= 20 ? "var(--destructive)" : "var(--primary)"}
                   strokeWidth="2.5"
                   strokeLinecap="round"
+                  className="composer-progress"
                   strokeDasharray={circumference}
                   strokeDashoffset={circumference * (1 - progress)}
                 />
@@ -886,7 +952,7 @@ export function PostComposer({
               className="ml-auto min-h-11 min-w-20 rounded-xl px-2 text-sm font-semibold @xs:px-4"
               disabled={!canSubmit || publishing || uploadingImage}
             >
-              {publishing ? (
+              {publishing || awaitingWrite ? (
                 <>
                   <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
                   {t("composer.posting")}
@@ -896,7 +962,7 @@ export function PostComposer({
                   {schedule && mode === "post" ? t("composer.schedule") : parentId ? t("composer.reply") : mode === "thread" ? t("social.publishThread") : mode === "article" ? t("social.publishArticle") : t("composer.post")}
                   {schedule && mode === "post"
                     ? <CalendarClock className="hidden size-4 @xs:block" aria-hidden="true" />
-                    : <ArrowUp className="hidden size-4 @xs:block" aria-hidden="true" />}
+                    : <ArrowUp className="composer-publish-arrow hidden size-4 @xs:block" aria-hidden="true" />}
                 </>
               )}
             </Button>

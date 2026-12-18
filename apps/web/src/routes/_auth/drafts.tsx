@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarClock, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { PostComposer } from "@/components/post-composer";
-import { deleteLocalDraft, listLocalDrafts, type LocalDraft } from "@/lib/drafts";
+import { deleteLocalDraft, deletePublishedCopies, listLocalDrafts, type LocalDraft } from "@/lib/drafts";
 import { PostFeed } from "@/components/post-feed";
 import { undoToast } from "@/components/undo-toast";
 import SocialAppShell from "@/components/social-app-shell";
@@ -65,7 +65,11 @@ function DraftsPage() {
                 });
               }}><Trash2 className="size-4" aria-hidden="true" /> {t("common.delete")}</Button>
             </div>
-            {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} initialOptions={draft.options} draftKey={draft.key} className="mt-4" onPosted={() => { for (const key of draft.duplicateKeys) deleteLocalDraft(window.localStorage, key); refresh(); setEditing(null); }} />}
+            {editing?.key === draft.key && <PostComposer key={draft.key} currentUser={user} parentId={draft.parentId ?? undefined} initialContent={draft.content} initialOptions={draft.options} draftKey={draft.key} className="mt-4" onPosted={() => {
+              deletePublishedCopies(window.localStorage, draft);
+              refresh();
+              setEditing(current => current?.key === draft.key ? null : current);
+            }} />}
           </li>))}</ul>}
         <h2 className="mt-10 flex items-center gap-2 text-[17px] leading-6 font-semibold"><CalendarClock className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("drafts.scheduledBody")}</p>

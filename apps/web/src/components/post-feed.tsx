@@ -219,7 +219,8 @@ export function PostFeed({
             type="button"
             disabled={isFetching}
             onClick={() => void refresh(true)}
-            className="pointer-events-auto flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-md hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            data-feed-arrival={!quiet.active || undefined}
+            className="pointer-events-auto relative flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-md hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             {t("count.newPosts", { count })}
           </button>
         </aside>

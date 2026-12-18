@@ -753,32 +753,38 @@ export const postRouter = router({
       // removed it; a P2002 on create means the other request already
       // liked — the end state holds, so answer liked instead of 500,
       // and only the request that actually created the row notifies.
-      let liked: boolean;
+      const countLikes = async () => ctx.db.like.count({
+        where: { postId: post.id, ...interactionWhere(currentUserId) },
+      });
       if (existing) {
         await ctx.db.like.deleteMany({
           where: { userId: currentUserId, postId: post.id },
         });
-        liked = false;
-      } else {
-        try {
-          await ctx.db.like.create({
-            data: { userId: currentUserId, postId: post.id },
-          });
-          await notify(ctx.db, {
-            recipientIds: [post.authorId],
-            actorId: currentUserId,
-            type: "LIKE",
-            postId: post.id,
-          });
-        } catch (error) {
-          if (!isUniqueViolation(error)) throw error;
-        }
-        liked = true;
+        return { liked: false, likeCount: await countLikes() };
+      }
+      try {
+        await ctx.db.like.create({
+          data: { userId: currentUserId, postId: post.id },
+        });
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        return { liked: true, likeCount: await countLikes() };
       }
 
-      const likeCount = await ctx.db.like.count({ where: { postId: post.id, ...interactionWhere(currentUserId) } });
-
-      return { liked, likeCount };
+      // Both depend on the committed like, not on each other. Keep delivery
+      // inside the request lifetime even if counting fails first.
+      const [delivery, total] = await Promise.allSettled([
+        notify(ctx.db, {
+          recipientIds: [post.authorId],
+          actorId: currentUserId,
+          type: "LIKE",
+          postId: post.id,
+        }),
+        countLikes(),
+      ]);
+      if (delivery.status === "rejected" && !isUniqueViolation(delivery.reason)) throw delivery.reason;
+      if (total.status === "rejected") throw total.reason;
+      return { liked: true, likeCount: total.value };
     }),
 
   toggleBookmark: protectedProcedure

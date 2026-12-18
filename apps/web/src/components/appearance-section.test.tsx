@@ -43,6 +43,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   document.documentElement.style.removeProperty("--primary");
+  delete document.documentElement.dataset.reduceMotion;
 });
 
 async function openAppearance(primary?: string) {
@@ -77,6 +78,27 @@ describe("Settings → Appearance", () => {
     expect(document.documentElement.dataset).toMatchObject({ density: "compact", contrast: "high", textSize: "l" });
     expect(localStorage.getItem("incommon:time-format")).toBe("absolute");
     expect(localStorage.getItem("incommon:sound-notifications")).toBe("true");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("applies the local animation preference immediately from the keyboard", async () => {
+    localStorage.setItem("incommon:reduce-motion", "true");
+    const user = userEvent.setup();
+    const panel = await openAppearance();
+    const toggle = panel.getByRole("switch", { name: "Reduce animations" });
+    expect(toggle).toBeChecked();
+    expect(document.documentElement.dataset.reduceMotion).toBe("true");
+
+    toggle.focus();
+    await user.keyboard(" ");
+    expect(toggle).not.toBeChecked();
+    expect(document.documentElement.dataset.reduceMotion).toBe("false");
+    expect(localStorage.getItem("incommon:reduce-motion")).toBe("false");
+
+    await user.keyboard(" ");
+    expect(toggle).toBeChecked();
+    expect(document.documentElement.dataset.reduceMotion).toBe("true");
+    expect(localStorage.getItem("incommon:reduce-motion")).toBe("true");
     expect(save).not.toHaveBeenCalled();
   });
 

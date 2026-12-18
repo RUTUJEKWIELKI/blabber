@@ -1,4 +1,4 @@
-import { pageScroller } from "@/lib/page-scroll";
+import { motionScrollBehavior, pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -221,7 +221,7 @@ export function CommonJournal() {
                           setEntryDate(entry.entryDate.slice(0, 10));
                           setVisibility(entry.visibility as Visibility);
                           setSharedWith(entry.sharedWith.join(", "));
-                          pageScroller().scrollTo({ top: 0, behavior: "smooth" });
+                          pageScroller().scrollTo({ top: 0, behavior: motionScrollBehavior() });
                         }}>
                         {t("common.edit")}
                       </Button>

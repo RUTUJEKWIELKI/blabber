@@ -34,7 +34,7 @@ describe("global interaction + light/dark QA regressions", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toContain("new.png");
   });
 
-  it("poll bar width is a raw CSS number even in decimal-comma locales", () => {
+  it("poll bar scale is a raw CSS number even in decimal-comma locales", () => {
     window.localStorage.setItem("incommon:language", "pl");
     const post = {
       id: "p1",
@@ -55,10 +55,8 @@ describe("global interaction + light/dark QA regressions", () => {
         </I18nProvider>
       </QueryClientProvider>,
     );
-    const bars = [...container.querySelectorAll<HTMLElement>("[aria-hidden='true']")].filter(
-      (el) => el.style.width,
-    );
-    expect(bars.map((el) => el.style.width)).toEqual(["33.3%", "66.7%"]);
+    const bars = [...container.querySelectorAll<HTMLElement>(".post-poll-fill[aria-hidden='true']")];
+    expect(bars.map((el) => el.style.transform)).toEqual(["scaleX(0.333)", "scaleX(0.667)"]);
     // Visible percent stays localized.
     expect(container.textContent).toContain("33,3%");
   });
