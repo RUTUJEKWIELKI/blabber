@@ -1,3 +1,4 @@
+import { Bookmark } from "lucide-react";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -11,6 +12,7 @@ import { CreateDisclosure } from "@/components/create-disclosure";
 import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -73,7 +75,7 @@ function BookmarksPage() {
     return (
       <SocialAppShell activePage="bookmarks">
         <section className="py-6 sm:py-8">
-          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("bookmarks.title")}</h1>
+          <RoomHeading title={t("bookmarks.title")} icon={Bookmark} />
           <SharedCollection token={sharedToken} currentUserId={user.id} />
         </section>
       </SocialAppShell>
@@ -82,10 +84,7 @@ function BookmarksPage() {
   return (
     <SocialAppShell activePage="bookmarks">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
-          <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("bookmarks.title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("bookmarks.subtitle")}</p>
-        </div>
+        <RoomHeading title={t("bookmarks.title")} subtitle={t("bookmarks.subtitle")} icon={Bookmark} />
         <div className="mt-6 flex flex-wrap gap-1" role="group" aria-label={t("bookmarks.collectionsLabel")}>
           <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${!collectionId ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>{t("bookmarks.all")}</button>
           {((collections.data ?? []) as any[]).map((collection) => (

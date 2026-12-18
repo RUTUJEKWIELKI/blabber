@@ -926,6 +926,7 @@ export const en = {
   "chat.requestPending": "Request sent — waiting for acceptance.",
   "chat.requestAccepted": "Request accepted.",
   "chat.requestDeclined": "Request declined.",
+  "chat.jumpToLatest": "Jump to latest message",
   "chat.unread": "Unread",
   "chat.muted": "Muted",
   "chat.pinnedConversation": "Pinned",
@@ -3018,6 +3019,12 @@ export const en = {
   "extras.studioChartUnit": "Posts and likes per day",
   "settings.deviceOn": "{browser} on {os}",
   "post.viewPostBy": "View post by {name}",
+  "room.title": "The Common Room",
+  "room.intro": "A place to catch up, ask something and find your people.",
+  "room.shelf": "Your shelf",
+  "room.shortcuts": "Room shortcuts",
+  "room.noUnread": "You’re all caught up.",
+  "room.miniChatPhone": "The mini window needs a wider screen. Open the full conversation here.",
 } as const;
 
 export type MessageKey = keyof typeof en;

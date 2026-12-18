@@ -518,7 +518,7 @@ export function AccountSection() {
     <Section title={t("settings.accountTitle")} description={t("settings.accountBody")}>
       <div className="settings-groups space-y-6">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
+          <h3 id="settings-account-sessions" tabIndex={-1} className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
             <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
@@ -535,7 +535,7 @@ export function AccountSection() {
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
         </form>
         <div>
-          <h3 className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
+          <h3 id="settings-account-export" tabIndex={-1} className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportBody")}</p>
           <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
         </div>

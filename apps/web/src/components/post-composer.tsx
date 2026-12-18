@@ -1,10 +1,11 @@
+import "./drafting-desk.css";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { cn } from "@blabber/ui/lib/utils";
 import { matchQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, Eye, FileText, MessageCircleQuestion,
+  AlertCircle, ArrowUp, BarChart3, CalendarClock, Check, ChevronDown, Eye, FileText, MessageCircleQuestion,
   Globe2, ImagePlus, ListOrdered, Loader2, LockKeyhole, PenLine, SlidersHorizontal, Users, X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -125,7 +126,7 @@ export function PostComposer({
   const dragDepth = useRef(0);
   const [schedule, setSchedule] = useState(storedOptions.schedule ?? "");
   const [suggestions, setSuggestions] = useState<Array<{ label: string; insert: string }>>([]);
-  // Etap 3 publishing editor state.
+  // Publishing editor state.
   const [mode, setMode] = useState<ComposerMode>(storedOptions.mode ?? "post");
   const [articleTitle, setArticleTitle] = useState(storedOptions.articleTitle ?? "");
   const [visibility, setVisibility] = useState<"public" | "friends" | "closeFriends" | "list" | "onlyMe">((storedOptions.visibility as "public" | "friends" | "closeFriends" | "list" | "onlyMe") ?? "public");
@@ -147,8 +148,14 @@ export function PostComposer({
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   const suggestionRequest = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const audienceButtonRef = useRef<HTMLButtonElement>(null);
+  const optionsOpener = useRef<"audience" | "options">("options");
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const optionsPanelId = useId();
+  const visibilityControlId = `${optionsPanelId}-visibility`;
+  useEffect(() => {
+    if (optionsOpen && optionsOpener.current === "audience") document.getElementById(visibilityControlId)?.focus();
+  }, [optionsOpen, visibilityControlId]);
   // Synchronous guard: isPending flips after a render, so a fast
   // double Enter/click could otherwise submit twice (A23).
   const submittingRef = useRef(false);
@@ -353,6 +360,8 @@ export function PostComposer({
     showPoll || showImage || optionsOpen || showPreview;
   const maxLength = parentId || quotedPost || mode === "post" ? MAX_POST_LENGTH : mode === "thread" ? MAX_THREAD_LENGTH : MAX_ARTICLE_LENGTH;
   const remaining = maxLength - content.length;
+  const progress = Math.min(content.length / maxLength, 1);
+  const circumference = 2 * Math.PI * 9;
   const threadParts = useMemo(() => mode === "thread" ? splitThreadPreview(content) : [], [content, mode]);
   const mediaRestricted = visibility !== "public" || currentUser.isPrivate === true;
   // This is a regular post, not a message to another person's Ask inbox.
@@ -370,7 +379,6 @@ export function PostComposer({
     (mode !== "article" || Boolean(articleTitle.trim())) &&
     (visibility !== "list" || Boolean(friendsListId)) &&
     (mode !== "thread" || threadParts.length <= 20);
-  const progress = Math.min(content.length / maxLength, 1);
   // Auto-height (A14): one line when empty, grows with the text up to a
   // cap (taller in fullscreen / article mode), then scrolls internally.
   useEffect(() => {
@@ -380,7 +388,6 @@ export function PostComposer({
     const cap = fullscreen.isFullscreen ? 520 : mode === "article" ? 360 : mode === "thread" ? 280 : 200;
     el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
   }, [content, mode, fullscreen.isFullscreen, expanded]);
-  const circumference = 2 * Math.PI * 9;
 
   async function handleImageFile(file: File) {
     if (parentId || uploadingImage || publishing) return;
@@ -508,8 +515,9 @@ export function PostComposer({
   return (
     <form
       ref={fullscreen.ref}
+      aria-labelledby={standalone ? `${fieldId}-heading` : undefined}
       className={cn(
-        "@container min-w-0 rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-(--shadow-card) transition-colors focus-within:border-primary/50 sm:p-4",
+        "drafting-desk @container min-w-0 rounded-md border border-border bg-card p-3 text-card-foreground sm:p-4",
         fullscreen.className,
         fullscreen.isFullscreen && "overflow-y-auto overscroll-contain rounded-none border-0 p-4 sm:p-6",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",
@@ -528,7 +536,7 @@ export function PostComposer({
           event.preventDefault();
           event.stopPropagation();
           setOptionsOpen(false);
-          optionsButtonRef.current?.focus();
+          (optionsOpener.current === "audience" ? audienceButtonRef : optionsButtonRef).current?.focus();
         }
       }}
       onDragEnter={(event) => {
@@ -558,11 +566,12 @@ export function PostComposer({
         className={cn("min-w-0 space-y-3", fullscreen.isFullscreen && "mx-auto w-full max-w-[720px]")}
       >
         {standalone && (
-          <header className="flex items-center gap-2">
+          <header className="drafting-desk-mast">
+            <h2 id={`${fieldId}-heading`} className="drafting-desk-title">{t("design.newPost")}</h2>
             <section
               role="group"
               aria-label={t("social.composerMode")}
-              className="flex min-w-0 flex-1 items-stretch gap-0.5 rounded-xl bg-muted/70 p-1"
+              className="drafting-desk-modes"
             >
               {modes.map(({ value, icon: Icon }) => (
                 <Button
@@ -573,15 +582,10 @@ export function PostComposer({
                   aria-pressed={mode === value}
                   disabled={publishing || uploadingImage}
                   onClick={() => setMode(value)}
-                  className={cn(
-                    "min-w-0 flex-auto rounded-lg px-1 text-xs @xs:px-2 @xs:text-sm",
-                    mode === value
-                      ? "bg-card font-semibold text-primary-text shadow-(--shadow-card) hover:bg-card"
-                      : "font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground",
-                  )}
+                  className="drafting-desk-mode"
                 >
                   <Icon aria-hidden="true" className="hidden size-4 @sm:block" />
-                  {t(`social.mode.${value}`)}
+                  <span>{t(`social.mode.${value}`)}</span>
                 </Button>
               ))}
             </section>
@@ -590,16 +594,29 @@ export function PostComposer({
 
         <header className="flex min-w-0 items-center gap-2.5">
           <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 shrink-0 text-xs" />
-          <section className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-foreground" title={currentUser.name}>{currentUser.name}</p>
+          <section className="drafting-desk-byline min-w-0 flex-1">
+            <p className="min-w-0 truncate text-sm font-semibold text-foreground" title={currentUser.name}>{currentUser.name}</p>
             {standalone && (
-              <p
-                className={cn("mt-0.5 flex items-center gap-1 text-xs", visibility === "public" ? "text-muted-foreground" : "font-medium text-primary-text")}
-                title={`${t("social.visibility")}: ${audience}`}
+              <button
+                ref={audienceButtonRef}
+                type="button"
+                className="drafting-desk-audience"
+                data-restricted={visibility !== "public" || currentUser.isPrivate || undefined}
+                aria-label={`${t("social.visibility")}: ${visibility === "public" && currentUser.isPrivate ? t("common.privateAccount") : audience}`}
+                aria-expanded={optionsOpen}
+                aria-controls={optionsOpen ? optionsPanelId : undefined}
+                disabled={publishing || uploadingImage}
+                onClick={() => {
+                  optionsOpener.current = "audience";
+                  setOptionsOpen(open => !open);
+                }}
               >
-                <AudienceIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                <small className="truncate text-xs">{audience}</small>
-              </p>
+                {visibility === "public" && currentUser.isPrivate
+                  ? <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
+                  : <AudienceIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+                <span>{visibility === "public" && currentUser.isPrivate ? t("common.privateAccount") : audience}</span>
+                <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+              </button>
             )}
           </section>
           {offerAsk && (canAddAsk || askActive) && (
@@ -630,6 +647,7 @@ export function PostComposer({
             aria-label={t("social.preview")}
             title={t("social.preview")}
             aria-pressed={showPreview}
+            aria-controls={showPreview ? `${fieldId}-preview` : undefined}
             onClick={() => setShowPreview((open) => !open)}
             className={toolClass}
           >
@@ -652,7 +670,7 @@ export function PostComposer({
         </header>
 
         <fieldset className="min-w-0 space-y-3" disabled={publishing}>
-          <section className="min-w-0 rounded-xl border border-border bg-background/60 transition-colors focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
+          <section className="drafting-desk-sheet min-w-0">
             {mode === "article" && standalone && (
               <input
                 aria-label={t("social.articleTitle")}
@@ -660,11 +678,11 @@ export function PostComposer({
                 maxLength={140}
                 onChange={(event) => setArticleTitle(event.target.value)}
                 placeholder={t("social.articleTitlePlaceholder")}
-                className="block min-h-12 w-full rounded-t-xl focus-visible:shadow-none border-b border-border bg-transparent px-3 text-lg font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary"
+                className="drafting-desk-article-title block min-h-12 w-full focus-visible:shadow-none border-b border-border bg-transparent px-3 text-lg font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-primary"
               />
             )}
             {askActive && (
-              <ol id={`${fieldId}-ask`} className="list-inside list-decimal rounded-t-xl bg-muted/60 p-3 text-sm leading-relaxed text-muted-foreground">
+              <ol id={`${fieldId}-ask`} className="list-inside list-decimal bg-muted/60 p-3 text-sm leading-relaxed text-muted-foreground">
                 <li>{t("composer.askQuestion")}</li>
                 <li>{t("composer.askContext")}</li>
                 <li>{t("composer.askFeedback")}</li>
@@ -728,7 +746,7 @@ export function PostComposer({
                 }
               }}
               className={cn(
-                "block w-full resize-none overflow-y-auto rounded-xl bg-transparent p-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:shadow-none",
+                "block w-full resize-none overflow-y-auto bg-transparent p-3 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:shadow-none",
                 fullscreen.isFullscreen ? "min-h-52" : mode === "article" ? "min-h-36" : expanded ? "min-h-24" : "min-h-16",
               )}
               aria-describedby={[`${fieldId}-${error ? "error" : "hint"}`, askActive && `${fieldId}-ask`].filter(Boolean).join(" ")}
@@ -825,8 +843,8 @@ export function PostComposer({
           </footer>
 
           {showPreview && (
-            <section aria-label={t("social.preview")} className="min-w-0 space-y-2 rounded-xl bg-muted/50 p-3 text-base leading-relaxed wrap-anywhere">
-              <h3 className="text-xs font-semibold text-muted-foreground">{t("social.preview")}</h3>
+            <section id={`${fieldId}-preview`} aria-label={t("social.preview")} className="drafting-desk-proof min-w-0 space-y-2 p-3 text-base leading-relaxed wrap-anywhere">
+              <h3 className="drafting-desk-proof-heading">{t("social.preview")}</h3>
               {mode === "article" && articleTitle.trim() && (
                 <h4 className="text-xl leading-tight font-semibold tracking-tight">{articleTitle.trim()}</h4>
               )}
@@ -937,8 +955,11 @@ export function PostComposer({
                   aria-label={t("composer.options")}
                   title={t("composer.options")}
                   aria-expanded={optionsOpen}
-                  aria-controls={optionsPanelId}
-                  onClick={() => setOptionsOpen((open) => !open)}
+                  aria-controls={optionsOpen ? optionsPanelId : undefined}
+                  onClick={() => {
+                    optionsOpener.current = "options";
+                    setOptionsOpen(open => !open);
+                  }}
                   className={cn(toolClass, "relative")}
                 >
                   <SlidersHorizontal className="size-4.5" aria-hidden="true" />
@@ -949,7 +970,7 @@ export function PostComposer({
             )}
             <Button
               type="submit"
-              className="ml-auto min-h-11 min-w-20 rounded-xl px-2 text-sm font-semibold @xs:px-4"
+              className="ms-auto min-h-11 min-w-20 max-w-full whitespace-normal rounded-md px-3 text-sm font-semibold @xs:px-5"
               disabled={!canSubmit || publishing || uploadingImage}
             >
               {publishing || awaitingWrite ? (

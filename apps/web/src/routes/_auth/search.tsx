@@ -18,6 +18,7 @@ import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
 import { Search2 } from "@/components/beta5/search2";
 import { trendingTags } from "@/lib/feed-ui";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
@@ -140,10 +141,7 @@ function SearchView({ viewerId }: { viewerId: string }) {
   return (
     <SocialAppShell activePage="search">
       <section className="py-4 sm:py-6">
-        <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("search.title")}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {t("search.subtitle")}
-        </p>
+        <RoomHeading title={t("search.title")} subtitle={t("search.subtitle")} icon={Search} />
 
         <form
           className="relative mt-4"

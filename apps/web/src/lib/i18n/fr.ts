@@ -929,6 +929,7 @@ export const fr: Record<MessageKey, string> = {
   "chat.requestPending": "Demande envoyée — en attente d'acceptation.",
   "chat.requestAccepted": "Demande acceptée.",
   "chat.requestDeclined": "Demande refusée.",
+  "chat.jumpToLatest": "Aller au dernier message",
   "chat.unread": "Non lu",
   "chat.muted": "En sourdine",
   "chat.pinnedConversation": "Épinglée",
@@ -3021,4 +3022,10 @@ export const fr: Record<MessageKey, string> = {
   "extras.studioChartUnit": "Publications et mentions J’aime par jour",
   "settings.deviceOn": "{browser} sur {os}",
   "post.viewPostBy": "Voir la publication de {name}",
+  "room.title": "Le salon commun",
+  "room.intro": "Prenez des nouvelles, posez une question et rencontrez des gens qui partagent vos intérêts.",
+  "room.shelf": "Votre étagère",
+  "room.shortcuts": "Raccourcis du salon",
+  "room.noUnread": "Aucune conversation non lue.",
+  "room.miniChatPhone": "La mini-fenêtre nécessite un écran plus large. Ouvrez la conversation complète ici.",
 };

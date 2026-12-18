@@ -106,6 +106,7 @@ function PostOptions(props: OptionsProps) {
             <label className={cn(field, column)}>
               {t("social.visibility")}
               <Select
+                id={`${props.optionsPanelId}-visibility`}
                 aria-label={t("social.visibility")}
                 disabled={props.uploadingImage}
                 value={props.visibility}

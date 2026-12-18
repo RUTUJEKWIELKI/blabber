@@ -9,6 +9,7 @@ import {
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { RoomMark } from "@/components/common-room-masthead";
 import { FollowButton } from "@/components/follow-button";
 import { ProfileBanner } from "@/components/profile-banner";
 import { ProfileStats } from "@/components/profile-stats";
@@ -182,142 +183,145 @@ export function ProfileHeader({
       className="@container min-w-0 space-y-3 wrap-anywhere"
     >
       <article className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-(--shadow-card)">
-        <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="profile-cover" />
-        <header className="px-4 pb-4 @md:px-6 @md:pb-5">
-          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+        <div aria-hidden="true" className="relative">
+          <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="profile-cover" />
+          <RoomMark className="absolute end-2 bottom-2 size-7 border border-border bg-card text-primary-text @lg:size-9" />
+        </div>
+        <header className="grid min-w-0 gap-x-5 gap-y-3 p-4 @lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:p-6">
+          <div className="flex min-w-0 items-center gap-3 @lg:self-center">
             <UserAvatar
               name={profile.name}
               image={profile.image}
               size="lg"
               label={t("common.initialsFor", { name: profile.name })}
-              className="relative -mt-8 size-16 text-2xl ring-4 ring-card @xs:-mt-10 @xs:size-20 @md:-mt-12 @md:size-24 @md:text-3xl"
+              className="relative -mt-8 size-12 rounded-md text-xl ring-4 ring-card @lg:size-16 @lg:text-2xl"
             />
-            <div className="ml-auto flex max-w-full flex-wrap justify-end gap-1.5 pt-3 empty:hidden @md:gap-2">
-              {profile.username && (
-                <IconButton
-                  ref={shareButtonRef}
-                  type="button"
-                  variant="outline"
-                  label={t("profile.shareProfileOf", { name: profile.name })}
-                  title={t("common.share")}
-                  aria-haspopup="dialog"
-                  aria-expanded={shareOpen}
-                  onClick={() => setShareOpen((value) => !value)}
-                >
-                  <Share2 className="size-4" aria-hidden="true" />
-                </IconButton>
-              )}
-              {!isOwner && <MessageButton profile={profile} />}
-              {!previewAsOther && (
-                profile.isSelf ? (
-                  <Link to="/settings" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    <Pencil className="hidden size-4 @sm:inline" aria-hidden="true" />
-                    {t("profilePage.editProfile")}
-                  </Link>
-                ) : (
-                  <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
-                )
-              )}
-            </div>
+            <hgroup className="min-w-0 flex-1">
+              <h2 className="room-display wrap-anywhere">{profile.name}</h2>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
+                {profile.username && <span>@{profile.username}</span>}
+                {profile.isBusiness && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="size-4 shrink-0" aria-hidden="true" />{t("kind.badge")}
+                  </span>
+                )}
+                {profile.isPrivate && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="size-3.5 shrink-0" aria-hidden="true" />{t("common.privateAccount")}
+                  </span>
+                )}
+              </p>
+            </hgroup>
           </div>
-
-          <hgroup className="mt-2">
-            <h2 className="text-xl leading-tight font-bold tracking-tight @md:text-2xl">{profile.name}</h2>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
-              {profile.username && <span>@{profile.username}</span>}
-              {profile.isBusiness && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="size-4 shrink-0" aria-hidden="true" />{t("kind.badge")}
-                </span>
-              )}
-              {profile.isPrivate && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Lock className="size-3.5 shrink-0" aria-hidden="true" />{t("common.privateAccount")}
-                </span>
-              )}
-            </p>
-          </hgroup>
-
-          {profile.statusText && (
-            <p className="mt-3 w-fit max-w-full rounded-xl bg-accent px-3 py-1.5 text-meta font-medium text-primary-text">
-              {profile.statusText}
-            </p>
-          )}
-          {profile.bio && (
-            <div className="mt-3 max-w-prose text-body leading-relaxed text-foreground">
-              <RichText content={profile.bio} />
-            </div>
-          )}
-          {profile.musicStatus && (
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Music2 className="size-4 shrink-0" aria-hidden="true" />
-              {t("extras.musicStatusLabel")}: {profile.musicStatus}
-            </p>
-          )}
-
-          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
-            {location && (
-              <li className="flex items-center gap-1.5">
-                <MapPin className="size-4 shrink-0" aria-hidden="true" />
-                {location}
-              </li>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden @lg:col-start-2 @lg:row-start-1 @lg:justify-end">
+            {profile.username && (
+              <IconButton
+                ref={shareButtonRef}
+                type="button"
+                variant="outline"
+                label={t("profile.shareProfileOf", { name: profile.name })}
+                title={t("common.share")}
+                aria-haspopup="dialog"
+                aria-expanded={shareOpen}
+                onClick={() => setShareOpen((value) => !value)}
+              >
+                <Share2 className="size-4" aria-hidden="true" />
+              </IconButton>
             )}
-            {profile.region && <li>{t("extras.localRegionIs", { region: profile.region })}</li>}
-            {profile.birthday && (
-              <li className="flex items-center gap-1.5">
-                <Cake className="size-4 shrink-0" aria-hidden="true" />
-                {t("common.birthday")} {formatDate(new Date(2000, profile.birthday.month - 1, profile.birthday.day), language, { day: "numeric", month: "long" })}
-              </li>
+            {!isOwner && <MessageButton profile={profile} />}
+            {!previewAsOther && (
+              profile.isSelf ? (
+                <Link to="/settings" search={{ section: "profile" }} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <Pencil className="hidden size-4 @sm:inline" aria-hidden="true" />
+                  {t("profilePage.editProfile")}
+                </Link>
+              ) : (
+                <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
+              )
             )}
-            <li className="flex items-center gap-1.5">
-              <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-              {t("common.joined")} {formatJoinedDate(profile.joinedAt, language)}
-            </li>
-            {/* Visitors see only the server-filtered public email. */}
-            {profile.email && !profile.isSelf && (
-              <li className="flex items-center gap-1.5">
-                <Mail className="size-4 shrink-0" aria-hidden="true" />
-                {t("common.email")}: {profile.email}
-              </li>
+          </div>
+          <section aria-label={t("social.profile3Title")} className="min-w-0 space-y-3 border-t border-border pt-3 @lg:col-span-2">
+            {profile.statusText && (
+              <p className="w-fit max-w-full border-s-2 border-primary ps-2 py-0.5 text-meta font-medium text-primary-text">
+                {profile.statusText}
+              </p>
             )}
-          </ul>
+            {profile.bio && (
+              <div className="max-w-prose text-body leading-relaxed text-foreground">
+                <RichText content={profile.bio} />
+              </div>
+            )}
+            {profile.musicStatus && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Music2 className="size-4 shrink-0" aria-hidden="true" />
+                {t("extras.musicStatusLabel")}: {profile.musicStatus}
+              </p>
+            )}
 
-          {(websiteUrl || profileLinks.length > 0) && (
-            <ul className="mt-2 -mb-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {websiteUrl && (
-                <li className="min-w-0 max-w-full">
-                  <a
-                    href={websiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                    className={cn(
-                      profileLinkClass,
-                      profile.isBusiness && "rounded-full bg-accent px-4 font-semibold",
-                    )}
-                  >
-                    {profile.isBusiness ? (
-                      <>{new URL(websiteUrl).host}<ArrowUpRight className="size-4 shrink-0" aria-hidden="true" /></>
-                    ) : (
-                      <><Link2 className="size-4 shrink-0" aria-hidden="true" />{websiteUrl}</>
-                    )}
-                  </a>
+            <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+              {location && (
+                <li className="flex items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                  {location}
                 </li>
               )}
-              {profileLinks.slice(0, 3).map((link, index) => (
-                <li key={index} className="min-w-0 max-w-full">
-                  <a href={link.url} target="_blank" rel="noopener noreferrer nofollow ugc" className={profileLinkClass}>
-                    <Link2 className="size-4 shrink-0" aria-hidden="true" />{link.label}
-                  </a>
+              {profile.region && <li>{t("extras.localRegionIs", { region: profile.region })}</li>}
+              {profile.birthday && (
+                <li className="flex items-center gap-1.5">
+                  <Cake className="size-4 shrink-0" aria-hidden="true" />
+                  {t("common.birthday")} {formatDate(new Date(2000, profile.birthday.month - 1, profile.birthday.day), language, { day: "numeric", month: "long" })}
                 </li>
-              ))}
+              )}
+              <li className="flex items-center gap-1.5">
+                <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                {t("common.joined")} {formatJoinedDate(profile.joinedAt, language)}
+              </li>
+              {/* Visitors see only the server-filtered public email. */}
+              {profile.email && !profile.isSelf && (
+                <li className="flex items-center gap-1.5">
+                  <Mail className="size-4 shrink-0" aria-hidden="true" />
+                  {t("common.email")}: {profile.email}
+                </li>
+              )}
             </ul>
-          )}
-          {profile.mutualFollowers && profile.mutualFollowers.length > 0 && (
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-              <Users className="size-4 shrink-0" aria-hidden="true" />
-              {t("common.followedBy")} {new Intl.ListFormat(language, { type: "conjunction" }).format(profile.mutualFollowers.map((person) => person.name))}
-            </p>
-          )}
+
+            {(websiteUrl || profileLinks.length > 0) && (
+              <ul className="mt-2 -mb-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {websiteUrl && (
+                  <li className="min-w-0 max-w-full">
+                    <a
+                      href={websiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow ugc"
+                      className={cn(
+                        profileLinkClass,
+                        profile.isBusiness && "rounded-full bg-accent px-4 font-semibold",
+                      )}
+                    >
+                      {profile.isBusiness ? (
+                        <>{new URL(websiteUrl).host}<ArrowUpRight className="size-4 shrink-0" aria-hidden="true" /></>
+                      ) : (
+                        <><Link2 className="size-4 shrink-0" aria-hidden="true" />{websiteUrl}</>
+                      )}
+                    </a>
+                  </li>
+                )}
+                {profileLinks.slice(0, 3).map((link, index) => (
+                  <li key={index} className="min-w-0 max-w-full">
+                    <a href={link.url} target="_blank" rel="noopener noreferrer nofollow ugc" className={profileLinkClass}>
+                      <Link2 className="size-4 shrink-0" aria-hidden="true" />{link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {profile.mutualFollowers && profile.mutualFollowers.length > 0 && (
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Users className="size-4 shrink-0" aria-hidden="true" />
+                {t("common.followedBy")} {new Intl.ListFormat(language, { type: "conjunction" }).format(profile.mutualFollowers.map((person) => person.name))}
+              </p>
+            )}
+          </section>
         </header>
 
         <ProfileStats profile={profile} previewAsOther={previewAsOther} />

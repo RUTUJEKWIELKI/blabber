@@ -223,6 +223,10 @@ jobs:
             label: Playwright e2e (chromium, firefox, webkit)
             browsers: chromium firefox webkit
             timeout: 30
+          - suite: signaling
+            label: LiveKit WebSocket and WebRTC (Chromium)
+            browsers: chromium
+            timeout: 15
     runs-on: ubuntu-latest
     env:
       BOT_OAUTH_ENABLED: "true"
@@ -304,6 +308,29 @@ jobs:
           key: playwright-${{ matrix.suite }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
+      - name: Start disposable LiveKit
+        if: matrix.suite == 'signaling'
+        run: |
+          key=signaling-fixture
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          docker run -d --name ci-livekit --network host livekit/livekit-server:v1.13.11 \
+            --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --udp-port 7882 --keys "$key: $secret"
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:7880/ >/dev/null; then
+              {
+                echo "LIVEKIT_URL=http://localhost:7880"
+                echo "LIVEKIT_WS_URL=ws://localhost:7880"
+                echo "LIVEKIT_API_KEY=$key"
+                echo "LIVEKIT_API_SECRET=$secret"
+                echo "E2E_LIVEKIT=1"
+              } >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Disposable LiveKit did not start" >&2
+          exit 1
       - name: Start server and web preview
         # Run the same server entrypoint unbundled so the test-only
         # Postgres transport shares its Neon module. Both apps build above.
@@ -327,6 +354,10 @@ jobs:
         env:
           P0_RELEASE_SMOKE: "true"
         run: pnpm exec playwright test --config e2e/playwright.config.ts --project=chromium
+      - name: Live room WebSocket connect and disconnect
+        if: matrix.suite == 'signaling'
+        run: >-
+          pnpm exec playwright test --config e2e/playwright.config.ts e2e/scenario-e-calls-live.spec.ts --project=chromium --project=mobile --grep 'E2: LiveKit' --retries=0
       - name: Full Playwright regression suite
         if: matrix.suite == 'full'
         env:

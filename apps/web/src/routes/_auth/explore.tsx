@@ -1,6 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { optionalEnumParam } from "@/lib/search-params";
@@ -11,6 +12,7 @@ import { FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { FeedSkeleton, PeopleSkeleton } from "@/components/skeletons";
 import { useQuiet } from "@/components/unique/quiet";
@@ -31,7 +33,9 @@ function ExplorePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
-  const tab = Route.useSearch().tab ?? "top";
+  const explicitTab = Route.useSearch().tab;
+  const [resultsFirst] = useState(explicitTab !== undefined);
+  const tab = explicitTab ?? "top";
   const navigate = Route.useNavigate();
   const setTab = (next: typeof tab) => {
     void navigate({ search: { tab: next }, replace: true, resetScroll: false });
@@ -39,11 +43,11 @@ function ExplorePage() {
   const quiet = useQuiet();
   const quietNoRecs = quiet.active && quiet.prefs.quietNoRecommendations;
   const effectiveTab = quietNoRecs && (tab === "top" || tab === "respond") ? "latest" : tab;
-  const trending = useQuery(trpc.post.trendingHashtags.queryOptions({ limit: 10 }));
-  const people = useQuery(trpc.user.trendingPeople.queryOptions({ limit: 8 }));
-  const topWeek = useQuery(trpc.post.topWeek.queryOptions({ limit: 10 }));
-  const safety = useQuery(trpc.safety.state.queryOptions());
-  const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 6 }));
+  const trending = useQuery({ ...trpc.post.trendingHashtags.queryOptions({ limit: 10 }), enabled: !quietNoRecs });
+  const people = useQuery({ ...trpc.user.trendingPeople.queryOptions({ limit: 8 }), enabled: !quietNoRecs });
+  const topWeek = useQuery({ ...trpc.post.topWeek.queryOptions({ limit: 10 }), enabled: effectiveTab === "top" });
+  const safety = useQuery({ ...trpc.safety.state.queryOptions(), enabled: !quietNoRecs });
+  const discover = useQuery({ ...trpc.extras.discoverPeople.queryOptions({ limit: 6 }), enabled: !quietNoRecs });
   const toggleTag = useMutation(trpc.safety.toggleFollowHashtag.mutationOptions({
     onSuccess: async (r) => { toast.success(r.following ? t("explore.followingTag", { tag: r.tag }) : t("explore.unfollowedTag", { tag: r.tag })); await queryClient.invalidateQueries(); },
     onError: (e) => toast.error(tError(e)),
@@ -55,11 +59,62 @@ function ExplorePage() {
   const showDiscover = !quietNoRecs && (discover.isPending || discover.isError || Boolean(discover.data?.people.length));
   const showTrendingTags = !quietNoRecs && (trending.isPending || trending.isError || trendingList.length > 0);
   const showTrendingPeople = !quietNoRecs && (people.isPending || people.isError || Boolean(people.data?.length));
+  // Keep the initial layout stable when people switch tabs in-place.
+  // A shared tab URL opens with the requested results above the directory.
+  const directory = (
+    <div className="room-directory">
+      <h2 className="room-directory-label">{t("extras.exploreTitle")}</h2>
+      {([
+        {
+          heading: "ia.community",
+          tiles: [
+            { to: "/common-ground", label: "extras.commonGroundTitle", desc: "extras.commonGroundSubtitle", icon: Sparkles, priority: true },
+            { to: "/common", label: "beta5.navCommon", desc: "beta5.commonSubtitle", icon: UsersRound, priority: true },
+            { to: "/events", label: "extras.eventsTitle", desc: "extras.eventsSubtitle", icon: CalendarDays, priority: true },
+            { to: "/local", label: "extras.localTitle", desc: "extras.localSubtitle", icon: MapPin, priority: false },
+            { to: "/spaces", label: "extras.spacesTitle", desc: "extras.spacesSubtitle", icon: Orbit, priority: false },
+          ],
+        },
+        {
+          heading: "ia.createCollect",
+          tiles: [
+            { to: "/feeds", label: "extras.feedsTitle", desc: "extras.feedsSubtitle", icon: Rss, priority: false },
+            { to: "/boards", label: "extras.boardsTitle", desc: "extras.boardsSubtitle", icon: LayoutGrid, priority: false },
+            { to: "/studio", label: "extras.studioTitle", desc: "extras.studioSubtitle", icon: Users, priority: false },
+            { to: "/projects", label: "unique.navProjects", desc: "unique.projectsSubtitle", icon: FolderKanban, priority: false },
+          ],
+        },
+        {
+          heading: "ia.everyDay",
+          tiles: [
+            { to: "/daily", label: "unique.navDaily", desc: "unique.dailySubtitle", icon: CalendarHeart, priority: false },
+            { to: "/time-capsule", label: "unique.navCapsule", desc: "unique.capsuleSubtitle", icon: Hourglass, priority: false },
+            { to: "/ask", label: "unique.navAsk", desc: "unique.askSubtitle", icon: MessageCircleQuestion, priority: false },
+          ],
+        },
+      ] as const).map((group) => (
+        <div key={group.heading} className="room-directory-section">
+          <h3 id={`explore-group-${group.heading}`} className="text-sm font-semibold text-muted-foreground">{t(group.heading)}</h3>
+          <nav aria-labelledby={`explore-group-${group.heading}`} className="room-directory-links">
+            {group.tiles.map(({ to, label, desc, icon: Icon, priority }) => (
+              <Link key={to} to={to} className="room-directory-entry">
+                <Icon className={`${priority ? "size-6" : "size-5"} mt-0.5 shrink-0 text-primary-text`} aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className={`block font-semibold break-words ${priority ? "text-base" : "text-[15px]"}`}>{t(label)}</span>
+                  <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{t(desc)}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <SocialAppShell activePage="explore">
       <section className="py-4 sm:py-6">
-        <h1 className="flex items-center gap-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]"><Compass className="size-6 text-primary-text" aria-hidden="true" /> {t("explore.title")}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">{t("explore.subtitle")}</p>
+        <RoomHeading title={t("explore.title")} subtitle={t("explore.subtitle")} icon={Compass} />
+        {!resultsFirst && directory}
 
         <ContentTabs
           label={t("explore.postsLabel")}
@@ -82,6 +137,8 @@ function ExplorePage() {
           : !topWeek.data?.length ? <p className="rounded-[14px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{t("explore.noPostsWeek")}</p>
           : <div className="space-y-3">{(topWeek.data as unknown as FeedPost[]).map((post) => <PostCard key={post.id} post={post} currentUserId={user.id} />)}</div>}
         </div>
+
+        {resultsFirst && directory}
 
         {showDiscover && (<>
         <h2 className="mt-6 scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("extras.discoverTitle")}</h2>
@@ -122,51 +179,6 @@ function ExplorePage() {
 
         </>)}
 
-        <h2 className="mt-8 scroll-mt-24 text-[17px] leading-6 font-semibold tracking-[-0.01em]">{t("extras.exploreTitle")}</h2>
-        {([
-          {
-            heading: "ia.community",
-            tiles: [
-              { to: "/common-ground", label: "extras.commonGroundTitle", desc: "extras.commonGroundSubtitle", icon: Sparkles, priority: true },
-              { to: "/common", label: "beta5.navCommon", desc: "beta5.commonSubtitle", icon: UsersRound, priority: true },
-              { to: "/events", label: "extras.eventsTitle", desc: "extras.eventsSubtitle", icon: CalendarDays, priority: true },
-              { to: "/local", label: "extras.localTitle", desc: "extras.localSubtitle", icon: MapPin, priority: false },
-              { to: "/spaces", label: "extras.spacesTitle", desc: "extras.spacesSubtitle", icon: Orbit, priority: false },
-            ],
-          },
-          {
-            heading: "ia.createCollect",
-            tiles: [
-              { to: "/feeds", label: "extras.feedsTitle", desc: "extras.feedsSubtitle", icon: Rss, priority: false },
-              { to: "/boards", label: "extras.boardsTitle", desc: "extras.boardsSubtitle", icon: LayoutGrid, priority: false },
-              { to: "/studio", label: "extras.studioTitle", desc: "extras.studioSubtitle", icon: Users, priority: false },
-              { to: "/projects", label: "unique.navProjects", desc: "unique.projectsSubtitle", icon: FolderKanban, priority: false },
-            ],
-          },
-          {
-            heading: "ia.everyDay",
-            tiles: [
-              { to: "/daily", label: "unique.navDaily", desc: "unique.dailySubtitle", icon: CalendarHeart, priority: false },
-              { to: "/time-capsule", label: "unique.navCapsule", desc: "unique.capsuleSubtitle", icon: Hourglass, priority: false },
-              { to: "/ask", label: "unique.navAsk", desc: "unique.askSubtitle", icon: MessageCircleQuestion, priority: false },
-            ],
-          },
-        ] as const).map((group) => (
-          <section key={group.heading} aria-label={t(group.heading)} className="mt-5">
-            <h3 className="text-sm font-semibold text-muted-foreground">{t(group.heading)}</h3>
-            <nav aria-label={t(group.heading)} className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {group.tiles.map(({ to, label, desc, icon: Icon, priority }) => (
-                <Link key={to} to={to} className={`flex min-h-11 min-w-0 items-start gap-3 rounded-[16px] border border-border bg-card shadow-(--shadow-card) px-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${priority ? "py-4" : "py-3"}`}>
-                  <Icon className={`${priority ? "size-6" : "size-5"} mt-0.5 shrink-0 text-primary-text`} aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className={`block font-semibold break-words ${priority ? "text-base" : "text-[15px]"}`}>{t(label)}</span>
-                    <span className="mt-0.5 line-clamp-2 block text-sm leading-5 text-muted-foreground">{t(desc)}</span>
-                  </span>
-                </Link>
-              ))}
-            </nav>
-          </section>
-        ))}
       </section>
     </SocialAppShell>
   );

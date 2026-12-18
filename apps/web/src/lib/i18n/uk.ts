@@ -929,6 +929,7 @@ export const uk: Record<MessageKey, string> = {
   "chat.requestPending": "Запит надіслано — очікується підтвердження.",
   "chat.requestAccepted": "Запит прийнято.",
   "chat.requestDeclined": "Запит відхилено.",
+  "chat.jumpToLatest": "Перейти до найновішого повідомлення",
   "chat.unread": "Непрочитано",
   "chat.muted": "Без звуку",
   "chat.pinnedConversation": "Закріплено",
@@ -3021,4 +3022,10 @@ export const uk: Record<MessageKey, string> = {
   "extras.studioChartUnit": "Дописи та вподобання на день",
   "settings.deviceOn": "{browser} на {os}",
   "post.viewPostBy": "Переглянути допис: {name}",
+  "room.title": "Спільна кімната",
+  "room.intro": "Дізнайтеся, що нового, поставте запитання та знайдіть однодумців.",
+  "room.shelf": "Ваша полиця",
+  "room.shortcuts": "Швидкий доступ у кімнаті",
+  "room.noUnread": "Непрочитаних розмов немає.",
+  "room.miniChatPhone": "Для міні-вікна потрібен ширший екран. Відкрийте тут повну розмову.",
 };

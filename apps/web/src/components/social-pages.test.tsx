@@ -65,7 +65,7 @@ describe("protected social pages", () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
     renderAt("/home");
 
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     const brandLink = await screen.findByRole("link", { name: "incommon" });
     expect(brandLink.querySelector(".brand-wordmark")).toBeInTheDocument();
     expect(brandLink).toHaveClass("min-h-11");
@@ -91,7 +91,7 @@ describe("protected social pages", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Checking your session");
     resolveSession(makeSession("Alex"));
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
   });
 
   it("offers a retry when the session check fails", async () => {
@@ -100,7 +100,7 @@ describe("protected social pages", () => {
     const { user } = renderAt("/home");
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
   });
 
@@ -111,7 +111,7 @@ describe("protected social pages", () => {
     const { user } = renderAt("/home");
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
   });
 
@@ -119,7 +119,7 @@ describe("protected social pages", () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
     renderAt("/home");
 
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     expect(screen.getByLabelText("Write a post")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Post" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "For you" })).toHaveAttribute("aria-selected", "true");
@@ -146,7 +146,7 @@ describe("protected social pages", () => {
     expect(screen.getByRole("img", { name: "Initials for Alex" })).toHaveTextContent("A");
     expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
       "href",
-      "/settings",
+      "/settings?section=profile",
     );
   });
 

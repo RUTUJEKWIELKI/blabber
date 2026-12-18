@@ -8,7 +8,7 @@ import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowUpRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -57,6 +57,15 @@ const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
   account: "settings.accountTitle",
   activity: "service.activity",
 };
+
+const ACCOUNT_DESTINATIONS = [
+  ["settings-account-security", "account.title"],
+  ["settings-account-passkeys", "beta1.passkeyTitle"],
+  ["settings-account-sessions", "settings.activeSessions"],
+  ["settings-account-bots", "botTokens.title"],
+  ["settings-account-export", "settings.exportTitle"],
+  ["settings-account-trash", "beta1.trashTitle"],
+] as const satisfies readonly (readonly [string, MessageKey])[];
 
 export const Route = createFileRoute("/_auth/settings")({
   component: SettingsPage,
@@ -190,6 +199,14 @@ function SettingsPage() {
   const { section: sectionParam } = Route.useSearch();
   const section: SettingsSection = sectionParam ?? "profile";
   const sectionNavigate = Route.useNavigate();
+  // Defer unrelated reads on direct links. After a panel is opened it stays
+  // mounted so switching tabs does not discard an edit. Sensitive account
+  // controls below deliberately still unmount when the account tab is left.
+  const [visited, setVisited] = useState<ReadonlySet<SettingsSection>>(() => new Set([section]));
+  useEffect(() => {
+    setVisited((previous) => previous.has(section) ? previous : new Set([...previous, section]));
+  }, [section]);
+  const hasOpened = (id: SettingsSection) => id === section || visited.has(id);
   // Mirrors the two/three-column switcher and desktop rail in index.css.
   const rail = useMediaQuery("(min-width: 64rem)");
   const wideGrid = useMediaQuery("(min-width: 36rem)");
@@ -337,11 +354,11 @@ function SettingsPage() {
           });
         }}
       >
-        <header className="settings-heading flex items-center justify-between gap-3">
-          <h1 className="v3-title">{t("nav.settings")}</h1>
+        <header className="settings-heading">
+          <h1 className="room-display">{t("nav.settings")}</h1>
           <Link
             to="/profile"
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-full p-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:pr-3"
+            className="settings-profile-link"
           >
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
             <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
@@ -357,12 +374,13 @@ function SettingsPage() {
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             const count = SETTINGS_SECTIONS.length;
             const index = SETTINGS_SECTIONS.indexOf(section);
+            const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
             let target: number;
             switch (event.key) {
               case "Home": target = 0; break;
               case "End": target = count - 1; break;
-              case "ArrowLeft": target = index - 1; break;
-              case "ArrowRight": target = index + 1; break;
+              case "ArrowLeft": target = index + (rtl ? 1 : -1); break;
+              case "ArrowRight": target = index + (rtl ? -1 : 1); break;
               case "ArrowUp": target = index - columns; break;
               case "ArrowDown": target = index + columns; break;
               default: return;
@@ -373,7 +391,7 @@ function SettingsPage() {
             document.getElementById(`settings-tab-${next}`)?.focus();
           }}
         >
-          {SETTINGS_SECTIONS.map((id) => {
+          {SETTINGS_SECTIONS.map((id, index) => {
             const Icon = SETTINGS_ICONS[id];
             return (
               <button
@@ -385,10 +403,11 @@ function SettingsPage() {
                 aria-controls={`settings-panel-${id}`}
                 onClick={() => selectSection(id)}
                 tabIndex={section === id ? 0 : -1}
-                className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-none px-2 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:gap-3 lg:px-3"
+                className="settings-tab"
               >
-                <Icon className="size-4 shrink-0 lg:size-5" aria-hidden="true" />
-                {t(SETTINGS_SECTION_LABELS[id])}
+                <Icon className="settings-tab-icon" aria-hidden="true" />
+                <span>{t(SETTINGS_SECTION_LABELS[id])}</span>
+                <span className="settings-folio" aria-hidden="true">{formatNumber(index + 1)}</span>
               </button>
             );
           })}
@@ -564,7 +583,7 @@ function SettingsPage() {
           </div>
         </form>
 
-        <ProfileExtrasSection key={user.id} user={user} />
+        {hasOpened("profile") && <ProfileExtrasSection key={user.id} user={user} />}
         </div>
         <div
           role="tabpanel"
@@ -572,7 +591,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-appearance"
           hidden={section !== "appearance"}
         >
-          <AppearanceSection />
+          {hasOpened("appearance") && <AppearanceSection />}
         </div>
         <div
           role="tabpanel"
@@ -580,7 +599,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-discovery"
           hidden={section !== "discovery"}
         >
-          <DiscoverySection user={user} />
+          {hasOpened("discovery") && <DiscoverySection user={user} />}
         </div>
         <div
           role="tabpanel"
@@ -588,7 +607,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-safety"
           hidden={section !== "safety"}
         >
-          <SafetySection />
+          {hasOpened("safety") && <SafetySection />}
         </div>
         <div
           role="tabpanel"
@@ -598,6 +617,17 @@ function SettingsPage() {
         >
           {section === "account" && (
             <>
+              <details className="settings-directory">
+                <summary>
+                  <span>{t("settingsPage.sectionsLabel")}</span>
+                  <ChevronDown aria-hidden="true" className="size-4" />
+                </summary>
+                <nav aria-label={t("settings.accountTitle")}>
+                  {ACCOUNT_DESTINATIONS.map(([id, label]) => (
+                    <a href={`#${id}`} key={id}>{t(label)}</a>
+                  ))}
+                </nav>
+              </details>
               <Link
                 to="/developers"
                 className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 font-semibold shadow-(--shadow-card) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
@@ -622,7 +652,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-activity"
           hidden={section !== "activity"}
         >
-          <AuthorStatsSection />
+          {hasOpened("activity") && <AuthorStatsSection />}
         </div>
       </section>
     </SocialAppShell>

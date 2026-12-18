@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { NotificationCenter } from "@/components/beta5/notification-center";
 import { CreateDisclosure } from "@/components/create-disclosure";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
@@ -202,15 +203,7 @@ function NotificationsPage() {
   return (
     <SocialAppShell activePage="notifications">
       <section className="py-6 sm:py-8">
-        <div className="sticky top-0 z-(--layer-sticky) bg-background/90 py-3 backdrop-blur-sm flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
-              {t("notifications.title")}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("notifications.subtitle")}
-            </p>
-          </div>
+        <RoomHeading title={t("notifications.title")} subtitle={t("notifications.subtitle")} icon={Bell} actions={
           <Button
             type="button"
             variant="outline"
@@ -220,9 +213,9 @@ function NotificationsPage() {
           >
             {markAllRead.isPending ? t("notifications.marking") : t("notifications.markAllRead")}
           </Button>
-        </div>
+        } />
 
-        <div className="mt-4 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card)" role="group" aria-label={t("notifications.filterLabel")}>
+        <div className="mt-4 flex max-w-full flex-wrap gap-1 rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card)" role="group" aria-label={t("notifications.filterLabel")}>
           {([
             ["all", "notifications.filterAll"],
             ["LIKE", "notifications.filterLikes"],

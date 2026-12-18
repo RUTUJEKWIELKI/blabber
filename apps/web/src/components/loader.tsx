@@ -1,30 +1,24 @@
-import { Skeleton } from "@blabber/ui/components/skeleton";
-
 import { useI18n } from "@/lib/i18n";
+import { RoomMark } from "./common-room-masthead";
 
-/**
- * Default route pending component (A08). This is a generic page
- * load, not a session check, so it shows a content skeleton with a
- * plain loading label instead of "Checking your session".
- */
-export default function Loader() {
+export default function Loader({ sessionCheck = false, embedded = false }: { sessionCheck?: boolean; embedded?: boolean }) {
   const { t } = useI18n();
+  const status = t(sessionCheck ? "common.checkingSession" : "common.loading");
   return (
-    <div role="status" aria-label={t("common.loading")} aria-busy="true" className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
-      <div aria-hidden="true">
-        <Skeleton className="h-7 w-48 max-w-full" />
-        <Skeleton className="mt-2 h-4 w-72 max-w-full" />
-        <div className="mt-6 space-y-3">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="rounded-2xl border border-border bg-card p-4">
-              <Skeleton className="h-4 w-40 max-w-full" />
-              <Skeleton className="mt-2 h-4 w-full" />
-              <Skeleton className="mt-2 h-4 w-3/4" />
-            </div>
-          ))}
-        </div>
+    <div role="status" aria-busy="true" aria-label={status} className={embedded ? "room-loader" : "room-loader room-loader-standalone"}>
+      <div aria-hidden="true" className="room-loader-heading">
+        <RoomMark className="size-12 shrink-0" />
+        <span className="room-loader-line" />
       </div>
-      <span className="sr-only">{t("common.loading")}</span>
+      <p className="sr-only">{status}</p>
+      <div aria-hidden="true" className="room-loader-sheet">
+        {[0, 1, 2].map((row) => (
+          <div className="room-loader-row" key={row}>
+            <i />
+            <span><b /><b /></span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

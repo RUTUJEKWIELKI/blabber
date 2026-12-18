@@ -53,6 +53,7 @@ export function CallHost({ myId }: { myId?: string }) {
   const seenSignals = useRef(new Set<string>());
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const lastSignalId = useRef<string | undefined>(undefined);
+  const pollInFlight = useRef<string | null>(null);
   callRef.current = call;
   const fullscreenActive = fullscreen.isFullscreen;
   const exitFullscreen = fullscreen.exit;
@@ -70,6 +71,7 @@ export function CallHost({ myId }: { myId?: string }) {
     seenSignals.current.clear();
     pendingIce.current = [];
     lastSignalId.current = undefined;
+    callRef.current = null;
     setMuted(false);
     setCameraOff(false);
     setSharing(false);
@@ -89,9 +91,9 @@ export function CallHost({ myId }: { myId?: string }) {
   }, []);
 
   const handleSignal = useCallback(
-    async (signal: Signal) => {
+    async (signal: Signal, callId: string) => {
       const current = callRef.current;
-      if (!current || seenSignals.current.has(signal.id)) return;
+      if (!current || current.callId !== callId || seenSignals.current.has(signal.id)) return;
       // While ringing, don't advance the signal cursor past the persisted
       // offer/ICE before the callee has accepted and created a peer. Accept
       // reads them back in order. Cancellation must still arrive immediately.
@@ -102,7 +104,6 @@ export function CallHost({ myId }: { myId?: string }) {
         return;
       }
       seenSignals.current.add(signal.id);
-      lastSignalId.current = signal.id;
       const payload = parsePayload(signal.payload);
       const pc = pcRef.current;
       try {
@@ -115,19 +116,22 @@ export function CallHost({ myId }: { myId?: string }) {
           pendingIce.current = [];
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          await sendSignal("answer", { sdp: answer.sdp });
-          setCall((c) => (c ? { ...c, phase: "connecting" } : c));
+          if (pcRef.current === pc && callRef.current?.callId === callId) {
+            await sendSignal("answer", { sdp: answer.sdp });
+          }
         } else if (signal.type === "answer" && pc && current.phase === "outgoing") {
           await pc.setRemoteDescription({ type: "answer", sdp: String(payload.sdp ?? "") });
           for (const candidate of pendingIce.current) await pc.addIceCandidate(candidate);
           pendingIce.current = [];
-          setCall((c) => (c ? { ...c, phase: "connecting" } : c));
+          setCall((c) => c?.callId === callId && c.phase === "outgoing"
+            ? { ...c, phase: "connecting" } : c);
         } else if (signal.type === "ice") {
           const candidate = payload as RTCIceCandidateInit;
           if (pc?.remoteDescription) await pc.addIceCandidate(candidate);
           else pendingIce.current.push(candidate);
         }
       } catch {
+        if (callRef.current?.callId !== callId) return;
         toast.error(t("chat.callFailed"));
         cleanup();
       }
@@ -157,9 +161,10 @@ export function CallHost({ myId }: { myId?: string }) {
         if (remoteVideoRef.current && remote) remoteVideoRef.current.srcObject = remote;
       };
       pc.onicecandidate = (event) => {
-        if (event.candidate) void sendSignal("ice", event.candidate.toJSON());
+        if (pcRef.current === pc && event.candidate) void sendSignal("ice", event.candidate.toJSON());
       };
       pc.onconnectionstatechange = () => {
+        if (pcRef.current !== pc) return;
         if (pc.connectionState === "connected") {
           setCall((c) => (c ? { ...c, phase: "active" } : c));
         } else if (pc.connectionState === "failed") {
@@ -215,6 +220,7 @@ export function CallHost({ myId }: { myId?: string }) {
         kind: event.payload?.kind === "video" || event.kind === "video" ? "video" : "audio",
         name: event.callerName ?? event.from?.name ?? event.name ?? "",
       };
+      callRef.current = incoming;
       setCall(incoming);
       // The event carries no display name; resolve it from the DM.
       if (!incoming.name && incoming.conversationId) {
@@ -229,36 +235,43 @@ export function CallHost({ myId }: { myId?: string }) {
           })
           .catch(() => undefined);
       }
-    } else if (event.type === "call-signal" && event.callId === callRef.current?.callId) {
+    } else if (event.type === "call-signal" && event.callId && event.callId === callRef.current?.callId) {
       void handleSignal({
         id: String(event.payload?.signalId ?? `${event.payload?.signalType}-${Date.now()}`),
         type: String(event.payload?.signalType ?? ""),
         payload: event.payload?.data,
         senderId: event.userId,
-      });
+      }, event.callId);
     }
   });
 
-  // Poll signals while a call exists: covers missed SSE frames and
-  // delivers the offer to the callee after accepting.
-  useEffect(() => {
-    if (!call?.callId || call.phase === "incoming") return;
-    const timer = window.setInterval(async () => {
-      try {
-        const result = await chatClient.pollSignals.query({
-          callId: call.callId,
-          sinceId: lastSignalId.current,
-        });
-        const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
-        for (const signal of items) {
-          await handleSignal({ ...signal, senderId: signal.fromUserId });
-        }
-      } catch {
-        // Keep polling; SSE may still deliver.
+  // Only an ordered polling response advances the cursor. A newer
+  // SSE frame can arrive before an older frame and cannot cover that gap.
+  const pollSignals = useCallback(async (callId: string) => {
+    if (pollInFlight.current === callId || callRef.current?.callId !== callId) return;
+    pollInFlight.current = callId;
+    try {
+      const result = await chatClient.pollSignals.query({ callId, sinceId: lastSignalId.current });
+      const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
+      for (const signal of items) {
+        if (callRef.current?.callId !== callId) return;
+        await handleSignal({ ...signal, senderId: signal.fromUserId }, callId);
+        if (callRef.current?.callId !== callId) return;
+        lastSignalId.current = signal.id;
       }
-    }, 1500);
+    } finally {
+      if (pollInFlight.current === callId) pollInFlight.current = null;
+    }
+  }, [handleSignal]);
+
+  useEffect(() => {
+    const callId = call?.callId;
+    if (!callId || call.phase === "incoming") return;
+    const run = () => { void pollSignals(callId).catch(() => undefined); };
+    run();
+    const timer = window.setInterval(run, 1500);
     return () => window.clearInterval(timer);
-  }, [call?.callId, call?.phase, handleSignal]);
+  }, [call?.callId, call?.phase, pollSignals]);
 
   useEffect(() => {
     if (call?.phase !== "active") return;
@@ -280,12 +293,7 @@ export function CallHost({ myId }: { myId?: string }) {
       await setupPeer(call.kind);
       setCall({ ...call, phase: "connecting" });
       callRef.current = { ...call, phase: "connecting" };
-      // The offer arrives via pollSignals/SSE and is answered there.
-      const result = await chatClient.pollSignals.query({ callId: call.callId });
-      const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
-      for (const signal of items) {
-        await handleSignal({ ...signal, senderId: signal.fromUserId });
-      }
+      // The poll effect immediately replays the persisted offer.
     } catch {
       toast.error(t("chat.cameraDenied"));
       cleanup();

@@ -73,6 +73,17 @@ afterEach(() => {
 });
 
 describe("profile pages", () => {
+  it("keeps the identity, share action and edit destination together on the owner page", async () => {
+    const { user } = openProfile("/profile");
+    const header = (await screen.findByText("@alex")).closest("header")!;
+    expect(within(header).getByRole("heading", { name: "Alex" })).toBeVisible();
+    expect(within(header).getByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/settings?section=profile");
+    const share = within(header).getByRole("button", { name: /share.*Alex/i });
+    await user.click(share);
+    expect(share).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("dialog", { name: "Share profile" })).toBeVisible();
+  });
+
   it("uses a full second-person sentence for an empty following list in Polish", async () => {
     const { user } = openProfile("/profile", "pl");
     await user.click(await screen.findByRole("button", { name: /Obserwowani/ }));

@@ -5,6 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CommonRoomMasthead } from "@/components/common-room-masthead";
 import { moveContentTab } from "@/components/content-tabs";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
@@ -83,10 +84,10 @@ function HomePage() {
   return (
     <SocialAppShell activePage="home">
       <section className="home-stream">
-        <h1 className="sr-only">{t("home.title")}</h1>
+        <CommonRoomMasthead />
         <header className="stream-toolbar sticky top-0 z-(--layer-sticky) flex items-center border-b border-border bg-card">
-          <nav className="flex min-w-0 flex-1 items-center overflow-x-auto">
-            <section className="flex shrink-0"
+          <nav className="flex min-w-0 flex-1 items-center flex-wrap">
+            <section className="flex min-w-0 flex-wrap"
               role="tablist"
               onKeyDown={moveContentTab}
               aria-label={t("home.feedLabel")}

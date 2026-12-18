@@ -222,7 +222,10 @@ registerPlatformRoutes(fastify as never, {
 });
 
 // Chat realtime stream (SSE, session-cookie auth).
-const realtime = registerRealtimeRoutes(fastify);
+const realtime = registerRealtimeRoutes(fastify, async (request) => {
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+  return session?.user.id ?? null;
+});
 
 fastify.get("/", async () => {
   return "OK";

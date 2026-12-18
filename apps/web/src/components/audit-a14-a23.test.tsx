@@ -147,13 +147,13 @@ describe("notifications (A22)", () => {
 });
 
 describe("explore (A20)", () => {
-  it("posts come before the catalog; tiles carry descriptions", async () => {
+  it("the community directory precedes the post tabs and explains destinations", async () => {
     renderAt("/explore");
     expect(await screen.findByRole("heading", { name: "Explore" })).toBeInTheDocument();
     const postsTabs = screen.getByRole("tablist", { name: "Explore posts" });
     const catalog = screen.getByRole("heading", { name: "More to explore" });
     expect(
-      postsTabs.compareDocumentPosition(catalog) &
+      catalog.compareDocumentPosition(postsTabs) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
@@ -164,20 +164,28 @@ describe("explore (A20)", () => {
 });
 
 describe("rail (A17) and mini-chat (A19)", () => {
-  it("rail search is a real input on home and absent in messages", async () => {
-    renderAt("/home");
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
-    const railInput = screen.getByPlaceholderText("Search people or posts");
-    expect(railInput.tagName).toBe("INPUT");
-    cleanup();
-    renderAt("/messages");
-    expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search people or posts")).toBeNull();
+  it("rail search is available on wide home views and not in the inbox", async () => {
+    const original = window.matchMedia;
+    const mock = vi.spyOn(window, "matchMedia").mockImplementation(query => {
+      const match = original.call(window, query);
+      if (query === "(width >= 80rem)") Object.defineProperty(match, "matches", { value: true });
+      return match;
+    });
+    try {
+      renderAt("/home");
+      expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Search people or posts").tagName).toBe("INPUT");
+      expect(screen.getByRole("heading", { name: "Your shelf" })).toBeInTheDocument();
+      cleanup();
+      renderAt("/messages");
+      expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("Search people or posts")).toBeNull();
+    } finally { mock.mockRestore(); }
   });
 
   it("mini-chat actions reveal on hover/focus", async () => {
     renderAt("/home");
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(
         new CustomEvent(MINI_CHAT_EVENT, { detail: { conversationId: "conv-1" } }),

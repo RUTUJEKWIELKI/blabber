@@ -28,12 +28,9 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
       ),
       callee.page.goto("/messages"),
     ]);
-    expect(await events.headerValue("content-type")).toContain("text/event-stream");
-    const appOrigin = new URL(callee.page.url()).origin;
-    if (new URL(events.url()).origin !== appOrigin) {
-      expect(await events.headerValue("access-control-allow-origin")).toBe(appOrigin);
-      expect(await events.headerValue("access-control-allow-credentials")).toBe("true");
-    }
+    expect(events.headers()["access-control-allow-origin"]).toBe(new URL(callee.page.url()).origin);
+    expect(events.headers()["content-type"]).toContain("text/event-stream");
+    expect(events.headers()["access-control-allow-credentials"]).toBe("true");
 
     await test.step("caller starts a video call", async () => {
       await caller.page.getByRole("button", { name: "Video call" }).click();
@@ -49,10 +46,12 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
       await dialog.getByRole("button", { name: "Answer", exact: true }).click();
       await expect(callee.page.getByText(/Call in progress/)).toBeVisible({ timeout: 30_000 });
       await expect(caller.page.getByText(/Call in progress/)).toBeVisible({ timeout: 30_000 });
-      // Remote fake-camera stream is attached to a <video> element.
-      await expect(
-        callee.page.locator("video").first(),
-      ).toBeVisible({ timeout: 15_000 });
+      const remote = callee.page.getByRole("dialog", { name: "Video call" }).locator("video").first();
+      await expect(remote).toBeVisible();
+      await expect.poll(() => remote.evaluate(video => {
+        const stream = (video as HTMLVideoElement).srcObject;
+        return stream instanceof MediaStream && stream.getVideoTracks().some(track => track.readyState === "live");
+      })).toBe(true);
     });
 
     await test.step("mute and camera toggles flip their labels", async () => {
@@ -112,12 +111,21 @@ test("E2: LiveKit live room — host creates, guest joins", async ({ browser }, 
 
     await guest.page.goto("/live");
     await expect(guest.page.getByText(title).first()).toBeVisible({ timeout: 20_000 });
-    const row = guest.page.locator("li, article, div").filter({ hasText: title }).last();
+    const row = guest.page.getByRole("listitem").filter({
+      has: guest.page.getByRole("heading", { name: title, exact: true }),
+    });
+    const signaling = guest.page.waitForEvent("websocket", {
+      predicate: (socket) => /^\/rtc(?:\/|$)/.test(new URL(socket.url()).pathname),
+    });
     await row.getByRole("button", { name: /^(Join|Watch)$/ }).first().click();
+    const socket = await signaling;
+    await expect(guest.page.getByText("Connected", { exact: true })).toBeVisible({ timeout: 30_000 });
+    expect(socket.isClosed()).toBe(false);
     await expect(guest.page.getByRole("button", { name: "Leave" }).first()).toBeVisible({
       timeout: 30_000,
     });
     await guest.page.getByRole("button", { name: "Leave" }).first().click();
+    await expect.poll(() => socket.isClosed(), { timeout: 15_000 }).toBe(true);
 
     await host.page.getByRole("button", { name: /End room|Stop broadcast/ }).first().click();
   } finally {

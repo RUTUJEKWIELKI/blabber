@@ -49,6 +49,36 @@ afterEach(() => {
 });
 
 describe("post composer", () => {
+
+  it("opens audience settings from the byline, focuses the selector and returns to the opener", async () => {
+    const { user } = renderComposer({ initialContent: "An unfinished note" });
+    const desk = screen.getByRole("form", { name: "New post" });
+    const audience = within(desk).getByRole("button", { name: "Who can see this: Everyone" });
+    await user.click(audience);
+    const visibility = screen.getByRole("combobox", { name: "Who can see this" });
+    expect(visibility).toHaveFocus();
+    expect(audience).toHaveAttribute("aria-controls", screen.getByRole("group", { name: "Options" }).id);
+    await user.click(visibility);
+    await user.click(await screen.findByRole("option", { name: "Only me" }));
+    expect(audience).toHaveAccessibleName("Who can see this: Only me");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Options" })).toBeNull();
+    expect(audience).toHaveFocus();
+    expect(screen.getByLabelText("Write a post")).toHaveValue("An unfinished note");
+    expect(readDraft(localStorage, draftStorageKey(author.id))?.options.visibility).toBe("onlyMe");
+  });
+
+  it("does not describe a private account's default readership as everyone or change its draft policy", async () => {
+    const { user } = renderComposer({ currentUser: { ...author, isPrivate: true }, initialContent: "First note" });
+    const byline = screen.getByRole("button", { name: "Who can see this: Private account" });
+    expect(byline).toHaveTextContent("Private account");
+    await user.click(byline);
+    const visibility = screen.getByRole("combobox", { name: "Who can see this" });
+    expect(visibility).toHaveTextContent("Everyone");
+    await user.click(visibility);
+    await user.click(await screen.findByRole("option", { name: "Friends only" }));
+    expect(byline).toHaveAccessibleName("Who can see this: Friends only");
+  });
   it("keeps inserted emoji intact across editing, preview, draft storage and publishing", async () => {
     const onPosted = vi.fn();
     const { user } = renderComposer({ onPosted, initialContent: "hi!" });
