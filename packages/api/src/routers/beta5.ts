@@ -640,26 +640,33 @@ export const beta5Router = router({
       urls: z.array(z.string().url().max(1000)).min(1).max(8),
     }))
     .mutation(async ({ ctx, input }) => {
-      const c = ctx as Ctx;
-      const post = await db(c).post.findUnique({
-        where: { id: input.postId }, select: { authorId: true },
-      });
-      if (!post) throw notFound("Post not found");
-      if (post.authorId !== me(c)) throw forbidden("Only the author can reorder this gallery");
-      const meta = await db(c).postMetaSocial.findUnique({
-        where: { postId: input.postId }, select: { gallery: true },
-      }).catch(() => null);
-      const current = (Array.isArray(meta?.gallery) ? meta.gallery : []) as string[];
-      if (!current.length || !isPermutation(current, input.urls)) {
-        throw badRequest("New order must contain exactly the current photos");
+      // Validate the same gallery we write and commit the cover atomically.
+      try {
+        return await ctx.db.$transaction(async tx => {
+          const post = await tx.post.findUnique({
+            where: { id: input.postId }, select: { authorId: true },
+          });
+          if (!post) throw notFound("Post not found");
+          if (post.authorId !== ctx.session.user.id) throw forbidden("Only the author can reorder this gallery");
+          const meta = await tx.postMetaSocial.findUnique({
+            where: { postId: input.postId }, select: { gallery: true },
+          });
+          const current = (Array.isArray(meta?.gallery) ? meta.gallery : []) as string[];
+          if (!current.length || !isPermutation(current, input.urls)) {
+            throw badRequest("New order must contain exactly the current photos");
+          }
+          await tx.postMetaSocial.update({
+            where: { postId: input.postId }, data: { gallery: input.urls }, select: { postId: true },
+          });
+          await tx.post.update({
+            where: { id: input.postId }, data: { imageUrl: input.urls[0] }, select: { id: true },
+          });
+          return { postId: input.postId, urls: input.urls };
+        }, { isolationLevel: "RepeatableRead" });
+      } catch (error) {
+        if ((error as { code?: string })?.code === "P2034") throw new TRPCError({ code: "CONFLICT" });
+        throw error;
       }
-      await db(c).postMetaSocial.update({
-        where: { postId: input.postId }, data: { gallery: input.urls },
-      });
-      await db(c).post.update({
-        where: { id: input.postId }, data: { imageUrl: input.urls[0] },
-      });
-      return { postId: input.postId, urls: input.urls };
     }),
 
   /* ---------------- Personalization ---------------- */

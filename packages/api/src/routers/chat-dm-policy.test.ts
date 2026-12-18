@@ -27,8 +27,11 @@ function fixture(options: {
     userId: i ? "extra" : "peer", status, mutedUntil: new Date("2100-01-01"),
   }));
   const db = {
+    $transaction: (write: (tx: unknown) => Promise<unknown>): Promise<unknown> => write(db),
+    $queryRaw: async () => [{ value: 1 }],
+    $executeRaw: async () => writes.push("edit"),
     user: { findUnique: async () => ({ suspendedUntil: null }) },
-    conversation: { findUnique: async () => conversation, update: async () => undefined },
+    conversation: { findUnique: async () => conversation, updateMany: async () => ({ count: 1 }) },
     conversationParticipant: {
       findUnique: async () => ({ role: "member", status: options.myStatus ?? "active" }),
       findMany: async () => peers,
@@ -54,7 +57,7 @@ function fixture(options: {
         id: "call", callerId: "self", calleeId: conversation.type === "dm" ? "peer" : null,
         conversationId: conversation.id, status: "ringing",
       }),
-      update: async () => writes.push("call"),
+      updateMany: async () => ({ count: writes.push("call") }),
     },
     callSignal: {
       create: async ({ data }: { data: { payload: unknown } }) => {

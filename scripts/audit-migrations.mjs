@@ -49,7 +49,9 @@ function parseSchema() {
         const indexMatch = line.match(/^@@(index|unique)\(\[([^\]]+)\]/);
         if (indexMatch) {
           const fields = indexMatch[2].split(",").map((f) => f.trim().split(/[\s(]/)[0]);
-          indexes.push({ unique: indexMatch[1] === "unique", fields });
+          // A unique btree on username does not replace its trigram GIN index.
+          const method = line.match(/\btype:\s*(\w+)/)?.[1]?.toLowerCase() ?? "btree";
+          indexes.push({ unique: indexMatch[1] === "unique", fields, method });
           continue;
         }
         if (line.startsWith("@@")) continue;
@@ -58,7 +60,7 @@ function parseSchema() {
         const [, field, type, , attrs] = fieldMatch;
         if (SCALARS.has(type) || enums.has(type)) {
           columns.add(field);
-          if (/@unique\b/.test(attrs)) indexes.push({ unique: true, fields: [field] });
+          if (/@unique\b/.test(attrs)) indexes.push({ unique: true, fields: [field], method: "btree" });
         } else {
           const relation = attrs.match(/@relation\(([^)]*)\)/);
           const fields = relation?.[1].match(/fields:\s*\[([^\]]+)\]/)?.[1]
@@ -78,7 +80,7 @@ function parseMigrations() {
   const migrations = [];
   const createdTables = new Map(); // table -> migration
   const columns = new Map(); // table -> Set(column)
-  const indexes = new Set(); // "table(col,col):unique?"
+  const indexes = new Set(); // "table(col,col):method[:unique]"
   const fks = new Set(); // "table(col)"
   const alteredNeverCreated = new Set();
   const addColumn = (table, column) => {
@@ -125,9 +127,10 @@ function parseMigrations() {
       summary.fks += 1;
       if (!createdTables.has(match[1])) alteredNeverCreated.add(match[1]);
     }
-    for (const match of sql.matchAll(/CREATE\s+(UNIQUE\s+)?INDEX(?:\s+IF NOT EXISTS)?\s+"[^"]+"\s+ON\s+"([^"]+)"\s*\(([^)]+)\)/g)) {
-      const cols = match[3].replaceAll('"', "").split(",").map((c) => c.trim().split(/\s/)[0]);
-      indexes.add(`${match[2]}(${cols.join(",")})${match[1] ? ":unique" : ""}`);
+    for (const match of sql.matchAll(/CREATE\s+(UNIQUE\s+)?INDEX(?:\s+IF NOT EXISTS)?\s+"[^"]+"\s+ON\s+"([^"]+)"\s*(?:USING\s+(\w+)\s*)?\(([^)]+)\)/g)) {
+      const method = match[3]?.toLowerCase() ?? "btree";
+      const cols = match[4].replaceAll('"', "").split(",").map((c) => c.trim().split(/\s/)[0]);
+      indexes.add(`${match[2]}(${cols.join(",")}):${method}${match[1] ? ":unique" : ""}`);
       summary.indexes += 1;
     }
     for (const match of sql.matchAll(/DROP TABLE(?:\s+IF EXISTS)?\s+"([^"]+)"/g)) {
@@ -164,9 +167,9 @@ for (const model of models.values()) {
     if (!known.has(column)) missingColumns.push(`${model.table}.${column} (${model.file})`);
   }
   for (const index of model.indexes) {
-    const key = `${model.table}(${index.fields.join(",")})${index.unique ? ":unique" : ""}`;
+    const key = `${model.table}(${index.fields.join(",")}):${index.method}${index.unique ? ":unique" : ""}`;
     // A unique index also satisfies a plain @@index on the same fields.
-    if (!mig.indexes.has(key) && !mig.indexes.has(`${key}:unique`)) {
+    if (!mig.indexes.has(key) && (index.unique || !mig.indexes.has(`${key}:unique`))) {
       missingIndexes.push(key);
     }
   }
@@ -187,7 +190,7 @@ const fatal =
   trulyMissingTables.length + missingColumns.length + missingIndexes.length + missingFks.length;
 
 if (markdown) {
-  console.log("| Migracja | Nowe tabele | Kolumny | Indeksy | FK |");
+  console.log("| Migration | New tables | Columns | Indexes | FK |");
   console.log("|---|---|---|---|---|");
   for (const m of mig.migrations) {
     console.log(

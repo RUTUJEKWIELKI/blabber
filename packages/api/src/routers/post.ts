@@ -175,13 +175,14 @@ const postContentSchema = z
 async function requireOwnPost(
   ctx: { db: any; session: { user: { id: string } } },
   id: string,
-  _action: string,
+  action: string,
   options: { allowTrashed?: boolean; allowHidden?: boolean } = {},
 ) {
   const post = await ctx.db.post.findUnique({
     where: { id },
     select: {
       id: true, authorId: true, parentId: true, pinnedAt: true,
+      ...(action === "edit" ? { content: true, editedAt: true } : {}),
       deletedAt: true, moderation: { select: { postId: true } },
     },
   });
@@ -627,29 +628,33 @@ export const postRouter = router({
   update: protectedProcedure
     .input(z.object({ id: z.string().min(1), content: postContentSchema }))
     .mutation(async ({ ctx, input }) => {
-      await requireOwnPost(ctx, input.id, "edit");
-      const before = await ctx.db.post.findUnique({ where: { id: input.id }, select: { content: true } });
-      const update = ctx.db.post.update({
-        where: { id: input.id },
-        data: { content: input.content, editedAt: new Date() },
-        include: postInclude(ctx.session.user.id),
-      });
-      // History row + edit land together: a crash between them used to
-      // leave an edit with no history (or history for an edit that
-      // never happened).
-      const post =
-        before && before.content !== input.content
-          ? (
-              await ctx.db.$transaction([
-                ctx.db.postEditHistory.create({ data: { postId: input.id, content: before.content } }),
-                update,
-              ])
-            )[1]
-          : await update;
-      // Editing one's own post does not grant renewed access to a quote.
-      const [visible] = await visiblePostCards(ctx.db, [post], ctx.session.user.id, undefined, true);
-      if (!visible) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
-      return serializePost(visible, ctx.session.user.id);
+      const authorId = ctx.session.user.id;
+      // The old text, history, edit and response must share a snapshot. If
+      // another editor wins, never silently reapply stale text on top of it.
+      try {
+        return await ctx.db.$transaction(async tx => {
+          const before = await requireOwnPost({ db: tx, session: ctx.session }, input.id, "edit");
+          // now() is the start of the transaction, not the revision order.
+          const editedAt = new Date(Math.max(Date.now(), (before.editedAt?.getTime() ?? 0) + 1));
+          const post = await tx.post.update({
+            where: { id: input.id, authorId, ...VISIBLE_POST_WHERE },
+            data: { content: input.content, editedAt },
+            include: postInclude(authorId),
+          });
+          if (before.content !== input.content) {
+            await tx.postEditHistory.create({
+              data: { postId: input.id, content: before.content, createdAt: editedAt },
+            });
+          }
+          // Editing one's own post does not grant renewed access to a quote.
+          const [visible] = await visiblePostCards(tx, [post], authorId, undefined, true);
+          if (!visible) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
+          return serializePost(visible, authorId);
+        }, { isolationLevel: "RepeatableRead" });
+      } catch (error) {
+        if ((error as { code?: string })?.code === "P2034") throw new TRPCError({ code: "CONFLICT" });
+        throw error;
+      }
     }),
 
   // Beta 1 soft delete: the post moves to the author's trash, invisible
@@ -661,10 +666,11 @@ export const postRouter = router({
     .mutation(async ({ ctx, input }) => {
       await requireOwnPost(ctx, input.id, "delete", { allowHidden: true });
       const deletedAt = new Date();
-      await ctx.db.post.update({
-        where: { id: input.id },
+      const moved = await ctx.db.post.updateMany({
+        where: { id: input.id, authorId: ctx.session.user.id, deletedAt: null },
         data: { deletedAt, pinnedAt: null },
       });
+      if (moved.count !== 1) throw new TRPCError({ code: "CONFLICT" });
       return { id: input.id, deletedAt: deletedAt.toISOString(), purgeAt: trashExpiresAt(deletedAt).toISOString() };
     }),
 
@@ -705,7 +711,12 @@ export const postRouter = router({
       if (!post.deletedAt) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "That post is not in the trash" });
       }
-      await ctx.db.post.update({ where: { id: input.id }, data: { deletedAt: null } });
+      // Compare the exact trash cycle, not just whether the post is in trash.
+      const restored = await ctx.db.post.updateMany({
+        where: { id: input.id, authorId: ctx.session.user.id, deletedAt: post.deletedAt },
+        data: { deletedAt: null },
+      });
+      if (restored.count !== 1) throw new TRPCError({ code: "CONFLICT" });
       return { id: input.id, restored: true, hiddenByModeration: Boolean(post.moderation) };
     }),
 
@@ -719,7 +730,11 @@ export const postRouter = router({
       if (!post.deletedAt) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Move the post to the trash first" });
       }
-      await ctx.db.post.delete({ where: { id: input.id } });
+      // A restore between the ownership read and this write must win.
+      const removed = await ctx.db.post.deleteMany({
+        where: { id: input.id, authorId: ctx.session.user.id, deletedAt: post.deletedAt },
+      });
+      if (removed.count !== 1) throw new TRPCError({ code: "CONFLICT" });
       return { id: input.id, deleted: true };
     }),
 
@@ -797,25 +812,29 @@ export const postRouter = router({
   togglePin: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const post = await requireOwnPost(ctx, input.id, "pin");
-      if (post.parentId) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Only top-level posts can be pinned" });
-      }
-      if (post.pinnedAt) {
-        await ctx.db.post.update({ where: { id: post.id }, data: { pinnedAt: null } });
-        return { pinned: false };
-      }
-      // One pinned post per profile: clear the previous pin and set the
-      // new one atomically, so a failure cannot leave the profile with
-      // no pin (or the old pin cleared for nothing).
-      await ctx.db.$transaction([
-        ctx.db.post.updateMany({
-          where: { authorId: ctx.session.user.id, pinnedAt: { not: null } },
-          data: { pinnedAt: null },
-        }),
-        ctx.db.post.update({ where: { id: post.id }, data: { pinnedAt: new Date() } }),
-      ]);
-      return { pinned: true };
+      const authorId = ctx.session.user.id;
+      return ctx.db.$transaction(async tx => {
+        // Lock the profile, not just existing pins: two first pins would
+        // otherwise clear an empty set and both commit on different posts.
+        await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${authorId} FOR NO KEY UPDATE`;
+        const post = await requireOwnPost({ db: tx, session: ctx.session }, input.id, "pin");
+        if (post.parentId) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Only top-level posts can be pinned" });
+        }
+        const pinned = !post.pinnedAt;
+        if (pinned) {
+          await tx.post.updateMany({
+            where: { authorId, pinnedAt: { not: null } },
+            data: { pinnedAt: null },
+          });
+        }
+        const changed = await tx.post.updateMany({
+          where: { id: post.id, authorId, ...VISIBLE_POST_WHERE },
+          data: { pinnedAt: pinned ? new Date() : null },
+        });
+        if (changed.count !== 1) throw new TRPCError({ code: "CONFLICT" });
+        return { pinned };
+      }, { isolationLevel: "ReadCommitted" });
     }),
 
   // New clients send the intended state: retrying a lost undo response

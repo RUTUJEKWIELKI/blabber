@@ -13,7 +13,7 @@
  *   DATABASE_URL=postgres://... node scripts/perf-bench.mjs --clean
  *   DATABASE_URL=postgres://... node scripts/perf-bench.mjs --seed --bench --clean
  *
- * Options: --users=N (default 200) --posts=N (default 5000)
+ * Options: --users=N (minimum 2, default 200) --posts=N (default 5000)
  *          --messages=N (default 5000) --runs=N (default 20)
  *
  * Requires the `pg` driver (pnpm add -Dw pg). Queries mirror the shapes
@@ -31,6 +31,14 @@ const POSTS = opt("posts", 5000);
 const MESSAGES = opt("messages", 5000);
 const RUNS = opt("runs", 20);
 const PREFIX = "perf-bench";
+for (const [option, value, minimum] of [
+  ["users", USERS, 2], ["posts", POSTS, 0], ["messages", MESSAGES, 0], ["runs", RUNS, 1],
+]) {
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    console.error(`--${option} must be an integer >= ${minimum}.`);
+    process.exit(2);
+  }
+}
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -96,7 +104,8 @@ async function seed() {
      VALUES ($1,'group',$2,$3,$3,$3) ON CONFLICT (id) DO NOTHING`,
     [`${PREFIX}-conv`, userId(0), now],
   );
-  for (let i = 0; i < Math.min(USERS, 50); i++) {
+  const participantCount = Math.min(USERS, 50);
+  for (let i = 0; i < participantCount; i++) {
     await client.query(
       `INSERT INTO "conversation_participant" ("conversationId","userId",role,status,"joinedAt")
        VALUES ($1,$2,'member','active',$3) ON CONFLICT DO NOTHING`,
@@ -110,7 +119,7 @@ async function seed() {
       [
         `${PREFIX}-msg-${i}`,
         `${PREFIX}-conv`,
-        userId(i % 50),
+        userId(i % participantCount),
         `perf bench message ${i}`,
         new Date(now.getTime() - i * 30_000),
       ],
@@ -123,8 +132,7 @@ async function seed() {
       [`${PREFIX}-notif-${i}`, userId(0), userId(1 + (i % (USERS - 1))), new Date(now.getTime() - i * 60_000)],
     );
   }
-  await client.query("ANALYZE");
-  console.log("Seed done.");
+  await client.query('ANALYZE "user", "follow", post, conversation, conversation_participant, message, notification');
 }
 
 const BENCHES = [
@@ -200,13 +208,25 @@ async function clean() {
   // Cascades remove posts/messages/notifications of these users.
   await client.query(`DELETE FROM "conversation" WHERE id = $1`, [`${PREFIX}-conv`]);
   await client.query(`DELETE FROM "user" WHERE id LIKE $1`, [`${PREFIX}-user-%`]);
-  console.log("Clean done.");
+}
+
+// Do not leave a half-created fixture (or half-cleaned database) on a
+// constraint failure. Timings below must run outside these transactions.
+async function fixtureWrite(operation) {
+  await client.query("BEGIN");
+  try {
+    await operation();
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
 }
 
 try {
-  if (args.has("--seed")) await seed();
+  if (args.has("--seed")) await fixtureWrite(seed);
   if (args.has("--bench")) await bench();
-  if (args.has("--clean")) await clean();
+  if (args.has("--clean")) await fixtureWrite(clean);
 } finally {
   await client.end();
 }

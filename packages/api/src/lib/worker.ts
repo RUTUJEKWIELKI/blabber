@@ -1,5 +1,6 @@
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
-import { deletionDue } from "./account";
+import { deletionDue, latestDeletionOrder } from "./account";
+import { canWriteInConversation, pushRecipientIds } from "./chat";
 import { expireBetaInvites } from "./beta";
 import { runSearchAlerts, runWeeklyDigests } from "./beta5";
 import { runEmailJob, scrubEmailPayload, type EmailSendFn } from "./email";
@@ -30,44 +31,77 @@ const defaultLog: WorkerLog = (message, meta) =>
 /* Scheduled publication                                               */
 /* ------------------------------------------------------------------ */
 
-async function publishOneMessage(db: Db, message: Db, now: Date, log: WorkerLog): Promise<boolean> {
-  // Claim: exactly one worker flips publishedAt from null (or creates the
-  // meta row for pre-etap1 messages). Losers see count 0 / unique error.
-  const meta = await db.messageMeta.findUnique({ where: { messageId: message.id } });
-  if (meta?.publishedAt) return false;
-  if (meta) {
-    const claimed = await db.messageMeta.updateMany({
-      where: { messageId: message.id, publishedAt: null },
-      data: { publishedAt: now },
+async function publishOneMessage(db: Db, messageId: string, now: Date, log: WorkerLog): Promise<boolean> {
+  const claimed = await db.$transaction(async (tx: Db) => {
+    // The scan is not a claim. Re-read under a row lock, including for
+    // legacy messages without metadata. A failed enqueue rolls back the
+    // claim, and no realtime event is sent until the commit succeeds.
+    const rows = await tx.$queryRaw`
+      SELECT id FROM "message"
+      WHERE id = ${messageId} AND "scheduledAt" <= ${now} AND "deletedAt" IS NULL
+        AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
+      FOR UPDATE SKIP LOCKED
+    `;
+    if (!rows.length) return null;
+    const meta = await tx.messageMeta.findUnique({ where: { messageId } });
+    if (meta?.publishedAt) return null;
+    const message = await tx.message.findUniqueOrThrow({
+      where: { id: messageId },
+      include: {
+        sender: { select: { id: true, name: true, username: true, image: true } },
+        conversation: { select: { type: true } },
+      },
     });
-    if (claimed.count === 0) return false;
-  } else {
-    try {
-      await db.messageMeta.create({
-        data: {
-          messageId: message.id,
-          conversationId: message.conversationId,
-          senderId: message.senderId,
-          publishedAt: now,
+    const { conversationId, senderId } = message;
+    if (meta) {
+      const updated = await tx.messageMeta.updateMany({
+        where: { messageId, publishedAt: null },
+        data: { publishedAt: now },
+      });
+      if (!updated.count) return null;
+    } else {
+      await tx.messageMeta.create({ data: { messageId, conversationId, senderId, publishedAt: now } });
+    }
+
+    // History becomes due by timestamp. Never replay a notification later
+    // if the sender has since left or the DM was blocked before delivery.
+    const participants = await tx.conversationParticipant.findMany({
+      where: { conversationId, status: { in: ["active", "request"] } },
+      select: { userId: true, mutedUntil: true, role: true, status: true },
+    });
+    const sender = participants.find((row: Db) => row.userId === senderId);
+    if (!canWriteInConversation(message.conversation.type, sender?.role, sender?.status)) return null;
+    const recipients = participants.filter((row: Db) => row.userId !== senderId);
+    if (message.conversation.type === "dm") {
+      if (recipients.length !== 1) return null;
+      const peer = recipients[0].userId;
+      if (await tx.blockedUser.findFirst({
+        where: { OR: [{ blockerId: peer, blockedId: senderId }, { blockerId: senderId, blockedId: peer }] },
+        select: { blockerId: true },
+      })) return null;
+    }
+    await tx.conversation.updateMany({
+      where: { id: conversationId, OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: now } }] },
+      data: { lastMessageAt: now },
+    });
+    const pushIds = pushRecipientIds(recipients, now);
+    if (pushIds.length) {
+      await enqueueJob(tx, {
+        type: "push-send",
+        dedupeKey: `push-message:${messageId}`,
+        payload: {
+          userIds: pushIds,
+          title: message.sender?.name ?? "incommon",
+          body: plainTextSnippet(message.content ?? "", 120) || "…",
+          url: `/messages/${conversationId}`,
+          tag: `conversation:${conversationId}`,
         },
       });
-    } catch {
-      return false; // another instance claimed it first
     }
-  }
-  await db.conversation.update({
-    where: { id: message.conversationId },
-    data: { lastMessageAt: now },
+    return { message, recipientIds: recipients.map((row: Db) => row.userId) };
   });
-  const recipients = await db.conversationParticipant.findMany({
-    where: {
-      conversationId: message.conversationId,
-      status: { in: ["active", "request"] },
-      userId: { not: message.senderId },
-    },
-    select: { userId: true },
-  });
-  const recipientIds = recipients.map((row: Db) => row.userId);
+  if (!claimed) return false;
+  const { message, recipientIds } = claimed;
   publish(recipientIds, {
     type: "message",
     conversationId: message.conversationId,
@@ -86,19 +120,6 @@ async function publishOneMessage(db: Db, message: Db, now: Date, log: WorkerLog)
       mine: false,
     },
   });
-  if (recipientIds.length) {
-    await enqueueJob(db, {
-      type: "push-send",
-      dedupeKey: `push-message:${message.id}`,
-      payload: {
-        userIds: recipientIds,
-        title: message.sender?.name ?? "incommon",
-        body: plainTextSnippet(message.content ?? "", 120) || "…",
-        url: `/messages/${message.conversationId}`,
-        tag: `conversation:${message.conversationId}`,
-      },
-    }).catch(() => undefined);
-  }
   log("published scheduled message", { messageId: message.id });
   return true;
 }
@@ -108,16 +129,27 @@ export async function publishDueMessages(
   now: Date = new Date(),
   log: WorkerLog = defaultLog,
 ): Promise<number> {
-  const due = await db.message.findMany({
-    where: { scheduledAt: { lte: now }, deletedAt: null },
-    include: { sender: { select: { id: true, name: true, username: true, image: true } } },
-    orderBy: { scheduledAt: "asc" },
-    take: 100,
-  });
+  // Publication does not clear scheduledAt. Filter out published rows
+  // *before* LIMIT, otherwise the first hundred starve every later page.
+  const due = await db.$queryRaw`
+    SELECT m.id FROM "message" m
+    LEFT JOIN "message_meta" meta ON meta."messageId" = m.id
+    WHERE m."scheduledAt" <= ${now} AND m."deletedAt" IS NULL
+      AND (m."expiresAt" IS NULL OR m."expiresAt" > ${now})
+      AND meta."publishedAt" IS NULL
+    ORDER BY m."scheduledAt", m.id
+    LIMIT 100
+  `;
   let published = 0;
-  for (const message of due) {
-    if (await publishOneMessage(db, message, now, log)) published += 1;
+  let failures = 0;
+  for (const { id } of due) {
+    try {
+      if (await publishOneMessage(db, id, now, log)) published += 1;
+    } catch {
+      failures += 1;
+    }
   }
+  if (failures) throw new Error(`publish-messages: ${failures} transaction(s) failed`);
   return published;
 }
 
@@ -201,26 +233,31 @@ export async function cleanupExpired(
   }
   // Beta 1: expired stories also release their media to S3 GC (the
   // reference check keeps objects still used by highlights/boards/...).
-  const expiredStories = await Promise.resolve()
-    .then(() =>
-      db.story.findMany({
-        where: { expiresAt: { lte: now } },
-        select: { id: true, mediaUrl: true },
-        take: 200,
-      }),
-    )
-    .catch(() => []);
-  const stories = await db.story.deleteMany({ where: { expiresAt: { lte: now } } });
-  for (const story of expiredStories) {
-    const key = extractUploadKey(story.mediaUrl);
-    if (!key) continue;
-    await enqueueJob(db, {
-      type: "s3-delete",
-      payload: { key },
-      dedupeKey: `s3-delete:${key}`,
-    }).catch(() => undefined);
-    s3Jobs += 1;
-  }
+  // Delete only the scanned batch. Commit the media cleanup handoff
+  // with the deletion so queue outages cannot orphan the stored files.
+  const stories = await db.$transaction(async (tx: Db) => {
+    const rows = await tx.$queryRaw`
+      SELECT id, "mediaUrl" FROM "story" WHERE "expiresAt" <= ${now}
+      ORDER BY "expiresAt", id LIMIT 200 FOR UPDATE SKIP LOCKED
+    `;
+    if (!rows.length) return { count: 0, queued: 0 };
+    const keys = new Set<string>();
+    for (const row of rows) {
+      const key = extractUploadKey(row.mediaUrl);
+      if (key) keys.add(key);
+    }
+    const queued = keys.size ? await tx.job.createMany({
+      data: [...keys].map(key => ({
+        type: "s3-delete", payload: { key }, dedupeKey: `s3-delete:${key}`,
+      })),
+      skipDuplicates: true,
+    }) : { count: 0 };
+    const removed = await tx.story.deleteMany({
+      where: { id: { in: rows.map((row: Db) => row.id) }, expiresAt: { lte: now } },
+    });
+    return { count: removed.count, queued: queued.count };
+  });
+  s3Jobs += stories.queued;
   const notes = await db.note.deleteMany({ where: { expiresAt: { lte: now } } });
   const result = {
     messages: expired.length,
@@ -564,7 +601,7 @@ export async function purgeTrashedPosts(
     }
   }
   const result = await db.post.deleteMany({
-    where: { id: { in: due.map((post: Db) => post.id) }, deletedAt: { not: null } },
+    where: { id: { in: due.map((post: Db) => post.id) }, deletedAt: { lte: trashPurgeCutoff(now) } },
   });
   let s3Jobs = 0;
   for (const key of keys) {
@@ -730,25 +767,61 @@ export async function runAccountDeletions(
   log: WorkerLog = defaultLog,
 ): Promise<{ deleted: number }> {
   if (!db.accountDeletion) return { deleted: 0 };
-  let due;
-  try {
-    due = await db.accountDeletion.findMany({
-      where: { cancelledAt: null, completedAt: null, deleteAfter: { lte: now } },
-      take: 50,
-    });
-  } catch {
-    return { deleted: 0 }; // table not migrated yet
-  }
+  const due = await db.accountDeletion.findMany({
+    where: { cancelledAt: null, completedAt: null, deleteAfter: { lte: now } },
+    orderBy: [{ deleteAfter: "asc" }, { id: "asc" }],
+    take: 50,
+  });
   let deleted = 0;
+  let failures = 0;
   for (const row of due) {
-    if (!deletionDue(row, now)) continue;
-    await db.user.delete({ where: { id: row.userId } }).catch(() => undefined);
-    await db.accountDeletion
-      .update({ where: { id: row.id }, data: { completedAt: now } })
-      .catch(() => undefined);
-    deleted += 1;
-    log("account-delete", { userId: row.userId });
+    try {
+      const removed = await db.$transaction(async (tx: Db) => {
+        // Use the same lock order as request/cancel. The initial scan may
+        // be stale by the time we run, including for legacy duplicates.
+        await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${row.userId} FOR UPDATE`;
+        const latest = await tx.accountDeletion.findFirst({
+          where: { userId: row.userId },
+          orderBy: latestDeletionOrder(),
+        });
+        if (!latest) return false;
+        const active = { userId: row.userId, cancelledAt: null, completedAt: null };
+        if (!deletionDue(latest, now)) {
+          // A newer request gets its full grace period. A cancellation
+          // wins even when legacy requests have identical timestamps.
+          await tx.accountDeletion.updateMany({
+            where: {
+              ...active,
+              requestedAt: latest.cancelledAt || latest.completedAt
+                ? { lte: latest.requestedAt } : { lt: latest.requestedAt },
+            },
+            data: { cancelledAt: now },
+          });
+          return false;
+        }
+        const claim = await tx.accountDeletion.updateMany({
+          where: { ...active, id: latest.id, deleteAfter: { lte: now } },
+          data: { completedAt: now },
+        });
+        if (!claim.count) return false;
+        await tx.accountDeletion.updateMany({
+          where: { ...active, requestedAt: { lte: latest.requestedAt } },
+          data: { completedAt: now },
+        });
+        // An already-absent user is reconciled, not counted as deleted.
+        // Any actual database failure rolls back the completion stamp.
+        return (await tx.user.deleteMany({ where: { id: row.userId } })).count === 1;
+      });
+      if (removed) {
+        deleted += 1;
+        log("account-delete", { userId: row.userId });
+      }
+    } catch {
+      failures += 1;
+    }
   }
+  // One broken row must not stop other accounts from being processed.
+  if (failures) throw new Error(`account-delete: ${failures} transaction(s) failed`);
   return { deleted };
 }
 
@@ -793,14 +866,9 @@ async function runJobHandler(
     case "beta-expire":
       await runBetaExpire(db, now, log);
       return;
-    case "publish-message": {
-      const message = await db.message.findUnique({
-        where: { id: String(payload.messageId ?? "") },
-        include: { sender: { select: { id: true, name: true, username: true, image: true } } },
-      });
-      if (message && !message.deletedAt) await publishOneMessage(db, message, now, log);
+    case "publish-message":
+      await publishOneMessage(db, String(payload.messageId ?? ""), now, log);
       return;
-    }
     case "publish-post":
       await publishDuePosts(db, now, log);
       return;

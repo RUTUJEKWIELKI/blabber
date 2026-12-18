@@ -11,17 +11,29 @@ cd "$(dirname "$0")/.."
 POSTGRES_USER="${POSTGRES_USER:-blabber}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-blabber-dev-password}"
 POSTGRES_PORT="${POSTGRES_PORT:-5432}"
-VERIFY_DB="${VERIFY_DB:-blabber_migrations_verify}"
+VERIFY_DB="${VERIFY_DB:-blabber_${BASHPID}_${RANDOM}_${RANDOM}_verify}"
 
-# This script drops and recreates VERIFY_DB. Require an explicit test suffix
-# to guard against a misconfigured production database name.
-case "$VERIFY_DB" in
-  *_verify|*_test) ;;
-  *)
-    echo "ERROR: refusing to proceed. VERIFY_DB='$VERIFY_DB' must end in _verify or _test." >&2
-    exit 1
-    ;;
-esac
+# Only operate on a newly created test database. Restrict its name to avoid
+# identifier truncation or interpreting it as SQL or a connection string.
+if [[ ! "$VERIFY_DB" =~ ^[a-z][a-z0-9_]{0,55}_(verify|test)$ ]]; then
+  echo "ERROR: VERIFY_DB must be a lowercase test database name ending in _verify or _test." >&2
+  exit 1
+fi
+
+# Prisma prefers the direct URL. Override both before running anything that
+# loads Prisma configuration, including when a production URL is inherited.
+DATABASE_URL="$(POSTGRES_USER="$POSTGRES_USER" POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+  node --input-type=module - "$POSTGRES_PORT" "$VERIFY_DB" <<'JS'
+const [port, db] = process.argv.slice(2);
+const { POSTGRES_USER: user, POSTGRES_PASSWORD: password } = process.env;
+if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+  throw new Error("POSTGRES_PORT must be a valid port");
+}
+process.stdout.write(`postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@127.0.0.1:${port}/${db}?schema=public`);
+JS
+)"
+export DATABASE_URL
+export DATABASE_URL_UNPOOLED="$DATABASE_URL"
 
 docker compose up -d postgres
 echo "Waiting for PostgreSQL (user: $POSTGRES_USER)..."
@@ -41,14 +53,11 @@ fi
 
 psql_admin() {
   docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
-    psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 "$@"
+    psql -X -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 "$@"
 }
 
 echo "Creating an empty database: $VERIFY_DB..."
-psql_admin -c "DROP DATABASE IF EXISTS \"$VERIFY_DB\" WITH (FORCE);"
 psql_admin -c "CREATE DATABASE \"$VERIFY_DB\";"
-
-export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${POSTGRES_PORT}/${VERIFY_DB}?schema=public"
 
 cleanup() {
   if [ "${KEEP:-0}" = "1" ]; then
@@ -63,6 +72,7 @@ trap cleanup EXIT
 pnpm run db:generate
 (cd packages/db && pnpm exec prisma migrate deploy)
 (cd packages/db && pnpm exec prisma migrate status)
+(cd packages/db && pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code)
 node scripts/audit-migrations.mjs
 # Exercise the exact migration against absent, populated and empty legacy
 # columns. A temporary table shadows public.session only in this connection.

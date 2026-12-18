@@ -1,3 +1,4 @@
+import type { Database } from "@blabber/db";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -7,6 +8,7 @@ import {
   configuredProviders,
   deletionDate,
   deletionState,
+  latestDeletionOrder,
   normalizeFieldVisibility,
   PROFILE_FIELDS,
   smtpConfigured,
@@ -41,12 +43,18 @@ async function accountState(db: any, userId: string) {
   }
 }
 
-async function latestDeletion(db: any, userId: string) {
+type AccountTx = Pick<Database, "accountState" | "accountDeletion" | "session">;
+
+function readLatestDeletion(db: Pick<Database, "accountDeletion">, userId: string) {
+  return db.accountDeletion.findFirst({
+    where: { userId },
+    orderBy: latestDeletionOrder(),
+  });
+}
+
+async function latestDeletion(db: Database, userId: string) {
   try {
-    return await db.accountDeletion.findFirst({
-      where: { userId },
-      orderBy: { requestedAt: "desc" },
-    });
+    return await readLatestDeletion(db, userId);
   } catch (error) {
     if (isMissingTableError(error)) return null;
     throw error;
@@ -58,6 +66,25 @@ function migrationError(): TRPCError {
     code: "PRECONDITION_FAILED",
     message: "Account migration 20261215060000_account has not been applied yet",
   });
+}
+
+// The user row exists even before the first account settings / deletion row.
+// Take the same lock as the deletion worker, then read the current state.
+async function withAccountLock<T>(
+  db: Database,
+  userId: string,
+  write: (tx: AccountTx) => Promise<T>,
+): Promise<T> {
+  try {
+    return await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
+      if (!rows.length) throw new TRPCError({ code: "UNAUTHORIZED" });
+      return write(tx);
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) throw migrationError();
+    throw error;
+  }
 }
 
 export const accountRouter = router({
@@ -153,13 +180,13 @@ export const accountRouter = router({
 
   /** Device sessions (no tokens leave the server). Revoke by row id. */
   sessions: protectedProcedure.query(async ({ ctx }) => {
-    const rows = await (ctx.db as any).session.findMany({
-      where: { userId: ctx.session.user.id },
+    const rows = await ctx.db.session.findMany({
+      where: { userId: ctx.session.user.id, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
       select: { id: true, ipAddress: true, userAgent: true, createdAt: true, expiresAt: true },
     });
     const currentId = (ctx.session.session as any)?.id;
-    return rows.map((row: any) => ({
+    return rows.map((row) => ({
       id: row.id,
       ipAddress: row.ipAddress,
       userAgent: row.userAgent,
@@ -186,24 +213,20 @@ export const accountRouter = router({
   setFieldVisibility: protectedProcedure
     .input(z.object({ field: z.enum(PROFILE_FIELDS), visibility: visibilitySchema }))
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
-      const me = ctx.session.user.id;
-      const state = await accountState(db, me);
-      const fieldVisibility = {
-        ...normalizeFieldVisibility(state?.fieldVisibility),
-        [input.field]: input.visibility,
-      };
-      try {
-        await db.accountState.upsert({
-          where: { userId: me },
-          create: { userId: me, fieldVisibility },
+      const userId = ctx.session.user.id;
+      return withAccountLock(ctx.db, userId, async (tx) => {
+        const state = await tx.accountState.findUnique({ where: { userId } });
+        const fieldVisibility = {
+          ...normalizeFieldVisibility(state?.fieldVisibility),
+          [input.field]: input.visibility,
+        };
+        await tx.accountState.upsert({
+          where: { userId },
+          create: { userId, fieldVisibility },
           update: { fieldVisibility },
         });
-      } catch (error) {
-        if (isMissingTableError(error)) throw migrationError();
-        throw error;
-      }
-      return { fieldVisibility };
+        return { fieldVisibility };
+      });
     }),
 
   /** Chat privacy + private-account flag, gathered into the privacy
@@ -226,21 +249,18 @@ export const accountRouter = router({
   /* ---------------- deactivation & deletion ---------------- */
 
   deactivate: protectedProcedure.mutation(async ({ ctx }) => {
-    const db = ctx.db as any;
-    const me = ctx.session.user.id;
-    try {
-      await db.accountState.upsert({
-        where: { userId: me },
-        create: { userId: me, deactivatedAt: new Date() },
-        update: { deactivatedAt: new Date() },
+    const userId = ctx.session.user.id;
+    return withAccountLock(ctx.db, userId, async (tx) => {
+      const deactivatedAt = new Date();
+      await tx.accountState.upsert({
+        where: { userId },
+        create: { userId, deactivatedAt },
+        update: { deactivatedAt },
       });
-    } catch (error) {
-      if (isMissingTableError(error)) throw migrationError();
-      throw error;
-    }
-    // Sign out everywhere; signing back in reactivates (services hook).
-    await db.session.deleteMany({ where: { userId: me } });
-    return { deactivated: true };
+      // Sign out everywhere or roll back the deactivation.
+      await tx.session.deleteMany({ where: { userId } });
+      return { deactivated: true };
+    });
   }),
 
   reactivate: protectedProcedure.mutation(async ({ ctx }) => {
@@ -260,42 +280,49 @@ export const accountRouter = router({
   requestDeletion: protectedProcedure
     .input(z.object({ confirm: z.literal("DELETE") }))
     .mutation(async ({ ctx }) => {
-      const db = ctx.db as any;
-      const me = ctx.session.user.id;
-      const existing = await latestDeletion(db, me);
-      const state = deletionState(existing);
-      if (state.status === "grace" || state.status === "due") {
-        return { deleteAfter: state.deleteAfter.toISOString(), alreadyRequested: true };
+      const userId = ctx.session.user.id;
+      const result = await withAccountLock(ctx.db, userId, async (tx) => {
+        const existing = await readLatestDeletion(tx, userId);
+        if (existing && !existing.cancelledAt && !existing.completedAt) {
+          return { row: existing, alreadyRequested: true };
+        }
+        // Older versions could leave pending duplicates behind a cancellation.
+        // Never allow one of those deadlines to shorten a fresh grace period.
+        const requestedAt = new Date(Math.max(Date.now(), (existing?.requestedAt.getTime() ?? 0) + 1));
+        if (existing) {
+          await tx.accountDeletion.updateMany({
+            where: { userId, cancelledAt: null, completedAt: null },
+            data: { cancelledAt: requestedAt },
+          });
+        }
+        const row = await tx.accountDeletion.create({
+          data: { userId, requestedAt, deleteAfter: deletionDate(requestedAt) },
+        });
+        return { row, alreadyRequested: false };
+      });
+      // The hourly sweep also handles an unavailable queue. Keep best-effort
+      // scheduling outside the transaction so a missing queue can't abort it.
+      const { row, alreadyRequested } = result;
+      if (!alreadyRequested) {
+        await enqueueJob(ctx.db, {
+          type: "account-delete",
+          payload: { userId, deletionId: row.id },
+          runAt: row.deleteAfter,
+          dedupeKey: `account-delete:${row.id}`,
+        }).catch(() => undefined);
       }
-      const requestedAt = new Date();
-      const deleteAfter = deletionDate(requestedAt);
-      let row;
-      try {
-        row = await db.accountDeletion.create({ data: { userId: me, requestedAt, deleteAfter } });
-      } catch (error) {
-        if (isMissingTableError(error)) throw migrationError();
-        throw error;
-      }
-      // Durable job at grace end; the worker also sweeps due requests, so
-      // a lost job (queue table missing) never strands the deletion.
-      await enqueueJob(db, {
-        type: "account-delete",
-        payload: { userId: me, deletionId: row.id },
-        runAt: deleteAfter,
-        dedupeKey: `account-delete:${row.id}`,
-      }).catch(() => undefined);
-      return { deleteAfter: deleteAfter.toISOString(), alreadyRequested: false };
+      return { deleteAfter: row.deleteAfter.toISOString(), alreadyRequested };
     }),
 
   cancelDeletion: protectedProcedure.mutation(async ({ ctx }) => {
-    const db = ctx.db as any;
-    const existing = await latestDeletion(db, ctx.session.user.id);
-    if (!existing || existing.cancelledAt || existing.completedAt) return { cancelled: false };
-    await db.accountDeletion.update({
-      where: { id: existing.id },
-      data: { cancelledAt: new Date() },
+    const userId = ctx.session.user.id;
+    return withAccountLock(ctx.db, userId, async (tx) => {
+      const result = await tx.accountDeletion.updateMany({
+        where: { userId, cancelledAt: null, completedAt: null },
+        data: { cancelledAt: new Date() },
+      });
+      return { cancelled: result.count > 0 };
     });
-    return { cancelled: true };
   }),
 
   /* ---------------- export ---------------- */
