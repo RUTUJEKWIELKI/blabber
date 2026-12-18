@@ -20,13 +20,17 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
   const callee = await newAccount(browser, "callee");
   try {
     await openDm(caller.page, callee.user.username);
-    // Callee must be in the app for the incoming-call signal (SSE).
-    const eventResponse = callee.page.waitForResponse(response =>
-      new URL(response.url()).pathname === "/api/events" && response.ok());
-    await callee.page.goto("/messages");
-    const events = await eventResponse;
+    // A page load may finish before the authenticated SSE request is ready.
+    // Wait for the actual stream to respond instead of racing a one-shot ring.
+    const [events] = await Promise.all([
+      callee.page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/events" && response.ok(),
+      ),
+      callee.page.goto("/messages"),
+    ]);
     expect(events.headers()["access-control-allow-origin"]).toBe(new URL(callee.page.url()).origin);
     expect(events.headers()["content-type"]).toContain("text/event-stream");
+    expect(events.headers()["access-control-allow-credentials"]).toBe("true");
 
     await test.step("caller starts a video call", async () => {
       await caller.page.getByRole("button", { name: "Video call" }).click();

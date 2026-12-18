@@ -266,7 +266,7 @@ export function Profile3Sections({
             <h3 className="flex min-h-12 items-center gap-2 text-body font-semibold">
               <BookOpen className="size-4 text-primary-text" aria-hidden="true" />
               {t("social.guestbook")}
-              <ChevronDown className="ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown className="profile-chevron ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
             </h3>
           </summary>
           {guestbook.length === 0 ? (

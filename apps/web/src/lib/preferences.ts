@@ -245,9 +245,10 @@ export function setTextSize(textSize: TextSizePreference) {
 
 // --- Reduce motion (defaults to the OS setting until explicitly chosen) ---
 
-export function getReduceMotion(): boolean {
+export function getReduceMotion(systemPreference?: boolean): boolean {
   const stored = read(KEYS.reduceMotion);
   if (stored !== null) return parseBoolean(stored, false);
+  if (systemPreference !== undefined) return systemPreference;
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   } catch {
@@ -501,7 +502,9 @@ export function applyStoredPreferences() {
   root.dataset.density = getFeedDensity();
   root.dataset.contrast = getContrast();
   root.dataset.textSize = getTextSize();
-  root.dataset.reduceMotion = String(getReduceMotion());
+  // This attribute is only the app override. CSS and smooth scrolling
+  // check the OS live, so a system opt-out at startup cannot stick forever.
+  root.dataset.reduceMotion = String(getReduceMotion(false));
   root.dataset.accent = getAccent();
   root.lang = getLanguage();
 }

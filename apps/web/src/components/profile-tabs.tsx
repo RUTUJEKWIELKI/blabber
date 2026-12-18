@@ -55,7 +55,7 @@ export function ProfileTabs({
               value={id}
               title={label}
               className={cn(
-                "min-w-0 max-w-full flex-auto cursor-pointer px-2 py-2 text-sm leading-tight wrap-anywhere whitespace-normal after:inset-x-2 after:rounded-none hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text",
+                "profile-content-tab min-w-0 max-w-full flex-auto cursor-pointer rounded-xl px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text after:inset-x-0 after:bottom-1 after:mx-auto after:w-5 after:scale-x-0 after:bg-current after:opacity-0 data-active:after:scale-x-100 data-active:after:bg-current data-active:after:opacity-100 [&_svg]:size-5",
                 isSelf && (id === "bookmarks" || id === "reposts" ? "col-span-3" : "col-span-2"),
               )}
             >
@@ -66,7 +66,7 @@ export function ProfileTabs({
         })}
       </TabsList>
       <TabsContent value="posts" className="space-y-3">
-        {pinnedPost && <PostCard post={pinnedPost} currentUserId={currentUserId} />}
+        {pinnedPost && <PostCard key={pinnedPost.id} post={pinnedPost} currentUserId={currentUserId} />}
         <PostFeed
           currentUserId={currentUserId}
           authorId={profileId}

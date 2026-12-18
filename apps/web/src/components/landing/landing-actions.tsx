@@ -32,7 +32,7 @@ export function AccessLink({
   showArrow?: boolean;
 }) {
   const { t } = useI18n();
-  const arrow = showArrow && <ArrowRight className="size-5 shrink-0" aria-hidden="true" />;
+  const arrow = showArrow && <ArrowRight className="landing-next size-5 shrink-0" aria-hidden="true" />;
 
   if (access === "pending") return null;
   if (access === "invite") {

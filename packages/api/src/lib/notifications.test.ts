@@ -32,6 +32,31 @@ function fakeDb(existing: Row[] = []) {
 }
 
 describe("notifyPostPublished", () => {
+  test("standalone posts without a real mention skip all notification I/O", async () => {
+    const accesses: PropertyKey[] = [];
+    const db = new Proxy({}, { get: (_, key) => { accesses.push(key); } });
+    for (const content of ["A normal update", "hello@example.test", "Hi @ab"]) {
+      await notifyPostPublished(db as never, {
+        id: "post-1", authorId: "me", content, parentId: null, quotedPostId: null,
+      });
+    }
+    assert.deepEqual(accesses, []);
+  });
+
+  test("a single mention, reply or quote still notifies, including pre-resolved authors", async () => {
+    for (const [source, expected] of [
+      [{ content: "@Alice" }, "MENTION:user-alice"],
+      [{ parentId: "parent" }, "REPLY:author-of-parent"],
+      [{ quotedPostId: "quoted" }, "QUOTE:author-of-quoted"],
+      [{ parentAuthorId: "alice" }, "REPLY:alice"],
+      [{ quotedAuthorId: "bob" }, "QUOTE:bob"],
+    ] as const) {
+      const { db, created } = fakeDb();
+      await notifyPostPublished(db, { id: "post-1", authorId: "me", content: "Hello", ...source });
+      assert.deepEqual(created.map(row => `${row.type}:${row.recipientId}`), [expected]);
+    }
+  });
+
   test("notifies parent, quoted author and mentions once each", async () => {
     const { db, created } = fakeDb();
     await notifyPostPublished(db, {

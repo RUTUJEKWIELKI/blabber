@@ -23,7 +23,7 @@ export function LandingHero({ access }: { access: LandingAccess }) {
               aria-hidden="true"
               viewBox="0 0 360 25"
               preserveAspectRatio="none"
-              className="absolute inset-x-0 top-full mt-1.5 w-full text-primary"
+              className="landing-ink absolute inset-x-0 top-full mt-1.5 w-full text-primary"
             >
               <path
                 fill="currentColor"
@@ -48,7 +48,7 @@ export function LandingHero({ access }: { access: LandingAccess }) {
         )}
         {(access === "open" || access === "unknown") && (
           <a href="#jak-to-dziala" className={`${textAction} mt-1 text-muted-foreground sm:mt-5`}>
-            <ArrowDown className="size-4" aria-hidden="true" />
+            <ArrowDown className="landing-down size-4" aria-hidden="true" />
             {t("landing.seeHow")}
           </a>
         )}

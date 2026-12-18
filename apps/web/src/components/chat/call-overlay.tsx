@@ -94,10 +94,16 @@ export function CallHost({ myId }: { myId?: string }) {
     async (signal: Signal, callId: string) => {
       const current = callRef.current;
       if (!current || current.callId !== callId || seenSignals.current.has(signal.id)) return;
-      // The persisted offer will be replayed after the callee opens a peer.
+      // While ringing, don't advance the signal cursor past the persisted
+      // offer/ICE before the callee has accepted and created a peer. Accept
+      // reads them back in order. Cancellation must still arrive immediately.
       if (current.phase === "incoming" && signal.type !== "hangup" && signal.type !== "reject") return;
+      if (myId && signal.senderId === myId) {
+        seenSignals.current.add(signal.id);
+        lastSignalId.current = signal.id;
+        return;
+      }
       seenSignals.current.add(signal.id);
-      if (myId && signal.senderId === myId) return;
       const payload = parsePayload(signal.payload);
       const pc = pcRef.current;
       try {

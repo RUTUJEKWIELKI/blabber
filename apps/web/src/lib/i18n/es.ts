@@ -885,7 +885,7 @@ export const es: Record<MessageKey, string> = {
   "status.serverTime": "Hora del servidor",
   "status.endpoint": "Punto de conexión",
   "status.http": "HTTP",
-  "status.responseTime": "Tiempo de respuesta",
+  "status.responseTime": "Tiempo de respuesta de la comprobación de estado",
   "status.checked": "Comprobado",
   "status.noHealthRoute": "El servidor aún no tiene ruta {health}, así que esta comprobación usó {root}. La versión, la base de datos y la hora del servidor aparecerán aquí cuando {health} las informe.",
   "tags.followingToast": "Siguiendo #{tag}: ahora alimenta tu pestaña Siguiendo",

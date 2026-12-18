@@ -300,6 +300,16 @@ export function listLocalDrafts(storage: DraftStorage, userId?: string): LocalDr
   return [...grouped.values()];
 }
 
+/** The composer owns the primary key. Copies may have been edited or
+ * submitted separately while the network request was pending. */
+export function deletePublishedCopies(storage: DraftStorage, draft: LocalDraft) {
+  for (const key of draft.duplicateKeys) {
+    if (key === draft.key) continue;
+    const copy = readDraft(storage, key);
+    if (copy && !copy.attempt && matchesDraft(draft, copy)) deleteLocalDraft(storage, key);
+  }
+}
+
 export type PublishAttempt = { key: string; authorId: string };
 
 export function matchesDraft(a: DraftSnapshot, b: DraftSnapshot) {

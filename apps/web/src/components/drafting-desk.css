@@ -64,14 +64,6 @@
 .drafting-desk-article-title, .drafting-desk-proof-heading { font-family: Georgia, "Times New Roman", serif; }
 .drafting-desk-proof { border-block: 1px solid var(--border); background: var(--background); }
 .drafting-desk-proof-heading { font-size: 1.15rem; font-weight: 600; }
-.drafting-desk-meter {
-  appearance: none; inline-size: 2.25rem; block-size: .25rem;
-  border: 0; background: var(--border); color: var(--primary);
-}
-.drafting-desk-meter[data-limited] { color: var(--destructive); }
-.drafting-desk-meter::-webkit-progress-bar { background: var(--border); }
-.drafting-desk-meter::-webkit-progress-value { background: currentColor; }
-.drafting-desk-meter::-moz-progress-bar { background: currentColor; }
 @container (max-width: 29rem) {
   .drafting-desk-modes { flex: 1 1 100%; }
   .drafting-desk-title { font-size: 1.4rem; }

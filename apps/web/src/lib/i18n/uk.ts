@@ -885,7 +885,7 @@ export const uk: Record<MessageKey, string> = {
   "status.serverTime": "Час сервера",
   "status.endpoint": "Кінцева точка",
   "status.http": "HTTP",
-  "status.responseTime": "Час відповіді",
+  "status.responseTime": "Час відповіді на запит про стан служб",
   "status.checked": "Перевірено",
   "status.noHealthRoute": "Сервер ще не має маршруту {health}, тому ця перевірка використала {root}. Версія, база даних і час сервера з'являться тут, коли {health} їх повідомить.",
   "tags.followingToast": "Ви відстежуєте #{tag} — тепер він потрапляє до вкладки «Підписки»",

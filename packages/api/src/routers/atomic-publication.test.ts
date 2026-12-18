@@ -92,10 +92,16 @@ function fixture(options: { failAt?: number; closed?: boolean; hidden?: boolean;
   };
 }
 
+test("a standalone post commits its audience without a notification lookup", async () => {
+  const f = fixture();
+  await f.post.create({ content: "No recipients", meta: { visibility: "public" } });
+  assert.deepEqual(f.events, ["post", "policy", "commit"]);
+});
+
 test("single post and list policy commit before any notification lookup", async () => {
   const f = fixture();
   const meta = { visibility: "list", friendsListId: "mine", quotePolicy: "nobody" } as const;
-  const post = await f.post.create({ content: "For my list", meta });
+  const post = await f.post.create({ content: "For my list @alice", meta });
   assert.equal(post.social.visibility, "list");
   assert.deepEqual(f.metadata, [{ postId: post.id, authorId: "author", ...meta }]);
   assert.deepEqual(f.events, ["post", "policy", "commit", "dispatch"]);

@@ -182,7 +182,11 @@ export function ProfileHeader({
       aria-label={t("common.profileOf", { name: profile.name })}
       className="@container min-w-0 space-y-3 wrap-anywhere"
     >
-      <article className="min-w-0 rounded-md border border-border border-t-4 border-t-primary bg-card text-card-foreground">
+      <article className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-(--shadow-card)">
+        <div aria-hidden="true" className="relative">
+          <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="profile-cover" />
+          <RoomMark className="absolute end-2 bottom-2 size-7 border border-border bg-card text-primary-text @lg:size-9" />
+        </div>
         <header className="grid min-w-0 gap-x-5 gap-y-3 p-4 @lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:p-6">
           <div className="flex min-w-0 items-center gap-3 @lg:self-center">
             <UserAvatar
@@ -190,7 +194,7 @@ export function ProfileHeader({
               image={profile.image}
               size="lg"
               label={t("common.initialsFor", { name: profile.name })}
-              className="size-12 rounded-md text-xl @lg:size-16 @lg:text-2xl"
+              className="relative -mt-8 size-12 rounded-md text-xl ring-4 ring-card @lg:size-16 @lg:text-2xl"
             />
             <hgroup className="min-w-0 flex-1">
               <h2 className="room-display wrap-anywhere">{profile.name}</h2>
@@ -209,11 +213,7 @@ export function ProfileHeader({
               </p>
             </hgroup>
           </div>
-          <div aria-hidden="true" className="relative min-w-0 border border-border bg-background p-1 @lg:col-start-2 @lg:row-span-2 @lg:row-start-1 @lg:self-start">
-            <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="aspect-[5/1] h-auto sm:h-auto @lg:aspect-[2/1]" />
-            <RoomMark className="absolute end-2 bottom-2 size-7 border border-border bg-card text-primary-text @lg:size-9" />
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden @lg:col-start-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden @lg:col-start-2 @lg:row-start-1 @lg:justify-end">
             {profile.username && (
               <IconButton
                 ref={shareButtonRef}
@@ -331,7 +331,7 @@ export function ProfileHeader({
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @md:px-6 [&::-webkit-details-marker]:hidden">
               <Lock className="size-4" aria-hidden="true" />
               {t("social.profile3Title")}
-              <ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown className="profile-chevron ml-auto size-4 group-open:rotate-180" aria-hidden="true" />
             </summary>
             <dl className="grid gap-x-6 gap-y-3 px-4 pt-1 pb-4 @md:grid-cols-2 @md:px-6">
               <div>

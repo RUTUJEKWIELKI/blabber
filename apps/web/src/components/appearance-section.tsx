@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@blabber/ui/components/overlay";
 import { Switch } from "@blabber/ui/components/switch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -41,12 +42,12 @@ function ThemePreview({ mode }: { mode: typeof modes[number]["id"] }) {
         >
           <rect width="160" height="76" fill="var(--primary)" opacity={tone === "light" ? .13 : .08} />
           {tone === "light" ? (
-            <g fill="var(--primary)">
+            <g className="theme-sky" fill="var(--primary)">
               <circle cx="48" cy="27" r="21" opacity=".14" />
               <circle cx="48" cy="27" r="14" />
             </g>
           ) : (
-            <g>
+            <g className="theme-sky">
               <path d="M104 10a14 14 0 1 0 17 18 15 15 0 0 1-17-18Z" />
               {[[18, 19], [49, 31], [72, 12], [87, 22], [135, 14], [146, 34]].map(([x, y]) =>
                 <path key={x} transform={`translate(${x} ${y})`} d="M0-3 1-1 3 0 1 1 0 3-1 1-3 0-1-1Z" />)}
@@ -123,7 +124,7 @@ function ThemeSettings() {
       </header>
       <fieldset aria-labelledby="theme-title" className="mt-2 grid min-w-0 gap-3 @xs:grid-cols-3">
         {modes.map(({ id, label, icon: Icon }) => (
-          <label key={id} className={`${tile} @xs:flex-col @xs:justify-start`}>
+          <label key={id} data-theme-option={id} className={`${tile} @xs:flex-col @xs:justify-start`}>
             <input type="radio" name="theme" value={id} checked={theme === id}
               className="absolute inset-0 size-full opacity-0" onChange={() => setTheme(id)} />
             <ThemePreview mode={id} />
@@ -187,7 +188,7 @@ function FeedDensitySettings() {
               {(id === "compact" ? [0, 1, 2] : [0, 1]).map((i) => (
                 <span key={i} className="flex items-center gap-1.5">
                   <span className={`rounded-full bg-current opacity-65 ${id === "compact" ? "size-2.5" : "size-3.5"}`} />
-                  <span className={`h-1 rounded-full bg-current opacity-30 ${i === 1 ? "w-8" : "w-11"}`} />
+                  <span className={`density-line h-1 rounded-full bg-current opacity-30 ${i === 1 ? "w-8" : "w-11"}`} />
                 </span>
               ))}
             </span>
@@ -215,7 +216,7 @@ function Segments<T extends string>({ icon: Icon, label, value, options, onChang
   return (
     <li className={row}>
       <span className={rowTitle}><Icon aria-hidden="true" />{label}</span>
-      <fieldset aria-label={label} className="grid min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1">
+      <fieldset aria-label={label} className="appearance-segments grid min-w-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1">
         {options.map(([id, text]) => (
           <label key={id} className="relative grid min-h-11 place-items-center rounded-control p-1 text-center text-muted-foreground wrap-anywhere hover:text-foreground has-checked:bg-card has-checked:font-semibold has-checked:text-primary-text has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-ring">
             <input className="absolute inset-0 size-full opacity-0" type="radio" name={label} value={id} checked={value === id} onChange={() => onChange(id)} />
@@ -228,6 +229,7 @@ function Segments<T extends string>({ icon: Icon, label, value, options, onChang
 }
 
 function AccessibilitySettings() {
+  const systemReduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { t } = useI18n();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
 
@@ -251,7 +253,7 @@ function AccessibilitySettings() {
           onChange={value => { setTimeFormat(value); refresh(); }} />
         <li className="flex min-h-14 items-center justify-between gap-3 text-sm font-medium">
           <label className={rowTitle} htmlFor="reduced-motion"><Sparkles aria-hidden="true" />{t("settings.reduceMotion")}</label>
-          <Switch id="reduced-motion" checked={getReduceMotion()} onCheckedChange={value => { setReduceMotion(value); refresh(); }} />
+          <Switch id="reduced-motion" checked={getReduceMotion(systemReduced)} onCheckedChange={value => { setReduceMotion(value); refresh(); }} />
         </li>
         <li className="flex min-h-14 items-center justify-between gap-3 text-sm font-medium">
           <label className={rowTitle} htmlFor="notification-sound"><Bell aria-hidden="true" />{t("settings.notificationSound")}</label>

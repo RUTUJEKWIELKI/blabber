@@ -1,12 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { draftStorageKey, readDraft, saveDraft } from "@/lib/drafts";
 import { I18nProvider } from "@/lib/i18n";
 import * as uploads from "@/lib/upload";
+import { setCachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 import { PostComposer } from "./post-composer";
 
@@ -104,6 +106,58 @@ describe("post composer", () => {
     expect(text).toHaveValue("");
   });
 
+  it.each([
+    ["Post", "post.create", {}],
+    ["Reply", "post.create", { parentId: "root" }],
+    ["Schedule", "post.create", { initialOptions: { schedule: "2035-09-10T10:00" } }],
+    ["Publish thread", "social.createThread", { initialOptions: { mode: "thread" } }],
+    ["Publish article", "social.createArticle", { initialOptions: { mode: "article", articleTitle: "News" } }],
+  ] as const)("releases %s on acknowledgement, not on a slow feed refresh", async (label, procedure, props) => {
+    const onPosted = vi.fn();
+    const { user, client } = renderComposer({ ...props, initialContent: "First", onPosted });
+    const text = screen.getByLabelText("parentId" in props ? "Write a reply" : "Write a post");
+    const write = Promise.withResolvers<Response>();
+    const refresh = Promise.withResolvers<string>();
+    const server = vi.mocked(fetch);
+    server.mockReturnValueOnce(write.promise);
+    // Keep a real, active post query alive and hold its refetch open.
+    const key = "parentId" in props
+      ? trpc.post.byId.queryKey({ id: "root" })
+      : trpc.post.list.infiniteQueryKey({ scheduledOnly: label === "Schedule" });
+    const read = vi.fn(() => refresh.promise);
+    const observer = new QueryObserver(client, {
+      queryKey: [...key], queryFn: read, initialData: "before", staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      await user.click(button(label));
+      await waitFor(() => expect(server).toHaveBeenCalledOnce());
+      expect(String(server.mock.calls[0]?.[0])).toContain(procedure);
+      expect(text).toBeDisabled();
+      expect(text).toHaveValue("First");
+      expect(onPosted).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
+
+      const result = { id: "created", posts: [{ id: "created" }] };
+      await act(async () => write.resolve(success(result)));
+      await waitFor(() => expect(read).toHaveBeenCalledOnce());
+      expect(client.isFetching()).toBe(1);
+      expect(onPosted).toHaveBeenCalledWith(result);
+      await waitFor(() => expect(text).toBeEnabled());
+      expect(text).toHaveValue("");
+      expect(server).toHaveBeenCalledOnce(); // no unrelated friendsOverview refresh
+      fireEvent.change(text, { target: { value: "Next draft" } });
+      expect(button("parentId" in props ? "Reply" : "Post")).toBeEnabled();
+      await act(async () => refresh.resolve("after"));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(text).toHaveValue("Next draft");
+      expect(onPosted).toHaveBeenCalledOnce();
+    } finally {
+      refresh.resolve("after");
+      unsubscribe();
+    }
+  });
+
   it("submits a restricted audience in one write and preserves the entire draft until commit", async () => {
     const key = draftStorageKey(author.id);
     const onPosted = vi.fn();
@@ -196,18 +250,78 @@ describe("post composer", () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
-  it("a late success does not erase the next draft saved in another tab", async () => {
+  it.each([
+    ["Post", {}],
+    ["Schedule", { schedule: "2035-09-10T10:00" }],
+    ["Publish thread", { mode: "thread" }],
+    ["Publish article", { mode: "article", articleTitle: "News" }],
+  ] as const)("a late %s success does not erase the next draft saved in another tab", async (label, initialOptions) => {
     const onPosted = vi.fn();
-    const { user } = renderComposer({ initialContent: "First", onPosted });
+    const { user } = renderComposer({ initialContent: "First", initialOptions, onPosted });
+    const pending = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(pending.promise);
+    await user.click(button(label));
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const key = draftStorageKey(author.id);
+    saveDraft(localStorage, key, { content: "Second", options: { visibility: "onlyMe" } });
+    await act(async () => pending.resolve(success({ id: "created", posts: [{ id: "created" }] })));
+    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
+    expect(readDraft(localStorage, key)).toMatchObject({ content: "Second", options: { visibility: "onlyMe" } });
+  });
+
+  it.each(["success", "failure", "edited"] as const)("tracks a restored pending submission through %s", async (outcome) => {
+    const { user, client, unmount } = renderComposer({ initialContent: "First" });
     const pending = Promise.withResolvers<Response>();
     vi.mocked(fetch).mockReturnValueOnce(pending.promise);
     await user.click(button("Post"));
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    const key = draftStorageKey(author.id);
-    saveDraft(localStorage, key, { content: "Second", options: { visibility: "onlyMe" } });
+    unmount();
+    render(<QueryClientProvider client={client}><I18nProvider>
+      <PostComposer currentUser={author} />
+    </I18nProvider></QueryClientProvider>);
+    const field = screen.getByLabelText("Write a post");
+    expect(field).toHaveValue("First");
+    expect(field).toBeEnabled();
+    expect(button("Posting...")).toBeDisabled();
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    if (outcome === "edited") {
+      fireEvent.change(field, { target: { value: "Second" } });
+      expect(button("Post")).toBeEnabled();
+    }
+    await act(async () => {
+      if (outcome === "failure") pending.reject(new Error("Connection interrupted"));
+      else pending.resolve(success({ id: "created" }));
+    });
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    const remaining = outcome === "edited" ? "Second" : outcome === "failure" ? "First" : "";
+    await waitFor(() => expect(field).toHaveValue(remaining));
+    if (outcome === "failure") expect(await screen.findByRole("alert")).toBeVisible();
+    if (remaining) expect(button("Post")).toBeEnabled();
+    else expect(button("Post")).toBeDisabled();
+    expect(readDraft(localStorage, draftStorageKey(author.id))?.content ?? "").toBe(remaining);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("cleans up the submitting author's draft without announcing or refreshing in a new account", async () => {
+    const onPosted = vi.fn();
+    const notify = vi.spyOn(toast, "success");
+    const { user, client, unmount } = renderComposer({ initialContent: "First", onPosted });
+    setCachedViewer(client, author.id);
+    const pending = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(pending.promise);
+    await user.click(button("Post"));
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    expect(readDraft(localStorage, draftStorageKey(author.id))?.content).toBe("First");
+    unmount();
+    setCachedViewer(client, "other");
+    const refresh = vi.spyOn(client, "invalidateQueries");
+    saveDraft(localStorage, draftStorageKey("other"), { content: "Other", options: {} });
     await act(async () => pending.resolve(success({ id: "created" })));
-    await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
-    expect(readDraft(localStorage, key)).toMatchObject({ content: "Second", options: { visibility: "onlyMe" } });
+    await waitFor(() => expect(readDraft(localStorage, draftStorageKey(author.id))).toBeNull());
+    expect(readDraft(localStorage, draftStorageKey("other"))?.content).toBe("Other");
+    expect(notify).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(onPosted).not.toHaveBeenCalled();
   });
 
   it("never fetches a preview or transmits an unsent link in the background", async () => {

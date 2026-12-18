@@ -29,6 +29,7 @@ import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScop
 import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
 import { moreDestinations, moreGroups, type MoreDestination } from "@/lib/more-navigation";
 import { navPageForPath, type NavPage } from "@/lib/navigation";
+import { motionScrollBehavior } from "@/lib/page-scroll";
 import { isTaskViewPath, trendingTags } from "@/lib/feed-ui";
 import {
   effectiveShortcutKey,
@@ -417,13 +418,6 @@ export default function SocialAppShell({
     if (event.type === "notifications-changed") void unreadQuery.refetch();
   });
   const { t, language: lang } = useI18n();
-  // CSS reduced-motion rules cannot stop JS smooth scrolling; check
-  // both the OS setting and the in-app preference (data attribute).
-  const scrollBehavior = (): ScrollBehavior =>
-    document.documentElement.dataset.reduceMotion === "true" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "auto"
-      : "smooth";
   function focusComposer() {
     const composer = document.querySelector<HTMLTextAreaElement>("[data-post-composer]");
     if (composer) {
@@ -492,7 +486,7 @@ export default function SocialAppShell({
         if (composer) {
           event.preventDefault();
           composer.focus();
-          composer.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+          composer.scrollIntoView({ block: "center", behavior: motionScrollBehavior() });
         }
       } else if (event.key === "Escape") {
         setShortcutsOpen(false);
@@ -506,7 +500,7 @@ export default function SocialAppShell({
         const current = cards.findIndex((card) => card === document.activeElement || card.contains(document.activeElement));
         const next = event.key.toLowerCase() === "j" ? Math.min(current + 1, cards.length - 1) : Math.max(current - 1, 0);
         cards[next < 0 ? 0 : next]?.focus({ preventScroll: true });
-        cards[next < 0 ? 0 : next]?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+        cards[next < 0 ? 0 : next]?.scrollIntoView({ block: "center", behavior: motionScrollBehavior() });
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -567,7 +561,7 @@ export default function SocialAppShell({
                 )}
               >
                 <span className="relative">
-                  <Icon className="size-[22px] shrink-0 md:size-5" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
+                  <Icon data-nav-icon={page} className="size-[22px] shrink-0 md:size-5" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
                   {showBadge && (
                     <span
                       aria-hidden="true"
@@ -696,7 +690,7 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-label={t("design.moreNavigation")}
-            className="profile-drawer w-full max-w-md overflow-y-auto overscroll-contain border-border bg-popover p-3 shadow-(--shadow-card) md:max-h-[calc(100dvh-2rem)] md:rounded-xl md:border"
+            className="profile-drawer v3-enter w-full max-w-md overflow-y-auto overscroll-contain border-border bg-popover p-3 shadow-(--shadow-card) md:max-h-[calc(100dvh-2rem)] md:rounded-xl md:border"
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-center justify-between pl-3">
@@ -737,7 +731,7 @@ export default function SocialAppShell({
                       className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-muted">
                       <Icon className="size-5" strokeWidth={1.7} aria-hidden="true" />
                       {t(title)}
-                      <ChevronDown className={cn("ml-auto size-4", expanded && "rotate-180")} aria-hidden="true" />
+                      <ChevronDown className={cn("shell-chevron ml-auto size-4", expanded && "rotate-180")} aria-hidden="true" />
                     </button>
                     {expanded && links.map(({ page, to, label, icon: ItemIcon }) => (
                       <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
@@ -773,7 +767,7 @@ export default function SocialAppShell({
             role="dialog"
             aria-modal="true"
             aria-labelledby="shortcuts-title"
-            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[14px] border border-border bg-popover shadow-(--shadow-card)"
+            className="v3-enter flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[14px] border border-border bg-popover shadow-(--shadow-card)"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6">

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   deleteLocalDraft,
+  deletePublishedCopies,
   draftStorageKey,
   listLocalDrafts,
   readDraft,
@@ -130,6 +131,26 @@ describe("draft lifecycle (A04)", () => {
     // Both records still exist in storage.
     expect(storage.getItem("incommon:draft:post")).toBe("ten sam szkic");
     expect(storage.getItem(draftStorageKey("user-a"))).not.toBeNull();
+  });
+
+  it("only removes unchanged copies after publishing a grouped draft", () => {
+    const key = draftStorageKey("user-a");
+    const legacy = "incommon:draft:post";
+    const original = { content: "First", options: {} };
+    const storage = fakeStorage({ [legacy]: original.content });
+    saveDraft(storage, key, original, t1);
+    const draft = listLocalDrafts(storage, "user-a")[0]!;
+    expect(draft.key).toBe(key);
+    saveDraft(storage, key, { content: "Second", options: {} }, t2);
+    saveDraft(storage, legacy, { content: "Other tab", options: {} }, t2);
+    deletePublishedCopies(storage, draft);
+    expect(readDraft(storage, key)?.content).toBe("Second");
+    expect(readDraft(storage, legacy)?.content).toBe("Other tab");
+
+    saveDraft(storage, legacy, original, t2);
+    deletePublishedCopies(storage, draft);
+    expect(readDraft(storage, legacy)).toBeNull();
+    expect(readDraft(storage, key)?.content).toBe("Second");
   });
 
   it("composer adopts the legacy key instead of duplicating it", () => {
