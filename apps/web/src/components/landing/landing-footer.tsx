@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { useI18n } from "@/lib/i18n";
+import { productLandingCopy } from "@/lib/i18n/product-landing";
 
 import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
 
@@ -40,6 +41,7 @@ export function LandingFooter({ access, onLanding = false }: { access: LandingAc
         ) : (
           <AccessLink access={access} className={textAction} />
         )}
+        {onLanding && <a href="/docs" className={textAction}>{productLandingCopy(language).documentation}</a>}
         <Link to="/changelog" className={textAction}>
           {t("beta7.navChangelog")}
         </Link>

@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Chấp nhận",
+  "chat.decline": "Từ chối",
+  "chat.channel": "Kênh",
+  "chat.group": "Nhóm",
+  "chat.joined": "Bạn đã tham gia cuộc trò chuyện.",
+  "chat.requestDeclined": "Đã từ chối yêu cầu.",
+  "contentUi.unnamedConversation": "Cuộc trò chuyện chưa đặt tên",
   "botOAuth.title": "Ứng dụng OAuth",
   "botOAuth.body": "Đăng ký ứng dụng có thể yêu cầu quyền truy cập bài viết công khai của người dùng. Luôn cần sự đồng ý của họ.",
   "botOAuth.name": "Tên ứng dụng",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Đóng danh sách phím tắt",
   "nav.commonGround": "Điểm chung",
   "nav.daily": "Hằng ngày",
+  "nav.play": "Ứng dụng và trò chơi",
   "nav.developers": "Cài đặt cho nhà phát triển",
   "nav.drafts": "Bản nháp",
   "nav.events": "Sự kiện",

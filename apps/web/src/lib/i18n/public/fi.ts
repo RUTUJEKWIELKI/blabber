@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Hyväksy",
+  "chat.decline": "Hylkää",
+  "chat.channel": "Kanava",
+  "chat.group": "Ryhmä",
+  "chat.joined": "Liityit keskusteluun.",
+  "chat.requestDeclined": "Pyyntö hylättiin.",
+  "contentUi.unnamedConversation": "Nimetön keskustelu",
   "botOAuth.title": "OAuth-sovellukset",
   "botOAuth.body": "Rekisteröi sovellus, joka voi pyytää pääsyä käyttäjien julkisiin julkaisuihin. Siihen tarvitaan aina käyttäjän suostumus.",
   "botOAuth.name": "Sovelluksen nimi",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Sulje pikanäppäimet",
   "nav.commonGround": "Yhteiset kiinnostuksen kohteet",
   "nav.daily": "Tänään",
+  "nav.play": "Sovellukset ja pelit",
   "nav.developers": "Kehittäjän asetukset",
   "nav.drafts": "Luonnokset",
   "nav.events": "Tapahtumat",

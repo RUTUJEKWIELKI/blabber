@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Accetta",
+  "chat.decline": "Rifiuta",
+  "chat.channel": "Canale",
+  "chat.group": "Gruppo",
+  "chat.joined": "Ora fai parte della conversazione.",
+  "chat.requestDeclined": "Richiesta rifiutata.",
+  "contentUi.unnamedConversation": "Conversazione senza nome",
   "botOAuth.title": "App OAuth",
   "botOAuth.body": "Registra un’app che possa chiedere agli utenti il permesso di accedere ai loro post pubblici. Serve sempre il loro consenso.",
   "botOAuth.name": "Nome dell’app",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Chiudi le scorciatoie",
   "nav.commonGround": "Punti in comune",
   "nav.daily": "Oggi",
+  "nav.play": "App e giochi",
   "nav.developers": "Impostazioni sviluppatore",
   "nav.drafts": "Bozze",
   "nav.events": "Eventi",

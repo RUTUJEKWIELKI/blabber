@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Acceptera",
+  "chat.decline": "Avböj",
+  "chat.channel": "Kanal",
+  "chat.group": "Grupp",
+  "chat.joined": "Du har gått med i konversationen.",
+  "chat.requestDeclined": "Förfrågan avböjdes.",
+  "contentUi.unnamedConversation": "Namnlös konversation",
   "botOAuth.title": "OAuth-appar",
   "botOAuth.body": "Registrera en app som kan be användare om åtkomst till deras offentliga inlägg. Deras samtycke krävs alltid.",
   "botOAuth.name": "Appnamn",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Stäng kortkommandon",
   "nav.commonGround": "Gemensamma intressen",
   "nav.daily": "I dag",
+  "nav.play": "Appar och spel",
   "nav.developers": "Utvecklarinställningar",
   "nav.drafts": "Utkast",
   "nav.events": "Evenemang",

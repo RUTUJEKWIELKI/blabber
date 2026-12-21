@@ -20,7 +20,6 @@
     "@blabber/auth": "workspace:*",
     "@blabber/ui": "workspace:*",
     "@emoji-components/twemoji-font": "1.0.0-alpha.4",
-    "@neon/auth": "^0.9.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.108.8",

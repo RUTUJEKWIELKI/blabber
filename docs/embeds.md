@@ -19,6 +19,10 @@ a card does not redeem its code or expose membership. An active owner
 or administrator can opt in to show just the conversation name, photo
 and banner in the link preview. This makes those fields public to
 anyone who can retrieve the preview, not the conversation itself.
+The public PNG places the group's cover and icon first, with the
+conversation name below them. The generic invitation caption belongs
+to the preview metadata, not on top of a group's artwork. When a group
+has no photo or cover, the card uses a neutral illustration instead.
 
 A personalized card references a separate read-only image ID at
 `/og/invite-card/<public-id>.png`, not the invitation credential. The
@@ -33,21 +37,25 @@ those headers; no application can recall a preview already copied.
 | URL | What it shows |
 | --- | --- |
 | `GET /s/posts/:id` | Post card: `og:type=article`, content as the description, author, date, OG image, oEmbed link. Readers can preview the public post, open it in the app or sign up to join its discussion. |
-| `GET /s/users/:username` | Profile card: `og:type=profile`, bio as the description, first-party PNG preview. Redirect to the profile in the app. |
+| `GET /s/profiles/:id`, `GET /s/users/:username` | Public profile card: `og:type=profile`, bio as the description when present, and a first-party PNG. The ID link works without a username; both routes link to the profile in the app. |
+| `GET /s/explore`, `GET /s/tags/:tag` | Discovery and hashtag cards use localized first-party PNGs. The images contain interface text or the hashtag, not feed items. |
 | `GET /s/` (also `/s`, `/s/home`) | Home page card. |
 
 Use the `/s/…` links for a preview across clients and deployments. On
 Vercel, recognised link crawlers also get these previews from app links to
-`/posts/:id` and `/users/by-username/:username`. The app routes are unchanged
-for readers. A nonexistent or restricted post/profile returns `404` with
+`/posts/:id`, `/profile/:id`, `/users/by-username/:username`,
+`/explore` and `/tags/:tag`. The app routes are unchanged for readers. A nonexistent or restricted post/profile returns `404` with
 `noindex` to the preview request.
 
 Open Graph and oEmbed thumbnails are first-party 1200×630 PNGs:
-`/og/posts/:id.png`, `/og/users/:username.png`, and `/og/default.png`.
+`/og/posts/:id.png`, `/og/profiles/:id.png`, and
+`/og/users/:username.png`. Explore and tags have their own PNG routes;
+`/og/default.png` is the fallback site card.
 The image endpoint checks the same live public audience as the HTML preview
 and returns `404` if access changes. Post and profile cards are sent with
 `Cache-Control: no-store`; third-party services can keep their own copies.
-The renderer does not fetch avatars or other remote media. If it cannot
+The post, profile and site cards use first-party raster layouts. Their
+renderer does not fetch avatars or other remote media. If it cannot
 produce a card, it serves the bundled site PNG. Existing Open Graph
 `.svg` links redirect to the PNG equivalents.
 
@@ -59,8 +67,10 @@ GET /oembed?url=<share-url>&format=json[&maxwidth=560]
 
 Returns oEmbed 1.0 `type: "rich"` with `provider_name`, `author_name`,
 `author_url`, and `html` containing the embed iframe. Only our own
-`/s/posts/:id` and `/s/users/:username` paths are accepted (the host can
-be the web or server origin). A format other than `json` → 501.
+the supported post and profile share paths are accepted, including
+`/s/posts/:id`, `/s/profiles/:id`, `/profile/:id`, and
+`/s/users/:username`. The service resolves the path against incommon's
+own public records and never fetches the submitted URL. A format other than `json` → 501.
 Share pages declare the endpoint via
 `<link rel="alternate" type="application/json+oembed">`, so tools
 supporting oEmbed discovery (e.g. WordPress) will find it themselves.

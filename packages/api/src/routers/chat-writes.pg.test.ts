@@ -55,6 +55,48 @@ test("chat writes and call catch-up on real PostgreSQL", {
   const { conversationId, requestPending } = await alice.createDm({ userId: b });
   assert.equal(requestPending, true);
   const group = await alice.createGroup({ name: "Synthetic group", memberIds: [b, c] });
+  await t.test("creating a group or requesting members never enrolls anyone; a voluntary join still works", async () => {
+    const activeCount = () => db.conversationParticipant.count({ where: { ...group, status: "active" } });
+    assert.equal(await activeCount(), 1);
+    assert.deepEqual(await alice.addMembers({ ...group, userIds: [b, a, b, "missing"] }), { added: 0, requested: true });
+    assert.equal(await activeCount(), 1);
+    await assert.rejects(bob.getConversation(group), { code: "FORBIDDEN" });
+    await assert.rejects(bob.messages(group), { code: "FORBIDDEN" });
+    await assert.rejects(bob.addMembers({ ...group, userIds: [c] }), { code: "FORBIDDEN" });
+    assert.equal((await bob.listConversations()).items.some(row => row.id === group.conversationId), false);
+    const { token } = await alice.createInvite(group);
+    await Promise.all([bob.joinByInvite({ token }), caller(c).joinByInvite({ token })]);
+    assert.equal(await activeCount(), 3);
+  });
+  await t.test("targeted requests and self-subscription cannot restore a removed channel member", async () => {
+    const channel = await alice.createChannel({ name: "Synthetic channel", isPublic: true });
+    await bob.subscribe(channel);
+    await alice.setRole({ ...channel, userId: b, role: "moderator" });
+    await bob.unsubscribe(channel);
+    await bob.subscribe(channel);
+    const member = () => db.conversationParticipant.findUniqueOrThrow({ where: {
+      conversationId_userId: { ...channel, userId: b },
+    } });
+    assert.equal((await member()).role, "subscriber");
+    // Pause just the voluntary departure's write, after its membership read.
+    // The moderation operation must win regardless of the statement ordering.
+    let markChecked!: () => void, resume!: () => void;
+    const checked = new Promise<void>(resolve => { markChecked = resolve; });
+    const resumeWrite = new Promise<void>(resolve => { resume = resolve; });
+    const paused = db.$extends({ query: { conversationParticipant: {
+      updateMany: async ({ args, query }) => { markChecked(); await resumeWrite; return query(args); },
+    } } });
+    const departure = caller(b, paused).unsubscribe(channel);
+    await checked;
+    try {
+      await alice.removeMember({ ...channel, userId: b });
+    } finally { resume(); }
+    await assert.rejects(departure, { code: "CONFLICT" });
+    assert.deepEqual(await alice.addMembers({ ...channel, userIds: [b] }), { added: 0, requested: true });
+    assert.equal((await member()).status, "removed");
+    await assert.rejects(bob.subscribe(channel), { code: "FORBIDDEN" });
+    assert.equal((await member()).status, "removed");
+  });
   await db.conversationParticipant.updateMany({
     where: { conversationId: { in: [conversationId, group.conversationId] } },
     data: { mutedUntil: new Date("2100-01-01") },

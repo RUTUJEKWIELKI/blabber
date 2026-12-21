@@ -1,78 +1,103 @@
-import noticeboard from "@/components/landing/noticeboard.svg";
-import { useI18n } from "@/lib/i18n";
+import { ArrowUpRight, Bookmark, Gamepad2, Grid2X2, MessageCircle, Sparkles, UserRound } from "lucide-react";
+
+import { useI18n, type I18n } from "@/lib/i18n";
+import { PLAY_GAME_NAMES } from "@/lib/i18n/play-hub";
+import { productLandingCopy, showcaseGamesCopy } from "@/lib/i18n/product-landing";
+
+import portrait from "./landing/mia.svg";
+import sketch from "./landing/sketch-walk.svg";
+import "./landing/landing-story.css";
+
+type PreviewProps = Pick<I18n, "t">;
+const games = [
+  ["pattern-echo", Sparkles],
+  ["merge-blocks", Grid2X2],
+  ["light-grid", Gamepad2],
+] as const;
+
+function Feed({ t }: PreviewProps) {
+  return (
+    <div className="story-feed">
+      <p className="story-post-text">{t("landing.demo.post")}</p>
+      <img src={sketch} alt="" width={560} height={220} loading="lazy" />
+      <div className="story-sample-footer">
+        <span><img src={portrait} width={28} height={28} alt="" loading="lazy" />{t("landing.demo.name")}</span>
+        <span><Bookmark aria-hidden="true" size={16} />{t("landing.demoSaved")}</span>
+      </div>
+    </div>
+  );
+}
+
+function Messages({ t }: PreviewProps) {
+  return (
+    <div className="story-chat">
+      <div><strong>{t("landing.demo.you")}</strong><p>{t("landing.demo.ask")}</p></div>
+      <div><strong>{t("landing.demo.name")}</strong><p>{t("landing.demo.answer")}</p></div>
+      <div><strong>{t("landing.demo.you")}</strong><p>{t("landing.demo.reply")}</p></div>
+    </div>
+  );
+}
+
+function Profile({ t }: PreviewProps) {
+  return (
+    <div className="story-profile">
+      <div className="story-profile-banner" aria-hidden="true" />
+      <img src={portrait} width={72} height={72} alt="" loading="lazy" />
+      <div>
+        <strong>{t("landing.demo.name")}</strong>
+        <span>{t("landing.demo.handle")}</span>
+        <p>{t("landing.demo.bio")}</p>
+      </div>
+    </div>
+  );
+}
 
 const notes = [
-  {
-    title: "landing.story.feedTitle",
-    body: "landing.story.feedBody",
-    stroke: "M28 5C16 1 3 12 3 23C3 34 15 39 27 34C39 29 41 12 30 7C24 4 17 6 13 9",
-  },
-  {
-    title: "landing.story.conversationTitle",
-    body: "landing.story.conversationBody",
-    stroke: "M13 8C1 13 0 29 13 35C25 41 38 32 37 19C36 7 22 1 11 7C7 9 5 12 4 15",
-  },
-  {
-    title: "landing.story.profileTitle",
-    body: "landing.story.profileBody",
-    stroke: "M32 9C24 0 7 6 4 18C0 30 10 39 22 36C34 34 41 21 34 11C31 7 26 6 22 6",
-  },
+  { title: "landing.story.feedTitle", body: "landing.story.feedBody", label: "landing.demo.feed", Icon: Bookmark, Preview: Feed, kind: "feed" },
+  { title: "landing.story.conversationTitle", body: "landing.story.conversationBody", label: "landing.demo.messages", Icon: MessageCircle, Preview: Messages, kind: "messages" },
+  { title: "landing.story.profileTitle", body: "landing.story.profileBody", label: "landing.demo.profile", Icon: UserRound, Preview: Profile, kind: "profile" },
 ] as const;
 
 export function LandingStory() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [gameTitle, gameBody] = showcaseGamesCopy[language];
 
   return (
-    <section
-      id="funkcje"
-      tabIndex={-1}
-      aria-labelledby="funkcje-title"
-      className="grid grid-cols-1 gap-y-7 border-t border-foreground/20 py-12 wrap-anywhere md:grid-cols-12 md:gap-x-6 md:py-16 lg:gap-x-10 lg:py-24"
-    >
-      <header className="self-end md:col-span-7 md:col-start-6 md:row-start-1 lg:col-span-6 lg:col-start-7">
-        <p className="font-mono text-xs font-semibold tracking-widest text-primary-text uppercase">
-          {t("landing.story.eyebrow")}
-        </p>
-        <h2
-          id="funkcje-title"
-          className="mt-3 text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl xl:text-5xl"
-        >
-          {t("landing.story.title")}
-        </h2>
+    <section id="funkcje" tabIndex={-1} aria-labelledby="funkcje-title" className="product-story">
+      <header>
+        <p>{t("landing.story.eyebrow")}</p>
+        <h2 id="funkcje-title">{t("landing.story.title")}</h2>
       </header>
-      <img
-        src={noticeboard}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        width={600}
-        height={500}
-        className="mx-auto h-auto w-full max-w-sm self-center md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:max-w-none lg:col-span-6"
-      />
-      <ol
-        role="list"
-        className="self-start divide-y divide-foreground/15 md:col-span-7 md:col-start-6 md:row-start-2 lg:col-span-6 lg:col-start-7"
-      >
-        {notes.map(({ title, body, stroke }, index) => (
-          <li key={title} className="relative py-5 ps-12 first:pt-0 last:pb-0 sm:ps-16">
-            <p
-              aria-hidden="true"
-              className="absolute start-0 grid size-9 place-items-center font-mono text-base font-semibold text-primary-text sm:size-10"
-            >
-              <svg className="absolute inset-0 size-full" viewBox="0 0 40 40" fill="none">
-                <path d={stroke} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
-              {index + 1}
-            </p>
-            <h3 className="text-xl leading-tight font-semibold tracking-tight text-balance lg:text-2xl">
-              {t(title)}
-            </h3>
-            <p className="mt-1.5 max-w-lg text-base leading-relaxed text-pretty text-foreground/80">
-              {t(body)}
-            </p>
+      <ol role="list" className="story-grid">
+        {notes.map(({ title, body, label, Icon, Preview, kind }) => (
+          <li key={title} className={`story-card story-card-${kind}`}>
+            <div className="story-copy">
+              <p className="story-label"><Icon aria-hidden="true" />{t(label)}</p>
+              <h3>{t(title)}</h3>
+              <p className="story-body">{t(body)}</p>
+            </div>
+            <div className="story-preview">
+              <p className="story-preview-chrome"><Icon aria-hidden="true" />{t(label)}<span aria-hidden="true" /></p>
+              <Preview t={t} />
+            </div>
           </li>
         ))}
       </ol>
+      <article className="story-arcade">
+        <div className="story-copy">
+          <p className="story-label"><Gamepad2 aria-hidden="true" />{t("nav.play")}</p>
+          <h3>{gameTitle}</h3>
+          <p className="story-body">{gameBody}</p>
+          <a className="story-docs" href="/docs/apps-and-games">
+            {productLandingCopy(language).documentation}<ArrowUpRight aria-hidden="true" size={16} />
+          </a>
+        </div>
+        <ul role="list" className="story-games">
+          {games.map(([name, Icon]) => (
+            <li key={name}><Icon aria-hidden="true" /><span>{PLAY_GAME_NAMES[name]}</span></li>
+          ))}
+        </ul>
+      </article>
     </section>
   );
 }

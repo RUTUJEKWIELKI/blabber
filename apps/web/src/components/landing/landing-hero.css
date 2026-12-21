@@ -1,0 +1,139 @@
+@layer components {
+  .product-launch {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(ellipse at 50% 34%, #222b46 0%, transparent 62%),
+      var(--product-night);
+  }
+
+  .product-launch .product-launch-inner {
+    padding-block: clamp(2.2rem, 5vw, 3.8rem) clamp(2rem, 5vw, 4rem);
+  }
+
+  .product-launch .product-intro h1 {
+    color: #f7f8fa;
+    font-size: clamp(2.25rem, 5.55vw, 4.5rem);
+    font-weight: 690;
+    line-height: 1.04;
+  }
+
+  .product-intro h1 span { color: #c9daff; }
+
+  .product-launch .product-intro > p:not([role="status"]) {
+    margin-block-start: 1rem;
+    color: #c2cadd;
+    max-inline-size: 41rem;
+  }
+
+  .product-launch .product-intro-actions { margin-block-start: 1.15rem; }
+  .product-launch .product-action-main { background: #d7e5ff; color: #121b2c; }
+  .product-launch .product-action-main:hover { background: #f0f5ff; }
+  .product-launch .product-action-next { border-color: #687694; background: #1b2537; color: #f3f5f8; }
+  .product-launch .product-action-next:hover { background: #26344c; }
+
+  .product-preview {
+    min-inline-size: 0;
+    gap: .75rem;
+    margin-block-start: clamp(1.15rem, 3vw, 1.85rem);
+  }
+
+  .product-preview .product-window {
+    margin-block-start: 0;
+    box-shadow: 0 1.3rem 3.2rem rgb(0 0 0 / 27%);
+  }
+  .product-preview-themes {
+    align-self: center;
+    max-inline-size: 100%;
+    border: 1px solid #474f65;
+    border-radius: .75rem;
+    padding: .2rem;
+    background: #151927;
+  }
+
+  .product-preview-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .42rem;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    padding: .38rem .75rem;
+    border: 1px solid transparent;
+    border-radius: .5rem;
+    background: transparent;
+    color: #c5cad4;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .product-preview-option:hover { background: #222630; }
+  .product-preview-option:has(:checked) { border-color: #7e9ac5; background: #252e40; color: #f7f9ff; }
+  .product-preview-option:has(:focus-visible) { outline: 2px solid #a5cdff; outline-offset: 3px; }
+
+  .product-preview-option input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .product-preview-swatch {
+    flex: none;
+    inline-size: .85rem;
+    block-size: .85rem;
+    border: 1px solid #818b9d;
+    border-radius: .3rem;
+    background: #1b2535;
+  }
+
+  .product-preview-option[data-swatch="light"] .product-preview-swatch { background: #ebf0fa; }
+  .product-preview-option[data-swatch="system"] .product-preview-swatch { background: linear-gradient(135deg, #ebf0fa 50%, #1b2535 50%); }
+
+  /* These values are scoped to the sample window, never the app theme. */
+  .product-preview .product-window {
+    color-scheme: dark;
+    --product-window-bg: #151a22;
+    --product-window-card: #1b222e;
+    --product-window-text: #f0f3f8;
+    --product-window-dim: #b6c1d3;
+    --product-window-line: #3c4657;
+    --product-window-mark: #aed0ff;
+    --product-window-selection: #28374e;
+  }
+
+  .product-preview[data-preview-theme="light"] .product-window {
+    color-scheme: light;
+    --product-window-bg: #f3f5f9;
+    --product-window-card: #fff;
+    --product-window-text: #182438;
+    --product-window-dim: #49576d;
+    --product-window-line: #d7dfea;
+    --product-window-mark: #2256a0;
+    --product-window-selection: #e7eefb;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .product-preview[data-preview-theme="system"] .product-window {
+      color-scheme: light;
+      --product-window-bg: #f3f5f9;
+      --product-window-card: #fff;
+      --product-window-text: #182438;
+      --product-window-dim: #49576d;
+      --product-window-line: #d7dfea;
+      --product-window-mark: #2256a0;
+      --product-window-selection: #e7eefb;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .product-preview-option:has(:checked) { border-color: Highlight; }
+  }
+}

@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Přijmout",
+  "chat.decline": "Odmítnout",
+  "chat.channel": "Kanál",
+  "chat.group": "Skupina",
+  "chat.joined": "Připojili jste se ke konverzaci.",
+  "chat.requestDeclined": "Žádost odmítnuta.",
+  "contentUi.unnamedConversation": "Konverzace bez názvu",
   "botOAuth.title": "Aplikace OAuth",
   "botOAuth.body": "Zaregistrujte aplikaci, která může požádat uživatele o přístup k jejich veřejným příspěvkům. Vždy je nutný jejich souhlas.",
   "botOAuth.name": "Název aplikace",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Zavřít přehled zkratek",
   "nav.commonGround": "Společné zájmy",
   "nav.daily": "Dnes",
+  "nav.play": "Aplikace a hry",
   "nav.developers": "Nastavení pro vývojáře",
   "nav.drafts": "Koncepty",
   "nav.events": "Události",

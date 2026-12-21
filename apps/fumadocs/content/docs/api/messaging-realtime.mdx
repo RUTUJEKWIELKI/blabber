@@ -67,6 +67,27 @@ recipient still gets a request if the sender does not follow them.
 While a request is pending, `chat.sendMessage` permits one opening
 message. A reply by the recipient accepts the request.
 
+### Group and channel invitations
+
+Targeted invitations are distinct from DM requests and shared invite links.
+Only the recipient can accept. Pending invitations are not conversation
+participants and cannot read private content. A failed eligibility check
+does not reveal a recipient's privacy or block settings to the inviter.
+The server checks eligibility again when the recipient accepts. Requests
+expire in seven days. The service caps sending and pending requests and
+does not allow immediate repeats after a decline.
+
+The setting `chatWhoCanInvite` is separate from DM settings. Its audience
+is `everyone`, `mutuals` (default; both accounts follow each other), or
+`nobody`. It applies to targeted invitations, not voluntary joins.
+
+| Operation | Input | Result and access |
+| --- | --- | --- |
+| Q `account.groupInvitePreference` | `userId` | Caller only; returns `{ audience }`. |
+| M `account.setGroupInvitePreference` | `userId, audience` | Caller only; tightening ends outstanding targeted requests without changing current memberships. |
+| Q `groupInvitations.list` | `viewerId` | Caller only; up to 20 currently eligible requests. Returns display text and expiry, not messages, media, members, or invite tokens. |
+| M `groupInvitations.respond` | `viewerId, id, action` | Caller and recipient only; `action` is `accept` or `decline`. Returns `{ conversationId }` on acceptance; the ID is null when declined or unavailable. |
+
 ## Conversations, roles and channels
 
 In these tables, *member* means an active participant unless a request
@@ -79,11 +100,11 @@ users. A `subscriber` can comment on channel posts but cannot publish one.
 | Q `chat.listConversations` | Optional `folder` (up to 50 characters or `null`), `archived` (boolean) | `{ items }` for active memberships. Omitted filters include all values; `folder: null` selects unfiled rows. Pinned first, then newest `lastMessageAt`. |
 | Q `chat.unreadCount` | — | `{ count }` across active memberships. Counts others' messages after `lastReadAt`, excluding deleted, expired and not-yet-due messages. |
 | Q `chat.getConversation` | `conversationId` | Member, pending recipient or public channel reader. Summary plus `description, announcement, disappearingSeconds, inviteToken, createdById, createdAt`. The token is null unless the viewer is an active moderator. |
-| M `chat.createGroup` | `name` (1–100), optional `description` (up to 500), `memberIds` (up to 200), `spaceId` | `{ conversationId }`. Creator owns the group. Duplicate IDs, the creator and unknown users are skipped. The caller must own the specified space. |
+| M `chat.createGroup` | `name` (1–100), optional `description` (up to 500), `memberIds` (up to 100), `spaceId` | `{ conversationId }`. Creator is the only initial member. Eligible recipients get invitations; their preferences and eligibility are not returned. The caller must own the specified space. |
 | M `chat.createChannel` | `name` (1–100), optional `description` (up to 500), `isPublic` (default true), `spaceId` | `{ conversationId }`. Same space ownership check; creator is the channel owner. |
 | M `chat.createInvite` | `conversationId` | Moderator, not a DM. Returns `{ token }` and replaces the previous invite. Treat the link as private. |
 | M `chat.joinByInvite` | `token` | `{ conversationId }`. Activates the caller unless removed. New group participants are members, new channel participants are subscribers. |
-| M `chat.addMembers` | `conversationId, userIds` (1–100 IDs) | Moderator, not a DM. `{ added }` counts matching distinct other users, including existing members. Can reactivate previous participants. |
+| M `chat.addMembers` | `conversationId, userIds` (1–100 IDs) | Moderator, not a DM. Queues invitations to eligible recipients without granting access or revealing how many were eligible. Returns `{ added: 0, requested: true }` for legacy clients. Removed participants stay removed. |
 | M `chat.removeMember` | `conversationId, userId` | `{ removed: true }`. Self-removal means leaving. Removing someone else requires admin and cannot target the owner. |
 | M `chat.setRole` | `conversationId, userId, role` | Owner only, another active participant. Returns `{ role }`: `admin`, `moderator`, `member` or `subscriber`. |
 | M `chat.leave` | `conversationId` | `{ left: true }`. When the owner leaves, the earliest joined active admin, then moderator, then remaining participant inherits ownership if available. |

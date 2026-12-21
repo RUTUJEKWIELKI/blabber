@@ -24,6 +24,8 @@ import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
+import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
+import { GroupInvitations } from "./group-invitations";
 
 import { RichText } from "@/components/rich-text";
 import { richTextSnippet } from "@/lib/rich-text/parser";
@@ -52,14 +54,17 @@ function MemberPicker({
   selected: { id: string; name: string }[];
   onToggle: (person: { id: string; name: string }) => void;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const copy = groupInviteInboxCopy(language);
   const [query, setQuery] = useState("");
   const people = usePeopleSearch(query);
   return (
     <div>
-      <label className="block text-sm font-medium" htmlFor="chat-member-search">{t("chat.addMembers")}</label>
+      <label className="block text-sm font-medium" htmlFor="chat-member-search">{copy.invitePeople}</label>
+      <p className="mt-1 text-xs text-muted-foreground" id="chat-member-consent">{copy.consent}</p>
       <input
         id="chat-member-search"
+        aria-describedby="chat-member-consent"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("chat.searchPeople")}
@@ -371,6 +376,7 @@ export function ConversationList({
 
   return (
     <div className="flex min-h-0 flex-col">
+      {myId && <GroupInvitations key={myId} viewerId={myId} />}
       <div className="flex flex-wrap gap-2 px-1 pb-3">
         <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateKind("group")}>
           <Users className="size-4" aria-hidden="true" /> {t("chat.newGroup")}

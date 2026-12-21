@@ -72,6 +72,9 @@ describe("landing sample", () => {
       expect(toggle).toHaveAttribute("aria-pressed", "true");
     }
 
+    expect(screen.getByRole("button", { name: t("landing.demoLikePost") })).toHaveTextContent(t("landing.demoLiked"));
+    expect(screen.getByRole("button", { name: t("landing.demoSavePost") })).toHaveTextContent(t("landing.demoSaved"));
+
     await user.click(screen.getByRole("tab", { name: t("landing.demo.profile") }));
     await user.click(screen.getByRole("tab", { name: t("landing.demo.feed") }));
     expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2);
