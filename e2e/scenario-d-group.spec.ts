@@ -81,11 +81,11 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await settings.filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
       await expect(owner.page.getByText("Settings saved.")).toBeVisible({ timeout: 15_000 });
       await conversationAction(owner.page, "Conversation settings");
-      await expect(owner.page.getByText(announcement)).toBeVisible({ timeout: 15_000 });
+      await expect(owner.page.locator("[data-conversation-announcement] summary").getByText(announcement, { exact: true })).toBeVisible({ timeout: 15_000 });
 
       await invited.page.goto("/messages");
       await invited.page.getByText(groupName).first().click();
-      await expect(invited.page.getByText(announcement)).toBeVisible({ timeout: 20_000 });
+      await expect(invited.page.locator("[data-conversation-announcement] summary").getByText(announcement, { exact: true })).toBeVisible({ timeout: 20_000 });
     });
 
     await test.step("owner removes the invited member", async () => {
