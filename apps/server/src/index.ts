@@ -5,7 +5,8 @@
 import "dotenv/config";
 
 import { parseOrigins } from "@blabber/auth";
-import { closeSharedRedisClient } from "@blabber/api/lib/rate-limit";
+import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
+import { closeSharedRedisClient, createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
@@ -21,6 +22,7 @@ import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
+import { registerInvitePreviewRoutes } from "./invite-preview";
 import { loggablePath, logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
@@ -196,7 +198,8 @@ fastify.register(fastifyTRPCPlugin, {
     createContext,
     onError({ path, error }) {
       if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.)/.test(path) ||
-        path === "post.create" || path === "post.readReplyImage")) {
+        path === "post.create" || path === "post.readReplyImage" ||
+        path === "chat.setConversationImage" || path === "chat.readConversationImages")) {
         // Never log private payloads, invite codes, credentials or decoder exceptions.
         fastify.log.warn({ event: "PRIVATE_PROCEDURE_ERROR", code: error.code });
         return;
@@ -205,6 +208,14 @@ fastify.register(fastifyTRPCPlugin, {
       logTrpcError(db as never, path, error);
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>["trpcOptions"],
+});
+
+const invitePreviewBudget = createSharedRateLimiter({ name: "public-invite-preview", limit: 90, windowMs: 60_000 });
+registerInvitePreviewRoutes(fastify, configuredOrigins[0]!, {
+  metadata: (token) => readInvitePreviewMetadata(db, token),
+  artwork: (publicId) => readPublicInvitePreview(db, publicId),
+  current: (publicId, name) => isPublicInvitePreviewCurrent(db, publicId, name),
+  allow: invitePreviewBudget.allow,
 });
 
 // Public share/embed surfaces (Discord/Facebook/X crawlers, oEmbed, iframes).

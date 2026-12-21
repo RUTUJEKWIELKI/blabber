@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -20,6 +18,8 @@ import {
   pushRecipientIds,
   tallyPollVotes,
 } from "../lib/chat";
+import { conversationImagesReadSchema, conversationImageWriteSchema, readConversationImages, setConversationImage } from "../lib/conversation-images";
+import { publicInvitePreviewInput, rotateChatInvite, setPublicInvitePreview } from "../lib/public-invite-preview";
 import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
@@ -136,7 +136,9 @@ function summarize(
     id: conversation.id,
     type: conversation.type,
     name: conversation.type === "dm" ? (other?.nickname ?? other?.user?.name ?? null) : conversation.name,
-    imageUrl: conversation.type === "dm" ? (other?.user?.image ?? null) : conversation.imageUrl,
+    imageUrl: conversation.type === "dm" ? (other?.user?.image ?? null) :
+      myParticipant?.status === "active" || (!myParticipant && conversation.type === "channel" && conversation.isPublic)
+        ? conversation.imageUrl : null,
     isPublic: conversation.isPublic,
     spaceId: conversation.spaceId ?? null,
     unreadCount: extras.unreadCount,
@@ -628,13 +630,15 @@ export const chatRouter = router({
       (conversation.type === "channel" && conversation.isPublic);
     if (!readable) throw forbidden("You are not a member of this conversation");
     const summary = await summaryFor(ctx, conversation, participant);
+    const inviteModerator = participant?.status === "active" && isModeratorRole(participant.role);
     return {
       ...summary,
       description: conversation.description,
       announcement: conversation.announcement,
       disappearingSeconds: conversation.disappearingSeconds,
       // Invite links are moderator-only information.
-      inviteToken: isModeratorRole(participant?.role) ? conversation.inviteToken : null,
+      inviteToken: inviteModerator ? conversation.inviteToken : null,
+      ...(inviteModerator ? { publicInvitePreview: Boolean(conversation.inviteToken && conversation.invitePreviewId) } : {}),
       createdById: conversation.createdById,
       createdAt: conversation.createdAt.toISOString(),
     };
@@ -794,18 +798,15 @@ export const chatRouter = router({
     }),
 
   createInvite: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    const conversation = await getConversation(ctx, input.conversationId);
-    if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
-    const participant = await requireParticipant(ctx, input.conversationId);
-    if (!isModeratorRole(participant.role)) {
-      throw forbidden("Only moderators can create invite links");
-    }
-    const token = randomBytes(24).toString("hex");
-    await ctx.db.conversation.update({
-      where: { id: input.conversationId },
-      data: { inviteToken: token },
-    });
-    return { token };
+    const result = await rotateChatInvite(ctx.db, input.conversationId, me(ctx));
+    await publishToConversation(ctx, input.conversationId, { type: "conversation" }).catch(() => undefined);
+    return result;
+  }),
+
+  setPublicInvitePreview: protectedProcedure.input(publicInvitePreviewInput).mutation(async ({ ctx, input }) => {
+    const result = await setPublicInvitePreview(ctx.db, me(ctx), input);
+    await publishToConversation(ctx, input.conversationId, { type: "conversation" }).catch(() => undefined);
+    return result;
   }),
 
   joinByInvite: protectedProcedure
@@ -819,11 +820,19 @@ export const chatRouter = router({
       const existing = await getParticipant(ctx, conversation.id, me(ctx));
       if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
       const role = conversation.type === "channel" ? "subscriber" : "member";
-      await ctx.db.conversationParticipant.upsert({
-        where: { conversationId_userId: { conversationId: conversation.id, userId: me(ctx) } },
-        create: { conversationId: conversation.id, userId: me(ctx), role, status: "active" },
-        update: { status: "active", leftAt: null },
+      // Authenticated active members keep their assigned role. A previous
+      // member can rejoin, but departure ended any former settings authority.
+      if (!existing) {
+        await ctx.db.conversationParticipant.createMany({
+          data: [{ conversationId: conversation.id, userId: me(ctx), role, status: "active" }],
+          skipDuplicates: true,
+        });
+      }
+      const result = await ctx.db.conversationParticipant.updateMany({
+        where: { conversationId: conversation.id, userId: me(ctx), status: { in: ["left", "invited", "request"] } },
+        data: { status: "active", role, leftAt: null },
       });
+      if (!result.count) await requireParticipant(ctx, conversation.id);
       await publishToConversation(ctx, conversation.id, { type: "conversation" });
       return { conversationId: conversation.id };
     }),
@@ -843,8 +852,8 @@ export const chatRouter = router({
       });
       // Two queries instead of one upsert per user (up to 100):
       // insert the new participants, then reactivate anyone who had
-      // left/been removed. Existing active rows keep their role,
-      // exactly like the previous upsert update branch.
+      // left/been removed as regular members. Existing active rows keep
+      // their role; reactivating someone does not restore old admin access.
       if (users.length) {
         await ctx.db.conversationParticipant.createMany({
           data: users.map((user: any) => ({
@@ -861,7 +870,7 @@ export const chatRouter = router({
             userId: { in: users.map((user: any) => user.id) },
             status: { not: "active" },
           },
-          data: { status: "active", leftAt: null },
+          data: { status: "active", role, leftAt: null },
         });
       }
       publish(
@@ -1314,21 +1323,44 @@ export const chatRouter = router({
     )
     .query(async ({ ctx, input }) => {
       await requireParticipant(ctx, input.conversationId);
-      const where: Record<string, unknown> = {
+      const viewerId = me(ctx);
+      const now = new Date();
+      const where = {
         conversationId: input.conversationId,
+        // Also check membership in the message read itself. A member can
+        // be removed after the initial permission check above.
+        conversation: { participants: { some: { userId: viewerId, status: "active" } } },
         deletedAt: null,
+        AND: [
+          { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+          { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { senderId: viewerId }] },
+        ],
+        ...(input.kind === "media" ? { mediaUrl: { not: null } } : {}),
+        ...(input.kind === "files" ? { mediaType: "file" } : {}),
+        ...(input.kind === "links" ? { content: { contains: "http", mode: "insensitive" as const } } : {}),
       };
-      if (input.kind === "media") where.mediaUrl = { not: null };
-      if (input.kind === "files") where.mediaType = "file";
-      if (input.kind === "links") where.content = { contains: "http", mode: "insensitive" };
       const rows = await ctx.db.message.findMany({
         where,
-        include: messageInclude,
-        orderBy: { createdAt: "desc" },
+        include: {
+          ...messageInclude,
+          replyTo: { select: {
+            ...messageInclude.replyTo.select, conversationId: true, scheduledAt: true, expiresAt: true,
+          } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 100,
       });
-      await attachMetas(ctx, rows);
-      return { items: rows.map((row: any) => serializeMessage(row, me(ctx))) };
+      const visible = rows.filter(row => row.deletedAt === null && isMessageVisible(row, viewerId, now));
+      await attachMetas(ctx, visible);
+      // Do not return an attachment that expired while its URL was being
+      // resolved, or a reply excerpt the viewer cannot currently read.
+      const current = new Date();
+      return { items: visible.filter(row => isMessageVisible(row, viewerId, current)).map(row => {
+        const replyTo = row.replyTo;
+        const readableReply = replyTo?.conversationId === row.conversationId &&
+          isMessageVisible(replyTo, viewerId, current);
+        return serializeMessage({ ...row, replyTo: readableReply ? replyTo : null }, viewerId);
+      }) };
     }),
 
   updateMySettings: protectedProcedure
@@ -1362,13 +1394,23 @@ export const chatRouter = router({
       };
     }),
 
+  // POST-only so private image payloads never enter URL logs or GET caches.
+  readConversationImages: protectedProcedure.input(conversationImagesReadSchema).mutation(({ ctx, input }) =>
+    readConversationImages(ctx.db, me(ctx), input)),
+
+  setConversationImage: protectedProcedure.input(conversationImageWriteSchema).mutation(async ({ ctx, input }) => {
+    await setConversationImage(ctx.db, me(ctx), input);
+    await publishToConversation(ctx, input.conversationId, { type: "conversation" }).catch(() => undefined);
+    return { ok: true as const };
+  }),
+
   updateConversation: protectedProcedure
     .input(
       z.object({
         conversationId: z.string().min(1),
         name: z.string().trim().min(1).max(100).optional(),
         description: z.string().trim().max(500).nullish(),
-        imageUrl: z.string().trim().max(1000).nullish(),
+        imageUrl: z.null().optional(), // New shared images use setConversationImage, not remote URLs.
         announcement: z.string().trim().max(500).nullish(),
         disappearingSeconds: z.number().int().min(1).max(60 * 60 * 24 * 30).nullish(),
         isPublic: z.boolean().optional(),

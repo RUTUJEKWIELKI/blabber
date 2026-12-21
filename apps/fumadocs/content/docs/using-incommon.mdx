@@ -298,6 +298,20 @@ from saving a copy.
    Chat privacy** covers messages, calls, read receipts, activity status
    and, where supported, push notifications on this device.
 
+### Open a shared invitation
+
+A shared chat invitation opens a card with an **Open in incommon** action.
+By default the card uses generic artwork, not the group's name or
+images. A group owner or administrator can explicitly publish the name,
+photo and banner in previews. Messages and members never appear there.
+Opening a preview never joins the group. Continue in the same browser tab if you need to sign in, then
+confirm that you want to join in **Messages**.
+
+Treat the link as a credential. Send it only to intended participants.
+If it was shared publicly or with the wrong person, ask a group owner or
+administrator to reset the invite link. If a browser does not restore a
+pending invite after sign-in, reopen the original link in that signed-in tab.
+
 ### Play the Light Grid
 
 Open the current question in **Daily**, then select **Light Grid**.
@@ -341,6 +355,27 @@ view.
 | **+** beside the message field | Open **Options** for files, stickers and, where available, polls, scheduled sending and the disappearing-message timer. Choose **Text formatting** to put the editor toolbar back on screen. |
 | **Conversation actions** (**…** in the header) | Search the conversation, open **Conversation gallery** or go to **Conversation settings**. In direct conversations, **Voice call** is next to this menu and **Video call** is inside it. |
 | **More options** (**…** on a message) | Reply, react, forward or add to favorites. Editing, deleting or pinning depends on who sent the message and your role. |
+
+### Add a group photo or banner
+
+Open a group or channel, then go to **Conversation settings →
+Conversation images**. On a phone, **Conversation settings** is inside
+**Conversation actions**. An active owner or administrator can choose
+**Upload image** or **Remove image** for the **Conversation photo**,
+**Group banner** or **Channel cover**.
+
+New images normally appear only for eligible signed-in viewers. To
+let link previews show the group or channel **name, photo and
+banner**, enable **Public invite preview** under **Conversation settings → Invite link**.
+The setting is off by default. Anyone with the invitation link,
+including a preview provider such as Discord, can see the published
+card. They still need a valid invitation to join. Disabling the
+setting or resetting the invite stops new personalized previews, but
+cannot erase copies a service already cached. Existing public URLs
+are not made private by turning this setting off.
+
+The app accepts PNG, JPEG or WebP and stores a normalized raster
+image, not the original file or embedded metadata.
 
 ### Pick the right kind of call
 

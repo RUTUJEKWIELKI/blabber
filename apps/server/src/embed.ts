@@ -49,9 +49,9 @@ export type PublicProfile = {
   country: string | null;
   joinedAt: Date;
   postCount: number;
-  /** null when the owner hid it (field visibility, Etap 5). */
+  /** Both network counts are null when the owner hides followers. */
   followerCount: number | null;
-  followingCount: number;
+  followingCount: number | null;
 };
 
 export type EmbedOptions = {
@@ -71,6 +71,7 @@ import {
   type SupportedLanguage,
 } from "./i18n";
 import { replyAlreadySent } from "./maintenance";
+import { defaultOgPng, OG_HEIGHT, OG_MIME, OG_WIDTH, renderOgPng } from "./og-png";
 import {
   publicAccounts,
   publicPostCount,
@@ -152,8 +153,9 @@ function metaTags(meta: Meta): string {
     `<meta property="og:description" content="${e(meta.description)}" />`,
     `<meta property="og:url" content="${e(meta.url)}" />`,
     `<meta property="og:image" content="${e(meta.image)}" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:width" content="${OG_WIDTH}" />`,
+    `<meta property="og:image:height" content="${OG_HEIGHT}" />`,
+    meta.image.startsWith("https://") ? `<meta property="og:image:secure_url" content="${e(meta.image)}" />` : "",
     meta.imageType ? `<meta property="og:image:type" content="${e(meta.imageType)}" />` : "",
     `<meta property="og:image:alt" content="${e(truncate(meta.description, 120))}" />`,
     meta.author ? `<meta property="article:author" content="${e(meta.author)}" />` : "",
@@ -242,8 +244,8 @@ export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: strin
       title: translateServer(language, "notFoundTitle"),
       description: translateServer(language, kind === "post" ? "postNotFound" : "profileNotFound"),
       url: `${server}/s/`,
-      image: `${server}/og/default.svg`,
-      imageType: "image/svg+xml",
+      image: `${server}/og/default.png`,
+      imageType: OG_MIME,
       type: "website",
       noindex: true,
     },
@@ -253,47 +255,12 @@ export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: strin
   );
 }
 
-/* ---------- OG SVG cards (1200x630) ---------- */
-
-function wrapText(value: string, maxChars: number, maxLines: number): string[] {
-  const words = value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    if ((line + " " + word).trim().length > maxChars && line) {
-      lines.push(line);
-      line = word;
-      if (lines.length === maxLines) break;
-    } else {
-      line = (line + " " + word).trim();
-    }
-  }
-  if (lines.length < maxLines && line) lines.push(line);
-  if (lines.length === maxLines) {
-    const joined = lines.join(" ");
-    if (joined.length < value.replace(/\s+/g, " ").trim().length) {
-      lines[maxLines - 1] = `${(lines[maxLines - 1] ?? "").replace(/…$/, "")}…`;
-    }
-  }
-  return lines.length ? lines : [""];
+function ogImageUrl(server: string, kind: "posts" | "users", value: string, language: SupportedLanguage) {
+  return `${server}/og/${kind}/${encodeURIComponent(value)}.png?lang=${language}`;
 }
 
-export function renderOgSvg(input: { heading: string; subheading?: string; body?: string }, language: SupportedLanguage = "en"): string {
-  const e = escapeHtml;
-  const bodyLines = input.body ? wrapText(input.body, 42, 4) : [];
-  const bodySvg = bodyLines
-    .map((line, i) => `<text x="84" y="${300 + i * 58}" font-family="system-ui, sans-serif" font-size="44" fill="#0F1419">${e(line)}</text>`)
-    .join("\n  ");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${e(input.heading)}">
-  <rect width="1200" height="630" fill="#FFFFFF"/>
-  <rect x="0" y="0" width="14" height="630" fill="#1D9BF0"/>
-  <text x="84" y="118" font-family="system-ui, sans-serif" font-size="46" font-weight="700" fill="#0F1419">incommon<tspan fill="#1D9BF0">.</tspan></text>
-  <text x="84" y="196" font-family="system-ui, sans-serif" font-size="34" font-weight="600" fill="#0F1419">${e(truncate(input.heading, 48))}</text>
-  ${input.subheading ? `<text x="84" y="242" font-family="system-ui, sans-serif" font-size="27" fill="#5B6B7A">${e(truncate(input.subheading, 60))}</text>` : ""}
-  ${bodySvg}
-  <text x="84" y="566" font-family="system-ui, sans-serif" font-size="25" fill="#5B6B7A">${e(translateServer(language, "tagline"))}</text>
-</svg>
-`;
+function oembedThumbnail(url: string) {
+  return { thumbnail_url: url, thumbnail_width: OG_WIDTH, thumbnail_height: OG_HEIGHT };
 }
 
 /* ---------- iframe embed widgets ---------- */
@@ -437,7 +404,7 @@ export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: strin
       ${location ? `<p class="meta">${escapeHtml(location)}</p>` : ""}
       ${isHttpUrl(profile.website) ? `<p class="meta"><a href="${escapeHtml(profile.website)}" target="_blank" rel="noreferrer noopener">${escapeHtml(profile.website)}</a></p>` : ""}
       <div class="foot">
-        <span class="stats"><span>${escapeHtml(translateServer(language, "posts", { count: profile.postCount }))}</span>${profile.followerCount === null ? "" : `<span>${escapeHtml(translateServer(language, "followers", { count: profile.followerCount }))}</span>`}<span>${escapeHtml(translateServer(language, "following", { count: profile.followingCount }))}</span></span>
+        <span class="stats"><span>${escapeHtml(translateServer(language, "posts", { count: profile.postCount }))}</span>${profile.followerCount === null ? "" : `<span>${escapeHtml(translateServer(language, "followers", { count: profile.followerCount }))}</span>`}${profile.followingCount === null ? "" : `<span>${escapeHtml(translateServer(language, "following", { count: profile.followingCount }))}</span>`}</span>
         <a class="wordmark" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener">incommon<i>.</i></a>
       </div>
     </section>`;
@@ -629,7 +596,7 @@ async function fetchProfile(db: PublicSnapshot, username: string): Promise<Publi
     joinedAt: user.createdAt,
     postCount: await publicPostCount(db, "profile", user.id),
     followerCount: hideFollowers ? null : user._count.followers,
-    followingCount: user._count.following,
+    followingCount: hideFollowers ? null : user._count.following,
   };
 }
 
@@ -638,7 +605,7 @@ async function fetchProfile(db: PublicSnapshot, username: string): Promise<Publi
 export type Reply = {
   status: (code: number) => Reply;
   header: (name: string, value: string) => Reply;
-  send: (body: string) => unknown;
+  send: (body: string | Buffer) => unknown;
   /** Fastify sets this once send() ran; a second send throws. */
   sent?: boolean;
   raw?: { headersSent?: boolean; writableEnded?: boolean };
@@ -666,6 +633,25 @@ function embedHeaders(reply: Reply) {
     .header("x-content-type-options", "nosniff");
 }
 
+function parseOgFile(value: string | undefined) {
+  const match = /^([@A-Za-z0-9_-]{1,128})\.(png|svg)$/.exec(value ?? "");
+  return match ? { id: match[1]!, legacy: match[2] === "svg" } : null;
+}
+
+function png(reply: Reply, body: Buffer, cache = "no-store") {
+  return reply.status(200).header("content-type", OG_MIME)
+    .header("cache-control", cache).header("x-content-type-options", "nosniff").send(body);
+}
+
+function redirectOg(reply: Reply, url: string) {
+  return reply.status(308).header("location", url).header("cache-control", "no-store").send("");
+}
+
+function ogNotFound(reply: Reply, language: SupportedLanguage) {
+  return reply.status(404).header("content-type", "text/plain; charset=utf-8")
+    .header("x-content-type-options", "nosniff").send(translateServer(language, "errorNotFound"));
+}
+
 export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions) {
   const web = trimOrigin(options.webOrigin);
   const server = trimOrigin(options.serverOrigin);
@@ -681,8 +667,8 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         title: `${SITE_NAME} — ${tagline}`,
         description: translateServer(language, "description"),
         url: `${server}/s/`,
-        image: `${server}/og/default.svg?lang=${language}`,
-        imageType: "image/svg+xml",
+        image: `${server}/og/default.png`,
+        imageType: OG_MIME,
         type: "website",
       },
       `${web}/`,
@@ -694,14 +680,14 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   fastify.get("/s", homeShare);
   fastify.get("/s/home", homeShare);
 
-  fastify.get("/s/posts/:id", async (req, reply) => {
+  const postShare = async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const post = await postById(req.params.id ?? "");
     if (!post) return html(reply, renderNotFoundPage("post", server, language), 404);
     const destination = `/posts/${encodeURIComponent(post.id)}`;
     const shareUrl = `${server}/s${destination}`;
-    const image = isHttpUrl(post.author.image) ? post.author.image : `${server}/og/posts/${encodeURIComponent(post.id)}.svg`;
+    const image = ogImageUrl(server, "posts", post.id, language);
     const title = post.author.username
       ? translateServer(language, "onIncommonHandle", { name: post.author.name, handle: `@${post.author.username}` })
       : translateServer(language, "onIncommon", { name: post.author.name });
@@ -711,7 +697,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         description: plainTextSnippet(post.content, 200),
         url: shareUrl,
         image,
-        imageType: image.endsWith(".svg") ? "image/svg+xml" : undefined,
+        imageType: OG_MIME,
         type: "article",
         author: post.author.name,
         publishedTime: post.createdAt.toISOString(),
@@ -726,15 +712,18 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         replyCount: post.replyCount,
       },
     ));
-  });
+  };
+  fastify.get("/s/posts/:id", postShare);
+  fastify.get("/posts/:id", postShare);
+  fastify.get("/posts/:id/", postShare);
 
-  fastify.get("/s/users/:username", async (req, reply) => {
+  const profileShare = async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const profile = await profileByName(req.params.username ?? "");
     if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404);
     const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
-    const image = isHttpUrl(profile.image) ? profile.image : `${server}/og/users/${encodeURIComponent(profile.username)}.svg`;
+    const image = ogImageUrl(server, "users", profile.username, language);
     const description = profile.bio
       ? plainTextSnippet(profile.bio, 200)
       : translateServer(language, "profileStats", {
@@ -749,7 +738,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         description,
         url: shareUrl,
         image,
-        imageType: image.endsWith(".svg") ? "image/svg+xml" : undefined,
+        imageType: OG_MIME,
         type: "profile",
         oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
       },
@@ -757,7 +746,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       description,
       language,
     ));
-  });
+  };
+  fastify.get("/s/users/:username", profileShare);
+  fastify.get("/users/by-username/:username", profileShare);
+  fastify.get("/users/by-username/:username/", profileShare);
 
   fastify.get("/embed/posts/:id", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -779,39 +771,45 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
   });
 
-  fastify.get("/og/default.svg", async (req, reply) => {
-    const language = requestLanguage(req);
-    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .header("cache-control", "public, max-age=86400")
-      .send(renderOgSvg({ heading: translateServer(language, "tagline"), body: SITE_NAME }, language));
+  fastify.get("/og/default.png", async (_req, reply) => {
+    return png(reply, await defaultOgPng(), "public, max-age=86400");
   });
+  fastify.get("/og/default.svg", async (_req, reply) =>
+    redirectOg(reply, `${server}/og/default.png`));
 
   fastify.get("/og/posts/:file", async (req, reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const id = (req.params.file ?? "").replace(/\.svg$/, "");
-    const post = await postById(id);
-    if (!post) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
-    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .send(renderOgSvg({
-        heading: post.author.name,
-        subheading: handle(post.author.username),
-        body: richTextToPlainText(post.content),
-      }, language));
+    const file = parseOgFile(req.params.file);
+    if (!file) return ogNotFound(reply, language);
+    const post = await postById(file.id);
+    if (!post) return ogNotFound(reply, language);
+    if (file.legacy) return redirectOg(reply, ogImageUrl(server, "posts", post.id, language));
+    return png(reply, await renderOgPng({
+      heading: post.author.name,
+      subheading: handle(post.author.username),
+      body: plainTextSnippet(post.content, 320),
+      tagline: translateServer(language, "tagline"),
+    }));
   });
 
   fastify.get("/og/users/:file", async (req, reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const username = (req.params.file ?? "").replace(/\.svg$/, "");
-    const profile = await profileByName(username);
-    if (!profile) return reply.status(404).header("content-type", "text/plain; charset=utf-8").send(translateServer(language, "errorNotFound"));
-    return reply.status(200).header("content-type", "image/svg+xml; charset=utf-8")
-      .send(renderOgSvg({
-        heading: profile.name,
-        subheading: handle(profile.username),
-        body: profile.bio ? richTextToPlainText(profile.bio) : [translateServer(language, "posts", { count: profile.postCount }), profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount })].filter(Boolean).join(" · "),
-      }, language));
+    const file = parseOgFile(req.params.file);
+    if (!file) return ogNotFound(reply, language);
+    const profile = await profileByName(file.id);
+    if (!profile?.username) return ogNotFound(reply, language);
+    if (file.legacy) return redirectOg(reply, ogImageUrl(server, "users", profile.username, language));
+    return png(reply, await renderOgPng({
+      heading: profile.name,
+      subheading: handle(profile.username),
+      body: profile.bio ? plainTextSnippet(profile.bio, 320) : [
+        translateServer(language, "posts", { count: profile.postCount }),
+        profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount }),
+      ].filter(Boolean).join(" · "),
+      tagline: translateServer(language, "tagline"),
+    }));
   });
 
   fastify.get("/oembed", async (req, reply) => {
@@ -844,6 +842,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
           title,
           author_name: post.author.name,
           author_url: post.author.username ? `${server}/s/users/${encodeURIComponent(post.author.username)}` : `${web}/users/${encodeURIComponent(post.author.id)}`,
+          ...oembedThumbnail(ogImageUrl(server, "posts", post.id, language)),
           html: oembedHtml(`${server}/embed/posts/${encodeURIComponent(post.id)}?lang=${language}`, title, width, 240),
           width,
           height: 240,
@@ -864,6 +863,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         title,
         author_name: profile.name,
         author_url: `${server}/s/users/${encodeURIComponent(profile.username)}`,
+        ...oembedThumbnail(ogImageUrl(server, "users", profile.username, language)),
         html: oembedHtml(`${server}/embed/users/${encodeURIComponent(profile.username)}?lang=${language}`, title, width, 220),
         width,
         height: 220,

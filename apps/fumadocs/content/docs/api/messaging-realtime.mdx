@@ -78,7 +78,7 @@ users. A `subscriber` can comment on channel posts but cannot publish one.
 | --- | --- | --- |
 | Q `chat.listConversations` | Optional `folder` (up to 50 characters or `null`), `archived` (boolean) | `{ items }` for active memberships. Omitted filters include all values; `folder: null` selects unfiled rows. Pinned first, then newest `lastMessageAt`. |
 | Q `chat.unreadCount` | — | `{ count }` across active memberships. Counts others' messages after `lastReadAt`, excluding deleted, expired and not-yet-due messages. |
-| Q `chat.getConversation` | `conversationId` | Member, pending recipient or public channel reader. Summary plus `description, announcement, disappearingSeconds, inviteToken, createdById, createdAt`. The token is null without a moderator role. |
+| Q `chat.getConversation` | `conversationId` | Member, pending recipient or public channel reader. Summary plus `description, announcement, disappearingSeconds, inviteToken, createdById, createdAt`. The token is null unless the viewer is an active moderator. |
 | M `chat.createGroup` | `name` (1–100), optional `description` (up to 500), `memberIds` (up to 200), `spaceId` | `{ conversationId }`. Creator owns the group. Duplicate IDs, the creator and unknown users are skipped. The caller must own the specified space. |
 | M `chat.createChannel` | `name` (1–100), optional `description` (up to 500), `isPublic` (default true), `spaceId` | `{ conversationId }`. Same space ownership check; creator is the channel owner. |
 | M `chat.createInvite` | `conversationId` | Moderator, not a DM. Returns `{ token }` and replaces the previous invite. Treat the link as private. |
@@ -88,6 +88,9 @@ users. A `subscriber` can comment on channel posts but cannot publish one.
 | M `chat.setRole` | `conversationId, userId, role` | Owner only, another active participant. Returns `{ role }`: `admin`, `moderator`, `member` or `subscriber`. |
 | M `chat.leave` | `conversationId` | `{ left: true }`. When the owner leaves, the earliest joined active admin, then moderator, then remaining participant inherits ownership if available. |
 | M `chat.updateMySettings` | `conversationId` and optional fields below | Member or pending recipient. Returns the caller's updated settings. |
+| M `chat.readConversationImages` | `{ viewerId, conversationId }` | A POST-only, no-store read. The viewer must match the session and qualify for the conversation. Returns `{ avatar, banner }` as normalized WebP Base64 or null. No public image URL. |
+| M `chat.setPublicInvitePreview` | `{ viewerId, conversationId, enabled }` | Active group/channel owner or admin. Off by default. When enabled on a current invite, crawlers can see the approved name and normalized images, never messages or members. Disabling, rotating the invite, or changing the photo/banner invalidates the old public image ID. |
+| M `chat.setConversationImage` | `{ viewerId, conversationId, kind, image }`; kind is `avatar` or `banner`; image is null or `{ mime, base64 }` | Active group/channel owner or admin. Upload PNG, JPEG or WebP up to 512 KiB, or null to remove. The server verifies format, strips embedded metadata and stores a bounded single-frame WebP. |
 | M `chat.updateConversation` | `conversationId` and optional fields below | Admin in groups/channels. In DMs either active participant can change **only** the timer. Returns `id` and shared settings. |
 
 **Summary:** `id, type, name, imageUrl, isPublic, spaceId, unreadCount,
@@ -127,7 +130,7 @@ message, not a feed post; use its message ID for these procedures.
 | --- | --- | --- |
 | Q `chat.messages` | `conversationId`, optional `cursor` and `limit` (1–100, default 50) | Same read access as `chat.getConversation`. `{ items, nextCursor }`. First page contains the newest window, ordered oldest to newest for display. |
 | Q `chat.searchMessages` | `query` (1–200), optional `conversationId` | Active memberships only. `{ items }`, up to 50 case-insensitive content matches, newest first. |
-| Q `chat.gallery` | `conversationId, kind` | Member. `{ items }`, up to 100 non-deleted rows, newest first. `media` tests stored `mediaUrl`, `files` tests type `file`, `links` matches `http` in content. Private key-only uploads may not appear in `media`. |
+| Q `chat.gallery` | `conversationId, kind` | Member. `{ items }`, up to 100 currently visible rows, newest first. Expired and deleted items and other authors’ not-yet-due messages are omitted. `media` tests stored `mediaUrl`, `files` tests type `file`, `links` matches `http` in content. Private key-only uploads may not appear in `media`. |
 | Q `chat.listFavorites` | — | `{ items }` from the caller's latest 100 favorites, filtered for scheduling and expiry. |
 
 Pass `nextCursor` unchanged as `cursor` and **prepend** the returned older

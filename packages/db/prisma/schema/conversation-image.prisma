@@ -1,0 +1,11 @@
+/// Application-private, normalized WebP bytes. Never selected by public
+/// conversation DTOs or persisted as object URLs.
+model ConversationImage {
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  kind           String
+  bytes          Bytes
+
+  @@id([conversationId, kind])
+  @@map("conversation_image")
+}

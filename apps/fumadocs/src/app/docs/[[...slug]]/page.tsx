@@ -54,11 +54,13 @@ export async function generateMetadata(props: PageProps<"/docs/[[...slug]]">): P
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  const image = getPageImageUrl(page).url;
   return {
     title: page.data.title,
     description: page.data.description,
     openGraph: {
-      images: getPageImageUrl(page).url,
+      images: [{ url: image, type: "image/png", width: 1200, height: 630, alt: page.data.title }],
     },
+    twitter: { card: "summary_large_image", images: [{ url: image, alt: page.data.title }] },
   };
 }

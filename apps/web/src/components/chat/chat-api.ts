@@ -61,6 +61,7 @@ export type ConversationDetail = ConversationSummary & {
   announcement?: string | null;
   disappearingSeconds?: number | null;
   inviteToken?: string | null;
+  publicInvitePreview?: boolean;
   subscribed?: boolean;
 };
 

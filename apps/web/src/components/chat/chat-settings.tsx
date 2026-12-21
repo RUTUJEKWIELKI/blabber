@@ -11,8 +11,13 @@ import { UserAvatar } from "@/components/user-avatar";
 import { DISAPPEARING_OPTIONS, MUTE_OPTIONS, isModeratorRole, muteUntilIso } from "@/lib/chat-ui";
 import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { cachedViewer } from "@/lib/viewer-cache";
+import { trpc } from "@/utils/trpc";
 
 import { chat, type ConversationDetail } from "./chat-api";
+import { ConversationImageSettings } from "./conversation-image-settings";
+import { InvitePreviewSetting } from "./invite-preview-setting";
+import type { ConversationImages } from "./conversation-images";
 import { PushSettings, QrInvite } from "./etap1-panels";
 
 const WALLPAPERS = ["", "paper", "green", "clay", "ink", "dots"] as const;
@@ -51,12 +56,15 @@ function useInvalidate() {
 export function ConversationSettings({
   conversation,
   myId,
+  images,
 }: {
   conversation: ConversationDetail;
   myId?: string;
+  images?: ConversationImages;
 }) {
   const { t, tError, language, formatNumber } = useI18n();
   const navigate = useNavigate();
+  const cache = useQueryClient();
   const invalidate = useInvalidate();
   const isAdmin = conversation.myRole === "owner" || conversation.myRole === "admin";
   const isOwner = conversation.myRole === "owner";
@@ -70,7 +78,7 @@ export function ConversationSettings({
   const [name, setName] = useState(conversation.name ?? "");
   const [description, setDescription] = useState(conversation.description ?? "");
   const [announcement, setAnnouncement] = useState(conversation.announcement ?? "");
-  const [inviteToken, setInviteToken] = useState(conversation.inviteToken ?? "");
+  const inviteToken = conversation.inviteToken ?? "";
   const [peopleQuery, setPeopleQuery] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
 
@@ -94,7 +102,14 @@ export function ConversationSettings({
   );
   const createInvite = useMutation(
     chat.createInvite.mutationOptions({
-      onSuccess: (result: { token: string }) => setInviteToken(result.token),
+      onSuccess: async (result: { token: string }) => {
+        const key = trpc.chat.getConversation.queryKey({ conversationId: conversation.id });
+        await cache.cancelQueries({ queryKey: key, exact: true });
+        const viewer = cachedViewer(cache);
+        if (viewer !== undefined && viewer !== myId) return;
+        cache.setQueryData(key, data => data ? { ...data, inviteToken: result.token, publicInvitePreview: false } : data);
+        await cache.invalidateQueries({ queryKey: key, exact: true });
+      },
       onError: (error: unknown) => toast.error(tError(error)),
     }),
   );
@@ -177,6 +192,7 @@ export function ConversationSettings({
 
   return (
     <div className="space-y-6 px-4 py-4">
+      {myId && images && <ConversationImageSettings conversation={conversation} viewerId={myId} images={images} />}
       <section className="space-y-3" aria-label={t("chat.settings")}>
         <div>
           <label className={labelClass} htmlFor="chat-nickname">{t("chat.nickname")}</label>
@@ -309,6 +325,7 @@ export function ConversationSettings({
         <section className="border-t border-border pt-4" aria-label={t("chat.inviteLink")}>
           <h3 className="text-base font-semibold">{t("chat.inviteLink")}</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("chat.inviteHint")}</p>
+          {myId && <InvitePreviewSetting conversation={conversation} viewerId={myId} hasInvite={Boolean(inviteToken)} />}
           {inviteLink ? (
             <div className="mt-2 space-y-2">
               <p className="rounded-xl bg-muted px-3 py-2 font-mono text-xs break-all">{inviteLink}</p>

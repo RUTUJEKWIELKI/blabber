@@ -1,3 +1,4 @@
+import { hasMessageShareResume, MESSAGE_SHARE_RESUME } from "./message-share";
 import { navPageForPath } from "./navigation";
 
 export function isDiscussionPath(path: string): boolean {
@@ -5,14 +6,16 @@ export function isDiscussionPath(path: string): boolean {
 }
 
 /**
- * The auth guard stores location.pathname, never a URL, query or fragment.
+ * The auth guard stores location.pathname or the token-free Messages resume marker.
  * Email, passkey and OAuth sign-ins use the same set of app destinations;
  * API paths and redirects are not navigation targets. The destination is
  * only a hint: the authenticated route still checks the reader's access.
  */
 export function getAuthDestination(returnTo?: string): string {
   if (typeof returnTo !== "string") return "/home";
-  const path = (returnTo.split(/[?#]/, 1)[0] ?? "").replace(/\/$/, "");
+  const [pathname = "", search = ""] = (returnTo.split("#", 1)[0] ?? "").split("?", 2);
+  const path = pathname.replace(/\/$/, "");
+  if (hasMessageShareResume(pathname, search)) return MESSAGE_SHARE_RESUME;
   if (isDiscussionPath(path)) return path;
   if (/^\/(messages|users|users\/by-username)\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
     return path;

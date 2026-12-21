@@ -37,6 +37,7 @@ function InvitePanel({ ownerId }: { ownerId: string }) {
       } else {
         const card = await api.issue.mutate({ ownerId, aurora: aurora && !!state?.unlocked });
         const link = new URL("/register", window.location.origin);
+        link.searchParams.set("invite_card", "community");
         link.hash = "join=" + card.token;
         setIssued({ id: card.id, link: link.href });
       }

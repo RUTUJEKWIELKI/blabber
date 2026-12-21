@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { MessagesSquare } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
+import { hasMessageShareResume, readMessageShare, takeMessageShare, type MessageShare } from "@/lib/message-share";
 
 import { RoomMark } from "@/components/common-room-masthead";
 import { ContentTabs } from "@/components/content-tabs";
@@ -28,7 +29,11 @@ import { getLanguage } from "@/lib/preferences";
 // /messages/<id> while the list (and "select a conversation") stayed.
 export const Route = createFileRoute("/_auth/messages/")({
   component: MessagesPage,
-  validateSearch: z.object({ invite: optionalStringParam(200), stickerPack: optionalStringParam(200) }),
+  validateSearch: z.object({
+    invite: optionalStringParam(200),
+    stickerPack: optionalStringParam(200),
+    continueShare: optionalStringParam(20),
+  }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.messages") }] }),
 });
 
@@ -65,7 +70,20 @@ function FavoritesPanel() {
 function MessagesPage() {
   const { t } = useI18n();
   const { session } = Route.useRouteContext();
-  const { invite, stickerPack } = Route.useSearch();
+  const { pathname, searchStr, hash } = useLocation();
+  const navigate = useNavigate();
+  const [share, setShare] = useState<MessageShare>();
+  const { invite, stickerPack } = share ?? {};
+  useEffect(() => {
+    const direct = readMessageShare(pathname, searchStr, hash);
+    const resume = hasMessageShareResume(pathname, searchStr);
+    if (!direct && !resume) return;
+    // Keep capability strings out of browser history and out of requests
+    // other than the intended sticker lookup or explicit Join/Install.
+    const pending = resume ? takeMessageShare() : undefined;
+    if (direct ?? pending) setShare(direct ?? pending);
+    void navigate({ to: "/messages", search: {}, hash: "", replace: true });
+  }, [hash, navigate, pathname, searchStr]);
   const myId = session.data?.user.id;
   const [view, setView] = useState<View>("conversations");
 
@@ -108,7 +126,7 @@ function MessagesPage() {
           {view === "conversations" && <OfficialInbox />}
           {view === "conversations" && (
             <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[clamp(16rem,30%,20rem)_minmax(0,1fr)]">
-              <ConversationList myId={myId} initialInvite={invite} />
+              <ConversationList key={invite ?? ""} myId={myId} initialInvite={invite} />
               <div className="hidden min-h-[clamp(15rem,45dvh,26rem)] place-content-center justify-items-center gap-3 rounded-xl border border-border bg-card px-6 py-5 text-center lg:grid">
                 <MessagesSquare className="box-content size-5 rounded-xl bg-muted p-3 text-primary-text" aria-hidden="true" />
                 <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{t("chat.selectConversation")}</p>

@@ -9,6 +9,13 @@
       "dot/finish-p1-p3": false
     }
   },
+  "headers": [
+    {
+      "source": "/(register/?)",
+      "has": [{ "type": "query", "key": "invite_continue" }],
+      "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }]
+    }
+  ],
   "services": {
     "fumadocs": {
       "root": "apps/fumadocs",
@@ -21,7 +28,7 @@
       "buildCommand": "pnpm run env:generate && pnpm --filter @blabber/db build && cp .env.schema varlock.env.schema",
       "functions": {
         "**": {
-          "includeFiles": "varlock.env.schema"
+          "includeFiles": "{varlock.env.schema,assets/social-card/**}"
         }
       }
     },
@@ -169,6 +176,19 @@
       }
     },
     {
+      "source": "/((?:posts|users/by-username)/[A-Za-z0-9_-]{1,128}/?)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(?:Discordbot|DiscordBot|Twitterbot|facebookexternalhit|Slackbot-LinkExpanding|TelegramBot|LinkedInBot|WhatsApp|redditbot).*"
+        }
+      ],
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
       "source": "/oembed",
       "destination": {
         "service": "server"
@@ -194,6 +214,28 @@
     },
     {
       "source": "/feed/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(messages/?)",
+      "has": [{ "type": "query", "key": "invite" }],
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(register/?)",
+      "has": [{ "type": "query", "key": "invite" }],
+      "missing": [{ "type": "query", "key": "invite_continue" }],
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(register/?)",
+      "has": [{ "type": "query", "key": "invite_card", "value": "community" }],
       "destination": {
         "service": "server"
       }
