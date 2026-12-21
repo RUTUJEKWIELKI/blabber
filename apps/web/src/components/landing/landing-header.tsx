@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n } from "@/lib/i18n";
+import { productLandingCopy } from "@/lib/i18n/product-landing";
 
 import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
 
@@ -21,7 +22,7 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
     <header
       lang={language}
       className={onLanding
-        ? "landing-frame pt-(--safe-top)"
+        ? "product-topbar pt-(--safe-top)"
         : "sticky top-0 z-(--layer-nav) border-b border-border bg-card/90 pt-(--safe-top) backdrop-blur-sm"}
     >
       <HStack
@@ -30,14 +31,14 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
         wrap="wrap"
         gap={2}
         className={onLanding
-          ? "min-h-18 border-b border-foreground/20 sm:min-h-21"
+          ? "landing-frame min-h-17 sm:min-h-18"
           : "mx-auto min-h-16 w-full max-w-6xl px-3 sm:px-8"}
       >
         <Link to="/" className="inline-flex min-h-11 shrink-0 items-center text-lg text-foreground sm:text-2xl">
-          <BrandWordmark className={onLanding ? "font-bold tracking-tighter xl:text-3xl" : undefined} />
+          <BrandWordmark className={onLanding ? "font-bold tracking-tighter" : undefined} />
         </Link>
 
-        <nav aria-label={t("landing.navLabel")} className="hidden items-center gap-3 lg:flex xl:gap-7">
+        <nav aria-label={t("landing.navLabel")} className="hidden items-center gap-4 lg:flex xl:gap-7">
           {ANCHORS.map(({ label, hash }) => {
             const title = t(access === "member" && hash === "jak-to-dziala" ? "beta7.landingEyebrow" : label);
             return onLanding ? (
@@ -50,6 +51,7 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
               </Link>
             );
           })}
+          {onLanding && <a href="/docs" className={textAction}>{productLandingCopy(language).documentation}</a>}
         </nav>
 
         <HStack align="center" wrap="wrap" gap={1} className="max-w-full">
@@ -57,7 +59,7 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
           {guest && <SignInLink className={`${textAction} shrink-0 text-center max-sm:max-w-24 sm:mr-2 sm:whitespace-nowrap xl:mr-4 xl:ml-2`} />}
           <AccessLink
             access={access}
-            className={`inline-flex min-h-11 min-w-0 items-center justify-center rounded-full bg-foreground px-2 py-2 max-sm:max-w-24 sm:px-3 xl:px-4 text-center text-sm font-semibold text-background hover:bg-primary-text hover:text-card ${guest ? "max-sm:hidden" : ""}`}
+            className={`inline-flex min-h-11 min-w-0 items-center justify-center bg-foreground px-2 py-2 max-sm:max-w-24 sm:px-3 xl:px-4 text-center text-sm font-semibold text-background hover:bg-primary-text hover:text-card ${onLanding ? "rounded-lg" : "rounded-full"} ${guest ? "max-sm:hidden" : ""}`}
           />
         </HStack>
       </HStack>

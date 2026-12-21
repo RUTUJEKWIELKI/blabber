@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { BetaSection } from "@/components/beta7/beta-section";
 import type { LandingAccess } from "@/components/landing/landing-actions";
+import { LandingBuilders } from "@/components/landing/landing-builders";
 import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { LandingHero } from "@/components/landing/landing-hero";
@@ -14,6 +15,8 @@ import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
 import { trpc } from "@/utils/trpc";
+
+import "@/components/landing/product-landing.css";
 
 export function landingHead() {
   const language = getLanguage();
@@ -74,7 +77,7 @@ function LandingPage() {
   }, []);
 
   return (
-    <Stack className="landing-page min-h-svh [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
+    <Stack className="landing-page product-landing min-h-svh [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
       <a
         lang={language}
         href="#tresc"
@@ -83,10 +86,13 @@ function LandingPage() {
         {t("nav.skipToContent")}
       </a>
       <LandingHeader access={access} onLanding />
-      <main id="tresc" tabIndex={-1} lang={language} className="landing-frame">
+      <main id="tresc" tabIndex={-1} lang={language}>
         <LandingHero access={access} />
-        <LandingStory />
-        <BetaSection access={access} />
+        <div className="landing-frame product-content">
+          <LandingStory />
+          <LandingBuilders />
+          <BetaSection access={access} />
+        </div>
       </main>
       <LandingFooter access={access} onLanding />
     </Stack>

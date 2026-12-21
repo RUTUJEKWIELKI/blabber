@@ -1,0 +1,114 @@
+@layer components {
+  .product-launch .product-launch-inner {
+    padding-block: clamp(2.5rem, 6vw, 4.75rem) clamp(2rem, 5vw, 4rem);
+  }
+
+  .product-launch .product-intro h1 {
+    color: #f7f8fa;
+    font-size: clamp(2.35rem, 6vw, 4.75rem);
+  }
+
+  .product-launch .product-intro > p:not([role="status"]) {
+    margin-block-start: 1.15rem;
+    color: #bbc0ca;
+  }
+
+  .product-launch .product-action-main { background: #f3f5f8; color: #171b23; }
+  .product-launch .product-action-main:hover { background: #fff; }
+  .product-launch .product-action-next { border-color: #494e5b; background: #191c24; color: #f3f5f8; }
+  .product-launch .product-action-next:hover { background: #262b36; }
+
+  .product-preview {
+    min-inline-size: 0;
+    gap: .75rem;
+    margin-block-start: clamp(1.75rem, 4vw, 2.85rem);
+  }
+
+  .product-preview .product-window { margin-block-start: 0; }
+
+  .product-preview-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .42rem;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    padding: .38rem .75rem;
+    border: 1px solid #3b404b;
+    border-radius: .5rem;
+    background: #171a20;
+    color: #c5cad4;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .product-preview-option:hover { background: #222630; }
+  .product-preview-option:has(:checked) { border-color: #7e9ac5; background: #252e40; color: #f7f9ff; }
+  .product-preview-option:has(:focus-visible) { outline: 2px solid #a5cdff; outline-offset: 3px; }
+
+  .product-preview-option input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .product-preview-swatch {
+    flex: none;
+    inline-size: .85rem;
+    block-size: .85rem;
+    border: 1px solid #818b9d;
+    border-radius: .3rem;
+    background: #1b2535;
+  }
+
+  .product-preview-option[data-swatch="light"] .product-preview-swatch { background: #ebf0fa; }
+  .product-preview-option[data-swatch="system"] .product-preview-swatch { background: linear-gradient(135deg, #ebf0fa 50%, #1b2535 50%); }
+
+  /* These values are scoped to the sample window, never the app theme. */
+  .product-preview .product-window {
+    color-scheme: dark;
+    --product-window-bg: #151a22;
+    --product-window-card: #1b222e;
+    --product-window-text: #f0f3f8;
+    --product-window-dim: #b6c1d3;
+    --product-window-line: #3c4657;
+    --product-window-mark: #aed0ff;
+    --product-window-selection: #28374e;
+  }
+
+  .product-preview[data-preview-theme="light"] .product-window {
+    color-scheme: light;
+    --product-window-bg: #f3f5f9;
+    --product-window-card: #fff;
+    --product-window-text: #182438;
+    --product-window-dim: #49576d;
+    --product-window-line: #d7dfea;
+    --product-window-mark: #2256a0;
+    --product-window-selection: #e7eefb;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .product-preview[data-preview-theme="system"] .product-window {
+      color-scheme: light;
+      --product-window-bg: #f3f5f9;
+      --product-window-card: #fff;
+      --product-window-text: #182438;
+      --product-window-dim: #49576d;
+      --product-window-line: #d7dfea;
+      --product-window-mark: #2256a0;
+      --product-window-selection: #e7eefb;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .product-preview-option:has(:checked) { border-color: Highlight; }
+  }
+}
