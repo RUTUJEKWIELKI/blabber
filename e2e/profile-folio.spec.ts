@@ -56,7 +56,7 @@ test("Profile: a decorative cover stays compact without shrinking an uploaded co
   });
   await expect(page.getByRole("button", { name: "Remove banner image", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save profile details", exact: true }).click();
-  await expect(page.getByText("Profile extras saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Profile details saved.", { exact: true })).toBeVisible();
   await page.goto("/profile");
   await expect(cover.locator("img")).toHaveJSProperty("naturalWidth", 1);
   expect(await cover.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(decorativeHeight);
