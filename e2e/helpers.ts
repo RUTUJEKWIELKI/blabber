@@ -116,6 +116,7 @@ export async function register(
   const invite = options.inviteCode ? `?invite=${encodeURIComponent(options.inviteCode)}` : "";
   await page.goto(`/register${invite}`);
   await page.getByLabel("Name", { exact: true }).fill(user.name);
+  await page.getByLabel("Username", { exact: true }).fill(user.username);
   await page.getByLabel("Email", { exact: true }).fill(user.email);
   if (options.inviteCode) {
     const inviteField = page.getByLabel("Beta invite code");
@@ -125,10 +126,6 @@ export async function register(
   }
   await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByLabel("Confirm password").fill(user.password);
-  // Username lives in the collapsed optional-details section; the profile
-  // URL (/users/by-username/:username) depends on it, so always set it.
-  await page.getByRole("button", { name: /Add profile details/ }).click();
-  await page.getByLabel(/Username/).fill(user.username);
   await page.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL(/\/(home|onboarding)/, { timeout: 20_000 });
   // /home renders briefly while the new account's interests are loading.

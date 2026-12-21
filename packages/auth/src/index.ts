@@ -1,5 +1,5 @@
 import type { Database } from "@blabber/db";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { passkey } from "@better-auth/passkey";
@@ -8,6 +8,7 @@ import { multiSession, twoFactor } from "better-auth/plugins";
 import { violatesContentPolicy } from "./content-policy";
 import { deliverAuthMail } from "./mailer";
 import { sanitizeProfileFields } from "./profile-fields";
+import { usernameSchema } from "./username";
 
 export { sanitizeProfileFields } from "./profile-fields";
 
@@ -225,14 +226,41 @@ export function createAuth(
       // Multi-account switching on one device (device sessions cookie).
       multiSession({ maximumSessions: 5 }),
     ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Use the canonical Better Auth endpoint, for HTTP and auth.api calls alike.
+        // Do not make an additionalField globally required: OAuth providers may
+        // supply no handle, and changing a password must still work for legacy users.
+        if (ctx.path !== "/sign-up/email" &&
+          !(ctx.path === "/update-user" && Object.hasOwn(ctx.body ?? {}, "username"))) return;
+        const handle = usernameSchema.safeParse(ctx.body?.username);
+        if (!handle.success) {
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_USERNAME", message: handle.error.issues[0]?.message ?? "validation.usernameChars",
+          });
+        }
+        return { context: { body: { ...ctx.body, username: handle.data } } };
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          before: async (user, ctx) => {
             // Deliberately NOT caught: throwing here is the registration
             // gate (closed beta). Existing accounts never hit this hook.
             await hooks.onUserCreateBefore?.({ email: user.email, name: user.name });
-            return { data: checkedProfile(user) };
+            const data = checkedProfile(user);
+            if (ctx?.path === "/sign-up/email" && typeof data.username === "string") {
+              // This provides a useful error in the common case; PostgreSQL's
+              // unique constraint still enforces the claim across concurrent workers.
+              const taken = await database.user.findUnique({
+                where: { username: data.username }, select: { id: true },
+              });
+              if (taken) throw new APIError("CONFLICT", {
+                code: "USERNAME_TAKEN", message: "error.usernameTaken",
+              });
+            }
+            return { data };
           },
           after: async (user) => {
             if (!hooks.onUserCreated) return;

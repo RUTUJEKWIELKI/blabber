@@ -29,7 +29,7 @@ vi.mock("@/lib/auth-client", () => ({
 function makeSession() {
   return {
     data: {
-      user: { id: "user-1", name: "Alex", email: "alex@example.test" },
+      user: { id: "user-1", name: "Alex", username: "alex", email: "alex@example.test" },
       session: { id: "session-1", userId: "user-1" },
     },
   };

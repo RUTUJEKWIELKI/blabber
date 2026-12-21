@@ -43,6 +43,7 @@ function renderAt(path: string) {
 
 async function fillRegistrationForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Name"), "Alex Example");
+  await user.type(screen.getByLabelText("Username"), " Alex_Example ");
   await user.type(screen.getByLabelText("Email"), "person@example.test");
   await user.type(screen.getByLabelText("Password"), "correct-horse-battery");
   await user.type(screen.getByLabelText("Confirm password"), "correct-horse-battery");
@@ -54,7 +55,6 @@ async function openOptionalProfileDetails(user: ReturnType<typeof userEvent.setu
 
 async function fillOptionalProfileFields(user: ReturnType<typeof userEvent.setup>) {
   await openOptionalProfileDetails(user);
-  await user.type(await screen.findByLabelText(/Username \(optional\)/), "Alex_Example");
   fireEvent.change(screen.getByLabelText(/Date of birth \(optional\)/), { target: { value: "1990-05-17" } });
   await user.click(screen.getByLabelText(/Gender \(optional\)/));
   await user.click(await screen.findByRole("option", { name: "Female" }));
@@ -68,13 +68,13 @@ async function fillOptionalProfileFields(user: ReturnType<typeof userEvent.setup
 const expectedSignUpPayload = {
   isBusiness: false,
   name: "Alex Example",
+  username: "alex_example",
   email: "person@example.test",
   password: "correct-horse-battery",
 };
 
 const expectedOptionalSignUpPayload = {
   ...expectedSignUpPayload,
-  username: "alex_example",
   dateOfBirth: new Date("1990-05-17T12:00:00.000Z"),
   gender: "Female",
   phoneNumber: "+48 123 456 789",
@@ -89,7 +89,7 @@ beforeEach(() => {
   authMocks.useSession.mockReturnValue({ data: null, isPending: false });
   authMocks.getSession.mockResolvedValue({
     data: {
-      user: { id: "user-1", name: "Alex Example", email: "person@example.test" },
+      user: { id: "user-1", name: "Alex Example", username: "alex_example", email: "person@example.test" },
       session: { id: "session-1", userId: "user-1" },
     },
   });
@@ -153,11 +153,12 @@ describe("auth routes", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByLabelText("Confirm password")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Username \(optional\)/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Username")).toBeRequired();
+    expect(screen.queryByLabelText(/Date of birth/)).not.toBeInTheDocument();
 
     await openOptionalProfileDetails(user);
 
-    expect(screen.getByLabelText(/Username \(optional\)/)).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Username")).toHaveLength(1);
     expect(screen.getByLabelText(/Date of birth \(optional\)/)).toHaveAttribute("type", "date");
     expect(screen.getByLabelText(/Gender \(optional\)/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Phone number \(optional\)/)).toHaveAttribute("type", "tel");
@@ -258,6 +259,48 @@ describe("auth routes", () => {
     expect(authMocks.signUpEmail).toHaveBeenCalledTimes(2);
   });
 
+  it("reports a missing username inline and accepts a corrected handle without expanding profile details", async () => {
+    const { user } = renderAt("/register");
+    await fillRegistrationForm(user);
+    const input = screen.getByLabelText("Username");
+    const submit = screen.getByRole("button", { name: "Sign Up" });
+    await user.clear(input);
+    await user.type(input, "   ");
+    await user.click(submit);
+    expect(await screen.findByText("Username must be at least 3 characters")).toHaveAttribute("role", "alert");
+    expect(input).toHaveAccessibleDescription(/Username must be at least 3 characters/);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: /add profile details/i })).toHaveAttribute("aria-expanded", "false");
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, "  New_name  ");
+    await user.click(submit);
+    await waitFor(() => expect(authMocks.signUpEmail).toHaveBeenCalledWith(
+      { ...expectedSignUpPayload, username: "new_name" }, expect.any(Object),
+    ));
+  });
+
+  it("associates a server-side username conflict with the field and allows a different handle", async () => {
+    authMocks.signUpEmail.mockImplementationOnce(async (_credentials, callbacks) =>
+      callbacks.onError({ error: { code: "USERNAME_TAKEN", message: "error.usernameTaken" } }),
+    );
+    const { user } = renderAt("/register");
+    await fillRegistrationForm(user);
+    const input = screen.getByLabelText("Username");
+    const submit = screen.getByRole("button", { name: "Sign Up" });
+    await user.click(submit);
+    expect(await screen.findByText("That username is already taken")).toHaveAttribute("role", "alert");
+    expect(input).toHaveAccessibleDescription(/That username is already taken/);
+    expect(input).toHaveFocus();
+    await user.clear(input);
+    await user.type(input, "new_name");
+    expect(screen.queryByText("That username is already taken")).not.toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() => expect(authMocks.signUpEmail).toHaveBeenNthCalledWith(
+      2, { ...expectedSignUpPayload, username: "new_name" }, expect.any(Object),
+    ));
+  });
+
   it("announces loading while an auth page is loading", async () => {
     authMocks.useSession.mockReturnValue({ data: null, isPending: true });
     renderAt("/login");
@@ -307,7 +350,7 @@ describe("auth routes", () => {
       .mockResolvedValueOnce({ data: null })
       .mockResolvedValueOnce({
         data: {
-          user: { id: "user-1", name: "Alex Example", email: "person@example.test" },
+          user: { id: "user-1", name: "Alex Example", username: "alex_example", email: "person@example.test" },
           session: { id: "session-1", userId: "user-1" },
         },
       });
@@ -330,7 +373,7 @@ describe("auth routes", () => {
       .mockResolvedValueOnce({ data: null })
       .mockResolvedValueOnce({
         data: {
-          user: { id: "user-1", name: "Alex Example", email: "person@example.test" },
+          user: { id: "user-1", name: "Alex Example", username: "alex_example", email: "person@example.test" },
           session: { id: "session-1", userId: "user-1" },
         },
       });
@@ -459,12 +502,12 @@ describe("auth routes", () => {
     );
   });
 
-  it("validates filled-in optional username and date of birth, and password mismatch", async () => {
+  it("validates username, optional date of birth, and password mismatch", async () => {
     const { user } = await renderAt("/register");
 
     await user.type(await screen.findByLabelText("Name"), "Alex Example");
     await openOptionalProfileDetails(user);
-    await user.type(screen.getByLabelText(/Username \(optional\)/), "a!");
+    await user.type(screen.getByLabelText("Username"), "a!");
     const dateOfBirthField = screen.getByLabelText(/Date of birth \(optional\)/);
     dateOfBirthField.removeAttribute("max");
     fireEvent.change(dateOfBirthField, { target: { value: "2999-01-01" } });
@@ -474,7 +517,7 @@ describe("auth routes", () => {
     await user.click(screen.getByRole("button", { name: "Sign Up" }));
 
     expect(await screen.findByText(/Username must be at least 3 characters/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Username \(optional\)/)).toHaveAccessibleDescription(
+    expect(screen.getByLabelText("Username")).toHaveAccessibleDescription(
       /Username must be at least 3 characters Use letters, numbers, or underscores only/,
     );
     expect(screen.getByText(/Date of birth cannot be in the future/)).toBeInTheDocument();

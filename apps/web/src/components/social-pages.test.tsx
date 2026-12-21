@@ -26,7 +26,7 @@ vi.mock("@/lib/auth-client", () => ({
 
 function makeSession(name: string, email = "person@example.test") {
   const data = {
-    user: { id: "user-1", name, email },
+    user: { id: "user-1", name, username: "alex_example", email },
     session: { id: "session-1", userId: "user-1" },
   };
 

@@ -13,7 +13,7 @@ import { trpc } from "@/utils/trpc";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: { user: { id: "reader" } } }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", username: "reader" } } }),
 }));
 vi.mock("@/lib/server-url", () => ({ getServerOrigin: () => "https://api.example.test" }));
 vi.mock("@/components/social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));

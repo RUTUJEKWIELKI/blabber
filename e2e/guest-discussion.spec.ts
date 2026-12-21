@@ -27,6 +27,7 @@ test("a guest can read an eligible post, register and join that discussion befor
 
     const reader = uniqueUser("reader");
     await page.getByLabel("Name", { exact: true }).fill(reader.name);
+    await page.getByLabel("Username", { exact: true }).fill(reader.username);
     await page.getByLabel("Email", { exact: true }).fill(reader.email);
     await page.getByLabel("Password", { exact: true }).fill(reader.password);
     await page.getByLabel("Confirm password").fill(reader.password);

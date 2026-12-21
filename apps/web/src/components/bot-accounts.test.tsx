@@ -12,7 +12,7 @@ import { routeTree } from "../routeTree.gen";
 const auth = vi.hoisted(() => ({ viewer: "operator", live: "operator" }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: { user: { id: auth.live } } }) },
-  getSessionCached: async () => ({ data: { user: { id: auth.viewer } } }),
+  getSessionCached: async () => ({ data: { user: { id: auth.viewer, username: auth.viewer === "operator" ? "sky" : auth.viewer } } }),
 }));
 vi.mock("@/lib/server-url", () => ({ getServerOrigin: () => "https://api.example.test" }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
