@@ -22,6 +22,7 @@ export type NavPage =
   | "profile"
   | "live"
   | "daily"
+  | "play"
   | "projects"
   | "friends"
   | "spaces"
@@ -54,6 +55,7 @@ const SEGMENT_PAGES: Record<string, NavPage> = {
   profile: "profile",
   live: "live",
   daily: "daily",
+  play: "play",
   projects: "projects",
   friends: "friends",
   spaces: "spaces",
@@ -150,6 +152,7 @@ export const ROUTE_NAV_PAGES: ReadonlyArray<readonly [string, NavPage | null]> =
   ["/personalize", "personalize"],
   ["/live", "live"],
   ["/daily", "daily"],
+  ["/play", "play"],
   ["/projects", "projects"],
   ["/friends", "friends"],
   ["/spaces", "spaces"],

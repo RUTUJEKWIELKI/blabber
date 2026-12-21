@@ -194,6 +194,11 @@ export function ConversationSettings({
     <div className="space-y-6 px-4 py-4">
       {myId && images && <ConversationImageSettings conversation={conversation} viewerId={myId} images={images} />}
       <section className="space-y-3" aria-label={t("chat.settings")}>
+        {conversation.type === "group" && (
+          <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm leading-5 text-muted-foreground">
+            {t("chat.groupCallNote")}
+          </p>
+        )}
         <div>
           <label className={labelClass} htmlFor="chat-nickname">{t("chat.nickname")}</label>
           <div className="mt-1 flex gap-2">

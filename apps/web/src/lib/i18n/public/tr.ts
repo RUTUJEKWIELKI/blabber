@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Kısayolları kapat",
   "nav.commonGround": "Ortak noktalar",
   "nav.daily": "Günlük",
+  "nav.play": "Uygulamalar ve oyunlar",
   "nav.developers": "Geliştirici ayarları",
   "nav.drafts": "Taslaklar",
   "nav.events": "Etkinlikler",

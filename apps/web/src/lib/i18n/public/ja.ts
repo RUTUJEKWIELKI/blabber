@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "ショートカットを閉じる",
   "nav.commonGround": "共通点",
   "nav.daily": "今日の質問",
+  "nav.play": "アプリとゲーム",
   "nav.developers": "開発者設定",
   "nav.drafts": "下書き",
   "nav.events": "イベント",

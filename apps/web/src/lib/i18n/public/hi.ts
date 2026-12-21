@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "शॉर्टकट बंद करें",
   "nav.commonGround": "साझा रुचियाँ",
   "nav.daily": "आज का सवाल",
+  "nav.play": "ऐप और गेम",
   "nav.developers": "डेवलपर सेटिंग्स",
   "nav.drafts": "ड्राफ़्ट",
   "nav.events": "इवेंट",

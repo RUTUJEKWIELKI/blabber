@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Zavřít přehled zkratek",
   "nav.commonGround": "Společné zájmy",
   "nav.daily": "Dnes",
+  "nav.play": "Aplikace a hry",
   "nav.developers": "Nastavení pro vývojáře",
   "nav.drafts": "Koncepty",
   "nav.events": "Události",

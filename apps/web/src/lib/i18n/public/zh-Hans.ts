@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "关闭快捷键列表",
   "nav.commonGround": "共同点",
   "nav.daily": "每日一问",
+  "nav.play": "应用与游戏",
   "nav.developers": "开发者设置",
   "nav.drafts": "草稿",
   "nav.events": "活动",

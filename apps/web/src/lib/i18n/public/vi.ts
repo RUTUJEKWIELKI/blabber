@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Đóng danh sách phím tắt",
   "nav.commonGround": "Điểm chung",
   "nav.daily": "Hằng ngày",
+  "nav.play": "Ứng dụng và trò chơi",
   "nav.developers": "Cài đặt cho nhà phát triển",
   "nav.drafts": "Bản nháp",
   "nav.events": "Sự kiện",

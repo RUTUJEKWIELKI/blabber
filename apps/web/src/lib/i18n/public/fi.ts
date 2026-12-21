@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Sulje pikanäppäimet",
   "nav.commonGround": "Yhteiset kiinnostuksen kohteet",
   "nav.daily": "Tänään",
+  "nav.play": "Sovellukset ja pelit",
   "nav.developers": "Kehittäjän asetukset",
   "nav.drafts": "Luonnokset",
   "nav.events": "Tapahtumat",
