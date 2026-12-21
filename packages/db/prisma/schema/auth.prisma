@@ -93,6 +93,7 @@ model User {
   appeals Appeal[] @relation("UserAppeals")
   userBadges UserBadge[] @relation("UserBadges")
   passkeys Passkey[]
+  communityGames CommunityGame[]
   botAccounts BotAccount[]
   botConversations BotConversation[]
   botTokens BotToken[]

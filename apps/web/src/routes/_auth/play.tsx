@@ -4,11 +4,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowLeft, Bookmark, Gamepad2, Grid2X2, Link2, Sparkles } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { CommunityGames } from "@/components/play/community-games";
 import { MergeBlocks } from "@/components/play/merge-blocks";
 import { PatternEcho } from "@/components/play/pattern-echo";
 import SocialAppShell from "@/components/social-app-shell";
 import { LightGrid } from "@/components/unique/light-grid";
 import { translate, useI18n } from "@/lib/i18n";
+import { communityGamesCopy } from "@/lib/i18n/community-games";
 import { gamesCopy, PLAY_GAME_NAMES } from "@/lib/i18n/play-hub";
 import { PLAY_GAMES, isPlayGame, playFavoritesKey, readPlayFavorites, type PlayGame } from "@/lib/play-hub";
 import { getLanguage } from "@/lib/preferences";
@@ -57,6 +59,7 @@ function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {
             <div className="flex items-center gap-2 text-sm font-semibold text-primary-text"><Gamepad2 aria-hidden="true" className="size-5" />{copy.kicker}</div>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("nav.play")}</h1>
             <p className="max-w-prose leading-relaxed text-muted-foreground">{copy.description}</p>
+            <a href="#community-games" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-primary-text hover:underline" onClick={() => setOnlySaved(false)}>{communityGamesCopy(language).title}<ArrowDownRight aria-hidden="true" className="size-4" /></a>
           </header>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant={onlySaved ? "outline" : "default"} aria-pressed={!onlySaved} className="min-h-11" onClick={() => setOnlySaved(false)}>{copy.all}</Button>
@@ -87,6 +90,7 @@ function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {
             })}
           </ul>
           {!cards.length && <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{copy.noSaved}</p>}
+          {!onlySaved && <CommunityGames ownerId={ownerId} />}
           <Link to="/apps" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text hover:underline">{copy.developer}</Link>
         </>
       )}

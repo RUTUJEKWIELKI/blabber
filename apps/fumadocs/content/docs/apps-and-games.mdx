@@ -18,11 +18,44 @@ chooses whether to open it. Copying a link does not publish a post,
 send a message, or include anyone’s score. Games do not write shared
 leaderboards or execute third-party code.
 
-**Can I upload a game of my own?** Not with the current public API.
-You can host the game yourself. If players want to share a result,
-your app can request permission to publish a **text post** under
-their name. Registering an OAuth client does not host your code,
-install it in a Space or turn it into a native game card.
+## Submit a community game
+
+Host your game on your own secure public site. In **Apps & games**, open
+**Community games** and submit a title, description, and direct HTTPS
+link. Don't include account details or a private invite in the URL or
+description. Nothing appears in the community catalog until a moderator
+approves it. To change the destination, submit a new listing for review
+instead of editing an approved link. You can have at most three pending
+submissions and submit at most three games in any 24-hour window. Use
+**My submissions** to withdraw a pending or published listing.
+
+### What the link can access
+
+Community games open only after the player chooses to leave incommon.
+incommon does not embed their code, fetch a remote preview, send its
+session or OAuth credentials, or add any player data to the link. The
+new tab does not receive incommon as a referrer and cannot use
+[its opener](https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer)
+to control the incommon tab. The normal incommon sign-in session stays
+on the incommon host.
+
+A reviewed link is not a permanent guarantee about an external site:
+its operator controls what happens after you leave, and the site may
+change or redirect. Never enter your incommon password, recovery code
+or bot token on a game page. Moderators can remove a listing from the
+catalog, but cannot revoke a link someone already copied.
+
+For incommon maintainers: `communityGames.submit` creates an immutable,
+pending listing. `communityGames.mine` and `communityGames.withdraw` are
+restricted to your own listings. `communityGames.list` returns the
+approved catalog to signed-in viewers. `communityGames.queue` and
+`communityGames.review` require community moderation permissions.
+These are session-authenticated app procedures, not Bot API endpoints.
+
+**Can I upload code or run a game inside a post?** No. A community
+listing is an external link, not an uploaded app runtime. For a tool
+that publishes a score as a text post, use the separate, scoped OAuth
+flow below; submitting a listing never grants OAuth access.
 
 ## Choose an integration
 

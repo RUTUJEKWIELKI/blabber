@@ -1,6 +1,7 @@
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { ArrowLeft, ExternalLink, Globe, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { isConfirmedGameLink } from "@/lib/confirmed-game-link";
 import { useI18n } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { trpcClient } from "@/utils/trpc";
@@ -13,7 +14,7 @@ export function ExternalLinks() {
     function intercept(event: MouseEvent) {
       if (event.defaultPrevented || event.button > 1 || !(event.target instanceof Element)) return;
       const link = event.target.closest<HTMLAnchorElement>("a[href]");
-      if (!link || link.hasAttribute("download")) return;
+      if (!link || link.hasAttribute("download") || isConfirmedGameLink(link)) return;
       const target = new URL(link.href, location.href);
       if (!["https:", "http:"].includes(target.protocol) || target.origin === location.origin) return;
       event.preventDefault();
