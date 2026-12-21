@@ -486,6 +486,17 @@ type Privacy = {
 };
 
 export function ChatPrivacySettings({ viewerId }: { viewerId?: string } = {}) {
+  // Invitation privacy has its own request and recovery state. A failure
+  // loading chat receipts or call settings must not hide this control.
+  return (
+    <div className="divide-y divide-border px-4 py-2">
+      {viewerId && <GroupInvitePreference key={viewerId} viewerId={viewerId} />}
+      <MessageAndCallPrivacySettings />
+    </div>
+  );
+}
+
+function MessageAndCallPrivacySettings() {
   const { t, tError } = useI18n();
   const query = useQuery(chat.getChatPrivacy.queryOptions());
   const update = useMutation(
@@ -535,14 +546,13 @@ export function ChatPrivacySettings({ viewerId }: { viewerId?: string } = {}) {
     );
 
   return (
-    <div className="divide-y divide-border px-4 py-2">
-      {viewerId && <GroupInvitePreference key={viewerId} viewerId={viewerId} />}
+    <>
       {audienceSelect(t("chat.privacyWhoCanMessage"), privacy.chatWhoCanMessage, "chatWhoCanMessage")}
       {audienceSelect(t("chat.privacyWhoCanCall"), privacy.chatWhoCanCall, "chatWhoCanCall")}
       {toggle(t("chat.privacyReadReceipts"), privacy.chatReadReceipts, "chatReadReceipts")}
       {toggle(t("chat.privacyOnline"), privacy.chatShowActivity, "chatShowActivity")}
       <PushSettings />
-    </div>
+    </>
   );
 }
 
