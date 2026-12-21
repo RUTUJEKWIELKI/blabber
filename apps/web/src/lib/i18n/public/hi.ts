@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "स्वीकार करें",
+  "chat.decline": "अस्वीकार करें",
+  "chat.channel": "चैनल",
+  "chat.group": "ग्रुप",
+  "chat.joined": "आप बातचीत में शामिल हो गए हैं।",
+  "chat.requestDeclined": "अनुरोध अस्वीकार कर दिया गया।",
+  "contentUi.unnamedConversation": "बिना नाम की बातचीत",
   "botOAuth.title": "OAuth ऐप",
   "botOAuth.body": "ऐसा ऐप रजिस्टर करें जो उपयोगकर्ताओं की सार्वजनिक पोस्ट ऐक्सेस करने की अनुमति माँग सके। इसके लिए हमेशा उनकी सहमति ज़रूरी है।",
   "botOAuth.name": "ऐप का नाम",

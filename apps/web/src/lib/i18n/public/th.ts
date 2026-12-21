@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "ยอมรับ",
+  "chat.decline": "ปฏิเสธ",
+  "chat.channel": "ช่อง",
+  "chat.group": "กลุ่ม",
+  "chat.joined": "เข้าร่วมการสนทนาแล้ว",
+  "chat.requestDeclined": "ปฏิเสธคำขอแล้ว",
+  "contentUi.unnamedConversation": "การสนทนาที่ไม่มีชื่อ",
   "botOAuth.title": "แอป OAuth",
   "botOAuth.body": "ลงทะเบียนแอปเพื่อขอสิทธิ์เข้าถึงโพสต์สาธารณะของผู้ใช้ โดยต้องได้รับความยินยอมจากผู้ใช้เสมอ",
   "botOAuth.name": "ชื่อแอป",

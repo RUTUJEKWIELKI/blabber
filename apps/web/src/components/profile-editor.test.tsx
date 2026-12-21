@@ -90,7 +90,7 @@ describe("profile editor", () => {
     expect(preview.queryByText("Gallery")).not.toBeInTheDocument();
     expect(preview.getByText("Blog")).toBeVisible();
     expect(mutations).toEqual({});
-    await actor.click(screen.getByRole("button", { name: "Save profile extras" }));
+    await actor.click(screen.getByRole("button", { name: "Save profile images and extras" }));
     await waitFor(() => expect(mutations["user.updateProfile"]).toEqual({
       bannerStyle: "clay", bannerUrl: null, statusText: "Reading",
       birthdayDay: 6, birthdayMonth: 7, showBirthday: true, isPrivate: true,
@@ -108,7 +108,7 @@ describe("profile editor", () => {
     await actor.upload(screen.getByLabelText("Change profile photo"), file);
     expect(mocks.upload).toHaveBeenCalledWith(file, "avatar");
     expect(screen.getByLabelText("Upload banner image")).toBeDisabled();
-    const save = screen.getByRole("button", { name: "Save profile extras" });
+    const save = screen.getByRole("button", { name: "Save profile images and extras" });
     expect(save).toBeDisabled();
     upload.resolve("https://example.test/photo.png");
     await waitFor(() => expect(save).toBeEnabled());

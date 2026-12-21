@@ -161,6 +161,8 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   assert.doesNotMatch(live.body.split("</head>")[0]!, new RegExp(token));
   assert.doesNotMatch((await app.inject(`/messages?invite=${"c".repeat(48)}`)).body, /\/og\/invite-card\//);
   const body = live.body.split("</head>")[1]!;
+  assert.doesNotMatch(body, /Invitation to chat|Zaproszenie do rozmowy/);
+  const polishImage = await app.inject({ url: path, headers: { "accept-language": "pl" } });
   assert.ok(body.includes(`<img src="${heroPath}" alt=""`));
   assert.ok(!body.includes(path), "the Discord card never appears inside the page");
   assert.equal(body.match(/Hiking &amp; outdoor club/g)?.length, 1, "the group name appears only in the heading");
@@ -179,12 +181,13 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   assert.equal(image.statusCode, 200);
   assert.equal(image.headers["cache-control"], "private, no-store");
   assert.equal(image.headers["content-type"], "image/png");
+  assert.deepEqual(polishImage.rawPayload, image.rawPayload, "the personalized PNG does not bake in localized invite text");
   const { data: pixels, info } = await sharp(image.rawPayload).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height, info.channels], [1200, 630, 3]);
   const pixel = (x: number, y: number) => [...pixels.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
   const [red, , blue] = pixel(550, 170);
   assert.ok(blue! > red! + 100, "supplied blue banner is in the preview PNG");
-  const [avatarRed, , avatarBlue] = pixel(130, 365);
+  const [avatarRed, , avatarBlue] = pixel(134, 400);
   assert.ok(avatarRed! > avatarBlue! + 140, "supplied red avatar is in the preview PNG");
 
   current = false;
@@ -216,4 +219,25 @@ test("the opt-in landing escapes the name and never copies an invite into metada
   assert.ok(response.body.includes('<h1 dir="auto">&lt;Club &amp; &quot;friends&quot;&gt;</h1>'));
   assert.doesNotMatch(response.body.split("</head>")[0]!, new RegExp(token));
   assert.equal(response.body.split(token).length, 2);
+});
+
+test("corrupt and missing uploads produce safe PNGs, and long titles fit the name panel", async () => {
+  const { default: sharp } = await import("sharp");
+  const { renderInviteCardPng, renderInviteHeroPng } = await import("./invite-card-png");
+  const corrupt = Buffer.from("RIFFfakeWEBP-WEBP-bytes");
+  const title = "Żółty klub – weekendowe wycieczki, gry i dłuższe spotkania";
+  const art = { name: title, avatar: corrupt, banner: corrupt };
+  for (const [image, width, height] of [
+    [await renderInviteCardPng(art), 1200, 630],
+    [await renderInviteHeroPng(art), 1096, 324],
+  ] as const) {
+    const metadata = await sharp(image).metadata();
+    assert.deepEqual([metadata.format, metadata.width, metadata.height], ["png", width, height]);
+    assert.ok(image.length < 200_000);
+  }
+  const image = await renderInviteCardPng(art);
+  const textBox = await sharp(image).extract({ left: 247, top: 424, width: 902, height: 137 }).removeAlpha().raw().toBuffer();
+  let brightPixels = 0;
+  for (let i = 0; i < textBox.length; i += 3) if (textBox[i]! > 200 && textBox[i + 1]! > 200) brightPixels++;
+  assert.ok(brightPixels > 500, "the long, non-ASCII group name is rasterized visibly");
 });

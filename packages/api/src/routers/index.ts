@@ -9,6 +9,7 @@ import { communityGamesRouter } from "./community-games";
 import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
 import { feedPreferencesRouter } from "./feed-preferences";
+import { groupInvitationsRouter } from "./group-invitations";
 import { liveRouter } from "./live";
 import { monitoringRouter } from "./monitoring";
 import { botAccountRouter } from "./bot-account";
@@ -29,6 +30,7 @@ export const appRouter = router({
   safety: safetyRouter,
   upload: uploadRouter,
   chat: chatRouter,
+  groupInvitations: groupInvitationsRouter,
   communityGames: communityGamesRouter,
   communityGameReports: communityGameReportsRouter,
   etap1: etap1Router,

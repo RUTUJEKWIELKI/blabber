@@ -621,7 +621,7 @@ export const en = {
   "settings.birthdayMonth": "Birthday month",
   "settings.showBirthday": "Show birthday",
   "settings.privateAccount": "Private account (follow requests)",
-  "settings.saveExtras": "Save profile extras",
+  "settings.saveExtras": "Save profile images and extras",
   "settings.livePreview": "Live preview",
   "upload.chooseImage": "Upload image",
   "upload.uploading": "Uploading...",

@@ -176,7 +176,7 @@
       }
     },
     {
-      "source": "/((?:posts|users/by-username)/[A-Za-z0-9_-]{1,128}/?)",
+      "source": "/((?:posts|profile|users/by-username)/[A-Za-z0-9_-]{1,128}/?|tags/[A-Za-z0-9_%]{1,600}/?|explore/?)",
       "has": [
         {
           "type": "header",

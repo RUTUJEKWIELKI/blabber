@@ -30,11 +30,15 @@ function fixture() {
   let accesses = 0;
   const db = {
     $transaction: async (run: (tx: unknown) => Promise<unknown>, options: { isolationLevel: string }) => {
-      assert.ok(["RepeatableRead", "Serializable"].includes(options.isolationLevel));
+      assert.ok(["ReadCommitted", "RepeatableRead", "Serializable"].includes(options.isolationLevel));
       beforeTransaction?.();
       return run(db);
     },
     $queryRaw: async (query: TemplateStringsArray, target: string, requester: string) => {
+      if (query.join("").includes('FROM "conversation"')) {
+        if (query.join("").includes('"inviteToken"')) return target === conversation.inviteToken ? [conversation] : [];
+        return target === conversation.id ? [conversation] : [];
+      }
       assert.match(query.join(""), /FROM "conversation_participant".*FOR SHARE/s);
       assert.equal(target, conversationId);
       assert.ok(roles.has(requester));
@@ -78,6 +82,7 @@ function fixture() {
         return { count };
       },
     },
+    project: { findFirst: async () => null },
     message: { findMany: async () => [], count: async () => 0 },
     conversationImage: {
       findMany: async () => {
@@ -231,7 +236,7 @@ test("without the new table a known member sees no visual and edits report unava
   assert.equal(f.conversation.imageUrl, "https://example.test/legacy.png");
 });
 
-test("rejoining or being added again cannot restore previous settings authority", async () => {
+test("voluntary joins cannot revive a removal or restore prior settings authority", async () => {
   const f = fixture();
   f.conversation.type = "channel";
   f.roles.set(f.memberId, { role: "admin", status: "left" });
@@ -243,7 +248,11 @@ test("rejoining or being added again cannot restore previous settings authority"
   await assert.rejects(reader.setConversationImage({ ...input, kind: "avatar", image: null }), { code: "NOT_FOUND" });
   f.roles.set(f.memberId, { role: "moderator", status: "removed" });
   await assert.rejects(reader.joinByInvite({ token: f.conversation.inviteToken }), { code: "FORBIDDEN" });
-  await f.caller(f.ownerId).addMembers({ conversationId, userIds: [f.memberId] });
+  f.conversation.isPublic = true;
+  await assert.rejects(reader.subscribe({ conversationId }), { code: "FORBIDDEN" });
+  assert.deepEqual(f.roles.get(f.memberId), { role: "moderator", status: "removed" });
+  f.roles.set(f.memberId, { role: "moderator", status: "left" });
+  await reader.subscribe({ conversationId });
   assert.deepEqual(f.roles.get(f.memberId), { role: "subscriber", status: "active" });
   await assert.rejects(reader.setConversationImage({ ...input, kind: "banner", image: null }), { code: "NOT_FOUND" });
   f.roles.set(f.memberId, { role: "admin", status: "active" });

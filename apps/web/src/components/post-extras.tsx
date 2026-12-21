@@ -14,6 +14,7 @@ import { formatDateTime, formatPercent, formatRelativeTime } from "@/lib/format"
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
+import { PostLinkCard } from "./post-link-card";
 import type { FeedPost } from "./post-card";
 
 export function useFocusTrap(open: boolean, onClose: () => void) {
@@ -103,16 +104,7 @@ export function PollView({ post }: { post: FeedPost }) {
 export function PostMedia({ post }: { post: FeedPost }) {
   return (<>
     {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2.5 aspect-[16/10] max-h-[28rem] w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
-    {post.linkUrl && (
-      <a href={post.linkUrl} target="_blank" rel="noreferrer" className="mt-2.5 flex gap-3 rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {post.linkImage && <img src={post.linkImage} alt="" className="size-16 shrink-0 rounded-[12px] border border-border object-cover" loading="lazy" />}
-        <span className="min-w-0">
-          <span className="block truncate text-[15px] font-semibold">{post.linkTitle || post.linkUrl}</span>
-          {post.linkDescription && <span className="mt-0.5 line-clamp-2 block text-sm leading-5 text-muted-foreground">{post.linkDescription}</span>}
-          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{post.linkUrl}</span>
-        </span>
-      </a>
-    )}
+    {post.linkUrl && <PostLinkCard href={post.linkUrl} title={post.linkTitle} description={post.linkDescription} />}
   </>);
 }
 

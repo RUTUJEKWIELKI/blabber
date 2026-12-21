@@ -624,7 +624,7 @@ export const es: Record<MessageKey, string> = {
   "settings.birthdayMonth": "Mes de cumpleaños",
   "settings.showBirthday": "Mostrar cumpleaños",
   "settings.privateAccount": "Cuenta privada (solicitudes de seguimiento)",
-  "settings.saveExtras": "Guardar extras del perfil",
+  "settings.saveExtras": "Guardar imágenes y extras del perfil",
   "settings.livePreview": "Vista previa en vivo",
   "upload.chooseImage": "Subir imagen",
   "upload.uploading": "Subiendo...",

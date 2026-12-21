@@ -6,6 +6,7 @@ import { Archive, ArchiveRestore, Bell, BellOff, Copy, LogOut, Pin, PinOff, Refr
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { GroupInvitePreference } from "@/components/group-invite-preference";
 import { ContentSwatches } from "@/components/content-swatches";
 import { UserAvatar } from "@/components/user-avatar";
 import { DISAPPEARING_OPTIONS, MUTE_OPTIONS, isModeratorRole, muteUntilIso } from "@/lib/chat-ui";
@@ -17,6 +18,7 @@ import { trpc } from "@/utils/trpc";
 import { chat, type ConversationDetail } from "./chat-api";
 import { ConversationImageSettings } from "./conversation-image-settings";
 import { InvitePreviewSetting } from "./invite-preview-setting";
+import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import type { ConversationImages } from "./conversation-images";
 import { PushSettings, QrInvite } from "./etap1-panels";
 
@@ -63,12 +65,13 @@ export function ConversationSettings({
   images?: ConversationImages;
 }) {
   const { t, tError, language, formatNumber } = useI18n();
+  const inviteCopy = groupInviteInboxCopy(language);
   const navigate = useNavigate();
   const cache = useQueryClient();
   const invalidate = useInvalidate();
   const isAdmin = conversation.myRole === "owner" || conversation.myRole === "admin";
   const isOwner = conversation.myRole === "owner";
-  // The API lets moderators add members and rotate invite links, but
+  // The API lets moderators invite members and rotate invite links, but
   // only the owner changes roles and only admins remove members.
   const isModerator = isModeratorRole(conversation.myRole);
   const [nickname, setNickname] = useState(
@@ -115,10 +118,9 @@ export function ConversationSettings({
   );
   const addMembers = useMutation(
     chat.addMembers.mutationOptions({
-      onSuccess: async () => {
-        toast.success(t("chat.memberAdded"));
+      onSuccess: () => {
+        toast.success(inviteCopy.delivery);
         setPeopleQuery("");
-        await invalidate();
       },
       onError: (error: unknown) => toast.error(tError(error)),
     }),
@@ -424,9 +426,11 @@ export function ConversationSettings({
         </ul>
         {isModerator && conversation.type !== "dm" && (
           <div className="mt-3">
-            <label className={labelClass} htmlFor="chat-add-people">{t("chat.addMembers")}</label>
+            <label className={labelClass} htmlFor="chat-add-people">{inviteCopy.invitePeople}</label>
+            <p className="mt-1 text-xs text-muted-foreground" id="chat-add-consent">{inviteCopy.consent}</p>
             <input
               id="chat-add-people"
+              aria-describedby="chat-add-consent"
               value={peopleQuery}
               onChange={(e) => setPeopleQuery(e.target.value)}
               placeholder={t("chat.searchPeople")}
@@ -442,7 +446,7 @@ export function ConversationSettings({
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{person.name}</span>
                     <button
                       type="button"
-                      aria-label={t("contentUi.addMember", { name: person.name })}
+                      aria-label={`${inviteCopy.invitePeople}: ${person.name}`}
                       disabled={addMembers.isPending}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
                       className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
@@ -486,7 +490,18 @@ type Privacy = {
   chatShowActivity?: boolean;
 };
 
-export function ChatPrivacySettings() {
+export function ChatPrivacySettings({ viewerId }: { viewerId?: string } = {}) {
+  // Invitation privacy has its own request and recovery state. A failure
+  // loading chat receipts or call settings must not hide this control.
+  return (
+    <div className="divide-y divide-border px-4 py-2">
+      {viewerId && <GroupInvitePreference key={viewerId} viewerId={viewerId} />}
+      <MessageAndCallPrivacySettings />
+    </div>
+  );
+}
+
+function MessageAndCallPrivacySettings() {
   const { t, tError } = useI18n();
   const query = useQuery(chat.getChatPrivacy.queryOptions());
   const update = useMutation(
@@ -536,13 +551,13 @@ export function ChatPrivacySettings() {
     );
 
   return (
-    <div className="divide-y divide-border px-4 py-2">
+    <>
       {audienceSelect(t("chat.privacyWhoCanMessage"), privacy.chatWhoCanMessage, "chatWhoCanMessage")}
       {audienceSelect(t("chat.privacyWhoCanCall"), privacy.chatWhoCanCall, "chatWhoCanCall")}
       {toggle(t("chat.privacyReadReceipts"), privacy.chatReadReceipts, "chatReadReceipts")}
       {toggle(t("chat.privacyOnline"), privacy.chatShowActivity, "chatShowActivity")}
       <PushSettings />
-    </div>
+    </>
   );
 }
 

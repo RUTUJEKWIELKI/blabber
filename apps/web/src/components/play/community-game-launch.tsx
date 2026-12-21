@@ -4,7 +4,6 @@ import { ModalOverlay } from "@blabber/ui/components/overlay";
 import { ArrowUpRight, Globe } from "lucide-react";
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import { ENV } from "@/env";
 import { confirmedGameLinkRel, registerConfirmedGameLink } from "@/lib/confirmed-game-link";
 import { useI18n } from "@/lib/i18n";
 import { communityGamesCopy } from "@/lib/i18n/community-games";
@@ -12,7 +11,7 @@ import { getServerOrigin } from "@/lib/server-url";
 import { trpcClient } from "@/utils/trpc";
 
 export const gameDestination = (raw: string) => externalGameDestination(raw, [
-  ...(typeof window === "undefined" ? [] : [window.location.origin]), getServerOrigin(), ENV.VITE_NEON_AUTH_URL ?? "",
+  ...(typeof window === "undefined" ? [] : [window.location.origin]), getServerOrigin(),
 ]);
 
 const LINK_VALID_FOR_MS = 15_000;

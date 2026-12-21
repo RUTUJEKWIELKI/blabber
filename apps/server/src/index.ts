@@ -197,9 +197,12 @@ fastify.register(fastifyTRPCPlugin, {
     router: appRouter,
     createContext,
     onError({ path, error }) {
-      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|communityGames\.|communityGameReports\.)/.test(path) ||
+      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|groupInvitations\.|communityGames\.|communityGameReports\.)/.test(path) ||
         path === "post.create" || path === "post.readReplyImage" ||
-        path === "chat.setConversationImage" || path === "chat.readConversationImages")) {
+        path === "chat.setConversationImage" || path === "chat.readConversationImages" ||
+        path === "chat.addMembers" || path === "chat.createGroup" ||
+        path === "chat.joinByInvite" || path === "chat.createInvite" ||
+        path === "account.groupInvitePreference" || path === "account.setGroupInvitePreference")) {
         // Never log private payloads, invite codes, credentials or decoder exceptions.
         fastify.log.warn({ event: "PRIVATE_PROCEDURE_ERROR", code: error.code });
         return;

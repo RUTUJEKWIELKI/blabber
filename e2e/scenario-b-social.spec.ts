@@ -37,7 +37,7 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
       await expect(toggle).toBeEnabled({ timeout: 15_000 });
       if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
       await expect(toggle).toBeChecked();
-      await author.page.getByRole("button", { name: "Save profile extras" }).click();
+      await author.page.getByRole("button", { name: "Save profile images and extras" }).click();
       await expect(author.page.getByText("Profile extras saved")).toBeVisible({
         timeout: 15_000,
       });

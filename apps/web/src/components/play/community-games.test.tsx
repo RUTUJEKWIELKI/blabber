@@ -15,7 +15,6 @@ vi.mock("@/utils/trpc", () => ({
 }));
 vi.mock("@/lib/i18n", () => ({useI18n: () => ({language: "en", t: (key: string) => (({"common.cancel": "Cancel", "common.tryAgain": "Try again", "common.loading": "Loading"} as Record<string,string>)[key] ?? key)})}));
 vi.mock("@/lib/server-url", () => ({getServerOrigin: () => "https://api.incommon.rocks"}));
-vi.mock("@/env", () => ({ ENV: { VITE_NEON_AUTH_URL: "https://identity.incommon.rocks" } }));
 
 const game = {id: "game1", title: "Star Pond", description: "Catch the falling stars.", host: "starpond.itch.io"};
 const gameUrl = "https://starpond.itch.io/stars";
