@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Tutup pintasan",
   "nav.commonGround": "Kesamaan",
   "nav.daily": "Harian",
+  "nav.play": "Aplikasi dan gim",
   "nav.developers": "Pengaturan pengembang",
   "nav.drafts": "Draf",
   "nav.events": "Acara",

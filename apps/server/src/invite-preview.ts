@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-import { inviteDisplayName, renderInviteCardPng, type InviteCardArtwork } from "./invite-card-png";
+import { INVITE_HERO_HEIGHT, INVITE_HERO_WIDTH, inviteDisplayName, renderInviteCardPng, renderInviteHeroPng, type InviteCardArtwork } from "./invite-card-png";
 import { defaultOgPng, OG_MIME } from "./og-png";
 import { invitePreviewLanguage, translateInvitePreview } from "./invite-preview-i18n";
 
@@ -15,7 +15,23 @@ const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"',
 const previewId = /^[A-Za-z0-9_-]{32}$/;
 const chatCode = /^[a-f0-9]{48}$/;
 const betaCode = /^BETA-[A-Z2-9]{5}-[A-Z2-9]{5}$/i;
-const css = `:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;background:#f1f3f6;color:#182232}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;box-sizing:border-box}main{width:min(100%,36rem);border:1px solid #dce1ea;border-radius:20px;background:#fff;overflow:hidden}img{display:block;width:100%;height:auto}section{padding:clamp(1rem,5vw,2rem)}h1{font-size:clamp(1.45rem,6vw,2rem);line-height:1.15;margin:0}p{margin:.65rem 0 1.15rem;color:#445366}a{display:inline-flex;min-height:44px;align-items:center;box-sizing:border-box;padding:.5rem 1rem;border-radius:10px;background:#165eab;color:white;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}a:focus-visible{outline:2px solid currentColor;outline-offset:3px}@media(prefers-color-scheme:dark){:root{background:#121923;color:#edf2f8}main{background:#1b2634;border-color:#354259}p{color:#c6d0df}a{background:#9cd0ff;color:#132032}}`;
+const css = `
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;--page:#eef2f8;--card:#fafcff;--edge:#d7e0eb;--ink:#152438;--muted:#52647a;--blue:#1257a0;--on-blue:#fff;background:var(--page);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(.75rem,4vw,2rem)}
+main{width:min(100%,37rem);min-width:0;padding:clamp(.75rem,4vw,1.4rem);border:1px solid var(--edge);border-radius:1.25rem;background:var(--card);box-shadow:0 12px 40px rgb(8 20 40/.09)}
+header{padding:.1rem .25rem .8rem;font-weight:750;letter-spacing:-.03em}.brand-dot{color:var(--blue)}
+.hero{aspect-ratio:1096/324;position:relative;overflow:hidden;border-radius:.75rem;background:linear-gradient(115deg,#132845 0 60%,#203b61 60% 80%,#2c527c 80%)}
+.hero img{display:block;width:100%;height:100%;object-fit:cover}
+section{padding:clamp(1rem,4vw,1.45rem) .25rem .2rem;min-width:0}
+h1{font-size:clamp(1.5rem,5.5vw,2.2rem);line-height:1.12;letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}
+p{margin:.55rem 0 0;color:var(--muted);max-width:48ch;overflow-wrap:anywhere}.kicker{margin:0 0 .4rem;font-size:.81rem;font-weight:650}
+a{display:inline-flex;min-height:44px;max-width:100%;gap:.65rem;align-items:center;justify-content:center;margin-top:1.15rem;padding:.55rem .95rem;border-radius:.65rem;background:var(--blue);color:var(--on-blue);text-decoration:none;font-weight:680;overflow-wrap:anywhere}
+a:hover{text-decoration:underline;text-underline-offset:.18em}a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+@media(max-width:25rem){a{width:100%}}
+@media(prefers-color-scheme:dark){:root{--page:#101721;--card:#182333;--edge:#344359;--ink:#f1f5fb;--muted:#c0ccdc;--blue:#a4d3ff;--on-blue:#101c2b}}
+`;
+// A retired artwork-only hero leaves the CSS fallback behind, not an old OG card.
+const emptyHeroPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==", "base64");
 // The sole script carries a Community fragment the server cannot see. It
 // updates a same-origin path only and only if the existing shape is valid.
 const communityScript = `if (/^#join=[A-Za-z0-9_-]{43}$/.test(location.hash)) document.querySelector("main a").href = "/register" + location.hash;`;
@@ -59,16 +75,20 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
     const language = languageFor(request);
     const { titleKey, detail } = cards[card];
     const name = details && previewId.test(details.publicId) ? inviteDisplayName(details.name) : "";
-    const title = escape(name || translateInvitePreview(language, titleKey));
+    const inviteTitle = escape(translateInvitePreview(language, titleKey));
+    const title = name ? escape(name) : inviteTitle;
     const description = escape(translateInvitePreview(language, detail));
     const localImage = details && name ? `/og/invite-card/${details.publicId}.png` : `/invite-art/${card}-v1.png`;
     const image = escape(origin + localImage);
+    const hero = details && name
+      ? `<img src="/og/invite-card/${details.publicId}-hero.png" alt="" width="${INVITE_HERO_WIDTH}" height="${INVITE_HERO_HEIGHT}" referrerpolicy="no-referrer">`
+      : "";
     // No canonical/og:url/oEmbed redirect: a code is a credential, not an
     // ID for another service to fetch. The asset ID cannot join a group.
     // Only the local, explicit CTA contains the original chat invite.
     const html = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · incommon</title><meta name="description" content="${description}"><meta property="og:site_name" content="incommon"><meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${title}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${title}"><style>${css}</style></head>
-<body><main><img src="${localImage}" alt="" width="1200" height="630" referrerpolicy="no-referrer"><section><h1>${title}</h1><p>${description}</p><a rel="noreferrer" href="${escape(destination)}">${escape(translateInvitePreview(language, "openIn"))}</a></section></main>${card === "community" ? `<script>${communityScript}</script>` : ""}</body></html>`;
+<body><main><header>incommon<span class="brand-dot">.</span></header><div class="hero" aria-hidden="true">${hero}</div><section>${name ? `<p class="kicker">${inviteTitle}</p>` : ""}<h1 dir="auto">${title}</h1>${name ? "" : `<p>${description}</p>`}<a rel="noreferrer" href="${escape(destination)}"><span>${escape(translateInvitePreview(language, "openIn"))}</span><span aria-hidden="true">→</span></a></section></main>${card === "community" ? `<script>${communityScript}</script>` : ""}</body></html>`;
     return reply.type("text/html; charset=utf-8").send(html);
   }
   const options = { config: { invitePreview: true } } as const;
@@ -84,7 +104,7 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
     return replyPreview(request, reply, "chat", `/messages#invite=${code}`, details);
   });
   app.get<{ Params: { file: string } }>("/og/invite-card/:file", options, async (request, reply) => {
-    const publicId = /^([A-Za-z0-9_-]{32})\.png$/.exec(request.params.file)?.[1];
+    const [, publicId, hero] = /^([A-Za-z0-9_-]{32})(-hero)?\.png$/.exec(request.params.file) ?? [];
     reply.headers({
       "cache-control": "private, no-store",
       "referrer-policy": "no-referrer",
@@ -97,7 +117,9 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
         if (await readers.allow(request.ip)) {
           const detail = await readers.artwork(publicId);
           if (detail && inviteDisplayName(detail.name)) {
-            const png = await renderInviteCardPng(detail, translateInvitePreview(languageFor(request), "invitePreview.chatTitle"));
+            const png = hero
+              ? await renderInviteHeroPng(detail)
+              : await renderInviteCardPng(detail, translateInvitePreview(languageFor(request), "invitePreview.chatTitle"));
             // Revocation or invite rotation during the native render wins.
             if (await readers.current(publicId, detail.name)) return reply.type(OG_MIME).send(png);
           }
@@ -105,7 +127,7 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
       } catch { /* Private data must not appear in renderer/DB diagnostics. */ }
       finally { activeImageRequests--; }
     }
-    return reply.code(404).type(OG_MIME).send(await defaultOgPng());
+    return reply.code(404).type(OG_MIME).send(hero ? emptyHeroPng : await defaultOgPng());
   });
   for (const path of ["/register", "/register/"]) app.get<{ Querystring: PreviewQuery }>(path, options, async (request, reply) => {
     const { invite, invite_card } = request.query;

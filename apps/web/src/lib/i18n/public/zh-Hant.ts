@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "關閉快速鍵清單",
   "nav.commonGround": "共同點",
   "nav.daily": "每日一問",
+  "nav.play": "應用程式與遊戲",
   "nav.developers": "開發人員設定",
   "nav.drafts": "草稿",
   "nav.events": "活動",

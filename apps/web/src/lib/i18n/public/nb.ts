@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Lukk snarveier",
   "nav.commonGround": "Felles interesser",
   "nav.daily": "I dag",
+  "nav.play": "Apper og spill",
   "nav.developers": "Utviklerinnstillinger",
   "nav.drafts": "Utkast",
   "nav.events": "Arrangementer",

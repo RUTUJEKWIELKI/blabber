@@ -42,6 +42,27 @@ async function fitImage(value: Uint8Array | null, width: number, height: number)
   }
 }
 
+export const INVITE_HERO_WIDTH = 1096;
+export const INVITE_HERO_HEIGHT = 324;
+
+/** Artwork only: the landing page renders the name once as accessible HTML. */
+export async function renderInviteHeroPng(art: InviteCardArtwork) {
+  const [avatar, banner] = await Promise.all([
+    fitImage(art.avatar, 128, 128),
+    fitImage(art.banner, INVITE_HERO_WIDTH, INVITE_HERO_HEIGHT),
+  ]);
+  const layers: OverlayOptions[] = banner ? [{ input: banner, left: 0, top: 0 }] : [
+    { left: 678, top: 0, input: { create: { width: 418, height: 324, channels: 4, background: "#203b61" } } },
+    { left: 887, top: 0, input: { create: { width: 209, height: 324, channels: 4, background: "#2c527c" } } },
+  ];
+  if (avatar) layers.push(
+    { left: 40, top: 150, input: { create: { width: 140, height: 140, channels: 4, background: "#f1f5fb" } } },
+    { input: avatar, left: 46, top: 156 },
+  );
+  return sharp({ create: { width: INVITE_HERO_WIDTH, height: INVITE_HERO_HEIGHT, channels: 3, background: "#132845" } })
+    .composite(layers).png({ compressionLevel: 6, palette: true }).toBuffer();
+}
+
 export async function renderInviteCardPng(art: InviteCardArtwork, subtitle: string) {
   const [avatar, banner] = await Promise.all([fitImage(art.avatar, 128, 128), fitImage(art.banner, 1096, 324)]);
   const box = (left: number, top: number, width: number, height: number, background: string): OverlayOptions => ({

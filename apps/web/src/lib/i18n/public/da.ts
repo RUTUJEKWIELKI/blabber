@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Luk genveje",
   "nav.commonGround": "Fælles interesser",
   "nav.daily": "I dag",
+  "nav.play": "Apps og spil",
   "nav.developers": "Udviklerindstillinger",
   "nav.drafts": "Kladder",
   "nav.events": "Begivenheder",

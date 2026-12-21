@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "단축키 닫기",
   "nav.commonGround": "공통점",
   "nav.daily": "오늘의 질문",
+  "nav.play": "앱과 게임",
   "nav.developers": "개발자 설정",
   "nav.drafts": "임시 저장",
   "nav.events": "이벤트",

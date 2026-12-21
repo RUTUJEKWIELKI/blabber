@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Κλείσιμο συντομεύσεων",
   "nav.commonGround": "Κοινά ενδιαφέροντα",
   "nav.daily": "Σήμερα",
+  "nav.play": "Εφαρμογές και παιχνίδια",
   "nav.developers": "Ρυθμίσεις προγραμματιστών",
   "nav.drafts": "Πρόχειρα",
   "nav.events": "Εκδηλώσεις",

@@ -2307,6 +2307,7 @@ export const pl: Record<MessageKey, string> = {
   "social.domainLimited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
   "nav.live": "Na żywo",
   "nav.daily": "Codziennie",
+  "nav.play": "Aplikacje i gry",
   "nav.projects": "Projekty",
   "nav.friends": "Znajomi",
   "nav.admin": "Admin",

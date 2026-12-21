@@ -213,6 +213,7 @@ export default {
   "nav.closeShortcuts": "Sneltoetsen sluiten",
   "nav.commonGround": "Raakvlakken",
   "nav.daily": "Vandaag",
+  "nav.play": "Apps en games",
   "nav.developers": "Ontwikkelaarsinstellingen",
   "nav.drafts": "Concepten",
   "nav.events": "Evenementen",

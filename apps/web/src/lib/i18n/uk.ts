@@ -2307,6 +2307,7 @@ export const uk: Record<MessageKey, string> = {
   "social.domainLimited": "Забагато спроб. Зачекайте хвилину й повторіть перевірку.",
   "nav.live": "Наживо",
   "nav.daily": "Щодня",
+  "nav.play": "Застосунки та ігри",
   "nav.projects": "Проєкти",
   "nav.friends": "Друзі",
   "nav.admin": "Адмін",

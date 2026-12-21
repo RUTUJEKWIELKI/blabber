@@ -29,11 +29,14 @@ function card(id: string, name: string, parentId: string | null) {
 }
 
 // Keep the real route, card, menu, composer, cache and tRPC serializer.
-function openReply(deny = false, askOwner?: string) {
+function openReply(deny = false, askOwner?: string, challenge?: {
+  content: string; linkUrl?: string; linkTitle?: string; imageUrl?: string; imageAlt?: string;
+}) {
   const parent = card("root", "Alex", null);
   const post = {
     ...card("direct", "Sam", parent.id), repostCount: 1, repostedByMe: true,
     isAskReply: !!askOwner, parentAuthorId: askOwner ?? null,
+    ...challenge,
   };
   if (askOwner) { parent.author.id = askOwner; parent.content = "#Ask What helps?"; }
   const helpful: { postId: string; replyId: string | null }[] = [];
@@ -223,5 +226,55 @@ describe("Ask reply actions", () => {
     openReply(false, "visitor");
     await screen.findByRole("article", { name: "Sam" });
     expect(screen.queryByRole("button", { name: "Mark helpful and resolve" })).not.toBeInTheDocument();
+  });
+});
+
+
+describe("game challenges on post detail", () => {
+  const playable = window.location.origin + "/play?game=light-grid";
+
+  it("replaces a bare Play URL and its duplicate link preview, preserving unrelated media", async () => {
+    const { router, user, writes } = openReply(false, undefined, {
+      content: playable, linkUrl: playable, linkTitle: "Old duplicate link preview",
+      imageUrl: "/illustration.png", imageAlt: "Illustration in the post",
+    });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    const launch = post.getByRole("link", { name: "Play: Light Grid" });
+    expect(launch).toHaveAttribute("href", "/play?game=light-grid");
+    expect(launch).not.toHaveAttribute("target");
+    expect(post.queryByText("Old duplicate link preview")).not.toBeInTheDocument();
+    expect(post.queryByText(playable)).not.toBeInTheDocument();
+    expect(post.getByRole("img", { name: "Illustration in the post" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/posts/direct");
+    await user.click(launch);
+    expect(await screen.findByRole("heading", { name: "Light Grid", level: 1 })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/play");
+    expect(router.state.location.search).toEqual({ game: "light-grid" });
+    expect(writes).toEqual([]);
+  });
+
+  it("does not turn an inline spoiler into a visible challenge", async () => {
+    openReply(false, undefined, { content: `||${playable}||` });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.queryByRole("link", { name: "Play: Light Grid" })).not.toBeInTheDocument();
+    expect(post.getByRole("button", { name: "Show spoiler" })).toBeVisible();
+  });
+
+  it("does not derive a challenge from stale metadata without an authored game link", async () => {
+    openReply(false, undefined, { content: "Ordinary edited post", linkUrl: playable });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.queryByRole("link", { name: "Play: Light Grid" })).not.toBeInTheDocument();
+    expect(post.getByText("Ordinary edited post")).toBeVisible();
+  });
+
+  it("preserves the author's caption and a different ordinary link preview", async () => {
+    const ordinary = "https://example.test/ordinary";
+    openReply(false, undefined, {
+      content: `Try this with me: ${playable}`, linkUrl: ordinary, linkTitle: "Another site",
+    });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.getByText("Try this with me:")).toBeVisible();
+    expect(post.getByRole("link", { name: /Another site/ })).toHaveAttribute("href", ordinary);
+    expect(post.getAllByRole("link", { name: "Play: Light Grid" })).toHaveLength(1);
   });
 });

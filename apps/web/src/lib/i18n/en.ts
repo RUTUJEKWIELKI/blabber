@@ -2304,6 +2304,7 @@ export const en = {
   "social.domainLimited": "Too many checks. Wait a minute and try again.",
   "nav.live": "Live",
   "nav.daily": "Daily",
+  "nav.play": "Apps & games",
   "nav.projects": "Projects",
   "nav.friends": "Friends",
   "nav.admin": "Admin",
