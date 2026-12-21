@@ -56,7 +56,7 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
           onClick={() => setLiked(!liked)}
           className="cursor-pointer aria-pressed:text-primary-text"
         >
-          {t("landing.demoLike")}
+          {t(liked ? "landing.demoLiked" : "landing.demoLike")}
         </PostActionButton>
         <PostActionButton
           action="bookmark"
@@ -68,7 +68,7 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
           onClick={() => setSaved(!saved)}
           className="cursor-pointer aria-pressed:text-primary-text"
         >
-          {t("landing.demoSave")}
+          {t(saved ? "landing.demoSaved" : "landing.demoSave")}
         </PostActionButton>
       </HStack>
     </article>

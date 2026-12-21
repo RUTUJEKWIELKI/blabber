@@ -27,7 +27,7 @@ export function LandingHero({ access }: { access: LandingAccess }) {
     <section aria-labelledby="landing-title" className="product-launch">
       <div className="product-launch-inner">
         <header className="product-intro">
-          <h1 id="landing-title">{copy.headline} {copy.continuation}</h1>
+          <h1 id="landing-title">{copy.headline} <span>{copy.continuation}</span></h1>
           <p>{copy.summary}</p>
           {access === "pending" ? (
             <p role="status" className="product-intro-actions">{t("landing.checkingAccount")}</p>

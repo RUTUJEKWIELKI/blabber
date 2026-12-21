@@ -160,3 +160,17 @@ test("Landing: feature stories remain readable and games lead to the guide", asy
     await expect(gameGuide).toBeVisible();
   }
 });
+
+test("Landing: the product preview starts on the first mobile and desktop screen", async ({ page }) => {
+  await preparePage(page);
+  for (const [width, height] of [[320, 667], [390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const preview = page.locator("#podglad");
+    await expect(preview.getByRole("tablist")).toBeVisible();
+    await expect.poll(() => preview.evaluate(element => ({
+      hasRoom: element.getBoundingClientRect().top + 112 < window.innerHeight,
+      fits: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    }))).toEqual({ hasRoom: true, fits: true });
+  }
+});
