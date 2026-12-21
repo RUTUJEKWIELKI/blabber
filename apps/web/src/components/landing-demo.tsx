@@ -1,8 +1,9 @@
 import { HStack } from "@astryxdesign/core/Stack";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@blabber/ui/components/tabs";
-import { MessageCircle, Newspaper, UserRound } from "lucide-react";
+import { Bell, Bookmark, Compass, Home, MessageCircle, Newspaper, UserRound } from "lucide-react";
 import { useId, useState } from "react";
 
+import { BrandWordmark } from "./brand-wordmark";
 import { PostActionButton } from "./post-action-button";
 import { useI18n, type I18n } from "@/lib/i18n";
 import portrait from "./landing/mia.svg";
@@ -42,7 +43,7 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
         alt=""
         width={560}
         height={220}
-        className="landing-print min-h-32 w-full grow rounded-lg object-cover"
+        className="product-window-print landing-print w-full grow rounded-lg object-cover"
       />
       <HStack className="-mx-3 -mt-2" justify="between" wrap="wrap">
         <PostActionButton
@@ -118,65 +119,70 @@ function SampleProfile({ t }: DemoProps) {
   );
 }
 
+const shortcutLinks = [
+  ["nav.home", Home],
+  ["nav.explore", Compass],
+  ["nav.notifications", Bell],
+  ["nav.messages", MessageCircle],
+] as const;
+
 export function LandingDemo() {
   const { t } = useI18n();
   const caption = useId();
   const [active, setActive] = useState<DemoView>("feed");
+
   return (
-    <figure
-      id="podglad"
-      tabIndex={-1}
-      aria-labelledby={caption}
-      className="@container/demo relative isolate mr-3 min-w-0 scroll-mt-20 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-    >
-      <figcaption id={caption} className="mb-2 flex items-center justify-end gap-2 text-sm font-medium text-muted-foreground">
-        {t("landing.demo.label")}
-        <svg aria-hidden="true" viewBox="0 0 52 38" className="mr-3 w-11 shrink-0 text-primary-text">
-          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5">
-            <path className="landing-pointer" pathLength={1} d="M3 16C36 27 47 7 37 4c-9-3-15 14 10 29" />
-            <path className="landing-tip" pathLength={1} d="M34 31l14 3-2-12" />
-          </g>
-        </svg>
+    <figure id="podglad" tabIndex={-1} aria-labelledby={caption} className="@container/demo product-window">
+      <figcaption className="product-window-top">
+        <span aria-hidden="true"><BrandWordmark className="product-window-brand" /></span>
+        <span id={caption} className="product-window-caption"><span aria-hidden="true" />{t("landing.demo.label")}</span>
       </figcaption>
-      <Tabs
-        value={active}
-        onValueChange={setActive}
-        className="relative isolate grid gap-0 before:absolute before:inset-x-0 before:top-12 before:bottom-0 before:-z-10 before:translate-x-1.5 before:translate-y-1.5 before:rotate-1 before:rounded-xl before:bg-primary"
-      >
-        <TabsList
-          aria-label={t("landing.preview")}
-          activateOnFocus
-          className="row-start-1 items-stretch gap-1 overflow-visible border-foreground"
-        >
-          {views.map(({ value, label, Icon }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className="-mb-px min-w-0 grow shrink cursor-pointer rounded-t-xl border border-foreground bg-muted px-1 py-2 text-sm font-semibold whitespace-normal text-foreground hover:bg-card focus-visible:-outline-offset-4 after:hidden data-active:border-b-card data-active:bg-card data-active:text-primary-text @sm/demo:min-h-12 @sm/demo:text-base"
-            >
-              <Icon className="hidden @sm/demo:block" aria-hidden="true" />
-              {t(label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {/* All sheets share a grid cell so the page stays still on tab changes.
-            Inert, invisible sheets reserve space without exposing their controls. */}
-        {views.map(({ value, Panel }) => (
-          <TabsContent
-            key={value}
-            keepMounted
-            value={value}
-            className={sheet}
-            render={(props, state) => (
-              <section {...props} hidden={false} aria-hidden={state.hidden} />
-            )}
-          >
-            <Panel t={t} isActive={active === value} />
-          </TabsContent>
-        ))}
-      </Tabs>
+      <div className="product-window-layout">
+        <aside className="product-window-nav" aria-hidden="true">
+          <ul>
+            {shortcutLinks.map(([label, Icon]) => (
+              <li key={label} data-current={label === (active === "messages" ? "nav.messages" : "nav.home")}>
+                <Icon aria-hidden="true" />{t(label)}
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <div className="product-window-board">
+          <p aria-hidden="true" className="product-window-room">{t("room.title")}</p>
+          <Tabs value={active} onValueChange={setActive} className="product-window-tabs grid gap-0">
+            <TabsList aria-label={t("landing.preview")} activateOnFocus className="product-window-tablist row-start-1 grid overflow-visible">
+              {views.map(({ value, label, Icon }) => (
+                <TabsTrigger key={value} value={value} className="product-window-tab min-w-0 px-1 whitespace-normal focus-visible:-outline-offset-2">
+                  <Icon aria-hidden="true" />{t(label)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {/* Hidden views reserve the same grid area without exposing controls. */}
+            {views.map(({ value, Panel }) => (
+              <TabsContent
+                key={value}
+                keepMounted
+                value={value}
+                className="product-window-panel inert:invisible aria-hidden:invisible"
+                render={(props, state) => (
+                  <section {...props} hidden={false} aria-hidden={state.hidden} />
+                )}
+              >
+                <Panel t={t} isActive={active === value} />
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+
+        <aside className="product-window-shelf" aria-hidden="true">
+          <p>{t("room.shelf")}</p>
+          <ul>
+            <li><Bookmark aria-hidden="true" />{t("nav.bookmarks")}</li>
+            <li><UserRound aria-hidden="true" />{t("nav.profile")}</li>
+          </ul>
+        </aside>
+      </div>
     </figure>
   );
 }
-
-const sheet = "col-start-1 row-start-2 rounded-b-xl border border-t-0 border-foreground bg-card text-card-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring inert:invisible aria-hidden:invisible";

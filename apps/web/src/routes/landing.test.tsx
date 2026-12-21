@@ -81,8 +81,8 @@ describe("public landing page", () => {
     renderLanding();
 
     const heading = await screen.findByRole("heading", { level: 1 });
-    expect(heading).toHaveAccessibleName("Jeden wpis. Widzimy się w niedzielę.");
-    expect((await hero()).getByText(t("landing.heroBody"))).toBeInTheDocument();
+    expect(heading).toHaveAccessibleName("Dobra rozmowa od czegoś się zaczyna.");
+    expect((await hero()).getByText("Wrzuć krótki wpis, pogadaj w wiadomościach albo poznaj kogoś przez jego profil. Nic nie musisz instalować.")).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: t("landing.demo.label") })).toHaveAttribute("id", "podglad");
     expect(document.body.textContent).not.toMatch(/10\s?000|lorem|testimon/i);
   });
@@ -156,6 +156,15 @@ describe("public landing page", () => {
       expect(within(landmark).getByRole("link", { name: t("landing.openHome") })).toHaveAttribute("href", "/home");
       expect(within(landmark).queryByRole("link", { name: "Zaloguj się" })).not.toBeInTheDocument();
     }
+  });
+
+  it("links to actual public docs for self-hosting and developer integrations", async () => {
+    renderLanding();
+
+    const builders = within(await screen.findByRole("region", { name: "Zrób to po swojemu" }));
+    expect(builders.getByRole("link", { name: "Dokumentacja" })).toHaveAttribute("href", "/docs");
+    expect(builders.getByRole("link", { name: "Uruchom własną instancję" })).toHaveAttribute("href", "/docs/self-hosting");
+    expect(builders.getByRole("link", { name: "Twórz z API" })).toHaveAttribute("href", "/docs/apps-and-games");
   });
 
   it("footer states what incommon is and links to account and support pages", async () => {
