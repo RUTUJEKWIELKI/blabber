@@ -1,4 +1,3 @@
-import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -8,7 +7,7 @@ import { optionalEnumParam } from "@/lib/search-params";
 import { toast } from "sonner";
 import { AskFeedbackList } from "@/components/ask-feedback";
 import { ContentTabs } from "@/components/content-tabs";
-import { FollowButton } from "@/components/follow-button";
+import { FollowAction, FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
@@ -160,7 +159,16 @@ function ExplorePage() {
           : <ul className="divide-y divide-border">{trendingList.map(({ tag, count }) => (
             <li key={tag} className="flex items-center gap-2 px-4 py-2 transition-colors hover:bg-muted/50">
               <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] text-[15px] focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 shrink-0 text-primary-text" aria-hidden="true" /><span className="min-w-0 flex-1 truncate font-semibold" title={tag}>{tag}</span><span className="text-[13px] tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
-              <Button type="button" size="sm" variant={followedTags.has(tag) ? "outline" : "default"} className={followedTags.has(tag) ? "min-h-11 rounded-full border-border bg-card px-4 font-semibold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" : "min-h-11 rounded-full px-4 font-semibold"} aria-pressed={followedTags.has(tag)} disabled={toggleTag.isPending} onClick={() => toggleTag.mutate({ tag })}>{followedTags.has(tag) ? t("follow.following") : t("follow.follow")}</Button>
+              <FollowAction
+                kind="topic"
+                aria-pressed={followedTags.has(tag)}
+                aria-label={followedTags.has(tag) ? t("follow.unfollowName", { name: `#${tag}` }) : t("follow.followName", { name: `#${tag}` })}
+                disabled={toggleTag.isPending}
+                pending={toggleTag.isPending && toggleTag.variables?.tag === tag}
+                onClick={() => toggleTag.mutate({ tag })}
+              >
+                {followedTags.has(tag) ? t("follow.following") : t("follow.follow")}
+              </FollowAction>
             </li>))}</ul>}
         </div>
         </section>

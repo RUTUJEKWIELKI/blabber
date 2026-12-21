@@ -3023,6 +3023,7 @@ export const en = {
   "room.intro": "A place to catch up, ask something and find your people.",
   "room.shelf": "Your shelf",
   "room.shortcuts": "Room shortcuts",
+  "room.showHeader": "Show Common Room header",
   "room.noUnread": "You’re all caught up.",
   "room.miniChatPhone": "The mini window needs a wider screen. Open the full conversation here.",
 } as const;

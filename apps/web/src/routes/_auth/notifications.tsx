@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { chat, useChatEvents } from "@/components/chat/chat-api";
 import { EmptyState } from "@/components/empty-state";
+import { FollowAction } from "@/components/follow-button";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { NotificationCenter } from "@/components/beta5/notification-center";
 import { CreateDisclosure } from "@/components/create-disclosure";
@@ -72,16 +73,13 @@ function NotificationActions({ actor, showFollowBack }: {
   return (
     <>
       {showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing && (
-        <Button
-          type="button"
-          size="sm"
-          className="min-h-11 rounded-full font-semibold"
-          disabled={follow.isPending}
+        <FollowAction
+          pending={follow.isPending}
           aria-label={t("follow.followName", { name: actor.name })}
           onClick={() => follow.mutate({ userId: actor.id })}
         >
           {t("design.followBack")}
-        </Button>
+        </FollowAction>
       )}
       <Button
         type="button"

@@ -46,6 +46,45 @@ test("Common Room and inbox stay usable from 320px to a wide desktop", async ({ 
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test("Common Room: hiding the header persists without interrupting the feed or composer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const filters = page.getByRole("button", { name: "Filter posts", exact: true });
+  const header = page.getByRole("navigation", { name: "Room shortcuts" });
+  const showHeader = page.getByRole("switch", { name: "Show Common Room header", exact: true });
+  const following = page.getByRole("tab", { name: "Following", exact: true });
+  const composer = page.getByRole("textbox", { name: "Write a post", exact: true });
+  const pageHeading = page.getByRole("main").getByRole("heading", { level: 1 });
+
+  await expect(header).toBeVisible();
+  await following.click();
+  await composer.fill("Draft written before hiding the header");
+  await filters.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "true");
+  await showHeader.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "false");
+  await expect(header).toBeHidden();
+  await expect(pageHeading).toHaveCount(1);
+  await expect(following).toHaveAttribute("aria-selected", "true");
+  await expect(composer).toHaveValue("Draft written before hiding the header");
+  await composer.clear();
+
+  await page.reload();
+  await expect(following).toHaveAttribute("aria-selected", "true");
+  await expect(composer).toBeEditable();
+  await expect(header).toBeHidden();
+  await expect(pageHeading).toHaveCount(1);
+  await filters.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "false");
+  await showHeader.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "true");
+  await expect(header).toBeVisible();
+
+  await page.reload();
+  await expect(header).toBeVisible();
+  await expect(following).toHaveAttribute("aria-selected", "true");
+});
+
 test("Common Room on a phone opens the full thread instead of an invisible mini window", async ({ browser }) => {
   const author = await newAccount(browser, "miniauthor");
   const peer = await newAccount(browser, "minipeer");

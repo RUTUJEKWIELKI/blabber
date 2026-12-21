@@ -296,6 +296,7 @@ export default {
   "room.intro": "Lihat kabar terbaru, ajukan pertanyaan, dan temukan orang dengan minat serupa.",
   "room.shelf": "Rak Anda",
   "room.shortcuts": "Pintasan ruang",
+  "room.showHeader": "Tampilkan tajuk ruang bersama",
   "room.noUnread": "Tidak ada percakapan yang belum dibaca.",
   "room.miniChatPhone": "Jendela mini memerlukan layar yang lebih lebar. Buka percakapan lengkap di sini.",
   "common.checkingSession": "Memeriksa sesi…",

@@ -296,6 +296,7 @@ export default {
   "room.intro": "Veja as novidades, faça uma pergunta e encontre pessoas com os mesmos interesses.",
   "room.shelf": "Sua estante",
   "room.shortcuts": "Atalhos da sala",
+  "room.showHeader": "Mostrar o cabeçalho da sala comum",
   "room.noUnread": "Não há conversas não lidas.",
   "room.miniChatPhone": "A minijanela precisa de uma tela mais larga. Abra a conversa completa aqui.",
   "common.checkingSession": "Verificando a sessão…",

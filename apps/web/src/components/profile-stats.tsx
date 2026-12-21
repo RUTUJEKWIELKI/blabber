@@ -122,9 +122,9 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
 
   return (
     <>
-      <ul className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-2 @lg:gap-x-4 @lg:px-4">
+      <ul className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 px-2 pb-2 @lg:gap-x-4 @lg:px-4">
         {profile.postCount != null && (
-          <li className="flex min-h-11 min-w-0 max-w-full items-center gap-1.5 px-2 py-1 text-sm">
+          <li className="flex min-h-11 min-w-0 max-w-full items-center gap-1 px-1.5 py-1 text-sm @md:gap-1.5 @md:px-2">
             <strong className="font-semibold tabular-nums">{formatNumber(profile.postCount)}</strong>
             <small className="text-sm text-muted-foreground">{t("profile.tabsPosts")}</small>
           </li>
@@ -136,7 +136,7 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
               aria-expanded={active === id}
               aria-controls={active === id ? panelId : undefined}
               onClick={() => setSelection(active === id ? null : id)}
-              className="group flex min-h-11 min-w-11 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-start text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-primary-text motion-reduce:transition-none"
+              className="group flex min-h-11 min-w-11 max-w-full cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 @md:gap-1.5 @md:px-2 text-start text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-primary-text motion-reduce:transition-none"
             >
               <strong className="font-semibold tabular-nums">{formatNumber(count)}</strong>
               <small className="min-w-0 wrap-anywhere text-sm text-muted-foreground group-aria-expanded:text-primary-text">{label}</small>

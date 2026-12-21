@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { Switch } from "@blabber/ui/components/switch";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -18,7 +19,7 @@ import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3"
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
-import { getAccountScope, getFeedTab, getLanguage, setFeedTab } from "@/lib/preferences";
+import { getAccountScope, getCommonRoomHeaderVisible, getFeedTab, getLanguage, setCommonRoomHeaderVisible, setFeedTab } from "@/lib/preferences";
 
 export const Route = createFileRoute("/_auth/home")({
   component: HomePage,
@@ -35,6 +36,10 @@ function HomePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
+  const [headerChoice, setHeaderChoice] = useState<{ viewerId: string; visible: boolean } | null>(null);
+  const showRoomHeader = headerChoice?.viewerId === user.id
+    ? headerChoice.visible
+    : getCommonRoomHeaderVisible(user.id);
   const [panel, setPanel] = useState<"stories" | "notes" | "filters" | null>(null);
   type Tab = (typeof TABS)[number]["id"];
   type Selection = { tab: Tab; mediaFilter: "all" | "image" | "poll" | "hashtag"; sorts: Record<Tab, FeedSort> };
@@ -83,8 +88,8 @@ function HomePage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="home-stream">
-        <CommonRoomMasthead />
+      <section className="home-stream" data-room-header-hidden={!showRoomHeader || undefined}>
+        {showRoomHeader ? <CommonRoomMasthead /> : <h1 className="sr-only">{t("nav.home")}</h1>}
         <header className="stream-toolbar sticky top-0 z-(--layer-sticky) flex items-center border-b border-border bg-card">
           <nav className="flex min-w-0 flex-1 items-center flex-wrap">
             <section className="flex min-w-0 flex-wrap"
@@ -160,6 +165,17 @@ function HomePage() {
               <option value="top">{t("common.top")}</option>
             </Select>
             </>)}
+            <label htmlFor="show-common-room-header" className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 text-sm font-medium sm:w-auto">
+              <span>{t("room.showHeader")}</span>
+              <Switch
+                id="show-common-room-header"
+                checked={showRoomHeader}
+                onCheckedChange={(visible) => {
+                  setCommonRoomHeaderVisible(user.id, visible);
+                  setHeaderChoice({ viewerId: user.id, visible });
+                }}
+              />
+            </label>
           </section>
         )}
 

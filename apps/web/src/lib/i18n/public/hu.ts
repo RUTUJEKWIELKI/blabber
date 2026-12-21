@@ -296,6 +296,7 @@ export default {
   "room.intro": "Nézd meg az újdonságokat, kérdezz, és találj hasonló érdeklődésű embereket.",
   "room.shelf": "A polcod",
   "room.shortcuts": "A szoba parancsikonjai",
+  "room.showHeader": "A közös szoba fejlécének megjelenítése",
   "room.noUnread": "Nincs olvasatlan beszélgetésed.",
   "room.miniChatPhone": "A miniablakhoz szélesebb képernyő kell. Nyisd meg itt a teljes beszélgetést.",
   "common.checkingSession": "Munkamenet ellenőrzése…",

@@ -296,6 +296,7 @@ export default {
   "room.intro": "Se hva som har skjedd, still et spørsmål og finn folk med felles interesser.",
   "room.shelf": "Din hylle",
   "room.shortcuts": "Snarveier i rommet",
+  "room.showHeader": "Vis overskriften for fellesrommet",
   "room.noUnread": "Ingen uleste samtaler.",
   "room.miniChatPhone": "Minivinduet trenger en bredere skjerm. Åpne hele samtalen her.",
   "common.checkingSession": "Kontrollerer økten…",

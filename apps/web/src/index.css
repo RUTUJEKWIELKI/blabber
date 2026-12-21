@@ -387,12 +387,7 @@ html[data-reduce-motion="true"] *::after {
     display: none;
   }
 
-  .social-rail #rail-suggestions + ul button[aria-pressed="false"] {
-    color: var(--card);
-    background-color: var(--foreground);
-    padding-inline: calc(3 * var(--spacing));
-    font-size: var(--text-xs);
-  }
+  .home-stream[data-room-header-hidden] { padding-block-start: .85rem; }
 
   @media (width < 40rem) {
     .stream-toolbar nav button {
