@@ -11,7 +11,7 @@
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
-import { OG_MIME } from "./og-png";
+import { OG_MIME, renderOgPng } from "./og-png";
 import { checkServices, overallStatus } from "./health-services";
 import {
   requestLanguage,
@@ -682,9 +682,42 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
     );
   });
 
-  /* 65. Explore / tag share pages */
-  fastify.get("/s/explore", async (req: Request, reply: Reply) => {
+  /* 65. Explore / tag share pages. Raster cards contain only public UI
+     copy and the normalized hashtag, never a fetched user image or feed. */
+  const discoverImage = (kind: "explore" | "tags", language: SupportedLanguage, tag?: string) =>
+    `${server}/og/${kind}${tag ? "/" + encodeURIComponent(tag) : ""}.png?lang=${language}`;
+
+  const exploreCard = (language: SupportedLanguage) => ({
+    heading: translateServer(language, "exploreLabel"),
+    body: translateServer(language, "exploreBody"),
+    tagline: translateServer(language, "tagline"),
+  });
+
+  fastify.get("/og/explore.png", async (req, reply) => {
+    reply.header("vary", "Accept-Language")
+      .header("content-type", OG_MIME).header("x-content-type-options", "nosniff")
+      .header("cache-control", "public, max-age=3600");
+    return reply.send(await renderOgPng(exploreCard(requestLanguage(req))));
+  });
+
+  fastify.get("/og/tags/:file", async (req, reply) => {
     const language = requestLanguage(req);
+    const file = req.params.file ?? "";
+    const tag = file.endsWith(".png") ? normalizeTag(file.slice(0, -4)) : "";
+    if (!isValidTag(tag)) {
+      return sendText(reply, 404, "text/plain; charset=utf-8", translateServer(language, "errorNotFound"), "no-store");
+    }
+    reply.header("content-type", OG_MIME).header("x-content-type-options", "nosniff").header("cache-control", "no-store");
+    return reply.send(await renderOgPng({
+      heading: `#${tag}`,
+      body: translateServer(language, "taggedPosts", { tag }),
+      tagline: translateServer(language, "tagline"),
+    }));
+  });
+
+  const exploreShare = async (req: Request, reply: Reply) => {
+    const language = requestLanguage(req);
+    reply.header("vary", "Accept-Language, User-Agent");
     return sendText(
       reply,
       200,
@@ -696,7 +729,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
             tagline: translateServer(language, "tagline"),
           }),
           url: `${server}/s/explore`,
-          image: `${server}/og/default.png`,
+          image: discoverImage("explore", language),
           imageType: OG_MIME,
           type: "website",
         },
@@ -704,13 +737,17 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         translateServer(language, "exploreBody"),
         language,
       ),
-      "public, max-age=60, s-maxage=300",
+      "no-store",
     );
-  });
+  };
+  fastify.get("/s/explore", exploreShare);
+  fastify.get("/explore", exploreShare);
+  fastify.get("/explore/", exploreShare);
 
-  fastify.get("/s/tags/:tag", async (req: Request, reply: Reply) => {
+  const tagShare = async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
     const tag = normalizeTag(req.params.tag ?? "");
+    reply.header("vary", "Accept-Language, User-Agent");
     if (!isValidTag(tag)) {
       return sendText(
         reply,
@@ -742,7 +779,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
           title: `#${tag} · ${SITE_NAME}`,
           description: translateServer(language, "taggedPosts", { tag }),
           url: `${server}/s/tags/${encodeURIComponent(tag)}`,
-          image: `${server}/og/default.png`,
+          image: discoverImage("tags", language, tag),
           imageType: OG_MIME,
           type: "website",
         },
@@ -750,9 +787,12 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         translateServer(language, "taggedPosts", { tag }),
         language,
       ),
-      "public, max-age=60, s-maxage=300",
+      "no-store",
     );
-  });
+  };
+  fastify.get("/s/tags/:tag", tagShare);
+  fastify.get("/tags/:tag", tagShare);
+  fastify.get("/tags/:tag/", tagShare);
 
   /* 66. Health — no env values or secrets: liveness + per-service enums
      (database/redis/storage/jobs, Etap Beta 7). Optional services report

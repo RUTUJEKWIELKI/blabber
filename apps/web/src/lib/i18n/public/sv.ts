@@ -220,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Stäng kortkommandon",
   "nav.commonGround": "Gemensamma intressen",
   "nav.daily": "I dag",
+  "nav.play": "Appar och spel",
   "nav.developers": "Utvecklarinställningar",
   "nav.drafts": "Utkast",
   "nav.events": "Evenemang",

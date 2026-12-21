@@ -220,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Închide comenzile rapide",
   "nav.commonGround": "Puncte comune",
   "nav.daily": "Zilnic",
+  "nav.play": "Aplicații și jocuri",
   "nav.developers": "Setări pentru dezvoltatori",
   "nav.drafts": "Ciorne",
   "nav.events": "Evenimente",

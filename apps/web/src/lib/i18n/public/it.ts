@@ -220,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Chiudi le scorciatoie",
   "nav.commonGround": "Punti in comune",
   "nav.daily": "Oggi",
+  "nav.play": "App e giochi",
   "nav.developers": "Impostazioni sviluppatore",
   "nav.drafts": "Bozze",
   "nav.events": "Eventi",

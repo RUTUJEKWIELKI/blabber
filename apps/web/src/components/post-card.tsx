@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { Download, Eye, EyeOff, Flag, History, Languages, Lock, MessageCircle, MessageSquareOff, MoreHorizontal, Pencil, Pin, Quote, Repeat2, Share2, Trash2, Trophy, Users, X } from "lucide-react";
-import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 
 import { PostActionButton } from "./post-action-button";
@@ -15,6 +15,7 @@ import { refreshPostReaction } from "./post-reactions";
 import { cachedViewer } from "@/lib/viewer-cache";
 import { formatCompactNumber, formatDateTime, formatRelativeTime, formatShortDateTime } from "@/lib/format";
 import { clampCount, displayViewCount } from "@/lib/feed-ui";
+import { findGameChallenge } from "@/lib/game-challenge";
 import { useI18n } from "@/lib/i18n";
 import { getTimeFormat, isPostRead, markPostRead } from "@/lib/preferences";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -31,6 +32,7 @@ import { RichTextToolbar, useRichTextEditor } from "./rich-text-toolbar";
 import { useFullscreen } from "./fullscreen-overlay";
 import { undoToast } from "./undo-toast";
 import { EditHistoryDialog, LikersDialog, PollView, PostMedia, QuotedPost, ReportDialog, downloadPostCard } from "./post-extras";
+import { PostGameChallenge } from "./post-game-challenge";
 import { ReplyImage } from "./reply-image";
 import { PostComposer } from "./post-composer";
 import { ShareDialog } from "./share-dialog";
@@ -318,6 +320,12 @@ function PostCardView({ post, currentUserId, linkToPost = true, className, cover
   const cancelScheduledMutation = useMutation(trpc.post.cancelScheduled.mutationOptions({ onSuccess: async () => { toast.success(t("post.scheduledCancelled")); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const unhideMutation = useMutation(trpc.post.unhide.mutationOptions({ onSuccess: async () => { setHidden(false); await invalidate(); }, onError: (e) => toast.error(tError(e)) }));
   const social = post.social ?? null;
+  const displayedContent = translated && !showOriginal ? translated : post.content;
+  const gameChallenge = useMemo(() => visible && !editing && social?.kind !== "article" && typeof window !== "undefined"
+    ? findGameChallenge(post.content, window.location.origin) : null,
+  [visible, editing, social?.kind, post.content]);
+  const showPostText = !gameChallenge || displayedContent.trim() !== gameChallenge.href;
+  const mediaPost = gameChallenge && post.linkUrl === gameChallenge.href ? { ...post, linkUrl: null } : post;
   const publicShare = post.author.isPrivate === false && !post.parentId && !post.scheduledAt &&
     social?.visibility === "public" && !social.spoiler && !social.contentWarning;
   const translationStatus = useQuery(trpc.social.translationStatus.queryOptions());
@@ -583,7 +591,7 @@ function PostCardView({ post, currentUserId, linkToPost = true, className, cover
                 <div className="mt-1.5">
                   {social.title && <h3 className="mb-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] break-words">{social.title}</h3>}
                   <div className={articleExpanded ? "text-[15px] leading-[1.45] font-normal" : "line-clamp-[12] text-[15px] leading-[1.45] font-normal"}>
-                    <MarkdownLite source={translated && !showOriginal ? translated : post.content} />
+                    <MarkdownLite source={displayedContent} />
                   </div>
                   {post.content.length > 900 && (
                     <Button type="button" size="sm" variant="ghost" className="mt-1 min-h-11 rounded-full px-3 font-medium text-primary-text hover:bg-primary/10 hover:text-primary-text" aria-expanded={articleExpanded} onClick={() => setArticleExpanded((v) => !v)}>
@@ -591,11 +599,12 @@ function PostCardView({ post, currentUserId, linkToPost = true, className, cover
                     </Button>
                   )}
                 </div>
-              ) : (
+              ) : showPostText && (
                 <div className="mt-0.5 text-[15px] leading-[1.45] font-normal break-words text-foreground">
-                  <RichText content={translated && !showOriginal ? translated : post.content} />
+                  <RichText content={displayedContent} />
                 </div>
               )}
+              {gameChallenge && <PostGameChallenge game={gameChallenge.game} />}
               {translated && (
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                   {t("social.translatedNote")}
@@ -613,7 +622,7 @@ function PostCardView({ post, currentUserId, linkToPost = true, className, cover
                   ))}
                 </ul>
               ) : (
-                <PostMedia post={post} />
+                <PostMedia post={mediaPost} />
               )}
               {post.parentId && post.hasReplyImage && (
                 <ReplyImage key={JSON.stringify([currentUserId, post.id])} id={post.id} viewerId={currentUserId} />

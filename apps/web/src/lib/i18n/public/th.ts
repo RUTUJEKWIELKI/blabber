@@ -220,6 +220,7 @@ export default {
   "nav.closeShortcuts": "ปิดรายการทางลัด",
   "nav.commonGround": "สิ่งที่ชอบเหมือนกัน",
   "nav.daily": "รายวัน",
+  "nav.play": "แอปและเกม",
   "nav.developers": "การตั้งค่านักพัฒนา",
   "nav.drafts": "ฉบับร่าง",
   "nav.events": "กิจกรรม",

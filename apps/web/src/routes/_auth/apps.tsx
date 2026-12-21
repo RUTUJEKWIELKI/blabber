@@ -21,6 +21,7 @@ function AppsPage() {
           <ArrowLeft aria-hidden="true" className="size-4" />{t("nav.developers")}
         </Link>
         <BotOAuthAppsSection ownerId={session.data!.user.id} standalone />
+        <Link to="/play" search={{}} className="me-4 mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t("nav.play")}</Link>
         <a href="/docs/bot-oauth" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
           <BookOpen aria-hidden="true" className="size-4" />{t("developers.reference")}
         </a>

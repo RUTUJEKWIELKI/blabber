@@ -32,17 +32,30 @@ function requests(page: Page) {
 }
 
 async function allowInvitations(page: Page) {
-  await page.goto("/messages");
-  await page.getByRole("tab", { name: "Chat privacy", exact: true }).click();
-  const choice = page.getByRole("group", { name: "Who can invite me to groups and channels?", exact: true });
-  await expect(choice.getByRole("button", { name: "Mutual follows" })).toHaveAttribute("aria-pressed", "true");
-  const everyone = choice.getByRole("button", { name: "Everyone" });
-  await everyone.click();
-  await expect(everyone).toHaveAttribute("aria-pressed", "true");
-  // Confirm the server persisted the change rather than trusting optimistic UI.
+  // Complete the recipient's setup through the real Account settings
+  // before the sender and other test accounts open their own contexts.
+  await page.bringToFront();
+  await page.goto("/settings?section=account");
+  const account = page.getByRole("tabpanel", { name: "Account", exact: true });
+  const choice = account.getByRole("group", { name: "Who can invite me to groups and channels?", exact: true });
+  const option = (name: string) => choice.getByRole("button", { name, exact: true });
+  const pressed = (name: string) => option(name).evaluateAll(
+    options => options.map(button => button.getAttribute("aria-pressed")),
+  );
+  await expect.poll(() => pressed("Mutual follows")).toEqual(["true"]);
+  await expect.poll(() => pressed("Everyone")).toEqual(["false"]);
+  const saved = page.waitForResponse(
+    response => response.request().method() === "POST" && new URL(response.url()).pathname
+      .replace(/^\/trpc\//, "").split(",").includes("account.setGroupInvitePreference"),
+    { timeout: 15_000 },
+  );
+  const [response] = await Promise.all([saved, option("Everyone").press("Enter", { timeout: 15_000 })]);
+  expect(response.ok()).toBe(true);
+  await expect.poll(() => pressed("Everyone")).toEqual(["true"]);
+
+  // A fresh document must read the persisted choice back from the server.
   await page.reload();
-  await page.getByRole("tab", { name: "Chat privacy", exact: true }).click();
-  await expect(everyone).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => pressed("Everyone")).toEqual(["true"]);
 }
 
 /**
@@ -50,15 +63,18 @@ async function allowInvitations(page: Page) {
  * invite-code join, promotion to admin, announcement and member removal.
  */
 test("D: group, invite code, role, announcement, member removal", async ({ browser }) => {
-  const owner = await newAccount(browser, "owner");
   const member = await newAccount(browser, "member");
-  const invited = await newAccount(browser, "invited");
+  const accounts = [member];
   const groupName = uniqueText("D group");
   const privateMessage = uniqueText("D members-only message");
   try {
-    await test.step("one stranger opts in to receiving invitations; the other keeps the default", async () => {
+    await test.step("a new account opts in to receiving group and channel invitations", async () => {
       await allowInvitations(member.page);
     });
+    const owner = await newAccount(browser, "owner");
+    accounts.push(owner);
+    const invited = await newAccount(browser, "invited");
+    accounts.push(invited);
 
     await test.step("owner creates the group and requests both people", async () => {
       await owner.page.goto("/messages");
@@ -136,11 +152,11 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await settings.filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
       await expect(owner.page.getByText("Settings saved.")).toBeVisible({ timeout: 15_000 });
       await conversationAction(owner.page, "Conversation settings");
-      await expect(owner.page.getByText(announcement)).toBeVisible({ timeout: 15_000 });
+      await expect(owner.page.locator("[data-conversation-announcement] summary").getByText(announcement, { exact: true })).toBeVisible({ timeout: 15_000 });
 
       await invited.page.goto("/messages");
       await invited.page.getByText(groupName).first().click();
-      await expect(invited.page.getByText(announcement)).toBeVisible({ timeout: 20_000 });
+      await expect(invited.page.locator("[data-conversation-announcement] summary").getByText(announcement, { exact: true })).toBeVisible({ timeout: 20_000 });
     });
 
     await test.step("owner removes the invited member", async () => {
@@ -157,16 +173,18 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await expect(invited.page.getByRole("link", { name: groupName })).toHaveCount(0);
     });
   } finally {
-    await closeAccounts(owner, member, invited);
+    await closeAccounts(...accounts);
   }
 });
 
 test("D: declining a private channel request never subscribes the recipient", async ({ browser }) => {
-  const owner = await newAccount(browser, "chanowner");
   const guest = await newAccount(browser, "changuest");
+  const accounts = [guest];
   const name = uniqueText("D private channel");
   try {
     await allowInvitations(guest.page);
+    const owner = await newAccount(browser, "chanowner");
+    accounts.push(owner);
     await owner.page.goto("/messages");
     await owner.page.getByRole("button", { name: "New channel", exact: true }).click();
     const dialog = owner.page.getByRole("dialog", { name: "New channel", exact: true });
@@ -198,6 +216,6 @@ test("D: declining a private channel request never subscribes the recipient", as
     await expect(members).toBeVisible();
     await expect(members.getByText(guest.user.name, { exact: true })).toHaveCount(0);
   } finally {
-    await closeAccounts(owner, guest);
+    await closeAccounts(...accounts);
   }
 });

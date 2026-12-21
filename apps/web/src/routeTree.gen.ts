@@ -39,6 +39,7 @@ import { Route as AuthMediaRouteImport } from './routes/_auth/media'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
 import { Route as AuthPersonalizeRouteImport } from './routes/_auth/personalize'
+import { Route as AuthPlayRouteImport } from './routes/_auth/play'
 import { Route as AuthProjectsRouteImport } from './routes/_auth/projects'
 import { Route as AuthSearchRouteImport } from './routes/_auth/search'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
@@ -205,6 +206,11 @@ const AuthPersonalizeRoute = AuthPersonalizeRouteImport.update({
   path: '/personalize',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthPlayRoute = AuthPlayRouteImport.update({
+  id: '/play',
+  path: '/play',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthProjectsRoute = AuthProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthNotificationsRoute
   '/onboarding': typeof AuthOnboardingRoute
   '/personalize': typeof AuthPersonalizeRoute
+  '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
   '/settings': typeof AuthSettingsRoute
@@ -365,6 +372,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthNotificationsRoute
   '/onboarding': typeof AuthOnboardingRoute
   '/personalize': typeof AuthPersonalizeRoute
+  '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
   '/settings': typeof AuthSettingsRoute
@@ -414,6 +422,7 @@ export interface FileRoutesById {
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/onboarding': typeof AuthOnboardingRoute
   '/_auth/personalize': typeof AuthPersonalizeRoute
+  '/_auth/play': typeof AuthPlayRoute
   '/_auth/projects': typeof AuthProjectsRoute
   '/_auth/search': typeof AuthSearchRoute
   '/_auth/settings': typeof AuthSettingsRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/personalize'
+    | '/play'
     | '/projects'
     | '/search'
     | '/settings'
@@ -510,6 +520,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/personalize'
+    | '/play'
     | '/projects'
     | '/search'
     | '/settings'
@@ -558,6 +569,7 @@ export interface FileRouteTypes {
     | '/_auth/notifications'
     | '/_auth/onboarding'
     | '/_auth/personalize'
+    | '/_auth/play'
     | '/_auth/projects'
     | '/_auth/search'
     | '/_auth/settings'
@@ -800,6 +812,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthPersonalizeRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/play': {
+      id: '/_auth/play'
+      path: '/play'
+      fullPath: '/play'
+      preLoaderRoute: typeof AuthPlayRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/projects': {
       id: '/_auth/projects'
       path: '/projects'
@@ -937,6 +956,7 @@ interface AuthRouteRouteChildren {
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthOnboardingRoute: typeof AuthOnboardingRoute
   AuthPersonalizeRoute: typeof AuthPersonalizeRoute
+  AuthPlayRoute: typeof AuthPlayRoute
   AuthProjectsRoute: typeof AuthProjectsRoute
   AuthSearchRoute: typeof AuthSearchRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
@@ -977,6 +997,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthOnboardingRoute: AuthOnboardingRoute,
   AuthPersonalizeRoute: AuthPersonalizeRoute,
+  AuthPlayRoute: AuthPlayRoute,
   AuthProjectsRoute: AuthProjectsRoute,
   AuthSearchRoute: AuthSearchRoute,
   AuthSettingsRoute: AuthSettingsRoute,

@@ -220,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Gyorsbillentyűk bezárása",
   "nav.commonGround": "Közös pontok",
   "nav.daily": "Napi kérdés",
+  "nav.play": "Alkalmazások és játékok",
   "nav.developers": "Fejlesztői beállítások",
   "nav.drafts": "Piszkozatok",
   "nav.events": "Események",

@@ -27,6 +27,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   tags: "title.hashtag",
   live: "live.pageTitle",
   daily: "title.daily",
+  play: "nav.play",
   projects: "title.projects",
   "time-capsule": "title.timeCapsule",
   ask: "title.ask",
