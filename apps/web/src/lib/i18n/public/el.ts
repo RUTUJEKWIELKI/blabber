@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Αποδοχή",
+  "chat.decline": "Απόρριψη",
+  "chat.channel": "Κανάλι",
+  "chat.group": "Ομάδα",
+  "chat.joined": "Συμμετέχετε πλέον στη συζήτηση.",
+  "chat.requestDeclined": "Το αίτημα απορρίφθηκε.",
+  "contentUi.unnamedConversation": "Συζήτηση χωρίς όνομα",
   "botOAuth.title": "Εφαρμογές OAuth",
   "botOAuth.body": "Καταχώρισε μια εφαρμογή που μπορεί να ζητά πρόσβαση στις δημόσιες αναρτήσεις των χρηστών. Απαιτείται πάντα η συγκατάθεσή τους.",
   "botOAuth.name": "Όνομα εφαρμογής",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Κλείσιμο συντομεύσεων",
   "nav.commonGround": "Κοινά ενδιαφέροντα",
   "nav.daily": "Σήμερα",
+  "nav.play": "Εφαρμογές και παιχνίδια",
   "nav.developers": "Ρυθμίσεις προγραμματιστών",
   "nav.drafts": "Πρόχειρα",
   "nav.events": "Εκδηλώσεις",

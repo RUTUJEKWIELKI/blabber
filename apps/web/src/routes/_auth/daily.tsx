@@ -1,6 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarHeart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -281,6 +281,7 @@ function DailyPage() {
             )}
 
             <LightGrid />
+            <Link to="/play" search={{}} className="mt-4 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t("nav.play")}</Link>
 
             <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.dailyArchive")}</h3>
             {archive.isPending ? (

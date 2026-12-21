@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Accepteren",
+  "chat.decline": "Weigeren",
+  "chat.channel": "Kanaal",
+  "chat.group": "Groep",
+  "chat.joined": "Je neemt nu deel aan het gesprek.",
+  "chat.requestDeclined": "Verzoek geweigerd.",
+  "contentUi.unnamedConversation": "Naamloos gesprek",
   "botOAuth.title": "OAuth-apps",
   "botOAuth.body": "Registreer een app die gebruikers om toegang tot hun openbare berichten kan vragen. Daarvoor is altijd hun toestemming nodig.",
   "botOAuth.name": "Appnaam",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Sneltoetsen sluiten",
   "nav.commonGround": "Raakvlakken",
   "nav.daily": "Vandaag",
+  "nav.play": "Apps en games",
   "nav.developers": "Ontwikkelaarsinstellingen",
   "nav.drafts": "Concepten",
   "nav.events": "Evenementen",

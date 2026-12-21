@@ -9,6 +9,7 @@ import { cachedViewer, setCachedViewer, subscribeViewer } from "@/lib/viewer-cac
 import { translate, useI18n } from "@/lib/i18n";
 import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/lib/message-share";
 import { getLanguage } from "@/lib/preferences";
+import { playReturnPath } from "@/lib/play-hub";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
 export const Route = createFileRoute("/_auth")({
@@ -30,7 +31,8 @@ export const Route = createFileRoute("/_auth")({
       const share = cause === "preload"
         ? undefined
         : readMessageShare(location.pathname, location.searchStr, location.hash);
-      const returnTo = share && rememberMessageShare(share) ? MESSAGE_SHARE_RESUME : location.pathname;
+      const returnTo = share && rememberMessageShare(share) ? MESSAGE_SHARE_RESUME :
+        location.pathname.replace(/\/$/, "") === "/play" ? playReturnPath(location.searchStr) : location.pathname;
       throw redirect({
         to: "/login",
         search: { returnTo },

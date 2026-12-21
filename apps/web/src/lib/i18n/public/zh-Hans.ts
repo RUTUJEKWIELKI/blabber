@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "接受",
+  "chat.decline": "拒绝",
+  "chat.channel": "频道",
+  "chat.group": "群组",
+  "chat.joined": "已加入会话。",
+  "chat.requestDeclined": "已拒绝请求。",
+  "contentUi.unnamedConversation": "未命名会话",
   "botOAuth.title": "OAuth 应用",
   "botOAuth.body": "注册一个可请求访问用户公开帖子的应用。授权始终需要用户同意。",
   "botOAuth.name": "应用名称",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "关闭快捷键列表",
   "nav.commonGround": "共同点",
   "nav.daily": "每日一问",
+  "nav.play": "应用与游戏",
   "nav.developers": "开发者设置",
   "nav.drafts": "草稿",
   "nav.events": "活动",

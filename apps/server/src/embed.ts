@@ -117,6 +117,18 @@ function handle(username: string | null): string {
   return username ? `@${username}` : "";
 }
 
+function profileTitle(profile: PublicProfile, language: SupportedLanguage) {
+  return profile.username
+    ? translateServer(language, "onIncommonHandle", { name: profile.name, handle: handle(profile.username) })
+    : translateServer(language, "onIncommon", { name: profile.name });
+}
+
+function profileCounts(profile: PublicProfile, language: SupportedLanguage) {
+  const count = translateServer(language, "posts", { count: profile.postCount });
+  return profile.followerCount === null
+    ? [count] : [count, translateServer(language, "followers", { count: profile.followerCount })];
+}
+
 function isHttpUrl(value: string | null | undefined): value is string {
   return typeof value === "string" && /^https?:\/\//i.test(value);
 }
@@ -136,10 +148,11 @@ export function richTextHtml(content: string, webOrigin: string): string {
       `${pre}<a href="${web}/users/by-username/${user}" target="_blank" rel="noopener">@${user}</a>`);
 }
 
-type Meta = { title: string; description: string; url: string; image: string; imageType?: string; type: string; author?: string; publishedTime?: string; oembedUrl?: string; noindex?: boolean };
+type Meta = { title: string; description: string; url: string; image: string; imageType?: string; imageAlt?: string; type: string; author?: string; publishedTime?: string; oembedUrl?: string; noindex?: boolean };
 
 function metaTags(meta: Meta): string {
   const e = escapeHtml;
+  const imageAlt = truncate(meta.imageAlt ?? meta.description, 120);
   const lines = [
     `<title>${e(meta.title)}</title>`,
     `<meta name="description" content="${e(meta.description)}" />`,
@@ -157,13 +170,14 @@ function metaTags(meta: Meta): string {
     `<meta property="og:image:height" content="${OG_HEIGHT}" />`,
     meta.image.startsWith("https://") ? `<meta property="og:image:secure_url" content="${e(meta.image)}" />` : "",
     meta.imageType ? `<meta property="og:image:type" content="${e(meta.imageType)}" />` : "",
-    `<meta property="og:image:alt" content="${e(truncate(meta.description, 120))}" />`,
+    `<meta property="og:image:alt" content="${e(imageAlt)}" />`,
     meta.author ? `<meta property="article:author" content="${e(meta.author)}" />` : "",
     meta.publishedTime ? `<meta property="article:published_time" content="${e(meta.publishedTime)}" />` : "",
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${e(meta.title)}" />`,
     `<meta name="twitter:description" content="${e(meta.description)}" />`,
     `<meta name="twitter:image" content="${e(meta.image)}" />`,
+    `<meta name="twitter:image:alt" content="${e(imageAlt)}" />`,
     meta.oembedUrl
       ? `<link rel="alternate" type="application/json+oembed" href="${e(meta.oembedUrl)}" title="${e(meta.title)}" />`
       : "",
@@ -255,7 +269,7 @@ export function renderNotFoundPage(kind: "post" | "profile", serverOrigin: strin
   );
 }
 
-function ogImageUrl(server: string, kind: "posts" | "users", value: string, language: SupportedLanguage) {
+function ogImageUrl(server: string, kind: "posts" | "users" | "profiles", value: string, language: SupportedLanguage) {
   return `${server}/og/${kind}/${encodeURIComponent(value)}.png?lang=${language}`;
 }
 
@@ -390,7 +404,7 @@ export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; the
 export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage }): string {
   const language = opts.language ?? "en";
   const web = trimOrigin(opts.webOrigin);
-  const profileUrl = `${web}/users/${encodeURIComponent(profile.id)}`;
+  const profileUrl = `${web}/profile/${encodeURIComponent(profile.id)}`;
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
   const inner = `<section class="card" aria-label="${escapeHtml(translateServer(language, "profileOf", { name: profile.name }))}">
       <div class="head">
@@ -419,7 +433,8 @@ export function renderEmbedNotFound(kind: "post" | "profile", theme: EmbedTheme,
 
 /* ---------- oEmbed ---------- */
 
-export type OembedTarget = { kind: "post"; id: string } | { kind: "user"; username: string };
+type ProfileKey = { id: string } | { username: string };
+export type OembedTarget = { kind: "post"; id: string } | ({ kind: "user" } & ProfileKey);
 
 export function parseOembedTarget(rawUrl: string): OembedTarget | null {
   let pathname: string;
@@ -428,11 +443,17 @@ export function parseOembedTarget(rawUrl: string): OembedTarget | null {
   } catch {
     pathname = rawUrl.split("?")[0] ?? "";
   }
-  const post = pathname.match(/^\/s\/posts\/([^/]+)\/?$/);
-  if (post?.[1]) return { kind: "post", id: decodeURIComponent(post[1]) };
-  const user = pathname.match(/^\/s\/users\/([^/]+)\/?$/);
-  if (user?.[1]) return { kind: "user", username: decodeURIComponent(user[1]).replace(/^@/, "") };
-  return null;
+  try {
+    const post = pathname.match(/^\/s\/posts\/([^/]+)\/?$/);
+    if (post?.[1]) return { kind: "post", id: decodeURIComponent(post[1]) };
+    const profile = pathname.match(/^\/(?:s\/profiles|profile)\/([A-Za-z0-9_-]{1,128})\/?$/);
+    if (profile?.[1]) return { kind: "user", id: profile[1] };
+    const user = pathname.match(/^\/s\/users\/([^/]+)\/?$/);
+    if (user?.[1]) return { kind: "user", username: decodeURIComponent(user[1]).replace(/^@/, "") };
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function oembedHtml(embedUrl: string, title: string, width: number, height: number): string {
@@ -570,9 +591,9 @@ async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | n
   };
 }
 
-async function fetchProfile(db: PublicSnapshot, username: string): Promise<PublicProfile | null> {
+async function fetchProfile(db: PublicSnapshot, key: ProfileKey): Promise<PublicProfile | null> {
   const user = await db.user.findFirst({
-    where: { username: username.replace(/^@/, "").toLowerCase() },
+    where: "id" in key ? { id: key.id } : { username: key.username.replace(/^@/, "").toLowerCase() },
     select: {
       id: true, name: true, username: true, image: true, bio: true, website: true,
       city: true, country: true, createdAt: true, isPrivate: true, suspendedUntil: true,
@@ -657,7 +678,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   const server = trimOrigin(options.serverOrigin);
   const { db } = options;
   const postById = (id: string) => readPublic(db, (tx) => fetchPost(tx, id));
-  const profileByName = (username: string) => readPublic(db, (tx) => fetchProfile(tx, username));
+  const profileBy = (key: ProfileKey) => readPublic(db, (tx) => fetchProfile(tx, key));
 
   const homeShare = async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
@@ -694,11 +715,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     return html(reply, renderSharePage(
       {
         title,
-        description: plainTextSnippet(post.content, 200),
+        description: plainTextSnippet(post.content, 200) || translateServer(language, "postBy", { name: post.author.name }),
         url: shareUrl,
         image,
         imageType: OG_MIME,
         type: "article",
+        imageAlt: title,
         author: post.author.name,
         publishedTime: post.createdAt.toISOString(),
         oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
@@ -717,39 +739,43 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   fastify.get("/posts/:id", postShare);
   fastify.get("/posts/:id/", postShare);
 
-  const profileShare = async (req: Request, reply: Reply) => {
+  const profileShare = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
-    const profile = await profileByName(req.params.username ?? "");
-    if (!profile || !profile.username) return html(reply, renderNotFoundPage("profile", server, language), 404);
-    const shareUrl = `${server}/s/users/${encodeURIComponent(profile.username)}`;
-    const image = ogImageUrl(server, "users", profile.username, language);
-    const description = profile.bio
-      ? plainTextSnippet(profile.bio, 200)
-      : translateServer(language, "profileStats", {
-          name: profile.name,
-          handle: `@${profile.username}`,
-          posts: translateServer(language, "posts", { count: profile.postCount }),
-          followers: profile.followerCount === null ? "" : translateServer(language, "followers", { count: profile.followerCount }),
-        });
+    const value = kind === "profiles" ? req.params.id : req.params.username;
+    if (!value || !/^[@A-Za-z0-9_-]{1,128}$/.test(value)) {
+      return html(reply, renderNotFoundPage("profile", server, language), 404);
+    }
+    const profile = await profileBy(kind === "profiles" ? { id: value } : { username: value });
+    if (!profile || (kind === "users" && !profile.username)) return html(reply, renderNotFoundPage("profile", server, language), 404);
+    const shareKey = kind === "profiles" ? profile.id : profile.username!;
+    const shareUrl = `${server}/s/${kind}/${encodeURIComponent(shareKey)}`;
+    const image = ogImageUrl(server, kind, shareKey, language);
+    const title = profileTitle(profile, language);
+    const description = (profile.bio && plainTextSnippet(profile.bio, 200)) ||
+      [title, ...profileCounts(profile, language)].join(" · ");
     return html(reply, renderSharePage(
       {
-        title: translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` }),
+        title,
         description,
         url: shareUrl,
         image,
         imageType: OG_MIME,
         type: "profile",
+        imageAlt: translateServer(language, "profileOf", { name: profile.name }),
         oembedUrl: `${server}/oembed?url=${encodeURIComponent(shareUrl)}&format=json`,
       },
-      `${web}/users/${encodeURIComponent(profile.id)}`,
+      `${web}/profile/${encodeURIComponent(profile.id)}`,
       description,
       language,
     ));
   };
-  fastify.get("/s/users/:username", profileShare);
-  fastify.get("/users/by-username/:username", profileShare);
-  fastify.get("/users/by-username/:username/", profileShare);
+  fastify.get("/s/users/:username", profileShare("users"));
+  fastify.get("/users/by-username/:username", profileShare("users"));
+  fastify.get("/users/by-username/:username/", profileShare("users"));
+  fastify.get("/s/profiles/:id", profileShare("profiles"));
+  fastify.get("/profile/:id", profileShare("profiles"));
+  fastify.get("/profile/:id/", profileShare("profiles"));
 
   fastify.get("/embed/posts/:id", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -761,15 +787,21 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     return html(reply, renderPostEmbed(post, { webOrigin: web, theme, language }));
   });
 
-  fastify.get("/embed/users/:username", async (req, reply) => {
+  const profileEmbed = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const profile = await profileByName(req.params.username ?? "");
+    const value = kind === "profiles" ? req.params.id : req.params.username;
     embedHeaders(reply);
-    if (!profile) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
+    if (!value || !/^[@A-Za-z0-9_-]{1,128}$/.test(value)) {
+      return html(reply, renderEmbedNotFound("profile", theme, language), 404);
+    }
+    const profile = await profileBy(kind === "profiles" ? { id: value } : { username: value });
+    if (!profile || (kind === "users" && !profile.username)) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
     return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
-  });
+  };
+  fastify.get("/embed/users/:username", profileEmbed("users"));
+  fastify.get("/embed/profiles/:id", profileEmbed("profiles"));
 
   fastify.get("/og/default.png", async (_req, reply) => {
     return png(reply, await defaultOgPng(), "public, max-age=86400");
@@ -786,6 +818,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     if (!post) return ogNotFound(reply, language);
     if (file.legacy) return redirectOg(reply, ogImageUrl(server, "posts", post.id, language));
     return png(reply, await renderOgPng({
+      kind: "post",
       heading: post.author.name,
       subheading: handle(post.author.username),
       body: plainTextSnippet(post.content, 320),
@@ -793,24 +826,25 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     }));
   });
 
-  fastify.get("/og/users/:file", async (req, reply) => {
+  const profileImage = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const file = parseOgFile(req.params.file);
     if (!file) return ogNotFound(reply, language);
-    const profile = await profileByName(file.id);
-    if (!profile?.username) return ogNotFound(reply, language);
-    if (file.legacy) return redirectOg(reply, ogImageUrl(server, "users", profile.username, language));
+    const profile = await profileBy(kind === "profiles" ? { id: file.id } : { username: file.id });
+    if (!profile || (kind === "users" && !profile.username)) return ogNotFound(reply, language);
+    if (file.legacy) return redirectOg(reply, ogImageUrl(server, kind, kind === "profiles" ? profile.id : profile.username!, language));
     return png(reply, await renderOgPng({
+      kind: "profile",
       heading: profile.name,
       subheading: handle(profile.username),
-      body: profile.bio ? plainTextSnippet(profile.bio, 320) : [
-        translateServer(language, "posts", { count: profile.postCount }),
-        profile.followerCount === null ? null : translateServer(language, "followers", { count: profile.followerCount }),
-      ].filter(Boolean).join(" · "),
+      body: (profile.bio && plainTextSnippet(profile.bio, 320)) || profileCounts(profile, language).join(" · "),
       tagline: translateServer(language, "tagline"),
     }));
-  });
+  };
+
+  fastify.get("/og/users/:file", profileImage("users"));
+  fastify.get("/og/profiles/:file", profileImage("profiles"));
 
   fastify.get("/oembed", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -849,11 +883,13 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         }));
     }
 
-    const profile = await profileByName(target.username);
-    if (!profile || !profile.username) {
+    const profile = await profileBy(target);
+    if (!profile || (!("id" in target) && !profile.username)) {
       return reply.status(404).header("content-type", "application/json").send(JSON.stringify({ error: translateServer(language, "errorProfileNotFound") }));
     }
-    const title = translateServer(language, "onIncommonHandle", { name: profile.name, handle: `@${profile.username}` });
+    const title = profileTitle(profile, language);
+    const kind = Object.hasOwn(target, "id") ? "profiles" : "users";
+    const shareKey = kind === "profiles" ? profile.id : profile.username!;
     return reply.status(200).header("content-type", "application/json; charset=utf-8")
       .send(JSON.stringify({
         version: "1.0",
@@ -862,9 +898,9 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         provider_url: web,
         title,
         author_name: profile.name,
-        author_url: `${server}/s/users/${encodeURIComponent(profile.username)}`,
-        ...oembedThumbnail(ogImageUrl(server, "users", profile.username, language)),
-        html: oembedHtml(`${server}/embed/users/${encodeURIComponent(profile.username)}?lang=${language}`, title, width, 220),
+        author_url: `${server}/s/${kind}/${encodeURIComponent(shareKey)}`,
+        ...oembedThumbnail(ogImageUrl(server, kind, shareKey, language)),
+        html: oembedHtml(`${server}/embed/${kind}/${encodeURIComponent(shareKey)}?lang=${language}`, title, width, 220),
         width,
         height: 220,
       }));

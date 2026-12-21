@@ -36,8 +36,7 @@ Availability depends on the host, your account, membership and browser.
 email, then use the link in the email to open `/reset-password`. If the
 link is missing or expired, use **Reset your password** on that screen
 to request a new one. Email delivery must be
-configured by the host. The separate `/neon-signup` screen is only for
-hosts that configure Neon Auth; it is not the regular registration page.
+configured by the host.
 
 ## Navigation and shortcuts
 
@@ -278,7 +277,8 @@ from saving a copy.
 1. Choose **Message** on a profile. Open **Messages** (`/messages`) to
    return to your conversations. Check **Requests** to accept or decline
    new requests, or **Archived** for conversations you moved out of view.
-2. For a group discussion, choose **New group** and add members. For
+2. For a group discussion, choose **New group**. You can invite people, but
+   they only become members if they accept. For
    announcements, use **New channel**. Select **Public channel (listed in
    the catalog)** to let other people find it in **Channel catalog** and
    subscribe. Posting requires the appropriate role; subscribers can use
@@ -295,8 +295,20 @@ from saving a copy.
 5. In **Conversation settings**, set a nickname, folder or wallpaper,
    mute alerts, or archive the conversation. Managers have additional
    controls for invitations, roles and announcements. **Messages →
-   Chat privacy** covers messages, calls, read receipts, activity status
+   Chat privacy** covers messages, calls, group and channel invitations, read receipts, activity status
    and, where supported, push notifications on this device.
+
+### Control who can invite you
+
+Under **Settings → Privacy**, choose who can send you group and channel
+invitations: people you follow who also follow you (the default), everyone,
+or nobody. You can also find this control under **Messages → Chat privacy**.
+These choices never let someone add you without consent. Invited users see
+a separate entry in **Messages**, where they can accept or decline. Before
+accepting, they don't appear as members and the invitation itself does not
+grant access to private conversation history. Blocking works in either
+direction. This does not change existing memberships or stop you from
+choosing to join a public channel or following a valid invite link yourself.
 
 ### Open a shared invitation
 

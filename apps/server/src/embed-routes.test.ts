@@ -8,6 +8,7 @@ import sharp from "sharp";
 import { registerEmbedRoutes } from "./embed";
 import { loggablePath, registerMaintenance, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
+import { drawOgPng } from "./og-png";
 
 /**
  * Regression tests for the embed 500 / double-response bug:
@@ -64,7 +65,7 @@ function fakeDb() {
       findMany: async () => [],
     },
     user: {
-      findFirst: async ({ where }: any) => (where.username === "ada" ? profile : null),
+      findFirst: async ({ where }: any) => (where.username === "ada" || where.id === "u1" ? profile : null),
       findMany: async () => [],
     },
     accountState: { findMany: async () => [] },
@@ -454,14 +455,20 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
 
   const cards = [
     ["/s/", "/og/default.png"],
-    ["/s/explore", "/og/default.png"],
-    ["/s/tags/news", "/og/default.png"],
+    ["/s/explore", "/og/explore.png?lang=en"],
+    ["/explore", "/og/explore.png?lang=en"],
+    ["/s/tags/news", "/og/tags/news.png?lang=en"],
+    ["/tags/news", "/og/tags/news.png?lang=en"],
+    ["/s/tags/%C5%BC%C3%B3%C5%82w", "/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"],
     ["/s/posts/post1", "/og/posts/post1.png?lang=en"],
     ["/posts/post1", "/og/posts/post1.png?lang=en"],
     ["/posts/post1/", "/og/posts/post1.png?lang=en"],
     ["/s/users/ada", "/og/users/ada.png?lang=en"],
     ["/users/by-username/ada", "/og/users/ada.png?lang=en"],
     ["/users/by-username/ada/", "/og/users/ada.png?lang=en"],
+    ["/s/profiles/u1", "/og/profiles/u1.png?lang=en"],
+    ["/profile/u1", "/og/profiles/u1.png?lang=en"],
+    ["/profile/u1/", "/og/profiles/u1.png?lang=en"],
   ] as const;
   const images = new Map<string, Buffer>();
   for (const [url, imagePath] of cards) {
@@ -471,13 +478,19 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${SERVER}${imagePath}"`), url);
     assert.ok(page.body.includes(`<meta name="twitter:image" content="${SERVER}${imagePath}"`), url);
     assert.ok(page.body.includes('<meta property="og:image:type" content="image/png"'), url);
+    assert.ok(page.body.includes('<meta name="twitter:image:alt" content="'), url);
     assert.ok(!page.body.includes(avatar), url);
     if (images.has(imagePath)) continue;
     const raster = await app.inject({ url: imagePath });
     assert.equal(raster.statusCode, 200, imagePath);
     assert.equal(raster.headers["content-type"], "image/png");
     assert.equal(raster.headers["x-content-type-options"], "nosniff");
-    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png" ? "public, max-age=86400" : "no-store");
+    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png" ? "public, max-age=86400"
+      : imagePath.startsWith("/og/explore.png") ? "public, max-age=3600" : "no-store");
+    const head = await app.inject({ method: "HEAD", url: imagePath });
+    assert.equal(head.statusCode, 200);
+    assert.equal(head.headers["content-type"], "image/png");
+    assert.equal(head.body, "");
     assert.equal(raster.rawPayload.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     const { width, height, format } = await sharp(raster.rawPayload).metadata();
     assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: "png" });
@@ -487,7 +500,12 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
   assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en"), images.get("/og/default.png"), "a live post should render its own card");
   assert.notDeepEqual(images.get("/og/users/ada.png?lang=en"), images.get("/og/default.png"), "a live profile should render its own card");
 
-  for (const [url, imagePath] of [["/s/posts/post1", "/og/posts/post1.png"], ["/s/users/ada", "/og/users/ada.png"]]) {
+  assert.deepEqual(images.get("/og/profiles/u1.png?lang=en"), images.get("/og/users/ada.png?lang=en"));
+  assert.notDeepEqual(images.get("/og/explore.png?lang=en"), images.get("/og/tags/news.png?lang=en"));
+  assert.notDeepEqual(images.get("/og/tags/news.png?lang=en"), images.get("/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"));
+  assert.equal((await app.inject({ url: "/og/tags/123.png" })).statusCode, 404);
+  assert.equal((await app.inject({ url: "/og/tags/news.svg" })).statusCode, 404);
+  for (const [url, imagePath] of [["/s/posts/post1", "/og/posts/post1.png"], ["/s/users/ada", "/og/users/ada.png"], ["/s/profiles/u1", "/og/profiles/u1.png"]]) {
     const oembed = await app.inject({ url: "/oembed?lang=en&url=" + encodeURIComponent(SERVER + url) });
     assert.equal(oembed.statusCode, 200);
     const { thumbnail_url, thumbnail_width, thumbnail_height } = oembed.json();
@@ -510,7 +528,7 @@ test("profile crawler and raster output track live visibility", async t => {
   t.after(() => app.close());
   for (const isHidden of [false, true]) {
     isPrivate = isHidden;
-    for (const url of ["/og/users/ada.png", "/users/by-username/ada", "/s/users/ada"]) {
+    for (const url of ["/og/users/ada.png", "/users/by-username/ada", "/s/users/ada", "/og/profiles/u1.png", "/profile/u1", "/s/profiles/u1", "/embed/profiles/u1", "/oembed?url=" + encodeURIComponent(SERVER + "/s/profiles/u1")]) {
       const sessionless = await app.inject({ url });
       assert.equal(sessionless.statusCode, isHidden ? 404 : 200, url);
       assert.equal(sessionless.headers["cache-control"], "no-store");
@@ -522,7 +540,38 @@ test("profile crawler and raster output track live visibility", async t => {
   }
 });
 
-test("routing selects the preview service only for raw posts and username profiles with known crawler agents", () => {
+test("canonical profile metadata also works without a username; old username routes remain unavailable", async t => {
+  const match = (key: { where: { id?: string } }) => key.where.id === "u1" ? { ...profile, username: null } : null;
+  const app = publicApp({ ...fakeDb(), user: { findFirst: async (key: Parameters<typeof match>[0]) => match(key) } });
+  t.after(() => app.close());
+  for (const url of ["/profile/u1", "/s/profiles/u1", "/embed/profiles/u1", "/og/profiles/u1.png"]) {
+    assert.equal((await app.inject({ url })).statusCode, 200, url);
+  }
+  for (const url of ["/users/by-username/ada", "/og/users/ada.png", "/profile/unknown"]) {
+    assert.equal((await app.inject({ url })).statusCode, 404, url);
+  }
+  const share = await app.inject({ url: "/profile/u1" });
+  assert.doesNotMatch(share.body, /@null|@undefined/);
+  const oembed = await app.inject({ url: "/oembed?url=" + encodeURIComponent(SERVER + "/s/profiles/u1") });
+  assert.equal(oembed.statusCode, 200);
+  assert.ok(oembed.json().html.includes("/embed/profiles/u1"));
+});
+
+test("raster layouts stay bounded and distinct for long and multilingual copy", async () => {
+  const exotic = 'Żółw <span foreground="green">مرحبا</span> Друзі ' + "e\u0301".repeat(220);
+  const [postCard, profileCard] = await Promise.all([
+    drawOgPng({ kind: "post", heading: exotic, subheading: "@turtle", body: exotic, tagline: "incommon" }),
+    drawOgPng({ kind: "profile", heading: exotic, subheading: "@turtle", body: exotic, tagline: "incommon" }),
+  ]);
+  assert.notDeepEqual(postCard, profileCard);
+  for (const picture of [postCard, profileCard]) {
+    const { format, width, height } = await sharp(picture).metadata();
+    assert.deepEqual({ format, width, height }, { format: "png", width: 1200, height: 630 });
+    assert.ok(picture.length < 200_000, "keep a crawler-friendly payload bound");
+  }
+});
+
+test("routing selects the preview service only for raw public deep links with known crawler agents", () => {
   type Rewrite = { source: string; has?: { type: string; key: string; value: string }[]; destination: { service: string } };
   const { rewrites }: { rewrites: Rewrite[] } = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8"));
   function service(path: string, agent: string) {
@@ -532,7 +581,7 @@ test("routing selects the preview service only for raw posts and username profil
       ),
     )?.destination.service;
   }
-  for (const path of ["/posts/post1", "/posts/post1/", "/users/by-username/ada"]) {
+  for (const path of ["/posts/post1", "/posts/post1/", "/users/by-username/ada", "/profile/u1", "/profile/u1/", "/explore", "/tags/news", "/tags/%C5%BC%C3%B3%C5%82w"]) {
     assert.equal(service(path, "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"), "server");
     assert.equal(service(path, "TelegramBot (like TwitterBot)"), "server");
     assert.equal(service(path, "Mozilla/5.0 Chrome/151.0.0.0"), "web");

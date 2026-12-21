@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **430** procedures registered by the app router.
+This source-generated inventory lists all **434** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -172,6 +172,15 @@ Source: `packages/api/src/routers/chat.ts`.
 | `chat.endLiveRoom` | mutation | Session | Schema |
 | `chat.getChatPrivacy` | query | Session | None declared |
 | `chat.updateChatPrivacy` | mutation | Session | Schema |
+
+## groupInvitations
+
+Source: `packages/api/src/routers/group-invitations.ts`.
+
+| Procedure | Operation | Base authentication | Input |
+| --- | --- | --- | --- |
+| `groupInvitations.list` | query | Session | Schema |
+| `groupInvitations.respond` | mutation | Session | Schema |
 
 ## etap1
 
@@ -460,6 +469,8 @@ Source: `packages/api/src/routers/account.ts`.
 | `account.markLoginEventsSeen` | mutation | Session | None declared |
 | `account.sessions` | query | Session | None declared |
 | `account.revokeSession` | mutation | Session | Schema |
+| `account.groupInvitePreference` | query | Session | Schema |
+| `account.setGroupInvitePreference` | mutation | Session | Schema |
 | `account.setFieldVisibility` | mutation | Session | Schema |
 | `account.updatePrivacy` | mutation | Session | Schema |
 | `account.deactivate` | mutation | Session | None declared |

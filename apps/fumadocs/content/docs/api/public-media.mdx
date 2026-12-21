@@ -132,6 +132,10 @@ route returns `503` with `{ "error": "link_preview_disabled" }` and
 retry or fetch the page from the browser as a fallback. Keep the link
 in the post text and allow publishing without a card.
 
+Existing post link metadata can render as a text-only card with the
+destination hostname, title, and optional summary. The card does not
+load an author-supplied thumbnail or contact the destination.
+
 This does not disable sharing incommon posts or profiles via oEmbed.
 
 ## Subscribe and index

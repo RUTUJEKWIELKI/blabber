@@ -23,6 +23,13 @@ describe("getAuthDestination", () => {
     },
   );
 
+  it("preserves only a known game across sign-in", () => {
+    expect(getAuthDestination("/play?game=merge-blocks&next=https://other.example")).toBe("/play?game=merge-blocks");
+    expect(getAuthDestination("/play?game=unknown")).toBe("/play");
+    expect(getAuthDestination("/play?game=merge-blocks&game=light-grid")).toBe("/play");
+    expect(getAuthDestination("//other.example/play?game=merge-blocks")).toBe("/home");
+  });
+
   it("rejects anything that could leave the origin", () => {
     expect(getAuthDestination(undefined)).toBe("/home");
     expect(getAuthDestination("https://evil.example")).toBe("/home");

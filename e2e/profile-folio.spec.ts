@@ -71,16 +71,27 @@ test("Profile: a decorative cover stays compact without shrinking an uploaded co
   expect(decorativeHeight).toBeLessThanOrEqual(112);
 
   await profile.getByRole("link", { name: "Edit profile" }).click();
-  await page.getByLabel("Upload banner image", { exact: true }).setInputFiles({
+  const editor = page.getByRole("region", { name: "Profile extras", exact: true });
+  await editor.getByLabel("Upload banner image", { exact: true }).setInputFiles({
     name: "cover.png",
     mimeType: "image/png",
     buffer: PNG_1X1,
   });
-  await expect(page.getByRole("button", { name: "Remove banner image", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save profile details", exact: true }).click();
-  await expect(page.getByText("Profile details saved.", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Remove banner image", exact: true })).toBeVisible();
+  const previewImage = editor.getByRole("figure", { name: "Live preview", exact: true })
+    .locator("figure[aria-hidden='true'] img");
+  await expect(previewImage).toHaveJSProperty("naturalWidth", 1);
+  const uploadedUrl = await previewImage.getAttribute("src");
+  expect(uploadedUrl).toBeTruthy();
+
+  // Save the editor that owns the banner, not the adjacent layout/details form.
+  await editor.getByRole("button", { name: "Save profile images and extras", exact: true }).click();
+  await expect(page.getByText("Profile extras saved", { exact: true })).toBeVisible();
+
   await page.goto("/profile");
-  await expect(cover.locator("img")).toHaveJSProperty("naturalWidth", 1);
+  const savedImage = cover.locator("img");
+  await expect(savedImage).toHaveAttribute("src", uploadedUrl!);
+  await expect(savedImage).toHaveJSProperty("naturalWidth", 1);
   expect(await cover.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(decorativeHeight);
 });
 

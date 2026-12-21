@@ -1,5 +1,6 @@
 import { hasMessageShareResume, MESSAGE_SHARE_RESUME } from "./message-share";
 import { navPageForPath } from "./navigation";
+import { playReturnPath } from "./play-hub";
 
 export function isDiscussionPath(path: string): boolean {
   return /^\/posts\/[A-Za-z0-9_-]{1,128}\/?$/.test(path);
@@ -17,6 +18,7 @@ export function getAuthDestination(returnTo?: string): string {
   const path = pathname.replace(/\/$/, "");
   if (hasMessageShareResume(pathname, search)) return MESSAGE_SHARE_RESUME;
   if (isDiscussionPath(path)) return path;
+  if (path === "/play") return playReturnPath(search);
   if (/^\/(messages|profile|users|users\/by-username)\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
     return path;
   }

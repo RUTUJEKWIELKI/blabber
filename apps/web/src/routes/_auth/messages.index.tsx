@@ -147,7 +147,7 @@ function MessagesPage() {
           )}
           {view === "privacy" && (
             <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
-              <ChatPrivacySettings />
+              <ChatPrivacySettings viewerId={myId} />
             </div>
           )}
         </div>

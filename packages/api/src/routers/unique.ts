@@ -1338,25 +1338,8 @@ export const uniqueRouter = router({
           create: { projectId: application.projectId, userId: application.userId, role: "member" },
           update: {},
         });
-        if (application.project.conversationId) {
-          await db(c)
-            .conversationParticipant.upsert({
-              where: {
-                conversationId_userId: {
-                  conversationId: application.project.conversationId,
-                  userId: application.userId,
-                },
-              },
-              create: {
-                conversationId: application.project.conversationId,
-                userId: application.userId,
-                role: "member",
-                status: "active",
-              },
-              update: { status: "active", leftAt: null },
-            })
-            .catch(() => undefined);
-        }
+        // A project application is not consent to enter its private chat.
+        // Each project member opts in separately using Open project chat.
         await notify(c, application.userId, "project_accepted", {
           projectId: application.projectId,
         });
@@ -1390,37 +1373,47 @@ export const uniqueRouter = router({
     .input(z.object({ projectId: z.string().min(1), userId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const c = ctx as Ctx;
-      const project = await db(c).project.findUnique({ where: { id: input.projectId } });
-      if (!project) throw notFound("Project not found");
-      await requireProjectRole(c, input.projectId, true);
-      if (input.userId === project.ownerId) throw badRequest("The owner cannot be removed");
-      const result = await db(c).projectMember.deleteMany({
-        where: { projectId: input.projectId, userId: input.userId },
-      });
-      if (project.conversationId) {
-        await db(c)
-          .conversationParticipant.updateMany({
+      return db(c).$transaction(async (tx: any) => {
+        await lockProject(tx, input.projectId);
+        const project = await tx.project.findUnique({ where: { id: input.projectId } });
+        if (!project) throw notFound("Project not found");
+        await requireProjectRole({ ...c, db: tx }, input.projectId, true);
+        if (input.userId === project.ownerId) throw badRequest("The owner cannot be removed");
+        const result = await tx.projectMember.deleteMany({
+          where: { projectId: input.projectId, userId: input.userId },
+        });
+        if (project.conversationId && result.count) {
+          await tx.conversationParticipant.updateMany({
             where: { conversationId: project.conversationId, userId: input.userId },
-            data: { status: "removed", leftAt: new Date() },
-          })
-          .catch(() => undefined);
-      }
-      return { removed: result.count > 0 };
+            data: { status: "removed", role: "member", leftAt: new Date() },
+          });
+        }
+        return { removed: result.count > 0 };
+      });
     }),
 
   leaveProject: protectedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const c = ctx as Ctx;
-      const project = await db(c).project.findUnique({ where: { id: input.projectId } });
-      if (!project) throw notFound("Project not found");
-      if (project.ownerId === me(c)) {
-        throw badRequest("The owner cannot leave; delete the project instead");
-      }
-      const result = await db(c).projectMember.deleteMany({
-        where: { projectId: input.projectId, userId: me(c) },
+      return db(c).$transaction(async (tx: any) => {
+        await lockProject(tx, input.projectId);
+        const project = await tx.project.findUnique({ where: { id: input.projectId } });
+        if (!project) throw notFound("Project not found");
+        if (project.ownerId === me(c)) {
+          throw badRequest("The owner cannot leave; delete the project instead");
+        }
+        const result = await tx.projectMember.deleteMany({
+          where: { projectId: input.projectId, userId: me(c) },
+        });
+        if (project.conversationId && result.count) {
+          await tx.conversationParticipant.updateMany({
+            where: { conversationId: project.conversationId, userId: me(c), status: { not: "removed" } },
+            data: { status: "left", role: "member", leftAt: new Date() },
+          });
+        }
+        return { left: result.count > 0 };
       });
-      return { left: result.count > 0 };
     }),
 
   createTask: protectedProcedure
@@ -1559,65 +1552,63 @@ export const uniqueRouter = router({
       return { deleted: true };
     }),
 
-  /** Create (or sync) the project's group conversation; members only. */
+  /** Explicit self-join; project membership alone is not consent to a chat. */
   ensureProjectChat: protectedProcedure
     .input(z.object({ projectId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
+    .mutation(async ({ ctx, input }): Promise<{ conversationId: string; created: boolean }> => {
       const c = ctx as Ctx;
-      await requireProjectRole(c, input.projectId, false);
-      const project = await db(c).project.findUnique({
-        where: { id: input.projectId },
-        include: { members: true },
-      });
-      if (!project) throw notFound("Project not found");
-      if (project.conversationId) {
-        const existing = await db(c).conversation.findUnique({
-          where: { id: project.conversationId },
-          select: { id: true },
-        });
+      const viewerId = me(c);
+      return db(c).$transaction(async (tx: any) => {
+        await lockProject(tx, input.projectId);
+        const project = await tx.project.findUnique({ where: { id: input.projectId } });
+        if (!project) throw notFound("Project not found");
+        await requireProjectRole({ ...c, db: tx }, project.id, false);
+        if (viewerId !== project.ownerId && await blockedEitherWay({ ...c, db: tx }, viewerId, project.ownerId)) {
+          throw forbidden();
+        }
+        const existing = project.conversationId ? await tx.conversation.findUnique({
+          where: { id: project.conversationId }, select: { id: true, type: true },
+        }) : null;
         if (existing) {
-          for (const member of project.members) {
-            await db(c)
-              .conversationParticipant.upsert({
-                where: {
-                  conversationId_userId: {
-                    conversationId: existing.id,
-                    userId: member.userId,
-                  },
-                },
-                create: {
-                  conversationId: existing.id,
-                  userId: member.userId,
-                  role: member.role === "owner" ? "owner" : "member",
-                  status: "active",
-                },
-                update: { status: "active", leftAt: null },
-              })
-              .catch(() => undefined);
+          if (existing.type !== "group") throw forbidden();
+          const blocks = await tx.$queryRaw`
+            SELECT 1 FROM "blocked_user" b
+            JOIN "conversation_participant" cp
+              ON cp."conversationId" = ${existing.id} AND cp.status = 'active'
+             AND ((b."blockerId" = ${viewerId} AND b."blockedId" = cp."userId")
+               OR (b."blockedId" = ${viewerId} AND b."blockerId" = cp."userId"))
+            LIMIT 1`;
+          if (blocks.length) throw forbidden();
+          const key = { conversationId: existing.id, userId: viewerId };
+          const current = await tx.conversationParticipant.findUnique({ where: { conversationId_userId: key } });
+          if (current?.status === "removed") throw forbidden("You were removed from this conversation");
+          if (current?.status !== "active") {
+            // New project owners obtain chat ownership only if it is vacant;
+            // someone who left cannot reclaim an elevated chat role.
+            const role = !current && viewerId === project.ownerId &&
+              !(await tx.conversationParticipant.findFirst({ where: { conversationId: existing.id, role: "owner", status: "active" } }))
+              ? "owner" : "member";
+            await tx.conversationParticipant.createMany({ data: [{ ...key, role, status: "active" }], skipDuplicates: true });
+            await tx.conversationParticipant.updateMany({
+              where: { ...key, status: { in: ["left", "invited", "request"] } },
+              data: { status: "active", role: "member", leftAt: null, joinedAt: new Date() },
+            });
+            const confirmed = await tx.conversationParticipant.findUnique({ where: { conversationId_userId: key } });
+            if (confirmed?.status !== "active") throw forbidden();
           }
           return { conversationId: existing.id, created: false };
         }
-      }
-      const conversation = await db(c).conversation.create({
-        data: {
-          type: "group",
-          name: project.title.slice(0, 100),
-          description: project.description?.slice(0, 500) ?? null,
-          createdById: project.ownerId,
-          participants: {
-            create: project.members.map((m: any) => ({
-              userId: m.userId,
-              role: m.role === "owner" ? "owner" : "member",
-              status: "active",
-            })),
+        const conversation = await tx.conversation.create({
+          data: {
+            type: "group", name: project.title.slice(0, 100),
+            description: project.description?.slice(0, 500) ?? null,
+            createdById: project.ownerId,
+            participants: { create: [{ userId: viewerId, role: viewerId === project.ownerId ? "owner" : "member", status: "active" }] },
           },
-        },
+        });
+        await tx.project.update({ where: { id: project.id }, data: { conversationId: conversation.id } });
+        return { conversationId: conversation.id, created: true };
       });
-      await db(c).project.update({
-        where: { id: project.id },
-        data: { conversationId: conversation.id },
-      });
-      return { conversationId: conversation.id, created: true };
     }),
   /* ---------------------------------------------------------------- */
   /* Time Capsule                                                      */
@@ -2091,6 +2082,11 @@ async function requireProjectMember(ctx: Ctx, projectId: string, userId: string)
   });
   if (!member) throw badRequest("Assignee must be a project member");
   return member;
+}
+
+/** Sequence chat creation, explicit joins and departures on the same project. */
+async function lockProject(tx: any, projectId: string) {
+  await tx.$queryRaw`SELECT id FROM "project" WHERE id = ${projectId} FOR UPDATE`;
 }
 
 /** Returns the viewer's role; throws when not a member (or not manager). */

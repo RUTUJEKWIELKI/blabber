@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, CalendarRange, CircleHelp, Clapperboard, CodeXml, Compass, FolderKanban, AppWindow, Hourglass, Image, LayoutGrid, MapPin, MessagesSquare, Palette, PenLine, Radio, Rss, Settings, Shield, Sprout, UserRound, Users, UsersRound } from "lucide-react";
+import { Activity, CalendarDays, CalendarRange, CircleHelp, Clapperboard, CodeXml, Compass, FolderKanban, Gamepad2, AppWindow, Hourglass, Image, LayoutGrid, MapPin, MessagesSquare, Palette, PenLine, Radio, Rss, Settings, Shield, Sprout, UserRound, Users, UsersRound } from "lucide-react";
 
 import type { MessageKey } from "./i18n";
 
@@ -7,6 +7,7 @@ import type { MessageKey } from "./i18n";
 export const moreDestinations = [
   { page: "live", to: "/live", label: "nav.live", icon: Radio },
   { page: "daily", to: "/daily", label: "nav.daily", icon: CalendarDays },
+  { page: "play", to: "/play", label: "nav.play", icon: Gamepad2 },
   { page: "apps", to: "/apps", label: "botOAuth.title", icon: AppWindow },
   { page: "projects", to: "/projects", label: "nav.projects", icon: FolderKanban },
   { page: "friends", to: "/friends", label: "nav.friends", icon: Users },
@@ -32,7 +33,7 @@ export type MoreDestination = (typeof moreDestinations)[number] | {
 };
 
 export const moreGroups = [
-  { title: "nav.groupDiscover", icon: Compass, pages: ["live", "daily", "feeds", "events", "local"] },
+  { title: "nav.groupDiscover", icon: Compass, pages: ["live", "daily", "play", "feeds", "events", "local"] },
   { title: "nav.groupCommunity", icon: Users, pages: ["friends", "spaces", "ask", "commonGround", "common"] },
   { title: "nav.groupCreate", icon: PenLine, pages: ["projects", "boards", "studio", "timeCapsule", "media", "apps"] },
   { title: "nav.groupAccount", icon: UserRound, pages: ["status", "personalize", "settings", "developers", "admin"] },

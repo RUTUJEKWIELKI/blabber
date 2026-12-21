@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Acceptă",
+  "chat.decline": "Refuză",
+  "chat.channel": "Canal",
+  "chat.group": "Grup",
+  "chat.joined": "Te-ai alăturat conversației.",
+  "chat.requestDeclined": "Cerere refuzată.",
+  "contentUi.unnamedConversation": "Conversație fără nume",
   "botOAuth.title": "Aplicații OAuth",
   "botOAuth.body": "Înregistrează o aplicație care poate cere acces la postările publice ale utilizatorilor. Este întotdeauna necesar acordul acestora.",
   "botOAuth.name": "Numele aplicației",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Închide comenzile rapide",
   "nav.commonGround": "Puncte comune",
   "nav.daily": "Zilnic",
+  "nav.play": "Aplicații și jocuri",
   "nav.developers": "Setări pentru dezvoltatori",
   "nav.drafts": "Ciorne",
   "nav.events": "Evenimente",

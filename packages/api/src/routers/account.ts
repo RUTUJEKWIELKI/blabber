@@ -35,6 +35,12 @@ import { exportPostReferences } from "../lib/post-export";
 const visibilitySchema = z.enum(["everyone", "followers", "onlyMe"]);
 const chatAudienceSchema = z.enum(["everyone", "following", "nobody"]);
 
+const groupInviteAudience = z.enum(["everyone", "mutuals", "nobody"]);
+function parsedInviteAudience(value: unknown): z.infer<typeof groupInviteAudience> {
+  const result = groupInviteAudience.safeParse(value);
+  return result.success ? result.data : "nobody";
+}
+
 const incidentKind = z.enum(["personal", "oauth", "dm"]);
 const incidentSource = z.enum(["github", "gitlab", "npm", "manual"]);
 
@@ -250,6 +256,46 @@ export const accountRouter = router({
     }),
 
   /* ---------------- privacy center ---------------- */
+
+  // The viewer ID scopes query caches after account switches; it is not authorization.
+  groupInvitePreference: protectedProcedure
+    .input(z.strictObject({ userId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const me = ctx.session.user.id;
+      if (input.userId !== me) throw new TRPCError({ code: "FORBIDDEN" });
+      const row = await ctx.db.user.findUniqueOrThrow({
+        where: { id: me }, select: { chatWhoCanInvite: true },
+      });
+      return { audience: parsedInviteAudience(row.chatWhoCanInvite) };
+    }),
+
+  setGroupInvitePreference: protectedProcedure
+    .input(z.strictObject({ userId: z.string().min(1), audience: groupInviteAudience }))
+    .mutation(async ({ ctx, input }) => {
+      const me = ctx.session.user.id;
+      if (input.userId !== me) throw new TRPCError({ code: "FORBIDDEN" });
+      return ctx.db.$transaction(async tx => {
+        // Queue and acceptance use the same recipient lock; a new request
+        // cannot slip between a successful opt-out and invalidation.
+        const [row] = await tx.$queryRaw<{ chatWhoCanInvite: string }[]>`
+          SELECT "chatWhoCanInvite" FROM "user" WHERE id = ${me} FOR UPDATE
+        `;
+        if (!row) throw new TRPCError({ code: "UNAUTHORIZED" });
+        const previous = parsedInviteAudience(row.chatWhoCanInvite);
+        if (row.chatWhoCanInvite !== input.audience) {
+          await tx.user.update({ where: { id: me }, data: { chatWhoCanInvite: input.audience }, select: { id: true } });
+        }
+        // Close pending requests when tightening, without touching active
+        // memberships, and retain the cooldown if the setting is widened later.
+        if (previous !== input.audience &&
+            (input.audience === "nobody" || (previous === "everyone" && input.audience === "mutuals"))) {
+          await tx.conversationJoinRequest.updateMany({
+            where: { recipientId: me, status: "pending" }, data: { status: "closed" },
+          });
+        }
+        return { audience: input.audience };
+      });
+    }),
 
   setFieldVisibility: protectedProcedure
     .input(z.object({ field: z.enum(PROFILE_FIELDS), visibility: visibilitySchema }))

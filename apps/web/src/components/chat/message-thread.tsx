@@ -6,7 +6,7 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, MessageSquare, Minimize, MoreHorizontal, Phone,
+  ArrowLeft, CheckCheck, ChevronDown, Eye, FileDown, Images, Link2, Maximize, Megaphone, MessageSquare, Minimize, MoreHorizontal, Phone,
   Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -431,6 +431,12 @@ function ScopedThread({
   // moderators post too, subscribers and non-active members never do.
   const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
   const Heading = showBack ? "h1" : "h2";
+  const peer = conversation.type === "dm" ? conversation.participants.find((person) => person.id !== myId) : undefined;
+  const subtitle = conversation.type === "dm"
+    ? (peer?.username ? `@${peer.username}` : null)
+    : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length });
+  const banner = !compact && panel === "none" ? conversationImages.banner : null;
+  const announcement = panel === "none" ? conversation.announcement?.trim() : null;
   const canModerate = isModeratorRole(conversation.myRole) && conversation.myStatus === "active";
   const readers = conversation.participants.filter(
     (person) =>
@@ -470,87 +476,93 @@ function ScopedThread({
           : undefined
       }
     >
-      <header className="flex min-w-0 shrink-0 items-center gap-x-1 border-b border-border px-2 py-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          {/* The list column only exists at lg+, so back must stay
-              available below lg (tablet included), not just on phones. */}
-          {showBack && (
-            <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "lg:hidden")}>
-              <ArrowLeft className="size-5" aria-hidden="true" />
-            </Link>
-          )}
-          <UserAvatar name={name || "?"} image={conversationImages.avatar ?? conversationImage(conversation, myId)} size="sm" />
-          <div className="min-w-0 flex-1 px-1">
-            <Heading className="truncate text-base font-semibold" title={name}>{name}</Heading>
-            <p className="truncate text-xs text-muted-foreground">
-              {conversation.type === "dm"
-                ? conversation.participants.find((p) => p.id !== myId)?.username
-                  ? `@${conversation.participants.find((p) => p.id !== myId)?.username}`
-                  : ""
-                : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", {
-                    count: conversation.participants.length,
-                  })}
-            </p>
+      <header className="@container/conversation min-w-0 shrink-0 border-b border-border bg-card" data-conversation-header>
+        {banner && (
+          <figure aria-hidden="true" data-conversation-cover className="relative m-0 h-12 overflow-hidden bg-muted @[31rem]/conversation:h-16 @[44rem]/conversation:h-24">
+            <img src={banner} alt="" decoding="async" className="block h-full w-full object-cover" />
+          </figure>
+        )}
+        <section data-conversation-identity className={cn(
+          "relative flex min-w-0 items-center justify-between gap-1 px-2 py-1.5 @[36rem]/conversation:gap-3 @[36rem]/conversation:px-4 @[36rem]/conversation:py-2",
+          banner && "border-t border-border/50",
+        )}>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 @[36rem]/conversation:gap-2.5">
+            {/* The list column only exists at lg+, so the back link also
+                needs to stay available on tablets that show one pane. */}
+            {showBack && (
+              <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "shrink-0 lg:hidden")}>
+                <ArrowLeft className="size-5" aria-hidden="true" />
+              </Link>
+            )}
+            <UserAvatar name={name || "?"} image={conversationImages.avatar ?? conversationImage(conversation, myId)}
+              size={banner ? "md" : "sm"} className={banner ? "-mt-4 ring-2 ring-card @[36rem]/conversation:-mt-6 @[36rem]/conversation:size-12 @[36rem]/conversation:ring-4" : undefined} />
+            <div className="min-w-0 flex-1">
+              <Heading className="truncate text-base leading-tight font-semibold tracking-tight @[36rem]/conversation:text-lg" title={name}>{name}</Heading>
+              {subtitle && <p className="truncate text-xs leading-5 text-muted-foreground">{subtitle}</p>}
+            </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center">
-          {conversation.type === "dm" && !compact && (
-            <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
-              <Phone className="size-5" aria-hidden="true" />
-            </button>
-          )}
-          {reducedActions && !compact ? (
-            <ConversationActionsMenu actions={conversationActions} buttonClass={iconButton} />
-          ) : (
-            <>
-              {conversation.type === "dm" && !compact && (
-                <button type="button" aria-label={t("chat.videoCall")} title={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
-                  <Video className="size-5" aria-hidden="true" />
-                </button>
-              )}
-              {!compact && (
-                <>
-                  <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => togglePanel("search")}>
-                    <Search className="size-5" aria-hidden="true" />
-                  </button>
-                  <button type="button" aria-label={t("chat.gallery")} title={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => togglePanel("gallery")}>
-                    <Images className="size-5" aria-hidden="true" />
-                  </button>
-                  <FullscreenToggleButton
-                    isFullscreen={fullscreen.isFullscreen}
-                    onToggle={() => void fullscreen.toggle()}
-                    enterLabel={t("chat.fullscreen")}
-                    exitLabel={t("chat.exitFullscreen")}
-                    className={iconButton}
-                  />
-                </>
-              )}
-              <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
-                <Settings2 className="size-5" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-0.5">
+            {conversation.type === "dm" && !compact && (
+              <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
+                <Phone className="size-5" aria-hidden="true" />
               </button>
-            </>
-          )}
-        </div>
+            )}
+            {!compact && (
+              <span className={cn("flex", !reducedActions && "@[42rem]/conversation:hidden")}>
+                <ConversationActionsMenu actions={conversationActions} buttonClass={iconButton} />
+              </span>
+            )}
+            {(compact || !reducedActions) && (
+              <span className={cn("items-center gap-0.5", compact ? "flex" : "hidden @[42rem]/conversation:flex")}>
+                {conversation.type === "dm" && !compact && (
+                  <button type="button" aria-label={t("chat.videoCall")} title={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
+                    <Video className="size-5" aria-hidden="true" />
+                  </button>
+                )}
+                {!compact && (
+                  <>
+                    <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => togglePanel("search")}>
+                      <Search className="size-5" aria-hidden="true" />
+                    </button>
+                    <button type="button" aria-label={t("chat.gallery")} title={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => togglePanel("gallery")}>
+                      <Images className="size-5" aria-hidden="true" />
+                    </button>
+                    <FullscreenToggleButton
+                      isFullscreen={fullscreen.isFullscreen}
+                      onToggle={() => void fullscreen.toggle()}
+                      enterLabel={t("chat.fullscreen")}
+                      exitLabel={t("chat.exitFullscreen")}
+                      className={iconButton}
+                    />
+                  </>
+                )}
+                <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
+                  <Settings2 className="size-5" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+          </div>
+        </section>
+
+        {announcement && (
+          <details data-conversation-announcement className="group mx-2 mb-2 min-w-0 rounded-lg border border-border border-s-2 border-s-primary bg-accent px-2 @[36rem]/conversation:mx-4">
+            <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center gap-2 rounded-md text-xs focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+              <Megaphone aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
+              <strong className="shrink-0 font-semibold">{t("chat.announcement")}</strong>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground group-open:invisible" aria-hidden="true">{announcement}</span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-primary-text transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <p className="max-h-24 overflow-y-auto overscroll-contain px-1 pb-2 text-sm leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]" tabIndex={0}>{announcement}</p>
+          </details>
+        )}
       </header>
 
-      {conversationImages.banner && panel === "none" && !compact && (
-        <img src={conversationImages.banner} alt="" decoding="async" className="h-12 w-full shrink-0 border-b border-border object-cover sm:h-20" />
-      )}
-      {conversation.announcement && (
-        <p className="border-b border-border bg-primary/10 px-4 py-2 text-sm">
-          <span className="font-semibold">{t("chat.announcement")}:</span> {conversation.announcement}
-        </p>
-      )}
       {pinned.length > 0 && (
         <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
           <Pin className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
           <span className="min-w-0 truncate">{pinned[pinned.length - 1]?.content ? <RichText content={pinned[pinned.length - 1]!.content!} mode="snippet" /> : t("chat.previewFile")}</span>
         </p>
       )}
-      {conversation.type === "group" && !compact && (
-        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">{t("chat.groupCallNote")}</p>
-      )}
-
       {panel === "search" && (
         <div className="max-h-[42%] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-b border-border px-4 py-3">
           <input

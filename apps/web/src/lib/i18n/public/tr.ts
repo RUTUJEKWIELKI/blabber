@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Kabul et",
+  "chat.decline": "Reddet",
+  "chat.channel": "Kanal",
+  "chat.group": "Grup",
+  "chat.joined": "Sohbete katıldınız.",
+  "chat.requestDeclined": "İstek reddedildi.",
+  "contentUi.unnamedConversation": "Adsız sohbet",
   "botOAuth.title": "OAuth uygulamaları",
   "botOAuth.body": "Kullanıcıların herkese açık gönderilerine erişmek için izin isteyebilen bir uygulama kaydedin. Kullanıcıların onayı her zaman gereklidir.",
   "botOAuth.name": "Uygulama adı",
@@ -213,6 +220,7 @@ export default {
   "nav.closeShortcuts": "Kısayolları kapat",
   "nav.commonGround": "Ortak noktalar",
   "nav.daily": "Günlük",
+  "nav.play": "Uygulamalar ve oyunlar",
   "nav.developers": "Geliştirici ayarları",
   "nav.drafts": "Taslaklar",
   "nav.events": "Etkinlikler",
