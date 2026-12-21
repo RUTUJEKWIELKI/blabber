@@ -4,6 +4,8 @@ import { adminRouter } from "./admin";
 import { betaRouter } from "./beta";
 import { beta5Router } from "./beta5";
 import { chatRouter } from "./chat";
+import { communityGameReportsRouter } from "./community-game-reports";
+import { communityGamesRouter } from "./community-games";
 import { etap1Router } from "./etap1";
 import { extrasRouter } from "./extras";
 import { feedPreferencesRouter } from "./feed-preferences";
@@ -29,6 +31,8 @@ export const appRouter = router({
   upload: uploadRouter,
   chat: chatRouter,
   groupInvitations: groupInvitationsRouter,
+  communityGames: communityGamesRouter,
+  communityGameReports: communityGameReportsRouter,
   etap1: etap1Router,
   live: liveRouter,
   extras: extrasRouter,

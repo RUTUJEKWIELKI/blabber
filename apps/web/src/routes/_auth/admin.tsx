@@ -2,13 +2,14 @@ import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity, ArrowLeft, Award, ChartColumn, CircleHelp, FileText, Flag, History, LayoutDashboard, Megaphone, MessagesSquare, Scale, Search, ShieldCheck, Siren, Users, Wrench } from "lucide-react";
+import { Activity, ArrowLeft, Award, ChartColumn, CircleHelp, FileText, Flag, Gamepad2, History, LayoutDashboard, Megaphone, MessagesSquare, Scale, Search, ShieldCheck, Siren, Users, Wrench } from "lucide-react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppealsTab, CommunitiesTab, PostsTab, ReportsTab } from "@/components/admin/content-tabs";
+import { CommunityGameQueue } from "@/components/admin/community-game-queue";
 import { DashboardTab } from "@/components/admin/dashboard-tab";
 import { AnnouncementsTab, BadgesTab, FlagsTab, QuestionsTab } from "@/components/admin/manage-tabs";
 import {
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_auth/admin")({
 });
 
 type TabId =
-  | "dashboard" | "users" | "posts" | "communities" | "reports" | "appeals"
+  | "dashboard" | "users" | "posts" | "communities" | "games" | "reports" | "appeals"
   | "badges" | "announcements" | "questions" | "flags" | "errors" | "audit" | "beta" | "monitoring";
 
 const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
@@ -44,6 +45,7 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
   { id: "users", label: "admin.tabUsers", permission: "users.view" },
   { id: "posts", label: "admin.tabPosts", permission: "posts.moderate" },
   { id: "communities", label: "admin.tabCommunities", permission: "communities.moderate" },
+  { id: "games", label: "nav.play", permission: "communities.moderate" },
   { id: "reports", label: "admin.tabReports", permission: "reports.review" },
   { id: "appeals", label: "admin.tabAppeals", permission: "appeals.review" },
   { id: "badges", label: "admin.tabBadges", permission: "badges.manage" },
@@ -59,13 +61,13 @@ const TABS: Array<{ id: TabId; label: MessageKey; permission: string }> = [
 ];
 
 const icons = {
-  dashboard: LayoutDashboard, users: Users, posts: FileText, communities: MessagesSquare,
+  dashboard: LayoutDashboard, users: Users, posts: FileText, communities: MessagesSquare, games: Gamepad2,
   reports: Flag, appeals: Scale, badges: Award, announcements: Megaphone, questions: CircleHelp,
   flags: Wrench, errors: Siren, audit: History, beta: ChartColumn, monitoring: Activity,
 };
 
 const groups: { label: MessageKey; tabs: TabId[] }[] = [
-  { label: "service.moderation", tabs: ["reports", "appeals", "users", "posts", "communities"] },
+  { label: "service.moderation", tabs: ["reports", "appeals", "users", "posts", "communities", "games"] },
   { label: "service.manage", tabs: ["announcements", "questions", "badges", "beta"] },
   { label: "service.system", tabs: ["monitoring", "flags", "errors", "audit"] },
 ];
@@ -244,6 +246,7 @@ function AdminPage() {
               {tab === "users" && <UsersTab permissions={me.data.permissions} />}
               {tab === "posts" && <PostsTab />}
               {tab === "communities" && <CommunitiesTab />}
+              {tab === "games" && <CommunityGameQueue viewerId={me.data.id} />}
               {tab === "reports" && <ReportsTab />}
               {tab === "appeals" && <AppealsTab permissions={me.data.permissions} />}
               {tab === "badges" && <BadgesTab />}

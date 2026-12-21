@@ -197,7 +197,7 @@ fastify.register(fastifyTRPCPlugin, {
     router: appRouter,
     createContext,
     onError({ path, error }) {
-      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|groupInvitations\.)/.test(path) ||
+      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|groupInvitations\.|communityGames\.|communityGameReports\.)/.test(path) ||
         path === "post.create" || path === "post.readReplyImage" ||
         path === "chat.setConversationImage" || path === "chat.readConversationImages" ||
         path === "chat.addMembers" || path === "chat.createGroup" ||

@@ -1,0 +1,49 @@
+enum CommunityGameStatus {
+  pending
+  approved
+  rejected
+  removed
+  withdrawn
+}
+
+// The listing is immutable. No executable files, secrets or game state are stored.
+model CommunityGame {
+  id          String              @id @default(cuid())
+  ownerId     String
+  owner       User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String              @db.VarChar(80)
+  description String              @db.VarChar(320)
+  url         String              @db.VarChar(512)
+  // Mirrors url only while approved, giving concurrent reviews a unique key.
+  publishedUrl String?            @unique @db.VarChar(512)
+  status      CommunityGameStatus @default(pending)
+  createdAt   DateTime            @default(now())
+
+  reports     CommunityGameReport[]
+
+  @@index([status, id])
+  @@index([ownerId, id])
+  @@index([ownerId, createdAt])
+  @@map("community_game")
+}
+
+enum CommunityGameReportReason {
+  phishing
+  unsafe_content
+  spam
+  broken_link
+  other
+}
+
+model CommunityGameReport {
+  gameId     String
+  reporterId String
+  reason     CommunityGameReportReason
+  createdAt  DateTime @default(now())
+  game       CommunityGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  reporter   User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, reporterId])
+  @@index([reporterId])
+  @@map("community_game_report")
+}
