@@ -1,3 +1,6 @@
+import { isRestrictedPostLabel } from "@blabber/auth/content-policy";
+import { useContentPreferences } from "@/lib/content-preferences";
+import { warningLabels } from "@/lib/i18n/content-warnings";
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,17 +81,32 @@ export type FeedPost = {
 // Memoized: feed pages append/re-render often; a card only re-renders
 // when its post object or viewer changes (local like/bookmark state is
 // internal and unaffected).
-export const PostCard = memo(function PostCard({
-  post,
-  currentUserId,
-  linkToPost = true,
-  className,
-}: {
-  post: FeedPost;
-  currentUserId: string;
-  linkToPost?: boolean;
-  className?: string;
-}) {
+type PostCardProps = { post: FeedPost; currentUserId: string; linkToPost?: boolean; className?: string };
+type Cover = "none" | "spoiler" | "blur" | "hide";
+export const PostCard = memo(function PostCard(props: PostCardProps) {
+  const { currentUserId, post } = props;
+  const meta = post.social;
+  const restricted = isRestrictedPostLabel({ content: post.content, title: meta?.title, contentWarning: meta?.contentWarning });
+  // Defense in depth for stale cards; access to restricted posts is enforced
+  // server-side. An ordinary spoiler does not imply adult content.
+  if (restricted) return null;
+  if (meta?.contentWarning) return <WarnedPostCard {...props} />;
+  const cover = meta?.spoiler ? "spoiler" : "none";
+  return <PostCardView key={JSON.stringify([currentUserId, post.id, post.editedAt, cover])} {...props} cover={cover} />;
+});
+
+// Only warned cards subscribe to preferences. All of them share one query per
+// viewer, not a request (or an idle observer) per ordinary feed card.
+function WarnedPostCard(props: PostCardProps) {
+  const { currentUserId, post } = props;
+  const prefs = useContentPreferences(currentUserId);
+  const cover = prefs.isSuccess && prefs.data?.display === "blur" && prefs.data.canAutoShow === false ? "blur" : "hide";
+  // Remount synchronously so another account or warning never inherits open
+  // media, an editor, a quote or a history dialog, even for one frame.
+  return <PostCardView key={JSON.stringify([currentUserId, post.id, post.editedAt, post.social?.contentWarning, cover])} {...props} cover={cover} />;
+}
+
+function PostCardView({ post, currentUserId, linkToPost = true, className, cover }: PostCardProps & { cover: Cover }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { t, tError, language, formatNumber } = useI18n();
@@ -127,6 +145,7 @@ export const PostCard = memo(function PostCard({
   const deleteTimer = useRef<number | null>(null);
   const deleteCommitted = useRef(false);
   const [revealed, setRevealed] = useState(false);
+  const visible = cover === "none" || (cover !== "hide" && revealed);
   const [diffOpen, setDiffOpen] = useState(false);
   const [articleExpanded, setArticleExpanded] = useState(false);
   const [translated, setTranslated] = useState<string | null>(null);
@@ -453,7 +472,7 @@ export const PostCard = memo(function PostCard({
           )}
         </div>
 
-        {editing ? (
+        {editing && visible ? (
           <form
             ref={editFullscreen.ref}
             className={`mt-2 ${editFullscreen.className} ${editFullscreen.isFullscreen ? "overflow-y-auto bg-card p-4 sm:p-6 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[720px]" : ""}`}
@@ -533,7 +552,7 @@ export const PostCard = memo(function PostCard({
               {social?.kind === "thread" && social.threadPosition && (
                 <span>{t("social.threadPosition", { position: formatNumber(social.threadPosition), total: formatNumber(social.threadTotal ?? social.threadPosition) })}</span>
               )}
-              {social?.kind === "article" && <span>{t("social.readingTime", { count: readingTimeMinutes(post.content) })}</span>}
+              {visible && social?.kind === "article" && <span>{t("social.readingTime", { count: readingTimeMinutes(post.content) })}</span>}
               {post.isBestReply && (
                 <span className="inline-flex items-center gap-1 text-primary-text">
                   <Trophy className="size-3.5" aria-hidden="true" /> {post.isAskReply ? t("askFeed.helpful") : t("social.bestReply")}
@@ -546,16 +565,19 @@ export const PostCard = memo(function PostCard({
               )}
             </p>
           ) : null}
-          {(social?.contentWarning || social?.spoiler) && !revealed ? (
-            <div className="mt-2 rounded-[14px] bg-muted/60 p-4">
-              <p className="text-sm font-medium">
-                {social.contentWarning ? t("social.contentWarningLabel", { warning: social.contentWarning }) : t("social.spoilerLabel")}
+          {cover !== "none" && (
+            <div className={cn("relative isolate mt-3 overflow-hidden rounded-xl border p-4", cover === "hide" ? "border-slate-800 bg-slate-950 text-white" : "border-border bg-muted text-foreground")}>
+              {cover === "blur" && <span aria-hidden="true" className="pointer-events-none absolute -end-3 -top-5 -z-10 size-28 rounded-full bg-primary/15 blur-xl" />}
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <EyeOff className="size-4 shrink-0" aria-hidden="true" />
+                {cover === "hide" ? warningLabels(language).hidden : social?.contentWarning ? t("social.contentWarningLabel", { warning: social.contentWarning }) : t("social.spoilerLabel")}
               </p>
-              <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" onClick={() => setRevealed(true)}>
-                <Eye className="size-4" aria-hidden="true" /> {t("social.revealContent")}
-              </Button>
+              {cover !== "hide" && <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full border-border bg-card px-4 font-medium hover:bg-muted" aria-expanded={revealed} onClick={() => setRevealed(v => !v)}>
+                <Eye className="size-4" aria-hidden="true" /> {revealed ? t("common.close") : t("social.revealContent")}
+              </Button>}
             </div>
-          ) : (
+          )}
+          {visible && (
             <>
               {social?.kind === "article" ? (
                 <div className="mt-1.5">
@@ -601,7 +623,7 @@ export const PostCard = memo(function PostCard({
             </>
           )}
           {post.isAskReply && post.parentId && post.parentAuthorId === currentUserId &&
-            (!isOwnPost || post.isBestReply) && (revealed || !(social?.contentWarning || social?.spoiler)) && (
+            (!isOwnPost || post.isBestReply) && visible && (
             <button type="button" disabled={bestReplyMutation.isPending}
               className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-primary-text hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               onClick={() => guardAction("bestReply", done =>
@@ -686,7 +708,7 @@ export const PostCard = memo(function PostCard({
                 <Repeat2 className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                 {repostAction}
               </DropdownMenuCheckboxItem>
-              {(isOwnPost || social?.quotePolicy !== "nobody") && (
+              {visible && (isOwnPost || social?.quotePolicy !== "nobody") && (
                 <DropdownMenuItem className={menuItemClass} onClick={() => setQuoting((v) => !v)}>
                   <Quote className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   {t("post.quote")}
@@ -804,7 +826,7 @@ export const PostCard = memo(function PostCard({
                     {t("common.openPost")}
                   </DropdownMenuItem>
                 )}
-                {translationStatus.data?.configured && (
+                {visible && translationStatus.data?.configured && (
                   <DropdownMenuItem
                     className={menuItemClass}
                     disabled={translateMutation.isPending}
@@ -822,13 +844,13 @@ export const PostCard = memo(function PostCard({
                   <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   {t("post.whoLiked")}
                 </DropdownMenuItem>
-                {isOwnPost && !post.scheduledAt && post.editedAt && (
+                {visible && isOwnPost && !post.scheduledAt && post.editedAt && (
                   <DropdownMenuItem className={menuItemClass} onClick={() => setHistoryOpen(true)}>
                     <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                     {t("post.editHistory")}
                   </DropdownMenuItem>
                 )}
-                {isOwnPost && !post.scheduledAt && post.editedAt && (
+                {visible && isOwnPost && !post.scheduledAt && post.editedAt && (
                   <DropdownMenuItem className={menuItemClass} onClick={() => setDiffOpen(true)}>
                     <History className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                     {t("social.editDiff")}
@@ -838,17 +860,17 @@ export const PostCard = memo(function PostCard({
                   <Users className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   {t("extras.coAuthorsTitle")}
                 </DropdownMenuItem>
-                <DropdownMenuItem className={menuItemClass} onClick={() => downloadPostCard(post)}>
+                {visible && <DropdownMenuItem className={menuItemClass} onClick={() => downloadPostCard(post)}>
                   <Download className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                   {t("post.downloadCard")}
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
               </DropdownMenuGroup>
               {(isOwnPost || (post.parentId && post.parentAuthorId === currentUserId)) && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t("post.menuManage")}</DropdownMenuLabel>
-                    {isOwnPost && !editing && (
+                    {visible && isOwnPost && !editing && (
                       <DropdownMenuItem className={menuItemClass} onClick={() => setEditing(true)}>
                         <Pencil className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
                         {t("post.editPost")}
@@ -951,9 +973,9 @@ export const PostCard = memo(function PostCard({
           </DropdownMenu>
         </div>
       </div>
-      {quoting && <div className="mt-2 min-w-0 basis-full"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
+      {visible && quoting && <div className="mt-2 min-w-0 basis-full"><PostComposer currentUser={{ id: currentUserId, name: t("common.you") }} quotedPost={post} placeholder={t("post.addComment")} autoFocus onPosted={() => setQuoting(false)} /></div>}
       <LikersDialog post={post} open={likersOpen} onClose={() => setLikersOpen(false)} />
-      {isOwnPost && !post.scheduledAt && (
+      {visible && isOwnPost && !post.scheduledAt && (
         <>
           <EditHistoryDialog post={post} open={historyOpen} onClose={() => setHistoryOpen(false)} />
           <EditDiffDialog postId={post.id} open={diffOpen} onClose={() => setDiffOpen(false)} />
@@ -979,4 +1001,4 @@ export const PostCard = memo(function PostCard({
       />
     </article>
   );
-});
+}

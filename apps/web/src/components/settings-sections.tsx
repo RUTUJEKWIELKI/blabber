@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Columns2, Download, GalleryHorizontal, KeyRound, LayoutList, LoaderCircle, MonitorSmartphone, Plus, Shield, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ContentPreferenceSettings } from "./content-preference-settings";
 import { DomainSettings } from "@/components/social/domain-proof";
 import { ProfileEditorMedia } from "@/components/profile-editor-media";
 import { FeedPreferencePanel } from "./feed-preferences";
@@ -427,7 +428,7 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
   );
 }
 
-export function SafetySection() {
+export function SafetySection({ viewerId }: { viewerId: string }) {
   const { t, tError } = useI18n();
   const queryClient = useQueryClient();
   const state = useQuery(trpc.safety.state.queryOptions());
@@ -445,6 +446,7 @@ export function SafetySection() {
   const unblock = useMutation(trpc.safety.toggleBlock.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }));
   return (
     <Section title={t("settings.safetyTitle")} description={t("settings.safetyBody")}>
+      <ContentPreferenceSettings key={viewerId} viewerId={viewerId} />
       {state.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingSafety")}</p> : state.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadSafety")}</p> : (
         <div className="settings-groups space-y-6">
           <div>

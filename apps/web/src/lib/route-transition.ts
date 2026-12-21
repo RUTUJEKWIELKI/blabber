@@ -20,6 +20,7 @@ const TITLE_KEYS: Record<string, MessageKey> = {
   drafts: "title.drafts",
   profile: "title.profile",
   settings: "title.settings",
+  apps: "botOAuth.title",
   developers: "title.developers",
   status: "title.status",
   posts: "title.post",

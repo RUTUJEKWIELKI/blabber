@@ -2368,6 +2368,7 @@ export const es: Record<MessageKey, string> = {
   "design.shortcutsCommand": "Abrir la paleta de comandos",
   "design.feedSwipe": "Pestañas del feed. Desliza a izquierda o derecha para cambiar.",
   "design.emptyNotificationsAction": "Buscar personas para seguir",
+  "botOAuth.unavailable": "El registro de aplicaciones no está disponible en este servidor.",
   "botOAuth.title": "Aplicaciones OAuth",
   "botOAuth.body": "Registra una aplicación que pueda pedir acceso a publicaciones públicas. La autorización siempre requiere el consentimiento del usuario.",
   "botOAuth.name": "Nombre de la aplicación",

@@ -18,6 +18,7 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import SocialAppShell from "@/components/social-app-shell";
+import { LightGrid } from "@/components/unique/light-grid";
 import { PersonLine, UniqueNotifications } from "@/components/unique/shared";
 import { formatDate } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -278,6 +279,8 @@ function DailyPage() {
                 </div>
               </>
             )}
+
+            <LightGrid />
 
             <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.dailyArchive")}</h3>
             {archive.isPending ? (

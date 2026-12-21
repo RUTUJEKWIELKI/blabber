@@ -18,9 +18,10 @@ vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: React
 
 // Keep the real route, query keys, profile sections and disclosure controls.
 // Only the session, shell and HTTP responses are fixtures.
-function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean } = {}) {
+function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean; verified?: boolean } = {}) {
   window.localStorage.setItem("incommon:language", language);
   const calls: string[] = [];
+  let requested = false;
   vi.stubGlobal("fetch", async (url: string) => {
     const { pathname, searchParams } = new URL(url, window.location.origin);
     if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
@@ -29,12 +30,15 @@ function openProfile(path: string, language = "en", options: { username?: string
       calls.push(input[i]?.previewAsOther ? method + ":preview" : method);
       const isSelf = path === "/profile" && !input[i]?.previewAsOther;
       let data: unknown = [];
+      if (method === "beta.verificationRequestStatus") data = { status: requested ? "pending" : "none" };
+      if (method === "beta.requestVerification") { requested = true; data = { submitted: true }; }
       if (method === "user.profile") {
         data = {
           id: path === "/profile" ? "me" : "other",
           name: path === "/profile" ? "Alex" : "Sam",
           username: options.username === undefined ? (path === "/profile" ? "alex" : "sam") : options.username,
           isPrivate: options.isPrivate ?? false,
+          verified: options.verified ?? false,
           joinedAt: "2026-03-19T13:00:00Z",
           isSelf,
           isFollowing: false,
@@ -84,6 +88,21 @@ describe("profile pages", () => {
     await user.click(share);
     expect(share).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("dialog", { name: "Share profile" })).toBeVisible();
+  });
+
+  it("requests a review from private profile details without displaying a verified label", async () => {
+    const { user, calls } = openProfile("/profile");
+    await user.click(await screen.findByText("Profile details"));
+    await user.click(await screen.findByRole("button", { name: "Request verification" }));
+    expect(await screen.findByText("Verification request pending")).toBeVisible();
+    expect(screen.queryByText("Verified by incommon")).not.toBeInTheDocument();
+    expect(calls.filter(method => method === "beta.requestVerification")).toHaveLength(1);
+  });
+
+  it("attributes the verification label to incommon on a visitor's view", async () => {
+    const { calls } = openProfile("/users/other", "pl", { verified: true });
+    expect(await screen.findByText("Konto zweryfikowane przez incommon")).toBeVisible();
+    expect(calls).not.toContain("beta.verificationRequestStatus");
   });
 
   it("copies the public username URL from the share menu and the QR dialog", async () => {

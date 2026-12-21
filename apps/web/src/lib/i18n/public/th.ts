@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "แอป OAuth",
+  "botOAuth.body": "ลงทะเบียนแอปเพื่อขอสิทธิ์เข้าถึงโพสต์สาธารณะของผู้ใช้ โดยต้องได้รับความยินยอมจากผู้ใช้เสมอ",
+  "botOAuth.name": "ชื่อแอป",
+  "botOAuth.redirect": "URL เรียกกลับ",
+  "botOAuth.clientId": "รหัสไคลเอนต์:",
+  "botOAuth.create": "ลงทะเบียนแอป",
+  "botOAuth.remove": "นำแอปออก",
+  "botOAuth.confirm": "การนำแอปนี้ออกจะเพิกถอนโทเค็นการเข้าถึงที่ยังใช้งานได้ของผู้ใช้ทุกคน",
+  "botOAuth.failed": "ไม่สามารถยืนยันผลได้ โปรดโหลดรายการแอปอีกครั้งก่อนลองใหม่",
+  "botOAuth.reload": "โหลดแอปอีกครั้ง",
+  "botOAuth.unavailable": "เซิร์ฟเวอร์นี้ไม่รองรับการลงทะเบียนแอป",
+  "developers.reference": "เอกสารอ้างอิง API",
   "account.backupCodesTitle": "รหัสสำรอง",
   "account.forgotPassword": "ลืมรหัสผ่านใช่ไหม",
   "account.oauthApple": "ดำเนินการต่อด้วย Apple",

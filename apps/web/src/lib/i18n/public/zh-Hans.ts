@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth 应用",
+  "botOAuth.body": "注册一个可请求访问用户公开帖子的应用。授权始终需要用户同意。",
+  "botOAuth.name": "应用名称",
+  "botOAuth.redirect": "回调 URL",
+  "botOAuth.clientId": "客户端 ID：",
+  "botOAuth.create": "注册应用",
+  "botOAuth.remove": "移除应用",
+  "botOAuth.confirm": "移除此应用将撤销其所有用户的有效访问令牌。",
+  "botOAuth.failed": "无法确认操作结果。请重新加载应用列表后再试。",
+  "botOAuth.reload": "重新加载应用",
+  "botOAuth.unavailable": "此服务器不支持注册应用。",
+  "developers.reference": "API 参考",
   "account.backupCodesTitle": "备用验证码",
   "account.forgotPassword": "忘记密码？",
   "account.oauthApple": "使用 Apple 继续",

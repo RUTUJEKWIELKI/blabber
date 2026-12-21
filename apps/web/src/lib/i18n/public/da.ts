@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth-apps",
+  "botOAuth.body": "Registrer en app, der kan anmode om adgang til brugernes offentlige opslag. Det kræver altid deres samtykke.",
+  "botOAuth.name": "Appnavn",
+  "botOAuth.redirect": "Callback-URL",
+  "botOAuth.clientId": "Klient-id:",
+  "botOAuth.create": "Registrer app",
+  "botOAuth.remove": "Fjern app",
+  "botOAuth.confirm": "Hvis du fjerner appen, tilbagekaldes dens aktive adgangstokens for alle brugere.",
+  "botOAuth.failed": "Resultatet kunne ikke bekræftes. Genindlæs listen over apps, før du prøver igen.",
+  "botOAuth.reload": "Genindlæs apps",
+  "botOAuth.unavailable": "Appregistrering er ikke tilgængelig på denne server.",
+  "developers.reference": "API-reference",
   "account.backupCodesTitle": "Reservekoder",
   "account.forgotPassword": "Glemt din adgangskode?",
   "account.oauthApple": "Fortsæt med Apple",

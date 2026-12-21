@@ -25,13 +25,14 @@ function request(path = "", init?: RequestInit) {
   });
 }
 
-export function BotOAuthAppsSection({ ownerId }: { ownerId: string }) {
-  return <AppPanel key={ownerId} />;
+export function BotOAuthAppsSection({ ownerId, standalone = false }: { ownerId: string; standalone?: boolean }) {
+  return <AppPanel key={ownerId} standalone={standalone} />;
 }
 
-function AppPanel() {
+function AppPanel({ standalone }: { standalone: boolean }) {
   const { t } = useI18n();
   const [apps, setApps] = useState<App[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -42,10 +43,18 @@ function AppPanel() {
   useEffect(() => {
     const controller = new AbortController();
     void request("", { signal: controller.signal }).then(async (res) => {
-      if (res.status === 404) return; // Server feature disabled.
+      if (res.status === 404) {
+        if (!controller.signal.aborted) {
+          setUnavailable(true);
+          setApps(null);
+          setError(false);
+        }
+        return;
+      }
       if (!res.ok) throw new Error("load");
       const data = listSchema.parse(await res.json());
       if (!controller.signal.aborted) {
+        setUnavailable(false);
         setApps(data.apps);
         setError(false);
       }
@@ -91,11 +100,13 @@ function AppPanel() {
     }
   }
 
-  if (apps === null && !error) return null;
+  if (!standalone && apps === null && !error) return null;
+  const Heading = standalone ? "h1" : "h2";
   return (
-    <section className="mt-4 rounded-xl border border-border p-4" aria-labelledby="bot-oauth-apps-title">
-      <h2 className="font-semibold" id="bot-oauth-apps-title">{t("botOAuth.title")}</h2>
+    <section className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="bot-oauth-apps-title">
+      <Heading className={standalone ? "room-display" : "font-semibold"} id="bot-oauth-apps-title">{t("botOAuth.title")}</Heading>
       <p className="mt-1 text-sm text-muted-foreground">{t("botOAuth.body")}</p>
+      {standalone && apps === null && !error && <p role="status" className="mt-4 text-sm">{t(unavailable ? "botOAuth.unavailable" : "common.loading")}</p>}
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm">{t("botOAuth.failed")}</p>
@@ -113,7 +124,7 @@ function AppPanel() {
             <label className="text-sm" htmlFor="bot-oauth-name">{t("botOAuth.name")}</label>
             <Input required id="bot-oauth-name" maxLength={64} value={name} onChange={(event) => setName(event.target.value)} />
             <label className="text-sm" htmlFor="bot-oauth-redirect">{t("botOAuth.redirect")}</label>
-            <Input required id="bot-oauth-redirect" type="url" maxLength={512} value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} />
+            <Input required id="bot-oauth-redirect" type="url" maxLength={2048} value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} />
             <Button className="justify-self-start" type="submit" disabled={busy}>{t("botOAuth.create")}</Button>
           </form>
           <ul className="mt-4 grid gap-3">

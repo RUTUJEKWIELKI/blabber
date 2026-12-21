@@ -3,7 +3,7 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowUpRight, Ban, Bell, BellOff, Building2, Cake, CalendarDays, ChevronDown, Link2,
+  ArrowUpRight, BadgeCheck, Ban, Bell, BellOff, Building2, Cake, CalendarDays, ChevronDown, Link2,
   Lock, Mail, MapPin, MessageCircle, Music2, Pencil, Share2, ShieldCheck, Users,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -21,6 +21,8 @@ import { profileEmbedUrl, profileShareUrl } from "@/lib/share";
 import { trpc } from "@/utils/trpc";
 
 import { chat } from "./chat/chat-api";
+import { verificationLabels } from "@/lib/i18n/verification";
+import { VerificationRequest } from "./social/verification-request";
 import { Profile3Sections } from "./social/profile3";
 import { ShareDialog } from "./share-dialog";
 import { AskProfileSection } from "./unique/ask-profile-section";
@@ -41,6 +43,7 @@ export type Profile = {
   country: string | null;
   city: string | null;
   isBusiness?: boolean;
+  verified?: boolean;
   website: string | null;
   bio: string | null;
   joinedAt: string;
@@ -181,6 +184,7 @@ export function ProfileHeader({
     : new URL(`/users/${encodeURIComponent(profile.id)}`, window.location.origin).href;
   const displayName = profile.username ? `${profile.name} (@${profile.username})` : profile.name;
   const shareText = (publicUsername ? profile.bio : undefined) ?? t("common.onIncommon", { name: displayName });
+  const [privateDetailsOpen, setPrivateDetailsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -204,6 +208,12 @@ export function ProfileHeader({
               <h2 className="wrap-anywhere font-sans text-2xl leading-tight font-bold tracking-tight @lg:text-3xl">{profile.name}</h2>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
                 {profile.username && <span>@{profile.username}</span>}
+                {profile.verified === true && (
+                  <span className="inline-flex items-center gap-1 font-medium text-primary-text">
+                    <BadgeCheck aria-hidden="true" className="size-4 shrink-0" />
+                    {verificationLabels(language).verified}
+                  </span>
+                )}
                 {profile.isBusiness && (
                   <span className="inline-flex items-center gap-1.5">
                     <Building2 className="size-4 shrink-0" aria-hidden="true" />{t("kind.badge")}
@@ -329,7 +339,7 @@ export function ProfileHeader({
         <ProfileStats profile={profile} previewAsOther={previewAsOther} />
 
         {showPrivateDetails && profile.isSelf && !previewAsOther && profile.email && (
-          <details className="group border-t border-border text-sm">
+          <details className="group border-t border-border text-sm" onToggle={(event) => setPrivateDetailsOpen(event.currentTarget.open)}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @md:px-6 [&::-webkit-details-marker]:hidden">
               <Lock className="size-4" aria-hidden="true" />
               {t("social.profile3Title")}
@@ -361,6 +371,7 @@ export function ProfileHeader({
                 </div>
               )}
             </dl>
+            {privateDetailsOpen && !profile.verified && <VerificationRequest userId={profile.id} />}
           </details>
         )}
         {!isOwner && <SafetyActions profile={profile} />}

@@ -1,0 +1,44 @@
+---
+title: What can my app do?
+description: Choose the right integration for a scoreboard, publishing tool or text bot, and see what would be needed for games inside posts.
+---
+
+**Can I put a playable game in a post?** Not with the current public API. You can host the game yourself. If players want to share a result, your app can request permission to publish a **text post** under their name. Registering an OAuth client does not host your code, install it in a Space or add an interactive card to the feed.
+
+For a first-party example, try **Light Grid** in **Daily**. Your moves
+are kept only while the puzzle page is open. It copies a summary only
+when you ask it to. It is not a third-party app or a leaderboard.
+
+## Choose an integration
+
+| What you want to build | What to use | What the credential cannot do |
+| --- | --- | --- |
+| A script that reads your own recent public posts | [A personal token](./first-bot.mdx) with `posts:read` | Publish, read restricted posts or read messages. |
+| A game that lets a player share a result as a post | [An OAuth app](./bot-oauth.mdx) with `posts:write`, authorized by that player | Read posts, identify other players, send DMs or publish a playable embed. |
+| A text bot with its own profile that answers questions | [A bot account and a DM-only token](./bot-accounts.mdx); creation requires an eligible public administrator | Contact someone first, read human-to-human conversations or publish posts. |
+
+Open **More → Creation → OAuth apps** (`/apps`) to register a client. **Developer settings** (`/developers`) is for personal post tokens and eligible bot accounts. An operator must enable OAuth on the server before clients can be registered; signing in, holding a badge or owning a DM bot does not enable it. See [server configuration](./configuration.mdx#bot-oauth).
+
+### Example: share a score today
+
+1. Run the game on your own site. Let players finish a round without connecting their incommon account. Keep the score private by default.
+2. If a player chooses **Share score**, show the exact post text, for example `I solved today's puzzle in 5 moves.` If they want to publish it, request only `posts:write` through the [OAuth consent flow](./bot-oauth.mdx). An authorization denial should return them to their game without publishing.
+3. Have your backend send `POST /api/bots/v1/posts` with the approved `content`. Keep the token off the page. A `201` means the post was created. Don't automatically replay a write after a timeout: it may already have succeeded. On `429`, respect `Retry-After` before the next request.
+
+This produces a public post, not a live leaderboard. If you need a scoreboard today, maintain it on your game server and ask permission before publishing a player's score or handle. See the [post contract](./bot-api.mdx) for content restrictions.
+
+### Example: a help bot today
+
+A person messages the bot from its profile. Your backend polls the [bot inbox](./bot-accounts.mdx#inbox-http-api), opens an eligible thread and responds with plain text. You may send **one** reply within 24 hours of the latest unanswered human message. A new message refreshes the window; messages do not accrue multiple reply credits. Blocking ends delivery. Opening a profile, registering an account or publishing a post does not grant permission to DM someone. Buttons, forms and context menus are not accepted inbox payloads.
+
+## Proposed design: interactive apps inside incommon
+
+**Design proposal, not a released capability.** There is no public app-runtime API to call for the features below. This is how an in-post game could work without giving its developer access to the rest of a player's account.
+
+- **Install and launch separately.** An app manifest would identify its developer, version, data use, permitted actions and requested data. A Space moderator could approve it for the Space. That approval would not enroll members, grant a developer inbox access or publish scores. Each player would choose **Play** and decide whether to share a result. A new capability would require fresh consent.
+- **Start with native controls.** A post could offer a **Play** button, a context menu for **Rules** or **Report app**, and a dialog for confirming a score. The app would describe a small set of platform-rendered controls with validated fields, not supply HTML. The platform would own focus, keyboard navigation, readable labels, translation and touch targets. Canceling a dialog must not submit an action.
+- **Isolate games and data.** A future custom game view should run in a sandbox on a separate origin, without incommon cookies or access to the parent document. A narrow, capability-checked bridge would accept only approved actions. Store data per app, installation and player; use an app-local player ID. The game server, not the browser, should validate rounds and scores. Share rankings only for players who opted in to that audience.
+- **Control delivery and load.** Check membership, blocks, consent and app status on every action. Limit requests per app, installation and player, as well as payload size and storage. Deduplicate action IDs so a tap, network retry or duplicate delivery can't award points twice. Uninstalling or suspending an app should revoke its grants and queued deliveries. Keep platform notices distinct from third-party bot DMs.
+- **Protect young players.** Use the more protective experience for minors and people of unknown age: no adult games or media, unsolicited messages, public scores by default or disclosure of age to apps. A player should be able to leave, report a game, revoke its access and request removal of saved game data without contacting the developer privately.
+
+For a first release, test one invitation-only puzzle with synthetic accounts: two Spaces cannot see each other's saves, a revoked app cannot submit a score, two taps count once, and declining a leaderboard entry leaves no public trace. Only then consider a wider catalog or custom game views.

@@ -2368,6 +2368,7 @@ export const pl: Record<MessageKey, string> = {
   "design.shortcutsCommand": "Otwórz paletę komend",
   "design.feedSwipe": "Zakładki feedu. Przesuń w lewo lub w prawo, aby zmienić zakładkę.",
   "design.emptyNotificationsAction": "Znajdź ludzi do obserwowania",
+  "botOAuth.unavailable": "Rejestracja aplikacji jest niedostępna na tym serwerze.",
   "botOAuth.title": "Aplikacje OAuth",
   "botOAuth.body": "Zarejestruj aplikację, która może prosić użytkowników o dostęp do ich publicznych postów. Autoryzacja zawsze wymaga ich zgody.",
   "botOAuth.name": "Nazwa aplikacji",

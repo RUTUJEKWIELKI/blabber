@@ -1,4 +1,4 @@
-import { violatesContentPolicy } from "@blabber/auth/content-policy";
+import { isRestrictedPostLabel, violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 
 export type PublicReader = Pick<Database, "$transaction">;
@@ -96,7 +96,7 @@ export type Publication = {
 export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now = new Date()) {
   const candidates = rows.filter((row) =>
     row.parentId === null && row.deletedAt === null && row.moderation === null &&
-    row.scheduledAt === null &&
+    row.scheduledAt === null && !isRestrictedPostLabel(row) &&
     !violatesContentPolicy(row.content, row.imageUrl, row.imageAlt, row.linkUrl) &&
     !row.pollOptions?.some(({ label }) => violatesContentPolicy(label)),
   );
@@ -107,12 +107,12 @@ export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now
       where: { postId: { in: candidates.map((row) => row.id) } },
       select: {
         postId: true, authorId: true, visibility: true, spoiler: true, contentWarning: true,
-        threadId: true, threadPosition: true,
+        threadId: true, threadPosition: true, title: true,
       },
     }),
   ]);
   const allowed = new Map(metadata
-    .filter((meta) => meta.visibility === "public" && meta.spoiler === false && meta.contentWarning === null)
+    .filter((meta) => meta.visibility === "public" && meta.spoiler === false && meta.contentWarning === null && !isRestrictedPostLabel(meta))
     // Thread parts are stored as top-level posts. Only the root can be
     // exported anonymously; later parts require the signed-in root gate.
     .filter((meta) => (meta.threadId === null && meta.threadPosition === null) ||

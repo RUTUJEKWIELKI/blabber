@@ -39,3 +39,18 @@ export function violatesContentPolicy(...values: unknown[]): boolean {
     return promotionalPatterns.some((pattern) => pattern.test(words));
   });
 }
+
+/** Recognize explicit author labels, not arbitrary discussions of adult topics.
+ * This only escalates restrictions; absence of a match is not an image or age check.
+ * No ordinary viewer, including the author or a verified profile, gets an exception.
+ */
+export function isRestrictedPostLabel(post: {
+  contentWarning?: string | null; title?: string | null; content?: string | null;
+}): boolean {
+  const clean = (value: string | null | undefined) => typeof value === "string"
+    ? normalizedText(value.slice(0, 256)).trim() : "";
+  const warning = clean(post.contentWarning);
+  if (/(?:^|[^\p{L}\p{N}])(?:nsfw|18\s*\+|adults?[- ]only|adult content|sexually explicit|explicit sexual content|treści (?:dla dorosłych|pornograficzne)|réservé aux adultes|solo para adultos|nur für erwachsene|для дорослих)(?![\p{L}\p{N}])/u.test(warning)) return true;
+  return [post.title, post.content].some((value) =>
+    /^(?:\[\s*(?:nsfw|18\s*\+)\s*\]|(?:nsfw|18\s*\+)\s*:|#nsfw(?=$|[^\p{L}\p{N}_]))/u.test(clean(value)));
+}

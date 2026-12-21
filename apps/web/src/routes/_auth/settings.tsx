@@ -606,7 +606,7 @@ function SettingsPage() {
           aria-labelledby="settings-tab-safety"
           hidden={section !== "safety"}
         >
-          {hasOpened("safety") && <SafetySection />}
+          {hasOpened("safety") && <SafetySection viewerId={user.id} />}
         </div>
         <div
           role="tabpanel"

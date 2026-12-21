@@ -31,7 +31,7 @@
       "buildCommand": "pnpm run env:generate && pnpm exec turbo run build --filter=web",
       "rewrites": [
         {
-          "source": "/((?:admin|ask|boards|bookmarks|changelog|common|common-ground|daily|developers|drafts|events|explore|feeds|forgot-password|friends|help|home|live|local|login|media|messages|neon-signup|notifications|onboarding|personalize|profile|projects|register|reset-password|search|settings|spaces|status|studio|time-capsule)/?)",
+          "source": "/((?:admin|apps|ask|boards|bookmarks|changelog|common|common-ground|daily|developers|drafts|events|explore|feeds|forgot-password|friends|help|home|live|local|login|media|messages|neon-signup|notifications|onboarding|personalize|profile|projects|register|reset-password|search|settings|spaces|status|studio|time-capsule)/?)",
           "destination": "/index.html"
         },
         {

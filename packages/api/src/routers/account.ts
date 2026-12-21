@@ -13,6 +13,7 @@ import {
   PROFILE_FIELDS,
   smtpConfigured,
 } from "../lib/account";
+import { contentPreferencesInput, presentContentPreferences, readContentPreferences } from "../lib/content-preferences";
 import { enqueueJob } from "../lib/jobs";
 import { authorizedNotificationHistory } from "../lib/notifications";
 import { isMissingTableError } from "../lib/social";
@@ -88,6 +89,17 @@ async function withAccountLock<T>(
 }
 
 export const accountRouter = router({
+  contentPreferences: protectedProcedure.query(({ ctx }) =>
+    readContentPreferences(ctx.db, ctx.session.user.id)),
+
+  setContentPreferences: protectedProcedure.input(contentPreferencesInput).mutation(async ({ ctx, input }) => {
+    const userId = ctx.session.user.id;
+    await ctx.db.contentPreference.upsert({
+      where: { userId }, create: { userId, ...input }, update: input, select: { userId: true },
+    });
+    return presentContentPreferences(input);
+  }),
+
   /** Which sign-in options this deployment actually offers. Public: the
    *  login/register pages render OAuth buttons only for configured
    *  providers, and the forgot-password page knows whether mail can go

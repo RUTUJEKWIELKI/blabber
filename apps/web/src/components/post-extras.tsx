@@ -1,3 +1,4 @@
+import { isRestrictedPostLabel } from "@blabber/auth/content-policy";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
@@ -48,6 +49,7 @@ export function SimpleDialog({ open, title, onClose, children, footer }: { open:
 
 export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]> }) {
   const { language } = useI18n();
+  if (isRestrictedPostLabel({ content: post.content })) return null;
   return (
     <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-2.5 block rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <p className="flex min-w-0 items-center gap-2 text-[15px] leading-5 break-words">

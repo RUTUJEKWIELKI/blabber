@@ -143,6 +143,14 @@ export function CommandPalette({
     // Destinations without a go-to shortcut still belong in the index.
     pages.push(
       {
+        id: "apps",
+        label: t("botOAuth.title"),
+        group: "pages",
+        icon: CodeXml,
+        keywords: "oauth-apps-client-registration",
+        run: go("/apps"),
+      },
+      {
         id: "developers",
         label: t("nav.developers"),
         group: "pages",

@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **420** procedures registered by the app router.
+This source-generated inventory lists all **426** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -292,6 +292,8 @@ Source: `packages/api/src/routers/admin.ts`.
 | `admin.suspendUser` | mutation | Session | Schema |
 | `admin.unsuspendUser` | mutation | Session | Schema |
 | `admin.warnUser` | mutation | Session | Schema |
+| `admin.verificationRequests` | query | Session | Schema |
+| `admin.closeVerificationRequest` | mutation | Session | Schema |
 | `admin.setVerified` | mutation | Session | Schema |
 | `admin.listPosts` | query | Session | Schema |
 | `admin.deletePost` | mutation | Session | Schema |
@@ -447,6 +449,8 @@ Source: `packages/api/src/routers/account.ts`.
 
 | Procedure | Operation | Base authentication | Input |
 | --- | --- | --- | --- |
+| `account.contentPreferences` | query | Session | None declared |
+| `account.setContentPreferences` | mutation | Session | Schema |
 | `account.providers` | query | Public | None declared |
 | `account.status` | query | Session | None declared |
 | `account.markLoginEventsSeen` | mutation | Session | None declared |
@@ -484,6 +488,8 @@ Source: `packages/api/src/routers/beta.ts`.
 | `beta.myBeta` | query | Session | None declared |
 | `beta.redeemInvite` | mutation | Session | Schema |
 | `beta.submitFeedback` | mutation | Session | Schema |
+| `beta.verificationRequestStatus` | query | Session | Schema |
+| `beta.requestVerification` | mutation | Session | Schema |
 | `beta.tourState` | query | Session | None declared |
 | `beta.setTourState` | mutation | Session | Schema |
 | `beta.reportClientError` | mutation | Public | Schema |

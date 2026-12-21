@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth ऐप",
+  "botOAuth.body": "ऐसा ऐप रजिस्टर करें जो उपयोगकर्ताओं की सार्वजनिक पोस्ट ऐक्सेस करने की अनुमति माँग सके। इसके लिए हमेशा उनकी सहमति ज़रूरी है।",
+  "botOAuth.name": "ऐप का नाम",
+  "botOAuth.redirect": "कॉलबैक URL",
+  "botOAuth.clientId": "क्लाइंट आईडी:",
+  "botOAuth.create": "ऐप रजिस्टर करें",
+  "botOAuth.remove": "ऐप हटाएँ",
+  "botOAuth.confirm": "यह ऐप हटाने पर सभी उपयोगकर्ताओं के लिए इसके सक्रिय ऐक्सेस टोकन रद्द हो जाएँगे।",
+  "botOAuth.failed": "नतीजे की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले ऐप की सूची फिर से लोड करें।",
+  "botOAuth.reload": "ऐप फिर से लोड करें",
+  "botOAuth.unavailable": "इस सर्वर पर ऐप रजिस्टर करने की सुविधा उपलब्ध नहीं है।",
+  "developers.reference": "API संदर्भ",
   "account.backupCodesTitle": "बैकअप कोड",
   "account.forgotPassword": "पासवर्ड भूल गए?",
   "account.oauthApple": "Apple से जारी रखें",

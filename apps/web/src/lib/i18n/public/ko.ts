@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth 앱",
+  "botOAuth.body": "사용자의 공개 게시물에 대한 접근 권한을 요청할 앱을 등록하세요. 권한을 부여하려면 항상 사용자의 동의가 필요합니다.",
+  "botOAuth.name": "앱 이름",
+  "botOAuth.redirect": "콜백 URL",
+  "botOAuth.clientId": "클라이언트 ID:",
+  "botOAuth.create": "앱 등록",
+  "botOAuth.remove": "앱 삭제",
+  "botOAuth.confirm": "앱을 삭제하면 모든 사용자의 활성 액세스 토큰이 취소됩니다.",
+  "botOAuth.failed": "결과를 확인할 수 없습니다. 다시 시도하기 전에 앱 목록을 새로 고치세요.",
+  "botOAuth.reload": "앱 새로 고침",
+  "botOAuth.unavailable": "이 서버에서는 앱을 등록할 수 없습니다.",
+  "developers.reference": "API 참고 자료",
   "account.backupCodesTitle": "백업 코드",
   "account.forgotPassword": "비밀번호를 잊으셨나요?",
   "account.oauthApple": "Apple로 계속하기",

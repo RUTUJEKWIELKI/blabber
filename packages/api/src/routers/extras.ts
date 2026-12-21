@@ -1288,6 +1288,7 @@ export const extrasRouter = router({
             where: { authorId: me, createdAt: range, ...VISIBLE_POST_WHERE },
             select: {
               id: true,
+              authorId: true,
               content: true,
               parentId: true,
               createdAt: true,
@@ -1318,6 +1319,11 @@ export const extrasRouter = router({
       const mostLikedRow = stats.mostLikedPost
         ? postRows.find((post: any) => post.id === stats.mostLikedPost?.id)
         : null;
+      // Wrapped has no reveal control. Check only its one preview candidate,
+      // and verify the fetched content/media still match the approved revision.
+      const [mostLikedPreview] = mostLikedRow
+        ? await filterPostsByVisibility(db, [mostLikedRow], me, { requirePreview: true })
+        : [];
       return {
         year,
         posts: stats.posts,
@@ -1329,13 +1335,13 @@ export const extrasRouter = router({
         followersTotal,
         followingTotal,
         topHashtags: stats.topHashtags,
-        mostLikedPost: stats.mostLikedPost
+        mostLikedPost: stats.mostLikedPost && mostLikedPreview
           ? {
               id: stats.mostLikedPost.id,
               content: stats.mostLikedPost.content,
               createdAt: stats.mostLikedPost.createdAt.toISOString(),
               likeCount: stats.mostLikedPost.likeCount,
-              imageUrl: mostLikedRow?.imageUrl ?? null,
+              imageUrl: mostLikedPreview.imageUrl ?? null,
             }
           : null,
         activeDays: stats.activeDays,

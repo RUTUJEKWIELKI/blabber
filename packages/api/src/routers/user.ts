@@ -60,6 +60,7 @@ const optionalDateOfBirth = z
 
 const profileSelect = {
   ...accountSelect,
+  verified: true,
   name: true,
   email: true,
   image: true,
@@ -133,6 +134,7 @@ function serializeProfile(
     city: user.city,
     website: user.website,
     isBusiness: Boolean(user.isBusiness),
+    verified: user.verified === true,
     bio: user.bio,
     joinedAt: user.createdAt.toISOString(),
     postCount: user._count.posts,

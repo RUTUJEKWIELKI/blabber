@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Εφαρμογές OAuth",
+  "botOAuth.body": "Καταχώρισε μια εφαρμογή που μπορεί να ζητά πρόσβαση στις δημόσιες αναρτήσεις των χρηστών. Απαιτείται πάντα η συγκατάθεσή τους.",
+  "botOAuth.name": "Όνομα εφαρμογής",
+  "botOAuth.redirect": "URL επανάκλησης",
+  "botOAuth.clientId": "Αναγνωριστικό πελάτη:",
+  "botOAuth.create": "Καταχώριση εφαρμογής",
+  "botOAuth.remove": "Κατάργηση εφαρμογής",
+  "botOAuth.confirm": "Η κατάργηση της εφαρμογής ανακαλεί τα ενεργά διακριτικά πρόσβασής της για όλους τους χρήστες.",
+  "botOAuth.failed": "Δεν ήταν δυνατή η επιβεβαίωση του αποτελέσματος. Ανανέωσε τη λίστα εφαρμογών πριν προσπαθήσεις ξανά.",
+  "botOAuth.reload": "Ανανέωση εφαρμογών",
+  "botOAuth.unavailable": "Η καταχώριση εφαρμογών δεν είναι διαθέσιμη σε αυτόν τον διακομιστή.",
+  "developers.reference": "Τεκμηρίωση API",
   "account.backupCodesTitle": "Εφεδρικοί κωδικοί",
   "account.forgotPassword": "Ξέχασες τον κωδικό πρόσβασης;",
   "account.oauthApple": "Συνέχεια με Apple",

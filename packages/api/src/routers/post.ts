@@ -17,6 +17,7 @@ import { postCursor, readPostCursor } from "../lib/post-cursor";
 import { readablePostIds } from "../lib/social";
 import { containsMutedWord, pollPercent, viewerExclusions } from "../lib/features";
 import { foldSearchText, parseSearchQuery, personMatchesSearch, postMatchesSearch } from "../lib/search";
+import { assertPublishableLabel } from "../lib/content-policy";
 import { checkPostPolicy, filterPostsByVisibility, isMissingTableError, postMetaFields, serializePostMeta } from "../lib/social";
 import { assertOwnedPostAudience, inheritedReplyMeta, publishPostMetaSchema } from "../lib/publish-post-meta";
 import { isBaseInterestSlug, isExtraInterestSlug } from "../lib/unique";
@@ -356,14 +357,14 @@ export const postRouter = router({
         ...(anchor ? { cursor: { id: anchor }, skip: 1 } : {}),
       });
 
-      const visible = await visiblePostCards(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, input.scheduledOnly);
+      const recommended = input.sort === "recommended" && !input.following && !input.authorId &&
+        !input.likedById && !input.bookmarkedOnly && !input.repliesByAuthorId && !input.pinnedOnly &&
+        !input.repostedById && !input.scheduledOnly;
+      const visible = await visiblePostCards(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, input.scheduledOnly, recommended);
       const hasMore = posts.length > input.limit;
       // Do not rank the lookahead or compute the cursor from display order:
       // each chronological slice is consumed once, even if likes change.
       let page = visible.slice(0, input.limit);
-      const recommended = input.sort === "recommended" && !input.following && !input.authorId &&
-        !input.likedById && !input.bookmarkedOnly && !input.repliesByAuthorId && !input.pinnedOnly &&
-        !input.repostedById && !input.scheduledOnly;
       if (recommended && page.length > 1) {
         const { tags, interests, signals } = prepareRecommendations(page);
         const base = interests.filter(isBaseInterestSlug);
@@ -527,6 +528,7 @@ export const postRouter = router({
       }
 
       const publication = meta.visibility === "inherit" ? inheritedReplyMeta : meta;
+      assertPublishableLabel({ content: input.content, contentWarning: "contentWarning" in publication ? publication.contentWarning : null });
       const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
       if (scheduledAt && scheduledAt.getTime() <= Date.now()) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Scheduled time must be in the future" });
@@ -629,6 +631,7 @@ export const postRouter = router({
     .input(z.object({ id: z.string().min(1), content: postContentSchema }))
     .mutation(async ({ ctx, input }) => {
       const authorId = ctx.session.user.id;
+      assertPublishableLabel(input);
       // The old text, history, edit and response must share a snapshot. If
       // another editor wins, never silently reapply stale text on top of it.
       try {

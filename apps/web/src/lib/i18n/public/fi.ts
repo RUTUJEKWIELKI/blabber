@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth-sovellukset",
+  "botOAuth.body": "Rekisteröi sovellus, joka voi pyytää pääsyä käyttäjien julkisiin julkaisuihin. Siihen tarvitaan aina käyttäjän suostumus.",
+  "botOAuth.name": "Sovelluksen nimi",
+  "botOAuth.redirect": "Takaisinkutsuosoite",
+  "botOAuth.clientId": "Asiakastunnus:",
+  "botOAuth.create": "Rekisteröi sovellus",
+  "botOAuth.remove": "Poista sovellus",
+  "botOAuth.confirm": "Sovelluksen poistaminen mitätöi sen aktiiviset käyttöoikeustunnukset kaikilta käyttäjiltä.",
+  "botOAuth.failed": "Tulosta ei voitu vahvistaa. Lataa sovellusluettelo uudelleen ennen uutta yritystä.",
+  "botOAuth.reload": "Lataa sovellukset uudelleen",
+  "botOAuth.unavailable": "Sovellusten rekisteröinti ei ole käytettävissä tällä palvelimella.",
+  "developers.reference": "API-ohje",
   "account.backupCodesTitle": "Varakoodit",
   "account.forgotPassword": "Unohditko salasanasi?",
   "account.oauthApple": "Jatka Apple-tilillä",

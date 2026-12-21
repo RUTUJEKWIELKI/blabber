@@ -76,7 +76,11 @@ function fixture(t: TestContext) {
     },
     $queryRaw: async (_query: TemplateStringsArray, ownerId: string) => {
       assert.equal(ownerId, owner.id);
-      return [{ id: "published", content: "Published" }];
+      return [
+        { id: "published", content: "Published" },
+        { id: "restricted", content: "Sample", title: "[NSFW] Example" },
+        { id: "labeled", content: "18+: Sample" },
+      ];
     },
   };
   registerBotRoutes(app, {
@@ -251,6 +255,11 @@ test("REST bot publication cannot bypass content checks or echo blocked text", a
   });
   assert.equal(response.statusCode, 400);
   assert.deepEqual(response.json(), { error: "content_policy" });
+  const labeled = await app.inject({
+    method: "POST", url: prefix + "/posts", headers: bearer(token), payload: { content: "#NSFW example" },
+  });
+  assert.equal(labeled.statusCode, 400);
+  assert.deepEqual(labeled.json(), { error: "content_policy" });
   assert.deepEqual(posts, []);
 });
 

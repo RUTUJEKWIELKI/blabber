@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { parseMentions } from "@blabber/api/lib/text";
 import { MAX_POST_LENGTH } from "@blabber/api/routers/post";
-import { violatesContentPolicy } from "@blabber/auth/content-policy";
+import { isRestrictedPostLabel, violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -78,8 +78,8 @@ export async function activeOwner(db: Database, userId: string) {
 // require an explicit public marker. Re-check account availability in the
 // same snapshot as the exported posts, even after bearer authorization.
 function publicPosts(db: Database, ownerId: string) {
-  return db.$queryRaw<{ id: string; content: string; createdAt: Date }[]>`
-    SELECT p."id", p."content", p."createdAt"
+  return db.$queryRaw<{ id: string; content: string; title: string | null; createdAt: Date }[]>`
+    SELECT p."id", p."content", m."title", p."createdAt"
       FROM "post" p
       JOIN "user" u ON u."id" = p."authorId"
       JOIN "post_meta_social" m ON m."postId" = p."id" AND m."authorId" = p."authorId"
@@ -232,7 +232,8 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       const access = await authorize(req, reply, "posts:read");
       if (!access) return reply;
       const posts = await publicPosts(db, access.owner.id);
-      return { posts: posts.filter((post) => !violatesContentPolicy(post.content)) };
+      return { posts: posts.filter((post) => !violatesContentPolicy(post.content) && !isRestrictedPostLabel(post))
+        .map(({ id, content, createdAt }) => ({ id, content, createdAt })) };
     });
 
     api.post("/posts", { bodyLimit: 4096 }, async (req, reply) => {
@@ -242,7 +243,7 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       if (!await publishing.allow(authorId)) return limited(reply);
       const input = postInput.safeParse(req.body);
       if (!input.success) return reply.code(400).send({ error: "invalid_post" });
-      if (violatesContentPolicy(input.data.content)) return reply.code(400).send({ error: "content_policy" });
+      if (violatesContentPolicy(input.data.content) || isRestrictedPostLabel(input.data)) return reply.code(400).send({ error: "content_policy" });
       // Plain original posts only. None of the events which trigger
       // notifications (reply/quote/mention) are permitted on this route.
       const post = await db.$transaction(async (tx) => {

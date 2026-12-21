@@ -39,6 +39,11 @@ test("local policy checks destinations, narrow promotions and normalized Unicode
 
 test("tRPC checks nested content before creating posts, articles, profiles or DMs", async () => {
   for (const operation of [
+    () => caller.post.create({ content: "[NSFW] example", meta: { visibility: "public" } }),
+    () => caller.post.create({ content: "sample", scheduledAt: "2099-01-01T10:00:00Z", meta: { visibility: "public", contentWarning: "18+" } }),
+    () => caller.post.update({ id: "post", content: "[NSFW] example" }),
+    () => caller.social.createThread({ text: "example", contentWarning: "NSFW", visibility: "public" }),
+    () => caller.social.createArticle({ title: "NSFW: example", content: "sample", visibility: "public" }),
     () => caller.post.create({ content: denied, meta: { visibility: "public" } }),
     () => caller.post.create({ content: "Poll", pollOptions: ["yes", denied], meta: { visibility: "public" } }),
     () => caller.post.create({ content: "Photo", linkImage: denied, meta: { visibility: "public" } }),

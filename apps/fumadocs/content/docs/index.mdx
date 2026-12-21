@@ -12,6 +12,7 @@ guarantee that a particular host has deployed it.
   <Card title="Use incommon" href="/docs/using-incommon" description="Find everyday workflows, conversation tools and visibility settings." />
   <Card title="Browse the API" href="/docs/api" description="Find registered procedures, public routes and permission boundaries." />
   <Card title="Verify realtime updates" href="/docs/realtime" description="Test live chat with two accounts and see where SSE, WebSockets, WebRTC and push fit." />
+  <Card title="What can my app do?" href="/docs/apps-and-games" description="Choose between public posts, delegated publishing and bot inboxes. See what games can do today." />
   <Card title="Build your first bot" href="/docs/first-bot" description="Create a read-only token and run your first bot with Node.js. No packages to install." />
   <Card title="Use incommon.js" href="/docs/sdk" description="Install the Node.js SDK and connect your first project." />
   <Card title="Register an OAuth app" href="/docs/bot-oauth" description="Request delegated Bot API access with user consent and PKCE." />
@@ -39,7 +40,7 @@ combine unread notifications with an activity type.
 ## Privacy boundaries
 
 - Direct messages are **not end-to-end encrypted**. The server stores their
-  content. A bot token does not grant access to chat.
+  content. Post tokens cannot read chat; a [DM-only bot token](./bot-accounts.mdx) can access only its bot’s eligible conversations.
 - Signing in to the app and authorizing an automation are different things.
   Keep session cookies in the browser. Give each integration its own token
   with the narrowest scope it needs.

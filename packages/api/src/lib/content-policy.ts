@@ -1,4 +1,4 @@
-import { violatesContentPolicy } from "@blabber/auth/content-policy";
+import { isRestrictedPostLabel, violatesContentPolicy } from "@blabber/auth/content-policy";
 import { TRPCError } from "@trpc/server";
 
 // Named user-facing fields, not every string: credentials, opaque IDs, search
@@ -64,4 +64,9 @@ export function assertAllowedContent(input: unknown): void {
 /** Defense in depth for old records and nested projections on tRPC and SSE. */
 export function redactRestrictedContent<T>(result: T): T {
   return visit(result, "", false) as T;
+}
+
+/** Reject a declared adult post before any write, upload, or schedule claim. */
+export function assertPublishableLabel(post: Parameters<typeof isRestrictedPostLabel>[0]) {
+  if (isRestrictedPostLabel(post)) throw new TRPCError({ code: "BAD_REQUEST", message: "error.contentPolicy" });
 }

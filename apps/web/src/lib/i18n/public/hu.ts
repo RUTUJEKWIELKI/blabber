@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth-alkalmazások",
+  "botOAuth.body": "Regisztrálj egy alkalmazást, amely engedélyt kérhet a felhasználók nyilvános bejegyzéseinek elérésére. Ehhez mindig szükség van a hozzájárulásukra.",
+  "botOAuth.name": "Alkalmazás neve",
+  "botOAuth.redirect": "Visszahívási URL",
+  "botOAuth.clientId": "Kliensazonosító:",
+  "botOAuth.create": "Alkalmazás regisztrálása",
+  "botOAuth.remove": "Alkalmazás eltávolítása",
+  "botOAuth.confirm": "Az alkalmazás eltávolítása minden felhasználó aktív hozzáférési tokenjét visszavonja ennél az alkalmazásnál.",
+  "botOAuth.failed": "Az eredményt nem sikerült megerősíteni. Újrapróbálkozás előtt töltsd be újra az alkalmazáslistát.",
+  "botOAuth.reload": "Alkalmazások újratöltése",
+  "botOAuth.unavailable": "Ezen a kiszolgálón nem lehet alkalmazást regisztrálni.",
+  "developers.reference": "API-dokumentáció",
   "account.backupCodesTitle": "Tartalék kódok",
   "account.forgotPassword": "Elfelejtetted a jelszavad?",
   "account.oauthApple": "Folytatás Apple-fiókkal",

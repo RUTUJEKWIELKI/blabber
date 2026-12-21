@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Aplicativos OAuth",
+  "botOAuth.body": "Cadastre um aplicativo que possa pedir acesso às publicações públicas dos usuários. A autorização sempre exige o consentimento deles.",
+  "botOAuth.name": "Nome do aplicativo",
+  "botOAuth.redirect": "URL de retorno",
+  "botOAuth.clientId": "ID do cliente:",
+  "botOAuth.create": "Cadastrar aplicativo",
+  "botOAuth.remove": "Remover aplicativo",
+  "botOAuth.confirm": "Remover este aplicativo revoga os tokens de acesso ativos de todos os usuários.",
+  "botOAuth.failed": "Não foi possível confirmar o resultado. Recarregue a lista de aplicativos antes de tentar novamente.",
+  "botOAuth.reload": "Recarregar aplicativos",
+  "botOAuth.unavailable": "O cadastro de aplicativos não está disponível neste servidor.",
+  "developers.reference": "Referência da API",
   "account.backupCodesTitle": "Códigos de recuperação",
   "account.forgotPassword": "Esqueceu a senha?",
   "account.oauthApple": "Continuar com a Apple",

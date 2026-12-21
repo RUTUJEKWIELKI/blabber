@@ -77,7 +77,7 @@ function ApiReference() {
       <div className="mt-4 grid gap-2">
         {[
           { path: "/docs/first-bot", label: t("developers.guide") },
-          { path: "/docs/bot-oauth", label: t("botOAuth.title") },
+          { path: "/docs/bot-oauth", label: `${t("developers.reference")} · ${t("botOAuth.title")}` },
         ].map(({ path, label }) => (
           <a key={path} href={path} className="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             <BookOpen aria-hidden="true" className="size-4 shrink-0" />
@@ -108,7 +108,11 @@ function DeveloperSettings() {
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
             {t("settings.accountTitle")}
           </Link>
-          <RoomHeading title={t("nav.developers")} subtitle={t("developers.intro")} icon={CodeXml} />
+          <RoomHeading title={t("nav.developers")} subtitle={t("developers.intro")} icon={CodeXml}
+            actions={<Link to="/apps" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+              {t("botOAuth.title")}<ArrowUpRight aria-hidden="true" className="size-4" />
+            </Link>}
+          />
         </header>
         <section className="grid min-w-0 gap-4 [&>section]:mt-0 lg:col-span-5 lg:gap-5">
           <BotAccountsSection ownerId={user.id} />

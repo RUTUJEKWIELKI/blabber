@@ -21,10 +21,14 @@ vi.mock("@/lib/server-url", () => ({ getServerOrigin: () => "https://api.example
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./beta7/chrome", () => ({ Beta7Chrome: () => null }));
 
-function openDevelopers() {
+function openDevelopers(path = "/developers", appsEnabled = true) {
   const calls: string[] = [];
   localStorage.setItem("incommon:language", "en");
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/api/oauth/apps")) {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      return appsEnabled ? Response.json({ apps: [] }) : new Response(null, { status: 404 });
+    }
     if (url.includes("/api/bots/")) {
       calls.push(`${init?.method} ${url}`);
       return Response.json({ tokens: [] });
@@ -37,7 +41,7 @@ function openDevelopers() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: ["/developers"] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient, trpc },
   });
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
@@ -68,12 +72,38 @@ describe("developer settings", () => {
     expect(calls).toEqual([]);
   });
 
+  it("opens OAuth registration on the Apps route without asking for bot tokens", async () => {
+    const { calls } = openDevelopers("/apps");
+    expect(await screen.findByRole("heading", { name: "OAuth apps", level: 1 })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Register app" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "API reference" })).toHaveAttribute("href", "/docs/bot-oauth");
+    expect(calls).toEqual(["GET https://api.example.test/api/oauth/apps"]);
+    expect(navPageForPath("/apps")).toBe("apps");
+    expect(titleKeyForPath("/apps")).toBe("botOAuth.title");
+  });
+
+  it("explains an unavailable deployment without offering registration", async () => {
+    openDevelopers("/apps", false);
+    expect(await screen.findByText("App registration is not available on this server.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Register app" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Developer settings" })).toHaveAttribute("href", "/developers");
+  });
+
+  it("keeps the Apps return destination without loading private app metadata before login", async () => {
+    auth.signedIn = false;
+    const { router, calls } = openDevelopers("/apps");
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(router.state.location.search).toMatchObject({ returnTo: "/apps" });
+    expect(calls).toEqual([]);
+  });
+
   it("shows owner controls and copies only the configured API base URL", async () => {
     const user = userEvent.setup();
     const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     const { calls } = openDevelopers();
     expect(await screen.findByRole("heading", { name: "Developer settings" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/settings?section=account");
+    expect(screen.getByRole("link", { name: /^OAuth apps$/ })).toHaveAttribute("href", "/apps");
     const panel = within(screen.getByRole("region", { name: "Bot API" }));
     expect(await panel.findByLabelText("Token name")).toBeVisible();
     const api = within(screen.getByRole("complementary", { name: "API reference" }));

@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Aplikace OAuth",
+  "botOAuth.body": "Zaregistrujte aplikaci, která může požádat uživatele o přístup k jejich veřejným příspěvkům. Vždy je nutný jejich souhlas.",
+  "botOAuth.name": "Název aplikace",
+  "botOAuth.redirect": "URL pro zpětné volání",
+  "botOAuth.clientId": "ID klienta:",
+  "botOAuth.create": "Zaregistrovat aplikaci",
+  "botOAuth.remove": "Odebrat aplikaci",
+  "botOAuth.confirm": "Odebráním aplikace zneplatníte její aktivní přístupové tokeny pro všechny uživatele.",
+  "botOAuth.failed": "Výsledek se nepodařilo potvrdit. Než akci zopakujete, obnovte seznam aplikací.",
+  "botOAuth.reload": "Obnovit aplikace",
+  "botOAuth.unavailable": "Registrace aplikací není na tomto serveru dostupná.",
+  "developers.reference": "Dokumentace API",
   "account.backupCodesTitle": "Záložní kódy",
   "account.forgotPassword": "Zapomněli jste heslo?",
   "account.oauthApple": "Pokračovat přes Apple",

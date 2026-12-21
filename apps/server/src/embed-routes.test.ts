@@ -272,7 +272,8 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
     sample("closing", { author: unavailable("closing") }),
     sample("suspended", { author: { ...unavailable("suspended"), suspendedUntil: new Date("2099-01-01") } }),
     sample("locked", { author: { ...unavailable("locked"), isPrivate: true } }),
-    sample("thread-part"), sample("orphaned-thread-part"),
+    sample("thread-part"), sample("orphaned-thread-part"), sample("restricted-title"),
+    sample("restricted-label", { content: "[NSFW] example #common" }),
   ];
   const app = publicApp({
     ...fakeDb(),
@@ -291,6 +292,7 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
       threadPosition: id === "thread-part" || id === "orphaned-thread-part" ? 2 : id === "visible" ? 1 : null,
       spoiler: id === "spoiler",
       contentWarning: id === "warned" ? "warning" : null,
+      title: id === "restricted-title" ? "[18+] example" : null,
     })) },
   });
   t.after(() => app.close());

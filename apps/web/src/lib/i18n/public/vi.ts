@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Ứng dụng OAuth",
+  "botOAuth.body": "Đăng ký ứng dụng có thể yêu cầu quyền truy cập bài viết công khai của người dùng. Luôn cần sự đồng ý của họ.",
+  "botOAuth.name": "Tên ứng dụng",
+  "botOAuth.redirect": "URL gọi lại",
+  "botOAuth.clientId": "ID máy khách:",
+  "botOAuth.create": "Đăng ký ứng dụng",
+  "botOAuth.remove": "Xóa ứng dụng",
+  "botOAuth.confirm": "Xóa ứng dụng này sẽ thu hồi các mã truy cập đang hoạt động của tất cả người dùng.",
+  "botOAuth.failed": "Không thể xác nhận kết quả. Hãy tải lại danh sách ứng dụng trước khi thử lại.",
+  "botOAuth.reload": "Tải lại ứng dụng",
+  "botOAuth.unavailable": "Máy chủ này không hỗ trợ đăng ký ứng dụng.",
+  "developers.reference": "Tài liệu API",
   "account.backupCodesTitle": "Mã dự phòng",
   "account.forgotPassword": "Quên mật khẩu?",
   "account.oauthApple": "Tiếp tục với Apple",

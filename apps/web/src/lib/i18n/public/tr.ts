@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth uygulamaları",
+  "botOAuth.body": "Kullanıcıların herkese açık gönderilerine erişmek için izin isteyebilen bir uygulama kaydedin. Kullanıcıların onayı her zaman gereklidir.",
+  "botOAuth.name": "Uygulama adı",
+  "botOAuth.redirect": "Geri çağırma URL’si",
+  "botOAuth.clientId": "İstemci kimliği:",
+  "botOAuth.create": "Uygulamayı kaydet",
+  "botOAuth.remove": "Uygulamayı kaldır",
+  "botOAuth.confirm": "Uygulama kaldırıldığında tüm kullanıcılar için etkin erişim belirteçleri iptal edilir.",
+  "botOAuth.failed": "Sonuç doğrulanamadı. Yeniden denemeden önce uygulama listesini yenileyin.",
+  "botOAuth.reload": "Uygulamaları yenile",
+  "botOAuth.unavailable": "Bu sunucuda uygulama kaydı kullanılamıyor.",
+  "developers.reference": "API başvurusu",
   "account.backupCodesTitle": "Yedek kodlar",
   "account.forgotPassword": "Şifreni mi unuttun?",
   "account.oauthApple": "Apple ile devam et",

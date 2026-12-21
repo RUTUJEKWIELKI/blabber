@@ -22,7 +22,7 @@ function post(id: string, authorId = "author") {
 
 function fixture(rows = [post("main")]) {
   const metadata = new Map(rows.map(({ id, authorId }) => [id, {
-    postId: id, authorId, visibility: "public", spoiler: false,
+    postId: id, authorId, visibility: "public", spoiler: false, contentWarning: null as string | null, title: null as string | null,
     bestReplyId: null as string | null, friendsListId: null as string | null,
     threadId: null as string | null,
   }]));
@@ -34,6 +34,7 @@ function fixture(rows = [post("main")]) {
   const db = {
     user: { findUnique: async () => ({ mutedWords: ["filtered"], suspendedUntil: null }) },
     threadMute: { findMany: async () => [] },
+    contentPreference: { findUnique: async () => ({ display: "blur", recommendations: "standard" }) },
     accountState: { findMany: async () => state.inactive ? [{ userId: "author" }] : [] },
     accountDeletion: { findMany: async () => state.deleting ? [{ userId: "author" }] : [] },
     mutedUser: { findMany: async () => state.muted ? [{ mutedId: "author" }] : [] },
@@ -422,4 +423,59 @@ test("feed and trending tags do not require the offline language column", async 
   assert.deepEqual((await api.list({})).items.map(item => item.id), ["visible"]);
   assert.deepEqual(await api.trendingHashtags({}), [{ tag: "topic", count: 1 }]);
   assert.deepEqual((await api.topWeek({})).map(item => item.id), ["visible"]);
+});
+
+test("a declared adult label withholds the full post, descendant and quoted preview even from its owner", async () => {
+  const root = { ...post("root"), imageUrl: "https://example.test/fixture.png" };
+  const reply = { ...post("reply", "friend"), parentId: root.id };
+  const f = fixture([root, reply, post("outside")]);
+  f.metadata.get("root")!.contentWarning = "18+";
+  for (const viewer of ["viewer", "author"]) {
+    assert.equal((await readablePostIds(f.db, viewer, [root.id, reply.id])).size, 0);
+    assert.equal((await readablePostPreviews(f.db, viewer, [root.id, reply.id])).size, 0);
+    const result = await visiblePostCards(f.db, [{ ...post("outside"), quotedPost: root }], viewer);
+    assert.equal(result[0]?.quotedPost, null);
+    assert.ok(!JSON.stringify(result).includes(root.imageUrl));
+  }
+  f.metadata.get("root")!.contentWarning = "Discussion of grief";
+  assert.deepEqual([...(await readablePostIds(f.db, "viewer", [root.id, reply.id]))], ["root", "reply"]);
+  f.metadata.get("root")!.title = "[NSFW] Sample";
+  assert.equal((await readablePostIds(f.db, "viewer", [root.id, reply.id])).size, 0);
+});
+
+test("Wrapped verifies just its top preview and withholds warnings, restricted titles and stale media", async () => {
+  const best = { ...post("best", "viewer"), imageUrl: "https://example.test/fixture.png" };
+  best._count.likes = 5;
+  const runnerUp = post("runner-up", "viewer");
+  const f = fixture([best, runnerUp]);
+  const checked: string[][] = [];
+  let previewWasEdited = false;
+  const count = async () => 0;
+  const db = {
+    ...f.db, like: { findMany: async () => [], count }, bookmark: { count }, repost: { count },
+    follow: { ...f.db.follow, count },
+    post: {
+      ...f.db.post,
+      findMany: async (args: Parameters<typeof f.db.post.findMany>[0]) => {
+        if (args.where.id?.in) checked.push(args.where.id.in);
+        const rows = await f.db.post.findMany(args);
+        return args.where.id?.in && previewWasEdited
+          ? rows.map((row) => ({ ...row, imageUrl: "https://example.test/replacement.png" }))
+          : rows;
+      },
+    },
+  };
+  const api = extrasRouter.createCaller({ db, session: { user: { id: "viewer" } } } as never);
+  const wrapped = async () => (await api.wrapped({})).mostLikedPost;
+  assert.equal((await wrapped())?.imageUrl, best.imageUrl);
+  const meta = f.metadata.get(best.id)!;
+  meta.title = "[18+] Example";
+  assert.equal(await wrapped(), null);
+  meta.title = null;
+  meta.contentWarning = "Photosensitivity";
+  assert.equal(await wrapped(), null);
+  meta.contentWarning = null;
+  previewWasEdited = true;
+  assert.equal(await wrapped(), null);
+  assert.deepEqual(checked, [["best"], ["best"], ["best"], ["best"]]);
 });

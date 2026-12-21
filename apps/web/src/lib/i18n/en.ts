@@ -2365,6 +2365,7 @@ export const en = {
   "design.shortcutsCommand": "Open the command palette",
   "design.feedSwipe": "Feed tabs. Swipe left or right to switch tabs.",
   "design.emptyNotificationsAction": "Find people to follow",
+  "botOAuth.unavailable": "App registration is not available on this server.",
   "botOAuth.title": "OAuth apps",
   "botOAuth.body": "Register an app that can ask users for permission to access their public posts. Authorization always requires their consent.",
   "botOAuth.name": "App name",

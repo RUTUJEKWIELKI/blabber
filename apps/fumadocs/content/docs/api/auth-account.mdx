@@ -320,6 +320,20 @@ shares concurrent reads and caches successful sessions for up to 60
 seconds, never beyond expiration. This cache is not authorization: the API
 checks the request's session separately.
 
+## Content preferences and profile verification
+
+| tRPC | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| Q `account.contentPreferences` | Session | None | The caller's display and recommendation settings; automatic reveal is unavailable (`canAutoShow: false`). |
+| M `account.setContentPreferences` | Session | `{ display: "blur" or "hide", recommendations: "less" or "standard" }` | Saves both preferences for the caller. Never changes the content eligibility policy or the viewer's age. |
+| Q `beta.verificationRequestStatus` | Session | `{ userId }` must be the caller | Reads only this account's request status. The ID also partitions the web client cache. |
+| M `beta.requestVerification` | Session | None | Files a rate-limited staff review request, without uploading documents or changing verification; duplicate requests do not create new queue entries. |
+
+The moderation process, not the request, determines whether a badge is
+awarded. An account badge does not prove age, verify a domain, or grant
+staff privileges. The content settings are not an image classification
+API. They only affect existing eligibility and presentation rules.
+
 ## Privacy and profile settings
 
 | Operation | Access | Input | Result or error |

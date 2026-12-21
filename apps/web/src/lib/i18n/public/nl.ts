@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth-apps",
+  "botOAuth.body": "Registreer een app die gebruikers om toegang tot hun openbare berichten kan vragen. Daarvoor is altijd hun toestemming nodig.",
+  "botOAuth.name": "Appnaam",
+  "botOAuth.redirect": "Callback-URL",
+  "botOAuth.clientId": "Client-ID:",
+  "botOAuth.create": "App registreren",
+  "botOAuth.remove": "App verwijderen",
+  "botOAuth.confirm": "Als je deze app verwijdert, worden de actieve toegangstokens voor alle gebruikers ingetrokken.",
+  "botOAuth.failed": "Het resultaat kon niet worden bevestigd. Vernieuw de lijst voordat je het opnieuw probeert.",
+  "botOAuth.reload": "Apps vernieuwen",
+  "botOAuth.unavailable": "Appregistratie is niet beschikbaar op deze server.",
+  "developers.reference": "API-documentatie",
   "account.backupCodesTitle": "Herstelcodes",
   "account.forgotPassword": "Wachtwoord vergeten?",
   "account.oauthApple": "Doorgaan met Apple",
