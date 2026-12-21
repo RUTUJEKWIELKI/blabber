@@ -118,29 +118,29 @@ export function ProfileStats({ profile, previewAsOther }: { profile: Profile; pr
     { id: "following", label: t("profile.followingTitle"), count: profile.followingCount },
   ] as const;
 
+  if (profile.postCount === null && lists.every(({ count }) => count === null)) return null;
+
   return (
     <>
-      <ul className="grid grid-flow-col auto-cols-fr divide-x divide-border border-t border-border text-center">
+      <ul className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-2 @lg:gap-x-4 @lg:px-4">
         {profile.postCount != null && (
-          <li className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-3">
-            <strong className="max-w-full text-lg leading-6 font-semibold tabular-nums">{formatNumber(profile.postCount)}</strong>
-            <small className="text-meta text-muted-foreground">{t("profile.tabsPosts")}</small>
+          <li className="flex min-h-11 min-w-0 max-w-full items-center gap-1.5 px-2 py-1 text-sm">
+            <strong className="font-semibold tabular-nums">{formatNumber(profile.postCount)}</strong>
+            <small className="text-sm text-muted-foreground">{t("profile.tabsPosts")}</small>
           </li>
         )}
         {lists.map(({ id, label, count }) => count !== null && (
-          <li key={id} className="min-w-0">
+          <li key={id} className="min-w-0 max-w-full">
             <button
               type="button"
               aria-expanded={active === id}
               aria-controls={active === id ? panelId : undefined}
               onClick={() => setSelection(active === id ? null : id)}
-              className="group flex size-full min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 py-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-primary-text"
+              className="group flex min-h-11 min-w-11 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-start text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-primary-text motion-reduce:transition-none"
             >
-              <strong className="max-w-full text-lg leading-6 font-semibold tabular-nums">{formatNumber(count)}</strong>
-              <small className="max-w-full text-meta text-muted-foreground group-aria-expanded:text-primary-text">
-                {label}
-                <ChevronDown className="profile-chevron ml-0.5 hidden size-3.5 align-middle group-aria-expanded:rotate-180 @md:inline" aria-hidden="true" />
-              </small>
+              <strong className="font-semibold tabular-nums">{formatNumber(count)}</strong>
+              <small className="min-w-0 wrap-anywhere text-sm text-muted-foreground group-aria-expanded:text-primary-text">{label}</small>
+              <ChevronDown className="profile-chevron size-3.5 shrink-0 text-muted-foreground group-aria-expanded:rotate-180 group-aria-expanded:text-primary-text" aria-hidden="true" />
             </button>
           </li>
         ))}

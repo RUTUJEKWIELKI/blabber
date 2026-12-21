@@ -97,13 +97,7 @@ function RightRail() {
 
   return (
     <aside className="social-rail room-rail hidden min-w-0 p-4 xl:block">
-      <div className="space-y-4 overflow-y-auto overscroll-contain pb-4">
-        <section className="room-shelf" aria-labelledby="room-shelf-title">
-          <h2 id="room-shelf-title">{t("room.shelf")}</h2>
-          <Link to="/bookmarks"><Bookmark aria-hidden="true" className="size-4 shrink-0" />{t("nav.bookmarks")}</Link>
-          <Link to="/drafts"><FileText aria-hidden="true" className="size-4 shrink-0" />{t("nav.drafts")}</Link>
-          <Link to="/profile"><UserRound aria-hidden="true" className="size-4 shrink-0" />{t("nav.profile")}</Link>
-        </section>
+      <div className="space-y-2.5 overflow-y-auto overscroll-contain pb-4">
         <form
           role="search"
           className="relative"
@@ -131,7 +125,7 @@ function RightRail() {
             aria-controls="rail-search-suggestions"
             role="combobox"
             aria-autocomplete="list"
-            className="min-h-10 w-full rounded-full border border-transparent bg-muted pr-3.5 pl-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            className="min-h-11 w-full rounded-xl border border-border bg-card pr-3.5 pl-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
           {railSuggestionsOpen && railSuggestions.length > 0 && (
             <ul

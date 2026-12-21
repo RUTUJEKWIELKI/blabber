@@ -13,6 +13,26 @@ test("Common Room and inbox stay usable from 320px to a wide desktop", async ({ 
     await expect(doors.getByRole("link", { name: "Spaces", exact: true })).toBeVisible();
     await expect(doors.getByRole("link", { name: "Friends", exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width >= 1440) {
+      await test.step(`The masthead, feed controls and composer share one compact reading column at ${width}px`, async () => {
+        const masthead = page.locator(".room-masthead");
+        const toolbar = page.locator(".stream-toolbar");
+        const composer = page.locator("form").filter({
+          has: page.getByRole("textbox", { name: "Write a post", exact: true }),
+        });
+        await expect(composer).toBeVisible();
+        await masthead.evaluate(() => document.fonts.ready.then(() => undefined));
+        const [heading, controls, form] = await Promise.all(
+          [masthead, toolbar, composer].map((element) => element.boundingBox()),
+        );
+        if (!heading || !controls || !form) throw new Error("Missing shared Home column");
+        expect(heading.height).toBeLessThanOrEqual(185);
+        for (const section of [controls, form]) {
+          expect(Math.abs(section.x - heading.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(section.x + section.width - (heading.x + heading.width))).toBeLessThanOrEqual(1);
+        }
+      });
+    }
   }
   await page.setViewportSize({ width: 320, height: 780 });
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Messages", exact: true }).click();

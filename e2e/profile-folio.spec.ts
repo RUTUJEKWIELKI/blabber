@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { register, uniqueUser } from "./helpers";
+import { PNG_1X1, register, uniqueUser } from "./helpers";
 
 test("Profile: identity, actions and readable section tabs fit narrow and wide layouts", async ({ page }) => {
   const account = uniqueUser("folio");
@@ -34,4 +34,30 @@ test("Profile: identity, actions and readable section tabs fit narrow and wide l
   await profile.getByRole("button", { name: "View as someone else" }).click();
   await expect(tabs.getByRole("tab", { name: "Bookmarks" })).toHaveCount(0);
   await expect(tabs.getByRole("tab", { name: "Posts", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("Profile: a decorative cover stays compact without shrinking an uploaded cover", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const account = await register(page, uniqueUser("cover"));
+  await page.goto("/profile");
+  const profile = page.getByRole("region", { name: `${account.name}'s profile` });
+  const cover = profile.locator(".profile-cover");
+  await expect(cover).toBeVisible();
+  await expect(cover.locator("img")).toHaveCount(0);
+  const decorativeHeight = await cover.evaluate((element) => element.getBoundingClientRect().height);
+  expect(decorativeHeight).toBeGreaterThan(0);
+  expect(decorativeHeight).toBeLessThanOrEqual(112);
+
+  await profile.getByRole("link", { name: "Edit profile" }).click();
+  await page.getByLabel("Upload banner image", { exact: true }).setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+  await expect(page.getByRole("button", { name: "Remove banner image", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save profile details", exact: true }).click();
+  await expect(page.getByText("Profile extras saved", { exact: true })).toBeVisible();
+  await page.goto("/profile");
+  await expect(cover.locator("img")).toHaveJSProperty("naturalWidth", 1);
+  expect(await cover.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(decorativeHeight);
 });

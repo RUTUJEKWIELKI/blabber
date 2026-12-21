@@ -9,7 +9,6 @@ import {
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { RoomMark } from "@/components/common-room-masthead";
 import { FollowButton } from "@/components/follow-button";
 import { ProfileBanner } from "@/components/profile-banner";
 import { ProfileStats } from "@/components/profile-stats";
@@ -183,21 +182,18 @@ export function ProfileHeader({
       className="@container min-w-0 space-y-3 wrap-anywhere"
     >
       <article className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-(--shadow-card)">
-        <div aria-hidden="true" className="relative">
-          <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} className="profile-cover" />
-          <RoomMark className="absolute end-2 bottom-2 size-7 border border-border bg-card text-primary-text @lg:size-9" />
-        </div>
-        <header className="grid min-w-0 gap-x-5 gap-y-3 p-4 @lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:p-6">
-          <div className="flex min-w-0 items-center gap-3 @lg:self-center">
+        <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} compactFallback className="profile-cover" />
+        <header className="grid min-w-0 gap-x-5 gap-y-3 px-4 pt-3 pb-2 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:px-6">
+          <div className="flex min-w-0 items-start gap-3 @lg:gap-4">
             <UserAvatar
               name={profile.name}
               image={profile.image}
               size="lg"
               label={t("common.initialsFor", { name: profile.name })}
-              className="relative -mt-8 size-12 rounded-md text-xl ring-4 ring-card @lg:size-16 @lg:text-2xl"
+              className="relative -mt-8 size-14 rounded-avatar ring-4 ring-card @lg:-mt-10 @lg:size-18 @lg:text-2xl"
             />
             <hgroup className="min-w-0 flex-1">
-              <h2 className="room-display wrap-anywhere">{profile.name}</h2>
+              <h2 className="wrap-anywhere font-sans text-2xl leading-tight font-bold tracking-tight @lg:text-3xl">{profile.name}</h2>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
                 {profile.username && <span>@{profile.username}</span>}
                 {profile.isBusiness && (
@@ -213,7 +209,7 @@ export function ProfileHeader({
               </p>
             </hgroup>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden @lg:col-start-2 @lg:row-start-1 @lg:justify-end">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 empty:hidden @2xl:col-start-2 @2xl:row-start-1 @2xl:justify-end">
             {profile.username && (
               <IconButton
                 ref={shareButtonRef}
@@ -231,7 +227,7 @@ export function ProfileHeader({
             {!isOwner && <MessageButton profile={profile} />}
             {!previewAsOther && (
               profile.isSelf ? (
-                <Link to="/settings" search={{ section: "profile" }} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Link to="/settings" search={{ section: "profile" }} className={buttonVariants({ variant: "outline", size: "sm", className: "bg-muted/40 hover:bg-accent" })}>
                   <Pencil className="hidden size-4 @sm:inline" aria-hidden="true" />
                   {t("profilePage.editProfile")}
                 </Link>
@@ -240,7 +236,7 @@ export function ProfileHeader({
               )
             )}
           </div>
-          <section aria-label={t("social.profile3Title")} className="min-w-0 space-y-3 border-t border-border pt-3 @lg:col-span-2">
+          <section aria-label={t("social.profile3Title")} className="min-w-0 space-y-2 @2xl:col-span-2">
             {profile.statusText && (
               <p className="w-fit max-w-full border-s-2 border-primary ps-2 py-0.5 text-meta font-medium text-primary-text">
                 {profile.statusText}
@@ -258,7 +254,7 @@ export function ProfileHeader({
               </p>
             )}
 
-            <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
               {location && (
                 <li className="flex items-center gap-1.5">
                   <MapPin className="size-4 shrink-0" aria-hidden="true" />
@@ -286,7 +282,7 @@ export function ProfileHeader({
             </ul>
 
             {(websiteUrl || profileLinks.length > 0) && (
-              <ul className="mt-2 -mb-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 {websiteUrl && (
                   <li className="min-w-0 max-w-full">
                     <a

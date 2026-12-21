@@ -13,29 +13,33 @@ export const BANNER_STYLES: Record<string, string> = {
 export function ProfileBanner({
   bannerUrl,
   bannerStyle,
+  compactFallback = false,
   className,
 }: {
   bannerUrl?: string | null;
   bannerStyle?: string | null;
+  compactFallback?: boolean;
   className?: string;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const preset = bannerStyle && Object.hasOwn(BANNER_STYLES, bannerStyle) ? bannerStyle : "green";
+  const visibleBannerUrl = bannerUrl === failedUrl ? null : bannerUrl;
   return (
-    <figure aria-hidden="true" className={cn("h-28 w-full overflow-hidden sm:h-40", BANNER_STYLES[preset], className)}>
-      {bannerUrl && bannerUrl !== failedUrl ? (
-        <img src={bannerUrl} alt="" className="size-full object-cover" onError={() => setFailedUrl(bannerUrl)} />
+    <figure aria-hidden="true" className={cn(
+      "h-28 w-full overflow-hidden sm:h-40",
+      BANNER_STYLES[preset],
+      compactFallback && !bannerUrl && "h-20 sm:h-28",
+      className,
+    )}>
+      {visibleBannerUrl ? (
+        <img src={visibleBannerUrl} alt="" className="size-full object-cover" onError={() => setFailedUrl(visibleBannerUrl)} />
       ) : preset === "green" ? (
         <svg viewBox="0 0 720 160" preserveAspectRatio="none" fill="none" className="size-full text-primary">
-          <path d="M0 130C228 12 348 240 720 34V160H0Z" fill="currentColor" opacity=".13" />
-          <path d="M0 46C290 220 376 -90 720 94V0H0Z" fill="currentColor" opacity=".12" />
-          <g stroke="currentColor" opacity=".36">
-            {Array.from({ length: 16 }, (_, i) => (
-              <path
-                key={i}
-                d={`M-8 ${106 + i * 6} C188 ${-160 + i * 11} 364 ${340 - i * 4} 728 ${-60 + i * 12}`}
-              />
-            ))}
+          <path d="M-12 136C205 155 445 43 732 29V164H-12Z" fill="currentColor" opacity=".08" />
+          <g stroke="currentColor" opacity=".26">
+            <path d="M-12 136C205 155 445 43 732 29" />
+            <path d="M-12 147C205 166 445 54 732 40" />
+            <path d="M-12 158C205 177 445 65 732 51" />
           </g>
         </svg>
       ) : null}
