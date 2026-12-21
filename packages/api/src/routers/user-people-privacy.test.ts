@@ -63,7 +63,7 @@ function makeCaller(failPolicyRead = false, window = people) {
     followRequest: { findUnique: async () => null },
     $queryRaw: async () => [{ authorId: "public", total: 2 }],
   };
-  return t.createCallerFactory(userRouter)({ db, session: { user: { id: viewer } } } as never);
+  return t.createCallerFactory(userRouter)({ db, session: { user: { username: "fixture_user", id: viewer } } } as never);
 }
 
 test("all discovery surfaces filter account state, both blocks and mutes before returning cards", async () => {

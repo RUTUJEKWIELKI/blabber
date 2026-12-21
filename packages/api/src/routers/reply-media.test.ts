@@ -16,7 +16,7 @@ test("reply-only inputs reject missing configuration, wrong account or conversat
     else process.env.REPLY_MEDIA_SECRET = original;
   });
   const replyImage = { authorId, parentId, mime: "image/png" as const, base64: "YWJj", alt: "Example" };
-  const ctx = { db: { user: { findUnique: async () => ({ suspendedUntil: null }) } }, session: { user: { id: authorId } } };
+  const ctx = { db: { user: { findUnique: async () => ({ suspendedUntil: null }) } }, session: { user: { username: "fixture_user", id: authorId } } };
   const api = postRouter.createCaller(ctx as never);
   const payload = { content: "Reply", parentId, replyImage };
   delete process.env.REPLY_MEDIA_SECRET;

@@ -15,7 +15,7 @@ import { routeTree } from "../routeTree.gen";
 const auth = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: auth.signedIn ? { user: { id: "reader" } } : null }) },
-  getSessionCached: async () => ({ data: auth.signedIn ? { user: { id: "reader", name: "Reader" } } : null }),
+  getSessionCached: async () => ({ data: auth.signedIn ? { user: { id: "reader", name: "Reader", username: "reader" } } : null }),
 }));
 vi.mock("@/lib/server-url", () => ({ getServerOrigin: () => "https://api.example.test" }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));

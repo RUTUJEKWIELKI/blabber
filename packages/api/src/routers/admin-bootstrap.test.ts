@@ -15,7 +15,7 @@ test("staff endpoints authorize against current email verification, not session 
   });
   const user = { id: "owner", role: "user", email, emailVerified: false, verified: true, suspendedUntil: null };
   const ctx = {
-    session: { user: { ...user, emailVerified: true } },
+    session: { user: { username: "fixture_user", ...user, emailVerified: true } },
     db: {
       user: {
         findUnique: async ({ select }: { select: Record<string, boolean> }) =>

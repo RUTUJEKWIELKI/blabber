@@ -17,7 +17,7 @@ test("curated games: concurrent quota, private submissions, review transitions, 
 
   const db = createPrismaClient({ DATABASE_URL: target.toString() });
   const alice = randomUUID(), bob = randomUUID(), mod = randomUUID(), ids = [alice, bob, mod];
-  const caller = (id: string) => communityGamesRouter.createCaller({ db, session: { user: { id } } } as never);
+  const caller = (id: string) => communityGamesRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   const first = caller(alice), second = caller(bob), reviewer = caller(mod);
   const unique = randomUUID(), url = (i: number) => "https://arcade.itch.io/" + unique + "-" + i;
   const input = (i: number) => ({ title: "Orbit", description: "A quick orbit puzzle", url: url(i) });

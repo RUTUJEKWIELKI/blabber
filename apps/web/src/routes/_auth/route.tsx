@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-ro
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import Loader from "@/components/loader";
+import { RequiredUsername } from "@/components/required-username";
 import SocialAppShell from "@/components/social-app-shell";
 import { getSessionCached } from "@/lib/auth-client";
 import { cachedViewer, setCachedViewer, subscribeViewer } from "@/lib/viewer-cache";
@@ -125,12 +126,11 @@ function AuthLayout() {
   }, [router]);
 
   if (changedViewer) return <AuthPendingComponent />;
-  if (showSkeleton && pending && isPathTransition(pending.from, pending.to)) {
-    return (
-      <SocialAppShell>
-        <Loader embedded />
-      </SocialAppShell>
-    );
-  }
-  return <Outlet key={ownerId} />;
+  return (
+    <RequiredUsername key={ownerId} user={session.data!.user}>
+      {showSkeleton && pending && isPathTransition(pending.from, pending.to) ? (
+        <SocialAppShell><Loader embedded /></SocialAppShell>
+      ) : <Outlet />}
+    </RequiredUsername>
+  );
 }

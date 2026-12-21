@@ -323,6 +323,13 @@ Success returns `{ spaceId }`. Refetch detail after each write. The reader
 still needs access to a private discussion, and the pin is suppressed if the
 host loses their role. Deleting the discussion clears its reference.
 
+Only the space owner can call `extras.deleteSpace({ spaceId, confirmation })`.
+Type the exact current space name (including case). A successful response is
+`{ ok: true }`: the space, its guide and its pin are gone. Linked groups and
+channels are no longer in a space; their visibility, members and messages
+do not change. A wrong name is rejected with `BAD_REQUEST`; a missing space
+or a space owned by another user returns `NOT_FOUND`.
+
 ## Interests, matching and preferences
 
 `/common-ground` uses two complementary queries:

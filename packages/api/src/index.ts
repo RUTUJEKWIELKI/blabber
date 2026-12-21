@@ -1,7 +1,10 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
+import { isCanonicalUsername } from "@blabber/auth/username";
+
 import { suspensionBlocksPath, suspensionCache } from "./lib/admin";
+import { usernameBlocksPath } from "./lib/username-gate";
 import { assertAllowedContent, redactRestrictedContent } from "./lib/content-policy";
 import { metricsMiddleware } from "./lib/monitoring";
 
@@ -42,6 +45,21 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) =>
         cause: "Suspended",
       });
     }
+  }
+  // Username requirement, enforced server-side (lib/username-gate.ts):
+  // the dialog is only the friendly face of this gate. The session user
+  // carries the handle and there is no cookie cache, so this costs no
+  // extra query and a just-claimed handle passes on the next request.
+  // Deliberately no "missing field means pass" fallback: Better Auth may
+  // omit a null handle from the session, which is exactly the account
+  // this gate exists for.
+  if (usernameBlocksPath(path) &&
+      !isCanonicalUsername((ctx.session.user as { username?: unknown }).username)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Username required",
+      cause: "UsernameRequired",
+    });
   }
   return next({
     ctx: {

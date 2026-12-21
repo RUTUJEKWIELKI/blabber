@@ -68,7 +68,7 @@ function fixture() {
     },
   };
   const as = (id?: string) => t.createCallerFactory(communityInvitesRouter)({
-    db, session: id ? { user: { id } } : null,
+    db, session: id ? { user: { username: "fixture_user", id } } : null,
   } as never);
   const issue = (aurora = false) => as(admin).issue({ ownerId: admin, aurora });
   const accept = (accountId: string, token: string) => as(accountId).accept({ accountId, token });

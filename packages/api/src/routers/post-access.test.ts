@@ -62,7 +62,7 @@ function fixture(rows = [post("main")]) {
         [...metadata.values()].filter((row) => where.postId.in.includes(row.postId)),
     },
   };
-  const context = { db, session: { user: { id: "viewer" } } } as never;
+  const context = { db, session: { user: { username: "fixture_user", id: "viewer" } } } as never;
   return {
     db, metadata, state, rows, api: postRouter.createCaller(context),
     social: socialRouter.createCaller(context), extras: extrasRouter.createCaller(context),
@@ -256,7 +256,7 @@ test("only the author can read historical text even after publishing a previousl
     } },
   };
   const callers = (id: string) => {
-    const ctx = { db, session: { user: { id } } } as never;
+    const ctx = { db, session: { user: { username: "fixture_user", id } } } as never;
     return { posts: postRouter.createCaller(ctx), social: socialRouter.createCaller(ctx) };
   };
   metadata.get("main")!.visibility = "onlyMe";
@@ -301,7 +301,7 @@ test("overdue schedules stay in the owner's paginated queue until publication, e
       },
     },
   };
-  const api = (id: string) => postRouter.createCaller({ db, session: { user: { id } } } as never);
+  const api = (id: string) => postRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   const owner = api("author");
   const reader = api("reader");
   assert.deepEqual((await owner.list({})).items, []);
@@ -351,7 +351,7 @@ test("linked replies disclose only the authorized parent and selected card, coun
       },
     },
   };
-  const api = postRouter.createCaller({ db, session: { user: { id: "reader" } } } as never);
+  const api = postRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never);
   const open = () => api.byId({ id: reply.id });
   const result = await open();
   assert.equal(result.parent?.id, parent.id);
@@ -395,7 +395,7 @@ test("replaying an explicit undo cannot repost; callers without intent can still
     },
     notification: { createMany: async () => { notifications++; } },
   };
-  const api = postRouter.createCaller({ db, session: { user: { id: "viewer" } } } as never);
+  const api = postRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "viewer" } } } as never);
   const intent = (reposted?: boolean) => api.toggleRepost({ id: "main", reposted });
   assert.deepEqual(await intent(false), { reposted: false, repostCount: 0 });
   assert.deepEqual(await intent(false), { reposted: false, repostCount: 0 });
@@ -465,7 +465,7 @@ test("Wrapped verifies just its top preview and withholds warnings, restricted t
       },
     },
   };
-  const api = extrasRouter.createCaller({ db, session: { user: { id: "viewer" } } } as never);
+  const api = extrasRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "viewer" } } } as never);
   const wrapped = async () => (await api.wrapped({})).mostLikedPost;
   assert.equal((await wrapped())?.imageUrl, best.imageUrl);
   const meta = f.metadata.get(best.id)!;

@@ -55,7 +55,7 @@ function fixture(status = "active") {
     },
   };
   return {
-    api: chatRouter.createCaller({ db, session: { user: { id: viewerId } } } as never),
+    api: chatRouter.createCaller({ db, session: { user: { username: "fixture_user", id: viewerId } } } as never),
     readQuery: () => query,
     readAttachmentIds: () => attachmentReads,
   };

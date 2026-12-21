@@ -64,7 +64,7 @@ test("local PostgreSQL + Redis: a second caller rechecks policy, embeds and pref
   assert.deepEqual(seed.ranked.map(({ id }) => id), positions.slice(0, 44).map(post));
   assert.ok(seed.ranked[0]!.score <= 0.30 && seed.ranked[1]!.score <= 0.27, "no double boost for More");
 
-  const context = (id: string) => ({ db, session: { user: { id } } } as never);
+  const context = (id: string) => ({ db, session: { user: { username: "fixture_user", id } } } as never);
   const first = await a.createCaller(context(viewer)).list({});
   assert.deepEqual(first.items.map((row) => row.id), positions.slice(0, 20).map(post));
   const cursor = first.nextCursor;

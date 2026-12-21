@@ -2218,6 +2218,7 @@ export const en = {
   "social.audienceCloseFriends": "Close friends",
   "social.audienceCustom": "Chosen people",
   "social.audiencePickPeople": "Choose friends",
+  "social.audiencePickAtLeastOne": "Pick at least one person, or choose a different audience.",
   "social.storyAudienceSaved": "Story audience updated.",
   "social.storyCoAuthors": "Co-authors",
   "social.storyCoAuthorsHint": "Invited people can accept and the story also appears for them.",

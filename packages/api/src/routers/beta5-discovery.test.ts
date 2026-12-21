@@ -45,7 +45,7 @@ function discovery() {
         .map(meta => ({ ...meta, gallery: ["https://example.test/gallery/" + meta.postId] })),
     },
   };
-  const api = beta5Router.createCaller({ db, session: { user: { id: "reader" } } } as never);
+  const api = beta5Router.createCaller({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never);
   return { api, metadata, blocks, snapshot };
 }
 

@@ -2221,6 +2221,7 @@ export const es: Record<MessageKey, string> = {
   "social.audienceCloseFriends": "Amigos cercanos",
   "social.audienceCustom": "Personas elegidas",
   "social.audiencePickPeople": "Elige amigos",
+  "social.audiencePickAtLeastOne": "Elige al menos una persona u otra audiencia.",
   "social.storyAudienceSaved": "Audiencia de la historia actualizada.",
   "social.storyCoAuthors": "Coautores",
   "social.storyCoAuthorsHint": "Las personas invitadas pueden aceptar; la historia también aparece para ellas.",

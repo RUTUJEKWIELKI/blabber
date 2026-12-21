@@ -96,13 +96,10 @@ const settingsSchema = z.object({
   username: z
     .string()
     .trim()
-    .refine((value) => value === "" || value.length >= 3, "validation.usernameMin")
-    .refine((value) => value === "" || value.length <= 20, "validation.usernameMax")
-    .refine(
-      (value) => value === "" || /^[a-zA-Z0-9_]+$/.test(value),
-      "validation.usernameChars",
-    )
-    .transform((value) => (value ? value.toLowerCase() : null)),
+    .min(3, "validation.usernameMin")
+    .max(20, "validation.usernameMax")
+    .regex(/^[a-zA-Z0-9_]+$/, "validation.usernameChars")
+    .transform((value) => value.toLowerCase()),
   bio: optionalText(160),
   isBusiness: z.boolean(),
   website: z
@@ -256,7 +253,7 @@ function SettingsPage() {
       try {
         await updateProfile.mutateAsync({
           name: value.name.trim(),
-          username: value.username?.trim() || null,
+          username: value.username.trim().toLowerCase(),
           bio: value.bio,
           isBusiness: value.isBusiness,
           website: value.website,
@@ -317,6 +314,7 @@ function SettingsPage() {
               autoComplete={options.autoComplete}
               maxLength={options.maxLength}
               disabled={!profileLoaded}
+              aria-required={name === "username" ? true : undefined}
               className="min-h-11 text-base"
               aria-invalid={hasErrors}
               aria-describedby={hasErrors ? `settings-${name}-error` : options.hint ? `settings-${name}-hint` : undefined}

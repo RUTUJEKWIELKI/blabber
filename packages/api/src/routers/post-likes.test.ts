@@ -37,7 +37,7 @@ function fixture(options: {
       },
     },
   };
-  const api = postRouter.createCaller({ db, session: { user: { id: "reader" } } } as never);
+  const api = postRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never);
   return { events, toggle: () => api.toggleLike({ id: "p1" }) };
 }
 

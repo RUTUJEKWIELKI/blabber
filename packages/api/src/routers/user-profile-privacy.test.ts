@@ -69,7 +69,7 @@ function makeCaller({
     },
     followRequest: { findUnique: async () => null },
   };
-  const session = viewerId ? { user: { id: viewerId } } : null;
+  const session = viewerId ? { user: { username: "fixture_user", id: viewerId } } : null;
   return t.createCallerFactory(userRouter)({ db, session } as never);
 }
 

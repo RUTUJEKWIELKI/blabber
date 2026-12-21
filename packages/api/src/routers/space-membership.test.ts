@@ -54,7 +54,7 @@ function directory() {
       },
     },
   };
-  const api = t.createCallerFactory(extrasRouter)({ db, session: { user: { id: "reader" } } } as never);
+  const api = t.createCallerFactory(extrasRouter)({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never);
   return { api, demote: () => { admin = false; }, leave: () => { active = false; } };
 }
 
@@ -119,7 +119,7 @@ function guideCaller(userId = "reader") {
       },
     },
   };
-  const api = t.createCallerFactory(extrasRouter)({ db, session: { user: { id: userId } } } as never);
+  const api = t.createCallerFactory(extrasRouter)({ db, session: { user: { username: "fixture_user", id: userId } } } as never);
   return { api, writes };
 }
 

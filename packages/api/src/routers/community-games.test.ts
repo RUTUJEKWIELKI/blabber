@@ -54,7 +54,7 @@ test("signed-in submissions start pending and neither client input nor account b
     },
     adminAuditLog: { create: async ({ data }: { data: Record<string, unknown> }) => staffWrites.push(data) },
   };
-  const caller = (id: string | null) => communityGamesRouter.createCaller({ db, session: id ? { user: { id, role: "admin" } } : null } as never);
+  const caller = (id: string | null) => communityGamesRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id, role: "admin" } } : null } as never);
   const user = caller(authorId), moderator = caller("game-reviewer"), anon = caller(null);
   const { id, ...input } = game;
   for (const call of [() => anon.list(), () => anon.mine(), () => anon.prepareLaunch({ id }), () => anon.submit(input), () => anon.queue({ status: "pending" })]) {
@@ -100,7 +100,7 @@ test("catalog omits the destination; authenticated launch reads approval afresh 
       return approved ? [{ ...descriptor, url: storedUrl }] : [];
     },
   };
-  const caller = communityGamesRouter.createCaller({ db, session: { user: { id: "viewer-fresh" } } } as never);
+  const caller = communityGamesRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "viewer-fresh" } } } as never);
   const input = { id: descriptor.id };
   assert.deepEqual(await caller.list(), { items: [
     { id: descriptor.id, title: descriptor.title, description: descriptor.description, host: "studio.itch.io" },

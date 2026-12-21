@@ -84,7 +84,7 @@ function fixture(options: { failAt?: number; closed?: boolean; hidden?: boolean;
       return result;
     },
   };
-  const ctx = { db, session: { user: { id: "author" } } } as never;
+  const ctx = { db, session: { user: { username: "fixture_user", id: "author" } } } as never;
   return {
     upload: uploadRouter.createCaller(ctx),
     posts, metadata, events, post: postRouter.createCaller(ctx), social: socialRouter.createCaller(ctx),

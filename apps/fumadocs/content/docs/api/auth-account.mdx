@@ -103,13 +103,22 @@ restart it. Missing or invalid values use 3.
 
 | HTTP | Access | Input | Result or error |
 | --- | --- | --- | --- |
-| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 403 if the invite gate rejects the request, 422 for a duplicate email |
+| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `username`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 400 `INVALID_USERNAME`, 403 if the invite gate rejects the request, 409 `USERNAME_TAKEN`, or 422 for a duplicate account |
 | POST `/sign-in/email` | Public | `email`, `password`, `rememberMe?`, `callbackURL?` | `{ user, token, redirect, url? }` or a pending second factor; 401 `INVALID_EMAIL_OR_PASSWORD` |
 | GET `/get-session` | Public | None | `{ user, session }` or `null` when signed out |
 | POST `/sign-out` | Browser cookies | No input needed | `{ success: true }`; also clears the device's saved multi-session entries |
 
 The web form checks a trimmed name of 2–50 characters. Passwords must be
 8–128 characters; `confirmPassword` is a form field, not part of the HTTP body.
+Choose a unique username of 3–20 ASCII letters, digits or underscores. It is
+stored in lowercase and does not change the display name.
+Older and federated accounts may not have one yet. Until they claim a
+canonical username (`user.claimMyUsername`), the API rejects their other
+procedures with `FORBIDDEN` ("Username required"); claiming the handle,
+suspension appeals, and account management (sessions, privacy, export,
+deactivation, deletion) stay reachable, as do sign-out and password
+recovery. A stored handle that is not in canonical form (for example with
+spaces or uppercase) counts as unclaimed and is normalized by claiming it.
 For optional fields see [profile settings](#privacy-and-profile-settings).
 
 If another person claims the last use after validation, the sign-up response
@@ -392,14 +401,19 @@ move existing chats or encrypt messages.
 
 ### Editing a profile
 
+| tRPC | Access | Input | Result |
+| --- | --- | --- | --- |
+| Q `user.myUsername` | Session | None | `{ id, username }` for the current account; older or federated accounts may still have no username |
+| M `user.claimMyUsername` | Session | `{ expectedUserId, username }` | Sets the first username on the current account and returns `{ id, username }`; preserves an existing handle and rejects an account mismatch or a taken name |
+
 For `user.updateProfile`, omit unchanged fields. Clear nullable fields with
 `null` and clear links with `[]`. Use the tRPC mutation for validation
-feedback. The Better Auth sign-up and update hooks can trim or drop invalid
-optional fields, so read back the result.
+feedback. A username cannot be cleared once set; omit it when updating other
+fields. Read back the result after updating profile data.
 
 | Fields | Constraints |
 | --- | --- |
-| `name`, `username` | Name 2–50 characters. Nullable username 3–20 ASCII letters, digits or underscores, stored lowercase |
+| `name`, `username` | Name 2–50 characters. Username 3–20 ASCII letters, digits or underscores, stored lowercase |
 | `bio`, `country`, `city`, `statusText`, `bannerStyle` | Nullable text, up to 160, 60, 60, 80 and 40 characters respectively |
 | `website`, `bannerUrl` | Nullable HTTP(S) URLs, up to 200 and 500 characters respectively |
 | `profileLinks` | Up to three entries, each with a `label` of 1–30 characters and an HTTP(S) `url` up to 300 |

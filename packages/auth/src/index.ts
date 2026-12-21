@@ -1,5 +1,5 @@
 import type { Database } from "@blabber/db";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { passkey } from "@better-auth/passkey";
@@ -8,8 +8,61 @@ import { multiSession, twoFactor } from "better-auth/plugins";
 import { violatesContentPolicy } from "./content-policy";
 import { deliverAuthMail } from "./mailer";
 import { sanitizeProfileFields } from "./profile-fields";
+import { usernameSchema } from "./username";
 
 export { sanitizeProfileFields } from "./profile-fields";
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null &&
+    (error as { code?: unknown }).code === "P2002";
+}
+
+/**
+ * The signup pre-check cannot close the race, and /update-user has no
+ * pre-check at all: the unique index arbitrates, and a raw Prisma P2002
+ * would surface as Better Auth's bare 500 instead of the documented 409.
+ * Translate it at the adapter boundary — an APIError thrown here is
+ * converted by the router exactly like one thrown from a hook. The lookup
+ * disambiguates a username collision from an email one (P2002 meta.target
+ * shape varies across Prisma versions); anything else rethrows untouched.
+ */
+export function guardUsernameConflicts(database: Database): Database {
+  const guard = (write: (args: any) => Promise<unknown>) => async (args: any) => {
+    try {
+      return await write(args);
+    } catch (error) {
+      const username = args?.data?.username;
+      if (!isUniqueViolation(error) || typeof username !== "string") throw error;
+      const owner = await database.user.findUnique({
+        where: { username }, select: { id: true },
+      });
+      const selfId = args?.where?.id ??
+        args?.where?.AND?.find((part: any) => part?.id)?.id;
+      if (owner && owner.id !== selfId) {
+        throw new APIError("CONFLICT", {
+          code: "USERNAME_TAKEN", message: "error.usernameTaken",
+        });
+      }
+      throw error;
+    }
+  };
+  const user = new Proxy(database.user, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (typeof value !== "function") return value;
+      const bound = value.bind(target);
+      return prop === "create" || prop === "update" || prop === "updateMany"
+        ? guard(bound) : bound;
+    },
+  });
+  return new Proxy(database, {
+    get(target, prop) {
+      if (prop === "user") return user;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Database;
+}
 
 // Better Auth's signup/update and OAuth profile imports bypass tRPC.
 function checkedProfile<T extends Record<string, unknown>>(input: T): T {
@@ -179,7 +232,7 @@ export function createAuth(
     await deliverAuthMail(mailEnv, mail);
   };
   return betterAuth({
-    database: prismaAdapter(database, {
+    database: prismaAdapter(guardUsernameConflicts(database), {
       provider: "postgresql",
     }),
     trustedOrigins: [...parseOrigins(env.CORS_ORIGIN), ...desktopOrigins],
@@ -225,14 +278,41 @@ export function createAuth(
       // Multi-account switching on one device (device sessions cookie).
       multiSession({ maximumSessions: 5 }),
     ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Use the canonical Better Auth endpoint, for HTTP and auth.api calls alike.
+        // Do not make an additionalField globally required: OAuth providers may
+        // supply no handle, and changing a password must still work for legacy users.
+        if (ctx.path !== "/sign-up/email" &&
+          !(ctx.path === "/update-user" && Object.hasOwn(ctx.body ?? {}, "username"))) return;
+        const handle = usernameSchema.safeParse(ctx.body?.username);
+        if (!handle.success) {
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_USERNAME", message: handle.error.issues[0]?.message ?? "validation.usernameChars",
+          });
+        }
+        return { context: { body: { ...ctx.body, username: handle.data } } };
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          before: async (user, ctx) => {
             // Deliberately NOT caught: throwing here is the registration
             // gate (closed beta). Existing accounts never hit this hook.
             await hooks.onUserCreateBefore?.({ email: user.email, name: user.name });
-            return { data: checkedProfile(user) };
+            const data = checkedProfile(user);
+            if (ctx?.path === "/sign-up/email" && typeof data.username === "string") {
+              // This provides a useful error in the common case; PostgreSQL's
+              // unique constraint still enforces the claim across concurrent workers.
+              const taken = await database.user.findUnique({
+                where: { username: data.username }, select: { id: true },
+              });
+              if (taken) throw new APIError("CONFLICT", {
+                code: "USERNAME_TAKEN", message: "error.usernameTaken",
+              });
+            }
+            return { data };
           },
           after: async (user) => {
             if (!hooks.onUserCreated) return;

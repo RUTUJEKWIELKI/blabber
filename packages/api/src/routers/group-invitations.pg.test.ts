@@ -19,7 +19,7 @@ test("group and channel invitations require live recipient consent on PostgreSQL
   const db = createPrismaClient({ DATABASE_URL: target.toString() });
   const ids = Array.from({ length: 10 }, () => randomUUID());
   const [owner, user, other, mod, blockedPeer, requester] = ids as [string,string,string,string,string,string,...string[]];
-  const ctx = (id: string) => ({ db, session: { user: { id } } } as never);
+  const ctx = (id: string) => ({ db, session: { user: { username: "fixture_user", id } } } as never);
   const chat = (id: string) => chatRouter.createCaller(ctx(id));
   const inbox = (id: string) => groupInvitationsRouter.createCaller(ctx(id));
   const list = (id: string) => inbox(id).list({ viewerId: id });

@@ -1006,7 +1006,7 @@ export const extrasRouter = router({
   createBoard: protectedProcedure
     .input(
       z.object({
-        name: z.string().trim().min(1).max(80),
+        name: z.string().trim().transform((value) => value.normalize("NFC")).pipe(z.string().min(1).max(80)),
         description: z.string().trim().max(300).nullish(),
         kind: z.enum(["board", "moment"]).default("board"),
       }),
@@ -1549,6 +1549,33 @@ export const extrasRouter = router({
         mine: true,
         createdAt: space.createdAt.toISOString(),
       };
+    }),
+
+  deleteSpace: protectedProcedure
+    .input(z.object({
+      spaceId: z.string().min(1).max(128).refine((value) => !value.includes("\0")),
+      // Normalize before the length check: NFD is longer in code units.
+      confirmation: z.string().transform((value) => value.normalize("NFC"))
+        .refine((value) => value.length >= 1 && value.length <= 80 && !value.includes("\0")),
+    }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const ownedSpace = { id: input.spaceId, ownerId: ctx.session.user.id };
+      const owned = await ctx.db.space.findFirst({
+        where: ownedSpace, select: { id: true, name: true },
+      });
+      if (!owned) throw new TRPCError({ code: "NOT_FOUND" });
+      // Compare in NFC so a legacy NFD-stored name can still be confirmed,
+      // but guard the write itself with the exact stored name and ownership.
+      // The FK detaches conversations; their memberships and history stay intact.
+      if (owned.name.normalize("NFC") !== input.confirmation) {
+        throw new TRPCError({ code: "BAD_REQUEST" });
+      }
+      const deleted = await ctx.db.space.deleteMany({
+        where: { ...ownedSpace, name: owned.name },
+      });
+      if (deleted.count === 1) return { ok: true as const };
+      // A concurrent delete won; this request deleted nothing.
+      throw new TRPCError({ code: "NOT_FOUND" });
     }),
 
   getSpace: protectedProcedure

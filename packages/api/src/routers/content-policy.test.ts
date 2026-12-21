@@ -15,8 +15,8 @@ import { userRouter } from "./user";
 
 const denied = "https://cdn.pornhub.com/media/fixture";
 const blocked = { code: "BAD_REQUEST", message: "error.contentPolicy" };
-const session = { user: { id: "moderation-policy-test" } };
-const db = { user: { findUnique: async () => ({ id: session.user.id, suspendedUntil: null }) } };
+const session = { user: { username: "fixture_user", id: "moderation-policy-test" } };
+const db = { user: { username: "fixture_user", findUnique: async () => ({ id: session.user.id, suspendedUntil: null }) } };
 const api = router({
   post: postRouter, user: userRouter, chat: chatRouter, social: socialRouter, admin: adminRouter,
   legacy: protectedProcedure.query(() => ({ profile: { bio: denied }, reply: { content: denied } })),
@@ -110,7 +110,7 @@ test("reports accept evidence and moderator deletion honors cascade without recr
   await assert.rejects(reporter.admin.reviewReport(action), { code: "FORBIDDEN" });
   assert.deepEqual(events, ["reported"]);
   const moderator = api.createCaller({
-    session, db: { ...reportDb, user: { findUnique: async () => ({ id: "mod", role: "moderator" }) } },
+    session, db: { ...reportDb, user: { username: "fixture_user", findUnique: async () => ({ id: "mod", role: "moderator" }) } },
   } as never);
   assert.deepEqual(await moderator.admin.reviewReport(action), { status: "actioned", action: "post_deleted" });
   assert.deepEqual(events, ["reported", "deleted", {

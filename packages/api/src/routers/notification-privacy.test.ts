@@ -68,7 +68,7 @@ function inbox() {
       findFirst: async () => null,
     },
   };
-  const ctx = { db, session: { user: { id: "reader" } } } as never;
+  const ctx = { db, session: { user: { username: "fixture_user", id: "reader" } } } as never;
   return {
     api: t.createCallerFactory(notificationRouter)(ctx),
     center: t.createCallerFactory(beta5Router)(ctx),

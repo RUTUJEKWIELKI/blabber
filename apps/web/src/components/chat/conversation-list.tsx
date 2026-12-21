@@ -26,6 +26,8 @@ import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import { GroupInvitations } from "./group-invitations";
+import { ConversationListAvatar } from "./conversation-list-avatar";
+import { conversationAvatarKey, conversationImagesScopeKey } from "./conversation-images";
 
 import { RichText } from "@/components/rich-text";
 import { richTextSnippet } from "@/lib/rich-text/parser";
@@ -276,6 +278,24 @@ export function ConversationList({
   });
 
   useChatEvents((event) => {
+    if (event.type === "conversation") {
+      // Another admin's image edit, a rename, or a membership change all
+      // share this event. Reset only this row's avatar (the thread owns
+      // the full-image key); a hidden row re-reads lazily when shown.
+      if (myId && event.conversationId) {
+        void queryClient.resetQueries({
+          queryKey: conversationAvatarKey(myId, event.conversationId),
+          exact: true,
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: [["chat"]] });
+      return;
+    }
+    if (event.type === "resync" && myId) {
+      // Events missed during the drop may include image changes; visible
+      // rows re-read now, hidden rows lazily on show.
+      void queryClient.resetQueries({ queryKey: conversationImagesScopeKey(myId) });
+    }
     if (["message", "read", "reaction", "live", "resync"].includes(event.type)) {
       void queryClient.invalidateQueries({ queryKey: [["chat"]] });
     }
@@ -548,7 +568,7 @@ export function ConversationList({
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
-                        <UserAvatar name={name || "?"} image={conversationImage(item, myId)} />
+                        <ConversationListAvatar conversation={item} name={name} viewerId={myId} />
                         {item.type === "channel" && (
                           <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
                             <Hash className="size-3" aria-hidden="true" />

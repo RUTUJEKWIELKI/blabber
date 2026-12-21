@@ -59,7 +59,7 @@ test("reading and writing private settings require a matching session and the lo
   });
   const db = { user: { findUnique: async () => ({ suspendedUntil: null }) } } as unknown as Context["db"];
   const viewerId = "viewer";
-  const caller = feedPreferencesRouter.createCaller({ db, session: { user: { id: viewerId } } as Context["session"] });
+  const caller = feedPreferencesRouter.createCaller({ db, session: { user: { username: "fixture_user", id: viewerId } } as Context["session"] });
   const guest = feedPreferencesRouter.createCaller({ db, session: null });
   process.env.FOR_YOU_PREVIEW = "true";
   process.env.NODE_ENV = "test";
@@ -69,7 +69,7 @@ test("reading and writing private settings require a matching session and the lo
   const storeFailure = async () => { throw new Error("Synthetic private choice"); };
   const broken = feedPreferencesRouter.createCaller({
     db: { ...db, feedPreference: { findUnique: storeFailure, createMany: storeFailure } } as unknown as Context["db"],
-    session: { user: { id: viewerId } } as Context["session"],
+    session: { user: { username: "fixture_user", id: viewerId } } as Context["session"],
   });
   const cleanError = { code: "INTERNAL_SERVER_ERROR", message: "INTERNAL_SERVER_ERROR", cause: undefined };
   await assert.rejects(broken.read({ viewerId }), cleanError);

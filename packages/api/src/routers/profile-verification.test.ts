@@ -10,7 +10,7 @@ test("verification requests are private, idempotent and never award a badge", as
   t.after(() => { if (prior === undefined) delete process.env.REDIS_URL; else process.env.REDIS_URL = prior; });
   type Row = { id: string; userId: string; category: string; message: string; status: string };
   const rows = new Map<string, Row>();
-  const user = { id: "verification-owner", verified: false, role: "user", suspendedUntil: null };
+  const user = { id: "verification-owner", username: "verification_owner", verified: false, role: "user", suspendedUntil: null };
   const db = {
     user: { findUnique: async () => user },
     $queryRaw: async (_sql: TemplateStringsArray, value: string) => value === user.id ? [user] : [],
@@ -29,7 +29,7 @@ test("verification requests are private, idempotent and never award a badge", as
     },
   };
   const owner = betaRouter.createCaller({ db, session: { user } } as never);
-  const other = betaRouter.createCaller({ db, session: { user: { id: "someone-else" } } } as never);
+  const other = betaRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "someone-else" } } } as never);
   const anon = betaRouter.createCaller({ db, session: null } as never);
   const scope = { userId: user.id };
   assert.deepEqual(await owner.verificationRequestStatus(scope), { status: "none" });
@@ -56,7 +56,7 @@ test("verification requests are private, idempotent and never award a badge", as
 
 test("the verification queue is separate from feedback and both decisions require staff permission", async () => {
   const ordinary = { id: "requester", name: "Reader", username: "reader", role: "user", verified: false, createdAt: new Date() };
-  const staff = { id: "reviewer", role: "admin", suspendedUntil: null };
+  const staff = { id: "reviewer", username: "reviewer", role: "admin", suspendedUntil: null };
   let closed = false;
   const audit: string[] = [];
   const db = {

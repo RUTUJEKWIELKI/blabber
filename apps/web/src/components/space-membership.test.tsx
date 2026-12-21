@@ -1,16 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
+import { DeleteSpaceControl } from "./spaces/delete-space-control";
 import { routeTree } from "../routeTree.gen";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader", username: "reader" } } }),
 }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 
@@ -45,6 +47,7 @@ it("shows channel membership without treating an entire space as joined and chec
   expect(screen.getAllByRole("link")[0]).toHaveTextContent("Pinned discussion");
   expect(screen.getByText("Be helpful.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Edit rules" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete Space" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Unpin/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Back to spaces" }));
   joined = false;
@@ -110,4 +113,97 @@ it("lets the owner edit plain text rules and pin only discussions they administe
     { action: "pin", spaceId: "makers", conversationId: "club" },
     { action: "pin", spaceId: "makers", conversationId: null },
   ]);
+});
+
+it("lets the owner cancel safely, then delete only after exact confirmation, and retry a failed request", async () => {
+  localStorage.clear();
+  localStorage.setItem("incommon:language", "en");
+  const space = { id: "makers", name: "Makers", owner: { name: "Lee" }, channelCount: 0, mine: true };
+  const writes: unknown[] = [];
+  let deleted = false;
+  let finish!: () => void;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
+    return Response.json(await Promise.all(pathname.split("/").at(-1)!.split(",").map(async (method, index) => {
+      if (method === "extras.listSpaces") return { result: { data: { items: deleted ? [] : [space] } } };
+      if (method === "extras.getSpace") return { result: { data: { space, channels: [] } } };
+      if (method === "chat.listConversations") return { result: { data: { items: [] } } };
+      if (method === "extras.deleteSpace") {
+        writes.push(JSON.parse(String(init?.body))[index]);
+        if (writes.length === 1) return { error: { message: "Unavailable", code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } } };
+        await new Promise<void>((resolve) => { finish = resolve; });
+        deleted = true;
+        return { result: { data: { ok: true } } };
+      }
+      return { result: { data: [] } };
+    })));
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({
+    routeTree, history: createMemoryHistory({ initialEntries: ["/spaces"] }), context: { queryClient, trpc },
+  });
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
+  const trigger = await screen.findByRole("button", { name: "Delete Space" });
+  await user.click(trigger);
+  const initial = screen.getByRole("dialog", { name: "Delete Space" });
+  expect(within(initial).getByRole("textbox")).toHaveFocus();
+  expect(within(initial).getByText(/including its description, rules, and pinned discussion/)).toBeVisible();
+  expect(within(initial).getByText(/Linked groups, channels, and messages stay intact/)).toBeVisible();
+  expect(within(initial).getByRole("button", { name: "Delete Space" })).toBeDisabled();
+  await user.type(within(initial).getByRole("textbox"), "makers{Enter}");
+  expect(writes).toEqual([]);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+  await user.click(trigger);
+  const dialog = within(screen.getByRole("dialog"));
+  const field = dialog.getByRole("textbox", { name: /Type the Space name to confirm.*Makers/ });
+  expect(field).toHaveValue("");
+  await user.type(field, "Makers ");
+  expect(dialog.getByRole("button", { name: "Delete Space" })).toBeDisabled();
+  await user.keyboard("{Backspace}");
+  await user.click(dialog.getByRole("button", { name: "Delete Space" }));
+  expect(await dialog.findByRole("alert")).toBeVisible();
+  expect(field).toHaveValue("Makers");
+  await user.click(dialog.getByRole("button", { name: "Delete Space" }));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  expect(field).toHaveFocus();
+  await user.keyboard("{Escape}{Enter}");
+  expect(screen.getByRole("dialog")).toBeVisible();
+  finish();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(writes).toEqual(Array(2).fill({ spaceId: "makers", confirmation: "Makers" }));
+  expect(screen.queryByRole("button", { name: "Open Makers" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Spaces" })).toHaveFocus();
+});
+
+it("accepts the Space name typed in a different Unicode normalization", async () => {
+  localStorage.clear();
+  localStorage.setItem("incommon:language", "en");
+  const writes: unknown[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
+    return Response.json(pathname.split("/").at(-1)!.split(",").map((method, index) => {
+      if (method === "extras.deleteSpace") writes.push(JSON.parse(String(init?.body))[index]);
+      return { result: { data: method === "extras.listSpaces" ? { items: [] } : { ok: true } } };
+    }));
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const user = userEvent.setup();
+  // Stored decomposed (NFD), as another device might have saved it.
+  render(<QueryClientProvider client={queryClient}><I18nProvider>
+    <DeleteSpaceControl spaceId="cafe" name={"Cafe\u0301"} onExit={() => {}} />
+  </I18nProvider></QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "Delete Space" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByRole("textbox"), "Caf\u00e9"); // typed composed (NFC)
+  const confirm = dialog.getByRole("button", { name: "Delete Space" });
+  expect(confirm).toBeEnabled();
+  await user.click(confirm);
+  await waitFor(() => expect(writes).toEqual([{ spaceId: "cafe", confirmation: "Caf\u00e9" }]));
 });

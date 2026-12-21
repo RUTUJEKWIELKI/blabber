@@ -43,7 +43,7 @@ test("user → isolated DM inbox → single bot reply → report & block", {
     { id: botId, ownerId: owner, handle: "a" + botId.slice(0, 8), name: "One", enabled: true, ...key.data },
     { ownerId: owner, handle: "b" + botId.slice(0, 8), name: "Two", enabled: true, ...secondKey.data },
   ] });
-  const session = (id: string) => botChatRouter.createCaller({ db, session: { user: { id } } } as never);
+  const session = (id: string) => botChatRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   const api = session(visitor);
   const viewer = { viewerId: visitor, botId };
   const path = "/api/bots/v1/inbox";
@@ -89,7 +89,7 @@ test("user → isolated DM inbox → single bot reply → report & block", {
   assert.equal((await request(route, key.token, { content: "Another" })).statusCode, 403);
   await api.send({ ...viewer, content: "Again?" });
   for (const [blockerId, blockedId] of [[visitor, owner], [owner, visitor]] as const) {
-    const safety = safetyRouter.createCaller({ db, session: { user: { id: blockerId } } } as never);
+    const safety = safetyRouter.createCaller({ db, session: { user: { username: "fixture_user", id: blockerId } } } as never);
     await safety.toggleBlock({ userId: blockedId });
     assert.equal((await request(route)).statusCode, 404);
     assert.deepEqual((await request(path)).json().threads, []);

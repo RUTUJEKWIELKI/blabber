@@ -2221,6 +2221,7 @@ export const uk: Record<MessageKey, string> = {
   "social.audienceCloseFriends": "Найближчі друзі",
   "social.audienceCustom": "Обрані люди",
   "social.audiencePickPeople": "Оберіть друзів",
+  "social.audiencePickAtLeastOne": "Оберіть щонайменше одну людину або іншу аудиторію.",
   "social.storyAudienceSaved": "Аудиторію історії оновлено.",
   "social.storyCoAuthors": "Співавтори",
   "social.storyCoAuthorsHint": "Запрошені можуть прийняти; історія з'явиться і в них.",

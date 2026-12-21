@@ -10,7 +10,7 @@ import { routeTree } from "../routeTree.gen";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader", username: "reader" } } }),
 }));
 vi.mock("./beta7/chrome", () => ({ Beta7Chrome: () => null }));
 

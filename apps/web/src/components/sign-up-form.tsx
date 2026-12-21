@@ -28,7 +28,7 @@ import {
   Ticket,
   User,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
@@ -89,17 +89,11 @@ const signUpSchema = z
     email: z.email("validation.email"),
     password: z.string().min(8, "validation.passwordMin"),
     confirmPassword: z.string().min(1, "validation.confirmPassword"),
-    // Optional profile details — empty is fine, filled values are validated.
-    username: z
-      .string()
-      .trim()
-      .refine((value) => value === "" || value.length >= 3, "validation.usernameMin")
-      .refine((value) => value === "" || value.length <= 20, "validation.usernameMax")
-      .refine(
-        (value) => value === "" || /^[a-zA-Z0-9_]+$/.test(value),
-        "validation.usernameChars",
-      )
-      .transform((value) => (value ? value.toLowerCase() : undefined)),
+    username: z.string().trim()
+      .min(3, "validation.usernameMin")
+      .max(20, "validation.usernameMax")
+      .regex(/^[a-zA-Z0-9_]*$/, "validation.usernameChars"),
+    // Optional profile details may be omitted.
     dateOfBirth: birthDateSchema,
     gender: z
       .string()
@@ -186,6 +180,8 @@ export default function SignUpForm({
   const inviteBlocked =
     (inviteOnly && (!inviteShape || inviteCheck.isPending || inviteCheck.data?.valid !== true)) ||
     (Boolean(inviteCode) && invite.trim() !== "" && inviteShape && inviteCheck.data?.valid === false);
+  const usernameInput = useRef<HTMLInputElement>(null);
+  const [usernameError, setUsernameError] = useState<MessageKey | null>(null);
   const [business, setBusiness] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -210,7 +206,8 @@ export default function SignUpForm({
     defaultValues,
     onSubmit: async ({ value }) => {
       setErrorMessage(null);
-      const username = value.username?.trim().toLowerCase();
+      setUsernameError(null);
+      const username = value.username.trim().toLowerCase();
       const phoneNumber = value.phoneNumber?.trim();
       const country = value.country?.trim();
       const city = value.city?.trim();
@@ -223,7 +220,7 @@ export default function SignUpForm({
             password: value.password,
             name: value.name.trim(),
             isBusiness: business,
-            ...(username ? { username } : {}),
+            username,
             ...(value.dateOfBirth
               ? { dateOfBirth: new Date(`${value.dateOfBirth}T12:00:00.000Z`) }
               : {}),
@@ -245,6 +242,14 @@ export default function SignUpForm({
               toast.success(t("auth.accountCreated"));
             },
             onError: (error) => {
+              if (error.error.code === "USERNAME_TAKEN" || error.error.message === "error.usernameTaken") {
+                const input = usernameInput.current;
+                if (input?.value.trim().toLowerCase() === username) {
+                  setUsernameError("error.usernameTaken");
+                  input.focus();
+                }
+                return;
+              }
               setErrorMessage(
                 error.error.message?.includes("BETA_INVITE_REQUIRED")
                   ? "beta7.inviteRequired"
@@ -283,7 +288,8 @@ export default function SignUpForm({
   ) => (
     <form.Field name={name}>
       {(field) => {
-        const hasErrors = field.state.meta.errors.length > 0;
+        const serverError = name === "username" ? usernameError : null;
+        const hasErrors = field.state.meta.errors.length > 0 || Boolean(serverError);
         const hintId = options.hint ? `${field.name}-hint` : undefined;
         const errorId = hasErrors ? `${field.name}-error` : undefined;
         const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
@@ -302,6 +308,7 @@ export default function SignUpForm({
             <div className="relative">
               {options.icon}
               <Input
+                ref={name === "username" ? usernameInput : undefined}
                 id={field.name}
                 name={field.name}
                 type={isPasswordField ? (isVisible ? "text" : "password") : options.type}
@@ -311,6 +318,9 @@ export default function SignUpForm({
                 max={options.max}
                 maxLength={options.maxLength}
                 inputMode={options.inputMode}
+                required={["name", "username", "email", "password", "confirmPassword"].includes(name)}
+                autoCapitalize={name === "username" ? "none" : undefined}
+                spellCheck={name === "username" ? false : undefined}
                 className={cn(
                   "min-h-11 rounded-xl text-base",
                   options.icon && "pl-11",
@@ -320,7 +330,10 @@ export default function SignUpForm({
                 aria-describedby={describedBy}
                 value={field.state.value ?? ""}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  if (serverError) setUsernameError(null);
+                  field.handleChange(e.target.value);
+                }}
               />
               {isPasswordField && (
                 <button
@@ -373,7 +386,7 @@ export default function SignUpForm({
             )}
             {hasErrors && (
               <p id={errorId} className="text-sm text-destructive" role="alert">
-                {field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
+                {serverError ? t(serverError) : field.state.meta.errors.map((error) => tMessage(error?.message)).join(" ")}
               </p>
             )}
           </div>
@@ -404,7 +417,7 @@ export default function SignUpForm({
           // and the submit button just stops working.
           const parsed = signUpSchema.safeParse(form.state.values);
           if (!parsed.success) {
-            const optionalFields = ["username", "dateOfBirth", "gender", "phoneNumber", "country", "city", "website", "bio"];
+            const optionalFields = ["dateOfBirth", "gender", "phoneNumber", "country", "city", "website", "bio"];
             if (parsed.error.issues.some((issue) => optionalFields.includes(String(issue.path[0])))) {
               setShowOptional(true);
             }
@@ -421,6 +434,18 @@ export default function SignUpForm({
           icon: (
             <span className={inputIconClass}>
               <User className="size-4" aria-hidden="true" />
+            </span>
+          ),
+        })}
+
+        {renderTextField("username", t("common.username"), {
+          autoComplete: "username",
+          placeholder: t("auth.usernamePlaceholder"),
+          hint: t("auth.usernameHint"),
+          maxLength: 20,
+          icon: (
+            <span className={inputIconClass}>
+              <AtSign className="size-4" aria-hidden="true" />
             </span>
           ),
         })}
@@ -524,30 +549,17 @@ export default function SignUpForm({
 
         {showOptional && (
           <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-200">
-            <div className="grid gap-5 @lg/auth:grid-cols-2">
-              {renderTextField("username", optionalLabel(t("common.username"), t("common.optional")), {
-                autoComplete: "username",
-                placeholder: t("auth.usernamePlaceholder"),
-                hint: t("auth.usernameHint"),
-                maxLength: 20,
-                icon: (
-                  <span className={inputIconClass}>
-                    <AtSign className="size-4" aria-hidden="true" />
-                  </span>
-                ),
-              })}
-              {renderTextField("dateOfBirth", optionalLabel(t("common.dateOfBirth"), t("common.optional")), {
-                type: "date",
-                autoComplete: "bday",
-                min: OLDEST_DATE,
-                max: TODAY,
-                icon: (
-                  <span className={inputIconClass}>
-                    <CalendarDays className="size-4" aria-hidden="true" />
-                  </span>
-                ),
-              })}
-            </div>
+            {renderTextField("dateOfBirth", optionalLabel(t("common.dateOfBirth"), t("common.optional")), {
+              type: "date",
+              autoComplete: "bday",
+              min: OLDEST_DATE,
+              max: TODAY,
+              icon: (
+                <span className={inputIconClass}>
+                  <CalendarDays className="size-4" aria-hidden="true" />
+                </span>
+              ),
+            })}
 
             <div className="grid gap-5 @lg/auth:grid-cols-2">
               <form.Field name="gender">

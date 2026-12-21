@@ -28,7 +28,7 @@ function fixture() {
     })) },
     message: { findMany: async () => [], count: async () => 0 },
   };
-  const ctx = { db, session: { user: { id: "viewer" } } } as never;
+  const ctx = { db, session: { user: { username: "fixture_user", id: "viewer" } } } as never;
   return {
     chat: chatRouter.createCaller(ctx), sync: etap1Router.createCaller(ctx),
     setPeerReceipts(value?: boolean) { peerReceipts = value; },

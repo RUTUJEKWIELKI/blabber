@@ -10,7 +10,7 @@ function fixture() {
   const empty = { findMany: async () => [] };
   const writes: unknown[] = [];
   const context = {
-    session: { user: { id: "reader" } },
+    session: { user: { username: "fixture_user", id: "reader" } },
     db: {
       ...db, message: empty, story: empty, notification: empty,
       accountState: { ...empty, findUnique: async () => null },

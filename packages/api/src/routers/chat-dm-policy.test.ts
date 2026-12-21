@@ -71,7 +71,7 @@ function fixture(options: {
       create: async () => undefined,
     },
   };
-  const api = chatRouter.createCaller({ db, session: { user: { id: "self" } } } as never);
+  const api = chatRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "self" } } } as never);
   return {
     writes,
     signals,
