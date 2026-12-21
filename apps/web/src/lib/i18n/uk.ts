@@ -624,7 +624,7 @@ export const uk: Record<MessageKey, string> = {
   "settings.birthdayMonth": "День народження (місяць)",
   "settings.showBirthday": "Показувати день народження",
   "settings.privateAccount": "Приватний обліковий запис (запити на відстеження)",
-  "settings.saveExtras": "Зберегти додатки профілю",
+  "settings.saveExtras": "Зберегти зображення та додаткові дані профілю",
   "settings.livePreview": "Попередній перегляд наживо",
   "upload.chooseImage": "Завантажити зображення",
   "upload.uploading": "Завантаження...",

@@ -24,7 +24,7 @@ header{padding:.1rem .25rem .8rem;font-weight:750;letter-spacing:-.03em}.brand-d
 .hero img{display:block;width:100%;height:100%;object-fit:cover}
 section{padding:clamp(1rem,4vw,1.45rem) .25rem .2rem;min-width:0}
 h1{font-size:clamp(1.5rem,5.5vw,2.2rem);line-height:1.12;letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}
-p{margin:.55rem 0 0;color:var(--muted);max-width:48ch;overflow-wrap:anywhere}.kicker{margin:0 0 .4rem;font-size:.81rem;font-weight:650}
+p{margin:.55rem 0 0;color:var(--muted);max-width:48ch;overflow-wrap:anywhere}
 a{display:inline-flex;min-height:44px;max-width:100%;gap:.65rem;align-items:center;justify-content:center;margin-top:1.15rem;padding:.55rem .95rem;border-radius:.65rem;background:var(--blue);color:var(--on-blue);text-decoration:none;font-weight:680;overflow-wrap:anywhere}
 a:hover{text-decoration:underline;text-underline-offset:.18em}a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 @media(max-width:25rem){a{width:100%}}
@@ -88,7 +88,7 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
     // Only the local, explicit CTA contains the original chat invite.
     const html = `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · incommon</title><meta name="description" content="${description}"><meta property="og:site_name" content="incommon"><meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${title}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${title}"><style>${css}</style></head>
-<body><main><header>incommon<span class="brand-dot">.</span></header><div class="hero" aria-hidden="true">${hero}</div><section>${name ? `<p class="kicker">${inviteTitle}</p>` : ""}<h1 dir="auto">${title}</h1>${name ? "" : `<p>${description}</p>`}<a rel="noreferrer" href="${escape(destination)}"><span>${escape(translateInvitePreview(language, "openIn"))}</span><span aria-hidden="true">→</span></a></section></main>${card === "community" ? `<script>${communityScript}</script>` : ""}</body></html>`;
+<body><main><header>incommon<span class="brand-dot">.</span></header><div class="hero" aria-hidden="true">${hero}</div><section><h1 dir="auto">${title}</h1>${name ? "" : `<p>${description}</p>`}<a rel="noreferrer" href="${escape(destination)}"><span>${escape(translateInvitePreview(language, "openIn"))}</span><span aria-hidden="true">→</span></a></section></main>${card === "community" ? `<script>${communityScript}</script>` : ""}</body></html>`;
     return reply.type("text/html; charset=utf-8").send(html);
   }
   const options = { config: { invitePreview: true } } as const;
@@ -119,7 +119,7 @@ export function registerInvitePreviewRoutes(app: FastifyInstance, webOrigin: str
           if (detail && inviteDisplayName(detail.name)) {
             const png = hero
               ? await renderInviteHeroPng(detail)
-              : await renderInviteCardPng(detail, translateInvitePreview(languageFor(request), "invitePreview.chatTitle"));
+              : await renderInviteCardPng(detail);
             // Revocation or invite rotation during the native render wins.
             if (await readers.current(publicId, detail.name)) return reply.type(OG_MIME).send(png);
           }
