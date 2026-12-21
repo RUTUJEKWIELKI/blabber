@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Terima",
+  "chat.decline": "Tolak",
+  "chat.channel": "Kanal",
+  "chat.group": "Grup",
+  "chat.joined": "Anda telah bergabung ke percakapan.",
+  "chat.requestDeclined": "Permintaan ditolak.",
+  "contentUi.unnamedConversation": "Percakapan tanpa nama",
   "botOAuth.title": "Aplikasi OAuth",
   "botOAuth.body": "Daftarkan aplikasi yang dapat meminta izin untuk mengakses postingan publik pengguna. Persetujuan pengguna selalu diperlukan.",
   "botOAuth.name": "Nama aplikasi",

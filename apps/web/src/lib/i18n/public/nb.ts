@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Godta",
+  "chat.decline": "Avslå",
+  "chat.channel": "Kanal",
+  "chat.group": "Gruppe",
+  "chat.joined": "Du er nå med i samtalen.",
+  "chat.requestDeclined": "Forespørselen ble avslått.",
+  "contentUi.unnamedConversation": "Samtale uten navn",
   "botOAuth.title": "OAuth-apper",
   "botOAuth.body": "Registrer en app som kan be om tilgang til brukernes offentlige innlegg. Det krever alltid samtykke fra brukerne.",
   "botOAuth.name": "Appnavn",

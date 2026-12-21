@@ -28,18 +28,21 @@ function fixture() {
   let queries = 0;
   let assetReads = 0;
   let missing = false;
+  let projectChat = false;
   const db = {
     $queryRaw: async (query: TemplateStringsArray, target: string, requester: string) => {
+      if (query.join("").includes('FROM "conversation"')) return target === row.inviteToken ? [row] : [];
       assert.match(query.join(""), /FROM "conversation_participant".*FOR SHARE/s);
       assert.equal(target, conversationId);
       assert.equal(typeof requester, "string");
       return [];
     },
     $transaction: async (run: (tx: unknown) => Promise<unknown>, options: { isolationLevel: string }) => {
-      assert.ok(["RepeatableRead", "Serializable"].includes(options.isolationLevel));
+      assert.ok(["ReadCommitted", "RepeatableRead", "Serializable"].includes(options.isolationLevel));
       return run(db);
     },
     user: { findUnique: async () => ({ suspendedUntil: null }) },
+    project: { findFirst: async () => projectChat ? { id: "fixture-project" } : null },
     accountState: { findUnique: async () => null },
     accountDeletion: { findFirst: async () => null },
     message: { findMany: async () => [], count: async () => 0 },
@@ -73,7 +76,7 @@ function fixture() {
   };
   const caller = (id: string | null) => chatRouter.createCaller({ db, session: id ? { user: { id } } : null } as never);
   const enable = (viewerId: string, enabled: boolean) => caller(viewerId).setPublicInvitePreview({ conversationId, viewerId, enabled });
-  return { caller, enable, db: db as never, row, assets, members, reads: () => ({ queries, assetReads }), unavailable: () => { missing = true; } };
+  return { caller, enable, db: db as never, row, assets, members, reads: () => ({ queries, assetReads }), linkProject: () => { projectChat = true; }, unavailable: () => { missing = true; } };
 }
 
 test("only active admins opt in, current invite is required and the preview flag is moderator-only", async () => {
@@ -124,6 +127,18 @@ test("independent public ID cannot join; disabling and rotating retire the ID", 
   assert.equal(await readInvitePreviewMetadata(f.db, originalToken), null);
   assert.equal(await readPublicInvitePreview(f.db, second.publicId), null);
   assert.equal(await readInvitePreviewMetadata(f.db, renewed.token), null);
+});
+
+test("project chats cannot issue group codes or newly enable public previews; older previews can be disabled", async () => {
+  const f = fixture();
+  await f.enable("owner", true);
+  f.linkProject();
+  await assert.rejects(f.caller("owner").createInvite({ conversationId }), { code: "FORBIDDEN" });
+  await assert.rejects(f.enable("owner", true), { code: "FORBIDDEN" });
+  await assert.rejects(f.caller("member").joinByInvite({ token: originalToken }), { code: "NOT_FOUND" });
+  assert.equal(f.row.inviteToken, originalToken);
+  assert.deepEqual(await f.enable("owner", false), { enabled: false });
+  assert.equal(f.row.invitePreviewId, null);
 });
 
 test("card output is bounded and metadata never fetches image blobs", async () => {

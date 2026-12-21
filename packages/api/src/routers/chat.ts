@@ -20,6 +20,8 @@ import {
 } from "../lib/chat";
 import { conversationImagesReadSchema, conversationImageWriteSchema, readConversationImages, setConversationImage } from "../lib/conversation-images";
 import { publicInvitePreviewInput, rotateChatInvite, setPublicInvitePreview } from "../lib/public-invite-preview";
+import { queueGroupInvitations } from "../lib/group-invitations";
+import { createSharedRateLimiter } from "../lib/rate-limit";
 import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
@@ -38,6 +40,12 @@ type Ctx = { db: any; session: { user: { id: string } } };
 
 /** One counted channel view per viewer+page per TTL (polling-safe). */
 const shouldCountChannelView = createChannelViewDeduper();
+// Bound work even for attempts that queue nothing (the durable delivery budget
+// only counts actual requests). The recipient cannot be used as a rate-limit key.
+const groupInviteOperations = createSharedRateLimiter({ name: "group-invite-operations", limit: 20, windowMs: 60_000 });
+async function requireGroupOperationBudget(userId: string) {
+  if (!await groupInviteOperations.allow(userId)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
+}
 
 const me = (ctx: Ctx) => ctx.session.user.id;
 const idInput = z.object({ conversationId: z.string().min(1) });
@@ -71,6 +79,33 @@ async function requireParticipant(
     (participant.status === "active" || (options?.allowRequest && participant.status === "request"));
   if (!allowed) throw forbidden("You are not a member of this conversation");
   return participant;
+}
+
+/** Voluntary joins never revive a removal or privileges from a previous membership. */
+async function joinVoluntarily(ctx: Ctx, conversationId: string, role: "member" | "subscriber") {
+  const userId = me(ctx);
+  const existing = await getParticipant(ctx, conversationId, userId);
+  if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
+  if (existing?.status === "active") return;
+  if (!existing) {
+    await ctx.db.conversationParticipant.createMany({
+      data: [{ conversationId, userId, role, status: "active" }], skipDuplicates: true,
+    });
+  }
+  const changed = await ctx.db.conversationParticipant.updateMany({
+    where: { conversationId, userId, status: { in: ["left", "invited", "request"] } },
+    data: { status: "active", role, leftAt: null },
+  });
+  if (!changed.count) await requireParticipant(ctx, conversationId);
+}
+
+/** A stale departure cannot downgrade a moderator's concurrent removal to "left". */
+async function leaveIfStillActive(ctx: Ctx, conversationId: string, role: string) {
+  const change = await ctx.db.conversationParticipant.updateMany({
+    where: { conversationId, userId: me(ctx), status: "active", role },
+    data: { status: "left", leftAt: new Date() },
+  });
+  if (!change.count) throw new TRPCError({ code: "CONFLICT" });
 }
 
 /** A conversation may only be created inside a space the caller owns. */
@@ -626,7 +661,7 @@ export const chatRouter = router({
     const participant = await getParticipant(ctx, input.conversationId, me(ctx));
     const readable =
       participant?.status === "active" ||
-      participant?.status === "request" ||
+      (conversation.type === "dm" && participant?.status === "request") ||
       (conversation.type === "channel" && conversation.isPublic);
     if (!readable) throw forbidden("You are not a member of this conversation");
     const summary = await summaryFor(ctx, conversation, participant);
@@ -742,34 +777,29 @@ export const chatRouter = router({
       z.object({
         name: z.string().trim().min(1).max(100),
         description: z.string().trim().max(500).nullish(),
-        memberIds: z.array(z.string().min(1)).max(200).default([]),
+        memberIds: z.array(z.string().min(1).max(256)).max(100).default([]),
         spaceId: z.string().min(1).nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireOwnSpace(ctx, input.spaceId);
-      const memberIds = [...new Set(input.memberIds)].filter((id) => id !== me(ctx));
-      const users = memberIds.length
-        ? await ctx.db.user.findMany({ where: { id: { in: memberIds } }, select: { id: true } })
-        : [];
-      const validIds = users.map((user: any) => user.id);
-      const conversation = await ctx.db.conversation.create({
-        data: {
-          type: "group",
-          name: input.name,
-          description: input.description ?? null,
-          spaceId: input.spaceId ?? null,
-          createdById: me(ctx),
-          participants: {
-            create: [
-              { userId: me(ctx), role: "owner", status: "active" },
-              ...validIds.map((userId: string) => ({ userId, role: "member", status: "active" })),
-            ],
+      const ownerId = me(ctx);
+      await requireGroupOperationBudget(ownerId);
+      const conversationId = await ctx.db.$transaction(async tx => {
+        await requireOwnSpace({ ...ctx, db: tx }, input.spaceId);
+        const conversation = await tx.conversation.create({
+          data: {
+            type: "group", name: input.name, description: input.description ?? null,
+            spaceId: input.spaceId ?? null, createdById: ownerId,
+            participants: { create: [{ userId: ownerId, role: "owner", status: "active" }] },
           },
-        },
+          select: { id: true },
+        });
+        if (input.memberIds.length) {
+          await queueGroupInvitations(tx, conversation.id, ownerId, input.memberIds);
+        }
+        return conversation.id;
       });
-      publish(validIds, { type: "conversation", conversationId: conversation.id, userId: me(ctx) });
-      return { conversationId: conversation.id };
+      return { conversationId };
     }),
 
   createChannel: protectedProcedure
@@ -810,74 +840,50 @@ export const chatRouter = router({
   }),
 
   joinByInvite: protectedProcedure
-    .input(z.object({ token: z.string().min(1) }))
+    .input(z.object({ token: z.string().min(1).max(256) }))
     .mutation(async ({ ctx, input }) => {
-      const conversation = await ctx.db.conversation.findUnique({
-        where: { inviteToken: input.token },
-      });
-      if (!conversation) throw notFound("invite link");
-      if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
-      const existing = await getParticipant(ctx, conversation.id, me(ctx));
-      if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
-      const role = conversation.type === "channel" ? "subscriber" : "member";
-      // Authenticated active members keep their assigned role. A previous
-      // member can rejoin, but departure ended any former settings authority.
-      if (!existing) {
-        await ctx.db.conversationParticipant.createMany({
-          data: [{ conversationId: conversation.id, userId: me(ctx), role, status: "active" }],
-          skipDuplicates: true,
-        });
-      }
-      const result = await ctx.db.conversationParticipant.updateMany({
-        where: { conversationId: conversation.id, userId: me(ctx), status: { in: ["left", "invited", "request"] } },
-        data: { status: "active", role, leftAt: null },
-      });
-      if (!result.count) await requireParticipant(ctx, conversation.id);
-      await publishToConversation(ctx, conversation.id, { type: "conversation" });
-      return { conversationId: conversation.id };
+      const conversationId = await ctx.db.$transaction(async tx => {
+        // Serialize token validity against rotation and privacy changes.
+        const [conversation] = await tx.$queryRaw<{ id: string; type: string }[]>`
+          SELECT id, type FROM "conversation" WHERE "inviteToken" = ${input.token} FOR SHARE
+        `;
+        if (!conversation) throw notFound("invite link");
+        if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
+        if (await tx.project.findFirst({ where: { conversationId: conversation.id }, select: { id: true } })) {
+          // A project is joined through its own membership flow, never a generic chat link.
+          throw notFound("invite link");
+        }
+        await joinVoluntarily({ ...ctx, db: tx }, conversation.id, conversation.type === "channel" ? "subscriber" : "member");
+        return conversation.id;
+      }, { isolationLevel: "ReadCommitted" });
+      await publishToConversation(ctx, conversationId, { type: "conversation" });
+      return { conversationId };
     }),
 
   addMembers: protectedProcedure
-    .input(z.object({ conversationId: z.string().min(1), userIds: z.array(z.string().min(1)).min(1).max(100) }))
+    .input(z.object({ conversationId: z.string().min(1), userIds: z.array(z.string().min(1).max(256)).min(1).max(100) }))
     .mutation(async ({ ctx, input }) => {
-      const conversation = await getConversation(ctx, input.conversationId);
-      if (conversation.type === "dm") throw forbidden("Direct messages cannot gain members");
-      const participant = await requireParticipant(ctx, input.conversationId);
-      if (!isModeratorRole(participant.role)) throw forbidden("Only moderators can add members");
-      const role = conversation.type === "channel" ? "subscriber" : "member";
-      const userIds = [...new Set(input.userIds)].filter((id) => id !== me(ctx));
-      const users = await ctx.db.user.findMany({
-        where: { id: { in: userIds } },
-        select: { id: true },
+      const inviterId = me(ctx);
+      await requireGroupOperationBudget(inviterId);
+      await ctx.db.$transaction(async tx => {
+        const current = { ...ctx, db: tx };
+        // Order issuance against concurrent removal, leave, or role changes.
+        await tx.$queryRaw`
+          SELECT "userId" FROM "conversation_participant"
+          WHERE "conversationId" = ${input.conversationId} AND "userId" = ${inviterId} FOR SHARE
+        `;
+        const participant = await requireParticipant(current, input.conversationId);
+        const conversation = await getConversation(current, input.conversationId);
+        if (conversation.type === "dm") throw forbidden("Direct messages cannot gain members");
+        if (!isModeratorRole(participant.role)) throw forbidden("Only moderators can add members");
+        if (await tx.project.findFirst({ where: { conversationId: input.conversationId }, select: { id: true } })) {
+          throw new TRPCError({ code: "FORBIDDEN" });
+        }
+        await queueGroupInvitations(tx, input.conversationId, inviterId, input.userIds);
       });
-      // Two queries instead of one upsert per user (up to 100):
-      // insert the new participants, then reactivate anyone who had
-      // left/been removed as regular members. Existing active rows keep
-      // their role; reactivating someone does not restore old admin access.
-      if (users.length) {
-        await ctx.db.conversationParticipant.createMany({
-          data: users.map((user: any) => ({
-            conversationId: input.conversationId,
-            userId: user.id,
-            role,
-            status: "active",
-          })),
-          skipDuplicates: true,
-        });
-        await ctx.db.conversationParticipant.updateMany({
-          where: {
-            conversationId: input.conversationId,
-            userId: { in: users.map((user: any) => user.id) },
-            status: { not: "active" },
-          },
-          data: { status: "active", role, leftAt: null },
-        });
-      }
-      publish(
-        users.map((user: any) => user.id),
-        { type: "conversation", conversationId: input.conversationId, userId: me(ctx) },
-      );
-      return { added: users.length };
+      // Legacy clients may read "added"; nobody has joined yet. Never disclose
+      // which targets existed, blocked the inviter, or disallowed requests.
+      return { added: 0, requested: true };
     }),
 
   removeMember: protectedProcedure
@@ -891,11 +897,19 @@ export const chatRouter = router({
         if (!isAdminRole(participant.role)) throw forbidden("Only admins can remove members");
         if (target.role === "owner") throw forbidden("The owner cannot be removed");
       }
-      await ctx.db.conversationParticipant.update({
-        where: { conversationId_userId: { conversationId: input.conversationId, userId: input.userId } },
-        data: { status: self ? "left" : "removed", leftAt: new Date() },
-      });
-      if (self) await promoteSuccessor(ctx, input.conversationId, participant.role);
+      if (self) {
+        await leaveIfStillActive(ctx, input.conversationId, participant.role);
+        await promoteSuccessor(ctx, input.conversationId, participant.role);
+      } else {
+        const changed = await ctx.db.conversationParticipant.updateMany({
+          where: {
+            conversationId: input.conversationId, userId: input.userId, role: { not: "owner" },
+            conversation: { participants: { some: { userId: me(ctx), status: "active", role: { in: ["owner", "admin"] } } } },
+          },
+          data: { status: "removed", leftAt: new Date() },
+        });
+        if (!changed.count) throw new TRPCError({ code: "CONFLICT" });
+      }
       publish([input.userId], {
         type: "conversation",
         conversationId: input.conversationId,
@@ -933,10 +947,7 @@ export const chatRouter = router({
 
   leave: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     const participant = await requireParticipant(ctx, input.conversationId);
-    await ctx.db.conversationParticipant.update({
-      where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
-      data: { status: "left", leftAt: new Date() },
-    });
+    await leaveIfStillActive(ctx, input.conversationId, participant.role);
     await promoteSuccessor(ctx, input.conversationId, participant.role);
     await publishToConversation(ctx, input.conversationId, { type: "conversation" });
     return { left: true };
@@ -955,7 +966,7 @@ export const chatRouter = router({
       const participant = await getParticipant(ctx, input.conversationId, me(ctx));
       const readable =
         participant?.status === "active" ||
-        participant?.status === "request" ||
+        (conversation.type === "dm" && participant?.status === "request") ||
         (conversation.type === "channel" && conversation.isPublic);
       if (!readable) throw forbidden("You are not a member of this conversation");
       const now = new Date();
@@ -1055,7 +1066,7 @@ export const chatRouter = router({
         const recipients = await ctx.db.conversationParticipant.findMany({
           where: {
             conversationId: input.conversationId,
-            status: { in: ["active", "request"] },
+            status: conversation.type === "dm" ? { in: ["active", "request"] } : "active",
             userId: { not: me(ctx) },
           },
           select: { userId: true, mutedUntil: true },
@@ -1442,7 +1453,7 @@ export const chatRouter = router({
 
   listRequests: protectedProcedure.query(async ({ ctx }) => {
     const mine = await ctx.db.conversationParticipant.findMany({
-      where: { userId: me(ctx), status: "request" },
+      where: { userId: me(ctx), status: "request", conversation: { type: "dm" } },
       include: { conversation: true },
     });
     const items = await summariesFor(
@@ -1457,7 +1468,8 @@ export const chatRouter = router({
     .mutation(async ({ ctx, input }) => {
       const participant = await getParticipant(ctx, input.conversationId, me(ctx));
       if (!participant || participant.status !== "request") throw notFound("message request");
-      if (input.accept && (await getConversation(ctx, input.conversationId)).type === "dm") {
+      if ((await getConversation(ctx, input.conversationId)).type !== "dm") throw notFound("message request");
+      if (input.accept) {
         await requireDmWriteAccess(ctx, input.conversationId, "interact");
       }
       await ctx.db.conversationParticipant.update({
@@ -1524,34 +1536,23 @@ export const chatRouter = router({
     }),
 
   subscribe: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
-    const conversation = await getConversation(ctx, input.conversationId);
-    if (conversation.type !== "channel" || !conversation.isPublic) {
-      throw forbidden("Only public channels can be subscribed to");
-    }
-    const existing = await getParticipant(ctx, input.conversationId, me(ctx));
-    if (existing?.status === "removed") throw forbidden("You were removed from this conversation");
-    if (!existing || existing.status !== "active") {
-      await ctx.db.conversationParticipant.upsert({
-        where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
-        create: {
-          conversationId: input.conversationId,
-          userId: me(ctx),
-          role: "subscriber",
-          status: "active",
-        },
-        update: { status: "active", leftAt: null },
-      });
-    }
+    await ctx.db.$transaction(async tx => {
+      const current = { ...ctx, db: tx };
+      const [conversation] = await tx.$queryRaw<{ type: string; isPublic: boolean }[]>`
+        SELECT type, "isPublic" FROM "conversation" WHERE id = ${input.conversationId} FOR SHARE
+      `;
+      if (!conversation || conversation.type !== "channel" || !conversation.isPublic) {
+        throw forbidden("Only public channels can be subscribed to");
+      }
+      await joinVoluntarily(current, input.conversationId, "subscriber");
+    }, { isolationLevel: "ReadCommitted" });
     return { subscribed: true };
   }),
 
   unsubscribe: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     const participant = await requireParticipant(ctx, input.conversationId);
     if (participant.role === "owner") throw forbidden("The owner cannot unsubscribe");
-    await ctx.db.conversationParticipant.update({
-      where: { conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) } },
-      data: { status: "left", leftAt: new Date() },
-    });
+    await leaveIfStillActive(ctx, input.conversationId, participant.role);
     return { subscribed: false };
   }),
 

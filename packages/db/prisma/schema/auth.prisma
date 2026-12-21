@@ -28,6 +28,10 @@ model User {
   chatWhoCanMessage String @default("everyone")
   // everyone | following | nobody
   chatWhoCanCall String @default("everyone")
+  // Who may send a group or channel request; never direct membership.
+  chatWhoCanInvite String @default("mutuals")
+  conversationRequestsSent ConversationJoinRequest[] @relation("JoinRequestInviter")
+  conversationRequestsReceived ConversationJoinRequest[] @relation("JoinRequestRecipient")
   chatReadReceipts Boolean @default(true)
   chatShowActivity Boolean @default(true)
   // Admin panel (Etap 6, docs/admin.md): user | moderator | admin.
