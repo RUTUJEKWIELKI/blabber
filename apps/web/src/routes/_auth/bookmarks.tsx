@@ -2,10 +2,11 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Bookmark, FolderPlus, Share2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
+import { ArchiveSearch } from "@/components/archive-search";
 import { BookmarkPostPicker, type PickablePost } from "@/components/bookmark-post-picker";
 import { CreateDisclosure } from "@/components/create-disclosure";
 import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
@@ -14,6 +15,7 @@ import { PostFeed } from "@/components/post-feed";
 import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
+import { archiveLabels } from "@/lib/i18n/archive";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
@@ -49,13 +51,32 @@ function SharedCollection({ token, currentUserId }: { token: string; currentUser
   );
 }
 function BookmarksPage() {
-  const { t, tError, formatNumber } = useI18n();
+  const { t, tError, formatNumber, language } = useI18n();
+  const labels = archiveLabels(language);
   const { session } = Route.useRouteContext();
   const { collection: sharedToken } = Route.useSearch();
   const user = session.data!.user;
   const queryClient = useQueryClient();
   const copyLink = useCopyLink();
   const [collectionId, setCollectionId] = useState<string | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const [committedSearch, setCommittedSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchTerm = search.trim();
+  const postQuery = searchTerm ? committedSearch || undefined : undefined;
+  useEffect(() => {
+    if (!searchTerm) return;
+    const timeout = window.setTimeout(() => setCommittedSearch(searchTerm), 280);
+    return () => window.clearTimeout(timeout);
+  }, [searchTerm]);
+  function updateSearch(value: string) {
+    setSearch(value);
+    if (!value.trim()) setCommittedSearch("");
+  }
+  function clearSearch() {
+    updateSearch("");
+    searchInput.current?.focus();
+  }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -84,6 +105,7 @@ function BookmarksPage() {
     <SocialAppShell activePage="bookmarks">
       <section className="py-6 sm:py-8">
         <RoomHeading title={t("bookmarks.title")} subtitle={t("bookmarks.subtitle")} icon={Bookmark} />
+        <ArchiveSearch label={labels.bookmarkSearch} clearLabel={labels.clear} value={search} onChange={updateSearch} onClear={clearSearch} inputRef={searchInput} />
         <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2" role="group" aria-label={t("bookmarks.collectionsLabel")}>
           <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className="min-h-11 rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text">{t("bookmarks.all")}</button>
           {(collections.data ?? []).map((collection) => (
@@ -125,19 +147,22 @@ function BookmarksPage() {
             <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}><FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.create")}</Button>
           </form>
         </CreateDisclosure>
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
+        <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)" aria-busy={searchTerm !== (postQuery ?? "")}>
           <PostFeed
             key={collectionId ?? "all"}
             currentUserId={user.id}
             bookmarkedOnly
             collectionId={collectionId}
-            emptyTitle={t("bookmarks.emptyTitle")}
-            emptyDescription={t("bookmarks.emptyBody")}
-            emptyAction={
+            query={postQuery}
+            emptyTitle={postQuery ? labels.noBookmarks : t("bookmarks.emptyTitle")}
+            emptyDescription={postQuery ? "" : t("bookmarks.emptyBody")}
+            emptyAction={postQuery ? (
+              <Button type="button" className="min-h-11 rounded-full font-semibold" onClick={clearSearch}>{labels.clear}</Button>
+            ) : (
               <Button type="button" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateOpen(true)}>
                 <FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.newCollection")}
               </Button>
-            }
+            )}
           />
         </div>
         <CreateDisclosure label={t("bookmarks.organize")} open={organizeOpen} onOpenChange={setOrganizeOpen} className="mt-6" panelClassName="mt-3">

@@ -175,12 +175,16 @@ function ScopedThread({
   const [panel, setPanel] = useState<Panel>("none");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [reactFor, setReactFor] = useState<string | null>(null);
+  // Keep the anchor through dismissal so keyboard focus can return
+  // to the same button even if the opening menu has already unmounted.
+  const [reactionPicker, setReactionPicker] = useState<{
+    messageId: string;
+    opener: HTMLElement;
+    fromMenu: boolean;
+    open: boolean;
+  } | null>(null);
+  const closeReactionPicker = () => setReactionPicker(current => current?.open ? { ...current, open: false } : current);
   const actionId = useId();
-  // Anchor elements for the portalled message menu / reaction picker
-  // (absolute positioning inside the scrollable thread clipped them
-  // at the top of the viewport and under sticky bars).
-  const [reactAnchor, setReactAnchor] = useState<HTMLElement | null>(null);
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [forwardFor, setForwardFor] = useState<string | null>(null);
@@ -682,6 +686,9 @@ function ScopedThread({
                   )}
                   {group.messages.map((message, index) => {
                     const mine = message.mine;
+                    const picker = reactionPicker?.messageId === message.id ? reactionPicker : null;
+                    const moreId = `${actionId}-more-${message.id}`;
+                    const pickerId = `${actionId}-reaction-${message.id}`;
                     const options = normalizePollOptions(message.poll);
                     const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
                     const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
@@ -857,9 +864,15 @@ function ScopedThread({
                                     type="button"
                                     aria-label={t("chat.react")}
                                     title={t("chat.react")}
-                                    aria-haspopup="true"
-                                    aria-expanded={reactFor === message.id}
-                                    onClick={(event) => { setReactAnchor(event.currentTarget); setReactFor(reactFor === message.id ? null : message.id); }}
+                                    aria-haspopup="dialog"
+                                    aria-expanded={Boolean(picker?.open)}
+                                    aria-controls={picker?.open ? pickerId : undefined}
+                                    onClick={(event) => {
+                                      if (picker?.open) closeReactionPicker();
+                                      else setReactionPicker({
+                                        messageId: message.id, opener: event.currentTarget, fromMenu: false, open: true,
+                                      });
+                                    }}
                                     className={messageAction}
                                   >
                                     <SmilePlus className="size-4" aria-hidden="true" />
@@ -893,7 +906,7 @@ function ScopedThread({
                                 onOpenChange={open => setMenuFor(current => open ? message.id : current === message.id ? null : current)}
                               >
                                 <DropdownMenuTrigger
-                                  id={`${actionId}-more-${message.id}`}
+                                  id={moreId}
                                   type="button"
                                   aria-label={t("chat.moreOptions")}
                                   title={t("chat.moreOptions")}
@@ -901,11 +914,30 @@ function ScopedThread({
                                 >
                                   <MoreHorizontal className="size-4" aria-hidden="true" />
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent side="top" align={mine ? "end" : "start"} aria-label={t("chat.messageActions")} className="w-52">
+                                <DropdownMenuContent
+                                  side="top"
+                                  align={mine ? "end" : "start"}
+                                  aria-label={t("chat.messageActions")}
+                                  className="w-52"
+                                  // The picker owns focus for this handoff. Keep the menu's
+                                  // ordinary focus restoration for every other action.
+                                  finalFocus={picker?.open && picker.fromMenu ? false : undefined}
+                                >
+                                  {reducedActions && (
+                                    <DropdownMenuItem
+                                      className="wrap-anywhere"
+                                      aria-haspopup="dialog"
+                                      onClick={() => {
+                                        const opener = document.getElementById(moreId);
+                                        if (opener) setReactionPicker({ messageId: message.id, opener, fromMenu: true, open: true });
+                                      }}
+                                    >
+                                      {t("chat.react")}
+                                    </DropdownMenuItem>
+                                  )}
                                   {[
                                     ...(reducedActions
                                       ? [
-                                          [t("chat.react"), () => { setReactAnchor(document.getElementById(`${actionId}-more-${message.id}`)); setReactFor(message.id); }] as const,
                                           [t("chat.reply"), () => setReplyTo(message)] as const,
                                           ...(conversation.type === "channel" && !message.localStatus
                                             ? [[t("etap1.comments"), () => setCommentsFor(current => current === message.id ? null : message.id)] as const]
@@ -931,18 +963,19 @@ function ScopedThread({
                                 </DropdownMenuContent>
                               </DropdownMenu>
                               <AnchoredOverlay
-                                open={reactFor === message.id}
-                                onClose={() => setReactFor(null)}
-                                anchor={reactAnchor}
+                                open={Boolean(picker?.open)}
+                                onClose={closeReactionPicker}
+                                anchor={picker?.opener}
                                 side="top"
                                 align={mine ? "end" : "start"}
-                                role="group"
+                                id={pickerId}
+                                className="transition-none"
                                 aria-label={t("chat.react")}
-                                autoFocus
                               >
                                 <ReactionPicker
+                                  focusOnMount
                                   onPick={(emoji) => {
-                                    setReactFor(null);
+                                    closeReactionPicker();
                                     react.mutate({ messageId: message.id, emoji });
                                   }}
                                 />

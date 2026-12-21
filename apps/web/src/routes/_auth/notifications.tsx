@@ -1,3 +1,4 @@
+import { Select } from "@blabber/ui/components/select";
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatRelativeTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
+import { unreadOnlyLabel } from "@/lib/i18n/notification-filters";
 import { getLanguage } from "@/lib/preferences";
 import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -26,6 +28,18 @@ export const Route = createFileRoute("/_auth/notifications")({
   component: NotificationsPage,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.notifications") }] }),
 });
+
+const TYPE_FILTERS = [
+  ["all", "notifications.filterAll"],
+  ["LIKE", "notifications.filterLikes"],
+  ["REPLY", "notifications.filterReplies"],
+  ["HELPFUL", "askFeed.helpful"],
+  ["FOLLOW", "notifications.filterFollows"],
+  ["MENTION", "notifications.filterMentions"],
+  ["QUOTE", "notifications.filterQuotes"],
+  ["REPOST", "notifications.filterReposts"],
+  ["FOLLOW_REQUEST", "notifications.filterRequests"],
+] as const;
 
 const TYPE_META = {
   LIKE: { icon: Heart, verb: "notifications.likedPost" },
@@ -125,6 +139,7 @@ function NotificationsPage() {
   const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<"all" | keyof typeof TYPE_META>("all");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const viewerId = Route.useRouteContext().session.data!.user.id;
   const unreadCount = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
@@ -133,7 +148,7 @@ function NotificationsPage() {
   });
   const notificationsQuery = useInfiniteQuery(
     trpc.notification.list.infiniteQueryOptions(
-      { limit: 20, ...(typeFilter !== "all" ? { type: typeFilter } : {}) },
+      { limit: 20, ...(typeFilter !== "all" ? { type: typeFilter } : {}), ...(unreadOnly ? { unreadOnly: true } : {}) },
       {
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         refetchOnWindowFocus: "always",
@@ -213,32 +228,47 @@ function NotificationsPage() {
           </Button>
         } />
 
-        <div className="mt-4 flex max-w-full flex-wrap gap-1 rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card)" role="group" aria-label={t("notifications.filterLabel")}>
-          {([
-            ["all", "notifications.filterAll"],
-            ["LIKE", "notifications.filterLikes"],
-            ["REPLY", "notifications.filterReplies"],
-            ["HELPFUL", "askFeed.helpful"],
-            ["FOLLOW", "notifications.filterFollows"],
-            ["MENTION", "notifications.filterMentions"],
-            ["QUOTE", "notifications.filterQuotes"],
-            ["REPOST", "notifications.filterReposts"],
-            ["FOLLOW_REQUEST", "notifications.filterRequests"],
-          ] as const).map(([value, key]) => {
-            const Icon = value === "all" ? Bell : TYPE_META[value].icon;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={typeFilter === value}
-                onClick={() => setTypeFilter(value)}
-                className="inline-flex min-h-11 min-w-0 max-w-full flex-auto items-center justify-center gap-1.5 rounded-xl px-2.5 text-center text-sm font-medium wrap-anywhere text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {t(key)}
-              </button>
-            );
-          })}
+        <div className="mt-4 rounded-2xl border border-border bg-card p-2 shadow-(--shadow-card)">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Select
+              aria-label={t("notifications.filterLabel")}
+              value={typeFilter}
+              onValueChange={(value) => {
+                if (value === "all" || Object.hasOwn(TYPE_META, value)) {
+                  setTypeFilter(value as typeof typeFilter);
+                }
+              }}
+              className="min-h-11 w-auto min-w-0 max-w-full flex-1 rounded-xl px-2 text-sm sm:hidden"
+            >
+              {TYPE_FILTERS.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+            </Select>
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm font-medium has-checked:bg-accent has-checked:text-primary-text">
+              <input
+                type="checkbox"
+                checked={unreadOnly}
+                onChange={(event) => setUnreadOnly(event.currentTarget.checked)}
+                className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              {unreadOnlyLabel[language]}
+            </label>
+          </div>
+          <div className="mt-1 hidden max-w-full flex-wrap gap-1 border-t border-border pt-1 sm:flex" role="group" aria-label={t("notifications.filterLabel")}>
+            {TYPE_FILTERS.map(([value, key]) => {
+              const Icon = value === "all" ? Bell : TYPE_META[value].icon;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={typeFilter === value}
+                  onClick={() => setTypeFilter(value)}
+                  className="inline-flex min-h-11 min-w-0 max-w-full flex-auto items-center justify-center gap-1.5 rounded-xl px-2.5 text-center text-sm font-medium wrap-anywhere text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {t(key)}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {notificationsQuery.isPending ? (
@@ -260,16 +290,20 @@ function NotificationsPage() {
           ) : displayItems.length === 0 ? (
             <EmptyState
               illustration="bell"
-              title={t("notifications.emptyTitle")}
-              body={t("notifications.emptyBody")}
-              action={
+              title={t(unreadOnly ? "notifications.nothingUnread" : "notifications.emptyTitle")}
+              body={unreadOnly ? undefined : t("notifications.emptyBody")}
+              action={unreadOnly ? (
+                <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setUnreadOnly(false)}>
+                  {t("notifications.filterAll")}
+                </Button>
+              ) : (
                 <Link
                   to="/explore"
                   className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {t("design.emptyNotificationsAction")}
                 </Link>
-              }
+              )}
             />
           ) : (
             <ul className="divide-y divide-border">

@@ -14,13 +14,15 @@ incommon is a self-hosted social platform: short posts and a feed, direct
 messages and group chat, broadcast channels, stories, live rooms, and an
 admin panel, in one TypeScript monorepo you run on your own infrastructure.
 
-[Run locally](apps/fumadocs/content/docs/quickstart.mdx) ·
-[Self-host on Linux, macOS or Windows](apps/fumadocs/content/docs/self-hosting.mdx) ·
-[Build your first bot](apps/fumadocs/content/docs/first-bot.mdx) ·
-[Bot API v1](apps/fumadocs/content/docs/bot-api.mdx) ·
-[Feed ranking](apps/fumadocs/content/docs/ranking.mdx) ·
-[Architecture](apps/fumadocs/content/docs/architecture.mdx) ·
-[Verify](docs/verification.md) · [Deploy](docs/deployment.md)
+[Hosted docs](https://www.incommon.rocks/docs) ·
+[Using incommon](https://www.incommon.rocks/docs/using-incommon) ·
+[Run locally](https://www.incommon.rocks/docs/quickstart) ·
+[Self-host on Linux, macOS or Windows](https://www.incommon.rocks/docs/self-hosting) ·
+[Build your first bot](https://www.incommon.rocks/docs/first-bot) ·
+[Bot API v1](https://www.incommon.rocks/docs/bot-api) ·
+[Feed ranking](https://www.incommon.rocks/docs/ranking) ·
+[Architecture](https://www.incommon.rocks/docs/architecture) ·
+[Tests and deployment](https://www.incommon.rocks/docs/operations)
 
 ## Status
 
@@ -55,7 +57,7 @@ describe earlier snapshots, not the current deployment.
 
 **Automation**
 
-- [Bot API v1](apps/fumadocs/content/docs/bot-api.mdx) under `/api/bots/v1`:
+- [Bot API v1](https://www.incommon.rocks/docs/bot-api) under `/api/bots/v1`:
   open **Developer settings** (`/developers`) to create a scoped token,
   test the connection and revoke access. A bot can read up to 20
   eligible posts or publish text as the owner. No DM access.
@@ -134,7 +136,7 @@ packages/
   config/     Shared tooling configuration
 ```
 
-[Trace a request](apps/fumadocs/content/docs/architecture.mdx) through
+[Trace a request](https://www.incommon.rocks/docs/architecture) through
 the app, server, Prisma and optional services.
 
 ## Getting started
@@ -149,7 +151,7 @@ pnpm install --frozen-lockfile
 pnpm setup:local
 ```
 
-**App:** [configure the two app env files](apps/fumadocs/content/docs/quickstart.mdx)
+**App:** [configure the two app env files](https://www.incommon.rocks/docs/quickstart)
 before running migrations. `setup:local` only creates the root `.env`.
 Use an isolated Neon-compatible development database. The quickstart
 includes the exact API and web start commands, then checks
@@ -232,8 +234,16 @@ inviting real users.
 
 ## Documentation
 
-- [Developer guides](apps/fumadocs/content/docs) — setup, bot API, ranking, architecture and tests
-- [Getting started](docs/START-HERE.md) — local setup, first admin, troubleshooting
+- [Hosted documentation](https://www.incommon.rocks/docs) — user guide, self-hosting, API and operator guides
+- [Using incommon](https://www.incommon.rocks/docs/using-incommon) — Home, profiles, posting, messages and settings
+- [API reference](https://www.incommon.rocks/docs/api) — read the API overview and follow links to procedure and endpoint references
+- [Getting started](https://www.incommon.rocks/docs/quickstart) — local setup and first sign-in
+
+The hosted guides may be ahead of or behind the revision you run. For
+that revision's instructions, see the [Fumadocs source](apps/fumadocs/content/docs)
+and the repository runbooks below.
+
+- [Local setup notes](docs/START-HERE.md) — first admin, conditional Docker setup and troubleshooting
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md) — historical per-feature notes
 - [Chat](docs/chat.md) — messaging, calls, LiveKit/TURN configuration
 - [Embeds](docs/embeds.md) — share pages, widgets, privacy model

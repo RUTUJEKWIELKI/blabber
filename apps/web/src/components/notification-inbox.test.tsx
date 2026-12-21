@@ -45,7 +45,8 @@ function renderInbox(pages: ReturnType<typeof like>[][], failAt = -1) {
       if (method === "notification.list") {
         loads++;
         const offset = Number(input[i].cursor ?? 0);
-        const items = pages[offset]!.filter(item => !input[i].type || item.type === input[i].type);
+        const items = pages[offset]!.filter(item => (!input[i].type || item.type === input[i].type) &&
+          (!input[i].unreadOnly || !item.readAt));
         const nextCursor = pages[offset + 1] ? String(offset + 1) : null;
         return { result: { data: { items, nextCursor } } };
       }
@@ -114,6 +115,23 @@ describe("notification inbox", () => {
     await user.click(screen.getByRole("button", { name: "Mark all as read" }));
     await waitFor(() => expect(allReads()).toBe(1));
     expect(await screen.findByRole("button", { name: "Mark all as read" })).toBeDisabled();
+  });
+
+  it("filters unread notifications across pages and combines that filter with the mobile type select", async () => {
+    const reply = { ...like("b", "Ben"), type: "REPLY" };
+    const { user, batches } = renderInbox([[like("a", "Ada", true)], [reply]]);
+    await screen.findByText("Ada");
+    const unread = screen.getByRole("checkbox", { name: "Unread only" });
+    await user.click(unread);
+    expect(await screen.findByText("Nothing unread")).toBeInTheDocument();
+    expect(screen.queryByText("Ada")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Filter notifications" }));
+    await user.click(screen.getByRole("option", { name: "Replies" }));
+    await user.click(await screen.findByRole("button", { name: "Load more notifications" }));
+    expect(await screen.findByText("Ben")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark as read" }));
+    await waitFor(() => expect(batches).toEqual([["b"]]));
+    await waitFor(() => expect(screen.queryByText("Ben")).not.toBeInTheDocument());
   });
 
   it("reconciles partial failures before retrying only still-unread IDs", async () => {

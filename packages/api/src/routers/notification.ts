@@ -33,27 +33,38 @@ async function unread(db: Context["db"], viewerId: string, mark = false) {
 
 async function inboxPage(
   db: Context["db"], viewerId: string,
-  input: { limit: number; type?: NotificationKind; cursor?: string | null },
+  input: { limit: number; type?: NotificationKind; unreadOnly?: boolean; cursor?: string | null },
 ) {
   const items = [];
   let cursor = input.cursor;
   const where = { recipientId: viewerId, ...(input.type ? { type: input.type } : {}) };
-  if (cursor && !await db.notification.findFirst({ where: { ...where, id: cursor }, select: { id: true } })) {
-    return [];
-  }
+  let bound = cursor
+    ? await db.notification.findFirst({ where: { ...where, id: cursor }, select: { id: true, createdAt: true } })
+    : null;
+  if (cursor && !bound) return [];
   // Fill sparse pages after filtering. Never expose a hidden row's ID as
   // a continuation token, or count its actor in a group.
   const take = Math.max(input.limit + 1, 50);
   while (items.length <= input.limit) {
     const rows = await db.notification.findMany({
-      where,
+      where: input.unreadOnly ? {
+        ...where,
+        readAt: null,
+        // A notification can become read between pages. Keep its original
+        // sort position without requiring it to still match the filter.
+        ...(bound ? { OR: [
+          { createdAt: { lt: bound.createdAt } },
+          { createdAt: bound.createdAt, id: { lt: bound.id } },
+        ] } : {}),
+      } : where,
       include: { actor: { select: { id: true, name: true, username: true, image: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take, ...(cursor && !input.unreadOnly ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     items.push(...await notificationPreviews(db, viewerId, rows));
     if (rows.length < take) break;
-    cursor = rows.at(-1)!.id;
+    bound = rows.at(-1)!;
+    cursor = bound.id;
   }
   return items;
 }
@@ -64,6 +75,7 @@ export const notificationRouter = router({
       z.object({
         limit: z.number().int().min(1).max(50).default(20),
         cursor: z.string().nullish(),
+        unreadOnly: z.boolean().optional(),
         type: z.enum(["LIKE","REPLY","FOLLOW","MENTION","QUOTE","REPOST","FOLLOW_REQUEST","FOLLOW_ACCEPTED","HELPFUL"]).optional(),
       }),
     )

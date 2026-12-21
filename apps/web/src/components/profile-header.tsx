@@ -173,6 +173,14 @@ export function ProfileHeader({
     const url = safeHttpUrl(link.url);
     return url ? [{ label: link.label, url }] : [];
   });
+  // Only public handles have a preview endpoint. Other profiles are
+  // shareable by their in-app URL, which keeps the same viewer checks.
+  const publicUsername = !profile.isPrivate && profile.username ? profile.username : null;
+  const shareUrl = publicUsername
+    ? profileShareUrl(publicUsername)
+    : new URL(`/users/${encodeURIComponent(profile.id)}`, window.location.origin).href;
+  const displayName = profile.username ? `${profile.name} (@${profile.username})` : profile.name;
+  const shareText = (publicUsername ? profile.bio : undefined) ?? t("common.onIncommon", { name: displayName });
   const [shareOpen, setShareOpen] = useState(false);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -210,20 +218,18 @@ export function ProfileHeader({
             </hgroup>
           </div>
           <div className="flex min-w-0 flex-wrap items-start gap-2 empty:hidden @2xl:col-start-2 @2xl:row-start-1 @2xl:justify-end">
-            {profile.username && (
-              <IconButton
-                ref={shareButtonRef}
-                type="button"
-                variant="outline"
-                label={t("profile.shareProfileOf", { name: profile.name })}
-                title={t("common.share")}
-                aria-haspopup="dialog"
-                aria-expanded={shareOpen}
-                onClick={() => setShareOpen((value) => !value)}
-              >
-                <Share2 className="size-4" aria-hidden="true" />
-              </IconButton>
-            )}
+            <IconButton
+              ref={shareButtonRef}
+              type="button"
+              variant="outline"
+              label={t("profile.shareProfileOf", { name: profile.name })}
+              title={t("common.share")}
+              aria-haspopup="dialog"
+              aria-expanded={shareOpen}
+              onClick={() => setShareOpen((value) => !value)}
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+            </IconButton>
             {!isOwner && <MessageButton profile={profile} />}
             {!previewAsOther && (
               profile.isSelf ? (
@@ -370,29 +376,25 @@ export function ProfileHeader({
       </article>
       <Profile3Sections
         profile={profile}
+        profileUrl={shareUrl}
+        hasPublicProfileUrl={Boolean(publicUsername)}
         isOwner={isOwner}
         previewAsOther={onPreviewAsOtherChange ? previewAsOther : undefined}
         onPreviewAsOtherChange={onPreviewAsOtherChange}
       />
       <AskProfileSection userId={profile.id} isSelf={profile.isSelf} previewAsOther={previewAsOther} />
-      {profile.username && (
-        <ShareDialog
-          open={shareOpen}
-          onClose={() => setShareOpen(false)}
-          heading={t("profile.shareProfile")}
-          text={profile.bio ?? t("common.onIncommon", { name: `${profile.name} (@${profile.username})` })}
-          shareUrl={
-            profile.isPrivate
-              ? `${window.location.origin}/users/${encodeURIComponent(profile.id)}`
-              : profileShareUrl(profile.username)
-          }
-          username={profile.username}
-          embedUrl={(theme) => profileEmbedUrl(profile.username!, theme)}
-          anchorRef={shareButtonRef}
-          isPublic={!profile.isPrivate}
-          onShareViaMessage={() => void navigate({ to: "/messages" })}
-        />
-      )}
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        heading={t("profile.shareProfile")}
+        text={shareText}
+        shareUrl={shareUrl}
+        username={publicUsername ?? undefined}
+        embedUrl={(theme) => publicUsername ? profileEmbedUrl(publicUsername, theme) : shareUrl}
+        anchorRef={shareButtonRef}
+        isPublic={Boolean(publicUsername)}
+        onShareViaMessage={() => void navigate({ to: "/messages" })}
+      />
     </section>
   );
 }

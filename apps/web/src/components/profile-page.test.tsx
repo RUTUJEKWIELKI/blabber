@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { profileShareUrl } from "@/lib/share";
 import { trpc } from "@/utils/trpc";
 import { routeTree } from "../routeTree.gen";
 import { ProfileBanner } from "./profile-banner";
@@ -17,7 +18,7 @@ vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: React
 
 // Keep the real route, query keys, profile sections and disclosure controls.
 // Only the session, shell and HTTP responses are fixtures.
-function openProfile(path: string, language = "en") {
+function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean } = {}) {
   window.localStorage.setItem("incommon:language", language);
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
@@ -32,7 +33,8 @@ function openProfile(path: string, language = "en") {
         data = {
           id: path === "/profile" ? "me" : "other",
           name: path === "/profile" ? "Alex" : "Sam",
-          username: path === "/profile" ? "alex" : "sam",
+          username: options.username === undefined ? (path === "/profile" ? "alex" : "sam") : options.username,
+          isPrivate: options.isPrivate ?? false,
           joinedAt: "2026-03-19T13:00:00Z",
           isSelf,
           isFollowing: false,
@@ -82,6 +84,56 @@ describe("profile pages", () => {
     await user.click(share);
     expect(share).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("dialog", { name: "Share profile" })).toBeVisible();
+  });
+
+  it("copies the public username URL from the share menu and the QR dialog", async () => {
+    const { user } = openProfile("/profile");
+    const publicUrl = profileShareUrl("alex");
+    await user.click(await screen.findByRole("button", { name: /share.*Alex/i }));
+    const share = within(await screen.findByRole("dialog", { name: "Share profile" }));
+    expect(share.getByText(publicUrl)).toBeVisible();
+    expect(share.getByRole("button", { name: "Embed on your website" })).toBeVisible();
+    await user.click(share.getByRole("button", { name: "Copy link" }));
+    expect(await navigator.clipboard.readText()).toBe(publicUrl);
+    await user.click(share.getByRole("button", { name: "Close share dialog" }));
+
+    await user.click(await screen.findByRole("button", { name: "Profile QR" }));
+    const qr = within(await screen.findByRole("dialog", { name: "Alex on incommon" }));
+    expect(qr.getByRole("img", { name: "Alex on incommon" })).toBeVisible();
+    expect(qr.getByRole("textbox", { name: "Share link" })).toHaveValue(publicUrl);
+    await user.click(qr.getByRole("button", { name: "Copy link" }));
+    expect(qr.getByRole("status")).toHaveTextContent("Link copied");
+    expect(await navigator.clipboard.readText()).toBe(publicUrl);
+  });
+
+  it.each([
+    { kind: "private account", username: "alex", isPrivate: true },
+    { kind: "account without a username", username: null, isPrivate: false },
+  ])("shares only the protected profile URL for a $kind", async ({ username, isPrivate }) => {
+    const { user } = openProfile("/profile", "en", { username, isPrivate });
+    const inAppUrl = new URL("/users/me", window.location.origin).href;
+    await user.click(await screen.findByRole("button", { name: /share.*Alex/i }));
+    const share = within(await screen.findByRole("dialog", { name: "Share profile" }));
+    expect(share.getByText(inAppUrl)).toBeVisible();
+    expect(share.getByRole("note")).toHaveTextContent(/not public/);
+    expect(share.queryByText("Loves photography")).not.toBeInTheDocument();
+    expect(share.queryByRole("button", { name: "Embed on your website" })).not.toBeInTheDocument();
+    await user.click(share.getByRole("button", { name: "Close share dialog" }));
+
+    await user.click(await screen.findByRole("button", { name: "Profile QR" }));
+    const qr = within(await screen.findByRole("dialog", { name: "Alex on incommon" }));
+    expect(qr.getByRole("note")).toHaveTextContent(/not public/);
+    const link = qr.getByRole("textbox", { name: "Share link" });
+    expect(link).toHaveValue(inAppUrl);
+    expect(link).toHaveAttribute("readonly");
+    const clipboard = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    try {
+      await user.click(qr.getByRole("button", { name: "Copy link" }));
+      expect(await qr.findByText(/copy it manually/)).toBeVisible();
+      expect(link).toHaveValue(inAppUrl);
+    } finally {
+      clipboard.mockRestore();
+    }
   });
 
   it("uses a full second-person sentence for an empty following list in Polish", async () => {

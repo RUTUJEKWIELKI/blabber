@@ -24,7 +24,7 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { PersonSummary } from "@/lib/person";
-import { getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
+import { commandScore, getOnboardingState, shouldRedirectToOnboarding } from "@/lib/design-v3";
 import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScope } from "@/lib/preferences";
 import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
 import { moreDestinations, moreGroups, type MoreDestination } from "@/lib/more-navigation";
@@ -260,7 +260,9 @@ export default function SocialAppShell({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useModal(moreOpen, () => setMoreOpen(false));
   const [expandedGroup, setExpandedGroup] = useState<MessageKey | null>(null);
+  const [moreQuery, setMoreQuery] = useState("");
   function openMore() {
+    setMoreQuery("");
     setExpandedGroup(moreGroups.find(group => group.pages.some(page => page === activePage))?.title ?? null);
     setMoreOpen(true);
   }
@@ -514,6 +516,26 @@ export default function SocialAppShell({
       : []),
   ];
   const phone = useMediaQuery("(width < 48rem)");
+  // Search only the destinations this drawer could show: do not expose
+  // hidden modules or an admin result that was not authorized above.
+  const moreTerm = moreQuery.trim().replace(/\s+/g, " ");
+  const moreMatches = moreOpen && moreTerm
+    ? [...(phone ? mobileExtras : []), ...visibleMoreDestinations]
+      .map(destination => {
+        const group = moreGroups.find(section => section.pages.some(page => page === destination.page));
+        const score = commandScore(moreTerm, {
+          id: destination.page,
+          group: "pages",
+          label: t(destination.label),
+          keywords: group ? t(group.title) : undefined,
+        });
+        return { destination, score };
+      })
+      // A filter should not keep incidental subsequence matches around.
+      .filter(({ score }) => score >= 40)
+      .sort((a, b) => b.score - a.score)
+      .map(({ destination }) => destination)
+    : [];
   const drawerActive = activeInMore || mobileExtras.some(d => d.page === activePage);
   // Task views (messages/settings) drop the right rail (A17).
   const hideRail = isTaskViewPath(location.pathname);
@@ -703,41 +725,86 @@ export default function SocialAppShell({
                 <X className="size-5" aria-hidden="true" />
               </button>
             </header>
+            <form
+              className="relative my-2"
+              onSubmit={event => {
+                event.preventDefault();
+                if (moreMatches.length !== 1) return;
+                setMoreOpen(false);
+                void navigate({ to: moreMatches[0]!.to });
+              }}
+            >
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                value={moreQuery}
+                maxLength={80}
+                placeholder={t("nav.search")}
+                aria-label={t("service.find")}
+                aria-controls="shell-more-nav"
+                onChange={event => setMoreQuery(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) {
+                    event.preventDefault();
+                  }
+                }}
+                className="min-h-11 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring md:text-sm"
+              />
+            </form>
             <nav id="shell-more-nav" aria-label={t("design.moreNavigation")} className="divide-y divide-border">
-              {phone && <section className="grid gap-1 border-t border-border py-3">
-                {mobileExtras.map(({ page, to, label, icon: Icon }) => (
-                  <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
-                    onClick={() => setMoreOpen(false)}
-                    className="flex min-h-12 items-center gap-4 rounded-lg px-3 font-semibold hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
-                    <Icon className="size-5" aria-hidden="true" />
-                    {t(label)}
-                  </Link>
-                ))}
-              </section>}
-              {moreGroups.map(({ title, icon: Icon, pages }) => {
-                const links = visibleMoreDestinations.filter(d => pages.some(page => page === d.page));
-                if (!links.length) return null;
-                const expanded = expandedGroup === title;
-                return (
-                  <section key={title} className="py-1">
-                    <button type="button" aria-expanded={expanded}
-                      onClick={() => setExpandedGroup(expanded ? null : title)}
-                      className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-muted">
-                      <Icon className="size-5" strokeWidth={1.7} aria-hidden="true" />
-                      {t(title)}
-                      <ChevronDown className={cn("shell-chevron ml-auto size-4", expanded && "rotate-180")} aria-hidden="true" />
-                    </button>
-                    {expanded && links.map(({ page, to, label, icon: ItemIcon }) => (
+              {moreTerm ? (
+                moreMatches.length ? (
+                  <ul className="grid gap-0.5">
+                    {moreMatches.map(({ page, to, label, icon: Icon }) => (
+                      <li key={page}>
+                        <Link to={to} aria-current={page === activePage ? "page" : undefined}
+                          onClick={() => setMoreOpen(false)}
+                          className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm [overflow-wrap:anywhere] hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
+                          <Icon className="size-4 shrink-0" aria-hidden="true" />
+                          {t(label)}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p role="status" className="px-3 py-3 text-sm text-muted-foreground">{t("chat.noResults")}</p>
+              ) : (
+                <>
+                  {phone && <section className="grid gap-1 border-t border-border py-3">
+                    {mobileExtras.map(({ page, to, label, icon: Icon }) => (
                       <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
                         onClick={() => setMoreOpen(false)}
-                        className="flex min-h-11 items-center gap-3 rounded-lg pr-3 pl-11 text-sm hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
-                        <ItemIcon className="size-4 shrink-0" aria-hidden="true" />
+                        className="flex min-h-12 items-center gap-4 rounded-lg px-3 font-semibold hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
+                        <Icon className="size-5" aria-hidden="true" />
                         {t(label)}
                       </Link>
                     ))}
-                  </section>
-                );
-              })}
+                  </section>}
+                  {moreGroups.map(({ title, icon: Icon, pages }) => {
+                    const links = visibleMoreDestinations.filter(d => pages.some(page => page === d.page));
+                    if (!links.length) return null;
+                    const expanded = expandedGroup === title;
+                    return (
+                      <section key={title} className="py-1">
+                        <button type="button" aria-expanded={expanded}
+                          onClick={() => setExpandedGroup(expanded ? null : title)}
+                          className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-semibold hover:bg-muted">
+                          <Icon className="size-5" strokeWidth={1.7} aria-hidden="true" />
+                          {t(title)}
+                          <ChevronDown className={cn("shell-chevron ml-auto size-4", expanded && "rotate-180")} aria-hidden="true" />
+                        </button>
+                        {expanded && links.map(({ page, to, label, icon: ItemIcon }) => (
+                          <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
+                            onClick={() => setMoreOpen(false)}
+                            className="flex min-h-11 items-center gap-3 rounded-lg pr-3 pl-11 text-sm hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
+                            <ItemIcon className="size-4 shrink-0" aria-hidden="true" />
+                            {t(label)}
+                          </Link>
+                        ))}
+                      </section>
+                    );
+                  })}
+                </>
+              )}
             </nav>
             <button type="button" onClick={() => { setMoreOpen(false); setShortcutsOpen(true); }}
               className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">

@@ -30,12 +30,16 @@ function inbox() {
         assert.equal(where.recipientId, "reader");
         assert.ok(!include?.post, "the only source of preview text is the policy projection");
         const visible = rows.filter(item => item.recipientId === where.recipientId &&
+          (!where.type || item.type === where.type) &&
+          (!where.OR || item.createdAt < where.OR[0].createdAt.lt ||
+            (+item.createdAt === +where.OR[1].createdAt && item.id < where.OR[1].id.lt)) &&
           (!where.id?.in || where.id.in.includes(item.id)) &&
           (where.readAt !== null || !item.readAt));
         const start = cursor ? visible.findIndex(item => item.id === cursor.id) + 1 : 0;
         return visible.slice(start, start + (take ?? visible.length));
       },
-      findFirst: async ({ where }: any) => rows.find(item => item.id === where.id),
+      findFirst: async ({ where }: any) => rows.find(item => item.id === where.id && item.recipientId === where.recipientId &&
+        (!where.type || item.type === where.type)),
       findUnique: async ({ where }: any) => rows.find(item => item.id === where.id),
       updateMany: async ({ where, data }: any) => {
         assert.equal(where.recipientId, "reader");
@@ -89,6 +93,26 @@ test("notification groups, cursor, counts and read operations use the current re
   await assert.rejects(api.markRead({ id: "n2" }), { code: "NOT_FOUND" });
   assert.deepEqual(await api.markAllRead(), { updated: 1 });
   assert.deepEqual(marked, ["n5"]);
+});
+
+test("unread filtering respects visibility and paginates after the cursor has been read", async () => {
+  const { api, rows } = inbox();
+  // Explicit newest-first ordering, including two authorized rows with the same timestamp.
+  const cursorRow = rows[1]!;
+  const nextRow = { ...cursorRow, id: "n0", actorId: "other", actor: rows[4]!.actor };
+  rows.splice(4, 0, nextRow);
+  for (let index = 0; index < rows.length; index++) {
+    rows[index]!.createdAt = new Date(Date.UTC(2026, 11, 21, 0, 0, 10 - index));
+  }
+  nextRow.createdAt = cursorRow.createdAt;
+  const first = await api.list({ limit: 1, unreadOnly: true, type: "LIKE" });
+  assert.equal(first.nextCursor, cursorRow.id);
+  await api.markRead({ id: cursorRow.id });
+  const next = await api.list({ limit: 1, unreadOnly: true, type: "LIKE", cursor: first.nextCursor });
+  assert.deepEqual(next.items.map(item => item.id), ["n0"]);
+  assert.equal(next.nextCursor, null);
+  const unread = await api.list({ unreadOnly: true });
+  assert.deepEqual(unread.items.map(item => item.id), ["n0", "n5"]);
 });
 
 test("restricted rows can't stall pagination or appear in continuation tokens", async () => {

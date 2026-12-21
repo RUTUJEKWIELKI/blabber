@@ -66,7 +66,7 @@ describe("layer scale: sticky always under modals/overlays", () => {
     const expectations: Array<[string, string]> = [
       ["./social-app-shell.tsx", "pl-11"],
       ["../routes/_auth/search.tsx", "pl-11"],
-      ["./chat/conversation-list.tsx", "pl-11"],
+      ["./chat/conversation-list.tsx", "ps-9"],
       ["./chat/channel-catalog.tsx", "pl-11"],
       ["./extras/shared.tsx", "pl-10"],
       ["./bookmark-post-picker.tsx", "pl-10"],
