@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Elfogadás",
+  "chat.decline": "Elutasítás",
+  "chat.channel": "Csatorna",
+  "chat.group": "Csoport",
+  "chat.joined": "Csatlakoztál a beszélgetéshez.",
+  "chat.requestDeclined": "Kérés elutasítva.",
+  "contentUi.unnamedConversation": "Névtelen beszélgetés",
   "botOAuth.title": "OAuth-alkalmazások",
   "botOAuth.body": "Regisztrálj egy alkalmazást, amely engedélyt kérhet a felhasználók nyilvános bejegyzéseinek elérésére. Ehhez mindig szükség van a hozzájárulásukra.",
   "botOAuth.name": "Alkalmazás neve",

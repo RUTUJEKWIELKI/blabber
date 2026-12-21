@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "수락",
+  "chat.decline": "거절",
+  "chat.channel": "채널",
+  "chat.group": "그룹",
+  "chat.joined": "대화에 참여했습니다.",
+  "chat.requestDeclined": "요청을 거절했습니다.",
+  "contentUi.unnamedConversation": "이름 없는 대화",
   "botOAuth.title": "OAuth 앱",
   "botOAuth.body": "사용자의 공개 게시물에 대한 접근 권한을 요청할 앱을 등록하세요. 권한을 부여하려면 항상 사용자의 동의가 필요합니다.",
   "botOAuth.name": "앱 이름",

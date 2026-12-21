@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "Chấp nhận",
+  "chat.decline": "Từ chối",
+  "chat.channel": "Kênh",
+  "chat.group": "Nhóm",
+  "chat.joined": "Bạn đã tham gia cuộc trò chuyện.",
+  "chat.requestDeclined": "Đã từ chối yêu cầu.",
+  "contentUi.unnamedConversation": "Cuộc trò chuyện chưa đặt tên",
   "botOAuth.title": "Ứng dụng OAuth",
   "botOAuth.body": "Đăng ký ứng dụng có thể yêu cầu quyền truy cập bài viết công khai của người dùng. Luôn cần sự đồng ý của họ.",
   "botOAuth.name": "Tên ứng dụng",

@@ -5,6 +5,7 @@ import { Download, KeyRound, MailCheck, MonitorSmartphone, ShieldAlert, Users } 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { GroupInvitePreference } from "@/components/group-invite-preference";
 import { SettingsChoiceRow } from "@/components/settings-choice-row";
 import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
@@ -445,6 +446,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
           {data && (
             <>
+          {user?.id && <GroupInvitePreference key={user.id} viewerId={user.id} />}
           {fields.map(({ field, labelKey, fallback }) => (
             <SettingsChoiceRow
               key={field}

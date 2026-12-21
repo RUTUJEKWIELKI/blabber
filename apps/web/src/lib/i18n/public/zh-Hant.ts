@@ -1,6 +1,13 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "chat.accept": "接受",
+  "chat.decline": "拒絕",
+  "chat.channel": "頻道",
+  "chat.group": "群組",
+  "chat.joined": "已加入對話。",
+  "chat.requestDeclined": "已拒絕請求。",
+  "contentUi.unnamedConversation": "未命名對話",
   "botOAuth.title": "OAuth 應用程式",
   "botOAuth.body": "註冊一個可請求存取使用者公開貼文的應用程式。授權一律需要使用者同意。",
   "botOAuth.name": "應用程式名稱",

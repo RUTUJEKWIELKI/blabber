@@ -97,7 +97,7 @@ export const publicInvitePreviewInput = z.strictObject({
   enabled: z.boolean(),
 });
 
-type InviteTx = Pick<Database, "conversation" | "conversationParticipant" | "user" | "accountState" | "accountDeletion" | "$queryRaw">;
+type InviteTx = Pick<Database, "conversation" | "conversationParticipant" | "project" | "user" | "accountState" | "accountDeletion" | "$queryRaw">;
 
 async function currentInviteManager(tx: InviteTx, conversationId: string, viewerId: string, allowModerator: boolean) {
   // Order settings/rotation against concurrent demotion, leave and removal.
@@ -127,6 +127,14 @@ async function currentInviteManager(tx: InviteTx, conversationId: string, viewer
   return conversation;
 }
 
+async function requireStandaloneChat(tx: InviteTx, conversationId: string) {
+  // Project access is granted by the project membership flow, not ordinary
+  // group invitations. An old opt-in can still be withdrawn.
+  if (await tx.project.findFirst({ where: { conversationId }, select: { id: true } })) {
+    throw new TRPCError({ code: "FORBIDDEN" });
+  }
+}
+
 async function inviteWrite<T>(db: Database, run: (tx: InviteTx) => Promise<T>) {
   try {
     return await db.$transaction(run, { isolationLevel: "Serializable" });
@@ -141,6 +149,7 @@ export function setPublicInvitePreview(db: Database, sessionUserId: string, inpu
   if (input.viewerId !== sessionUserId) throw new TRPCError({ code: "NOT_FOUND" });
   return inviteWrite(db, async (tx) => {
     const row = await currentInviteManager(tx, input.conversationId, sessionUserId, false);
+    if (input.enabled) await requireStandaloneChat(tx, input.conversationId);
     if (input.enabled && (!row.inviteToken || !joinPattern.test(row.inviteToken)))
       throw new TRPCError({ code: "PRECONDITION_FAILED" });
     if (Boolean(row.invitePreviewId) !== input.enabled) {
@@ -158,6 +167,7 @@ export function setPublicInvitePreview(db: Database, sessionUserId: string, inpu
 export function rotateChatInvite(db: Database, conversationId: string, viewerId: string) {
   return inviteWrite(db, async (tx) => {
     await currentInviteManager(tx, conversationId, viewerId, true);
+    await requireStandaloneChat(tx, conversationId);
     const token = randomBytes(24).toString("hex");
     await tx.conversation.update({
       where: { id: conversationId }, data: { inviteToken: token, invitePreviewId: null }, select: { id: true },

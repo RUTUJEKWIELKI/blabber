@@ -1,0 +1,19 @@
+// This row is consent metadata. Never use it to authorize conversation reads.
+model ConversationJoinRequest {
+  id             String       @id @default(uuid())
+  conversationId String
+  inviterId      String
+  recipientId    String
+  status         String       @default("pending")
+  createdAt      DateTime     @default(now())
+  expiresAt      DateTime
+  updatedAt      DateTime     @updatedAt
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  inviter        User         @relation("JoinRequestInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  recipient      User         @relation("JoinRequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, recipientId])
+  @@index([recipientId, status, expiresAt])
+  @@index([inviterId, createdAt])
+  @@map("conversation_join_request")
+}
