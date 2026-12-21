@@ -1551,6 +1551,24 @@ export const extrasRouter = router({
       };
     }),
 
+  deleteSpace: protectedProcedure
+    .input(z.object({
+      spaceId: z.string().min(1).max(128).refine((value) => !value.includes("\0")),
+      confirmation: z.string().min(1).max(80).refine((value) => !value.includes("\0")),
+    }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const ownedSpace = { id: input.spaceId, ownerId: ctx.session.user.id };
+      // Check both ownership and the exact confirmed name in the write itself.
+      // The FK detaches conversations; their memberships and history stay intact.
+      const deleted = await ctx.db.space.deleteMany({
+        where: { ...ownedSpace, name: input.confirmation },
+      });
+      if (deleted.count === 1) return { ok: true as const };
+      // This read only classifies the failure; it cannot authorize a later write.
+      const owned = await ctx.db.space.findFirst({ where: ownedSpace, select: { id: true } });
+      throw new TRPCError({ code: owned ? "BAD_REQUEST" : "NOT_FOUND" });
+    }),
+
   getSpace: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .query(async ({ ctx, input }) => {

@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **443** procedures registered by the app router.
+This source-generated inventory lists all **444** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -298,6 +298,7 @@ Source: `packages/api/src/routers/extras.ts`.
 | `extras.getSharedCollection` | query | Session | Schema |
 | `extras.listSpaces` | query | Session | None declared |
 | `extras.createSpace` | mutation | Session | Schema |
+| `extras.deleteSpace` | mutation | Session | Schema |
 | `extras.getSpace` | query | Session | Schema |
 | `extras.updateSpaceGuide` | mutation | Session | Schema |
 | `extras.addConversationToSpace` | mutation | Session | Schema |
