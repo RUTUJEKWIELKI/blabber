@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -36,11 +38,21 @@ export function StickerPicker({ onPick }: { onPick: (sticker: string) => void })
   );
 }
 
-export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) {
+export function ReactionPicker({ onPick, focusOnMount = false }: {
+  onPick: (emoji: string) => void;
+  focusOnMount?: boolean;
+}) {
   const { t } = useI18n();
+  const firstReaction = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focusOnMount) return;
+    // The anchored panel is hidden until its first position is measured.
+    const frame = requestAnimationFrame(() => firstReaction.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [focusOnMount]);
   return (
     <div
-      className="grid grid-cols-4 gap-0.5 rounded-2xl sm:grid-cols-8 border border-border bg-card shadow-(--shadow-card) p-1"
+      className="grid grid-cols-4 gap-0.5 rounded-2xl border border-border bg-card p-1 shadow-(--shadow-card) transition-none sm:grid-cols-8"
       role="group"
       aria-label={t("chat.react")}
     >
@@ -49,6 +61,7 @@ export function ReactionPicker({ onPick }: { onPick: (emoji: string) => void }) 
           key={emoji}
           type="button"
           aria-label={t("contentUi.react", { emoji })}
+          ref={emoji === REACTION_EMOJIS[0] ? firstReaction : undefined}
           data-overlay-item=""
           onClick={() => onPick(emoji)}
           className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"

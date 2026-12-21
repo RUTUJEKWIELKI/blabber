@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { ContentTabs } from "@/components/content-tabs";
 import { z } from "zod";
 import { optionalEnumParam } from "@/lib/search-params";
 
@@ -23,7 +23,7 @@ function CommonPage() {
   const { t } = useI18n();
   const { tab: tabParam } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [tab, setTab] = useState<Tab>(tabParam ?? "goals");
+  const tab = tabParam ?? "goals";
   const labels: Record<Tab, string> = {
     goals: t("beta5.tabGoals"),
     polls: t("beta5.tabPolls"),
@@ -36,20 +36,15 @@ function CommonPage() {
     <SocialAppShell activePage="common">
       <section className="py-6 sm:py-8">
         <PageHeader title={t("beta5.commonTitle")} subtitle={t("beta5.commonSubtitle")} />
-        <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist"
-          aria-label={t("beta5.commonTitle")}>
-          {TABS.map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id}
-              onClick={() => {
-                setTab(id);
-                void navigate({ search: { tab: id }, replace: true });
-              }}
-              className={`min-h-11 cursor-pointer rounded-t-control px-4 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${tab === id ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"}`}>
-              {labels[id]}
-            </button>
-          ))}
-        </div>
-        <div className="mt-6">
+        <ContentTabs
+          label={t("beta5.commonTitle")}
+          tabs={TABS.map((id) => ({ id, label: labels[id] }))}
+          active={tab}
+          onChange={(id) => void navigate({ search: { tab: id }, replace: true })}
+          panelId="common-content"
+          className="mt-5"
+        />
+        <div role="tabpanel" id="common-content" aria-labelledby={`common-content-${tab}`} tabIndex={0} className="mt-5 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
           {tab === "goals" && <GoalsProgress />}
           {tab === "polls" && <CommonPolls />}
           {tab === "map" && <CommonMap />}

@@ -1,7 +1,15 @@
 import { Button } from "@blabber/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@blabber/ui/components/dropdown-menu";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, Mic, Paperclip, SendHorizontal, Square, Sticker, Timer, X } from "lucide-react";
+import { BarChart3, CalendarClock, Mic, Paperclip, Plus, SendHorizontal, Square, Sticker, Timer, Type, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -99,6 +107,8 @@ function ScopedComposer({
   }, [draftKey]);
 
   const [panel, setPanel] = useState<Panel>("none");
+  const [showMobileFormatting, setShowMobileFormatting] = useState(false);
+  const showPicker = (next: Panel) => setPanel((current) => current === next ? "none" : next);
   const rootRef = useRef<HTMLDivElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -373,7 +383,7 @@ function ScopedComposer({
         rootRef.current = element;
         fullscreen.ref.current = element;
       }}
-      className={`border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto" : ""}`}
+      className={`room-thread-composer shrink-0 border-t border-border bg-card px-2.5 pt-2.5 sm:px-3 ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "max-h-[70%] overflow-y-auto overscroll-contain pb-2.5"}`}
     >
       {replyTo && (
         <div className="mb-2 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm">
@@ -535,101 +545,143 @@ function ScopedComposer({
         </div>
       ) : (
         <>
-        {(editorFocused || text.length > 0 || fullscreen.isFullscreen) && (
+        {(editorFocused || text.length > 0 || fullscreen.isFullscreen || showMobileFormatting) && (
           <RichTextToolbar
             editor={richEditor}
-            className="-ml-2 mb-1"
+            className={showMobileFormatting || fullscreen.isFullscreen ? "-ml-2 mb-1" : "-ml-2 mb-1 hidden sm:flex"}
             fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
           />
         )}
-        <div className="flex flex-wrap items-end gap-1">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,audio/webm,audio/mpeg,audio/ogg,application/pdf,text/plain,application/zip"
-            className="hidden"
-            aria-label={t("chat.attach")}
-            onChange={(event) => {
-              pickFile(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-          <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
-            <Paperclip className="size-5" aria-hidden="true" />
-          </button>
-          {gifConfigured && (
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end">
+          <div className="flex min-w-0 flex-[1_1_auto] items-end gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<button type="button" className={`${toolButton} shrink-0 sm:hidden`} aria-label={t("composer.options")} />}
+              >
+                <Plus className="size-5" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => fileRef.current?.click()}>
+                  <Paperclip aria-hidden="true" />{t("chat.attach")}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("stickers")}>
+                  <Sticker aria-hidden="true" />{t("chat.stickers")}
+                </DropdownMenuItem>
+                {gifConfigured && (
+                  <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("gif")}>
+                    {t("etap1.gif")}
+                  </DropdownMenuItem>
+                )}
+                {!compact && (
+                  <>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("poll")}>
+                      <BarChart3 aria-hidden="true" />{t("chat.poll")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("schedule")}>
+                      <CalendarClock aria-hidden="true" />{t("chat.schedule")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("disappearing")}>
+                      <Timer aria-hidden="true" />{t("chat.disappearing")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem className="min-h-11 wrap-anywhere" checked={showMobileFormatting} onCheckedChange={setShowMobileFormatting} closeOnClick>
+                  <Type aria-hidden="true" />{t("format.toolbar")}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <textarea
+              ref={textareaRef}
+              value={text}
+              rows={1}
+              onFocus={() => setEditorFocused(true)}
+              onBlur={() => setEditorFocused(false)}
+              onChange={(event) => richEditor.onValueChange(event.target.value)}
+              onKeyDown={(event) => {
+                // Some IMEs clear isComposing before the final Enter (keyCode 229).
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                if (richEditor.handleKeyDown(event)) return;
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+              onPaste={(event) => {
+                const file = [...event.clipboardData.files][0];
+                if (file) pickFile(file);
+              }}
+              placeholder={t("chat.messagePlaceholder")}
+              aria-label={t("chat.messagePlaceholder")}
+              maxLength={4000}
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            />
+            {text.trim() || attachment ? (
+              <Button
+                type="button"
+                size="icon"
+                className="rounded-xl"
+                aria-label={t("chat.send")}
+                disabled={send.isPending || uploading}
+                onClick={() => void submit()}
+              >
+                <SendHorizontal className="size-5" aria-hidden="true" />
+              </Button>
+            ) : (
+              <button type="button" aria-label={t("chat.recordVoice")} className={toolButton} disabled={uploading} onClick={() => void startRecording()}>
+                <Mic className="size-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="hidden flex-wrap items-center sm:flex">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,audio/webm,audio/mpeg,audio/ogg,application/pdf,text/plain,application/zip"
+              className="hidden"
+              aria-label={t("chat.attach")}
+              onChange={(event) => {
+                pickFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
+              <Paperclip className="size-5" aria-hidden="true" />
+            </button>
+            {gifConfigured && (
+              <button
+                type="button"
+                aria-label={t("etap1.gif")}
+                aria-pressed={panel === "gif"}
+                className={toolButton}
+                onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+              >
+                <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
+              </button>
+            )}
             <button
               type="button"
-              aria-label={t("etap1.gif")}
-              aria-pressed={panel === "gif"}
+              aria-label={t("chat.stickers")}
+              aria-pressed={panel === "stickers"}
               className={toolButton}
-              onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+              onClick={() => setPanel(panel === "stickers" ? "none" : "stickers")}
             >
-              <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
+              <Sticker className="size-5" aria-hidden="true" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={t("chat.stickers")}
-            aria-pressed={panel === "stickers"}
-            className={toolButton}
-            onClick={() => setPanel(panel === "stickers" ? "none" : "stickers")}
-          >
-            <Sticker className="size-5" aria-hidden="true" />
-          </button>
-          {!compact && (
-            <>
-              <button type="button" aria-label={t("chat.poll")} aria-pressed={panel === "poll"} className={toolButton} onClick={() => setPanel(panel === "poll" ? "none" : "poll")}>
-                <BarChart3 className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.schedule")} aria-pressed={panel === "schedule"} className={toolButton} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}>
-                <CalendarClock className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.disappearing")} aria-pressed={panel === "disappearing"} className={toolButton} onClick={() => setPanel(panel === "disappearing" ? "none" : "disappearing")}>
-                <Timer className="size-5" aria-hidden="true" />
-              </button>
-            </>
-          )}
-          <textarea
-            ref={textareaRef}
-            value={text}
-            rows={1}
-            onFocus={() => setEditorFocused(true)}
-            onBlur={() => setEditorFocused(false)}
-            onChange={(event) => richEditor.onValueChange(event.target.value)}
-            onKeyDown={(event) => {
-              // Some IMEs clear isComposing before the final Enter (keyCode 229).
-              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-              if (richEditor.handleKeyDown(event)) return;
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-            onPaste={(event) => {
-              const file = [...event.clipboardData.files][0];
-              if (file) pickFile(file);
-            }}
-            placeholder={t("chat.messagePlaceholder")}
-            aria-label={t("chat.messagePlaceholder")}
-            maxLength={4000}
-            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-[22px] border border-border bg-card px-4 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 sm:order-none sm:w-auto sm:flex-1"
-          />
-          {text.trim() || attachment ? (
-            <Button
-              type="button"
-              className="ml-auto min-h-11 min-w-11 sm:ml-0 rounded-full font-semibold"
-              aria-label={t("chat.send")}
-              disabled={send.isPending || uploading}
-              onClick={() => void submit()}
-            >
-              <SendHorizontal className="size-5" aria-hidden="true" />
-            </Button>
-          ) : (
-            <button type="button" aria-label={t("chat.recordVoice")} className={`${toolButton} ml-auto sm:ml-0`} disabled={uploading} onClick={() => void startRecording()}>
-              <Mic className="size-5" aria-hidden="true" />
-            </button>
-          )}
+            {!compact && (
+              <>
+                <button type="button" aria-label={t("chat.poll")} aria-pressed={panel === "poll"} className={toolButton} onClick={() => setPanel(panel === "poll" ? "none" : "poll")}>
+                  <BarChart3 className="size-5" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label={t("chat.schedule")} aria-pressed={panel === "schedule"} className={toolButton} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}>
+                  <CalendarClock className="size-5" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label={t("chat.disappearing")} aria-pressed={panel === "disappearing"} className={toolButton} onClick={() => setPanel(panel === "disappearing" ? "none" : "disappearing")}>
+                  <Timer className="size-5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
         </div>
         </>
       )}

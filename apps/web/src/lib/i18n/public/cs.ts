@@ -296,6 +296,7 @@ export default {
   "room.intro": "Zjistěte, co je nového, zeptejte se a najděte lidi se stejnými zájmy.",
   "room.shelf": "Vaše polička",
   "room.shortcuts": "Zkratky místnosti",
+  "room.showHeader": "Zobrazovat záhlaví společenské místnosti",
   "room.noUnread": "Nemáte žádné nepřečtené konverzace.",
   "room.miniChatPhone": "Miniokno potřebuje širší obrazovku. Celou konverzaci otevřete zde.",
   "common.checkingSession": "Ověřování relace…",

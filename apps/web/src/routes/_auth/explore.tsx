@@ -1,14 +1,13 @@
-import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
+import { CalendarDays, CalendarHeart, ChevronDown, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { optionalEnumParam } from "@/lib/search-params";
 import { toast } from "sonner";
 import { AskFeedbackList } from "@/components/ask-feedback";
 import { ContentTabs } from "@/components/content-tabs";
-import { FollowButton } from "@/components/follow-button";
+import { FollowAction, FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
@@ -62,8 +61,8 @@ function ExplorePage() {
   // Keep the initial layout stable when people switch tabs in-place.
   // A shared tab URL opens with the requested results above the directory.
   const directory = (
-    <div className="room-directory">
-      <h2 className="room-directory-label">{t("extras.exploreTitle")}</h2>
+    <div className="room-directory overflow-hidden rounded-2xl">
+      <h2 className="text-lg font-semibold tracking-tight">{t("extras.exploreTitle")}</h2>
       {([
         {
           heading: "ia.community",
@@ -93,8 +92,13 @@ function ExplorePage() {
           ],
         },
       ] as const).map((group) => (
-        <div key={group.heading} className="room-directory-section">
-          <h3 id={`explore-group-${group.heading}`} className="text-sm font-semibold text-muted-foreground">{t(group.heading)}</h3>
+        <details key={group.heading} open={group.heading === "ia.community"} className="group/directory mt-2 border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <h3 id={`explore-group-${group.heading}`} className="flex w-full items-center justify-between gap-3">
+              {t(group.heading)}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open/directory:rotate-180" />
+            </h3>
+          </summary>
           <nav aria-labelledby={`explore-group-${group.heading}`} className="room-directory-links">
             {group.tiles.map(({ to, label, desc, icon: Icon, priority }) => (
               <Link key={to} to={to} className="room-directory-entry">
@@ -106,7 +110,7 @@ function ExplorePage() {
               </Link>
             ))}
           </nav>
-        </div>
+        </details>
       ))}
     </div>
   );
@@ -160,7 +164,16 @@ function ExplorePage() {
           : <ul className="divide-y divide-border">{trendingList.map(({ tag, count }) => (
             <li key={tag} className="flex items-center gap-2 px-4 py-2 transition-colors hover:bg-muted/50">
               <Link to="/tags/$tag" params={{ tag }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] text-[15px] focus-visible:outline-2 focus-visible:outline-ring"><Hash className="size-4 shrink-0 text-primary-text" aria-hidden="true" /><span className="min-w-0 flex-1 truncate font-semibold" title={tag}>{tag}</span><span className="text-[13px] tabular-nums text-muted-foreground">{t("count.posts", { count })}</span></Link>
-              <Button type="button" size="sm" variant={followedTags.has(tag) ? "outline" : "default"} className={followedTags.has(tag) ? "min-h-11 rounded-full border-border bg-card px-4 font-semibold text-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" : "min-h-11 rounded-full px-4 font-semibold"} aria-pressed={followedTags.has(tag)} disabled={toggleTag.isPending} onClick={() => toggleTag.mutate({ tag })}>{followedTags.has(tag) ? t("follow.following") : t("follow.follow")}</Button>
+              <FollowAction
+                kind="topic"
+                aria-pressed={followedTags.has(tag)}
+                aria-label={followedTags.has(tag) ? t("follow.unfollowName", { name: `#${tag}` }) : t("follow.followName", { name: `#${tag}` })}
+                disabled={toggleTag.isPending}
+                pending={toggleTag.isPending && toggleTag.variables?.tag === tag}
+                onClick={() => toggleTag.mutate({ tag })}
+              >
+                {followedTags.has(tag) ? t("follow.following") : t("follow.follow")}
+              </FollowAction>
             </li>))}</ul>}
         </div>
         </section>

@@ -58,6 +58,15 @@ function SearchView({ viewerId }: { viewerId: string }) {
   const [recent, setRecent] = useState(() => readRecentSearches(recentKey));
   const [invalidFilters, setInvalidFilters] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // The keyboard shortcut should lead directly to typing, but opening the page
+  // on a touch device must not cover the initial results with a virtual keyboard.
+  useEffect(() => {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   // The URL is the single source of committed search state. Debounce only
   // typing, not opening a link, restoring history or applying filters.
@@ -155,9 +164,9 @@ function SearchView({ viewerId }: { viewerId: string }) {
             aria-hidden="true"
           />
           <input
+            ref={inputRef}
             type="search"
             value={term}
-            autoFocus
             maxLength={100}
             onChange={(event) => updateTerm(event.target.value)}
             placeholder={t("search.placeholder")}
@@ -186,7 +195,7 @@ function SearchView({ viewerId }: { viewerId: string }) {
               ...(tab === "posts" ? { author, topic, media: params.media } : {}),
               ...(tab === "posts" || tab === "events" || tab === "media" ? { from, to } : {}),
             })}
-            className="sticky top-12 z-(--layer-sticky) mt-4 lg:top-0"
+            className="mt-4 flex-wrap overflow-visible [&>button]:min-w-0 [&>button]:shrink [&>button]:whitespace-normal [&>button]:wrap-anywhere"
             tabs={[
               { id: "all", label: t("common.all") },
               { id: "people", label: t("common.people") },
@@ -266,7 +275,7 @@ function SearchView({ viewerId }: { viewerId: string }) {
             </form>
           </details>
         )}
-        <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>
+        {!hasQuery && <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>}
         <section
           id="search-results"
           role={parsed.hasQuery ? "tabpanel" : undefined}
@@ -305,7 +314,8 @@ function SearchView({ viewerId }: { viewerId: string }) {
                       <button
                         type="button"
                         onClick={() => runSearch(item)}
-                        className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        title={item}
+                        className="block min-h-11 max-w-full cursor-pointer truncate rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {item}
                       </button>
@@ -323,7 +333,12 @@ function SearchView({ viewerId }: { viewerId: string }) {
                 <p className="mt-3 text-sm text-muted-foreground" role="status">
                   {t("shell.loadingHashtags")}
                 </p>
-              ) : trendingQuery.isError || trendingTags(trendingQuery.data).length === 0 ? (
+              ) : trendingQuery.isError ? (
+                <div className="mt-3 rounded-2xl border border-border bg-card px-4 py-4">
+                  <p className="text-sm text-destructive" role="alert">{t("extras.loadError")}</p>
+                  <Button type="button" variant="outline" className="mt-2 min-h-11" disabled={trendingQuery.isFetching} onClick={() => void trendingQuery.refetch()}>{t("common.tryAgain")}</Button>
+                </div>
+              ) : trendingTags(trendingQuery.data).length === 0 ? (
                 <p className="mt-3 rounded-[16px] border border-dashed border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center text-sm text-muted-foreground">
                   {t("search.noHashtags")}
                 </p>
@@ -370,15 +385,15 @@ function SearchView({ viewerId }: { viewerId: string }) {
                   ) : (
                     <ul className="divide-y divide-border">
                       {(peopleQuery.data as unknown as PersonSummary[]).map((person) => (
-                        <li key={person.id} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
+                        <li key={person.id} className="flex min-w-0 items-center gap-2 px-3 py-3 transition-colors hover:bg-muted/50 sm:gap-3 sm:px-4">
                           <Link
                             to="/users/$userId"
                             params={{ userId: person.id }}
-                            className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] sm:gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
                             <UserAvatar name={person.name} image={person.image} className="size-10 text-sm" />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[15px] leading-5 font-semibold text-foreground">
+                              <span className="line-clamp-2 text-[15px] leading-5 font-semibold wrap-anywhere text-foreground">
                                 {person.name}
                               </span>
                               {person.username && (

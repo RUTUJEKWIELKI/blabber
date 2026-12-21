@@ -326,14 +326,21 @@ subscriptions are separate. Marking one read does not clear the others.
 
 | Operation | Input | Result and access |
 | --- | --- | --- |
-| Q `notification.list` | Pass `{}` or supply `limit` (1–50, default 20), `cursor`, `type` | `{ items, nextCursor }` for the session recipient, newest first by creation time and ID. Pass the cursor unchanged for older records. |
+| Q `notification.list` | Pass `{}` or supply `limit` (1–50, default 20), `cursor`, `type`, `unreadOnly` (optional boolean) | `{ items, nextCursor }` for the session recipient, newest first by creation time and ID. Pass the cursor unchanged for older records. |
 | Q `notification.unreadCount` | — | `{ count }` of the caller's currently visible rows with null `readAt`. |
 | M `notification.markRead` | `id`, optional `alsoLikeIds` (up to 49 more IDs) | Returns `{ id }`. A missing, inaccessible or other recipient's primary ID returns `NOT_FOUND`. Additional IDs are ignored unless they are currently visible likes of the same post as the primary like. Existing read times are preserved. |
 | M `notification.markAllRead` | — | `{ updated }`, the number of visible unread rows changed for this recipient across all filters. |
 
-Filter by `LIKE`, `REPLY`, `FOLLOW`, `MENTION`, `QUOTE`, `REPOST`,
-`FOLLOW_REQUEST` or `FOLLOW_ACCEPTED`. Each row has `id, type, actor,
-post, readAt, createdAt, groupCount, groupActorNames`. Account events have
+Set `type` to `LIKE`, `REPLY`, `FOLLOW`, `MENTION`, `QUOTE`, `REPOST`,
+`FOLLOW_REQUEST`, `FOLLOW_ACCEPTED` or `HELPFUL`. Combine it with
+`unreadOnly: true` to return only rows with `readAt: null`; false or
+omission includes both read and unread rows. Keep the same filters when
+you pass `nextCursor` as `cursor`. Pagination continues from the cursor's
+original position even if that notification was marked read between
+requests.
+
+Each row has `id, type, actor, post, readAt, createdAt, groupCount,
+groupActorNames`. Account events have
 no post. Inaccessible notifications are filtered out before grouping.
 The API returns individual rows with page-local like counts. The web inbox
 combines likes by post across loaded pages, counting distinct people.

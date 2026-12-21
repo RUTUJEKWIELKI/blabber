@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 
 import { BotAccountsSection } from "@/components/account/bot-accounts-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { getBotApiBaseUrl } from "@/lib/bot-api-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -38,7 +39,7 @@ function ApiReference() {
   }
 
   return (
-    <aside aria-labelledby="bot-api-reference" className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-5 text-sm shadow-(--shadow-card) sm:p-6 lg:col-span-3 lg:mt-6">
+    <aside aria-labelledby="bot-api-reference" className="min-w-0 rounded-2xl border border-border bg-card p-4 text-sm shadow-(--shadow-card) sm:p-5 lg:col-span-3">
       <h2 id="bot-api-reference" className="v3-section-title flex items-center gap-2 font-semibold">
         <CodeXml aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
         {t("developers.reference")}
@@ -73,16 +74,18 @@ function ApiReference() {
           </Fragment>
         ))}
       </dl>
-      <a
-        href="https://github.com/RUTUJEKWIELKI/blabber/blob/master/apps/fumadocs/content/docs/first-bot.mdx"
-        target="_blank"
-        rel="noreferrer noopener"
-        className="mt-4 flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <BookOpen aria-hidden="true" className="size-4 shrink-0" />
-        {t("developers.guide")}
-        <ArrowUpRight aria-hidden="true" className="ml-auto size-4 shrink-0" />
-      </a>
+      <div className="mt-4 grid gap-2">
+        {[
+          { path: "/docs/first-bot", label: t("developers.guide") },
+          { path: "/docs/bot-oauth", label: t("botOAuth.title") },
+        ].map(({ path, label }) => (
+          <a key={path} href={path} className="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+            <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">{label}</span>
+            <ArrowUpRight aria-hidden="true" className="ms-auto size-4 shrink-0" />
+          </a>
+        ))}
+      </div>
     </aside>
   );
 }
@@ -95,7 +98,7 @@ function DeveloperSettings() {
 
   return (
     <SocialAppShell>
-      <article className="mx-auto max-w-5xl min-w-0 wrap-anywhere py-4 sm:py-6 lg:grid lg:grid-cols-8 lg:items-start lg:gap-x-5">
+      <article className="mx-auto grid max-w-5xl min-w-0 gap-4 wrap-anywhere py-4 sm:py-6 lg:grid-cols-8 lg:items-start lg:gap-5">
         <header className="lg:col-span-full">
           <Link
             to="/settings"
@@ -105,11 +108,10 @@ function DeveloperSettings() {
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
             {t("settings.accountTitle")}
           </Link>
-          <h1 className="v3-title">{t("nav.developers")}</h1>
-          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">{t("developers.intro")}</p>
+          <RoomHeading title={t("nav.developers")} subtitle={t("developers.intro")} icon={CodeXml} />
         </header>
-        <BotAccountsSection ownerId={user.id} />
-        <section className="min-w-0 lg:col-span-5">
+        <section className="grid min-w-0 gap-4 [&>section]:mt-0 lg:col-span-5 lg:gap-5">
+          <BotAccountsSection ownerId={user.id} />
           <BotTokensSection ownerId={user.id} isPrivate={profile.data?.isPrivate} />
         </section>
         <ApiReference />

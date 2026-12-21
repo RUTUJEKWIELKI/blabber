@@ -19,7 +19,7 @@ vi.mock("./post-card", () => ({
 }));
 
 // Exercise the real route, URL parser, form controls, query serialization and PostFeed.
-function renderSearch(path: string) {
+function renderSearch(path: string, failFirstTrending = false) {
   const calls: { method: string; args: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
     const { pathname, searchParams } = new URL(url, window.location.origin);
@@ -27,6 +27,10 @@ function renderSearch(path: string) {
     const input = JSON.parse(searchParams.get("input") ?? "{}");
     const results = pathname.split("/").at(-1)!.split(",").map((method, i) => {
       calls.push({ method, args: input[i] });
+      if (method === "post.trendingHashtags" && failFirstTrending) {
+        failFirstTrending = false;
+        return { error: { message: "Unavailable", code: -32603, data: { code: "INTERNAL_SERVER_ERROR" } } };
+      }
       if (method === "post.list") {
         return { result: { data: { items: [{ id: "post-result" }], nextCursor: null } } };
       }
@@ -56,6 +60,15 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("shareable search", () => {
+  it("distinguishes a failed trend lookup from an empty week and can retry it", async () => {
+    const { user, requests } = renderSearch("/search", true);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this");
+    expect(screen.queryByText(/no hashtags in the last 7 days/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/no hashtags in the last 7 days/i)).toBeInTheDocument();
+    expect(requests("post.trendingHashtags")).toHaveLength(2);
+  });
+
   it("opens a post filter without a text query and shares only the validated search state", async () => {
     const { requests, user } = renderSearch("/search?author=Alice&topic=lodz&from=2026-03-01&to=2026-03-02&sort=top&media=true&ignored=drop");
     await screen.findByText("post-result");

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { closeAccounts, newAccount, openDm, sendChat, uniqueText } from "./helpers";
+import { closeAccounts, conversationAction, messageMenuAction, messageRow, newAccount, openDm, register, sendChat, uniqueText } from "./helpers";
 
 test("An incoming DM preserves the reader's place until they jump to the latest message", async ({ browser }) => {
   const author = await newAccount(browser, "wra");
@@ -32,12 +32,11 @@ test("An incoming DM preserves the reader's place until they jump to the latest 
     await expect.poll(() => first.evaluate((node, y) => Math.abs(node.getBoundingClientRect().top - y), bookmark))
       .toBeLessThanOrEqual(2);
 
-    const settings = reader.page.getByRole("button", { name: "Conversation settings", exact: true });
-    await settings.click();
+    await conversationAction(reader.page, "Conversation settings");
     await expect(thread).toHaveCount(0);
     const duringSettings = uniqueText("Fresh while conversation settings are open");
     await sendChat(author.page, duringSettings, "enter");
-    await settings.click();
+    await conversationAction(reader.page, "Conversation settings");
     const actualLatest = thread.getByText(duringSettings, { exact: true });
     await expect(actualLatest).toBeAttached();
     await expect(actualLatest).not.toBeInViewport();
@@ -51,5 +50,67 @@ test("An incoming DM preserves the reader's place until they jump to the latest 
     await expect(jump).toHaveCount(0);
   } finally {
     await closeAccounts(author, reader);
+  }
+});
+
+test("A phone keeps the message composer next to navigation when viewport height changes", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const peer = await newAccount(browser, "layoutpeer");
+  try {
+    await openDm(page, peer.user.username);
+    const composer = page.locator(".room-thread-composer");
+    const editor = composer.getByRole("textbox", { name: "Write a message…", exact: true });
+    const text = uniqueText("An unsent draft");
+    await expect(editor).toBeEditable();
+    await editor.fill(text);
+    const send = composer.getByRole("button", { name: "Send", exact: true });
+
+    for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 500 }]) {
+      await test.step(`The composer fits at ${viewport.width}×${viewport.height}`, async () => {
+        await page.setViewportSize(viewport);
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveValue(text);
+        await expect(editor).toBeInViewport({ ratio: 0.99 });
+        await expect(send).toBeInViewport({ ratio: 0.99 });
+
+        await expect(async () => {
+          const gap = await composer.evaluate((node) => {
+            const navigation = document.querySelector(".social-navigation")!;
+            return navigation.getBoundingClientRect().top - node.getBoundingClientRect().bottom;
+          });
+          expect(gap, "The composer must sit above bottom navigation (allow 1px of rounding)").toBeGreaterThanOrEqual(-1);
+          expect(gap, "Avoid a large gap between the composer and bottom navigation").toBeLessThanOrEqual(12);
+        }).toPass({ timeout: 5000 });
+        await expect.poll(() => page.evaluate(() => {
+          const root = document.documentElement;
+          return root.scrollWidth - root.clientWidth;
+        })).toBeLessThanOrEqual(1);
+      });
+    }
+
+    await send.click();
+    const row = messageRow(page, text);
+    await expect(row).toBeVisible();
+    await expect(editor).toHaveValue("");
+
+    // Mobile hides shortcuts, but all actions stay available without gestures.
+    await expect(row.getByRole("button", { name: "React", exact: true })).toBeHidden();
+    await expect(row.getByRole("button", { name: "Reply", exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Search in conversation", exact: true })).toBeHidden();
+    await conversationAction(page, "Search in conversation");
+    await expect(page.getByRole("textbox", { name: "Search in conversation", exact: true })).toBeFocused();
+    await conversationAction(page, "Search in conversation");
+
+    await messageMenuAction(page, text, "React");
+    const reactions = page.getByRole("group", { name: "React", exact: true }).first();
+    await expect(reactions.getByRole("button", { name: "React with ❤️", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(reactions).toBeHidden();
+    await expect(row.getByRole("button", { name: "More options", exact: true })).toBeFocused();
+    await messageMenuAction(page, text, "Reply");
+    await expect(composer.getByText(/^Replying to/)).toBeVisible();
+  } finally {
+    await closeAccounts(peer);
   }
 });

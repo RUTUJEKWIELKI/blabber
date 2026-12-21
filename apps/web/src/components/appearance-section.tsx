@@ -32,7 +32,7 @@ const modes = [
 // The selected accent, unlike the preview surfaces, follows the actual UI.
 function ThemePreview({ mode }: { mode: typeof modes[number]["id"] }) {
   return (
-    <span aria-hidden="true" className="pointer-events-none relative block w-20 shrink-0 overflow-hidden rounded-md border border-border @xs:w-full">
+    <span aria-hidden="true" className="pointer-events-none relative block w-full overflow-hidden rounded-md border border-border">
       {(["light", "dark"] as const).map((tone) => mode !== "system" && mode !== tone ? null : (
         <svg
           key={tone}
@@ -64,7 +64,7 @@ function ThemePreview({ mode }: { mode: typeof modes[number]["id"] }) {
   );
 }
 
-const tile = "relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border p-2 text-sm font-medium hover:bg-muted/60 has-checked:border-ring has-checked:bg-accent has-checked:text-primary-text has-checked:ring-1 has-checked:ring-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ring";
+const tile = "relative flex min-h-11 min-w-0 cursor-pointer items-center rounded-xl border border-border font-medium hover:bg-muted/60 has-checked:border-ring has-checked:bg-accent has-checked:text-primary-text has-checked:ring-1 has-checked:ring-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring";
 
 function ThemeSettings() {
   const { t, tError } = useI18n();
@@ -116,27 +116,27 @@ function ThemeSettings() {
   }
   return (
     <section aria-labelledby="theme-title" className="settings-panel @container">
-      <header className="flex flex-wrap items-center justify-between gap-x-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id="theme-title" className="v3-section-title">{t("wallpaper.theme")}</h2>
-        <Link to="/personalize" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium rounded-control text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {t("beta5.navPersonalize")} <ChevronRight className="size-4" aria-hidden="true" />
+        <Link to="/personalize" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-primary-text hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {t("beta5.navPersonalize")} <ChevronRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
         </Link>
       </header>
-      <fieldset aria-labelledby="theme-title" className="mt-2 grid min-w-0 gap-3 @xs:grid-cols-3">
+      <fieldset aria-labelledby="theme-title" className="mt-2 grid min-w-0 grid-cols-3 gap-1.5 @sm:gap-3">
         {modes.map(({ id, label, icon: Icon }) => (
-          <label key={id} data-theme-option={id} className={`${tile} @xs:flex-col @xs:justify-start`}>
+          <label key={id} data-theme-option={id} className={`${tile} flex-col justify-start gap-1.5 p-1.5 text-xs @sm:gap-2 @sm:p-2 @sm:text-sm`}>
             <input type="radio" name="theme" value={id} checked={theme === id}
               className="absolute inset-0 size-full opacity-0" onChange={() => setTheme(id)} />
             <ThemePreview mode={id} />
-            <span className="flex min-w-0 items-center gap-2 wrap-anywhere">
+            <span className="flex min-w-0 items-center gap-2 text-center wrap-anywhere">
               <Icon className="hidden size-4 shrink-0 @md:block" aria-hidden="true" />
               {t(label)}
             </span>
-            {theme === id && <Check aria-hidden="true" strokeWidth={3} className="pointer-events-none ml-auto size-5 shrink-0 rounded-full bg-card p-0.5 text-primary-text shadow-sm @xs:absolute @xs:top-3 @xs:right-3" />}
+            {theme === id && <Check aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute start-2 top-2 size-4 rounded-full bg-card p-0.5 text-primary-text shadow-sm @sm:start-3 @sm:top-3 @sm:size-5" />}
           </label>
         ))}
       </fieldset>
-      <section aria-labelledby="accent-title" className="mt-5 space-y-3 border-t border-border pt-4">
+      <section aria-labelledby="accent-title" className="mt-4 space-y-2.5 border-t border-border pt-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="accent-title" className="text-sm font-semibold">{t("settings.accent")}</h3>
           {accentValue === "custom" && syncedPrimary && (
@@ -155,7 +155,7 @@ function ThemeSettings() {
           busy={clearCustomAccent.isPending}
           describedBy="accent-description"
         />
-        <p id="accent-description" className="text-sm leading-5 text-muted-foreground">
+        <p id="accent-description" className="max-w-prose text-sm leading-5 text-muted-foreground">
           {t(syncedPrimary ? "settings.accentSynced" : "settings.accentLocal")}
         </p>
       </section>
@@ -172,12 +172,12 @@ function FeedDensitySettings() {
       <h2 id="feed-density-title" className="v3-section-title">{t("settingsPage.feedDensity")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground" id="feed-density-body">{t("settingsPage.densityBody")}</p>
       <fieldset aria-labelledby="feed-density-title" aria-describedby="feed-density-body"
-        className="mt-4 grid min-w-0 gap-3 @xs:grid-cols-2">
+        className="mt-3 grid min-w-0 grid-cols-2 gap-2 @sm:gap-3">
         {([
           ["comfortable", t("settingsPage.densityComfortable")],
           ["compact", t("settingsPage.densityCompact")],
         ] as const).map(([id, label]) => (
-          <label key={id} className={`${tile} justify-between px-3 py-3 @xs:flex-col @lg:flex-row`}>
+          <label key={id} className={`${tile} flex-col justify-start gap-2 px-2 py-3 text-center text-sm @lg:flex-row @lg:px-3 @lg:text-start`}>
             <input type="radio" className="absolute inset-0 size-full opacity-0" name="feed-density" value={id} checked={density === id}
               onChange={() => {
                 setDensity(id);
@@ -192,8 +192,8 @@ function FeedDensitySettings() {
                 </span>
               ))}
             </span>
-            <span className="min-w-0 wrap-anywhere @lg:mr-auto @lg:ml-2">{label}</span>
-            <span className="pointer-events-none grid size-4 shrink-0 place-items-center rounded-full border border-control-border @xs:absolute @xs:top-2 @xs:right-2 @lg:static" aria-hidden="true">
+            <span className="min-w-0 wrap-anywhere @lg:ms-2 @lg:me-auto">{label}</span>
+            <span className="pointer-events-none absolute end-2 top-2 grid size-4 shrink-0 place-items-center rounded-full border border-control-border @lg:static" aria-hidden="true">
               {density === id && <span className="size-2.5 rounded-full bg-primary-text" />}
             </span>
           </label>
@@ -203,7 +203,7 @@ function FeedDensitySettings() {
   );
 }
 
-const row = "grid min-h-14 items-center gap-2 py-3 text-sm font-medium @md:grid-cols-[1fr_16rem]";
+const row = "grid min-h-14 min-w-0 items-center gap-2 py-3 text-sm font-medium @lg:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]";
 const rowTitle = "flex min-w-0 items-center gap-2.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
 
 function Segments<T extends string>({ icon: Icon, label, value, options, onChange }: {

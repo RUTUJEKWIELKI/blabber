@@ -13,6 +13,26 @@ test("Common Room and inbox stay usable from 320px to a wide desktop", async ({ 
     await expect(doors.getByRole("link", { name: "Spaces", exact: true })).toBeVisible();
     await expect(doors.getByRole("link", { name: "Friends", exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width >= 1440) {
+      await test.step(`The masthead, feed controls and composer share one compact reading column at ${width}px`, async () => {
+        const masthead = page.locator(".room-masthead");
+        const toolbar = page.locator(".stream-toolbar");
+        const composer = page.locator("form").filter({
+          has: page.getByRole("textbox", { name: "Write a post", exact: true }),
+        });
+        await expect(composer).toBeVisible();
+        await masthead.evaluate(() => document.fonts.ready.then(() => undefined));
+        const [heading, controls, form] = await Promise.all(
+          [masthead, toolbar, composer].map((element) => element.boundingBox()),
+        );
+        if (!heading || !controls || !form) throw new Error("Missing shared Home column");
+        expect(heading.height).toBeLessThanOrEqual(185);
+        for (const section of [controls, form]) {
+          expect(Math.abs(section.x - heading.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(section.x + section.width - (heading.x + heading.width))).toBeLessThanOrEqual(1);
+        }
+      });
+    }
   }
   await page.setViewportSize({ width: 320, height: 780 });
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Messages", exact: true }).click();
@@ -24,6 +44,45 @@ test("Common Room and inbox stay usable from 320px to a wide desktop", async ({ 
   await unread.click();
   await expect(unread).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("Common Room: hiding the header persists without interrupting the feed or composer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const filters = page.getByRole("button", { name: "Filter posts", exact: true });
+  const header = page.getByRole("navigation", { name: "Room shortcuts" });
+  const showHeader = page.getByRole("switch", { name: "Show Common Room header", exact: true });
+  const following = page.getByRole("tab", { name: "Following", exact: true });
+  const composer = page.getByRole("textbox", { name: "Write a post", exact: true });
+  const pageHeading = page.getByRole("main").getByRole("heading", { level: 1 });
+
+  await expect(header).toBeVisible();
+  await following.click();
+  await composer.fill("Draft written before hiding the header");
+  await filters.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "true");
+  await showHeader.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "false");
+  await expect(header).toBeHidden();
+  await expect(pageHeading).toHaveCount(1);
+  await expect(following).toHaveAttribute("aria-selected", "true");
+  await expect(composer).toHaveValue("Draft written before hiding the header");
+  await composer.clear();
+
+  await page.reload();
+  await expect(following).toHaveAttribute("aria-selected", "true");
+  await expect(composer).toBeEditable();
+  await expect(header).toBeHidden();
+  await expect(pageHeading).toHaveCount(1);
+  await filters.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "false");
+  await showHeader.click();
+  await expect(showHeader).toHaveAttribute("aria-checked", "true");
+  await expect(header).toBeVisible();
+
+  await page.reload();
+  await expect(header).toBeVisible();
+  await expect(following).toHaveAttribute("aria-selected", "true");
 });
 
 test("Common Room on a phone opens the full thread instead of an invisible mini window", async ({ browser }) => {
@@ -68,5 +127,27 @@ test("Explore opens with the community directory and archive pages reflow on pho
     await page.goto("/" + path);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
+
+test("Key secondary pages keep one main landmark and fit a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await register(page);
+  for (const [path, title] of [
+    ["/search", "Search"],
+    ["/spaces", "Spaces"],
+    ["/developers", "Developer settings"],
+    ["/status", "Status"],
+  ] as const) {
+    await test.step(`${title} opens directly without sideways scrolling`, async () => {
+      await page.goto(path);
+      const main = page.getByRole("main");
+      await expect(main).toHaveCount(1);
+      await expect(main.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => {
+        const root = document.documentElement;
+        return root.scrollWidth - root.clientWidth;
+      })).toBeLessThanOrEqual(1);
+    });
   }
 });

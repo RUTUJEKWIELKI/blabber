@@ -296,6 +296,7 @@ export default {
   "room.intro": "소식을 확인하고, 질문을 올리고, 관심사가 같은 사람을 만나 보세요.",
   "room.shelf": "내 선반",
   "room.shortcuts": "공간 바로가기",
+  "room.showHeader": "공용 공간 머리글 표시",
   "room.noUnread": "읽지 않은 대화가 없어요.",
   "room.miniChatPhone": "미니 창에는 더 넓은 화면이 필요해요. 여기에서 전체 대화를 열 수 있어요.",
   "common.checkingSession": "세션 확인 중…",

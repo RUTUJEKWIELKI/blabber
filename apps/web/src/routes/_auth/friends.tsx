@@ -105,7 +105,7 @@ function FriendsPage() {
                   {data.incoming.map((row: any) => (
                     <li key={row.user.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                       <PersonLink row={row} />
-                      <span className="flex shrink-0 gap-2">
+                      <span className="flex max-w-full flex-wrap gap-2">
                         <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: row.user.id, accept: true })}>
                           <Check className="size-4" aria-hidden="true" /> {t("social.acceptFriend")}
                         </Button>
@@ -150,7 +150,7 @@ function FriendsPage() {
                     <li key={row.user.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-3">
                         <PersonLink row={row} />
-                        <span className="flex shrink-0 flex-wrap gap-2">
+                        <span className="flex max-w-full flex-wrap gap-2">
                           <Button
                             type="button"
                             size="sm"
@@ -239,7 +239,7 @@ function FriendsPage() {
                     {data.upcomingBirthdays.map((row: any) => (
                       <li key={row.userId} className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-3 text-sm">
                         <UserAvatar name={row.user.name} image={row.user.image} size="sm" />
-                        <span className="min-w-0 flex-1">
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                           {row.daysUntil === 0
                             ? t("social.birthdayToday", { name: row.user.name })
                             : t("social.birthdayInDays", { name: row.user.name, count: row.daysUntil })}
@@ -255,13 +255,13 @@ function FriendsPage() {
               <h2 className="text-[17px] leading-6 font-semibold">{t("social.friendLists")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{t("social.friendListsHint")}</p>
               <form
-                className="mt-3 flex flex-wrap items-end gap-2"
+                className="mt-3 grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (newListName.trim()) createList.mutate({ name: newListName.trim() });
                 }}
               >
-                <label className={`${labelCls} min-w-56 flex-1`}>
+                <label className={`${labelCls} min-w-0`}>
                   {t("social.newListName")}
                   <input value={newListName} maxLength={60} onChange={(event) => setNewListName(event.target.value)} className={inputCls} />
                 </label>
@@ -276,7 +276,7 @@ function FriendsPage() {
                   {data.lists.map((list: any) => (
                     <li key={list.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{list.name}</h3>
+                        <h3 className="min-w-0 flex-[1_1_12rem] text-base font-semibold [overflow-wrap:anywhere]">{list.name}</h3>
                         <span className="text-xs text-muted-foreground">{t("social.listMembersCount", { count: list.members.length })}</span>
                         <Button
                           type="button"
@@ -300,7 +300,7 @@ function FriendsPage() {
                         </Button>
                       </div>
                       {list.members.length > 0 && (
-                        <p className="mt-1 truncate text-sm text-muted-foreground">{list.members.map((member: any) => member.name).join(", ")}</p>
+                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{list.members.map((member: any) => member.name).join(", ")}</p>
                       )}
                       {editingList === list.id && (
                         <ListMembersEditor
@@ -341,7 +341,7 @@ function PersonLink({ row }: { row: FriendRow }) {
     <Link
       to="/users/$userId"
       params={{ userId: row.user.id }}
-      className="flex min-w-0 flex-1 items-center gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex min-h-11 min-w-0 flex-[1_1_12rem] items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
     >
       <UserAvatar name={row.user.name} image={row.user.image} />
       <span className="min-w-0">

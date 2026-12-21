@@ -42,7 +42,7 @@ function ColorField({ label, value, fallback, onChange }: {
           className="size-11 shrink-0 cursor-pointer rounded-control border border-input bg-card p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onChange={event => onChange(event.target.value)} />
         <Input aria-label={label} aria-invalid={invalid || undefined} aria-describedby={invalid ? id : undefined}
-          autoComplete="off" spellCheck={false} dir="ltr" className="font-mono"
+          autoComplete="off" spellCheck={false} dir="ltr" className="min-w-0 font-mono"
           value={value ?? ""} placeholder={fallback?.toUpperCase()}
           onChange={event => onChange(event.target.value || undefined)}
           onBlur={() => { if (color && color !== value) onChange(color); }} />
@@ -79,8 +79,8 @@ function ThemeSample({ theme, dark, onBackground }: {
     if (svg.current) onBackground(getComputedStyle(svg.current).getPropertyValue("--background").trim());
   }, [dark, contrast, onBackground]);
   return (
-    <figure className="mx-auto w-full max-w-sm self-center @xl:order-last">
-      <figcaption className="mb-2 flex flex-wrap items-center justify-between gap-1 text-sm font-medium">
+    <figure className="mx-auto w-full max-w-sm self-start rounded-xl border border-border bg-muted/40 p-2.5 @sm:p-3 @xl:order-last">
+      <figcaption className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-1 text-sm font-semibold wrap-anywhere">
         {t("settings.livePreview")}
         <small className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           {dark ? <Moon className="size-4" aria-hidden="true" /> : <Sun className="size-4" aria-hidden="true" />}
@@ -146,7 +146,7 @@ export function ThemeEditor({ prefs, update, suppressed }: {
           {t("beta5.persSuppressedNote")}
         </p>
       )}
-      <section className="mt-4 grid min-w-0 gap-6 @xl:grid-cols-2 @2xl:gap-10">
+      <section className="mt-3 grid min-w-0 gap-4 @xl:grid-cols-2 @2xl:gap-8">
         <ThemeSample theme={theme} dark={mode === "dark"} onBackground={setBackground} />
         <section className="min-w-0 space-y-4">
           <fieldset className="min-w-0">
@@ -154,9 +154,9 @@ export function ThemeEditor({ prefs, update, suppressed }: {
               {t("beta5.persPresets")}
               {!theme.primary && <small className="text-xs text-muted-foreground">{t("beta5.persDevice")}</small>}
             </legend>
-            <section className="grid grid-cols-3 gap-2">
+            <section className="grid min-w-0 grid-cols-3 gap-1.5 @sm:gap-2">
               {presets.map(([value, name]) => (
-                <label key={value} className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border border-border px-1 py-2 text-center text-xs font-medium hover:bg-muted has-checked:border-foreground has-checked:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring @2xl:flex-row @2xl:gap-2 @2xl:text-sm">
+                <label key={value} className="relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-border px-1 py-2 text-center text-xs font-medium wrap-anywhere hover:bg-muted has-checked:border-ring has-checked:bg-accent has-checked:text-primary-text has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring @2xl:gap-2 @2xl:text-sm">
                   <input type="radio" name="accent" value={value} checked={preset === value}
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                     onChange={() => change({ primary: ACCENT_PRESET_HEX[value].toUpperCase() })} />

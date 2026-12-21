@@ -113,7 +113,7 @@ function AskPage() {
           <ul className="mt-3 space-y-3">
             {pending.map((item) => (
               <li key={item.id} className={panelCls}>
-                <p className="text-base font-medium">{item.question}</p>
+                <p dir="auto" className="whitespace-pre-line text-base font-semibold [overflow-wrap:anywhere]">{item.question}</p>
                 <div className="mt-1">
                   {item.isAnonymous ? (
                     <span className="text-sm text-muted-foreground">
@@ -160,12 +160,12 @@ function AskPage() {
             ))}
             {hidden.map((item) => (
               <li key={item.id} className={panelCls}>
-                <p className="text-base font-medium">{item.question}</p>
+                <p dir="auto" className="whitespace-pre-line text-base font-semibold [overflow-wrap:anywhere]">{item.question}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {item.isAnonymous ? t("unique.askFromAnonymous") : item.asker?.name} ·{" "}
                   {statusLabel(item.status, t)}
                 </p>
-                <p className="mt-2 text-sm leading-6">{item.answer}</p>
+                <p dir="auto" className="mt-3 whitespace-pre-line border-s-2 border-primary/30 ps-3 text-sm leading-6 [overflow-wrap:anywhere]">{item.answer}</p>
                 <Button
                   type="button"
                   size="sm"
@@ -180,12 +180,12 @@ function AskPage() {
             ))}
             {answered.map((item) => (
               <li key={item.id} className={panelCls}>
-                <p className="text-base font-medium">{item.question}</p>
+                <p dir="auto" className="whitespace-pre-line text-base font-semibold [overflow-wrap:anywhere]">{item.question}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {item.isAnonymous ? t("unique.askFromAnonymous") : item.asker?.name} ·{" "}
                   {statusLabel(item.status, t)}
                 </p>
-                <p className="mt-2 text-sm leading-6">{item.answer}</p>
+                <p dir="auto" className="mt-3 whitespace-pre-line border-s-2 border-primary/30 ps-3 text-sm leading-6 [overflow-wrap:anywhere]">{item.answer}</p>
                 <Button
                   type="button"
                   size="sm"
@@ -217,6 +217,7 @@ function AskPage() {
             }}
           >
             <UserPicker
+              hideVisibleLabel
               label={t("unique.askSomeone")}
               placeholder={t("unique.askSearchPlaceholder")}
               selected={target}
@@ -261,6 +262,8 @@ function AskPage() {
         <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.askSent")}</h2>
         {sent.isPending ? (
           <LoadingLine />
+        ) : sent.isError ? (
+          <div className="mt-3"><ErrorLine /></div>
         ) : !sent.data?.length ? (
           <div className="mt-3">
             <EmptyBox>{t("unique.askSentEmpty")}</EmptyBox>
@@ -276,8 +279,8 @@ function AskPage() {
                     {item.isAnonymous && <> · {t("unique.askAnonymous")}</>}
                   </span>
                 </div>
-                <p className="mt-1 text-sm font-medium">{item.question}</p>
-                {item.answer && <p className="mt-1 text-sm leading-6">{item.answer}</p>}
+                <p dir="auto" className="mt-2 whitespace-pre-line text-sm font-semibold [overflow-wrap:anywhere]">{item.question}</p>
+                {item.answer && <p dir="auto" className="mt-2 whitespace-pre-line border-s-2 border-primary/30 ps-3 text-sm leading-6 [overflow-wrap:anywhere]">{item.answer}</p>}
               </li>
             ))}
           </ul>

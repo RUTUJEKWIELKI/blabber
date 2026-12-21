@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Hash, Users } from "lucide-react";
+import { ChevronDown, Hash, SlidersHorizontal, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -114,7 +114,7 @@ function CommonGround2Row({ person }: { person: Ground2Person }) {
   const { t } = useI18n();
   const interestName = useInterestName();
   return (
-    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3">
       <UserAvatar name={person.user.name} image={person.user.image} />
       <span className="min-w-0 flex-1">
         <Link
@@ -129,12 +129,12 @@ function CommonGround2Row({ person }: { person: Ground2Person }) {
         )}
         <SharedLine shared={person.shared} />
         {person.sharedCustom.length > 0 && (
-          <span className="block text-xs font-medium text-primary-text">
+          <span className="block text-xs font-medium text-primary-text [overflow-wrap:anywhere]">
             {t("unique.cg2SharedCustom", { list: person.sharedCustom.join(", ") })}
           </span>
         )}
         {person.starters.length > 0 && (
-          <span className="mt-1 block text-xs text-muted-foreground">
+          <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {t("unique.cg2Starters")}:{" "}
             {person.starters
               .map((starter) =>
@@ -146,8 +146,8 @@ function CommonGround2Row({ person }: { person: Ground2Person }) {
           </span>
         )}
       </span>
-      <span className="text-sm font-semibold text-primary-text">{person.score}%</span>
-      <MessageButton userId={person.user.id} />
+      <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-text">{person.score}%</span>
+      <div className="col-span-2 col-start-2"><MessageButton userId={person.user.id} /></div>
     </li>
   );
 }
@@ -156,6 +156,7 @@ function CommonGroundPage() {
   const { t } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
+  const [interestEditorOpen, setInterestEditorOpen] = useState<boolean | null>(null);
   const ground = useQuery(trpc.extras.commonGround.queryOptions());
   const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 12 }));
   const ground2 = useQuery(trpc.unique.commonGround2.queryOptions());
@@ -168,19 +169,28 @@ function CommonGroundPage() {
         needsInterests: boolean;
       }
     | undefined;
+  const showInterestEditor = interestEditorOpen ?? Boolean(data?.needsInterests);
 
   return (
     <SocialAppShell activePage="explore">
       <section className="py-6 sm:py-8">
         <PageHeader title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")} />
 
-        <div className={`${panelCls} mt-6`}>
-          <h2 className="text-[17px] leading-6 font-semibold">{t("extras.interestsTitle")}</h2>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
-          <div className="mt-4">
-            <InterestPicker2 />
+        <section className={`${panelCls} mt-5`}>
+          <h2>
+            <button type="button" aria-expanded={showInterestEditor} aria-controls="ground-interest-editor"
+              onClick={() => setInterestEditorOpen(!showInterestEditor)}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg text-start text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <SlidersHorizontal className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{t("extras.interestsTitle")}</span>
+              <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${showInterestEditor ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          </h2>
+          <div id="ground-interest-editor" hidden={!showInterestEditor}>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
+            <div className="mt-4"><InterestPicker2 /></div>
           </div>
-        </div>
+        </section>
 
         {ground.isPending ? (
           <LoadingLine />

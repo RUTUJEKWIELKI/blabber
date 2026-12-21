@@ -24,7 +24,7 @@ export function CommonRoomMasthead() {
   return (
     <header className="room-masthead">
       <div className="room-masthead-copy">
-        <h1 className="room-display">{t("room.title")}</h1>
+        <h1 className="room-masthead-title">{t("room.title")}</h1>
         <p>{t("room.intro")}</p>
       </div>
       <RoomMark className="room-masthead-mark" />

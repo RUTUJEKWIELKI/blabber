@@ -1,0 +1,36 @@
+@layer utilities {
+  /* The thread owns its history scroll; the shell, header, and editor do not.
+     Scope this viewport contract to full threads, not inbox tabs or MiniChat. */
+  .social-content:has(.room-thread-layout) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    padding-block-end: 0;
+  }
+  .social-content:has(.room-thread-layout) > header { flex: none; }
+  .social-content:has(.room-thread-layout) > main {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  @media (width < 48rem) {
+    .social-shell:has(.room-thread-layout) {
+      display: grid;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+      min-block-size: 0;
+      block-size: var(--room-thread-viewport, 100dvh);
+    }
+    /* Use the actual navigation height including its safe-area padding. */
+    .social-shell:has(.room-thread-layout) > .social-navigation {
+      position: relative;
+      grid-row: 2;
+    }
+    /* Full conversations already have a back button and their own header.
+       Keep the global app bar on the inbox and other pages. */
+    .social-content:has(.room-thread-layout) > header,
+    .social-shell[data-thread-keyboard]:has(.room-thread-layout) > .social-navigation {
+      display: none;
+    }
+  }
+}

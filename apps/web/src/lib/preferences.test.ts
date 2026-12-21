@@ -13,6 +13,7 @@ import {
   setWallpaper,
   setWallpaperEnabled,
   getContrast,
+  getCommonRoomHeaderVisible,
   FULL_LANGUAGES,
   getFeedDensity,
   getFeedTab,
@@ -45,6 +46,7 @@ import {
   PREFERENCES_EVENT,
   setAccent,
   setContrast,
+  setCommonRoomHeaderVisible,
   setFeedDensity,
   setFeedTab,
   setLanguage,
@@ -98,6 +100,19 @@ describe("preference parsers", () => {
     expect(parseReadPostIds("not json")).toEqual([]);
     expect(parseReadPostIds('{"a":1}')).toEqual([]);
     expect(parseReadPostIds('["a", 2, "", "a", "b"]')).toEqual(["a", "b"]);
+  });
+});
+
+describe("Common Room header preference", () => {
+  it("defaults to shown, remembers each viewer separately, and does not change the feed tab", () => {
+    setFeedTab("following");
+    expect(getCommonRoomHeaderVisible("viewer-a")).toBe(true);
+    setCommonRoomHeaderVisible("viewer-a", false);
+    expect(getCommonRoomHeaderVisible("viewer-a")).toBe(false);
+    expect(getCommonRoomHeaderVisible("viewer-b")).toBe(true);
+    setCommonRoomHeaderVisible("viewer-a", true);
+    expect(getCommonRoomHeaderVisible("viewer-a")).toBe(true);
+    expect(getFeedTab()).toBe("following");
   });
 });
 

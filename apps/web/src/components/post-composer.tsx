@@ -517,7 +517,7 @@ export function PostComposer({
       ref={fullscreen.ref}
       aria-labelledby={standalone ? `${fieldId}-heading` : undefined}
       className={cn(
-        "drafting-desk @container min-w-0 rounded-md border border-border bg-card p-3 text-card-foreground sm:p-4",
+        "drafting-desk @container min-w-0 rounded-2xl border border-border bg-card p-3 text-card-foreground sm:p-4",
         fullscreen.className,
         fullscreen.isFullscreen && "overflow-y-auto overscroll-contain rounded-none border-0 p-4 sm:p-6",
         dragOver && "outline-2 outline-dashed outline-offset-2 outline-ring",

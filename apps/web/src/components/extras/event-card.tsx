@@ -89,8 +89,8 @@ export function EventCard({
       </div>
       <SharedLine shared={shared} />
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarDays className="size-4 text-primary-text" aria-hidden="true" />
+        <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <CalendarDays className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
           <time dateTime={event.startsAt}>{formatDateTime(event.startsAt, language)}</time>
           {event.endsAt && (
             <>
@@ -100,15 +100,15 @@ export function EventCard({
           )}
         </span>
         {event.location && (
-          <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-4 text-primary-text" aria-hidden="true" /> {event.location}
+          <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <MapPin className="size-4 shrink-0 text-primary-text" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">{event.location}</span>
           </span>
         )}
       </p>
       {event.description && (
-        <p className="mt-2 text-sm leading-6 break-words whitespace-pre-wrap">{event.description}</p>
+        <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{event.description}</p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
         <Link
           to="/users/$userId"
           params={{ userId: event.organizer.id }}
@@ -122,7 +122,7 @@ export function EventCard({
           interested: formatNumber(event.interestedCount),
         })}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={event.title}>
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3" role="group" aria-label={event.title}>
         {RSVP_OPTIONS.map((option) => (
           <Button
             key={option.status}

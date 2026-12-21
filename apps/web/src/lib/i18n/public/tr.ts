@@ -296,6 +296,7 @@ export default {
   "room.intro": "Yenilikleri takip et, soru sor ve ortak ilgi alanlarına sahip kişiler bul.",
   "room.shelf": "Rafın",
   "room.shortcuts": "Oda kısayolları",
+  "room.showHeader": "Ortak oda başlığını göster",
   "room.noUnread": "Okunmamış sohbet yok.",
   "room.miniChatPhone": "Mini pencere daha geniş bir ekran gerektirir. Sohbetin tamamını burada aç.",
   "common.checkingSession": "Oturum kontrol ediliyor…",

@@ -296,6 +296,7 @@ export default {
   "room.intro": "近況を見たり、質問したり、趣味の合う人を見つけたりできます。",
   "room.shelf": "マイシェルフ",
   "room.shortcuts": "広場のショートカット",
+  "room.showHeader": "広場のヘッダーを表示",
   "room.noUnread": "未読の会話はありません。",
   "room.miniChatPhone": "ミニウィンドウには広い画面が必要です。ここから会話を開けます。",
   "common.checkingSession": "セッションを確認中…",

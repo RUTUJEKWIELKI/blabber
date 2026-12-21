@@ -1,21 +1,20 @@
-import { Button } from "@blabber/ui/components/button";
+import { Button, buttonVariants } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, ChevronDown, Eye, Music, QrCode, Sparkles, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { SimpleDialog } from "@/components/post-extras";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDateTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { qrSvg } from "@/lib/qr";
-import { profileShareUrl } from "@/lib/share";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInterestName } from "../extras/shared";
 import { ProfileDomain } from "./domain-proof";
 import { FriendButton } from "./friend-button";
+import { ProfileQrDialog } from "./profile-qr-dialog";
 import { StoryElements } from "./story-elements";
 import { STORY_BACKGROUND_CLASSES, type SocialStory } from "./types";
 
@@ -34,11 +33,15 @@ const THEME_CLASSES: Record<string, string> = {
  */
 export function Profile3Sections({
   profile,
+  profileUrl,
+  hasPublicProfileUrl,
   isOwner = profile.isSelf,
   previewAsOther: controlledPreview,
   onPreviewAsOtherChange,
 }: {
-  profile: { id: string; name: string; username: string | null; isSelf: boolean };
+  profile: { id: string; name: string; isSelf: boolean };
+  profileUrl: string;
+  hasPublicProfileUrl: boolean;
   /** True owner even in preview, where the server DTO has isSelf false. */
   isOwner?: boolean;
   previewAsOther?: boolean;
@@ -89,15 +92,6 @@ export function Profile3Sections({
     }),
   );
 
-  const qr = useMemo(() => {
-    if (!qrOpen || !profile.username) return "";
-    try {
-      return qrSvg(profileShareUrl(profile.username), t("social.profileQrTitle", { name: profile.name }));
-    } catch {
-      return "";
-    }
-  }, [qrOpen, profile.username, profile.name, t]);
-
   if (!data) {
     // Meta failing to load must not take the friend action (and the
     // whole section) down with it.
@@ -108,8 +102,8 @@ export function Profile3Sections({
             <Button
               type="button"
               size="sm"
-              variant={previewAsOther ? "default" : "outline"}
-              className="min-h-11 rounded-full font-medium"
+              variant={previewAsOther ? "secondary" : "ghost"}
+              className="rounded-lg px-2.5 font-medium text-muted-foreground aria-pressed:text-foreground"
               aria-pressed={previewAsOther}
               onClick={() => setPreviewAsOther((v) => !v)}
             >
@@ -140,16 +134,16 @@ export function Profile3Sections({
               <Link
                 to="/friends"
                 title={t("social.friendsTitle")}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @xl:px-3.5"
+                className={buttonVariants({ variant: "ghost", size: "sm", className: "min-w-11 rounded-lg px-2.5 font-medium text-muted-foreground" })}
               >
-                <Users className="size-4" aria-hidden="true" /> <span className="sr-only @xl:not-sr-only">{t("social.friendsTitle")}</span>
+                <Users className="size-4" aria-hidden="true" /> <span className="sr-only @md:not-sr-only">{t("social.friendsTitle")}</span>
               </Link>
             )}
             <Button
               type="button"
               size="sm"
-              variant={previewAsOther ? "default" : "outline"}
-              className="min-w-0 flex-1 px-2 font-medium @xl:flex-none @xl:px-4"
+              variant={previewAsOther ? "secondary" : "ghost"}
+              className="min-w-0 rounded-lg px-2.5 font-medium text-muted-foreground aria-pressed:text-foreground"
               aria-pressed={previewAsOther}
               onClick={() => setPreviewAsOther((v) => !v)}
             >
@@ -157,11 +151,10 @@ export function Profile3Sections({
             </Button>
           </>
         )}
-        {profile.username && (
-          <Button type="button" size="sm" variant="outline" title={t("social.profileQr")} className="min-w-11 px-2 font-medium @xl:px-4" onClick={() => setQrOpen(true)}>
-            <QrCode className="size-4" aria-hidden="true" /> <span className="sr-only @xl:not-sr-only">{t("social.profileQr")}</span>
-          </Button>
-        )}
+        <Button type="button" size="sm" variant="ghost" title={t("social.profileQr")} aria-haspopup="dialog"
+          className="min-w-11 rounded-lg px-2.5 font-medium text-muted-foreground" onClick={() => setQrOpen(true)}>
+          <QrCode className="size-4" aria-hidden="true" /> <span className="sr-only @xl:not-sr-only">{t("social.profileQr")}</span>
+        </Button>
         {data.pronouns && <span className="text-sm text-muted-foreground">{data.pronouns}</span>}
         {!meta.isError && <ProfileDomain data={data} />}
       </div>
@@ -171,14 +164,14 @@ export function Profile3Sections({
         </p>
       )}
 
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-(--shadow-card) empty:hidden @md:px-5">
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-card-foreground empty:hidden @md:px-5">
         {data.badges.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label={t("social.badges")}>
             {data.badges.map((badge) => (
               <li
                 key={badge.slug}
                 title={badge.description ?? undefined}
-                className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-meta font-medium"
+                className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2 py-1 text-meta font-medium text-primary-text"
               >
                 {badge.icon && <span aria-hidden="true">{badge.icon}</span>}
                 {badge.name}
@@ -204,9 +197,9 @@ export function Profile3Sections({
         {data.interestsSection && data.interests.length > 0 && (
           <section aria-label={t("social.interestsSection")}>
             <h3 className="text-body font-semibold">{t("social.interestsSection")}</h3>
-            <ul className="mt-2 flex flex-wrap gap-2">
+            <ul className="mt-2 flex flex-wrap gap-1.5">
               {data.interests.map((slug: string) => (
-                <li key={slug} className="rounded-full bg-muted px-3 py-1 text-meta font-medium text-foreground">
+                <li key={slug} className="rounded-md bg-muted/60 px-2 py-1 text-meta text-muted-foreground">
                   {interestName(slug)}
                 </li>
               ))}
@@ -341,19 +334,14 @@ export function Profile3Sections({
         </details>
       )}
 
-      <SimpleDialog open={qrOpen} title={t("social.profileQrTitle", { name: profile.name })} onClose={() => setQrOpen(false)}>
-        <div className="space-y-3 text-center">
-          {qr && (
-            <div
-              className="mx-auto w-48 rounded-[14px] bg-card p-3 text-foreground [&>svg]:h-auto [&>svg]:w-full"
-              // qrSvg output is generated locally from the profile URL only.
-              dangerouslySetInnerHTML={{ __html: qr }}
-            />
-          )}
-          <p className="text-sm break-all text-muted-foreground">{profile.username ? profileShareUrl(profile.username) : ""}</p>
-          <p className="text-sm text-muted-foreground">{t("social.profileQrHint")}</p>
-        </div>
-      </SimpleDialog>
+      {qrOpen && (
+        <ProfileQrDialog
+          name={profile.name}
+          url={profileUrl}
+          hasPublicProfileUrl={hasPublicProfileUrl}
+          onClose={() => setQrOpen(false)}
+        />
+      )}
 
       <SimpleDialog
         open={Boolean(highlightOpen)}

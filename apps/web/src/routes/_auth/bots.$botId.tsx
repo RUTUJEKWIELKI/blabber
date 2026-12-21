@@ -81,15 +81,15 @@ function BotProfile({ viewerId, botId }: { viewerId: string; botId: string }) {
   return (
     <>
       <header className="mb-5 overflow-hidden rounded-3xl border border-border bg-card shadow-(--shadow-card)">
-        <section className="relative isolate flex flex-wrap items-center gap-x-5 gap-y-3 bg-accent px-5 py-6 sm:px-7 sm:py-8">
+        <section className="relative isolate flex flex-wrap items-center gap-x-4 gap-y-3 bg-accent px-4 py-4 sm:px-6 sm:py-5">
           <CircuitBoard aria-hidden="true" strokeWidth={0.6} className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-auto max-w-1/2 text-primary-text opacity-10" />
-          <Bot aria-hidden="true" strokeWidth={1.6} className="size-16 shrink-0 rounded-3xl bg-primary p-3 text-primary-foreground shadow-sm sm:size-20 sm:p-4" />
+          <Bot aria-hidden="true" strokeWidth={1.6} className="size-12 shrink-0 rounded-xl border border-border bg-card p-2.5 text-primary-text shadow-sm sm:size-14 sm:p-3" />
           <hgroup className="min-w-0 grow basis-40">
             <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider uppercase">
-              <strong className="rounded-lg bg-foreground px-2 py-1 text-background">{t("botAccounts.label")}</strong>
+              <strong className="rounded-md border border-border bg-card px-2 py-1 text-primary-text">{t("botAccounts.label")}</strong>
               {t(bot.enabled ? "botAccounts.enabled" : "botAccounts.disabled")}
             </p>
-            <h1 className="mt-2 text-2xl leading-tight font-bold tracking-tight sm:text-3xl" dir="auto">{bot.name}</h1>
+            <h1 className="mt-1.5 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl" dir="auto">{bot.name}</h1>
             <p className="mt-1 font-mono text-sm text-muted-foreground" dir="ltr" translate="no">@{bot.handle}</p>
           </hgroup>
         </section>

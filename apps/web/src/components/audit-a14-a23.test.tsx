@@ -175,7 +175,7 @@ describe("rail (A17) and mini-chat (A19)", () => {
       renderAt("/home");
       expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Search people or posts").tagName).toBe("INPUT");
-      expect(screen.getByRole("heading", { name: "Your shelf" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Your shelf" })).not.toBeInTheDocument();
       cleanup();
       renderAt("/messages");
       expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();

@@ -296,6 +296,7 @@ export default {
   "room.intro": "Praat bij, stel een vraag en vind mensen die je interesses delen.",
   "room.shelf": "Jouw plank",
   "room.shortcuts": "Snelkoppelingen in de ruimte",
+  "room.showHeader": "Kop van de gemeenschappelijke ruimte tonen",
   "room.noUnread": "Geen ongelezen gesprekken.",
   "room.miniChatPhone": "Het minivenster heeft een breder scherm nodig. Open hier het hele gesprek.",
   "common.checkingSession": "Sessie controleren…",

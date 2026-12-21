@@ -404,27 +404,29 @@ export function ConversationList({
         </form>
       )}
 
-      <div className="relative px-1">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("chat.searchPlaceholder")}
-          aria-label={t("chat.searchPlaceholder")}
-          className="min-h-12 w-full rounded-full border border-border bg-secondary py-3 pr-4 pl-11 text-base outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
-        />
-      </div>
-
-      {folder !== "requests" && (
-        <div className="mt-2 px-1">
-          <button type="button" aria-pressed={unreadOnly}
+      <div className="flex min-w-0 flex-wrap items-stretch gap-2 px-1">
+        <div className="relative min-w-0 flex-[1_1_8rem]">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("search.title")}
+            aria-label={t("chat.searchPlaceholder")}
+            className="min-h-11 w-full rounded-xl border border-border bg-secondary py-2 ps-9 pe-3 text-base outline-none transition-colors duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+          />
+        </div>
+        {folder !== "requests" && (
+          <button
+            type="button"
+            aria-pressed={unreadOnly}
             onClick={() => setUnreadOnly(value => !value)}
-            className="min-h-11 rounded-control border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text">
+            className="min-h-11 min-w-11 max-w-full rounded-xl border border-border bg-card px-3 text-sm font-medium [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text"
+          >
             {t("chat.unread")}
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {(() => {
         // Filters proportional to the list (A18): a few conversations
@@ -438,7 +440,7 @@ export function ConversationList({
             folder,
           });
         return (
-          <div className="px-1 py-3">
+          <div className="px-1 py-2">
             <button
               type="button"
               aria-expanded={expanded}

@@ -41,7 +41,7 @@ function LanguageMenu() {
       <DropdownMenuTrigger
         aria-label={`${label}: ${current}`}
         title={`${label}: ${current}`}
-        render={<Button type="button" variant="ghost" size="sm" className="min-w-11 px-0 md:px-3" />}
+        render={<Button type="button" variant="ghost" size="sm" className="min-h-11 min-w-11 px-0 md:px-3" />}
       >
         <Languages aria-hidden="true" className="size-5" />
         <bdi className="hidden md:inline" lang={language}>{current}</bdi>

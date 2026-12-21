@@ -296,6 +296,7 @@ export default {
   "room.intro": "Scopri le novità, fai una domanda e trova persone con i tuoi interessi.",
   "room.shelf": "Il tuo scaffale",
   "room.shortcuts": "Scorciatoie della sala",
+  "room.showHeader": "Mostra l’intestazione della sala comune",
   "room.noUnread": "Non hai conversazioni da leggere.",
   "room.miniChatPhone": "La mini finestra richiede uno schermo più grande. Apri qui la conversazione completa.",
   "common.checkingSession": "Verifica della sessione…",

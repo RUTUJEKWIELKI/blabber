@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MessagesSquare } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
@@ -77,11 +78,14 @@ function MessagesPage() {
 
   return (
     <SocialAppShell activePage="messages">
-      <section className="room-inbox">
-        <div className="room-inbox-heading">
-          <h1 className="room-display">{t("chat.title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("chat.subtitle")}</p>
-        </div>
+      <section className="py-3 sm:py-4">
+        <header className="room-masthead mt-0 mb-0 py-3">
+          <div className="room-masthead-copy">
+            <h1 className="room-masthead-title">{t("chat.title")}</h1>
+            <p>{t("chat.subtitle")}</p>
+          </div>
+          <RoomMark className="room-masthead-mark" />
+        </header>
         {stickerPack && (
           <div className="mt-4">
             <StickerPackShareBanner token={stickerPack} />
@@ -94,18 +98,16 @@ function MessagesPage() {
           active={view}
           onChange={setView}
           tabs={tabs}
-          className="room-inbox-tabs mt-5"
+          className="mt-3 grid grid-cols-3 rounded-xl shadow-none md:flex [&>button]:min-w-0 [&>button]:px-2 [&>button]:text-xs [&>button]:whitespace-normal [&>button]:[overflow-wrap:anywhere] md:[&>button]:px-3 md:[&>button]:text-sm"
         />
 
-        <div className="mt-4" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
+        <div className="mt-3" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
           {view === "conversations" && (
-            <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[clamp(16rem,30%,20rem)_minmax(0,1fr)]">
               <ConversationList myId={myId} initialInvite={invite} />
-              <div className="room-inbox-empty hidden h-[calc(var(--frame-height,100dvh)-10rem)] min-h-[28rem] items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-(--shadow-card) lg:flex">
-                <div className="room-inbox-empty-content">
-                  <RoomMark className="mx-auto mb-2 size-20 text-primary-text" />
-                  <p className="max-w-sm text-sm leading-6 text-muted-foreground">{t("chat.selectConversation")}</p>
-                </div>
+              <div className="hidden min-h-[clamp(15rem,45dvh,26rem)] place-content-center justify-items-center gap-3 rounded-xl border border-border bg-card px-6 py-5 text-center lg:grid">
+                <MessagesSquare className="box-content size-5 rounded-xl bg-muted p-3 text-primary-text" aria-hidden="true" />
+                <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{t("chat.selectConversation")}</p>
               </div>
             </div>
           )}

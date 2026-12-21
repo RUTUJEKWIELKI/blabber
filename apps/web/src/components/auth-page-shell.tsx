@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import styles from "./auth-page-shell.module.css";
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 
@@ -9,7 +10,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const PANEL_POINTS = ["auth.shellFeature1", "auth.shellFeature2", "auth.shellFeature3"] as const;
 
-export default function AuthPageShell({ children }: { children: ReactNode }) {
+export default function AuthPageShell({ children, registration = false }: { children: ReactNode; registration?: boolean }) {
   const { t, language } = useI18n();
   return (
     <main lang={language} className="flex min-h-dvh w-full flex-col bg-background text-foreground">
@@ -23,8 +24,8 @@ export default function AuthPageShell({ children }: { children: ReactNode }) {
         <PublicPreferences />
       </header>
 
-      <section className="room-entry">
-        <div className="room-entry-form">{children}</div>
+      <section className={registration ? `room-entry ${styles.registration}` : "room-entry"}>
+        <div className="room-entry-form @container/auth">{children}</div>
         <div className="room-entry-note">
           <RoomMark className="room-entry-stamp" />
           <p className="room-display">{t("auth.shellTitle")}</p>

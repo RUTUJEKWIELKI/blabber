@@ -296,6 +296,7 @@ export default {
   "room.intro": "Află noutățile, pune o întrebare și găsește oameni cu aceleași interese.",
   "room.shelf": "Raftul tău",
   "room.shortcuts": "Scurtături din sală",
+  "room.showHeader": "Afișează antetul camerei comune",
   "room.noUnread": "Nu ai conversații necitite.",
   "room.miniChatPhone": "Minifereastra are nevoie de un ecran mai lat. Deschide aici conversația completă.",
   "common.checkingSession": "Se verifică sesiunea…",

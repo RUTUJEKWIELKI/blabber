@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   closeAccounts,
+  conversationAction,
   newAccount,
   sendChat,
   uniqueText,
@@ -44,7 +45,7 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
 
     let inviteCode = "";
     await test.step("owner generates an invite code in conversation settings", async () => {
-      await owner.page.getByRole("button", { name: "Conversation settings" }).click();
+      await conversationAction(owner.page, "Conversation settings");
       const inviteSection = owner.page.getByRole("region", { name: "Invite link" });
       const generate = inviteSection.getByRole("button", { name: "Generate a new code" });
       await generate.click();
@@ -79,7 +80,7 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
       await field.fill(announcement);
       await settings.filter({ has: field }).getByRole("button", { name: "Save", exact: true }).click();
       await expect(owner.page.getByText("Settings saved.")).toBeVisible({ timeout: 15_000 });
-      await owner.page.getByRole("button", { name: "Conversation settings" }).click();
+      await conversationAction(owner.page, "Conversation settings");
       await expect(owner.page.getByText(announcement)).toBeVisible({ timeout: 15_000 });
 
       await invited.page.goto("/messages");
@@ -88,7 +89,7 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
     });
 
     await test.step("owner removes the invited member", async () => {
-      await owner.page.getByRole("button", { name: "Conversation settings" }).click();
+      await conversationAction(owner.page, "Conversation settings");
       const members = owner.page.getByRole("region", { name: "Members" });
       const row = members.locator("li").filter({ hasText: invited.user.name }).first();
       await row.getByRole("button", { name: `Remove ${invited.user.name} from the conversation`, exact: true }).click();

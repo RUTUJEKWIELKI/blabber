@@ -296,6 +296,7 @@ export default {
   "room.intro": "Xem tin mới, đặt câu hỏi và tìm người có cùng sở thích.",
   "room.shelf": "Kệ của bạn",
   "room.shortcuts": "Lối tắt trong phòng",
+  "room.showHeader": "Hiện tiêu đề phòng chung",
   "room.noUnread": "Không có cuộc trò chuyện chưa đọc.",
   "room.miniChatPhone": "Cửa sổ thu nhỏ cần màn hình rộng hơn. Mở toàn bộ cuộc trò chuyện tại đây.",
   "common.checkingSession": "Đang kiểm tra phiên…",

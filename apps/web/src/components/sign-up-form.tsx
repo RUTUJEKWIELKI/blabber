@@ -484,7 +484,7 @@ export default function SignUpForm({
           </div>
         ) : null}
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 @lg/auth:grid-cols-2">
           {renderTextField("password", t("common.password"), {
             type: "password",
             autoComplete: "new-password",
@@ -524,7 +524,7 @@ export default function SignUpForm({
 
         {showOptional && (
           <div className="animate-in fade-in-0 slide-in-from-top-2 space-y-5 duration-200">
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 @lg/auth:grid-cols-2">
               {renderTextField("username", optionalLabel(t("common.username"), t("common.optional")), {
                 autoComplete: "username",
                 placeholder: t("auth.usernamePlaceholder"),
@@ -549,7 +549,7 @@ export default function SignUpForm({
               })}
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 @lg/auth:grid-cols-2">
               <form.Field name="gender">
                 {(field) => {
                   const hasErrors = field.state.meta.errors.length > 0;
@@ -599,7 +599,7 @@ export default function SignUpForm({
               })}
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 @lg/auth:grid-cols-2">
               {renderTextField("country", optionalLabel(t("common.country"), t("common.optional")), {
                 autoComplete: "country-name",
                 placeholder: t("auth.countryPlaceholder"),

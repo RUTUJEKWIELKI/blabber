@@ -1,14 +1,15 @@
 import { Button } from "@blabber/ui/components/button";
-import { AnchoredOverlay, OverlayPortal } from "@blabber/ui/components/overlay";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
+import { AnchoredOverlay, OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Phone,
-  Pin, Search, Settings2, Video, X,
+  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, MessageSquare, Minimize, MoreHorizontal, Phone,
+  Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
@@ -39,6 +40,28 @@ import { ThreadViewport } from "./thread-viewport";
 
 type Panel = "none" | "settings" | "gallery" | "search";
 
+type ConversationAction = { label: string; icon: LucideIcon; run: () => void };
+
+function ConversationActionsMenu({ actions, buttonClass }: { actions: ConversationAction[]; buttonClass: string }) {
+  const { t } = useI18n();
+  const label = t("chat.conversationActions");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger type="button" aria-label={label} title={label} className={buttonClass}>
+        <MoreHorizontal className="size-5" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={label} className="w-56">
+        {actions.map(({ label: title, icon: Icon, run }) => (
+          <DropdownMenuItem key={title} className="wrap-anywhere" onClick={run}>
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {title}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const ACCENT_HEX: Record<string, string> = {
   clay: "#9A3B1E",
   ink: "#26221C",
@@ -47,7 +70,7 @@ const ACCENT_HEX: Record<string, string> = {
 };
 
 function MessageText({ text, mine }: { text: string; mine?: boolean }) {
-  return <RichText content={text} tone={mine ? "inherit" : "default"} />;
+  return <RichText className="thread-message-text space-y-2" content={text} tone={mine ? "inherit" : "default"} />;
 }
 
 /** Inline message editor: original syntax, toolbar, undo/redo, fullscreen. */
@@ -118,7 +141,7 @@ function MessageMedia({ message }: { message: ChatMessage }) {
       href={message.mediaUrl}
       target="_blank"
       rel="noreferrer noopener"
-      className="flex min-h-11 items-center gap-2 rounded-xl bg-background/60 px-3 py-2 text-sm font-medium underline-offset-4 hover:underline"
+      className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-card-foreground underline-offset-4 hover:underline"
     >
       <FileDown className="size-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{message.mediaName ?? t("chat.previewFile")}</span>
@@ -148,15 +171,20 @@ function ScopedThread({
 }: ThreadProps & { myId: string }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
+  const reducedActions = useMediaQuery("(width < 48rem), (pointer: coarse)");
   const [panel, setPanel] = useState<Panel>("none");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [reactFor, setReactFor] = useState<string | null>(null);
-  // Anchor elements for the portalled message menu / reaction picker
-  // (absolute positioning inside the scrollable thread clipped them
-  // at the top of the viewport and under sticky bars).
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [reactAnchor, setReactAnchor] = useState<HTMLElement | null>(null);
+  // Keep the anchor through dismissal so keyboard focus can return
+  // to the same button even if the opening menu has already unmounted.
+  const [reactionPicker, setReactionPicker] = useState<{
+    messageId: string;
+    opener: HTMLElement;
+    fromMenu: boolean;
+    open: boolean;
+  } | null>(null);
+  const closeReactionPicker = () => setReactionPicker(current => current?.open ? { ...current, open: false } : current);
+  const actionId = useId();
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [forwardFor, setForwardFor] = useState<string | null>(null);
@@ -394,6 +422,7 @@ function ScopedThread({
   // Same rule the API enforces (canWriteInConversation): channel
   // moderators post too, subscribers and non-active members never do.
   const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
+  const Heading = showBack ? "h1" : "h2";
   const canModerate = isModeratorRole(conversation.myRole) && conversation.myStatus === "active";
   const readers = conversation.participants.filter(
     (person) =>
@@ -404,6 +433,16 @@ function ScopedThread({
   const lastMineId = [...messages].reverse().find((m) => m.mine && !m.deleted)?.id;
   const iconButton =
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
+  const messageAction =
+    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-card aria-expanded:text-card-foreground";
+  const togglePanel = (next: Exclude<Panel, "none">) => setPanel(current => current === next ? "none" : next);
+  const conversationActions: ConversationAction[] = [
+    ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name) }] : []),
+    { label: t("chat.searchInConversation"), icon: Search, run: () => togglePanel("search") },
+    { label: t("chat.gallery"), icon: Images, run: () => togglePanel("gallery") },
+    { label: fullscreen.isFullscreen ? t("chat.exitFullscreen") : t("chat.fullscreen"), icon: fullscreen.isFullscreen ? Minimize : Maximize, run: () => void fullscreen.toggle() },
+    { label: t("chat.settings"), icon: Settings2, run: () => togglePanel("settings") },
+  ];
 
   const dayLabel = (iso: string) => {
     const info = conversationTimeKind(iso);
@@ -415,7 +454,7 @@ function ScopedThread({
   return (
     <div
       ref={fullscreen.ref}
-      className={cn("flex min-h-0 flex-col bg-card", fullscreen.className)}
+      className={cn("flex min-h-0 flex-1 flex-col bg-card", fullscreen.className)}
       data-conversation-color={conversation.color && ACCENT_HEX[conversation.color] ? conversation.color : undefined}
       style={
         conversation.color && ACCENT_HEX[conversation.color]
@@ -423,57 +462,67 @@ function ScopedThread({
           : undefined
       }
     >
-      <header className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-2">
-        {/* The list column only exists at lg+, so back must stay
-            available below lg (tablet included), not just on phones. */}
-        {showBack && (
-          <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "lg:hidden")}>
-            <ArrowLeft className="size-5" aria-hidden="true" />
-          </Link>
-        )}
-        <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
-        <div className="min-w-28 flex-1 px-1">
-          <h2 className="truncate text-base font-semibold" title={name}>{name}</h2>
-          <p className="truncate text-xs text-muted-foreground">
-            {conversation.type === "dm"
-              ? conversation.participants.find((p) => p.id !== myId)?.username
-                ? `@${conversation.participants.find((p) => p.id !== myId)?.username}`
-                : ""
-              : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", {
-                  count: conversation.participants.length,
-                })}
-          </p>
+      <header className="flex min-w-0 shrink-0 items-center gap-x-1 border-b border-border px-2 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {/* The list column only exists at lg+, so back must stay
+              available below lg (tablet included), not just on phones. */}
+          {showBack && (
+            <Link to="/messages" aria-label={t("chat.backToList")} className={cn(iconButton, "lg:hidden")}>
+              <ArrowLeft className="size-5" aria-hidden="true" />
+            </Link>
+          )}
+          <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
+          <div className="min-w-0 flex-1 px-1">
+            <Heading className="truncate text-base font-semibold" title={name}>{name}</Heading>
+            <p className="truncate text-xs text-muted-foreground">
+              {conversation.type === "dm"
+                ? conversation.participants.find((p) => p.id !== myId)?.username
+                  ? `@${conversation.participants.find((p) => p.id !== myId)?.username}`
+                  : ""
+                : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", {
+                    count: conversation.participants.length,
+                  })}
+            </p>
+          </div>
         </div>
-        {conversation.type === "dm" && !compact && (
-          <>
-            <button type="button" aria-label={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
+        <div className="flex shrink-0 items-center">
+          {conversation.type === "dm" && !compact && (
+            <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
               <Phone className="size-5" aria-hidden="true" />
             </button>
-            <button type="button" aria-label={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
-              <Video className="size-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
-        {!compact && (
-          <>
-            <button type="button" aria-label={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => setPanel(panel === "search" ? "none" : "search")}>
-              <Search className="size-5" aria-hidden="true" />
-            </button>
-            <button type="button" aria-label={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}>
-              <Images className="size-5" aria-hidden="true" />
-            </button>
-            <FullscreenToggleButton
-              isFullscreen={fullscreen.isFullscreen}
-              onToggle={() => void fullscreen.toggle()}
-              enterLabel={t("chat.fullscreen")}
-              exitLabel={t("chat.exitFullscreen")}
-              className={iconButton}
-            />
-          </>
-        )}
-        <button type="button" aria-label={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
-          <Settings2 className="size-5" aria-hidden="true" />
-        </button>
+          )}
+          {reducedActions && !compact ? (
+            <ConversationActionsMenu actions={conversationActions} buttonClass={iconButton} />
+          ) : (
+            <>
+              {conversation.type === "dm" && !compact && (
+                <button type="button" aria-label={t("chat.videoCall")} title={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
+                  <Video className="size-5" aria-hidden="true" />
+                </button>
+              )}
+              {!compact && (
+                <>
+                  <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => togglePanel("search")}>
+                    <Search className="size-5" aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={t("chat.gallery")} title={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => togglePanel("gallery")}>
+                    <Images className="size-5" aria-hidden="true" />
+                  </button>
+                  <FullscreenToggleButton
+                    isFullscreen={fullscreen.isFullscreen}
+                    onToggle={() => void fullscreen.toggle()}
+                    enterLabel={t("chat.fullscreen")}
+                    exitLabel={t("chat.exitFullscreen")}
+                    className={iconButton}
+                  />
+                </>
+              )}
+              <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
+                <Settings2 className="size-5" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
       </header>
 
       {conversation.announcement && (
@@ -492,7 +541,7 @@ function ScopedThread({
       )}
 
       {panel === "search" && (
-        <div className="border-b border-border px-4 py-3">
+        <div className="max-h-[42%] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-b border-border px-4 py-3">
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -517,7 +566,7 @@ function ScopedThread({
       )}
 
       {panel === "gallery" && (
-        <div className="border-b border-border px-4 py-3">
+        <div className="max-h-[42%] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-b border-border px-4 py-3">
           <div className="flex gap-1" role="group" aria-label={t("chat.gallery")}>
             {(
               [
@@ -637,11 +686,14 @@ function ScopedThread({
                   )}
                   {group.messages.map((message, index) => {
                     const mine = message.mine;
+                    const picker = reactionPicker?.messageId === message.id ? reactionPicker : null;
+                    const moreId = `${actionId}-more-${message.id}`;
+                    const pickerId = `${actionId}-reaction-${message.id}`;
                     const options = normalizePollOptions(message.poll);
                     const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
                     const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
                     return (
-                      <div key={message.id} className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
+                      <div key={message.id} data-chat-message="" className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
                         {!mine && conversation.type !== "dm" && (
                           <span className="w-9 shrink-0">
                             {index === group.messages.length - 1 && (
@@ -655,21 +707,21 @@ function ScopedThread({
                           )}
                           <div
                             className={cn(
-                              "relative rounded-[18px] px-3.5 py-2 text-[15px] leading-[1.35] break-words",
+                              "relative w-fit max-w-full rounded-2xl px-3 py-2 text-[15px] leading-[1.35] [overflow-wrap:anywhere]",
                               message.deleted
                                 ? "border border-dashed border-border text-muted-foreground italic"
                                 : stickerText && !message.mediaUrl
                                   ? "bg-transparent px-1 text-5xl leading-tight"
                                   : mine
-                                    ? "rounded-br-md bg-primary text-primary-foreground"
-                                    : "rounded-bl-md bg-muted text-foreground",
+                                    ? "rounded-ee-md border border-primary-text/25 bg-[color-mix(in_srgb,var(--card)_86%,var(--primary-text))] text-card-foreground"
+                                    : "rounded-es-md border border-border bg-card text-card-foreground",
                             )}
                           >
                             {message.forwarded && !message.deleted && (
                               <p className="text-xs font-medium">{t("chat.forwarded")}</p>
                             )}
                             {message.replyTo && !message.deleted && (
-                              <p className="mb-1 line-clamp-2 rounded-xl bg-card/70 px-2 py-1 text-xs break-words text-foreground">
+                              <p className="mb-1 line-clamp-2 rounded-lg border-s-2 border-primary-text/35 bg-muted px-2 py-1 text-xs break-words text-muted-foreground">
                                 {message.replyTo.content ? <RichText content={message.replyTo.content} mode="snippet" /> : t("chat.previewFile")}
                               </p>
                             )}
@@ -712,7 +764,7 @@ function ScopedThread({
                               </>
                             )}
                             {!message.deleted && (
-                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem]", mine ? "justify-end" : "text-muted-foreground")}>
+                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-card-foreground", mine && "justify-end")}>
                                 <time dateTime={message.createdAt} title={formatDateTime(message.createdAt, language)}>
                                   {formatClockTime(message.createdAt, language)}
                                 </time>
@@ -805,55 +857,93 @@ function ScopedThread({
                           )}
 
                           {!message.deleted && (
-                            <div className="relative mt-0.5 flex flex-wrap gap-0.5">
-                              <button type="button" aria-haspopup="true" aria-expanded={reactFor === message.id} onClick={(event) => { setReactAnchor(event.currentTarget); setReactFor(reactFor === message.id ? null : message.id); }} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                                {t("chat.react")}
-                              </button>
-                              <button type="button" onClick={() => setReplyTo(message)} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                                {t("chat.reply")}
-                              </button>
-                              {conversation.type === "channel" && !message.localStatus && (
-                                <button
-                                  type="button"
-                                  aria-expanded={commentsFor === message.id}
-                                  onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
-                                  className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                                >
-                                  {t("etap1.comments")}
-                                </button>
+                            <div className="relative mt-0.5 flex w-max max-w-full flex-wrap">
+                              {!reducedActions && (
+                                <>
+                                  <button
+                                    type="button"
+                                    aria-label={t("chat.react")}
+                                    title={t("chat.react")}
+                                    aria-haspopup="dialog"
+                                    aria-expanded={Boolean(picker?.open)}
+                                    aria-controls={picker?.open ? pickerId : undefined}
+                                    onClick={(event) => {
+                                      if (picker?.open) closeReactionPicker();
+                                      else setReactionPicker({
+                                        messageId: message.id, opener: event.currentTarget, fromMenu: false, open: true,
+                                      });
+                                    }}
+                                    className={messageAction}
+                                  >
+                                    <SmilePlus className="size-4" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={t("chat.reply")}
+                                    title={t("chat.reply")}
+                                    onClick={() => setReplyTo(message)}
+                                    className={messageAction}
+                                  >
+                                    <Reply className="size-4" aria-hidden="true" />
+                                  </button>
+                                  {conversation.type === "channel" && !message.localStatus && (
+                                    <button
+                                      type="button"
+                                      aria-label={t("etap1.comments")}
+                                      title={t("etap1.comments")}
+                                      aria-expanded={commentsFor === message.id}
+                                      onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
+                                      className={messageAction}
+                                    >
+                                      <MessageSquare className="size-4" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </>
                               )}
-                              <button type="button" aria-haspopup="menu" aria-expanded={menuFor === message.id} onClick={(event) => { setMenuAnchor(event.currentTarget); setMenuFor(menuFor === message.id ? null : message.id); }} className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                                {t("chat.moreOptions")}
-                              </button>
-                              <AnchoredOverlay
-                                open={reactFor === message.id}
-                                onClose={() => setReactFor(null)}
-                                anchor={reactAnchor}
-                                side="top"
-                                align={mine ? "end" : "start"}
-                                role="group"
-                                aria-label={t("chat.react")}
-                                autoFocus
-                              >
-                                <ReactionPicker
-                                  onPick={(emoji) => {
-                                    setReactFor(null);
-                                    react.mutate({ messageId: message.id, emoji });
-                                  }}
-                                />
-                              </AnchoredOverlay>
-                              <AnchoredOverlay
+                              <DropdownMenu
+                                modal={false}
                                 open={menuFor === message.id}
-                                onClose={() => setMenuFor(null)}
-                                anchor={menuAnchor}
-                                side="top"
-                                align={mine ? "end" : "start"}
-                                role="menu"
-                                aria-label={t("chat.messageActions")}
-                                autoFocus
-                                className="w-52 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-1"
+                                onOpenChange={open => setMenuFor(current => open ? message.id : current === message.id ? null : current)}
                               >
+                                <DropdownMenuTrigger
+                                  id={moreId}
+                                  type="button"
+                                  aria-label={t("chat.moreOptions")}
+                                  title={t("chat.moreOptions")}
+                                  className={messageAction}
+                                >
+                                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  side="top"
+                                  align={mine ? "end" : "start"}
+                                  aria-label={t("chat.messageActions")}
+                                  className="w-52"
+                                  // The picker owns focus for this handoff. Keep the menu's
+                                  // ordinary focus restoration for every other action.
+                                  finalFocus={picker?.open && picker.fromMenu ? false : undefined}
+                                >
+                                  {reducedActions && (
+                                    <DropdownMenuItem
+                                      className="wrap-anywhere"
+                                      aria-haspopup="dialog"
+                                      onClick={() => {
+                                        const opener = document.getElementById(moreId);
+                                        if (opener) setReactionPicker({ messageId: message.id, opener, fromMenu: true, open: true });
+                                      }}
+                                    >
+                                      {t("chat.react")}
+                                    </DropdownMenuItem>
+                                  )}
                                   {[
+                                    ...(reducedActions
+                                      ? [
+                                          [t("chat.reply"), () => setReplyTo(message)] as const,
+                                          ...(conversation.type === "channel" && !message.localStatus
+                                            ? [[t("etap1.comments"), () => setCommentsFor(current => current === message.id ? null : message.id)] as const]
+                                            : []),
+                                        ]
+                                      : []),
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
                                     ...(conversation.type === "dm" || canModerate
@@ -866,17 +956,29 @@ function ScopedThread({
                                       ? [[t("chat.deleteMessage"), () => { setConfirmDelete(message.id); setMenuFor(null); }] as const]
                                       : []),
                                   ].map(([label, action]) => (
-                                    <button
-                                      key={label as string}
-                                      type="button"
-                                      role="menuitem"
-                                      data-overlay-item=""
-                                      onClick={() => { setMenuFor(null); (action as () => void)(); }}
-                                      className="flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                                    >
+                                    <DropdownMenuItem key={label as string} className="wrap-anywhere" onClick={action as () => void}>
                                       {label as string}
-                                    </button>
+                                    </DropdownMenuItem>
                                   ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                              <AnchoredOverlay
+                                open={Boolean(picker?.open)}
+                                onClose={closeReactionPicker}
+                                anchor={picker?.opener}
+                                side="top"
+                                align={mine ? "end" : "start"}
+                                id={pickerId}
+                                className="transition-none"
+                                aria-label={t("chat.react")}
+                              >
+                                <ReactionPicker
+                                  focusOnMount
+                                  onPick={(emoji) => {
+                                    closeReactionPicker();
+                                    react.mutate({ messageId: message.id, emoji });
+                                  }}
+                                />
                               </AnchoredOverlay>
                             </div>
                           )}

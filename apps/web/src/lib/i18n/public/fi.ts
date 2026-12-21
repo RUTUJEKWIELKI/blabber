@@ -296,6 +296,7 @@ export default {
   "room.intro": "Katso kuulumiset, kysy jotain ja löydä samanhenkisiä ihmisiä.",
   "room.shelf": "Oma hylly",
   "room.shortcuts": "Huoneen pikavalinnat",
+  "room.showHeader": "Näytä yhteisen tilan otsake",
   "room.noUnread": "Ei lukemattomia keskusteluja.",
   "room.miniChatPhone": "Pikkuikkuna vaatii leveämmän näytön. Avaa koko keskustelu tästä.",
   "common.checkingSession": "Tarkistetaan istuntoa…",

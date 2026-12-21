@@ -296,6 +296,7 @@ export default {
   "room.intro": "看看大家的近況、提出問題，並找到志同道合的人。",
   "room.shelf": "你的收藏架",
   "room.shortcuts": "會客室捷徑",
+  "room.showHeader": "顯示會客室頁首",
   "room.noUnread": "沒有未讀對話。",
   "room.miniChatPhone": "小視窗模式需要較寬的螢幕。你可以在這裡開啟完整對話。",
   "common.checkingSession": "正在檢查工作階段…",

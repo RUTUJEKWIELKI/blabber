@@ -37,12 +37,12 @@ export function ProfileTabs({
 
   return (
     <Tabs key={isSelf ? "owner" : "visitor"} defaultValue="posts" className="@container mt-3 gap-3">
-      <h2 className="border-t-2 border-foreground pt-3 font-semibold">{t("profile.contentLabel")}</h2>
+      <h2 className="border-t border-border pt-3 text-sm font-semibold text-muted-foreground">{t("profile.contentLabel")}</h2>
       <TabsList
         activateOnFocus
         aria-label={t("profile.contentLabel")}
         className={cn(
-          "sticky top-12 z-(--layer-sticky) grid items-stretch gap-0 border-y border-border bg-card @md:flex @md:flex-wrap lg:top-0",
+          "sticky top-12 z-(--layer-sticky) grid items-stretch gap-1 rounded-xl border border-border bg-card p-1 @md:flex @md:flex-wrap lg:top-0",
           isSelf ? "grid-cols-6" : "grid-cols-2",
         )}
       >
@@ -55,7 +55,7 @@ export function ProfileTabs({
               value={id}
               title={label}
               className={cn(
-                "profile-content-tab min-w-0 max-w-full flex-auto cursor-pointer rounded-xl px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text after:inset-x-0 after:bottom-1 after:mx-auto after:w-5 after:scale-x-0 after:bg-current after:opacity-0 data-active:after:scale-x-100 data-active:after:bg-current data-active:after:opacity-100 [&_svg]:size-5",
+                "profile-content-tab min-w-0 max-w-full flex-auto cursor-pointer rounded-lg px-1 py-2 text-sm leading-tight wrap-anywhere whitespace-normal hover:bg-muted focus-visible:-outline-offset-2 data-active:bg-accent data-active:text-primary-text after:inset-x-0 after:bottom-1 after:mx-auto after:w-5 after:scale-x-0 after:bg-current after:opacity-0 data-active:after:scale-x-100 data-active:after:bg-current data-active:after:opacity-100 [&_svg]:size-5",
                 isSelf && (id === "bookmarks" || id === "reposts" ? "col-span-3" : "col-span-2"),
               )}
             >

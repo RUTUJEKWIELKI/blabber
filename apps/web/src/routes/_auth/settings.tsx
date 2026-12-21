@@ -354,11 +354,11 @@ function SettingsPage() {
           });
         }}
       >
-        <header className="settings-heading">
-          <h1 className="room-display">{t("nav.settings")}</h1>
+        <header className="col-span-full flex min-w-0 items-center justify-between gap-3 border-b border-border pb-3">
+          <h1 className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{t("nav.settings")}</h1>
           <Link
             to="/profile"
-            className="settings-profile-link"
+            className="settings-profile-link rounded-full border border-border bg-card ps-1.5 pe-2.5"
           >
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
             <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
@@ -366,7 +366,7 @@ function SettingsPage() {
           </Link>
         </header>
         <nav
-          className="settings-tabs"
+          className="settings-tabs min-w-0 overflow-hidden rounded-xl border border-border lg:gap-1! lg:bg-card! lg:p-1!"
           role="tablist"
           aria-orientation={rail ? "vertical" : "horizontal"}
           aria-label={t("settingsPage.sectionsLabel")}
@@ -391,7 +391,7 @@ function SettingsPage() {
             document.getElementById(`settings-tab-${next}`)?.focus();
           }}
         >
-          {SETTINGS_SECTIONS.map((id, index) => {
+          {SETTINGS_SECTIONS.map((id) => {
             const Icon = SETTINGS_ICONS[id];
             return (
               <button
@@ -403,11 +403,10 @@ function SettingsPage() {
                 aria-controls={`settings-panel-${id}`}
                 onClick={() => selectSection(id)}
                 tabIndex={section === id ? 0 : -1}
-                className="settings-tab"
+                className="settings-tab lg:grid-cols-[auto_minmax(0,1fr)]! lg:rounded-lg lg:border-0!"
               >
                 <Icon className="settings-tab-icon" aria-hidden="true" />
                 <span>{t(SETTINGS_SECTION_LABELS[id])}</span>
-                <span className="settings-folio" aria-hidden="true">{formatNumber(index + 1)}</span>
               </button>
             );
           })}
@@ -421,7 +420,7 @@ function SettingsPage() {
         >
         <form
           noValidate
-          className="settings-panel space-y-5"
+          className="settings-panel space-y-4 sm:space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -448,7 +447,7 @@ function SettingsPage() {
           <form.Field name="isBusiness">
             {field => <AccountKind business={field.state.value} onChange={field.handleChange} disabled={!profileLoaded} />}
           </form.Field>
-          <section className="grid gap-5 sm:grid-cols-2">
+          <section className="grid gap-4 sm:grid-cols-2">
             {renderField("name", t("common.name"), { autoComplete: "name", placeholder: t("auth.namePlaceholder") })}
             {renderField("username", t("common.username"), {
               autoComplete: "username",
@@ -506,7 +505,7 @@ function SettingsPage() {
             })}
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <form.Field name="gender">
               {(field) => {
                 const hasErrors = field.state.meta.errors.length > 0;

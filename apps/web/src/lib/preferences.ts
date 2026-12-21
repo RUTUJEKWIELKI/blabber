@@ -397,6 +397,15 @@ export function clearReadPosts() {
 
 // --- Feed tab + scroll position memory ---
 
+/** Local to this browser and viewer, independent of feed ranking and filters. */
+export function getCommonRoomHeaderVisible(viewerId: string): boolean {
+  return read(`incommon:common-room-header:${viewerId}`) !== "hidden";
+}
+
+export function setCommonRoomHeaderVisible(viewerId: string, visible: boolean): void {
+  write(`incommon:common-room-header:${viewerId}`, visible ? "visible" : "hidden");
+}
+
 export function getFeedTab(fallback = "for-you"): string {
   return read(KEYS.feedTab) ?? fallback;
 }

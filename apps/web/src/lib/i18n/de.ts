@@ -3026,6 +3026,7 @@ export const de: Record<MessageKey, string> = {
   "room.intro": "Lies, was es Neues gibt, stell eine Frage und finde Leute, die deine Interessen teilen.",
   "room.shelf": "Dein Regal",
   "room.shortcuts": "Schnellzugriff im Raum",
+  "room.showHeader": "Kopfbereich des Gemeinschaftsraums anzeigen",
   "room.noUnread": "Keine ungelesenen Unterhaltungen.",
   "room.miniChatPhone": "Das Minifenster braucht einen breiteren Bildschirm. Öffne hier die ganze Unterhaltung.",
 };

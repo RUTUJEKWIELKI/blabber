@@ -34,14 +34,16 @@ Availability depends on the host, your account, membership and browser.
 
 **Forgot your password?** opens `/forgot-password`. Submit your account
 email, then use the link in the email to open `/reset-password`. If the
-link is missing or expired, request a new one. Email delivery must be
+link is missing or expired, use **Reset your password** on that screen
+to request a new one. Email delivery must be
 configured by the host. The separate `/neon-signup` screen is only for
 hosts that configure Neon Auth; it is not the regular registration page.
 
 ## Navigation and shortcuts
 
-Use **More** for destinations outside primary navigation. Open the
-**Command palette** with `Ctrl+K` or `Cmd+K` to find a page, action or
+Use **More** for destinations outside primary navigation. Type into
+**Find a section** to filter the visible links by page or section name.
+Clear the field to see the categories again. Open the **Command palette** with `Ctrl+K` or `Cmd+K` to find a page, action or
 person. Use the arrow keys to select, Enter to open and Esc to dismiss.
 
 Outside text fields, press `?` for **Keyboard shortcuts**, `/` to search,
@@ -70,6 +72,15 @@ own delete action.
 reader may see different results from you. If **For you** or the sort
 menu is unavailable, check **Settings → Discovery → Quiet Mode**. See
 [How the feed works](./ranking.mdx) for eligibility and ordering.
+
+### Hide or restore the Common Room header
+
+On **Home**, open **Filter posts** (the sliders next to Refresh). Turn
+off **Show Common Room header** to start with the feed and composer.
+Turn it back on from the same menu to restore the introduction and
+its **Spaces**, **Ask Me** and **Friends** shortcuts. This choice is
+saved for your account in this browser; it does not change the feed
+tab, ordering or current draft.
 
 ## Publish from Home
 
@@ -126,8 +137,10 @@ material off the feed and use a trusted private channel instead.
 
 - **Drafts** (`/drafts`) separates **Local drafts** from **Scheduled posts**.
   Choose **Edit & publish** in the same browser and account where you wrote
-  the draft. Clearing site data can remove it. For a scheduled post, use
-  **Publish now** or **Cancel scheduled**.
+  the draft. Use **Search local drafts** to find text, article titles,
+  image alt text or poll options on this device. This does not search
+  scheduled posts. Clearing site data can remove local drafts. For a
+  scheduled post, use **Publish now** or **Cancel scheduled**.
 - Open a post (`/posts/$postId`) to read replies or add one. **Repost**
   shares the post; **Quote** adds your own comment. A reply is part of
   the discussion, not a direct message.
@@ -157,7 +170,9 @@ For a short status, choose **Home → Notes → Set note**. A note lasts
   and use **Organize bookmarks** to attach a note, collection or tags to
   the saved post. **Share collection** creates a link like
   `/bookmarks?collection=…`. Treat it as shareable: signed-in recipients
-  can open the collection, subject to post visibility.
+  can open the collection, subject to post visibility. Use **Search bookmarks**
+  to search your saved posts in the selected collection, or choose **All bookmarks**
+  to search across collections.
 - **Boards & moments** (`/boards`): choose **Create board**, name it and
   select **Board** or **Moment**. Open it and choose **Add item** for an
   image URL, note or bookmarked post.
@@ -283,6 +298,19 @@ from saving a copy.
    Chat privacy** covers messages, calls, read receipts, activity status
    and, where supported, push notifications on this device.
 
+### Find conversation tools on a phone
+
+On a narrow screen, opening a conversation replaces the inbox with the
+thread. Use the back arrow to return to the conversation list; the
+main app header is available there. Wider layouts keep more actions in
+view.
+
+| Control | Where to find things |
+| --- | --- |
+| **+** beside the message field | Open **Options** for files, stickers and, where available, polls, scheduled sending and the disappearing-message timer. Choose **Text formatting** to put the editor toolbar back on screen. |
+| **Conversation actions** (**…** in the header) | Search the conversation, open **Conversation gallery** or go to **Conversation settings**. In direct conversations, **Voice call** is next to this menu and **Video call** is inside it. |
+| **More options** (**…** on a message) | Reply, react, forward or add to favorites. Editing, deleting or pinning depends on who sent the message and your role. |
+
 ### Pick the right kind of call
 
 - **One person:** open a direct conversation and choose **Voice call**
@@ -305,13 +333,25 @@ permissions cannot enable a server feature.
 
 ## Profile, notifications and settings
 
-On **Profile** (`/profile`), review your posts, replies, likes and reposts.
-Choose **View as someone else** to preview the layout without owner
-controls. Use **Edit profile** to change it or **Sign out** to end your
-session on this device.
+On **Profile** (`/profile`), the cover and identity area show your bio
+and the available profile actions. Open **Followers** or **Following**
+in the counts row to see the people in each list. The tabs below your
+profile separate posts, replies, likes and reposts. **Bookmarks** is a
+private tab on your own profile.
+
+Use **Edit profile** to update your identity, cover and profile details.
+Choose **View as someone else** to preview the visitor view with the
+privacy settings applied. Toggle it again to return to your own view.
+On someone else's profile, **Follow** and **Message** are separate
+actions; a private profile can require approval to follow. Use **Profile
+QR** to show a scannable code or choose **Copy link** in its dialog. The
+link doesn't give someone access to a private profile. Use **Sign out**
+on your own profile to end your session on this device.
 
 **Notifications** (`/notifications`) lets you filter by activity type,
-open a post or profile and mark items read. Expand **Notification center**
+open a post or profile and mark items read. Use **Unread only** with any
+activity type to see only unread items of that type. On a narrow screen,
+pick the activity type from the selector. Expand **Notification center**
 to snooze an alert, mute a thread, set quiet hours, configure quick replies
 or check the weekly summary. Notification quiet hours are separate from
 the feed's **Quiet Mode**.

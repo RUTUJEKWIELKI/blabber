@@ -39,7 +39,7 @@ it("shows channel membership without treating an entire space as joined and chec
   });
   const user = userEvent.setup();
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Open" }));
+  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
   expect(await screen.findByRole("link", { name: /Club.*Joined/ })).toHaveAttribute("href", "/messages/club");
   expect(screen.getByRole("link", { name: /News.*Public preview/ })).toHaveAttribute("href", "/messages/open");
   expect(screen.getAllByRole("link")[0]).toHaveTextContent("Pinned discussion");
@@ -48,7 +48,7 @@ it("shows channel membership without treating an entire space as joined and chec
   expect(screen.queryByRole("button", { name: /Unpin/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Back to spaces" }));
   joined = false;
-  await user.click(await screen.findByRole("button", { name: "Open" }));
+  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
   expect(await screen.findByRole("link", { name: /News.*Public preview/ })).toBeVisible();
   expect(screen.queryByText("Club")).toBeNull();
   expect(screen.queryByText("Pinned discussion")).toBeNull();
@@ -91,7 +91,7 @@ it("lets the owner edit plain text rules and pin only discussions they administe
   });
   const user = userEvent.setup();
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Open" }));
+  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
   expect(await screen.findByText("Free group")).toBeVisible();
   expect(screen.queryByText("Other space")).toBeNull();
   expect(screen.queryByText("Not managed")).toBeNull();

@@ -1,0 +1,11 @@
+/* Registration has optional profile fields and paired password inputs. Give
+   the form enough space before the fields themselves switch to two columns. */
+.registration {
+  grid-template-columns: minmax(0, 39rem);
+}
+
+@media (min-width: 56rem) {
+  .registration {
+    grid-template-columns: minmax(0, 19.5rem) minmax(0, 39rem);
+  }
+}
