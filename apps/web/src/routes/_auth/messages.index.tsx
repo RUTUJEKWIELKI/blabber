@@ -13,6 +13,7 @@ import { ChannelCatalog } from "@/components/chat/channel-catalog";
 import { ConversationList } from "@/components/chat/conversation-list";
 import { StickerPackShareBanner } from "@/components/chat/etap1-panels";
 import { OfficialInbox } from "@/components/chat/official-inbox";
+import { PrivateTokenNotices } from "@/components/chat/private-token-notices";
 import { LiveRooms } from "@/components/chat/live-rooms";
 import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
@@ -103,6 +104,7 @@ function MessagesPage() {
         />
 
         <div className="mt-3" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
+          {view === "conversations" && myId && <PrivateTokenNotices key={myId} userId={myId} />}
           {view === "conversations" && <OfficialInbox />}
           {view === "conversations" && (
             <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[clamp(16rem,30%,20rem)_minmax(0,1fr)]">

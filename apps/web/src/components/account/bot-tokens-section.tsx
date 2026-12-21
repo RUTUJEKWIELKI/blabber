@@ -19,7 +19,7 @@ const credential = z.object({
   expiresAt: z.iso.datetime(),
 });
 type Credential = z.infer<typeof credential>;
-const issued = z.object({ credential, token: z.string().regex(/^ibot_[A-Za-z0-9_-]{43}$/) });
+const issued = z.object({ credential, token: z.string().regex(/^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/) });
 const listed = z.object({ tokens: z.array(credential) });
 
 class TokenError extends Error {

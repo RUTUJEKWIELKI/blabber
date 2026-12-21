@@ -16,6 +16,7 @@ import Fastify from "fastify";
 import { registerBotRoutes } from "./bots";
 import { registerBotInbox } from "./bot-inbox";
 import { registerBotOAuthRoutes } from "./bot-oauth";
+import { registerBotTokenExposureRoute } from "./bot-token-exposure";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
@@ -76,6 +77,7 @@ registerMaintenance(fastify, db as never);
 const botOAuthEnabled = process.env.BOT_OAUTH_ENABLED === "true";
 
 registerBotInbox(fastify, db);
+registerBotTokenExposureRoute(fastify, { db, secret: process.env.BOT_TOKEN_EXPOSURE_RELAY_SECRET });
 
 registerBotRoutes(fastify, {
   db,

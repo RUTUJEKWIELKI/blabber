@@ -1,5 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
-
+import { bareBotToken, hashBotToken, issueBotToken } from "@blabber/api/lib/bot-token";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { parseMentions } from "@blabber/api/lib/text";
 import { MAX_POST_LENGTH } from "@blabber/api/routers/post";
@@ -29,7 +28,6 @@ const credentialSelect = {
   id: true, name: true, scopes: true, createdAt: true, expiresAt: true,
 } as const;
 const tokenTtl = 30 * 24 * 60 * 60 * 1000;
-const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
 const prefix = "/api/bots/v1";
 // Static, origin-relative links: never derive the public index from request headers or credentials.
@@ -136,9 +134,9 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
   }
 
   async function authorize(req: FastifyRequest, reply: FastifyReply, required?: z.infer<typeof scope>) {
-    const token = /^Bearer (ibot_[A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization ?? "")?.[1];
+    const token = bareBotToken("post", req.headers.authorization);
     const row = token && await db.botToken.findUnique({
-      where: { tokenHash: digest(token) },
+      where: { tokenHash: hashBotToken(token) },
       select: { ...credentialSelect, ownerId: true, oauthApp: { select: { ownerId: true } } },
     });
     if (!row || row.expiresAt <= new Date()) {
@@ -196,14 +194,14 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       if (!input.success) return reply.code(400).send({ error: "invalid_credential" });
       if (!await activeOwner(db, ownerId)) return reply.code(403).send({ error: "account_unavailable" });
 
-      const token = "ibot_" + randomBytes(32).toString("base64url");
+      const token = issueBotToken("post");
       const now = new Date();
       const credential = await db.$transaction(async (tx) => {
         await tx.botToken.deleteMany({ where: { ownerId, expiresAt: { lte: now } } });
         if (await tx.botToken.count({ where: { ownerId } }) >= 10) return null;
         return tx.botToken.create({
           data: {
-            ...input.data, ownerId, tokenHash: digest(token),
+            ...input.data, ownerId, tokenHash: hashBotToken(token),
             expiresAt: new Date(now.getTime() + tokenTtl),
           },
           select: credentialSelect,

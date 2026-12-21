@@ -196,7 +196,13 @@ test("profiles respect both block directions and hide disabled, private and unav
   await assert.rejects(viewer.get({ id }), { code: "NOT_FOUND" });
 });
 
-test("one-time DM credentials rotate, expire, and cannot survive revocation or disable/re-enable", async () => {
+test("one-time DM credentials rotate, expire, and cannot survive revocation or disable/re-enable", async (t) => {
+  const prior = process.env.BOT_EXTENDED_TOKENS_ENABLED;
+  t.after(() => {
+    if (prior === undefined) delete process.env.BOT_EXTENDED_TOKENS_ENABLED;
+    else process.env.BOT_EXTENDED_TOKENS_ENABLED = prior;
+  });
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "false";
   const { api, authenticate, bot, audits, owner } = fixture();
   await assert.rejects(api.issueToken({ id }), { code: "NOT_FOUND" });
   await api.setEnabled({ id, enabled: true });
@@ -208,7 +214,11 @@ test("one-time DM credentials rotate, expire, and cannot survive revocation or d
   assert.equal(await authenticate(undefined), null);
   assert.equal((await api.list())[0]?.tokenExpiresAt?.getTime(), first.expiresAt.getTime());
   assert.doesNotMatch(JSON.stringify([await api.list(), audits]), /ibdm_|tokenHash|tokenId/);
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "true";
+  assert.ok(await authenticate(first.token));
   const next = await api.issueToken({ id });
+  assert.match(next.token, /^ibdm_[\w-]{64}$/);
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "false";
   assert.equal(await authenticate(first.token), null);
   assert.ok(await authenticate(next.token));
   bot.tokenExpiresAt = new Date(0);

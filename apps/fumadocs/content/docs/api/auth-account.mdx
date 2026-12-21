@@ -324,6 +324,7 @@ checks the request's session separately.
 
 | tRPC | Access | Input | Result or error |
 | --- | --- | --- | --- |
+| Q `account.botTokenIncidents` | Session | `{ userId }` must be the caller | Most recent 25 private receipts for automatically revoked bot tokens. Lists source and a safe optional reference, not credentials or fingerprints. |
 | Q `account.contentPreferences` | Session | None | The caller's display and recommendation settings; automatic reveal is unavailable (`canAutoShow: false`). |
 | M `account.setContentPreferences` | Session | `{ display: "blur" or "hide", recommendations: "less" or "standard" }` | Saves both preferences for the caller. Never changes the content eligibility policy or the viewer's age. |
 | Q `beta.verificationRequestStatus` | Session | `{ userId }` must be the caller | Reads only this account's request status. The ID also partitions the web client cache. |

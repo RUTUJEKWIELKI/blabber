@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { hashBotToken, issueBotToken } from "@blabber/api/lib/bot-token";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
@@ -359,11 +360,11 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
         const now = new Date();
         await tx.botToken.deleteMany({ where: { ownerId, expiresAt: { lte: now } } });
         if (await tx.botToken.count({ where: { ownerId } }) >= 10) return "token_limit";
-        const token = "ibot_" + secret();
+        const token = issueBotToken("post");
         await tx.botToken.create({
           data: {
             ownerId, oauthAppId: client.id, name: "OAuth: " + client.name,
-            tokenHash: digest(token), scopes: code.scopes,
+            tokenHash: hashBotToken(token), scopes: code.scopes,
             expiresAt: new Date(now.getTime() + accessSeconds * 1000),
           },
           select: { id: true },

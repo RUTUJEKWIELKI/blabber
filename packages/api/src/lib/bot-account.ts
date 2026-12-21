@@ -1,4 +1,6 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+
+import { bareBotToken, hashBotToken, issueBotToken } from "./bot-token";
 
 import type { Database } from "@blabber/db";
 
@@ -30,15 +32,13 @@ export async function isBotOwnerActive(db: PrincipalDb, ownerId: string): Promis
   return (await botPrincipal(db, ownerId))?.canOwn === true;
 }
 
-const digest = (token: string) => createHash("sha256").update(token).digest("hex");
-
 export function newBotDMToken() {
-  const token = "ibdm_" + randomBytes(32).toString("base64url");
+  const token = issueBotToken("direct");
   return {
     token,
     data: {
       tokenId: randomUUID(),
-      tokenHash: digest(token),
+      tokenHash: hashBotToken(token),
       tokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000),
     },
   };
@@ -50,10 +50,10 @@ export async function authenticateBotDM(
   db: PrincipalDb & Pick<Database, "botAccount">,
   authorization: string | undefined,
 ) {
-  const token = /^Bearer (ibdm_[a-z\d_-]{43})$/i.exec(authorization ?? "")?.[1];
+  const token = bareBotToken("direct", authorization);
   if (!token) return null;
   const row = await db.botAccount.findUnique({
-    where: { tokenHash: digest(token) },
+    where: { tokenHash: hashBotToken(token) },
     select: { id: true, ownerId: true, tokenId: true, tokenExpiresAt: true, enabled: true },
   });
   if (!row?.enabled || !row.tokenId || !row.tokenExpiresAt || row.tokenExpiresAt <= new Date()) return null;

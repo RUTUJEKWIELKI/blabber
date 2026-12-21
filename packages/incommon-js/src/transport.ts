@@ -42,7 +42,7 @@ export function timeoutMs(value = 10_000): number {
 }
 
 export function isBotToken(value: unknown): value is string {
-  return typeof value === "string" && /^ibot_[A-Za-z0-9_-]{43}$/.test(value);
+  return typeof value === "string" && /^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/.test(value);
 }
 
 export function retryAfterSeconds(headers: Headers): number | undefined {

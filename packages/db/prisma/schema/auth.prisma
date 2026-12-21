@@ -96,6 +96,7 @@ model User {
   botAccounts BotAccount[]
   botConversations BotConversation[]
   botTokens BotToken[]
+  botTokenIncidents BotTokenIncident[]
   botOAuthApps BotOAuthApp[]
   botOAuthRequests BotOAuthRequest[]
   botOAuthCodes BotOAuthCode[]

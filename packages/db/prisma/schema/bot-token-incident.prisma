@@ -1,0 +1,14 @@
+// A private receipt for a bot credential invalidated by an authorized relay.
+// Never store a bearer token, credential fingerprint, remote URL, or source text.
+model BotTokenIncident {
+  id        String   @id @default(uuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind      String
+  source    String
+  reference String?
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@map("bot_token_incident")
+}

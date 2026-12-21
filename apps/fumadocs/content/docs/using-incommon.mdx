@@ -315,6 +315,20 @@ conversation. You cannot send replies there. A matching name or logo
 in an ordinary DM does not make that account official. incommon does
 not ask for passwords or sign-in codes through this panel.
 
+### Respond to a private bot-token security alert
+
+If an authorized detector reports an exposed incommon token and it is
+revoked, **Messages → Private bot security alerts** shows a notice only
+to the affected account. A notice identifies the type of token, the
+reporting source and, when available, a commit or alert reference. It
+does not contain a token, a repository URL or a reply box.
+
+Open **Developer settings** to rotate any affected personal or bot
+credential, or reconnect the affected OAuth integration. Removing a
+credential from a repository does not rotate it. If you already know
+a token was exposed, revoke it yourself rather than waiting for an
+alert. Detection coverage depends on the operator's configured sources.
+
 ### Find conversation tools on a phone
 
 On a narrow screen, opening a conversation replaces the inbox with the

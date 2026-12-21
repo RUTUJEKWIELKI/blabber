@@ -149,6 +149,15 @@ the mailer skips real delivery. An accepted API request is not a receipt.
 
 ## Bot OAuth
 
+Treat bot credentials as opaque. Deploy readers supporting both lengths and
+upgrade Bot API clients (including older versions of `incommon.js`) before
+setting the optional server variable `BOT_EXTENDED_TOKENS_ENABLED=true`.
+This switches new personal, delegated OAuth, and bot inbox bearer issuance from
+32 to 48 random bytes. Existing bearers remain valid under their original
+expiry and scope. Turning the variable off reverts issuance only; compatible
+servers still accept already-issued extended tokens. Do not roll back to
+versions that support only 32-byte bearers after issuing any longer ones.
+
 Set the optional server variable `BOT_OAUTH_ENABLED=true` only after applying
 the database migrations and verifying the [bot OAuth flow](./bot-oauth.mdx).
 It is off by default. Disabling it blocks existing delegated OAuth access tokens
