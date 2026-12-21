@@ -9,18 +9,18 @@
         59
       ],
       "translations": {
-        "en": {
-          "title": "Group invitations and theme choices",
-          "items": [
-            "Choose who can invite you to groups and channels. Accept or decline the invitation before joining.",
-            "On the public landing page, choose a light or dark theme, or follow your device setting."
-          ]
-        },
         "pl": {
           "title": "Zaproszenia do grup i wybór motywu",
           "items": [
             "Wybierz, kto może zapraszać Cię do grup i kanałów. Dołączysz dopiero po przyjęciu zaproszenia.",
             "Na stronie startowej wybierz jasny lub ciemny motyw albo dopasuj go do ustawień urządzenia."
+          ]
+        },
+        "en": {
+          "title": "Group invitations and theme choices",
+          "items": [
+            "Choose who can invite you to groups and channels. Accept or decline the invitation before joining.",
+            "On the public landing page, choose a light or dark theme, or follow your device setting."
           ]
         },
         "de": {
@@ -50,6 +50,146 @@
             "Вибирайте, хто може запрошувати вас до груп і каналів. Ви приєднаєтеся, лише якщо приймете запрошення.",
             "На публічній головній сторінці можна вибрати світлу чи темну тему або використовувати налаштування пристрою."
           ]
+        },
+        "it": {
+          "title": "Inviti ai gruppi e scelta del tema",
+          "items": [
+            "Scegli chi può invitarti nei gruppi e nei canali. Decidi tu se accettare o rifiutare l’invito prima di entrare.",
+            "Nella pagina iniziale pubblica puoi scegliere il tema chiaro o scuro, oppure usare quello del dispositivo."
+          ]
+        },
+        "pt-BR": {
+          "title": "Convites para grupos e escolha de tema",
+          "items": [
+            "Escolha quem pode convidar você para grupos e canais. Você decide se aceita ou recusa o convite antes de entrar.",
+            "Na página inicial pública, escolha o tema claro ou escuro ou use o tema do dispositivo."
+          ]
+        },
+        "nl": {
+          "title": "Uitnodigingen en thema’s",
+          "items": [
+            "Kies wie je mag uitnodigen voor groepen en kanalen. Je bepaalt zelf of je een uitnodiging aanneemt of afslaat.",
+            "Kies op de openbare startpagina een licht of donker thema, of laat de pagina de instelling van je apparaat volgen."
+          ]
+        },
+        "cs": {
+          "title": "Pozvánky do skupin a výběr vzhledu",
+          "items": [
+            "Vyber si, kdo tě může zvát do skupin a kanálů. Připojíš se jen tehdy, když pozvánku přijmeš. Můžeš ji také odmítnout.",
+            "Na veřejné úvodní stránce si můžeš vybrat světlý nebo tmavý vzhled nebo použít nastavení zařízení."
+          ]
+        },
+        "sv": {
+          "title": "Gruppinbjudningar och temaval",
+          "items": [
+            "Välj vem som får bjuda in dig till grupper och kanaler. Du kan tacka ja eller nej innan du går med.",
+            "På den publika startsidan kan du välja ljust eller mörkt tema eller följa enhetens inställning."
+          ]
+        },
+        "tr": {
+          "title": "Grup davetleri ve tema seçimi",
+          "items": [
+            "Seni gruplara ve kanallara kimlerin davet edebileceğini seç. Daveti reddedebilir veya kabul edip katılabilirsin.",
+            "Herkese açık tanıtım sayfasında açık ya da koyu temayı seçebilir veya cihazının tema ayarını kullanabilirsin."
+          ]
+        },
+        "ja": {
+          "title": "グループへの招待とテーマの選択",
+          "items": [
+            "グループやチャンネルへの招待を誰から受け取るかを設定できます。招待を承諾するまでは参加せず、断ることもできます。",
+            "公開トップページでは、ライトテーマかダークテーマを選ぶか、端末の設定に合わせることができます。"
+          ]
+        },
+        "ko": {
+          "title": "그룹 초대 및 테마 설정",
+          "items": [
+            "그룹이나 채널에 나를 초대할 수 있는 사람을 정할 수 있습니다. 초대를 수락해야 참여하게 되며, 원하지 않으면 거절할 수 있습니다.",
+            "공개 첫 화면에서 밝은 테마나 어두운 테마를 선택하거나 기기 설정을 따를 수 있습니다."
+          ]
+        },
+        "id": {
+          "title": "Undangan grup dan pilihan tema",
+          "items": [
+            "Pilih siapa yang boleh mengundangmu ke grup dan kanal. Kamu bisa menerima atau menolak undangan sebelum bergabung.",
+            "Di halaman beranda publik, pilih tema terang atau gelap, atau ikuti pengaturan perangkatmu."
+          ]
+        },
+        "vi": {
+          "title": "Lời mời vào nhóm và tùy chọn giao diện",
+          "items": [
+            "Chọn ai có thể mời bạn vào nhóm và kênh. Bạn có thể chấp nhận hoặc từ chối lời mời trước khi tham gia.",
+            "Trên trang giới thiệu công khai, bạn có thể chọn giao diện sáng, tối hoặc dùng cài đặt của thiết bị."
+          ]
+        },
+        "th": {
+          "title": "คำเชิญเข้ากลุ่มและการเลือกธีม",
+          "items": [
+            "เลือกได้ว่าใครจะส่งคำเชิญให้คุณเข้ากลุ่มหรือช่องได้บ้าง คุณตัดสินใจรับหรือปฏิเสธคำเชิญได้ก่อนเข้าร่วม",
+            "หน้าแรกสาธารณะมีทั้งธีมสว่างและธีมมืดให้เลือก หรือจะใช้ธีมตามการตั้งค่าของอุปกรณ์ก็ได้"
+          ]
+        },
+        "hi": {
+          "title": "ग्रुप के न्योते और थीम की पसंद",
+          "items": [
+            "चुनें कि आपको ग्रुप और चैनल में कौन आमंत्रित कर सकता है। न्योता स्वीकार करने पर ही आप शामिल होंगे। चाहें तो उसे ठुकरा भी सकते हैं।",
+            "सार्वजनिक होम पेज पर हल्की या गहरी थीम चुनें या थीम को अपने डिवाइस की सेटिंग के अनुसार रखें।"
+          ]
+        },
+        "ro": {
+          "title": "Invitații în grupuri și alegerea temei",
+          "items": [
+            "Alege cine te poate invita în grupuri și pe canale. Poți refuza invitația sau o poți accepta pentru a te alătura.",
+            "Pe pagina publică de prezentare poți alege tema luminoasă, tema întunecată sau tema dispozitivului."
+          ]
+        },
+        "el": {
+          "title": "Προσκλήσεις σε ομάδες και επιλογή θέματος",
+          "items": [
+            "Διάλεξε ποιος μπορεί να σε προσκαλεί σε ομάδες και κανάλια. Μπορείς να απορρίψεις την πρόσκληση ή να τη δεχτείς για να συμμετάσχεις.",
+            "Στη δημόσια αρχική σελίδα μπορείς να επιλέξεις φωτεινό ή σκούρο θέμα ή να ακολουθήσεις τη ρύθμιση της συσκευής σου."
+          ]
+        },
+        "hu": {
+          "title": "Csoportmeghívók és témaválasztás",
+          "items": [
+            "Beállíthatod, ki hívhat meg csoportokba és csatornákra. Eldöntheted, hogy elfogadod a meghívót és csatlakozol, vagy elutasítod.",
+            "A nyilvános kezdőlapon választhatsz világos vagy sötét témát, vagy követheted az eszközöd beállítását."
+          ]
+        },
+        "da": {
+          "title": "Gruppeinvitationer og valg af tema",
+          "items": [
+            "Vælg, hvem der må invitere dig til grupper og kanaler. Du kan takke ja eller nej, før du bliver medlem.",
+            "På den offentlige forside kan du vælge et lyst eller mørkt tema eller følge din enheds indstilling."
+          ]
+        },
+        "fi": {
+          "title": "Ryhmäkutsut ja teeman valinta",
+          "items": [
+            "Valitse, kuka saa kutsua sinut ryhmiin ja kanaville. Voit hyväksyä tai hylätä kutsun ennen liittymistä.",
+            "Julkisella etusivulla voit valita vaalean tai tumman teeman tai käyttää laitteen omaa asetusta."
+          ]
+        },
+        "nb": {
+          "title": "Gruppeinvitasjoner og temavalg",
+          "items": [
+            "Velg hvem som kan invitere deg til grupper og kanaler. Du kan takke ja eller nei før du blir med.",
+            "På den offentlige forsiden kan du velge lyst eller mørkt tema eller følge innstillingen på enheten din."
+          ]
+        },
+        "zh-Hans": {
+          "title": "群组邀请与主题设置",
+          "items": [
+            "你可以选择谁能邀请你加入群组或频道。收到邀请后，可以接受并加入，也可以拒绝。",
+            "在公开首页上，你可以选择浅色或深色主题，也可以跟随设备设置。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "群組邀請與佈景主題",
+          "items": [
+            "你可以選擇誰能邀請你加入群組或頻道。收到邀請後，可以接受並加入，也可以婉拒。",
+            "在公開首頁上，你可以選擇淺色或深色主題，也可以跟隨裝置設定。"
+          ]
         }
       }
     },
@@ -58,20 +198,20 @@
       "date": "2026-12-16",
       "version": "0.3.0-beta",
       "translations": {
-        "en": {
-          "title": "Closed beta launch",
-          "items": [
-            "Invite codes and a waitlist for new accounts, with a Beta Tester badge.",
-            "Feedback form in the app, a help centre and this changelog.",
-            "A short guided tour after sign-in and a clearer service status page."
-          ]
-        },
         "pl": {
           "title": "Start zamkniętej bety",
           "items": [
             "Kody zaproszeń i lista oczekujących dla nowych kont, z odznaką Testera bety.",
             "Formularz opinii w aplikacji, centrum pomocy i ta lista zmian.",
             "Krótki przewodnik po zalogowaniu i czytelniejsza strona statusu usług."
+          ]
+        },
+        "en": {
+          "title": "Closed beta launch",
+          "items": [
+            "Invite codes and a waitlist for new accounts, with a Beta Tester badge.",
+            "Feedback form in the app, a help centre and this changelog.",
+            "A short guided tour after sign-in and a clearer service status page."
           ]
         },
         "de": {
@@ -105,6 +245,166 @@
             "Форма відгуку в застосунку, центр допомоги і цей список змін.",
             "Короткий гід після входу і зрозуміліша сторінка статусу служб."
           ]
+        },
+        "it": {
+          "title": "Al via la beta chiusa",
+          "items": [
+            "Codici di invito e lista d’attesa per i nuovi account, con il badge Beta Tester.",
+            "Un modulo per inviare commenti dall’app, un centro assistenza e questo registro delle novità.",
+            "Una breve visita guidata dopo l’accesso e una pagina più chiara sullo stato del servizio."
+          ]
+        },
+        "pt-BR": {
+          "title": "Lançamento do beta fechado",
+          "items": [
+            "Códigos de convite e lista de espera para novas contas, com o selo Beta Tester.",
+            "Formulário de feedback no app, central de ajuda e este histórico de novidades.",
+            "Um breve tour guiado após o login e uma página mais clara sobre o status do serviço."
+          ]
+        },
+        "nl": {
+          "title": "Start van de gesloten bèta",
+          "items": [
+            "Nieuwe accounts kunnen zich aanmelden met een uitnodigingscode of op de wachtlijst komen. Bètatesters krijgen de badge ‘Beta Tester’.",
+            "Een feedbackformulier in de app, een helpcentrum en dit overzicht van wijzigingen.",
+            "Na het inloggen krijg je een korte rondleiding. Ook is de statuspagina overzichtelijker."
+          ]
+        },
+        "cs": {
+          "title": "Spuštění uzavřené betaverze",
+          "items": [
+            "Pro nové účty jsou k dispozici kódy pozvánek, čekací listina a odznak Beta Tester.",
+            "V aplikaci najdeš formulář pro zpětnou vazbu, centrum nápovědy a tento přehled změn.",
+            "Po přihlášení tě aplikací krátce provede průvodce. Stránka se stavem služby je teď přehlednější."
+          ]
+        },
+        "sv": {
+          "title": "Den slutna betan öppnar",
+          "items": [
+            "Inbjudningskoder och väntelista för nya konton. Betatestare får märket Beta Tester.",
+            "Ett formulär för synpunkter i appen, ett hjälpcenter och den här ändringsloggen.",
+            "En kort guidad tur efter inloggningen och en tydligare sida för driftstatus."
+          ]
+        },
+        "tr": {
+          "title": "Kapalı beta başladı",
+          "items": [
+            "Yeni hesaplar için davet kodları ve bekleme listesi, ayrıca Beta Tester rozeti.",
+            "Uygulama içinde geri bildirim formu, yardım merkezi ve bu değişiklik günlüğü.",
+            "Oturum açtıktan sonra kısa bir tanıtım turu ve hizmet durumunu daha anlaşılır gösteren bir sayfa."
+          ]
+        },
+        "ja": {
+          "title": "クローズドベータ開始",
+          "items": [
+            "新規登録向けの招待コードと順番待ちリスト、ベータテスター用の「Beta Tester」バッジを追加しました。",
+            "アプリ内のフィードバックフォーム、ヘルプセンター、この更新履歴を追加しました。",
+            "ログイン後に短いガイドツアーを用意し、サービスの稼働状況ページを見やすくしました。"
+          ]
+        },
+        "ko": {
+          "title": "비공개 베타 시작",
+          "items": [
+            "신규 가입을 위한 초대 코드와 대기 명단, 베타 테스터용 ‘Beta Tester’ 배지를 추가했습니다.",
+            "앱 내 의견 보내기 양식과 도움말 센터, 지금 보고 있는 변경 기록을 추가했습니다.",
+            "로그인 후 짧은 사용 안내를 제공하고 서비스 상태 페이지를 더 알아보기 쉽게 바꿨습니다."
+          ]
+        },
+        "id": {
+          "title": "Peluncuran beta tertutup",
+          "items": [
+            "Kode undangan dan daftar tunggu untuk akun baru, serta lencana Beta Tester.",
+            "Formulir masukan di aplikasi, pusat bantuan, dan catatan perubahan ini.",
+            "Panduan singkat setelah masuk dan halaman status layanan yang lebih mudah dipahami."
+          ]
+        },
+        "vi": {
+          "title": "Ra mắt bản beta kín",
+          "items": [
+            "Mã mời và danh sách chờ cho tài khoản mới, cùng huy hiệu Beta Tester.",
+            "Biểu mẫu góp ý ngay trong ứng dụng, trung tâm trợ giúp và nhật ký thay đổi này.",
+            "Phần hướng dẫn ngắn sau khi đăng nhập và trang trạng thái dịch vụ dễ hiểu hơn."
+          ]
+        },
+        "th": {
+          "title": "เปิดตัวเบตาแบบปิด",
+          "items": [
+            "มีรหัสเชิญและรายชื่อรอสำหรับบัญชีใหม่ พร้อมป้าย Beta Tester",
+            "มีแบบฟอร์มส่งความคิดเห็นในแอป ศูนย์ช่วยเหลือ และบันทึกการเปลี่ยนแปลงที่คุณกำลังอ่านอยู่นี้",
+            "มีคำแนะนำการใช้งานสั้น ๆ หลังเข้าสู่ระบบ และหน้าสถานะบริการที่อ่านเข้าใจง่ายขึ้น"
+          ]
+        },
+        "hi": {
+          "title": "बंद बीटा की शुरुआत",
+          "items": [
+            "नए खातों के लिए आमंत्रण कोड और प्रतीक्षा सूची जोड़ी गई। बीटा टेस्टर के लिए ‘Beta Tester’ बैज भी जोड़ा गया।",
+            "ऐप में सुझाव भेजने का फ़ॉर्म, सहायता केंद्र और बदलावों की यह सूची जोड़ी गई।",
+            "साइन इन करने के बाद ऐप का छोटा परिचय मिलता है। सेवा की स्थिति बताने वाला पेज भी अब समझने में आसान है।"
+          ]
+        },
+        "ro": {
+          "title": "Lansarea versiunii beta închise",
+          "items": [
+            "Coduri de invitație și o listă de așteptare pentru conturile noi, alături de insigna Beta Tester.",
+            "Un formular de feedback în aplicație, un centru de ajutor și acest jurnal de modificări.",
+            "Un scurt tur ghidat după autentificare și o pagină mai clară despre starea serviciului."
+          ]
+        },
+        "el": {
+          "title": "Έναρξη της κλειστής δοκιμαστικής έκδοσης",
+          "items": [
+            "Κωδικοί πρόσκλησης και λίστα αναμονής για νέους λογαριασμούς, καθώς και το σήμα Beta Tester.",
+            "Φόρμα σχολίων μέσα στην εφαρμογή, κέντρο βοήθειας και αυτό το ιστορικό αλλαγών.",
+            "Σύντομη ξενάγηση μετά τη σύνδεση και πιο κατανοητή σελίδα για την κατάσταση της υπηρεσίας."
+          ]
+        },
+        "hu": {
+          "title": "Elindult a zárt bétateszt",
+          "items": [
+            "Az új fiókokhoz meghívókódok és várólista tartozik, és elérhető a Beta Tester jelvény is.",
+            "Visszajelzési űrlap az alkalmazásban, súgóközpont és ez a változásnapló.",
+            "Rövid bemutató a bejelentkezés után, valamint áttekinthetőbb oldal a szolgáltatás állapotáról."
+          ]
+        },
+        "da": {
+          "title": "Den lukkede beta åbner",
+          "items": [
+            "Invitationskoder og venteliste til nye konti. Betatestere får mærket Beta Tester.",
+            "En formular til feedback i appen, et hjælpecenter og denne ændringslog.",
+            "En kort rundvisning, når du har logget ind, og en mere overskuelig side med driftsstatus."
+          ]
+        },
+        "fi": {
+          "title": "Suljettu beta alkaa",
+          "items": [
+            "Kutsukoodit ja jonotuslista uusille tileille. Betatestaajat saavat Beta Tester -merkin.",
+            "Sovelluksen palautelomake, ohjekeskus ja tämä muutosloki.",
+            "Lyhyt opastettu kierros sisäänkirjautumisen jälkeen ja aiempaa selkeämpi palvelun tilasivu."
+          ]
+        },
+        "nb": {
+          "title": "Den lukkede betaversjonen åpner",
+          "items": [
+            "Invitasjonskoder og venteliste for nye kontoer. Betatestere får merket Beta Tester.",
+            "Et skjema for tilbakemeldinger i appen, et hjelpesenter og denne endringsloggen.",
+            "En kort omvisning etter innlogging og en mer oversiktlig side for driftsstatus."
+          ]
+        },
+        "zh-Hans": {
+          "title": "封闭测试开启",
+          "items": [
+            "新增注册邀请码和候补名单，并为测试者提供「Beta Tester」徽章。",
+            "新增应用内反馈表单、帮助中心和这份更新日志。",
+            "登录后可查看简短的使用引导，服务状态页面也更清晰了。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "封閉測試開跑",
+          "items": [
+            "新增註冊邀請碼和候補名單，並為測試者提供「Beta Tester」徽章。",
+            "新增應用程式內的意見回饋表單、說明中心和這份更新紀錄。",
+            "登入後可查看簡短的操作導覽，服務狀態頁面也更容易閱讀了。"
+          ]
         }
       }
     },
@@ -113,20 +413,20 @@
       "date": "2026-12-14",
       "version": "0.2.0",
       "translations": {
-        "en": {
-          "title": "Chat, calls and communities",
-          "items": [
-            "Direct messages and groups with reactions, replies, media and voice notes.",
-            "Audio and video calls, live rooms and broadcast channels.",
-            "Stories, events, boards and Common Ground interest matching."
-          ]
-        },
         "pl": {
           "title": "Czat, rozmowy i społeczności",
           "items": [
             "Wiadomości prywatne i grupy z reakcjami, odpowiedziami, mediami i głosówkami.",
             "Rozmowy audio i wideo, pokoje na żywo i kanały nadawcze.",
             "Relacje, wydarzenia, tablice i dopasowania zainteresowań Common Ground."
+          ]
+        },
+        "en": {
+          "title": "Chat, calls and communities",
+          "items": [
+            "Direct messages and groups with reactions, replies, media and voice notes.",
+            "Audio and video calls, live rooms and broadcast channels.",
+            "Stories, events, boards and Common Ground interest matching."
           ]
         },
         "de": {
@@ -160,6 +460,166 @@
             "Аудіо- та відеодзвінки, живі кімнати і канали мовлення.",
             "Історії, події, дошки і зіставлення інтересів Common Ground."
           ]
+        },
+        "it": {
+          "title": "Chat, chiamate e comunità",
+          "items": [
+            "Messaggi diretti e chat di gruppo con reazioni, risposte, contenuti multimediali e messaggi vocali.",
+            "Chiamate audio e video, stanze in diretta e canali broadcast.",
+            "Storie, eventi, bacheche e Common Ground per trovare persone con interessi simili."
+          ]
+        },
+        "pt-BR": {
+          "title": "Conversas, chamadas e comunidades",
+          "items": [
+            "Mensagens diretas e conversas em grupo com reações, respostas, arquivos de mídia e mensagens de voz.",
+            "Chamadas de áudio e vídeo, salas ao vivo e canais de transmissão.",
+            "Stories, eventos, murais e Common Ground para encontrar pessoas com interesses em comum."
+          ]
+        },
+        "nl": {
+          "title": "Chat, bellen en communities",
+          "items": [
+            "Privéberichten en groepsgesprekken met reacties, antwoorden, media en spraakberichten.",
+            "Spraak- en videogesprekken, liveruimtes en uitzendkanalen.",
+            "Verhalen, evenementen en prikborden. Met Common Ground vind je mensen met dezelfde interesses."
+          ]
+        },
+        "cs": {
+          "title": "Chat, hovory a komunity",
+          "items": [
+            "V soukromých i skupinových chatech můžeš reagovat na zprávy, odpovídat na ně a posílat média i hlasové zprávy.",
+            "Hlasové hovory, videohovory, živé místnosti a vysílací kanály.",
+            "Příběhy, události, nástěnky a hledání lidí s podobnými zájmy pomocí Common Ground."
+          ]
+        },
+        "sv": {
+          "title": "Chatt, samtal och gemenskaper",
+          "items": [
+            "Direktmeddelanden och gruppchattar med reaktioner, svar, medier och röstmeddelanden.",
+            "Röst- och videosamtal, liverum och sändningskanaler.",
+            "Händelser, evenemang och anslagstavlor. Med Common Ground hittar du andra med samma intressen."
+          ]
+        },
+        "tr": {
+          "title": "Sohbetler, aramalar ve topluluklar",
+          "items": [
+            "Bire bir ve grup sohbetlerinde mesajlara tepki verebilir, yanıt yazabilir, medya dosyaları ve sesli mesajlar gönderebilirsin.",
+            "Sesli ve görüntülü aramalar, canlı odalar ve yayın kanalları.",
+            "Hikâyeler, etkinlikler, panolar ve benzer ilgi alanlarına sahip kişileri bulmanı sağlayan Common Ground."
+          ]
+        },
+        "ja": {
+          "title": "チャット、通話、コミュニティ",
+          "items": [
+            "ダイレクトメッセージとグループチャットで、リアクション、返信、メディアの共有、ボイスメッセージが使えます。",
+            "音声通話、ビデオ通話、ライブルーム、配信チャンネルが使えます。",
+            "ストーリー、イベント、ボードに加え、共通の興味を持つ人を探せる「Common Ground」を追加しました。"
+          ]
+        },
+        "ko": {
+          "title": "채팅, 통화, 커뮤니티",
+          "items": [
+            "개인 메시지와 그룹 채팅에서 반응, 답장, 미디어 공유, 음성 메시지를 사용할 수 있습니다.",
+            "음성 및 영상 통화, 라이브 룸, 방송 채널을 추가했습니다.",
+            "스토리, 이벤트, 게시판과 함께 관심사가 비슷한 사람을 찾아주는 Common Ground를 추가했습니다."
+          ]
+        },
+        "id": {
+          "title": "Obrolan, panggilan, dan komunitas",
+          "items": [
+            "Pesan pribadi dan obrolan grup dengan reaksi, balasan, media, dan pesan suara.",
+            "Panggilan suara dan video, ruang langsung, dan kanal siaran.",
+            "Cerita, acara, papan, serta Common Ground untuk menemukan orang dengan minat yang sama."
+          ]
+        },
+        "vi": {
+          "title": "Trò chuyện, cuộc gọi và cộng đồng",
+          "items": [
+            "Tin nhắn riêng và trò chuyện nhóm hỗ trợ bày tỏ cảm xúc, trả lời, gửi nội dung đa phương tiện và tin nhắn thoại.",
+            "Cuộc gọi thoại và video, phòng trực tiếp và kênh phát thông báo.",
+            "Tin, sự kiện, bảng tin và tính năng Common Ground giúp bạn tìm người có cùng sở thích."
+          ]
+        },
+        "th": {
+          "title": "แชต การโทร และชุมชน",
+          "items": [
+            "แชตส่วนตัวและแชตกลุ่มรองรับการแสดงความรู้สึก การตอบกลับ การส่งสื่อ และข้อความเสียง",
+            "โทรด้วยเสียงและวิดีโอ เข้าร่วมห้องสด และติดตามช่องประกาศได้",
+            "มีสตอรี กิจกรรม บอร์ด และ Common Ground ที่ช่วยให้คุณเจอคนที่สนใจเรื่องเดียวกัน"
+          ]
+        },
+        "hi": {
+          "title": "चैट, कॉल और समुदाय",
+          "items": [
+            "निजी संदेशों और ग्रुप चैट में प्रतिक्रियाएँ दें, जवाब भेजें और मीडिया या वॉइस नोट साझा करें।",
+            "ऑडियो और वीडियो कॉल, लाइव रूम और प्रसारण चैनल जोड़े गए।",
+            "स्टोरी, इवेंट और बोर्ड के साथ Common Ground भी जोड़ा गया, जो एक जैसी रुचियों वाले लोगों को मिलाता है।"
+          ]
+        },
+        "ro": {
+          "title": "Conversații, apeluri și comunități",
+          "items": [
+            "În conversațiile private și de grup poți reacționa la mesaje, le poți răspunde și poți trimite fișiere media și mesaje vocale.",
+            "Apeluri audio și video, camere live și canale de difuzare.",
+            "Povești, evenimente, panouri și Common Ground, unde găsești persoane cu interese comune."
+          ]
+        },
+        "el": {
+          "title": "Συνομιλίες, κλήσεις και κοινότητες",
+          "items": [
+            "Στις προσωπικές και τις ομαδικές συνομιλίες μπορείς να αντιδράς σε μηνύματα, να απαντάς και να στέλνεις πολυμέσα και φωνητικά μηνύματα.",
+            "Κλήσεις ήχου και βίντεο, ζωντανά δωμάτια και κανάλια μετάδοσης.",
+            "Ιστορίες, εκδηλώσεις, πίνακες και το Common Ground, όπου βρίσκεις άτομα με κοινά ενδιαφέροντα."
+          ]
+        },
+        "hu": {
+          "title": "Beszélgetések, hívások és közösségek",
+          "items": [
+            "A privát és csoportos beszélgetésekben reagálhatsz az üzenetekre, válaszolhatsz rájuk, és médiafájlokat vagy hangüzeneteket küldhetsz.",
+            "Hang- és videóhívások, élő szobák és közvetítési csatornák.",
+            "Történetek, események, táblák és a Common Ground, amellyel hasonló érdeklődésű embereket találhatsz."
+          ]
+        },
+        "da": {
+          "title": "Chat, opkald og fællesskaber",
+          "items": [
+            "Direkte beskeder og gruppechats med reaktioner, svar, medier og talebeskeder.",
+            "Tale- og videoopkald, liverum og udsendelseskanaler.",
+            "Stories, begivenheder og opslagstavler. Med Common Ground kan du finde andre med samme interesser."
+          ]
+        },
+        "fi": {
+          "title": "Keskustelut, puhelut ja yhteisöt",
+          "items": [
+            "Yksityisviesteissä ja ryhmäkeskusteluissa voi reagoida viesteihin, vastata niihin sekä lähettää mediaa ja ääniviestejä.",
+            "Ääni- ja videopuhelut, livehuoneet ja tiedotuskanavat.",
+            "Tarinat, tapahtumat ja ilmoitustaulut. Common Ground auttaa löytämään muita, joilla on samoja kiinnostuksen kohteita."
+          ]
+        },
+        "nb": {
+          "title": "Chat, samtaler og fellesskap",
+          "items": [
+            "Direktemeldinger og gruppechatter med reaksjoner, svar, medier og talemeldinger.",
+            "Lyd- og videosamtaler, direkterom og kringkastingskanaler.",
+            "Historier, arrangementer og oppslagstavler. Med Common Ground kan du finne andre med samme interesser."
+          ]
+        },
+        "zh-Hans": {
+          "title": "聊天、通话与社区",
+          "items": [
+            "私信和群聊支持表情回应、回复、媒体分享和语音消息。",
+            "新增语音和视频通话、直播间及广播频道。",
+            "新增快拍、活动和看板，还可通过 Common Ground 找到兴趣相投的人。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "聊天、通話與社群",
+          "items": [
+            "私訊與群組聊天支援表情回應、回覆、媒體分享和語音訊息。",
+            "新增語音與視訊通話、直播間和廣播頻道。",
+            "新增限時動態、活動和看板，也能透過 Common Ground 找到興趣相投的人。"
+          ]
         }
       }
     },
@@ -168,20 +628,20 @@
       "date": "2026-12-13",
       "version": "0.1.0",
       "translations": {
-        "en": {
-          "title": "The microblog core",
-          "items": [
-            "Short posts with replies, quotes, reposts, polls, hashtags and mentions.",
-            "Bookmarks with collections, notifications, search and six interface languages.",
-            "Private accounts, mute and block, reports, and data export."
-          ]
-        },
         "pl": {
           "title": "Rdzeń mikrobloga",
           "items": [
             "Krótkie wpisy z odpowiedziami, cytatami, repostami, ankietami, hashtagami i wzmiankami.",
             "Zakładki z kolekcjami, powiadomienia, wyszukiwarka i sześć języków interfejsu.",
             "Konta prywatne, wyciszanie i blokowanie, zgłoszenia oraz eksport danych."
+          ]
+        },
+        "en": {
+          "title": "The microblog core",
+          "items": [
+            "Short posts with replies, quotes, reposts, polls, hashtags and mentions.",
+            "Bookmarks with collections, notifications, search and six interface languages.",
+            "Private accounts, mute and block, reports, and data export."
           ]
         },
         "de": {
@@ -214,6 +674,166 @@
             "Короткі дописи з відповідями, цитатами, репостами, опитуваннями, хештегами і згадками.",
             "Закладки з колекціями, сповіщення, пошук і шість мов інтерфейсу.",
             "Приватні облікові записи, приглушення і блокування, скарги та експорт даних."
+          ]
+        },
+        "it": {
+          "title": "Le basi del microblog",
+          "items": [
+            "Post brevi con risposte, citazioni, ripubblicazioni, sondaggi, hashtag e menzioni.",
+            "Segnalibri organizzati in raccolte, notifiche, ricerca e interfaccia in sei lingue.",
+            "Account privati, opzioni per silenziare o bloccare persone, segnalazioni ed esportazione dei dati."
+          ]
+        },
+        "pt-BR": {
+          "title": "O básico do microblog",
+          "items": [
+            "Publicações curtas com respostas, citações, republicações, enquetes, hashtags e menções.",
+            "Itens salvos em coleções, notificações, busca e interface em seis idiomas.",
+            "Contas privadas, opções para silenciar e bloquear pessoas, denúncias e exportação de dados."
+          ]
+        },
+        "nl": {
+          "title": "De basis van het microblog",
+          "items": [
+            "Korte berichten met antwoorden, citaten, reposts, peilingen, hashtags en vermeldingen.",
+            "Bladwijzers die je in verzamelingen kunt indelen, meldingen, een zoekfunctie en een interface in zes talen.",
+            "Privéaccounts, accounts dempen of blokkeren, misbruik melden en je gegevens exporteren."
+          ]
+        },
+        "cs": {
+          "title": "Základy mikroblogu",
+          "items": [
+            "Krátké příspěvky s odpověďmi, citacemi, opětovným sdílením, anketami, hashtagy a zmínkami.",
+            "Záložky uspořádané do sbírek, oznámení, vyhledávání a rozhraní v šesti jazycích.",
+            "Soukromé účty, ztlumení a blokování uživatelů, nahlašování a export dat."
+          ]
+        },
+        "sv": {
+          "title": "Mikrobloggens grunder",
+          "items": [
+            "Korta inlägg med svar, citat, återpubliceringar, omröstningar, hashtaggar och omnämnanden.",
+            "Bokmärken som kan ordnas i samlingar, aviseringar, sökning och ett gränssnitt på sex språk.",
+            "Privata konton och möjlighet att tysta eller blockera konton, göra anmälningar och exportera dina uppgifter."
+          ]
+        },
+        "tr": {
+          "title": "Mikrobloğun temel özellikleri",
+          "items": [
+            "Kısa gönderilere yanıt verebilir, gönderileri alıntılayabilir veya yeniden paylaşabilirsin. Anketler, konu etiketleri ve bahsetmeler de var.",
+            "Koleksiyonlar hâlinde düzenlenebilen yer imleri, bildirimler, arama ve altı dilde arayüz.",
+            "Gizli hesaplar, sessize alma, engelleme, şikâyet gönderme ve verileri dışa aktarma."
+          ]
+        },
+        "ja": {
+          "title": "マイクロブログの基本機能",
+          "items": [
+            "短い投稿に加え、返信、引用、リポスト、投票、ハッシュタグ、メンションに対応しました。",
+            "コレクションで整理できるブックマーク、通知、検索を追加し、画面表示が6言語に対応しました。",
+            "非公開アカウント、ミュート、ブロック、通報、データのエクスポートに対応しました。"
+          ]
+        },
+        "ko": {
+          "title": "마이크로블로그 기본 기능",
+          "items": [
+            "짧은 글을 올리고 답글, 인용, 재게시, 투표, 해시태그, 멘션을 사용할 수 있습니다.",
+            "북마크를 컬렉션으로 정리할 수 있으며, 알림과 검색, 6개 언어의 인터페이스를 제공합니다.",
+            "비공개 계정, 뮤트, 차단, 신고, 데이터 내보내기를 지원합니다."
+          ]
+        },
+        "id": {
+          "title": "Fitur dasar mikroblog",
+          "items": [
+            "Postingan singkat dengan balasan, kutipan, postingan ulang, jajak pendapat, tagar, dan sebutan.",
+            "Markah yang bisa ditata dalam koleksi, notifikasi, pencarian, serta antarmuka dalam enam bahasa.",
+            "Akun privat, opsi untuk membisukan dan memblokir pengguna, pelaporan, serta ekspor data."
+          ]
+        },
+        "vi": {
+          "title": "Các tính năng cốt lõi của tiểu blog",
+          "items": [
+            "Bài đăng ngắn hỗ trợ trả lời, trích dẫn, đăng lại, tạo bình chọn, gắn hashtag và nhắc tên.",
+            "Lưu bài vào bộ sưu tập, nhận thông báo, tìm kiếm và dùng giao diện bằng sáu ngôn ngữ.",
+            "Tài khoản riêng tư, tùy chọn ẩn hoặc chặn người dùng, báo cáo vi phạm và xuất dữ liệu."
+          ]
+        },
+        "th": {
+          "title": "ฟีเจอร์พื้นฐานของไมโครบล็อก",
+          "items": [
+            "โพสต์สั้น ๆ พร้อมการตอบกลับ อ้างอิงโพสต์ รีโพสต์ ทำโพล ติดแฮชแท็ก และกล่าวถึงผู้ใช้คนอื่น",
+            "จัดบุ๊กมาร์กเป็นคอลเลกชัน รับการแจ้งเตือน ค้นหา และเลือกภาษาของหน้าจอได้หกภาษา",
+            "ตั้งค่าบัญชีเป็นส่วนตัว ปิดเสียงหรือบล็อกผู้ใช้ ส่งรายงาน และส่งออกข้อมูลได้"
+          ]
+        },
+        "hi": {
+          "title": "माइक्रोब्लॉग की बुनियादी सुविधाएँ",
+          "items": [
+            "छोटी पोस्ट के साथ जवाब, उद्धरण, रीपोस्ट, पोल, हैशटैग और मेंशन की सुविधा।",
+            "बुकमार्क को संग्रहों में रखने, सूचनाएँ पाने और खोजने की सुविधा। इंटरफ़ेस छह भाषाओं में उपलब्ध है।",
+            "निजी खाते, म्यूट और ब्लॉक करने, रिपोर्ट करने और अपना डेटा निर्यात करने की सुविधा।"
+          ]
+        },
+        "ro": {
+          "title": "Funcțiile de bază ale microblogului",
+          "items": [
+            "Postări scurte cu răspunsuri, citări, redistribuiri, sondaje, hashtaguri și mențiuni.",
+            "Marcaje organizate în colecții, notificări, căutare și o interfață în șase limbi.",
+            "Conturi private, opțiuni pentru a pune pe silențios sau a bloca utilizatori, raportări și export de date."
+          ]
+        },
+        "el": {
+          "title": "Οι βασικές λειτουργίες του μικροϊστολογίου",
+          "items": [
+            "Σύντομες αναρτήσεις με απαντήσεις, παραθέσεις, αναδημοσιεύσεις, δημοσκοπήσεις, hashtag και αναφορές χρηστών.",
+            "Σελιδοδείκτες σε συλλογές, ειδοποιήσεις, αναζήτηση και περιβάλλον χρήσης σε έξι γλώσσες.",
+            "Ιδιωτικοί λογαριασμοί, σίγαση και αποκλεισμός χρηστών, υποβολή αναφορών και εξαγωγή δεδομένων."
+          ]
+        },
+        "hu": {
+          "title": "A mikroblog alapjai",
+          "items": [
+            "Rövid bejegyzések válaszokkal, idézéssel, újraközléssel, szavazásokkal, hashtagekkel és említésekkel.",
+            "Gyűjteményekbe rendezhető könyvjelzők, értesítések, keresés és hat nyelven elérhető kezelőfelület.",
+            "Privát fiókok, némítás, letiltás, bejelentések és adatexport."
+          ]
+        },
+        "da": {
+          "title": "Mikrobloggens grundfunktioner",
+          "items": [
+            "Korte opslag med svar, citater, genopslag, afstemninger, hashtags og omtaler.",
+            "Bogmærker, der kan opdeles i samlinger, notifikationer, søgning og en brugerflade på seks sprog.",
+            "Private konti og mulighed for at skjule opslag fra andre konti, blokere, anmelde og eksportere dine data."
+          ]
+        },
+        "fi": {
+          "title": "Mikroblogin perustoiminnot",
+          "items": [
+            "Lyhyet julkaisut, vastaukset, lainaukset, uudelleenjulkaisut, kyselyt, aihetunnisteet ja maininnat.",
+            "Kokoelmiin järjestettävät kirjanmerkit, ilmoitukset, haku ja käyttöliittymä kuudella kielellä.",
+            "Yksityiset tilit, tilien mykistäminen ja estäminen, väärinkäytöksistä ilmoittaminen sekä omien tietojen vienti."
+          ]
+        },
+        "nb": {
+          "title": "Mikrobloggens grunnfunksjoner",
+          "items": [
+            "Korte innlegg med svar, sitater, republiseringer, avstemninger, emneknagger og omtaler.",
+            "Bokmerker som kan ordnes i samlinger, varsler, søk og et grensesnitt på seks språk.",
+            "Private kontoer og mulighet til å dempe eller blokkere kontoer, rapportere og eksportere egne data."
+          ]
+        },
+        "zh-Hans": {
+          "title": "微博客基础功能",
+          "items": [
+            "短帖支持回复、引用、转发、投票、话题标签和提及。",
+            "书签可按收藏集整理，支持通知和搜索，界面提供六种语言。",
+            "支持私密账号、静音、屏蔽、举报和数据导出。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "微網誌基本功能",
+          "items": [
+            "短篇貼文支援回覆、引用、轉發、投票、主題標籤和提及。",
+            "書籤可依收藏集整理，並提供通知、搜尋及六種介面語言。",
+            "支援不公開帳號、靜音、封鎖、檢舉及資料匯出。"
           ]
         }
       }

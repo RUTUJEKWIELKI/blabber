@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHANGELOG_URL, fetchChangelog, localizeEntry } from "./changelog";
+import { SUPPORTED_LANGUAGES } from "./preferences";
 
 const source = readFileSync(resolve(import.meta.dirname, "../../public/changelog.json"), "utf8");
 
@@ -20,7 +21,8 @@ describe("public changelog feed", () => {
     expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
     expect(entries.map((entry) => entry.version)).toEqual(expect.arrayContaining(["0.1.0", "0.2.0", "0.3.0-beta"]));
     for (const entry of entries) {
-      for (const language of ["en", "pl", "de", "es", "fr", "uk"]) {
+      expect(Object.keys(entry.translations).sort()).toEqual([...SUPPORTED_LANGUAGES].sort());
+      for (const language of SUPPORTED_LANGUAGES) {
         const { locale, notes } = localizeEntry(entry, language);
         expect(locale).toBe(language);
         expect(notes.items).toHaveLength(entry.translations.en.items.length);
