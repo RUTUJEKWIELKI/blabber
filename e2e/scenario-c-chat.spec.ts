@@ -43,7 +43,9 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
     });
 
     await test.step("bob reacts to the message", async () => {
-      await messageRow(bob.page, hello).getByRole("button", { name: "React" }).click();
+      const direct = messageRow(bob.page, hello).getByRole("button", { name: "React", exact: true });
+      if (await direct.isVisible()) await direct.click();
+      else await messageMenuAction(bob.page, hello, "React");
       await bob.page
         .getByRole("group", { name: "React" })
         .getByRole("button", { name: "❤️" })

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { closeAccounts, messageRow, newAccount, openDm, register, sendChat, uniqueText } from "./helpers";
+import { closeAccounts, conversationAction, messageMenuAction, messageRow, newAccount, openDm, register, sendChat, uniqueText } from "./helpers";
 
 test("An incoming DM preserves the reader's place until they jump to the latest message", async ({ browser }) => {
   const author = await newAccount(browser, "wra");
@@ -32,12 +32,11 @@ test("An incoming DM preserves the reader's place until they jump to the latest 
     await expect.poll(() => first.evaluate((node, y) => Math.abs(node.getBoundingClientRect().top - y), bookmark))
       .toBeLessThanOrEqual(2);
 
-    const settings = reader.page.getByRole("button", { name: "Conversation settings", exact: true });
-    await settings.click();
+    await conversationAction(reader.page, "Conversation settings");
     await expect(thread).toHaveCount(0);
     const duringSettings = uniqueText("Fresh while conversation settings are open");
     await sendChat(author.page, duringSettings, "enter");
-    await settings.click();
+    await conversationAction(reader.page, "Conversation settings");
     const actualLatest = thread.getByText(duringSettings, { exact: true });
     await expect(actualLatest).toBeAttached();
     await expect(actualLatest).not.toBeInViewport();
@@ -91,8 +90,26 @@ test("A phone keeps the message composer next to navigation when viewport height
     }
 
     await send.click();
-    await expect(messageRow(page, text)).toBeVisible();
+    const row = messageRow(page, text);
+    await expect(row).toBeVisible();
     await expect(editor).toHaveValue("");
+
+    // Mobile hides shortcuts, but all actions stay available without gestures.
+    await expect(row.getByRole("button", { name: "React", exact: true })).toBeHidden();
+    await expect(row.getByRole("button", { name: "Reply", exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Search in conversation", exact: true })).toBeHidden();
+    await conversationAction(page, "Search in conversation");
+    await expect(page.getByRole("textbox", { name: "Search in conversation", exact: true })).toBeFocused();
+    await conversationAction(page, "Search in conversation");
+
+    await messageMenuAction(page, text, "React");
+    const reactions = page.getByRole("group", { name: "React", exact: true });
+    await expect(reactions.getByRole("button", { name: "❤️", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(reactions).toBeHidden();
+    await expect(row.getByRole("button", { name: "More options", exact: true })).toBeFocused();
+    await messageMenuAction(page, text, "Reply");
+    await expect(composer.getByText(/^Replying to/)).toBeVisible();
   } finally {
     await closeAccounts(peer);
   }

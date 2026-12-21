@@ -1,7 +1,15 @@
 import { Button } from "@blabber/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@blabber/ui/components/dropdown-menu";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, Mic, Paperclip, SendHorizontal, Square, Sticker, Timer, X } from "lucide-react";
+import { BarChart3, CalendarClock, Mic, Paperclip, Plus, SendHorizontal, Square, Sticker, Timer, Type, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -99,6 +107,8 @@ function ScopedComposer({
   }, [draftKey]);
 
   const [panel, setPanel] = useState<Panel>("none");
+  const [showMobileFormatting, setShowMobileFormatting] = useState(false);
+  const showPicker = (next: Panel) => setPanel((current) => current === next ? "none" : next);
   const rootRef = useRef<HTMLDivElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -535,15 +545,52 @@ function ScopedComposer({
         </div>
       ) : (
         <>
-        {(editorFocused || text.length > 0 || fullscreen.isFullscreen) && (
+        {(editorFocused || text.length > 0 || fullscreen.isFullscreen || showMobileFormatting) && (
           <RichTextToolbar
             editor={richEditor}
-            className="-ml-2 mb-1"
+            className={showMobileFormatting || fullscreen.isFullscreen ? "-ml-2 mb-1" : "-ml-2 mb-1 hidden sm:flex"}
             fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
           />
         )}
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end">
           <div className="flex min-w-0 flex-[1_1_auto] items-end gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<button type="button" className={`${toolButton} shrink-0 sm:hidden`} aria-label={t("composer.options")} />}
+              >
+                <Plus className="size-5" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => fileRef.current?.click()}>
+                  <Paperclip aria-hidden="true" />{t("chat.attach")}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("stickers")}>
+                  <Sticker aria-hidden="true" />{t("chat.stickers")}
+                </DropdownMenuItem>
+                {gifConfigured && (
+                  <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("gif")}>
+                    {t("etap1.gif")}
+                  </DropdownMenuItem>
+                )}
+                {!compact && (
+                  <>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("poll")}>
+                      <BarChart3 aria-hidden="true" />{t("chat.poll")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("schedule")}>
+                      <CalendarClock aria-hidden="true" />{t("chat.schedule")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("disappearing")}>
+                      <Timer aria-hidden="true" />{t("chat.disappearing")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem className="min-h-11 wrap-anywhere" checked={showMobileFormatting} onCheckedChange={setShowMobileFormatting} closeOnClick>
+                  <Type aria-hidden="true" />{t("format.toolbar")}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <textarea
               ref={textareaRef}
               value={text}
@@ -586,7 +633,7 @@ function ScopedComposer({
               </button>
             )}
           </div>
-          <div className="flex flex-wrap items-center">
+          <div className="hidden flex-wrap items-center sm:flex">
             <input
               ref={fileRef}
               type="file"

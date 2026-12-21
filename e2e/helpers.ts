@@ -343,26 +343,33 @@ export async function sendChat(
   });
 }
 
-/**
- * The message row (bubble + React/Reply/More options actions) for an
- * exact message text. Messages have no testid/role, so anchor on the
- * bubble paragraph and take the nearest ancestor that owns the actions.
- */
+/** Match only the message itself, not another message's quoted preview. */
 export function messageRow(page: Page, text: string): Locator {
-  const escaped = text.replace(/"/g, '\\"');
-  return page
-    .locator(
-      `xpath=//p[normalize-space()="${escaped}"]/ancestor::div[.//button[normalize-space()="React"]][1]`,
-    );
+  return page.locator("[data-chat-message]").filter({
+    has: page.locator(".thread-message-text").getByText(text, { exact: true }),
+  });
 }
 
 export async function messageMenuAction(page: Page, text: string, action: string): Promise<void> {
   const row = messageRow(page, text);
-  await row.getByRole("button", { name: "More options" }).click();
+  await row.getByRole("button", { name: "More options", exact: true }).click();
   await page
     .getByRole("menu", { name: "Message actions" })
-    .getByRole("menuitem", { name: action })
+    .getByRole("menuitem", { name: action, exact: true })
     .click();
+}
+
+export async function conversationAction(page: Page, action: string): Promise<void> {
+  const direct = page.getByRole("button", { name: action, exact: true });
+  const more = page.getByRole("button", { name: "Conversation actions", exact: true });
+  await expect(direct.or(more)).toBeVisible();
+  if (await direct.isVisible()) {
+    await direct.click();
+  } else {
+    await more.click();
+    await page.getByRole("menu", { name: "Conversation actions", exact: true })
+      .getByRole("menuitem", { name: action, exact: true }).click();
+  }
 }
 
 /* ------------------------------------------------------------------ */

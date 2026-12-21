@@ -1,12 +1,12 @@
 import { Button } from "@blabber/ui/components/button";
-import { AnchoredOverlay, OverlayPortal } from "@blabber/ui/components/overlay";
+import { AnchoredOverlay, OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, MessageSquare, MoreHorizontal, Phone,
-  Pin, Reply, Search, Settings2, SmilePlus, Video, X,
+  ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, MessageSquare, Minimize, MoreHorizontal, Phone,
+  Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -39,6 +39,57 @@ import { ThreadViewport } from "./thread-viewport";
 
 type Panel = "none" | "settings" | "gallery" | "search";
 
+type ConversationAction = { label: string; icon: LucideIcon; run: () => void };
+
+function ConversationActionsMenu({ actions, buttonClass }: { actions: ConversationAction[]; buttonClass: string }) {
+  const { t } = useI18n();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t("chat.conversationActions")}
+        title={t("chat.conversationActions")}
+        className={buttonClass}
+        onClick={() => setOpen(current => !current)}
+      >
+        <MoreHorizontal className="size-5" aria-hidden="true" />
+      </button>
+      <AnchoredOverlay
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={trigger}
+        align="end"
+        role="menu"
+        aria-label={t("chat.conversationActions")}
+        autoFocus
+        className="w-56 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-popover)"
+      >
+        {actions.map(({ label, icon: Icon, run }) => (
+          <button
+            key={label}
+            type="button"
+            role="menuitem"
+            data-overlay-item=""
+            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-start text-sm [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            onClick={() => {
+              setOpen(false);
+              run();
+            }}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </AnchoredOverlay>
+    </>
+  );
+}
+
 const ACCENT_HEX: Record<string, string> = {
   clay: "#9A3B1E",
   ink: "#26221C",
@@ -47,7 +98,7 @@ const ACCENT_HEX: Record<string, string> = {
 };
 
 function MessageText({ text, mine }: { text: string; mine?: boolean }) {
-  return <RichText content={text} tone={mine ? "inherit" : "default"} />;
+  return <RichText className="thread-message-text space-y-2" content={text} tone={mine ? "inherit" : "default"} />;
 }
 
 /** Inline message editor: original syntax, toolbar, undo/redo, fullscreen. */
@@ -148,6 +199,7 @@ function ScopedThread({
 }: ThreadProps & { myId: string }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
+  const reducedActions = useMediaQuery("(width < 48rem), (pointer: coarse)");
   const [panel, setPanel] = useState<Panel>("none");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -407,6 +459,14 @@ function ScopedThread({
     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
   const messageAction =
     "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-card aria-expanded:text-card-foreground";
+  const togglePanel = (next: Exclude<Panel, "none">) => setPanel(current => current === next ? "none" : next);
+  const conversationActions: ConversationAction[] = [
+    ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name) }] : []),
+    { label: t("chat.searchInConversation"), icon: Search, run: () => togglePanel("search") },
+    { label: t("chat.gallery"), icon: Images, run: () => togglePanel("gallery") },
+    { label: fullscreen.isFullscreen ? t("chat.exitFullscreen") : t("chat.fullscreen"), icon: fullscreen.isFullscreen ? Minimize : Maximize, run: () => void fullscreen.toggle() },
+    { label: t("chat.settings"), icon: Settings2, run: () => togglePanel("settings") },
+  ];
 
   const dayLabel = (iso: string) => {
     const info = conversationTimeKind(iso);
@@ -426,8 +486,8 @@ function ScopedThread({
           : undefined
       }
     >
-      <header className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1.5">
-        <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-1">
+      <header className="flex min-w-0 shrink-0 items-center gap-x-1 border-b border-border px-2 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           {/* The list column only exists at lg+, so back must stay
               available below lg (tablet included), not just on phones. */}
           {showBack && (
@@ -449,37 +509,43 @@ function ScopedThread({
             </p>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center md:justify-end">
+        <div className="flex shrink-0 items-center">
           {conversation.type === "dm" && !compact && (
+            <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
+              <Phone className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          {reducedActions && !compact ? (
+            <ConversationActionsMenu actions={conversationActions} buttonClass={iconButton} />
+          ) : (
             <>
-              <button type="button" aria-label={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
-                <Phone className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
-                <Video className="size-5" aria-hidden="true" />
+              {conversation.type === "dm" && !compact && (
+                <button type="button" aria-label={t("chat.videoCall")} title={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
+                  <Video className="size-5" aria-hidden="true" />
+                </button>
+              )}
+              {!compact && (
+                <>
+                  <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => togglePanel("search")}>
+                    <Search className="size-5" aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={t("chat.gallery")} title={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => togglePanel("gallery")}>
+                    <Images className="size-5" aria-hidden="true" />
+                  </button>
+                  <FullscreenToggleButton
+                    isFullscreen={fullscreen.isFullscreen}
+                    onToggle={() => void fullscreen.toggle()}
+                    enterLabel={t("chat.fullscreen")}
+                    exitLabel={t("chat.exitFullscreen")}
+                    className={iconButton}
+                  />
+                </>
+              )}
+              <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
+                <Settings2 className="size-5" aria-hidden="true" />
               </button>
             </>
           )}
-          {!compact && (
-            <>
-              <button type="button" aria-label={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => setPanel(panel === "search" ? "none" : "search")}>
-                <Search className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => setPanel(panel === "gallery" ? "none" : "gallery")}>
-                <Images className="size-5" aria-hidden="true" />
-              </button>
-              <FullscreenToggleButton
-                isFullscreen={fullscreen.isFullscreen}
-                onToggle={() => void fullscreen.toggle()}
-                enterLabel={t("chat.fullscreen")}
-                exitLabel={t("chat.exitFullscreen")}
-                className={iconButton}
-              />
-            </>
-          )}
-          <button type="button" aria-label={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
-            <Settings2 className="size-5" aria-hidden="true" />
-          </button>
         </div>
       </header>
 
@@ -648,7 +714,7 @@ function ScopedThread({
                     const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
                     const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
                     return (
-                      <div key={message.id} className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
+                      <div key={message.id} data-chat-message="" className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
                         {!mine && conversation.type !== "dm" && (
                           <span className="w-9 shrink-0">
                             {index === group.messages.length - 1 && (
@@ -813,37 +879,41 @@ function ScopedThread({
 
                           {!message.deleted && (
                             <div className="relative mt-0.5 flex w-max max-w-full flex-wrap">
-                              <button
-                                type="button"
-                                aria-label={t("chat.react")}
-                                title={t("chat.react")}
-                                aria-haspopup="true"
-                                aria-expanded={reactFor === message.id}
-                                onClick={(event) => { setReactAnchor(event.currentTarget); setReactFor(reactFor === message.id ? null : message.id); }}
-                                className={messageAction}
-                              >
-                                <SmilePlus className="size-4" aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={t("chat.reply")}
-                                title={t("chat.reply")}
-                                onClick={() => setReplyTo(message)}
-                                className={messageAction}
-                              >
-                                <Reply className="size-4" aria-hidden="true" />
-                              </button>
-                              {conversation.type === "channel" && !message.localStatus && (
-                                <button
-                                  type="button"
-                                  aria-label={t("etap1.comments")}
-                                  title={t("etap1.comments")}
-                                  aria-expanded={commentsFor === message.id}
-                                  onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
-                                  className={messageAction}
-                                >
-                                  <MessageSquare className="size-4" aria-hidden="true" />
-                                </button>
+                              {!reducedActions && (
+                                <>
+                                  <button
+                                    type="button"
+                                    aria-label={t("chat.react")}
+                                    title={t("chat.react")}
+                                    aria-haspopup="true"
+                                    aria-expanded={reactFor === message.id}
+                                    onClick={(event) => { setReactAnchor(event.currentTarget); setReactFor(reactFor === message.id ? null : message.id); }}
+                                    className={messageAction}
+                                  >
+                                    <SmilePlus className="size-4" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={t("chat.reply")}
+                                    title={t("chat.reply")}
+                                    onClick={() => setReplyTo(message)}
+                                    className={messageAction}
+                                  >
+                                    <Reply className="size-4" aria-hidden="true" />
+                                  </button>
+                                  {conversation.type === "channel" && !message.localStatus && (
+                                    <button
+                                      type="button"
+                                      aria-label={t("etap1.comments")}
+                                      title={t("etap1.comments")}
+                                      aria-expanded={commentsFor === message.id}
+                                      onClick={() => setCommentsFor(commentsFor === message.id ? null : message.id)}
+                                      className={messageAction}
+                                    >
+                                      <MessageSquare className="size-4" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </>
                               )}
                               <button
                                 type="button"
@@ -885,6 +955,15 @@ function ScopedThread({
                                 className="w-52 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-1"
                               >
                                   {[
+                                    ...(reducedActions
+                                      ? [
+                                          [t("chat.react"), () => { setReactAnchor(menuAnchor); setReactFor(message.id); }] as const,
+                                          [t("chat.reply"), () => setReplyTo(message)] as const,
+                                          ...(conversation.type === "channel" && !message.localStatus
+                                            ? [[t("etap1.comments"), () => setCommentsFor(current => current === message.id ? null : message.id)] as const]
+                                            : []),
+                                        ]
+                                      : []),
                                     [t("chat.forward"), () => { setForwardFor(message.id); setMenuFor(null); }],
                                     [t("chat.favorite"), () => favorite.mutate({ messageId: message.id })],
                                     ...(conversation.type === "dm" || canModerate

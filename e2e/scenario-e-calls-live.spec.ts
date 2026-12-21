@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { closeAccounts, newAccount, openDm, requireEnv, uniqueText } from "./helpers";
+import { closeAccounts, conversationAction, newAccount, openDm, requireEnv, uniqueText } from "./helpers";
 
 /**
  * E — realtime media between two browser contexts.
@@ -33,7 +33,7 @@ test("E: 1:1 video call between two contexts, screen share, hang up", async ({
     expect(events.headers()["access-control-allow-credentials"]).toBe("true");
 
     await test.step("caller starts a video call", async () => {
-      await caller.page.getByRole("button", { name: "Video call" }).click();
+      await conversationAction(caller.page, "Video call");
       await expect(caller.page.getByText(new RegExp(`Calling ${callee.user.name}`))).toBeVisible({
         timeout: 20_000,
       });
