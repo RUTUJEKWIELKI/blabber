@@ -10,6 +10,7 @@ import { LandingFooter } from "@/components/landing/landing-footer";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { LandingHero } from "@/components/landing/landing-hero";
 import { LandingStory } from "@/components/landing-story";
+import { useTheme } from "@/components/theme-provider";
 import { authClient } from "@/lib/auth-client";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -64,6 +65,8 @@ function useLandingAccess(): LandingAccess {
 function LandingPage() {
   const { t, language } = useI18n();
   const access = useLandingAccess();
+  const { theme } = useTheme();
+  const landingTheme = theme === "light" || theme === "dark" ? theme : "system";
 
   // The router scrolls to fragments on arrival from Help or Changelog,
   // but unlike same-page anchor navigation it leaves focus on the body.
@@ -77,7 +80,10 @@ function LandingPage() {
   }, []);
 
   return (
-    <Stack className="landing-page product-landing min-h-svh [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring">
+    <Stack
+      className="landing-page product-landing min-h-svh [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ring"
+      data-landing-theme={landingTheme}
+    >
       <a
         lang={language}
         href="#tresc"

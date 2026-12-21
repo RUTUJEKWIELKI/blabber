@@ -55,7 +55,7 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
         </nav>
 
         <HStack align="center" wrap="wrap" gap={1} className="max-w-full">
-          <PublicPreferences />
+          <PublicPreferences showThemeLabel={onLanding} />
           {guest && <SignInLink className={`${textAction} shrink-0 text-center max-sm:max-w-24 sm:mr-2 sm:whitespace-nowrap xl:mr-4 xl:ml-2`} />}
           <AccessLink
             access={access}

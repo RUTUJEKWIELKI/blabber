@@ -1,38 +1,42 @@
 @layer components {
   .product-landing.landing-page {
-    --product-night: #121316;
-    --landing-paper: var(--product-night);
-    --landing-ink: #f0f1f3;
-    --foreground: #f0f1f3;
-    --background: var(--product-night);
-    --card: #1b1c21;
-    --muted: #272a32;
-    --muted-foreground: #b7bac5;
-    --border: #343640;
-    --control-border: #626575;
-    --primary-text: #b4cfff;
-    --ring: #b4cfff;
-    --destructive: #ffafb5;
-    --product-window-bg: #17191f;
-    --product-window-card: #20232b;
-    --product-window-text: #f0f1f3;
-    --product-window-dim: #b9bfce;
-    --product-window-line: #3a3f4b;
-    --product-window-mark: #bdd3ff;
-    --product-window-selection: #2b364d;
+    color-scheme: light dark;
+    --product-surface: light-dark(#f7f9fd, #121316);
+    --landing-paper: var(--product-surface);
+    --landing-ink: light-dark(#18243a, #f0f1f3);
+    --foreground: light-dark(#18243a, #f0f1f3);
+    --background: var(--product-surface);
+    --card: light-dark(#ffffff, #1b1c21);
+    --muted: light-dark(#e7edf7, #272a32);
+    --muted-foreground: light-dark(#4a586d, #b7bac5);
+    --border: light-dark(#d6deec, #343640);
+    --control-border: light-dark(#687a94, #626575);
+    --primary-text: light-dark(#24569d, #b4cfff);
+    --ring: light-dark(#24569d, #b4cfff);
+    --destructive: light-dark(#9d2538, #ffafb5);
+    --product-window-bg: light-dark(#edf2f9, #17191f);
+    --product-window-card: light-dark(#ffffff, #20232b);
+    --product-window-text: light-dark(#18243a, #f0f1f3);
+    --product-window-dim: light-dark(#495970, #b9bfce);
+    --product-window-line: light-dark(#c8d4e5, #3a3f4b);
+    --product-window-mark: light-dark(#24569d, #bdd3ff);
+    --product-window-selection: light-dark(#e3ecf9, #2b364d);
     background: var(--landing-paper);
     color: var(--foreground);
   }
+
+  .product-landing[data-landing-theme="light"] { color-scheme: light; }
+  .product-landing[data-landing-theme="dark"] { color-scheme: dark; }
 
   .product-topbar, .product-launch {
     color: var(--foreground);
     background-color: var(--background);
   }
 
-  .product-topbar { border-block-end: 1px solid #2a2c34; }
-  .product-topbar button[data-slot="button"]:hover { background-color: #292b34; color: #fff; }
+  .product-topbar { border-block-end: 1px solid light-dark(#d9e1ef, #2a2c34); }
+  .product-topbar button[data-slot="button"]:hover { background-color: light-dark(#e5edf9, #292b34); color: light-dark(#192640, #fff); }
   .product-topbar a { overflow-wrap: anywhere; }
-  .product-topbar .brand-wordmark::after { color: #a5cdff; }
+  .product-topbar .brand-wordmark::after { color: light-dark(#24569d, #a5cdff); }
 
   .product-launch-inner {
     inline-size: min(100% - clamp(1.5rem, 6vw, 5rem), 68rem);
@@ -56,7 +60,7 @@
   .product-intro > p:not([role="status"]) {
     max-inline-size: 36rem;
     margin: 1.5rem auto 0;
-    color: #c1ccdf;
+    color: light-dark(#41536f, #c1ccdf);
     font-size: clamp(1rem, 2vw, 1.125rem);
     line-height: 1.55;
     text-wrap: balance;
@@ -86,10 +90,10 @@
     overflow-wrap: anywhere;
   }
 
-  .product-action-main { background: #adceff; color: #122443; }
-  .product-action-main:hover { background: #d5e6ff; }
-  .product-action-next { border-color: #566680; background: #1b2536; color: #f3f6fd; }
-  .product-action-next:hover { background: #2a3952; }
+  .product-action-main { background: light-dark(#204d90, #adceff); color: light-dark(#ffffff, #122443); }
+  .product-action-main:hover { background: light-dark(#183a6d, #d5e6ff); }
+  .product-action-next { border-color: light-dark(#637898, #566680); background: light-dark(#ffffff, #1b2536); color: light-dark(#203f70, #f3f6fd); }
+  .product-action-next:hover { background: light-dark(#e6eefb, #2a3952); }
 
   .product-window {
     min-inline-size: 0;
