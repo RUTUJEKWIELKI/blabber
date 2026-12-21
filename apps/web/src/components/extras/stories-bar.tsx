@@ -3,7 +3,7 @@ import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Eye, Plus, Send, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { SimpleDialog } from "@/components/post-extras";
@@ -13,7 +13,7 @@ import { STORY_BACKGROUND_CLASSES, type SocialStory } from "@/components/social/
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDate, formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { isTypingTarget, useModal } from "@/lib/use-modal";
+import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInvalidate, type PersonUser } from "./shared";
@@ -24,26 +24,40 @@ const REACTIONS = ["❤️", "🔥", "😂", "👏", "😮", "😢"];
 
 function StoryViewer({
   groups,
-  groupIndex,
+  initialStoryId,
   onClose,
-  onGroupChange,
 }: {
   groups: StoryGroup[];
-  groupIndex: number;
+  initialStoryId: string;
   onClose: () => void;
-  onGroupChange: (index: number) => void;
 }) {
   const { t, tError, language } = useI18n();
   const invalidate = useInvalidate();
   const queryClient = useQueryClient();
-  const [storyIndex, setStoryIndex] = useState(0);
-  const [reply, setReply] = useState("");
-  const [viewersOpen, setViewersOpen] = useState(false);
-  const [highlightTitle, setHighlightTitle] = useState("");
-  const group = groups[groupIndex];
-  const story = group?.stories[Math.min(storyIndex, (group?.stories.length ?? 1) - 1)];
+  // listStories2 reorders authors as soon as the last unseen story is read.
+  // Freeze only the reading order, never the stories or their visibility.
+  const [openingOrder] = useState(() => groups.flatMap((group) => group.stories.map((item) => item.id)));
+  const [storyId, setStoryId] = useState(initialStoryId);
+  const sessionOrder = useMemo(() => new Set(openingOrder), [openingOrder]);
+  const visible = useMemo(() => new Map(groups.flatMap((group) => group.stories.map((item) => [item.id, group] as const))), [groups]);
+  const order = useMemo(() => openingOrder.filter((id) => visible.has(id)), [openingOrder, visible]);
+  const position = order.indexOf(storyId);
+  const group = visible.get(storyId);
+  const authorStories = group?.stories.filter((item) => sessionOrder.has(item.id)) ?? [];
+  const storyIndex = authorStories.findIndex((item) => item.id === storyId);
+  const story = authorStories[storyIndex];
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const reply = replies[storyId] ?? "";
+  const highlightTitle = titles[storyId] ?? "";
+  const [viewersFor, setViewersFor] = useState<string | null>(null);
+  const viewersOpen = viewersFor === storyId;
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
 
-  const view = useMutation(trpc.extras.viewStory.mutationOptions({ onSuccess: invalidate }));
+  // A read receipt changes the story tray, not the entire active feed.
+  const view = useMutation(trpc.extras.viewStory.mutationOptions({
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: trpc.social.listStories2.queryKey() }),
+  }));
   const remove = useMutation(
     trpc.extras.deleteStory.mutationOptions({
       onSuccess: async () => {
@@ -65,9 +79,9 @@ function StoryViewer({
   );
   const replyMutation = useMutation(
     trpc.social.replyStory.mutationOptions({
-      onSuccess: async () => {
+      onSuccess: async (_, sent) => {
         toast.success(t("social.storyReplySent"));
-        setReply("");
+        setReplies((current) => current[sent.storyId]?.trim() === sent.text ? { ...current, [sent.storyId]: "" } : current);
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -97,7 +111,6 @@ function StoryViewer({
     trpc.social.addStoryToHighlight.mutationOptions({
       onSuccess: async () => {
         toast.success(t("social.storyHighlighted"));
-        setHighlightTitle("");
         await queryClient.invalidateQueries();
       },
       onError: (error) => toast.error(tError(error)),
@@ -113,16 +126,10 @@ function StoryViewer({
   });
 
   useEffect(() => {
-    setStoryIndex(0);
-  }, [groupIndex]);
-
-  // Drafts belong to one story: carrying a reply/highlight title to the
-  // next story would send it to the wrong author.
-  useEffect(() => {
-    setReply("");
-    setHighlightTitle("");
-    setViewersOpen(false);
-  }, [story?.id]);
+    // Removed/expired stories must disappear rather than falling through to
+    // the same numeric position (and potentially another author).
+    if (!story) onClose();
+  }, [story, onClose]);
 
   useEffect(() => {
     if (story && !story.mine && !story.seen) view.mutate({ storyId: story.id });
@@ -130,30 +137,19 @@ function StoryViewer({
   }, [story?.id]);
 
   const dialogRef = useModal(true, onClose);
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      // Arrows move the caret / change the select / seek the video
-      // while the user is interacting with a control, not the story.
-      if (isTypingTarget(event.target)) return;
-      if ((event.target as HTMLElement | null)?.tagName === "VIDEO") return;
-      if (event.key === "ArrowRight") next();
-      if (event.key === "ArrowLeft") previous();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  });
-
   if (!group || !story) return null;
 
-  function next() {
-    if (storyIndex < group!.stories.length - 1) setStoryIndex(storyIndex + 1);
-    else if (groupIndex < groups.length - 1) onGroupChange(groupIndex + 1);
-    else onClose();
+  function move(direction: 1 | -1) {
+    touch.current = null;
+    const target = order[position + direction];
+    if (target) {
+      setStoryId(target);
+      setViewersFor(null);
+    } else if (direction === 1) onClose();
   }
-  function previous() {
-    if (storyIndex > 0) setStoryIndex(storyIndex - 1);
-    else if (groupIndex > 0) onGroupChange(groupIndex - 1);
-  }
+  const swipeEnabled = story.mediaType !== "video" &&
+    !story.elements.some((item) => ["poll", "quiz", "question", "countdown"].includes(item.type));
+  const last = position === order.length - 1;
 
   return (
     <OverlayPortal>
@@ -165,18 +161,24 @@ function StoryViewer({
         aria-label={t("extras.viewStory", { name: group.user.name })}
         className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) sm:max-h-[92dvh]"
         onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target) ||
+              event.target.closest('input, textarea, select, video, [contenteditable="true"], [data-story-elements]')) return;
+          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            event.preventDefault();
+            move(event.key === "ArrowRight" ? 1 : -1);
+          }
+        }}
       >
         <div className="flex shrink-0 gap-1 px-4 pt-4" aria-hidden="true">
-          {group.stories.map((item, index) => (
+          {authorStories.map((item, index) => (
             <span
               key={item.id}
               className={`h-1 flex-1 rounded-full ${index <= storyIndex ? "bg-primary" : "bg-muted"}`}
             />
           ))}
         </div>
-        <p className="sr-only" role="status">
-          {t("extras.storyProgress", { current: storyIndex + 1, total: group.stories.length })}
-        </p>
         <div className="flex shrink-0 items-center gap-3 px-4 py-3">
           <UserAvatar name={group.user.name} image={group.user.image} size="sm" />
           <span className="min-w-0 flex-1">
@@ -195,7 +197,8 @@ function StoryViewer({
                 size="icon-sm"
                 className="min-h-11 min-w-11 text-muted-foreground rounded-full font-semibold"
                 aria-label={t("social.storyViewers")}
-                onClick={() => setViewersOpen((v) => !v)}
+                aria-expanded={viewersOpen}
+                onClick={() => setViewersFor(viewersOpen ? null : storyId)}
               >
                 <Eye className="size-4" aria-hidden="true" />
               </Button>
@@ -234,26 +237,55 @@ function StoryViewer({
             <X className="size-4" aria-hidden="true" />
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div key={story.id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
-          className={`relative flex min-h-80 items-center justify-center overflow-hidden ${
+          onTouchStart={(event) => {
+            touch.current = null;
+            if (!swipeEnabled || event.touches.length !== 1) return;
+            const finger = event.touches[0]!;
+            touch.current = { id: finger.identifier, x: finger.clientX, y: finger.clientY };
+          }}
+          onTouchMove={(event) => {
+            const start = touch.current;
+            if (!start) return;
+            const finger = event.touches[0];
+            if (event.touches.length !== 1 || !finger || finger.identifier !== start.id ||
+                (Math.abs(finger.clientY - start.y) > 18 && Math.abs(finger.clientY - start.y) > Math.abs(finger.clientX - start.x))) {
+              touch.current = null;
+            }
+          }}
+          onTouchCancel={() => { touch.current = null; }}
+          onTouchEnd={(event) => {
+            const start = touch.current;
+            touch.current = null;
+            const end = event.changedTouches[0];
+            if (!start || !end || end.identifier !== start.id || event.touches.length) return;
+            const dx = end.clientX - start.x;
+            const dy = end.clientY - start.y;
+            // Deliberate horizontal gestures only. Leave taps, vertical scroll,
+            // zoom and selection native. Close the last story explicitly.
+            if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(dy) || window.getSelection()?.toString()) return;
+            if (dx > 0 && position > 0) move(-1);
+            if (dx < 0 && !last) move(1);
+          }}
+          className={`relative mx-auto flex aspect-[4/5] w-[min(100%,20rem,36dvh)] items-center justify-center overflow-hidden rounded-2xl ${
             story.mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[story.background ?? "green"] ?? STORY_BACKGROUND_CLASSES.green)
           }`}
         >
           {story.mediaUrl && story.mediaType === "video" ? (
-            <video aria-label={t("extras.viewStory", { name: group.user.name })} src={story.mediaUrl} className="max-h-[60dvh] w-full object-cover" controls autoPlay playsInline />
+            <video aria-label={t("extras.viewStory", { name: group.user.name })} src={story.mediaUrl} className="absolute inset-0 h-full w-full object-cover" controls autoPlay playsInline />
           ) : story.mediaUrl ? (
             <img
               src={story.mediaUrl}
               alt={t("extras.storyPhotoAlt", { name: group.user.name })}
-              className="max-h-[60dvh] w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
             <p className="p-6 text-center text-2xl font-semibold break-words whitespace-pre-wrap">
               {story.text}
             </p>
           )}
-          <StoryElements story={story} />
+          <div className="contents" data-story-elements><StoryElements story={story} /></div>
         </div>
         {story.mediaUrl && story.text && (
           <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap">{story.text}</p>
@@ -289,7 +321,7 @@ function StoryViewer({
                 id="story-reply"
                 value={reply}
                 maxLength={1000}
-                onChange={(event) => setReply(event.target.value)}
+                onChange={(event) => setReplies({ ...replies, [storyId]: event.target.value })}
                 placeholder={t("social.storyReplyPlaceholder", { name: group.user.name })}
                 className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base"
               />
@@ -326,11 +358,16 @@ function StoryViewer({
               onSubmit={async (event) => {
                 event.preventDefault();
                 if (!highlightTitle.trim()) return;
-                const highlight = await createHighlight.mutateAsync({
-                  title: highlightTitle.trim(),
-                  coverUrl: story.mediaType === "image" ? story.mediaUrl : null,
-                });
-                addToHighlight.mutate({ storyId: story.id, highlightId: highlight.id });
+                try {
+                  const highlight = await createHighlight.mutateAsync({
+                    title: highlightTitle.trim(),
+                    coverUrl: story.mediaType === "image" ? story.mediaUrl : null,
+                  });
+                  await addToHighlight.mutateAsync({ storyId: story.id, highlightId: highlight.id });
+                  setTitles((current) => current[story.id]?.trim() === highlightTitle.trim() ? { ...current, [story.id]: "" } : current);
+                } catch {
+                  // The mutation's error handler shows the localized failure. Keep the draft for retry.
+                }
               }}
             >
               <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>
@@ -338,12 +375,12 @@ function StoryViewer({
                 <input
                   value={highlightTitle}
                   maxLength={40}
-                  onChange={(event) => setHighlightTitle(event.target.value)}
+                  onChange={(event) => setTitles({ ...titles, [storyId]: event.target.value })}
                   placeholder={t("social.highlightTitlePlaceholder")}
                   className={inputCls}
                 />
               </label>
-              <Button type="submit" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!highlightTitle.trim() || createHighlight.isPending}>
+              <Button type="submit" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={!highlightTitle.trim() || createHighlight.isPending || addToHighlight.isPending}>
                 <BookmarkPlus className="size-4" aria-hidden="true" /> {t("social.storyHighlightSave")}
               </Button>
             </form>
@@ -383,11 +420,16 @@ function StoryViewer({
 
         </div>
         <div className="flex shrink-0 items-center justify-between border-t border-border px-2 py-2">
-          <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold" onClick={previous}>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-11 min-w-0 rounded-full whitespace-normal text-center font-semibold" disabled={position <= 0} onClick={() => move(-1)}>
             <ChevronLeft className="size-4" aria-hidden="true" /> {t("extras.storyPrevious")}
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold" onClick={next}>
-            {t("extras.storyNext")} <ChevronRight className="size-4" aria-hidden="true" />
+          <span className="shrink-0 px-1 text-xs text-muted-foreground tabular-nums" role="status">
+            <span className="sr-only">{t("extras.storyProgress", { current: storyIndex + 1, total: authorStories.length })}</span>
+            <span aria-hidden="true">{storyIndex + 1} / {authorStories.length}</span>
+          </span>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-11 min-w-0 rounded-full whitespace-normal text-center font-semibold" onClick={() => move(1)}>
+            {last ? t("common.close") : t("extras.storyNext")}
+            {last ? <X className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
           </Button>
         </div>
       </div>
@@ -482,82 +524,90 @@ function ArchiveDialog({ open, onClose }: { open: boolean; onClose: () => void }
 export function StoriesBar({ currentUser }: { currentUser: { id: string; name: string; image?: string | null } }) {
   const { t } = useI18n();
   const query = useQuery(trpc.social.listStories2.queryOptions());
-  const [viewerGroup, setViewerGroup] = useState<number | null>(null);
+  const [viewerStory, setViewerStory] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const groups = (query.data?.items ?? []) as StoryGroup[];
-  const mineIndex = groups.findIndex((group) => group.user.id === currentUser.id);
+  const ownStories = groups.find((group) => group.user.id === currentUser.id);
   const others = groups.filter((group) => group.user.id !== currentUser.id);
+
+  function openViewer(group: StoryGroup) {
+    const start = group.stories.find((item) => !item.seen) ?? group.stories[0];
+    if (start) setViewerStory(start.id);
+  }
 
   return (
     <section aria-label={t("extras.storiesTitle")} className="mt-2.5">
       <h2 className="sr-only">{t("extras.storiesTitle")}</h2>
       <CoAuthorInvites />
-      <ul className="flex gap-3 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <li className="flex w-14 shrink-0 flex-col items-center gap-1">
-          <span className="relative">
-            <button
-              type="button"
-              className="cursor-pointer rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              aria-label={mineIndex >= 0 ? t("extras.viewStory", { name: currentUser.name }) : t("extras.addStory")}
-              onClick={() => (mineIndex >= 0 ? setViewerGroup(mineIndex) : setAdding(true))}
-            >
-              <span
-                className={`block rounded-avatar p-0.5 ${mineIndex >= 0 ? "bg-primary" : "border-2 border-dashed border-control-border"}`}
-              >
-                <UserAvatar name={currentUser.name} image={currentUser.image} size="lg" className="size-12 text-base" />
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={t("social.storyArchiveTitle")}
-              title={t("social.storyArchiveTitle")}
-              onClick={() => setArchiveOpen(true)}
-              className="absolute -top-3 -left-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <span className="flex size-6 items-center justify-center rounded-full border border-border bg-card">
-                <Archive className="size-3.5" aria-hidden="true" />
-              </span>
-            </button>
+      <div className="flex min-w-0 items-start gap-2">
+        <ul className="flex min-w-0 flex-1 snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <li className="w-16 shrink-0 snap-start">
             <button
               type="button"
               aria-label={t("extras.addStory")}
               onClick={() => setAdding(true)}
-              className="absolute -right-3 -bottom-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="group flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary">
-                <Plus className="size-3.5" aria-hidden="true" />
+              <span className="grid size-13 place-items-center rounded-avatar border border-dashed border-control-border bg-accent text-primary group-hover:border-primary">
+                <Plus className="size-5" aria-hidden="true" />
+              </span>
+              <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground" aria-hidden="true">
+                {t("extras.addStory")}
               </span>
             </button>
-          </span>
-          <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground">{t("extras.yourStory")}</span>
-        </li>
-        {others.map((group) => {
-          const unseen = group.stories.some((story) => !story.seen);
-          const index = groups.indexOf(group);
-          return (
-            <li key={group.user.id} className="flex w-16 shrink-0 flex-col items-center gap-1">
+          </li>
+          {ownStories && (
+            <li className="w-16 shrink-0 snap-start">
               <button
                 type="button"
-                className="cursor-pointer rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                aria-label={`${t("extras.viewStory", { name: group.user.name })}${unseen ? ` (${t("extras.storyUnseen")})` : ""}`}
-                onClick={() => setViewerGroup(index)}
+                aria-label={t("extras.viewStory", { name: currentUser.name })}
+                onClick={() => openViewer(ownStories)}
+                className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
-                <span className={`block rounded-avatar p-0.5 ${unseen ? "bg-primary" : "bg-muted"}`}>
-                  <UserAvatar name={group.user.name} image={group.user.image} size="lg" className="size-12 text-base" />
+                <span className="block rounded-avatar bg-primary p-0.5">
+                  <UserAvatar name={currentUser.name} image={currentUser.image} size="lg" className="size-12 text-base" />
+                </span>
+                <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground" aria-hidden="true">
+                  {t("extras.yourStory")}
                 </span>
               </button>
-              <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground" title={group.user.name}>{group.user.name}</span>
             </li>
-          );
-        })}
-      </ul>
-      {viewerGroup !== null && groups[viewerGroup] && (
+          )}
+          {others.map((group) => {
+            const unseen = group.stories.some((story) => !story.seen);
+            return (
+              <li key={group.user.id} className="w-16 shrink-0 snap-start">
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  aria-label={`${t("extras.viewStory", { name: group.user.name })}${unseen ? ` (${t("extras.storyUnseen")})` : ""}`}
+                  onClick={() => openViewer(group)}
+                >
+                  <span className={`block rounded-avatar p-0.5 ${unseen ? "bg-primary" : "bg-muted"}`}>
+                    <UserAvatar name={group.user.name} image={group.user.image} size="lg" className="size-12 text-base" />
+                  </span>
+                  <span className="w-full truncate text-center text-[11px] leading-4 text-muted-foreground" title={group.user.name} aria-hidden="true">{group.user.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <button
+          type="button"
+          aria-label={t("social.storyArchiveTitle")}
+          title={t("social.storyArchiveTitle")}
+          onClick={() => setArchiveOpen(true)}
+          className="mt-1 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Archive className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      {viewerStory !== null && (
         <StoryViewer
           groups={groups}
-          groupIndex={viewerGroup}
-          onClose={() => setViewerGroup(null)}
-          onGroupChange={setViewerGroup}
+          initialStoryId={viewerStory}
+          onClose={() => setViewerStory(null)}
         />
       )}
       <StoryEditorDialog open={adding} onClose={() => setAdding(false)} />

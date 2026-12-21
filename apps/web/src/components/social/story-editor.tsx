@@ -1,21 +1,23 @@
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eraser, ImagePlus, Pencil, Trash2, Type, Video } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Eraser, Focus, ImagePlus, Pencil, Smile, Trash2, Type, Undo2, Video } from "lucide-react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ContentSwatches } from "@/components/content-swatches";
 import { UserSearchPicker, inputCls, labelCls, type PersonUser } from "@/components/extras/shared";
 import { SimpleDialog } from "@/components/post-extras";
 import { useI18n } from "@/lib/i18n";
+import { storyQolCopy } from "@/lib/i18n/story-qol";
 import { uploadToStorage, uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
 
+import { completeStoryLayer, emptyLayers, layerReducer, STORY_LAYER_LIMIT, toLocalDateInput } from "./story-layer-state";
 import { StoryElements } from "./story-elements";
 import { STORY_BACKGROUNDS, STORY_BACKGROUND_CLASSES, STORY_DRAW_COLORS, type SocialStory, type StoryElement } from "./types";
 
-const STICKERS = ["❤️", "🔥", "😂", "👏", "🎉", "☕", "🌿", "⭐", "👀", "💯"];
+const STICKERS = ["❤️", "🔥", "😂", "👏", "🎉", "☕", "🌿", "⭐", "👀", "💯", "✨", "🫶", "🎵", "🌙", "🪩", "🎮", "📸", "🌈", "🍕", "🐢"];
 const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
 
 let elementSeq = 0;
@@ -32,26 +34,60 @@ async function uploadStoryVideo(file: File): Promise<string> {
 
 /**
  * Stories 2.0 editor: canvas preview with solid backgrounds, photo/video,
- * text and sticker elements (position sliders), freehand drawing,
+ * directly movable text and sticker layers, freehand drawing,
  * poll/quiz/question/countdown widgets, audience + co-author pickers.
  */
 export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
+  const copy = storyQolCopy(language);
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
   const [background, setBackground] = useState("green");
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<"image" | "video" | "text">("text");
   const [uploading, setUploading] = useState(false);
-  const [elements, setElements] = useState<StoryElement[]>([]);
+  const [layers, dispatch] = useReducer(layerReducer, emptyLayers);
+  const elements = layers.rows;
+  const selected = elements.find((element) => element.id === layers.selectedId);
+  const atLimit = elements.length >= STORY_LAYER_LIMIT;
+  const invalid = elements.find((element) => !completeStoryLayer(element));
+  const [tool, setTool] = useState<"stickers" | "widgets" | "background" | "draw" | null>(null);
+  const uploadVersion = useRef(0);
   const [audience, setAudience] = useState<"everyone" | "closeFriends" | "custom">("everyone");
   const [customIds, setCustomIds] = useState<string[]>([]);
   const [coAuthors, setCoAuthors] = useState<PersonUser[]>([]);
-  const [drawing, setDrawing] = useState(false);
+  const drawing = tool === "draw" && !atLimit;
   const [drawColor, setDrawColor] = useState<string>(STORY_DRAW_COLORS[0].color);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const focusNewLayer = useRef<string | null>(null);
   const currentStroke = useRef<Array<[number, number]> | null>(null);
+  const strokePointer = useRef<number | null>(null);
   const [, forceStroke] = useState(0);
+  useEffect(() => () => { uploadVersion.current++; }, []);
+  useEffect(() => {
+    if (!open) {
+      uploadVersion.current++;
+      setUploading(false);
+      currentStroke.current = null;
+      strokePointer.current = null;
+      setTool(null);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!selected || selected.id !== focusNewLayer.current) return;
+    focusNewLayer.current = null;
+    // The palette entry has disappeared: keep keyboard focus inside the editor.
+    // On small screens this also brings the new layer or its first field into view.
+    if (selected.type === "sticker") {
+      canvasRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+    } else {
+      const field = inspectorRef.current?.querySelector<HTMLInputElement>("input");
+      field?.focus();
+      if (field?.type === "text") field.select();
+    }
+  }, [selected]);
 
   const overview = useQuery({ ...trpc.social.friendsOverview.queryOptions(), enabled: open });
   const friends = overview.data?.friends ?? [];
@@ -63,31 +99,36 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
         setText("");
         setMediaUrl(null);
         setMediaType("text");
-        setElements([]);
+        dispatch({ type: "reset" });
+        setTool(null);
         setCustomIds([]);
         setCoAuthors([]);
         onClose();
-        await queryClient.invalidateQueries();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: trpc.social.listStories2.queryKey() }),
+          queryClient.invalidateQueries({ queryKey: trpc.social.myStoryArchive.queryKey() }),
+        ]);
       },
       onError: (error) => toast.error(tError(error)),
     }),
   );
 
   async function handleFile(file: File) {
+    const request = ++uploadVersion.current;
     setUploading(true);
     try {
-      if (file.type.startsWith("video/")) {
-        setMediaUrl(await uploadStoryVideo(file));
-        setMediaType("video");
-      } else {
-        setMediaUrl(await uploadImage(file, "story"));
-        setMediaType("image");
+      const video = file.type.startsWith("video/");
+      const url = await (video ? uploadStoryVideo(file) : uploadImage(file, "story"));
+      if (request === uploadVersion.current) {
+        setMediaUrl(url);
+        setMediaType(video ? "video" : "image");
       }
     } catch (error) {
+      if (request !== uploadVersion.current) return;
       const key = uploadErrorKey(error);
       toast.error(key ? t(key) : tError(error));
     } finally {
-      setUploading(false);
+      if (request === uploadVersion.current) setUploading(false);
     }
   }
 
@@ -119,22 +160,42 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
     myCoAuthorStatus: null,
   };
 
-  const addElement = (element: StoryElement) => setElements((rows) => [...rows.slice(-29), element]);
-  const updateElement = (id: string, patch: Partial<StoryElement>) =>
-    setElements((rows) => rows.map((row) => (row.id === id ? ({ ...row, ...patch } as StoryElement) : row)));
-  const removeElement = (id: string) => setElements((rows) => rows.filter((row) => row.id !== id));
+  const addElement = (element: StoryElement) => {
+    if (atLimit) return;
+    dispatch({ type: "add", element });
+    if (element.type !== "drawing") {
+      focusNewLayer.current = element.id;
+      setTool(null);
+    }
+  };
+  const cancelStroke = () => {
+    currentStroke.current = null;
+    strokePointer.current = null;
+    forceStroke((n) => n + 1);
+  };
+  const toggleTool = (next: NonNullable<typeof tool>) => {
+    cancelStroke();
+    setTool(current => current === next ? null : next);
+  };
+  const pickLayer = (id: string) => {
+    setTool(null);
+    dispatch({ type: "select", id });
+  };
+  const isAudienceMissing = audience === "custom" && customIds.length === 0;
+  const canPublish = Boolean(text.trim() || mediaUrl || elements.length) && !invalid && !isAudienceMissing && !uploading && !create.isPending;
+  const toolButton = "min-h-11 rounded-xl font-semibold";
 
   return (
-    <SimpleDialog open={open} title={t("extras.addStory")} onClose={onClose} footer={(
+    <SimpleDialog open={open} title={t("extras.addStory")} onClose={() => { if (!create.isPending) { uploadVersion.current++; onClose(); } }} footer={(
       <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
+          <label className="inline-flex min-h-11 min-w-11 justify-center cursor-pointer focus-within:ring-2 focus-within:ring-ring items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
             <ImagePlus className="size-4" aria-hidden="true" />
-            {uploading ? t("upload.uploading") : t("extras.storyAddPhoto")}
+            <span className="max-[450px]:sr-only">{uploading ? t("upload.uploading") : t("extras.storyAddPhoto")}</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
               className="sr-only"
-              disabled={uploading}
+              disabled={uploading || create.isPending}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void handleFile(file);
@@ -142,14 +203,14 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
               }}
             />
           </label>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
+          <label className="inline-flex min-h-11 min-w-11 justify-center cursor-pointer focus-within:ring-2 focus-within:ring-ring items-center gap-2 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted">
             <Video className="size-4" aria-hidden="true" />
-            {t("social.storyAddVideo")}
+            <span className="max-[450px]:sr-only">{t("social.storyAddVideo")}</span>
             <input
               type="file"
               accept="video/mp4,video/webm"
               className="sr-only"
-              disabled={uploading}
+              disabled={uploading || create.isPending}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void handleFile(file);
@@ -158,7 +219,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             />
           </label>
           {mediaUrl && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
+            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" disabled={uploading || create.isPending} onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
                 {t("common.clear")}
               </Button>
             )}
@@ -166,7 +227,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
         <Button
           type="button"
           className="min-h-11 shrink-0 rounded-full px-5 font-semibold"
-          disabled={(!text.trim() && !mediaUrl && elements.length === 0) || uploading || create.isPending}
+          disabled={!canPublish}
           onClick={() =>
             create.mutate({
               mediaUrl: mediaUrl ?? undefined,
@@ -184,33 +245,41 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
         </Button>
       </div>
     )}>
-      <div className="space-y-4">
+      <div className="space-y-4" inert={create.isPending}>
         <p className="text-sm text-muted-foreground">{t("extras.storyHint")}</p>
 
         <div
           ref={canvasRef}
-          className={`relative mx-auto flex aspect-[4/5] max-h-[40dvh] w-full max-w-[20rem] touch-none items-center justify-center overflow-hidden rounded-2xl ${
+          className={`relative mx-auto flex aspect-[4/5] w-[min(100%,20rem,36dvh)] select-none items-center justify-center overflow-hidden rounded-2xl ${drawing ? "touch-none cursor-crosshair" : "touch-pan-y"} ${
             mediaUrl ? "bg-muted" : (STORY_BACKGROUND_CLASSES[background] ?? STORY_BACKGROUND_CLASSES.green)
           }`}
           onPointerDown={(event) => {
-            if (!drawing) return;
-            (event.target as HTMLElement).setPointerCapture(event.pointerId);
+            if (!drawing || !event.isPrimary || event.button !== 0 || strokePointer.current !== null) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            strokePointer.current = event.pointerId;
             currentStroke.current = [canvasPoint(event)];
             forceStroke((n) => n + 1);
           }}
           onPointerMove={(event) => {
-            if (!drawing || !currentStroke.current) return;
-            currentStroke.current = [...currentStroke.current.slice(-599), canvasPoint(event)];
+            if (!drawing || strokePointer.current !== event.pointerId || !currentStroke.current) return;
+            const points = currentStroke.current;
+            // Keep the entire stroke shape at the API's 600-point ceiling, not just its tail.
+            if (points.length >= 600) currentStroke.current = points.filter((_, i) => i % 2 === 0);
+            currentStroke.current!.push(canvasPoint(event));
             forceStroke((n) => n + 1);
           }}
-          onPointerUp={() => {
-            if (!drawing || !currentStroke.current) return;
-            if (currentStroke.current.length >= 2) {
-              addElement({ id: nextId(), type: "drawing", color: drawColor, width: 4, points: currentStroke.current });
+          onPointerUp={(event) => {
+            if (!drawing || strokePointer.current !== event.pointerId || !currentStroke.current) return;
+            const end = canvasPoint(event);
+            const points = currentStroke.current;
+            if (points.length === 1 && (points[0][0] !== end[0] || points[0][1] !== end[1])) points.push(end);
+            if (points.length >= 2) {
+              addElement({ id: nextId(), type: "drawing", color: drawColor, width: 4, points });
             }
-            currentStroke.current = null;
-            forceStroke((n) => n + 1);
+            cancelStroke();
           }}
+          onPointerCancel={(event) => { if (strokePointer.current === event.pointerId) cancelStroke(); }}
+          onLostPointerCapture={(event) => { if (strokePointer.current === event.pointerId) cancelStroke(); }}
         >
           {mediaUrl && mediaType === "video" ? (
             <video src={mediaUrl} className="absolute inset-0 h-full w-full object-cover" muted loop autoPlay playsInline />
@@ -218,10 +287,14 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             <img src={mediaUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <p className="p-6 text-center text-2xl font-semibold break-words whitespace-pre-wrap">
-              {text || t("extras.storyTextPlaceholder")}
+              {text || (!elements.length && !currentStroke.current && t("extras.storyTextPlaceholder"))}
             </p>
           )}
-          <StoryElements story={previewStory} interactive={false} />
+          <StoryElements story={previewStory} interactive={false} editor={drawing ? undefined : {
+            selectedId: layers.selectedId,
+            onSelect: pickLayer,
+            onMove: (id, x, y) => dispatch({ type: "move", id, x, y }),
+          }} />
           {currentStroke.current && currentStroke.current.length >= 2 && (
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
               <polyline
@@ -248,23 +321,31 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           />
         </label>
 
-        <ContentSwatches
-          label={t("extras.storyBackground")}
-          options={STORY_BACKGROUNDS}
-          value={background}
-          swatches={STORY_BACKGROUND_CLASSES}
-          onChange={setBackground}
-        />
-
-        <fieldset className="rounded-2xl border border-border p-3">
+        <fieldset className="min-w-0 rounded-2xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">{t("social.storyElements")}</legend>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "text", text: t("social.storyTextElement"), x: 50, y: 30, size: 28 })}>
+          <div className="flex flex-wrap gap-1">
+            <Button type="button" size="sm" variant="outline" className={toolButton} disabled={atLimit} onClick={() => addElement({ id: nextId(), type: "text", text: t("social.storyTextElement"), x: 50, y: 30, size: 28 })}>
               <Type className="size-4" aria-hidden="true" /> {t("social.storyAddText")}
             </Button>
-            <Button type="button" size="sm" variant={drawing ? "default" : "outline"} className="min-h-11 rounded-full font-semibold" aria-pressed={drawing} onClick={() => setDrawing((v) => !v)}>
+            <Button type="button" size="sm" variant={tool === "stickers" ? "default" : "outline"} className={toolButton} disabled={atLimit} aria-expanded={tool === "stickers"} onClick={() => toggleTool("stickers")}>
+              <Smile className="size-4" aria-hidden="true" /> {t("social.storyStickers")}
+            </Button>
+            <Button type="button" size="sm" variant={drawing ? "default" : "outline"} className={toolButton} disabled={atLimit} aria-pressed={drawing} onClick={() => toggleTool("draw")}>
               <Pencil className="size-4" aria-hidden="true" /> {t("social.storyDraw")}
             </Button>
+            <Button type="button" size="sm" variant={tool === "widgets" ? "default" : "outline"} className={toolButton} disabled={atLimit} aria-expanded={tool === "widgets"} onClick={() => toggleTool("widgets")}>
+              {t("common.more")}
+            </Button>
+            {!mediaUrl && <Button type="button" size="sm" variant={tool === "background" ? "default" : "outline"} className={toolButton} aria-expanded={tool === "background"} onClick={() => toggleTool("background")}>
+              {t("extras.storyBackground")}
+            </Button>}
+            <Button type="button" size="sm" variant="ghost" className={toolButton} disabled={!layers.history.length} aria-label={copy.undoLayer} title={copy.undoLayer} onClick={() => { cancelStroke(); setTool(null); dispatch({ type: "undo" }); }}>
+              <Undo2 className="size-4" aria-hidden="true" /> {t("format.undo")}
+            </Button>
+          </div>
+          {atLimit && <p role="status" className="mt-2 text-sm text-muted-foreground">{copy.layerLimit}</p>}
+          {tool === "background" && !mediaUrl && <div className="mt-3"><ContentSwatches label={t("extras.storyBackground")} options={STORY_BACKGROUNDS} value={background} swatches={STORY_BACKGROUND_CLASSES} onChange={setBackground} /></div>}
+          {tool === "widgets" && !atLimit && <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => addElement({ id: nextId(), type: "poll", question: t("social.storyPollQuestion"), options: [t("social.storyYes"), t("social.storyNo")], x: 50, y: 65 })}>
               {t("social.storyAddPoll")}
             </Button>
@@ -292,9 +373,8 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             >
               {t("social.storyAddCountdown")}
             </Button>
-          </div>
-          <div className="mt-3">
-            <span className="text-sm font-medium">{t("social.storyStickers")}</span>
+          </div>}
+          {tool === "stickers" && !atLimit && <div className="mt-3">
             <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={t("social.storyStickers")}>
               {STICKERS.map((emoji) => (
                 <button
@@ -308,7 +388,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           {drawing && (
             <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("social.storyDrawColor")}>
               <span className="text-sm font-medium">{t("social.storyDrawColor")}</span>
@@ -327,15 +407,29 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
               <span className="text-xs text-muted-foreground">{t("social.storyDrawHint")}</span>
             </div>
           )}
-          {elements.length > 0 && (
-            <ul className="mt-3 space-y-3">
-              {elements.map((element) => (
-                <li key={element.id} className="rounded-xl border border-border p-3">
-                  <ElementEditor element={element} onChange={(patch) => updateElement(element.id, patch)} onRemove={() => removeElement(element.id)} />
-                </li>
-              ))}
-            </ul>
+          {selected && !drawing && (
+            <div ref={inspectorRef} className="mt-3 space-y-3 border-t border-border pt-3">
+              <label className={labelCls}>
+                {t("social.storyElements")}
+                <Select aria-label={t("social.storyElements")} value={selected.id} className={inputCls} onChange={(event) => pickLayer(event.target.value)}>
+                  {elements.map((row, i) => <option value={row.id} key={row.id}>
+                    {copy.layerNumber(i + 1)} · {row.type === "sticker" ? row.emoji : t(`social.storyElement.${row.type}` as const)}
+                  </option>)}
+                </Select>
+              </label>
+              <ElementEditor key={selected.id} element={selected}
+                position={elements.indexOf(selected)} total={elements.length}
+                onReorder={(step) => dispatch({ type: "reorder", id: selected.id, step })}
+                onFinishEdit={() => dispatch({ type: "finishEdit" })}
+                onChange={(patch, field) => dispatch({ type: "edit", id: selected.id, patch, field })}
+                onCenter={() => dispatch({ type: "move", id: selected.id, x: 50, y: 50 })}
+                onRemove={() => dispatch({ type: "remove", id: selected.id })} />
+              {"x" in selected && <p className="text-xs text-muted-foreground">{copy.moveHint}</p>}
+            </div>
           )}
+          {invalid && <button type="button" onClick={() => pickLayer(invalid.id)} className="mt-2 min-h-11 text-start text-sm font-medium underline">
+            {copy.layerNumber(elements.indexOf(invalid) + 1)}: {copy.finishLayer}
+          </button>}
         </fieldset>
 
         <label className={labelCls}>
@@ -358,6 +452,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
                     <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                       <input
                         type="checkbox"
+                        disabled={customIds.length >= 200 && !customIds.includes(friend.user.id)}
                         checked={customIds.includes(friend.user.id)}
                         onChange={(event) =>
                           setCustomIds((ids) =>
@@ -375,8 +470,8 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
           </fieldset>
         )}
 
-        <div>
-          <span className="text-sm font-medium">{t("social.storyCoAuthors")}</span>
+        <details className="rounded-xl border border-border px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("social.storyCoAuthors")}{coAuthors.length > 0 && ` (${coAuthors.length})`}</summary>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("social.storyCoAuthorsHint")}</p>
           {coAuthors.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-2">
@@ -396,7 +491,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             </ul>
           )}
           {coAuthors.length < 5 && (
-            <div className="mt-2">
+            <div className="my-2">
               <UserSearchPicker
                 label={t("social.storyAddCoAuthor")}
                 placeholder={t("social.searchPeople")}
@@ -405,7 +500,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
               />
             </div>
           )}
-        </div>
+        </details>
 
       </div>
     </SimpleDialog>
@@ -415,45 +510,56 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
 function ElementEditor({
   element,
   onChange,
-  onRemove,
+  onRemove, onCenter, onFinishEdit, onReorder, position, total,
 }: {
   element: StoryElement;
-  onChange: (patch: Partial<StoryElement>) => void;
+  onChange: (patch: Partial<StoryElement>, field?: string) => void;
+  onReorder: (step: -1 | 1) => void;
+  position: number;
+  total: number;
+  onCenter: () => void;
+  onFinishEdit: () => void;
   onRemove: () => void;
 }) {
-  const { t } = useI18n();
-  const position = "x" in element && (
-    <div className="mt-2 grid grid-cols-2 gap-3">
-      <label className="text-xs font-medium text-muted-foreground">
-        {t("social.storyPositionX")}
-        <input type="range" min={5} max={95} value={element.x} onChange={(e) => onChange({ x: Number(e.target.value) })} className="min-h-11 w-full" />
-      </label>
-      <label className="text-xs font-medium text-muted-foreground">
-        {t("social.storyPositionY")}
-        <input type="range" min={5} max={95} value={element.y} onChange={(e) => onChange({ y: Number(e.target.value) })} className="min-h-11 w-full" />
-      </label>
-    </div>
-  );
+  const { t, language } = useI18n();
+  const copy = storyQolCopy(language);
   return (
-    <div>
+    <div onBlur={onFinishEdit}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">{t(`social.storyElement.${element.type}` as never)}</span>
+        <div className="flex flex-wrap justify-end">
+          {total > 1 && <>
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11" disabled={position === total - 1} aria-label={t("beta5.persMoveUp", { name: copy.layerNumber(position + 1) })} title={t("beta5.persMoveUp", { name: copy.layerNumber(position + 1) })} onClick={() => onReorder(1)}><ArrowUp className="size-4" aria-hidden="true" /></Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11" disabled={position === 0} aria-label={t("beta5.persMoveDown", { name: copy.layerNumber(position + 1) })} title={t("beta5.persMoveDown", { name: copy.layerNumber(position + 1) })} onClick={() => onReorder(-1)}><ArrowDown className="size-4" aria-hidden="true" /></Button>
+          </>}
+          {"x" in element && <Button type="button" variant="ghost" size="sm" className="min-h-11 min-w-11" disabled={element.x === 50 && element.y === 50} aria-label={copy.center} title={copy.center} onClick={onCenter}><Focus className="size-4" aria-hidden="true" /></Button>}
         <Button type="button" size="sm" variant="ghost" className="min-h-11 text-muted-foreground hover:text-destructive rounded-full font-semibold" aria-label={t("common.delete")} onClick={onRemove}>
           {element.type === "drawing" ? <Eraser className="size-4" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}
-        </Button>
+        </Button></div>
       </div>
       {element.type === "text" && (
-        <input value={element.text} maxLength={200} onChange={(e) => onChange({ text: e.target.value })} className={inputCls} aria-label={t("social.storyAddText")} />
+        <input value={element.text} maxLength={200} onChange={(e) => onChange({ text: e.target.value }, "text")} className={inputCls} aria-label={t("social.storyAddText")} />
+      )}
+      {(element.type === "text" || element.type === "sticker") && (
+        <fieldset className="mt-2 flex flex-wrap gap-1">
+          <legend className="mb-1 text-xs font-medium text-muted-foreground">{t("monitoring.colSize")}</legend>
+          {(["S", "M", "L"] as const).map((token, i) => {
+            const size = element.type === "text" ? [20, 28, 40][i] : [32, 44, 64][i];
+            return <Button key={token} type="button" size="sm" className="min-h-11 min-w-11" variant={element.size === size ? "default" : "outline"} aria-pressed={element.size === size} onClick={() => { if (element.size !== size) onChange({ size }); }}>
+              {t(`settings.textSize${token}` as const)}
+            </Button>;
+          })}
+        </fieldset>
       )}
       {(element.type === "poll" || element.type === "quiz") && (
         <div className="space-y-2">
-          <input value={element.question} maxLength={140} onChange={(e) => onChange({ question: e.target.value })} className={inputCls} aria-label={t("social.storyPollQuestion")} />
+          <input value={element.question} maxLength={140} onChange={(e) => onChange({ question: e.target.value }, "question")} className={inputCls} aria-label={t("social.storyPollQuestion")} />
           {element.options.map((option, index) => (
             <div key={index} className="flex items-center gap-2">
               <input
                 value={option}
                 maxLength={60}
-                onChange={(e) => onChange({ options: element.options.map((o, i) => (i === index ? e.target.value : o)) })}
+                onChange={(e) => onChange({ options: element.options.map((o, i) => (i === index ? e.target.value : o)) }, `option-${index}`)}
                 className={inputCls}
                 aria-label={t("composer.optionN", { count: index + 1 })}
               />
@@ -479,21 +585,23 @@ function ElementEditor({
         </div>
       )}
       {element.type === "question" && (
-        <input value={element.prompt} maxLength={140} onChange={(e) => onChange({ prompt: e.target.value })} className={inputCls} aria-label={t("social.storyQuestionPrompt")} />
+        <input value={element.prompt} maxLength={140} onChange={(e) => onChange({ prompt: e.target.value }, "prompt")} className={inputCls} aria-label={t("social.storyQuestionPrompt")} />
       )}
       {element.type === "countdown" && (
         <div className="grid gap-2 sm:grid-cols-2">
-          <input value={element.label} maxLength={80} onChange={(e) => onChange({ label: e.target.value })} className={inputCls} aria-label={t("social.storyCountdownLabel")} />
+          <input value={element.label} maxLength={80} onChange={(e) => onChange({ label: e.target.value }, "label")} className={inputCls} aria-label={t("social.storyCountdownLabel")} />
           <input
             type="datetime-local"
-            value={element.endsAt.slice(0, 16)}
-            onChange={(e) => e.target.value && onChange({ endsAt: new Date(e.target.value).toISOString() })}
+            value={toLocalDateInput(element.endsAt)}
+            onChange={(e) => {
+              const date = new Date(e.target.value);
+              onChange({ endsAt: Number.isFinite(date.getTime()) ? date.toISOString() : "" }, "endsAt");
+            }}
             className={inputCls}
             aria-label={t("social.storyCountdownEnds")}
           />
         </div>
       )}
-      {position}
     </div>
   );
 }

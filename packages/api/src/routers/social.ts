@@ -812,32 +812,35 @@ export const socialRouter = router({
         }),
     )
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
       const elements = validateStoryElements(input.elements ?? []);
       const coAuthorIds = [...new Set(input.coAuthorIds ?? [])].filter((id) => id !== me);
-      for (const id of coAuthorIds) await requireUser(db, id);
-      const story = await db.story.create({
-        data: {
-          userId: me,
-          mediaUrl: input.mediaUrl ?? null,
-          text: input.text ?? null,
-          background: input.background ?? null,
-          expiresAt: new Date(Date.now() + DAY_MS),
-        },
+      for (const id of coAuthorIds) await requireUser(ctx.db, id);
+      // A story without metadata is a legacy story visible to everyone.
+      // Commit the content and its visibility rules together, or neither.
+      return ctx.db.$transaction(async (tx) => {
+        const story = await tx.story.create({
+          data: {
+            userId: me,
+            mediaUrl: input.mediaUrl ?? null,
+            text: input.text ?? null,
+            background: input.background ?? null,
+            expiresAt: new Date(Date.now() + DAY_MS),
+          },
+        });
+        const meta = await tx.storyMeta.create({
+          data: {
+            storyId: story.id,
+            authorId: me,
+            audience: input.audience,
+            customAudience: input.audience === "custom" ? [...new Set(input.customAudienceIds ?? [])] : undefined,
+            coAuthors: coAuthorIds.length ? coAuthorIds.map((userId) => ({ userId, status: "invited" })) : undefined,
+            elements: elements.length ? elements : undefined,
+            mediaType: input.mediaUrl ? input.mediaType : "text",
+          },
+        });
+        return { story: serializeStory(story, meta, me, true) };
       });
-      const meta = await db.storyMeta.create({
-        data: {
-          storyId: story.id,
-          authorId: me,
-          audience: input.audience,
-          customAudience: input.audience === "custom" ? [...new Set(input.customAudienceIds ?? [])] : null,
-          coAuthors: coAuthorIds.length ? coAuthorIds.map((userId) => ({ userId, status: "invited" })) : null,
-          elements: elements.length ? elements : null,
-          mediaType: input.mediaUrl ? input.mediaType : "text",
-        },
-      });
-      return { story: serializeStory(story, meta, me, true) };
     }),
 
   setStoryAudience: protectedProcedure
