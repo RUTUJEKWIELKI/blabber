@@ -217,19 +217,75 @@
   .product-content { max-inline-size: 73rem; }
   .product-story {
     display: grid;
-    align-items: start;
-    gap: 1.35rem 3rem;
+    gap: clamp(.85rem, 2vw, 1.25rem);
     padding-block: clamp(2.65rem, 8vw, 5.25rem);
     overflow-wrap: anywhere;
   }
 
-  .product-story header > p { margin-block-end: .5rem; color: var(--primary-text); font-size: .8125rem; font-weight: 700; }
+  .product-story header { margin-block-end: clamp(.15rem, 2vw, 1rem); }
+  .product-story header > p, .story-label {
+    color: var(--product-window-mark);
+    font-size: .8125rem;
+    font-weight: 720;
+  }
+  .product-story header > p { margin-block-end: .55rem; }
   .product-story h2, .product-builders h2 { font-size: clamp(1.8rem, 4.5vw, 3.15rem); font-weight: 710; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; }
-  .product-story li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: start; gap: .85rem; padding-block: 1rem; border-block-start: 1px solid var(--border); }
-  .product-story li:last-child { padding-block-end: 0; }
-  .product-story h3, .product-builders h3 { font-size: 1.125rem; font-weight: 680; }
-  .product-story li p, .product-builders li p { margin-block-start: .25rem; color: var(--muted-foreground); line-height: 1.55; }
-  .product-story-icon { inline-size: 2.65rem; block-size: 2.65rem; padding: .65rem; border: 1px solid var(--border); border-radius: .55rem; background: var(--card); color: var(--primary-text); }
+  .story-grid { display: grid; gap: inherit; }
+  .story-card, .story-arcade {
+    display: grid;
+    min-inline-size: 0;
+    align-content: space-between;
+    gap: clamp(.85rem, 2vw, 1.4rem);
+    border: 1px solid var(--product-window-line);
+    border-radius: 1rem;
+    padding: clamp(1rem, 3vw, 1.65rem);
+    color: var(--product-window-text);
+    background: var(--product-window-card);
+  }
+  .story-copy { min-inline-size: 0; }
+  .story-label { display: flex; align-items: center; gap: .45rem; }
+  .story-label svg { inline-size: 1rem; block-size: 1rem; flex: none; }
+  .story-copy h3 { color: var(--product-window-text); margin-block: .4rem; font-size: clamp(1.25rem, 2.4vw, 1.85rem); font-weight: 710; line-height: 1.16; text-wrap: balance; }
+  .story-body, .story-profile p { color: var(--product-window-dim); line-height: 1.53; }
+  .product-builders h3 { font-size: 1.125rem; font-weight: 680; }
+  .product-builders li p { margin-block-start: .25rem; color: var(--muted-foreground); line-height: 1.55; }
+
+  .story-feed, .story-chat, .story-profile {
+    min-inline-size: 0;
+    border: 1px solid var(--product-window-line);
+    border-radius: .75rem;
+    overflow: hidden;
+    background: var(--product-window-bg);
+  }
+  .story-feed > img { inline-size: 100%; block-size: clamp(6.5rem, 13vw, 10.25rem); object-fit: cover; }
+  .story-sample-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem .8rem; padding: .6rem .75rem; font-size: .825rem; font-weight: 650; }
+  .story-sample-footer span { display: flex; align-items: center; gap: .4rem; min-inline-size: 0; }
+  .story-sample-footer span:last-child { color: var(--product-window-mark); }
+  .story-sample-footer img { border-radius: 50%; }
+  .story-chat { display: grid; gap: .65rem; padding: .75rem; }
+  .story-chat div { justify-self: end; max-inline-size: 92%; border-radius: .85rem .85rem .2rem .85rem; padding: .55rem .75rem; background: var(--product-window-selection); }
+  .story-chat div:last-child { justify-self: start; border-radius: .85rem .85rem .85rem .2rem; background: var(--product-window-card); }
+  .story-chat strong, .story-profile span { display: block; color: var(--product-window-dim); font-size: .8rem; }
+  .story-chat p, .story-profile p { font-size: .875rem; }
+  .story-profile { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; padding: .85rem; }
+  .story-profile img { flex: none; border-radius: .65rem; }
+  .story-profile div { flex: 1 1 9rem; min-inline-size: 0; }
+  .story-profile p { margin-block-start: .2rem; }
+  .story-arcade {
+    --product-window-text: #f2f5ff;
+    --product-window-dim: #c4cce1;
+    --product-window-mark: #cad7ff;
+    border-color: #3a4163;
+    background: #222542;
+  }
+  .story-docs { display: inline-flex; align-items: center; gap: .35rem; min-block-size: 2.75rem; color: var(--product-window-mark); font-weight: 680; text-underline-offset: .2em; }
+  .story-docs:hover { text-decoration: underline; }
+  .story-docs:focus-visible { outline-color: #cad7ff; }
+  .story-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+  .story-games li { display: grid; align-content: center; justify-items: center; gap: .45rem; min-inline-size: 0; min-block-size: 5.6rem; padding: .55rem .4rem; border: 1px solid #536287; border-radius: .65rem; background: #303959; color: #eef4ff; text-align: center; font-size: .8rem; font-weight: 680; }
+  .story-games li:nth-child(2) { border-color: #77658b; background: #473957; color: #fbebff; }
+  .story-games li:nth-child(3) { border-color: #597e77; background: #304b4d; color: #d7fff1; }
+  .story-games svg { inline-size: 1.45rem; block-size: 1.45rem; }
 
   .product-builders {
     display: grid;
@@ -282,7 +338,11 @@
     }
     .product-window :is(.product-window-nav, .product-window-shelf) svg { inline-size: 1rem; block-size: 1rem; flex: none; }
     .product-window-nav li[data-current="true"] { color: var(--product-window-mark); background: var(--product-window-selection); font-weight: 680; }
-    .product-story { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+    .story-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+    .story-card-feed { grid-row: span 2; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+    .story-card-feed .story-feed { display: grid; grid-template-rows: minmax(12rem, 1fr) auto; }
+    .story-card-feed .story-feed > img { block-size: 100%; }
+    .story-arcade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
     .product-builders { grid-template-columns: minmax(0, .85fr) minmax(0, 1.5fr); }
     .product-builders ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

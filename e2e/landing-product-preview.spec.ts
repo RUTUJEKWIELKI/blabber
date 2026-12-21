@@ -65,3 +65,29 @@ test("Landing: product preview, language and account entry fit a narrow screen",
     expect(gaps!.below, "the active panel does not leave an empty preview frame").toBeLessThan(56);
   }
 });
+
+test("Landing: feature stories remain readable and games lead to the guide", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preparePage(page, "pl");
+  await page.goto("/#funkcje");
+
+  const showcase = page.locator("#funkcje");
+  await expect(showcase.getByRole("heading", { name: "Skąd ten plan na niedzielę?" })).toBeVisible();
+  for (const title of ["Znajdź zaproszenie", "Pożycz cienkopis", "Wpadnij następnym razem", "Przerwa między rozmowami"]) {
+    await expect(showcase.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+  const gameGuide = showcase.getByRole("link");
+  await expect(gameGuide).toHaveAttribute("href", "/docs/apps-and-games");
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await showcase.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return Array.from(element.querySelectorAll("h3, img, a, .story-games > li")).every((child) => {
+        const bounds = child.getBoundingClientRect();
+        return bounds.left >= left - 1 && bounds.right <= right + 1;
+      });
+    })).toBe(true);
+    await expect(gameGuide).toBeVisible();
+  }
+});

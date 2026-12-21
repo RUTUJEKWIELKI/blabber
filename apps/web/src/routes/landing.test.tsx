@@ -217,19 +217,17 @@ describe("public landing page", () => {
     expect(screen.queryByText(t("landing.checkingAccount"))).not.toBeInTheDocument();
   });
 
-  it("presents the three parts of the story in order, without external actions", async () => {
+  it("presents the three parts of the story in order and links to the games guide", async () => {
     renderLanding();
 
     const story = within(await screen.findByRole("region", { name: t("landing.story.title") }));
-    const items = story.getAllByRole("listitem");
+    const items = within(story.getAllByRole("list")[0]!).getAllByRole("listitem");
     expect(items).toHaveLength(3);
     const titles = ["landing.story.feedTitle", "landing.story.conversationTitle", "landing.story.profileTitle"] as const;
     titles.forEach((key, index) => {
       expect(within(items[index]!).getByRole("heading", { level: 3, name: t(key) })).toBeInTheDocument();
     });
-    for (const link of story.queryAllByRole("link")) {
-      expect(link.getAttribute("href")).not.toMatch(/^https?:/);
-    }
+    expect(story.getByRole("link")).toHaveAttribute("href", "/docs/apps-and-games");
   });
 
   it("final CTA shows registration and sign-in for open registration, not a closed beta form", async () => {

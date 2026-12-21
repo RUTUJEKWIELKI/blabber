@@ -33,3 +33,32 @@ export function productLandingCopy(language: LanguagePreference) {
   const [headline, continuation, summary, builderTitle, hostTitle, hostBody, apiTitle, apiBody, documentation] = copy[language];
   return { headline, continuation, summary, builderTitle, hostTitle, hostBody, apiTitle, apiBody, documentation };
 }
+
+export const showcaseGamesCopy = {
+  en: ["A break between conversations", "Try three games in your browser and share a challenge with a friend."],
+  pl: ["Przerwa między rozmowami", "Zagraj w jedną z trzech gier w przeglądarce i podeślij znajomym wyzwanie."],
+  de: ["Eine Pause zwischen Gesprächen", "Probiere drei Spiele im Browser aus und schick Freunden eine Herausforderung."],
+  es: ["Una pausa entre conversaciones", "Prueba tres juegos en el navegador y reta a un amigo."],
+  fr: ["Une pause entre deux discussions", "Essayez trois jeux dans votre navigateur et lancez un défi à un ami."],
+  uk: ["Перерва між розмовами", "Спробуйте три ігри у браузері та киньте виклик другу."],
+  cs: ["Pauza mezi rozhovory", "Vyzkoušejte tři hry v prohlížeči a vyzvěte kamaráda."],
+  da: ["En pause mellem samtalerne", "Prøv tre spil i browseren, og udfordr en ven."],
+  el: ["Ένα διάλειμμα ανάμεσα στις συζητήσεις", "Δοκιμάστε τρία παιχνίδια στο πρόγραμμα περιήγησης και προκαλέστε έναν φίλο."],
+  fi: ["Tauko keskustelujen välissä", "Kokeile kolmea peliä selaimessa ja haasta kaverisi."],
+  hi: ["बातचीत के बीच एक छोटा ब्रेक", "ब्राउज़र में तीन गेम आज़माएँ और किसी दोस्त को चुनौती भेजें।"],
+  hu: ["Szünet két beszélgetés között", "Próbálj ki három böngészős játékot, és hívj ki egy barátot."],
+  id: ["Jeda di sela obrolan", "Coba tiga game di browser dan ajak teman menerima tantangan."],
+  it: ["Una pausa tra una conversazione e l’altra", "Prova tre giochi nel browser e sfida un amico."],
+  ja: ["会話の合間にひと休み", "ブラウザーで遊べる3つのゲームを試して、友達にチャレンジを送りましょう。"],
+  ko: ["대화 사이에 잠깐 쉬어 가세요", "브라우저에서 세 가지 게임을 해 보고 친구에게 도전장을 보내 보세요."],
+  nb: ["En pause mellom samtalene", "Prøv tre spill i nettleseren, og utfordre en venn."],
+  nl: ["Even pauze tussen gesprekken", "Probeer drie spellen in je browser en daag een vriend uit."],
+  "pt-BR": ["Uma pausa entre conversas", "Experimente três jogos no navegador e mande um desafio a um amigo."],
+  ro: ["O pauză între conversații", "Încearcă trei jocuri în browser și provoacă un prieten."],
+  sv: ["En paus mellan samtalen", "Testa tre spel i webbläsaren och utmana en vän."],
+  th: ["พักสักครู่ระหว่างการสนทนา", "ลองเล่นสามเกมในเบราว์เซอร์แล้วส่งคำท้าให้เพื่อน"],
+  tr: ["Sohbetler arasında bir mola", "Tarayıcında üç oyun dene ve bir arkadaşına meydan oku."],
+  vi: ["Nghỉ một chút giữa các cuộc trò chuyện", "Thử ba trò chơi trên trình duyệt và gửi thử thách cho bạn bè."],
+  "zh-Hans": ["聊累了，休息一下", "在浏览器里试玩三款游戏，再向好友发起挑战。"],
+  "zh-Hant": ["聊天之餘，休息一下", "在瀏覽器裡試玩三款遊戲，再向好友發出挑戰。"],
+} satisfies Record<LanguagePreference, readonly [string, string]>;
