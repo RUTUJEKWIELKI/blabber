@@ -61,3 +61,32 @@ test("Profile: a decorative cover stays compact without shrinking an uploaded co
   await expect(cover.locator("img")).toHaveJSProperty("naturalWidth", 1);
   expect(await cover.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(decorativeHeight);
 });
+
+test("Profile QR keeps a long unbroken profile name and close control visible on phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 470 });
+  const account = { ...uniqueUser("qr"), name: "AlexanderthephotographeranddesignerfromGdansk" };
+  await register(page, account);
+  await page.goto("/profile");
+  const opener = page.getByRole("button", { name: "Profile QR", exact: true });
+  await opener.click();
+  const title = `${account.name} on incommon`;
+  const dialog = page.getByRole("dialog", { name: title, exact: true });
+  const close = dialog.getByRole("button", { name: "Close dialog", exact: true });
+  await expect(dialog.getByRole("img", { name: title, exact: true })).toBeVisible();
+  await expect(close).toBeInViewport({ ratio: 0.99 });
+  await expect(async () => {
+    const [frame, heading, button] = await Promise.all([
+      dialog.boundingBox(),
+      dialog.getByRole("heading", { name: title, exact: true }).boundingBox(),
+      close.boundingBox(),
+    ]);
+    if (!frame || !heading || !button) throw new Error("Missing QR dialog header");
+    expect(heading.x).toBeGreaterThanOrEqual(frame.x);
+    expect(heading.x + heading.width).toBeLessThanOrEqual(button.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  }).toPass({ timeout: 5000 });
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
