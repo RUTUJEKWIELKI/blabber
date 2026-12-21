@@ -105,7 +105,8 @@ export function Search2({ viewerId, query, onRunSearch, kind, from, to, mediaOnl
             {history.data.map((item) => (
               <li key={item.id} className="min-w-0 max-w-full">
                 <button type="button" onClick={() => onRunSearch(item.query)}
-                  className="min-h-11 max-w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                  title={item.query}
+                  className="block min-h-11 max-w-full cursor-pointer truncate rounded-xl border border-border bg-card px-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                   {item.query}
                 </button>
               </li>
@@ -127,9 +128,9 @@ export function Search2({ viewerId, query, onRunSearch, kind, from, to, mediaOnl
             {saved.data.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <button type="button" onClick={() => onRunSearch(item.query, item.filters?.mediaOnly)}
-                  className="min-h-11 min-w-0 flex-1 cursor-pointer text-left text-sm focus-visible:outline-2 focus-visible:outline-ring">
-                  <span className="font-semibold">{item.name}</span>{" "}
-                  <span className="text-muted-foreground">{item.query}</span>
+                  className="min-h-11 min-w-0 basis-36 grow cursor-pointer text-start text-sm focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="block truncate font-semibold" title={item.name}>{item.name}</span>
+                  <span className="block truncate text-muted-foreground" title={item.query}>{item.query}</span>
                 </button>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" checked={item.alertEnabled} className="size-4 accent-primary"

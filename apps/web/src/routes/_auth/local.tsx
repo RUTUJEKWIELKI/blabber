@@ -61,20 +61,20 @@ function LocalPage() {
       <section className="py-6 sm:py-8">
         <PageHeader title={t("extras.localTitle")} subtitle={t("extras.localSubtitle")} />
         {currentRegion && (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-text">
-            <MapPin className="size-4" aria-hidden="true" />
+          <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-sm font-medium text-primary-text [overflow-wrap:anywhere]">
+            <MapPin className="size-4 shrink-0" aria-hidden="true" />
             {t("extras.localRegionIs", { region: currentRegion })}
           </p>
         )}
 
         <form
-          className={`${panelCls} mt-6 flex flex-wrap items-end gap-2`}
+          className={`${panelCls} mt-5 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]`}
           onSubmit={(event) => {
             event.preventDefault();
             save.mutate({ region: region.trim() || undefined });
           }}
         >
-          <label className={`${labelCls} min-w-48 flex-1`}>
+          <label className={`${labelCls} min-w-0`}>
             {t("extras.localRegionLabel")}
             <input
               value={region}
@@ -84,7 +84,7 @@ function LocalPage() {
               className={inputCls}
             />
           </label>
-          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={save.isPending}>
+          <Button type="submit" className="min-h-11 rounded-xl font-semibold" disabled={save.isPending}>
             {t("extras.localRegionSave")}
           </Button>
         </form>

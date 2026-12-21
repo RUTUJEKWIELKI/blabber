@@ -31,10 +31,10 @@ export type PersonUser = {
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="sticky top-0 z-(--layer-sticky) -mx-1 bg-background/90 px-1 py-3 backdrop-blur-sm">
-      <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-    </div>
+    <header className="room-section-heading">
+      <h1>{title}</h1>
+      <p className="room-section-description">{subtitle}</p>
+    </header>
   );
 }
 
@@ -126,7 +126,7 @@ export function PersonRow({
       <Link
         to="/users/$userId"
         params={{ userId: user.id }}
-        className="flex min-w-0 flex-1 items-center gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-h-11 min-w-0 flex-[1_1_12rem] items-center gap-3 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <UserAvatar name={user.name} image={user.image} />
         <span className="min-w-0">
@@ -145,7 +145,7 @@ export function PersonRow({
         </span>
       </Link>
       {!user.isSelf && (
-        <span className="flex shrink-0 flex-wrap gap-2">
+        <span className="flex max-w-full flex-wrap gap-2">
           <MessageButton userId={user.id} />
           <FollowButton userId={user.id} name={user.name} isFollowing={Boolean(user.isFollowing)} />
         </span>

@@ -129,3 +129,25 @@ test("Explore opens with the community directory and archive pages reflow on pho
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });
+
+test("Key secondary pages keep one main landmark and fit a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await register(page);
+  for (const [path, title] of [
+    ["/search", "Search"],
+    ["/spaces", "Spaces"],
+    ["/developers", "Developer settings"],
+    ["/status", "Status"],
+  ] as const) {
+    await test.step(`${title} opens directly without sideways scrolling`, async () => {
+      await page.goto(path);
+      const main = page.getByRole("main");
+      await expect(main).toHaveCount(1);
+      await expect(main.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => {
+        const root = document.documentElement;
+        return root.scrollWidth - root.clientWidth;
+      })).toBeLessThanOrEqual(1);
+    });
+  }
+});

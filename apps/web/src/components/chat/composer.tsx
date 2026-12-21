@@ -373,7 +373,7 @@ function ScopedComposer({
         rootRef.current = element;
         fullscreen.ref.current = element;
       }}
-      className={`border-t border-border bg-card px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto" : ""}`}
+      className={`room-thread-composer shrink-0 border-t border-border bg-card px-2.5 pt-2.5 sm:px-3 ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "max-h-[70%] overflow-y-auto overscroll-contain pb-2.5"}`}
     >
       {replyTo && (
         <div className="mb-2 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm">
@@ -542,94 +542,99 @@ function ScopedComposer({
             fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
           />
         )}
-        <div className="flex flex-wrap items-end gap-1">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,audio/webm,audio/mpeg,audio/ogg,application/pdf,text/plain,application/zip"
-            className="hidden"
-            aria-label={t("chat.attach")}
-            onChange={(event) => {
-              pickFile(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-          <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
-            <Paperclip className="size-5" aria-hidden="true" />
-          </button>
-          {gifConfigured && (
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-end">
+          <div className="flex min-w-0 flex-[1_1_auto] items-end gap-1">
+            <textarea
+              ref={textareaRef}
+              value={text}
+              rows={1}
+              onFocus={() => setEditorFocused(true)}
+              onBlur={() => setEditorFocused(false)}
+              onChange={(event) => richEditor.onValueChange(event.target.value)}
+              onKeyDown={(event) => {
+                // Some IMEs clear isComposing before the final Enter (keyCode 229).
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                if (richEditor.handleKeyDown(event)) return;
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+              onPaste={(event) => {
+                const file = [...event.clipboardData.files][0];
+                if (file) pickFile(file);
+              }}
+              placeholder={t("chat.messagePlaceholder")}
+              aria-label={t("chat.messagePlaceholder")}
+              maxLength={4000}
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            />
+            {text.trim() || attachment ? (
+              <Button
+                type="button"
+                size="icon"
+                className="rounded-xl"
+                aria-label={t("chat.send")}
+                disabled={send.isPending || uploading}
+                onClick={() => void submit()}
+              >
+                <SendHorizontal className="size-5" aria-hidden="true" />
+              </Button>
+            ) : (
+              <button type="button" aria-label={t("chat.recordVoice")} className={toolButton} disabled={uploading} onClick={() => void startRecording()}>
+                <Mic className="size-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,audio/webm,audio/mpeg,audio/ogg,application/pdf,text/plain,application/zip"
+              className="hidden"
+              aria-label={t("chat.attach")}
+              onChange={(event) => {
+                pickFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
+              <Paperclip className="size-5" aria-hidden="true" />
+            </button>
+            {gifConfigured && (
+              <button
+                type="button"
+                aria-label={t("etap1.gif")}
+                aria-pressed={panel === "gif"}
+                className={toolButton}
+                onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+              >
+                <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
+              </button>
+            )}
             <button
               type="button"
-              aria-label={t("etap1.gif")}
-              aria-pressed={panel === "gif"}
+              aria-label={t("chat.stickers")}
+              aria-pressed={panel === "stickers"}
               className={toolButton}
-              onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+              onClick={() => setPanel(panel === "stickers" ? "none" : "stickers")}
             >
-              <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
+              <Sticker className="size-5" aria-hidden="true" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={t("chat.stickers")}
-            aria-pressed={panel === "stickers"}
-            className={toolButton}
-            onClick={() => setPanel(panel === "stickers" ? "none" : "stickers")}
-          >
-            <Sticker className="size-5" aria-hidden="true" />
-          </button>
-          {!compact && (
-            <>
-              <button type="button" aria-label={t("chat.poll")} aria-pressed={panel === "poll"} className={toolButton} onClick={() => setPanel(panel === "poll" ? "none" : "poll")}>
-                <BarChart3 className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.schedule")} aria-pressed={panel === "schedule"} className={toolButton} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}>
-                <CalendarClock className="size-5" aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={t("chat.disappearing")} aria-pressed={panel === "disappearing"} className={toolButton} onClick={() => setPanel(panel === "disappearing" ? "none" : "disappearing")}>
-                <Timer className="size-5" aria-hidden="true" />
-              </button>
-            </>
-          )}
-          <textarea
-            ref={textareaRef}
-            value={text}
-            rows={1}
-            onFocus={() => setEditorFocused(true)}
-            onBlur={() => setEditorFocused(false)}
-            onChange={(event) => richEditor.onValueChange(event.target.value)}
-            onKeyDown={(event) => {
-              // Some IMEs clear isComposing before the final Enter (keyCode 229).
-              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-              if (richEditor.handleKeyDown(event)) return;
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-            onPaste={(event) => {
-              const file = [...event.clipboardData.files][0];
-              if (file) pickFile(file);
-            }}
-            placeholder={t("chat.messagePlaceholder")}
-            aria-label={t("chat.messagePlaceholder")}
-            maxLength={4000}
-            className="order-first max-h-32 min-h-11 w-full min-w-0 flex-none resize-y rounded-[22px] border border-border bg-card px-4 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 sm:order-none sm:w-auto sm:flex-1"
-          />
-          {text.trim() || attachment ? (
-            <Button
-              type="button"
-              className="ml-auto min-h-11 min-w-11 sm:ml-0 rounded-full font-semibold"
-              aria-label={t("chat.send")}
-              disabled={send.isPending || uploading}
-              onClick={() => void submit()}
-            >
-              <SendHorizontal className="size-5" aria-hidden="true" />
-            </Button>
-          ) : (
-            <button type="button" aria-label={t("chat.recordVoice")} className={`${toolButton} ml-auto sm:ml-0`} disabled={uploading} onClick={() => void startRecording()}>
-              <Mic className="size-5" aria-hidden="true" />
-            </button>
-          )}
+            {!compact && (
+              <>
+                <button type="button" aria-label={t("chat.poll")} aria-pressed={panel === "poll"} className={toolButton} onClick={() => setPanel(panel === "poll" ? "none" : "poll")}>
+                  <BarChart3 className="size-5" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label={t("chat.schedule")} aria-pressed={panel === "schedule"} className={toolButton} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}>
+                  <CalendarClock className="size-5" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label={t("chat.disappearing")} aria-pressed={panel === "disappearing"} className={toolButton} onClick={() => setPanel(panel === "disappearing" ? "none" : "disappearing")}>
+                  <Timer className="size-5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
         </div>
         </>
       )}

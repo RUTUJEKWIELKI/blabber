@@ -153,11 +153,11 @@ export function Personalize() {
       }}>
       {/* Reserve the mobile header, bottom navigation and sticky actions when tabbing. */}
       <fieldset disabled={busy}
-        className="min-w-0 space-y-4 disabled:opacity-70 [&_:is(input,summary,button)]:scroll-mt-16 [&_:is(input,summary,button)]:scroll-mb-[calc(12rem+var(--safe-bottom))] md:[&_:is(input,summary,button)]:scroll-mb-24">
+        className="min-w-0 space-y-4 disabled:opacity-70 [&_:is(input,select,summary,button)]:scroll-mt-16 [&_:is(input,select,summary,button)]:scroll-mb-[calc(12rem+var(--safe-bottom))] md:[&_:is(input,select,summary,button)]:scroll-mb-24">
         <ThemeEditor prefs={prefs} update={update} suppressed={suppressed} />
         <NavigationEditor prefs={prefs} update={update} />
         <ShortcutEditor prefs={prefs} update={update} errors={errors} />
-        <section className="grid gap-2 @xl:grid-cols-2">
+        <section className="grid min-w-0 gap-2 rounded-2xl border border-border bg-card p-2 @sm:grid-cols-2">
           <Button type="button" variant="outline" disabled={invalid}
             onClick={() => downloadJson("incommon-personalization.json", payload(prefs))}>
             <Download aria-hidden="true" /> {t("beta5.persExport")}
@@ -174,8 +174,8 @@ export function Personalize() {
             }} />
         </section>
       </fieldset>
-      <footer className={`flex items-center justify-end gap-2 rounded-2xl border border-border bg-card p-2 ${dirty ? "sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-(--layer-sticky) shadow-(--shadow-popover) md:bottom-3" : ""}`}>
-        {draft && <p role="status" className="me-auto hidden ps-2 text-sm text-muted-foreground @xl:block">{t("beta5.persUnsaved")}</p>}
+      <footer className={`flex min-w-0 flex-wrap items-center justify-end gap-2 rounded-2xl border border-border bg-card p-2 ${dirty ? "sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-(--layer-sticky) shadow-(--shadow-popover) md:bottom-3" : ""}`}>
+        {draft && <p role="status" className="me-auto min-w-0 basis-full px-2 text-sm text-muted-foreground wrap-anywhere @xl:basis-auto">{t("beta5.persUnsaved")}</p>}
         {draft && (
           <Button type="button" size="sm" variant="ghost" className="min-w-0 shrink px-2 @max-sm:size-11"
             aria-label={t("beta5.persDiscard")} title={t("beta5.persDiscard")}
@@ -183,7 +183,7 @@ export function Personalize() {
             <Undo2 aria-hidden="true" /> <strong className="hidden font-medium @sm:inline">{t("beta5.persDiscard")}</strong>
           </Button>
         )}
-        <Button type="submit" className="min-w-24 @max-sm:grow" disabled={busy || invalid || !dirty}>
+        <Button type="submit" className="min-w-24 @max-sm:grow" size="sm" disabled={busy || invalid || !dirty}>
           {save.isPending ? t("common.saving") : t("common.save")}
         </Button>
       </footer>

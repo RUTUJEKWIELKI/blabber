@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Orbit, Pin, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Orbit, Pin, Plus, Shapes } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +16,6 @@ import {
   type PersonUser,
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
-import { Shapes } from "lucide-react";
 import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
@@ -92,8 +91,8 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.spaceBack")}
       </button>
-      <h2 className="mt-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{space.name}</h2>
-      {space.description && <p className="mt-1 text-sm text-muted-foreground">{space.description}</p>}
+      <h2 dir="auto" className="mt-2 [overflow-wrap:anywhere] text-[21px] leading-7 font-[650] tracking-[-0.01em]">{space.name}</h2>
+      {space.description && <p dir="auto" className="mt-1 whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere]">{space.description}</p>}
       <p className="mt-1 text-xs text-muted-foreground">
         {t("extras.spaceOwner", { name: space.owner.name })} ·{" "}
         {t("extras.spaceChannels", { count: space.channelCount })}
@@ -214,6 +213,8 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
           <p className="mt-1 text-sm text-muted-foreground">{t("extras.spaceChooseConversation")}</p>
           {conversations.isPending ? (
             <LoadingLine />
+          ) : conversations.isError ? (
+            <ErrorLine />
           ) : !mine.length ? (
             <p className="mt-3 text-sm text-muted-foreground">{t("extras.spaceNoOwnConversations")}</p>
           ) : (
@@ -305,27 +306,34 @@ function SpacesPage() {
               ) : !spaces.data.items.length ? (
                 <EmptyBox>{t("extras.spaceEmpty")}</EmptyBox>
               ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
                   {(spaces.data.items as Space[]).map((space) => (
-                    <li key={space.id} className={panelCls}>
-                      <span className="block truncate text-[17px] leading-6 font-semibold">{space.name}</span>
-                      {space.description && (
-                        <span className="block truncate text-sm text-muted-foreground">{space.description}</span>
-                      )}
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {t("extras.spaceOwner", { name: space.owner.name })} ·{" "}
-                        {t("extras.spaceChannels", { count: space.channelCount })}
-                        {space.mine ? ` · ${t("extras.spaceMine")}` : ""}
-                      </span>
-                      <Button
+                    <li key={space.id} className="min-w-0">
+                      <button
                         type="button"
-                        size="sm"
-                        variant="outline"
-                        className="mt-3 min-h-11 rounded-full font-semibold"
+                        aria-labelledby={`space-open-${space.id} space-name-${space.id}`}
+                        className="group flex h-full w-full cursor-pointer flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-start shadow-(--shadow-card) transition-colors hover:border-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
                         onClick={() => setOpenSpaceId(space.id)}
                       >
-                        {t("extras.open")}
-                      </Button>
+                        <span className="flex w-full items-start gap-3">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary-text">
+                            <Orbit className="size-5" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span id={`space-name-${space.id}`} dir="auto" className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">{space.name}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">{t("extras.spaceOwner", { name: space.owner.name })}</span>
+                          </span>
+                          <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary-text rtl:rotate-180" aria-hidden="true" />
+                        </span>
+                        {space.description && (
+                          <span dir="auto" className="line-clamp-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{space.description}</span>
+                        )}
+                        <span className="mt-auto flex w-full flex-wrap gap-x-2 gap-y-1 border-t border-border pt-2.5 text-xs text-muted-foreground">
+                          <span>{t("extras.spaceChannels", { count: space.channelCount })}</span>
+                          {space.mine && <span className="font-medium text-primary-text">{t("extras.spaceMine")}</span>}
+                        </span>
+                        <span className="sr-only" id={`space-open-${space.id}`}>{t("extras.open")}</span>
+                      </button>
                     </li>
                   ))}
                 </ul>

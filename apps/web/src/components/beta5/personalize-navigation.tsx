@@ -70,10 +70,10 @@ export function NavigationEditor({ prefs, update }: EditorProps) {
           const group = order.filter(id => pages.some(page => page === id));
           return (
             <details key={title} className="group py-1">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-control px-2 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 min-w-0 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 {t(title)}
-                <small className="ms-auto text-sm font-normal text-muted-foreground tabular-nums" dir="ltr">
+                <small className="ms-auto shrink-0 text-sm font-normal text-muted-foreground tabular-nums" dir="ltr">
                   {formatNumber(group.filter(id => !hidden.has(id)).length)} / {formatNumber(group.length)}
                 </small>
                 <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
@@ -131,8 +131,8 @@ export function ShortcutEditor({ prefs, update, errors }: EditorProps & { errors
           const errorId = `shortcut-error-${id}`;
           return (
             <li key={id} className="min-w-0">
-              <label className="flex items-center gap-2 text-sm font-medium">
-                {t(labelKey)}
+              <label className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                <span className="min-w-0 wrap-anywhere">{t(labelKey)}</span>
                 <kbd className="ms-auto rounded-md border border-border bg-muted px-2 py-1 text-xs" aria-hidden="true">{GO_KEY}</kbd>
                 <small className="text-sm" aria-hidden="true">+</small>
                 <Input value={prefs.shortcuts[id] ?? ""} maxLength={1} placeholder={defaultKey}

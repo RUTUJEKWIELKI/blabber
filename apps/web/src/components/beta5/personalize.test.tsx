@@ -52,7 +52,9 @@ describe("Personalize", () => {
     const { user, write } = open();
     await screen.findByRole("img", { name: "Live preview" });
     expect(submit()).toBeDisabled();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
     await user.type(accent(), "#12");
+    expect(screen.getByRole("status")).toHaveTextContent("Unsaved changes");
     expect(accent()).toBeInvalid();
     expect(submit()).toBeDisabled();
     await user.type(accent(), "abcd");
@@ -73,6 +75,7 @@ describe("Personalize", () => {
     });
     expect(root.style.getPropertyValue("--ring")).toBe("#12ABCD");
     expect(root.style.getPropertyValue("--background")).toBe("#EEFFEE");
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
   });
 
   it("keeps a custom accent during a failed keyboard preset save; retry changes only the accent", async () => {

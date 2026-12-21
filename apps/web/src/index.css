@@ -1050,22 +1050,6 @@ button:disabled:has(> .post-action-icon) {
 }
 
 @layer utilities {
-  .room-inbox { padding-block: clamp(.85rem, 3vw, 2rem); }
-  .room-inbox-heading {
-    border-block-start: 4px solid var(--primary);
-    border-block-end: 1px solid var(--border);
-    padding-block: 1.15rem 1rem;
-  }
-  .room-inbox-thread { min-inline-size: 0; }
-  .room-inbox-empty {
-    background-color: var(--card);
-    background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--border) calc(100% - 1px));
-    background-size: 100% 2.25rem;
-  }
-  .room-inbox-empty-content { background: var(--card); padding: 1rem; }
-}
-
-@layer utilities {
   .room-rail { background: transparent; padding-block-start: 1.6rem; }
   .room-rail-details {
     padding-inline: .8rem;
@@ -1096,12 +1080,7 @@ button:disabled:has(> .post-action-icon) {
       text-align: center;
     }
     .room-door-arrow { display: none; }
-    .room-inbox-tabs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      border-radius: .6rem;
-    }
-    .room-inbox-tabs button { white-space: normal; overflow-wrap: anywhere; }
+
   }
 }
 
@@ -1112,24 +1091,44 @@ button:disabled:has(> .post-action-icon) {
 @layer utilities {
   .room-section-heading {
     display: grid;
-    gap: .55rem;
+    gap: .3rem .85rem;
     align-items: center;
-    border-block-start: 4px solid var(--primary);
+    min-inline-size: 0;
     border-block-end: 1px solid var(--border);
-    padding-block: clamp(.85rem, 3vw, 1.6rem);
+    padding-block: .2rem .95rem;
   }
   .room-section-title { display: flex; align-items: center; gap: .65rem; min-inline-size: 0; }
-  .room-section-title h1 { font-size: clamp(1.7rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
-  .room-section-description { color: var(--muted-foreground); max-inline-size: 65ch; overflow-wrap: anywhere; }
-  .room-section-actions { justify-self: start; }
+  .room-section-title > svg {
+    box-sizing: content-box;
+    padding: .5rem;
+    border-radius: .65rem;
+    background: var(--accent);
+  }
+  .room-section-heading h1 {
+    color: var(--foreground);
+    font-family: var(--font-sans), sans-serif;
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.15;
+    font-weight: 720;
+    letter-spacing: -.038em;
+    overflow-wrap: anywhere;
+  }
+  .room-section-description {
+    color: var(--muted-foreground);
+    max-inline-size: 65ch;
+    font-size: .875rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .room-section-actions { justify-self: start; max-inline-size: 100%; }
   .room-directory {
     margin-block-start: 1.15rem;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: .4rem;
+    border-radius: .9rem;
     padding: clamp(.85rem, 3vw, 1.4rem);
   }
-  .room-directory-label { font-family: Georgia, "Times New Roman", serif; font-size: 1.45rem; line-height: 1.2; }
+  .room-directory-label { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
   .room-directory-section { margin-block-start: 1.1rem; }
   .room-directory-section h3 { margin-block-end: .25rem; }
   .room-directory-links { display: grid; column-gap: 1.25rem; }

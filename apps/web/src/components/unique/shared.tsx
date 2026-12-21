@@ -122,6 +122,7 @@ export function UniqueNotifications() {
 /** Search-and-pick people (capsule recipients, ask target). */
 export function UserPicker({
   label,
+  hideVisibleLabel = false,
   placeholder,
   selected,
   onChange,
@@ -129,6 +130,7 @@ export function UserPicker({
   excludeIds = [],
 }: {
   label: string;
+  hideVisibleLabel?: boolean;
   placeholder: string;
   selected: UniquePerson[];
   onChange: (people: UniquePerson[]) => void;
@@ -147,7 +149,7 @@ export function UserPicker({
   return (
     <div>
       <label className={labelCls}>
-        {label}
+        <span className={hideVisibleLabel ? "sr-only" : undefined}>{label}</span>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -159,16 +161,16 @@ export function UserPicker({
       {selected.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
           {selected.map((person) => (
-            <li key={person.id}>
+            <li key={person.id} className="min-w-0 max-w-full">
               <button
                 type="button"
                 onClick={() => onChange(selected.filter((p) => p.id !== person.id))}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-primary bg-primary/10 font-semibold text-primary-text px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border border-primary bg-primary/10 font-semibold text-primary-text px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 aria-pressed="true"
               >
                 <UserAvatar name={person.name} image={person.image} />
-                {person.name}
-                <span aria-hidden="true">×</span>
+                <span className="min-w-0 truncate">{person.name}</span>
+                <span aria-hidden="true" className="shrink-0">×</span>
               </button>
             </li>
           ))}

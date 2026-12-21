@@ -19,7 +19,7 @@ function RouteComponent() {
   const { returnTo, invite } = Route.useSearch();
 
   return (
-    <AuthPageShell>
+    <AuthPageShell registration>
       <SignUpForm returnTo={returnTo} inviteCode={invite} />
       <OAuthButtons returnTo={returnTo} />
     </AuthPageShell>

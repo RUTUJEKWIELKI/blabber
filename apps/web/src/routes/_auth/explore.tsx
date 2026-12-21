@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarDays, CalendarHeart, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
+import { CalendarDays, CalendarHeart, ChevronDown, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { optionalEnumParam } from "@/lib/search-params";
 import { toast } from "sonner";
@@ -61,8 +61,8 @@ function ExplorePage() {
   // Keep the initial layout stable when people switch tabs in-place.
   // A shared tab URL opens with the requested results above the directory.
   const directory = (
-    <div className="room-directory">
-      <h2 className="room-directory-label">{t("extras.exploreTitle")}</h2>
+    <div className="room-directory overflow-hidden rounded-2xl">
+      <h2 className="text-lg font-semibold tracking-tight">{t("extras.exploreTitle")}</h2>
       {([
         {
           heading: "ia.community",
@@ -92,8 +92,13 @@ function ExplorePage() {
           ],
         },
       ] as const).map((group) => (
-        <div key={group.heading} className="room-directory-section">
-          <h3 id={`explore-group-${group.heading}`} className="text-sm font-semibold text-muted-foreground">{t(group.heading)}</h3>
+        <details key={group.heading} open={group.heading === "ia.community"} className="group/directory mt-2 border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-1 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <h3 id={`explore-group-${group.heading}`} className="flex w-full items-center justify-between gap-3">
+              {t(group.heading)}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open/directory:rotate-180" />
+            </h3>
+          </summary>
           <nav aria-labelledby={`explore-group-${group.heading}`} className="room-directory-links">
             {group.tiles.map(({ to, label, desc, icon: Icon, priority }) => (
               <Link key={to} to={to} className="room-directory-entry">
@@ -105,7 +110,7 @@ function ExplorePage() {
               </Link>
             ))}
           </nav>
-        </div>
+        </details>
       ))}
     </div>
   );

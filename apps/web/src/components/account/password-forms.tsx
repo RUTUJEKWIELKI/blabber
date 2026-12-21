@@ -14,12 +14,12 @@ const inputCls =
 function Shell({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
-      <h1 className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">{title}</h1>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
+    <section className="w-full">
+      <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em]">{title}</h1>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{body}</p>
       {children}
-      <p className="mt-4 text-sm">
-        <Link to="/login" search={{ returnTo: undefined }} className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+      <p className="mt-5 border-t border-border pt-2 text-sm">
+        <Link to="/login" search={{ returnTo: undefined }} className="inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
           {t("account.backToLogin")}
         </Link>
       </p>
@@ -63,7 +63,7 @@ export function ForgotPasswordForm() {
           {t("account.resetSent")}
         </p>
       ) : (
-        <form onSubmit={(event) => void submit(event)} className="mt-4 space-y-3">
+        <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">
             {t("account.emailLabel")}
             <input
@@ -109,11 +109,16 @@ export function ResetPasswordForm({ token }: { token?: string }) {
   return (
     <Shell title={t("account.resetTitle")} body={t("account.resetBody")}>
       {!token ? (
-        <p role="alert" className="mt-4 text-sm font-medium text-destructive">
-          {t("account.invalidResetLink")}
-        </p>
+        <>
+          <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+            {t("account.invalidResetLink")}
+          </p>
+          <Link to="/forgot-password" className="mt-3 inline-flex min-h-11 items-center rounded-lg font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+            {t("account.forgotTitle")}
+          </Link>
+        </>
       ) : (
-        <form onSubmit={(event) => void submit(event)} className="mt-4 space-y-3">
+        <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">
             {t("settings.newPassword")}
             <input

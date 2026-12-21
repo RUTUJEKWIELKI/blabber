@@ -17,11 +17,11 @@ import { PushSettings, QrInvite } from "./etap1-panels";
 
 const WALLPAPERS = ["", "paper", "green", "clay", "ink", "dots"] as const;
 const WALLPAPER_CLASSES: Record<string, string> = {
-  paper: "bg-accent",
-  green: "bg-primary/15",
-  clay: "bg-[#9A3B1E]/15",
-  ink: "bg-foreground/10",
-  dots: "bg-[radial-gradient(var(--primary)_1.5px,transparent_1.5px)] bg-[length:16px_16px] bg-accent/50",
+  paper: "bg-accent/65",
+  green: "bg-success/7",
+  clay: "bg-warning/7",
+  ink: "bg-foreground/5",
+  dots: "bg-[radial-gradient(color-mix(in_srgb,var(--primary-text)_24%,transparent)_1px,transparent_1px)] bg-[length:16px_16px] bg-accent/50",
 };
 export function wallpaperClass(wallpaper: string | null | undefined): string {
   return (wallpaper && WALLPAPER_CLASSES[wallpaper]) || "";

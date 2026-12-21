@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, AlertTriangle, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
+import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -169,17 +170,18 @@ function StatusPage() {
   return (
     <SocialAppShell activePage="status">
       <section className="v3-page min-w-0 space-y-6">
-        <header className="space-y-2">
-          <section className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="v3-title">{t("nav.status")}</h1>
+        <RoomHeading
+          title={t("nav.status")}
+          subtitle={t("status.subtitle")}
+          icon={Activity}
+          actions={(
             <button type="button" onClick={() => void refresh()} disabled={checking}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border bg-card px-4 text-sm font-semibold hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-70">
-              <RefreshCw aria-hidden="true" className={checking ? "size-4 motion-safe:animate-spin" : "size-4"} />
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-control border border-border bg-card px-4 text-sm font-semibold hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-70">
+              <RefreshCw aria-hidden="true" className={checking ? "size-4 shrink-0 motion-safe:animate-spin" : "size-4 shrink-0"} />
               {t("status.refresh")}
             </button>
-          </section>
-          <p className="v3-subtitle">{t("status.subtitle")}</p>
-        </header>
+          )}
+        />
 
         {state.phase === "loading" ? (
           <p className="text-sm text-muted-foreground" role="status">{t("status.checking")}</p>

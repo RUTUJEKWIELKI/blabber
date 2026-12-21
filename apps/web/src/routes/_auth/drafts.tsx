@@ -33,14 +33,14 @@ function DraftsPage() {
     <SocialAppShell activePage="drafts">
       <section className="py-6 sm:py-8">
         <RoomHeading title={t("drafts.title")} subtitle={t("drafts.subtitle")} icon={FileText} />
-        <h2 className="mt-8 flex items-center gap-2 text-[17px] leading-6 font-semibold"><FileText className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.local")}</h2>
+        <h2 className="mt-5 flex items-center gap-2 text-[17px] leading-6 font-semibold"><FileText className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.local")}</h2>
         {drafts.length === 0 ? <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{t("drafts.none")}</p>
         : <ul className="mt-3 space-y-3">{drafts.map((draft) => (
           <li key={draft.key} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4">
-            {draft.content && <div className="text-sm leading-6 break-words"><RichText content={draft.content} mode="snippet" /></div>}
-            <p className="mt-2 text-xs text-muted-foreground">{draft.parentId ? t("drafts.replyDraft") : t("drafts.postDraft")}{draft.options.imageUrl || draft.options.gallery?.length ? ` · ${t("composer.image")}` : ""}{draft.options.showPoll ? ` · ${t("composer.poll")}` : ""}{draft.duplicateCount > 1 ? ` · ${t("drafts.duplicates", { count: draft.duplicateCount })}` : ""}{draft.updatedAt ? ` · ${t("drafts.savedAt", { date: formatDateTime(draft.updatedAt, language) })}` : ""}</p>
+            {draft.content && <div className="min-w-0 text-sm leading-6 wrap-anywhere"><RichText content={draft.content} mode="snippet" /></div>}
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">{draft.parentId ? t("drafts.replyDraft") : t("drafts.postDraft")}{draft.options.imageUrl || draft.options.gallery?.length ? ` · ${t("composer.image")}` : ""}{draft.options.showPoll ? ` · ${t("composer.poll")}` : ""}{draft.duplicateCount > 1 ? ` · ${t("drafts.duplicates", { count: draft.duplicateCount })}` : ""}{draft.updatedAt ? ` · ${t("drafts.savedAt", { date: formatDateTime(draft.updatedAt, language) })}` : ""}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" onClick={() => { setEditing(editing?.key === draft.key ? null : draft); refresh(); }}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
+              <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" aria-expanded={editing?.key === draft.key} onClick={() => { setEditing(editing?.key === draft.key ? null : draft); refresh(); }}>{editing?.key === draft.key ? t("drafts.closeEditor") : t("drafts.editPublish")}</Button>
               <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => {
                 // Deleting a draft was instant and irreversible.
                 // Snapshot the raw records (incl. legacy sidecars)
@@ -69,7 +69,7 @@ function DraftsPage() {
               setEditing(current => current?.key === draft.key ? null : current);
             }} />}
           </li>))}</ul>}
-        <h2 className="mt-10 flex items-center gap-2 text-[17px] leading-6 font-semibold"><CalendarClock className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
+        <h2 className="mt-7 flex items-center gap-2 text-[17px] leading-6 font-semibold"><CalendarClock className="size-5 text-primary-text" aria-hidden="true" /> {t("drafts.scheduled")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("drafts.scheduledBody")}</p>
         <ScheduledActions userId={user.id} />
       </section>

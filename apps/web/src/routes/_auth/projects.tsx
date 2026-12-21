@@ -97,7 +97,7 @@ function ProjectList() {
   return (
     <>
       <div className="mt-6 flex flex-wrap gap-3">
-        <label className={`${labelCls} min-w-52 flex-1`}>
+        <label className={`${labelCls} min-w-0 flex-[1_1_13rem]`}>
           {t("unique.projectSearchPlaceholder")}
           <input
             value={query}
@@ -107,7 +107,7 @@ function ProjectList() {
             className={inputCls}
           />
         </label>
-        <label className={`${labelCls} min-w-44 flex-1`}>
+        <label className={`${labelCls} min-w-0 flex-[1_1_11rem]`}>
           {t("unique.projectSkillPlaceholder")}
           <input
             value={skill}
@@ -623,7 +623,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
       {project.isMember && (
         <>
           <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectBoard")}</h3>
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
             {COLUMNS.map((column) => (
               <div key={column.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
                 <h4 className="text-sm font-semibold">{t(column.label)}</h4>
@@ -632,9 +632,9 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                     .filter((task) => task.column === column.id)
                     .map((task) => (
                       <li key={task.id} className="rounded-xl border border-border bg-background p-3">
-                        <p className="text-sm font-medium">{task.title}</p>
+                        <p dir="auto" className="text-sm font-medium [overflow-wrap:anywhere]">{task.title}</p>
                         {task.description && (
-                          <p className="mt-0.5 text-sm text-muted-foreground">{task.description}</p>
+                          <p dir="auto" className="mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">{task.description}</p>
                         )}
                         <p className="mt-1 text-xs text-muted-foreground">
                           {task.assignee ? task.assignee.name : t("unique.projectTaskUnassigned")}
@@ -682,7 +682,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               });
             }}
           >
-            <label className={`${labelCls} min-w-52 flex-1`}>
+            <label className={`${labelCls} min-w-0 flex-[1_1_13rem]`}>
               {t("unique.projectTaskTitle")}
               <input value={taskTitle} maxLength={160} required onChange={(e) => setTaskTitle(e.target.value)} className={inputCls} />
             </label>
@@ -755,11 +755,11 @@ function ProjectDetail({ projectId }: { projectId: string }) {
               addFile.mutate({ projectId, name: fileName.trim(), url: fileUrl.trim(), kind: "link" });
             }}
           >
-            <label className={`${labelCls} min-w-44 flex-1`}>
+            <label className={`${labelCls} min-w-0 flex-[1_1_11rem]`}>
               {t("unique.projectFileName")}
               <input value={fileName} maxLength={160} required onChange={(e) => setFileName(e.target.value)} className={inputCls} />
             </label>
-            <label className={`${labelCls} min-w-52 flex-1`}>
+            <label className={`${labelCls} min-w-0 flex-[1_1_13rem]`}>
               {t("unique.projectFileUrl")}
               <input value={fileUrl} type="url" required onChange={(e) => setFileUrl(e.target.value)} placeholder="https://…" className={inputCls} />
             </label>

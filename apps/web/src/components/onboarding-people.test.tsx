@@ -71,7 +71,7 @@ it("requests people only after saving and never sends interests to the suggestio
   expect(await button("Chess")).toBeDisabled();
   expect(calls).toEqual([]);
   finishSave();
-  await screen.findByRole("heading", { name: "Your profile" });
+  expect(await screen.findByRole("heading", { name: "Your profile" })).toHaveFocus();
   expect(calls).toEqual([["unique.setMyInterests2", { slugs: ["chess"] }]]);
   await user.click(await button("Skip this step"));
   expect(await button("Follow Lee")).toBeEnabled();

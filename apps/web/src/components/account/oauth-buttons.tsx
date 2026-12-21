@@ -69,8 +69,8 @@ export function OAuthButtons({ returnTo }: { returnTo?: string }) {
 export function ForgotPasswordLink() {
   const { t } = useI18n();
   return (
-    <p className="mx-auto mt-4 w-full max-w-md text-center text-sm">
-      <Link to="/forgot-password" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+    <p className="mx-auto mt-2 w-full max-w-md text-center text-sm">
+      <Link to="/forgot-password" className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
         {t("account.forgotPassword")}
       </Link>
     </p>

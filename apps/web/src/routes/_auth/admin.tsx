@@ -179,13 +179,13 @@ function AdminPage() {
 
   return (
     <main className="admin-console">
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-6">
-        <h1 className="flex items-center gap-3 text-lg font-semibold">
-          <ShieldCheck className="size-9 rounded-control bg-accent p-2 text-primary-text" aria-hidden="true" />
-          {t("admin.title")}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2.5 sm:px-6 sm:py-3">
+        <h1 className="flex min-w-0 items-center gap-2.5 text-lg leading-tight font-bold tracking-tight">
+          <ShieldCheck className="size-9 shrink-0 rounded-control bg-accent p-2 text-primary-text" aria-hidden="true" />
+          <span className="min-w-0 wrap-anywhere">{t("admin.title")}</span>
         </h1>
-        <Link to="/home" className="flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-muted-foreground hover:bg-muted">
-          <ArrowLeft className="size-4" aria-hidden="true" />
+        <Link to="/home" className="flex min-h-11 items-center gap-2 rounded-control px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
           {t("nav.homeShort")}
         </Link>
       </header>

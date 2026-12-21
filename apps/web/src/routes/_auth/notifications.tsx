@@ -232,7 +232,7 @@ function NotificationsPage() {
                 type="button"
                 aria-pressed={typeFilter === value}
                 onClick={() => setTypeFilter(value)}
-                className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
+                className="inline-flex min-h-11 min-w-0 max-w-full flex-auto items-center justify-center gap-1.5 rounded-xl px-2.5 text-center text-sm font-medium wrap-anywhere text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
               >
                 <Icon className="size-4" aria-hidden="true" />
                 {t(key)}
@@ -309,7 +309,7 @@ function NotificationsPage() {
                           {unread && <span className="sr-only"> {t("notifications.unread")}</span>}
                         </p>
                         {item.post && (
-                          <p className="mt-0.5 line-clamp-2 text-sm leading-6 break-words text-muted-foreground">
+                          <p className="mt-0.5 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
                             <RichText content={item.post.content} mode="snippet" />
                           </p>
                         )}

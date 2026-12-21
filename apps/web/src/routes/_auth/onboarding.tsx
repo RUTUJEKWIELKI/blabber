@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AccentPresets } from "@/components/accent-presets";
@@ -51,6 +51,16 @@ function OnboardingPage() {
 
   const [step, setStep] = useState(() => getOnboardingState().step);
   const [busy, setBusy] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      // Navigation lives below the form. Bring keyboard and touch users to the
+      // new heading rather than leaving them at the foot of the next step.
+      titleRef.current?.focus();
+      previousStep.current = step;
+    }
+  }, [step]);
 
   // Interests
   const catalog = useQuery(trpc.unique.interestCatalog2.queryOptions());
@@ -143,7 +153,7 @@ function OnboardingPage() {
     `${chipCls} ${active ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`;
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-12">
+    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <span className="text-2xl text-foreground">
           <BrandWordmark />
@@ -159,10 +169,10 @@ function OnboardingPage() {
         </Button>
       </div>
 
-      <h1 className="mt-10 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("design.onboardingTitle")}</h1>
+      <h1 className="mt-5 sm:mt-8 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t("design.onboardingTitle")}</h1>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("design.onboardingSubtitle")}</p>
 
-      <div className="mt-8">
+      <div className="mt-5 sm:mt-7">
         <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
           {t("design.onboardingStep", { current: formatNumber(step + 1), total: formatNumber(ONBOARDING_STEPS.length) })}
         </p>
@@ -184,8 +194,8 @@ function OnboardingPage() {
         </div>
       </div>
 
-      <section aria-labelledby="onboarding-step-title" className="mt-8 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-7" key={step}>
-        <h2 id="onboarding-step-title" className="text-[21px] leading-7 font-[650] tracking-[-0.01em]">
+      <section aria-labelledby="onboarding-step-title" className="mt-5 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-7" key={step}>
+        <h2 id="onboarding-step-title" ref={titleRef} tabIndex={-1} className="scroll-mt-4 rounded-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring text-[21px] leading-7 font-[650] tracking-[-0.01em]">
           {stepTitles[step]}
         </h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{stepBodies[step]}</p>
@@ -327,7 +337,7 @@ function OnboardingPage() {
         </div>
       </section>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+      <div className="mt-5 grid grid-cols-2 items-stretch gap-2 sm:flex sm:flex-wrap sm:items-center">
         {step > 0 && (
           <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => goTo(step - 1)}>
             {t("design.onboardingBack")}
@@ -344,7 +354,7 @@ function OnboardingPage() {
         </Button>
         <Button
           type="button"
-          className="ml-auto min-h-11 rounded-full font-semibold"
+          className={`min-h-11 rounded-full font-semibold sm:ms-auto ${step > 0 ? "max-sm:col-span-2" : ""}`}
           disabled={busy}
           onClick={() => void continueFromStep()}
         >
