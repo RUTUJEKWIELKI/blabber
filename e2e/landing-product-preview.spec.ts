@@ -66,6 +66,75 @@ test("Landing: product preview, language and account entry fit a narrow screen",
   }
 });
 
+test("Landing: keyboard-selected themes affect only the product preview", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await preparePage(page);
+  await page.goto("/#podglad");
+
+  const demo = page.locator("#podglad");
+  const theme = page.getByRole("radiogroup", { name: "Preview: Toggle theme" });
+  const dark = theme.getByRole("radio", { name: "Dark", exact: true });
+  const light = theme.getByRole("radio", { name: "Light", exact: true });
+  const system = theme.getByRole("radio", { name: "System", exact: true });
+  const selectedTheme = page.locator(".product-preview");
+  const readPreviewBackground = () => demo.evaluate(el => getComputedStyle(el).backgroundColor);
+  const readGlobalTheme = () => page.evaluate(() => ({
+    dark: document.documentElement.classList.contains("dark"),
+    stored: localStorage.getItem("vite-ui-theme"),
+  }));
+
+  await expect(demo.getByRole("tabpanel")).toHaveCount(1);
+  await expect(dark).toBeChecked();
+  await expect(selectedTheme).toHaveAttribute("data-preview-theme", "dark");
+  const darkBackground = await readPreviewBackground();
+  const readPostContrast = () => demo.getByRole("tabpanel").locator("article").evaluate(article => {
+    const body = article.querySelector(":scope > p");
+    const panel = article.closest('[role="tabpanel"]');
+    if (!body || !panel) return 0;
+    function luminance(color: string) {
+      const channels = color.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number) ?? [];
+      return channels.reduce((sum, channel, index) => {
+        const value = channel / 255;
+        const linear = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        return sum + linear * [0.2126, 0.7152, 0.0722][index]!;
+      }, 0);
+    }
+    const ink = luminance(getComputedStyle(body).color);
+    const paper = luminance(getComputedStyle(panel).backgroundColor);
+    return (Math.max(ink, paper) + .05) / (Math.min(ink, paper) + .05);
+  });
+  await expect.poll(readPostContrast).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(readGlobalTheme).toEqual({ dark: false, stored: "light" });
+
+  await dark.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(light).toBeFocused();
+  await expect(light).toBeChecked();
+  await expect(selectedTheme).toHaveAttribute("data-preview-theme", "light");
+  await expect.poll(readPreviewBackground).not.toBe(darkBackground);
+  await expect.poll(readPostContrast).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(readGlobalTheme).toEqual({ dark: false, stored: "light" });
+
+  await page.keyboard.press("ArrowRight");
+  await expect(system).toBeFocused();
+  await expect(system).toBeChecked();
+  await expect(selectedTheme).toHaveAttribute("data-preview-theme", "system");
+  await expect.poll(readPreviewBackground).toBe(darkBackground);
+  await expect.poll(readGlobalTheme).toEqual({ dark: false, stored: "light" });
+  await expect(page).toHaveURL(/#podglad$/);
+
+  const fits = await theme.locator("label").evaluateAll(labels => {
+    const boxes = labels.map(label => label.getBoundingClientRect());
+    return boxes.length === 3 && boxes.every(({ left, right, top, bottom, width, height }, index) =>
+      width > 0 && height >= 43.5 && left >= -1 && right <= window.innerWidth + 1 &&
+      boxes.slice(index + 1).every(box => right <= box.left + 1 || box.right <= left + 1 ||
+        bottom <= box.top + 1 || box.bottom <= top + 1),
+    );
+  });
+  expect(fits, "preview theme options fit without overlap at 320px").toBe(true);
+});
+
 test("Landing: feature stories remain readable and games lead to the guide", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await preparePage(page, "pl");

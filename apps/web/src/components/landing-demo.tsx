@@ -22,7 +22,7 @@ function Byline({ t }: DemoProps) {
   return (
     <HStack align="center" gap={3}>
       <img src={portrait} width={44} height={44} className="size-11 rounded-full" alt="" />
-      <p className="leading-tight">
+      <p className="leading-tight text-foreground">
         <strong className="font-semibold">{t("landing.demo.name")}</strong>
         <small className="block text-sm text-muted-foreground">{t("landing.demo.handle")}</small>
       </p>
@@ -37,7 +37,7 @@ function SamplePost({ t, isActive }: DemoProps & { isActive: boolean }) {
   return (
     <article className="flex h-full flex-col gap-3 px-4 pt-5 pb-2 @sm/demo:px-6 @sm/demo:pt-6">
       <Byline t={t} />
-      <p className="text-base leading-snug text-pretty @sm/demo:text-lg">{t("landing.demo.post")}</p>
+      <p className="text-base leading-snug text-pretty text-foreground @sm/demo:text-lg">{t("landing.demo.post")}</p>
       <img
         src={sketch}
         alt=""
@@ -86,7 +86,7 @@ function SampleConversation({ t }: DemoProps) {
             <li
               key={key}
               className={fromMia
-                ? "mr-6 self-start rounded-2xl rounded-bl-sm bg-muted px-4 py-3 @sm/demo:mr-16"
+                ? "mr-6 self-start rounded-2xl rounded-bl-sm bg-muted px-4 py-3 text-foreground @sm/demo:mr-16"
                 : "ml-6 self-end rounded-2xl rounded-br-sm bg-primary-text px-4 py-3 text-card @sm/demo:ml-16"}
             >
               <strong className="sr-only">{t(fromMia ? "landing.demo.name" : "landing.demo.you")}: </strong>
@@ -110,11 +110,11 @@ function SampleProfile({ t }: DemoProps) {
         className="landing-portrait relative -mt-12 ml-3 size-22 rounded-full ring-4 ring-card"
         alt=""
       />
-      <p className="mt-4">
+      <p className="mt-4 text-foreground">
         <strong className="block text-title font-bold tracking-tight">{t("landing.demo.name")}</strong>
         <small className="text-sm text-muted-foreground">{t("landing.demo.handle")}</small>
       </p>
-      <p className="mt-3 text-base leading-snug text-pretty @sm/demo:text-lg">{t("landing.demo.bio")}</p>
+      <p className="mt-3 text-base leading-snug text-pretty text-foreground @sm/demo:text-lg">{t("landing.demo.bio")}</p>
     </article>
   );
 }

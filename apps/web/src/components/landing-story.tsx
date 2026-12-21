@@ -6,6 +6,7 @@ import { productLandingCopy, showcaseGamesCopy } from "@/lib/i18n/product-landin
 
 import portrait from "./landing/mia.svg";
 import sketch from "./landing/sketch-walk.svg";
+import "./landing/landing-story.css";
 
 type PreviewProps = Pick<I18n, "t">;
 const games = [
@@ -17,6 +18,7 @@ const games = [
 function Feed({ t }: PreviewProps) {
   return (
     <div className="story-feed">
+      <p className="story-post-text">{t("landing.demo.post")}</p>
       <img src={sketch} alt="" width={560} height={220} loading="lazy" />
       <div className="story-sample-footer">
         <span><img src={portrait} width={28} height={28} alt="" loading="lazy" />{t("landing.demo.name")}</span>
@@ -31,6 +33,7 @@ function Messages({ t }: PreviewProps) {
     <div className="story-chat">
       <div><strong>{t("landing.demo.you")}</strong><p>{t("landing.demo.ask")}</p></div>
       <div><strong>{t("landing.demo.name")}</strong><p>{t("landing.demo.answer")}</p></div>
+      <div><strong>{t("landing.demo.you")}</strong><p>{t("landing.demo.reply")}</p></div>
     </div>
   );
 }
@@ -38,6 +41,7 @@ function Messages({ t }: PreviewProps) {
 function Profile({ t }: PreviewProps) {
   return (
     <div className="story-profile">
+      <img className="story-profile-banner" src={sketch} width={560} height={220} alt="" loading="lazy" />
       <img src={portrait} width={72} height={72} alt="" loading="lazy" />
       <div>
         <strong>{t("landing.demo.name")}</strong>
@@ -72,7 +76,10 @@ export function LandingStory() {
               <h3>{t(title)}</h3>
               <p className="story-body">{t(body)}</p>
             </div>
-            <Preview t={t} />
+            <div className="story-preview">
+              <p className="story-preview-chrome"><Icon aria-hidden="true" />{t(label)}<span aria-hidden="true" /></p>
+              <Preview t={t} />
+            </div>
           </li>
         ))}
       </ol>
