@@ -1,43 +1,57 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PublicShell } from "@/components/beta7/public-shell";
-import { CHANGELOG } from "@/lib/beta7";
-import { formatDate } from "@/lib/format";
+import { CHANGELOG_URL, fetchChangelog, localizeEntry } from "@/lib/changelog";
+import { formatDateOnly } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 
 export const Route = createFileRoute("/changelog")({
   component: ChangelogPage,
-  head: () => ({ meta: [{ title: translate(getLanguage(), "beta7.titleChangelog") }] }),
+  head: () => ({
+    meta: [{ title: translate(getLanguage(), "beta7.titleChangelog") }],
+    links: [{ rel: "alternate", type: "application/json", href: CHANGELOG_URL }],
+  }),
 });
 
 function ChangelogPage() {
   const { t, language } = useI18n();
+  const feed = useQuery({
+    queryKey: ["public", "changelog"],
+    queryFn: ({ signal }) => fetchChangelog(signal),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
   return (
     <PublicShell>
-      <h1 className="text-[22px] font-semibold tracking-[-0.01em] sm:text-[26px]">
-        {t("beta7.changelogTitle")}
-      </h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("beta7.changelogTitle")}</h1>
       <p className="mt-3 max-w-prose leading-7 text-muted-foreground">{t("beta7.changelogBody")}</p>
+      <a className="inline-flex min-h-11 items-center text-sm text-primary-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" href={CHANGELOG_URL}>
+        <code>{CHANGELOG_URL.slice(1)}</code>
+      </a>
 
-      <div className="mt-10">
-        {CHANGELOG.map((entry) => (
-          <article key={entry.version} className="border-t border-border py-8 first:border-t-0 first:pt-0">
+      {feed.isPending && <p role="status">{t("common.loading")}</p>}
+      {feed.isError && <p role="alert">
+        {t("extras.loadError")}{" "}
+        <button type="button" className="min-h-11 underline" onClick={() => void feed.refetch()}>{t("common.tryAgain")}</button>
+      </p>}
+      {feed.data?.map((entry) => {
+        const { locale, notes } = localizeEntry(entry, language);
+        return (
+          <article id={entry.id} key={entry.id} className="border-t border-border py-6">
             <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
-              <span className="font-mono font-semibold text-foreground">{entry.version}</span>
-              <time dateTime={entry.date} className="tabular-nums">
-                {formatDate(new Date(`${entry.date}T12:00:00Z`), language)}
-              </time>
+              {entry.version && <code className="font-semibold text-foreground">{entry.version}</code>}
+              <time dateTime={entry.date} className="tabular-nums">{formatDateOnly(entry.date, language)}</time>
             </p>
-            <h2 className="mt-2 text-[21px] leading-7 font-[650] tracking-[-0.01em]">{t(entry.titleKey)}</h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-7 text-muted-foreground">
-              {entry.itemKeys.map((key) => (
-                <li key={key}>{t(key)}</li>
-              ))}
+            <h2 lang={locale} className="mt-2 text-xl font-semibold tracking-tight">{notes.title}</h2>
+            <ul lang={locale} className="mt-3 list-disc space-y-1.5 pl-5 leading-7 text-muted-foreground">
+              {notes.items.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </article>
-        ))}
-      </div>
+        );
+      })}
     </PublicShell>
   );
 }

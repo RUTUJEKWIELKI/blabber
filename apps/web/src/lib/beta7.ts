@@ -1,39 +1,6 @@
 import type { MessageKey } from "@/lib/i18n";
 
-/**
- * Closed-beta client data + pure helpers (Etap Beta 7).
- * Changelog entries live here (version + date in the repo, copy in i18n);
- * tour steps and invite-state labels map to beta7.* dictionary keys.
- */
-
-export type ChangelogEntry = {
-  version: string;
-  date: string; // ISO day
-  titleKey: MessageKey;
-  itemKeys: MessageKey[];
-};
-
-export const CHANGELOG: ChangelogEntry[] = [
-  {
-    version: "0.3.0-beta",
-    date: "2026-12-16",
-    titleKey: "beta7.changelogR3Title",
-    itemKeys: ["beta7.changelogR3Item1", "beta7.changelogR3Item2", "beta7.changelogR3Item3"],
-  },
-  {
-    version: "0.2.0",
-    date: "2026-12-14",
-    titleKey: "beta7.changelogR2Title",
-    itemKeys: ["beta7.changelogR2Item1", "beta7.changelogR2Item2", "beta7.changelogR2Item3"],
-  },
-  {
-    version: "0.1.0",
-    date: "2026-12-13",
-    titleKey: "beta7.changelogR1Title",
-    itemKeys: ["beta7.changelogR1Item1", "beta7.changelogR1Item2", "beta7.changelogR1Item3"],
-  },
-];
-
+/** Closed-beta help, tour and invite-state data. */
 export const TOUR_STEPS: Array<{ titleKey: MessageKey; bodyKey: MessageKey }> = [
   { titleKey: "beta7.tour1Title", bodyKey: "beta7.tour1Body" },
   { titleKey: "beta7.tour2Title", bodyKey: "beta7.tour2Body" },
