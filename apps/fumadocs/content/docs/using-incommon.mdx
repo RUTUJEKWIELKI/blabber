@@ -298,6 +298,51 @@ from saving a copy.
    Chat privacy** covers messages, calls, read receipts, activity status
    and, where supported, push notifications on this device.
 
+### Open a shared invitation
+
+A shared chat invitation opens a card with an **Open in incommon** action.
+By default the card uses generic artwork, not the group's name or
+images. A group owner or administrator can explicitly publish the name,
+photo and banner in previews. Messages and members never appear there.
+Opening a preview never joins the group. Continue in the same browser tab if you need to sign in, then
+confirm that you want to join in **Messages**.
+
+Treat the link as a credential. Send it only to intended participants.
+If it was shared publicly or with the wrong person, ask a group owner or
+administrator to reset the invite link. If a browser does not restore a
+pending invite after sign-in, reopen the original link in that signed-in tab.
+
+### Play the Light Grid
+
+Open the current question in **Daily**, then select **Light Grid**.
+Each move switches the selected tile and its adjacent tiles. Turn off
+all lights to finish. You can copy a short summary to share yourself.
+The puzzle does not publish on your behalf, store a score or send
+progress to an app or a leaderboard.
+
+### Recognize official updates
+
+Open **Messages → Official updates from incommon** for the welcome
+notice, active service announcements and a link to the changelog.
+This panel is part of the app, not an ordinary account or direct
+conversation. You cannot send replies there. A matching name or logo
+in an ordinary DM does not make that account official. incommon does
+not ask for passwords or sign-in codes through this panel.
+
+### Respond to a private bot-token security alert
+
+If an authorized detector reports an exposed incommon token and it is
+revoked, **Messages → Private bot security alerts** shows a notice only
+to the affected account. A notice identifies the type of token, the
+reporting source and, when available, a commit or alert reference. It
+does not contain a token, a repository URL or a reply box.
+
+Open **Developer settings** to rotate any affected personal or bot
+credential, or reconnect the affected OAuth integration. Removing a
+credential from a repository does not rotate it. If you already know
+a token was exposed, revoke it yourself rather than waiting for an
+alert. Detection coverage depends on the operator's configured sources.
+
 ### Find conversation tools on a phone
 
 On a narrow screen, opening a conversation replaces the inbox with the
@@ -310,6 +355,27 @@ view.
 | **+** beside the message field | Open **Options** for files, stickers and, where available, polls, scheduled sending and the disappearing-message timer. Choose **Text formatting** to put the editor toolbar back on screen. |
 | **Conversation actions** (**…** in the header) | Search the conversation, open **Conversation gallery** or go to **Conversation settings**. In direct conversations, **Voice call** is next to this menu and **Video call** is inside it. |
 | **More options** (**…** on a message) | Reply, react, forward or add to favorites. Editing, deleting or pinning depends on who sent the message and your role. |
+
+### Add a group photo or banner
+
+Open a group or channel, then go to **Conversation settings →
+Conversation images**. On a phone, **Conversation settings** is inside
+**Conversation actions**. An active owner or administrator can choose
+**Upload image** or **Remove image** for the **Conversation photo**,
+**Group banner** or **Channel cover**.
+
+New images normally appear only for eligible signed-in viewers. To
+let link previews show the group or channel **name, photo and
+banner**, enable **Public invite preview** under **Conversation settings → Invite link**.
+The setting is off by default. Anyone with the invitation link,
+including a preview provider such as Discord, can see the published
+card. They still need a valid invitation to join. Disabling the
+setting or resetting the invite stops new personalized previews, but
+cannot erase copies a service already cached. Existing public URLs
+are not made private by turning this setting off.
+
+The app accepts PNG, JPEG or WebP and stores a normalized raster
+image, not the original file or embedded metadata.
 
 ### Pick the right kind of call
 
@@ -347,6 +413,12 @@ actions; a private profile can require approval to follow. Use **Profile
 QR** to show a scannable code or choose **Copy link** in its dialog. The
 link doesn't give someone access to a private profile. Use **Sign out**
 on your own profile to end your session on this device.
+
+A **Verified by incommon** badge means incommon staff awarded
+it. It is separate from a linked domain or a confirmed email and does
+not prove age, imply a staff role or grant extra access. On your own
+profile, open **Profile details → Request verification** to send a
+review request. Do not send anyone account documents in a DM.
 
 **Notifications** (`/notifications`) lets you filter by activity type,
 open a post or profile and mark items read. Use **Unread only** with any
@@ -396,6 +468,27 @@ infinite scrolling with a button. Set a local-time schedule if needed.
 times, start page, **More** menu layout and selected `g` shortcuts.
 Use **Export settings (JSON)** to save a copy. Importing loads a preview
 into the form; press **Save** to apply and sync it.
+
+### Choose how to handle content warnings
+
+Open **Settings → Safety & privacy → Content warnings**. **Cover until
+opened** puts an opaque placeholder in front of warned content until
+you explicitly open it. **Always hide** skips the warned content
+instead. Spoilers without a content warning still open on request.
+
+For the **Recommended** sort in **For you**, choose **Show fewer** or
+**Standard mix**. This changes recommendations for content that can
+already appear in your feed. It
+does not unlock blocked content, alter post audiences, or make adult
+content available. An account's self-entered birthday is not proof of
+age.
+
+A warning is a label, not a guarantee that an image was checked. Display
+preferences are not private storage or a way to revoke a previously
+shared public file URL. To ask
+the moderation team to review a specific post, use **More post actions
+→ Report post**. Do not copy the post into a private message to report
+it.
 
 ### Protect or close your account
 

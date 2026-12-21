@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "OAuth 應用程式",
+  "botOAuth.body": "註冊一個可請求存取使用者公開貼文的應用程式。授權一律需要使用者同意。",
+  "botOAuth.name": "應用程式名稱",
+  "botOAuth.redirect": "回呼 URL",
+  "botOAuth.clientId": "用戶端 ID：",
+  "botOAuth.create": "註冊應用程式",
+  "botOAuth.remove": "移除應用程式",
+  "botOAuth.confirm": "移除此應用程式會撤銷所有使用者的有效存取權杖。",
+  "botOAuth.failed": "無法確認操作結果。請重新載入應用程式清單後再試。",
+  "botOAuth.reload": "重新載入應用程式",
+  "botOAuth.unavailable": "此伺服器不支援註冊應用程式。",
+  "developers.reference": "API 參考",
   "account.backupCodesTitle": "備用碼",
   "account.forgotPassword": "忘記密碼？",
   "account.oauthApple": "使用 Apple 繼續",

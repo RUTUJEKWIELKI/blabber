@@ -1195,8 +1195,8 @@
           },
           "token": {
             "type": "string",
-            "pattern": "^ibot_[A-Za-z0-9_-]{43}$",
-            "description": "One-time secret generated from 32 random bytes. Only the SHA-256 digest is stored on the server."
+            "pattern": "^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$",
+            "description": "One-time opaque secret generated from 32 or 48 random bytes. Only the SHA-256 digest is stored on the server."
           }
         }
       },

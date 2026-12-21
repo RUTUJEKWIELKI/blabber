@@ -37,6 +37,7 @@ export type NavPage =
   | "media"
   | "personalize"
   | "settings"
+  | "apps"
   | "developers"
   | "status"
   | "admin";
@@ -68,6 +69,7 @@ const SEGMENT_PAGES: Record<string, NavPage> = {
   media: "media",
   personalize: "personalize",
   settings: "settings",
+  apps: "apps",
   developers: "developers",
   status: "status",
   admin: "admin",
@@ -141,7 +143,9 @@ export const ROUTE_NAV_PAGES: ReadonlyArray<readonly [string, NavPage | null]> =
   ["/bookmarks", "bookmarks"],
   ["/drafts", "drafts"],
   ["/profile", "profile"],
+  ["/profile/user-1", "profile"],
   ["/settings", "settings"],
+  ["/apps", "apps"],
   ["/developers", "developers"],
   ["/personalize", "personalize"],
   ["/live", "live"],

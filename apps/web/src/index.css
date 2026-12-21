@@ -993,30 +993,48 @@ button:disabled:has(> .post-action-icon) {
     border-radius: .7rem;
     background: var(--accent);
   }
+  .room-masthead-home { padding-block: .9rem .65rem; }
+  .room-masthead-home .room-masthead-mark {
+    border: 1px solid color-mix(in oklab, var(--primary-text) 24%, transparent);
+    background-color: var(--card);
+    transform: rotate(5deg);
+  }
   .room-doors {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-column: 1 / -1;
-    gap: 0 .4rem;
-    border-block-start: 1px solid var(--border);
-    padding-block-start: .18rem;
+    gap: clamp(.3rem, 1vw, .65rem);
+    padding-block-start: .45rem;
   }
   .room-doors a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: .35rem;
-    min-block-size: 2.75rem;
-    max-inline-size: 100%;
-    padding-inline: .5rem;
-    border-radius: .5rem;
+    gap: .45rem;
+    min-inline-size: 0;
+    min-block-size: 2.85rem;
+    padding: .25rem .4rem;
+    border: 1px solid var(--border);
+    border-radius: .65rem;
+    background: var(--background);
     font-size: .875rem;
     font-weight: 650;
     overflow-wrap: anywhere;
     color: var(--foreground);
   }
-  .room-doors a:hover { background: var(--muted); color: var(--primary-text); }
+  .room-doors a:hover { background: var(--accent); color: var(--primary-text); }
   .room-doors a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .room-door-arrow { color: var(--muted-foreground); }
+  .room-door-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.8rem;
+    block-size: 1.8rem;
+    border-radius: .42rem;
+    background: var(--accent);
+    color: var(--primary-text);
+  }
+  .room-door-mark { inline-size: 1.15rem; block-size: 1.15rem; }
+  .room-door-arrow { margin-inline-start: auto; color: var(--muted-foreground); }
   .room-navigation a[aria-current="page"] { color: var(--primary-text); background: var(--accent); }
   .room-nav-label { line-height: 1.15; }
   .room-loader { width: min(100%, 46rem); padding-block: clamp(1.5rem, 5vw, 4rem); margin-inline: auto; }
@@ -1070,11 +1088,12 @@ button:disabled:has(> .post-action-icon) {
   @media (width < 30rem) {
     .room-masthead { grid-template-columns: minmax(0, 1fr); padding-block: .8rem .25rem; }
     .room-masthead-mark { display: none; }
-    .room-doors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem; }
+    .room-masthead.room-masthead-home { padding-block-end: .55rem; }
     .room-doors a {
       flex-direction: column;
       justify-content: center;
       padding: .3rem .125rem;
+      gap: .16rem;
       font-size: .75rem;
       line-height: 1.15;
       text-align: center;

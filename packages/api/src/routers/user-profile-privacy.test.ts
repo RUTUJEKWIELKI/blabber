@@ -15,6 +15,7 @@ import { userRouter } from "./user";
 const OWNER = {
   id: "owner-1",
   name: "Owner Example",
+  verified: true,
   email: "owner@example.test",
   image: null,
   username: "owner_example",
@@ -77,6 +78,7 @@ describe("user.profile privacy (A01)", () => {
     const caller = makeCaller({ viewerId: OWNER.id });
     const profile = await caller.profile({ userId: OWNER.id });
     assert.equal(profile.isSelf, true);
+    assert.equal(profile.verified, true);
     assert.equal(profile.email, OWNER.email);
     assert.equal(profile.phoneNumber, OWNER.phoneNumber);
     assert.equal(profile.followerCount, 7);

@@ -52,7 +52,7 @@ it("shows the private link once, never caches the secret and revokes by ID", asy
   await user.click(await screen.findByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Create invitation" }));
   expect(mocks.issue).toHaveBeenCalledWith({ ownerId: "owner", aurora: true });
-  const link = window.location.origin + "/register#join=" + token;
+  const link = window.location.origin + "/register?invite_card=community#join=" + token;
   expect(await screen.findByText(link)).toBeVisible();
   expect(JSON.stringify(client.getQueriesData({}))).not.toContain(token);
   await user.click(await screen.findByRole("button", { name: "Revoke #abcdef" }));
@@ -64,7 +64,7 @@ it("clears the private link on an account switch", async () => {
   mocks.mine.mockResolvedValueOnce(state).mockResolvedValue({ ...state, active: [row] });
   const { user, switchAccount } = openPanel();
   await user.click(await screen.findByRole("button", { name: "Create invitation" }));
-  expect(await screen.findByText(/register#join=/)).toBeVisible();
+  expect(await screen.findByText(/register\?invite_card=community#join=/)).toBeVisible();
   switchAccount();
-  expect(screen.queryByText(/register#join=/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/register\?invite_card=community#join=/)).not.toBeInTheDocument();
 });

@@ -144,6 +144,8 @@ test("worker sweeps against local PostgreSQL", {
   });
 
   await t.test("failed deletion rolls back its claim and a retry deletes once", async () => {
+    const verification = await db.feedback.create({ data: { userId: due, category: "verification", message: "" } });
+
     const request = await db.accountDeletion.create({ data: { userId: due, requestedAt: before, deleteAfter: now } });
     const failed = db.$extends({ query: { user: {
       async $allOperations() { throw new Error("Synthetic user write failure"); },
@@ -151,9 +153,11 @@ test("worker sweeps against local PostgreSQL", {
     await assert.rejects(runAccountDeletions(failed, now, quiet));
     assert.equal((await db.accountDeletion.findUniqueOrThrow({ where: { id: request.id } })).completedAt, null);
     assert.ok(await db.user.findUnique({ where: { id: due } }));
+    assert.ok(await db.feedback.findUnique({ where: { id: verification.id } }));
     const counts = await Promise.all([runAccountDeletions(db, now, quiet), runAccountDeletions(db, now, quiet)]);
     assert.equal(counts[0]!.deleted + counts[1]!.deleted, 1);
     assert.equal(await db.user.findUnique({ where: { id: due } }), null);
+    assert.equal(await db.feedback.findUnique({ where: { id: verification.id } }), null);
     assert.ok((await db.accountDeletion.findUniqueOrThrow({ where: { id: request.id } })).completedAt);
   });
 

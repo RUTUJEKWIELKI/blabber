@@ -59,6 +59,7 @@ const fail = (where, message) => {
 const DISPLAY_VALUES = new Map([
   ["IS NULL AND d.", "SQL clause in the public post count, not display text"],
   ["incommon", "brand name"],
+  ["DejaVu Sans", "Pango font family for PNG share cards"],
   ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],
   ["Telegram", "service name in share dialog"],

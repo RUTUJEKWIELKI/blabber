@@ -19,6 +19,7 @@ export function landingHead() {
   const language = getLanguage();
   const title = translate(language, "meta.title");
   const description = translate(language, "meta.landingDescription");
+  const image = `${serverOrigin()}/og/default.png`;
   return {
     meta: [
       { title },
@@ -27,11 +28,15 @@ export function landingHead() {
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "incommon" },
-      { property: "og:image", content: `${serverOrigin()}/og/default.svg` },
+      { property: "og:image", content: image },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "incommon" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      { name: "twitter:image", content: `${serverOrigin()}/og/default.svg` },
+      { name: "twitter:image", content: image },
     ],
   };
 }

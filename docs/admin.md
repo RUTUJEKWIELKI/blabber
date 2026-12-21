@@ -64,6 +64,14 @@ a moderator will not touch an admin account. Every mutation writes an `AdminAudi
   (warnings, badges, recent posts, reports on posts), role change,
   suspension with a reason and a number of days, unsuspension, warning, account
   verification (`User.verified`, independent of `emailVerified`).
+  **Show unresolved verification requests** lists signed-in users who used
+  **Profile → Profile details → Request verification**, oldest first. Open
+  **Details** to review the account; **Verify** requires confirmation and
+  closes the request when the badge is granted. **Close** dismisses a request
+  without granting anything. Only administrators with `users.verify` may
+  access this queue. Requests use no uploaded documents or free text.
+  There is one request per account; repeat submissions do not reopen it.
+  Hard deletion removes the user's request.
 - **Suspension enforced** in `protectedProcedure`
   (`packages/api/src/index.ts`): one cached lookup per user
   (TTL 30 s, per instance). A suspended user gets `FORBIDDEN` on everything
@@ -169,9 +177,11 @@ a clean hash establishes that a file is safe.
 - The announcement banner is in `__root`; the shell (Stage 7) may move/
   restyle it. There is no link to `/admin` in the shell navigation — entry is
   via URL.
-- Account verification (`verified`) and badges are not yet rendered
-  on profiles/posts — the data and API are ready, the UI surface is the
-  next stage.
+- The profile header labels an admin-verified account **Verified by incommon**.
+  This is distinct from a verified website, confirmed email, business
+  profile or collectible badge. It does not imply staff status, confer new
+  permissions or classify a profile as real, a fan page or a parody. The
+  label is not currently shown on individual posts.
 
 ## Tests
 

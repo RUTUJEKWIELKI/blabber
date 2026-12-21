@@ -12,26 +12,44 @@ script) with a light / dark / auto theme choice. Discord has no share
 button — the dialog copies the link and suggests pasting it in a channel; the embed
 is then rendered by Discord itself based on the Open Graph meta.
 
+## Invite previews and private groups
+
+Conversation invite links show generic PNG artwork by default. Opening
+a card does not redeem its code or expose membership. An active owner
+or administrator can opt in to show just the conversation name, photo
+and banner in the link preview. This makes those fields public to
+anyone who can retrieve the preview, not the conversation itself.
+
+A personalized card references a separate read-only image ID at
+`/og/invite-card/<public-id>.png`, not the invitation credential. The
+server rechecks the ID and opt-in each time and serves it with
+`no-store`. Disable the setting or reset the link to invalidate the
+card. External services might keep previously fetched copies despite
+those headers; no application can recall a preview already copied.
+
+
 ## Share links (Open Graph + Twitter Card)
 
 | URL | What it shows |
 | --- | --- |
 | `GET /s/posts/:id` | Post card: `og:type=article`, content as the description, author, date, OG image, oEmbed link. Readers can preview the public post, open it in the app or sign up to join its discussion. |
-| `GET /s/users/:username` | Profile card: `og:type=profile`, bio as the description, avatar or OG image. Redirect to the profile in the app. |
+| `GET /s/users/:username` | Profile card: `og:type=profile`, bio as the description, first-party PNG preview. Redirect to the profile in the app. |
 | `GET /s/` (also `/s`, `/s/home`) | Home page card. |
 
-These are the links (`/s/...`, on the server origin) to paste on Discord
-and Facebook — not links to the SPA, which requires login and has no meta
-for crawlers. A nonexistent post/profile returns 404 with `noindex`.
+Use the `/s/…` links for a preview across clients and deployments. On
+Vercel, recognised link crawlers also get these previews from app links to
+`/posts/:id` and `/users/by-username/:username`. The app routes are unchanged
+for readers. A nonexistent or restricted post/profile returns `404` with
+`noindex` to the preview request.
 
-OG image: if the author has an avatar (a raster at a URL), it is used as
-`og:image`. Otherwise the server generates a 1200×630 SVG card:
-`/og/posts/:id.svg`, `/og/users/:username.svg`, `/og/default.svg`.
-**Limitation:** Facebook handles SVG in `og:image` poorly and may
-show the card without an image (title and description work normally). Discord and X
-handle it better, but that is not guaranteed either. A raster
-PNG would require a graphics dependency or a binary file in the repo —
-deliberately deferred; the user's avatar takes precedence when it exists.
+Open Graph and oEmbed thumbnails are first-party 1200×630 PNGs:
+`/og/posts/:id.png`, `/og/users/:username.png`, and `/og/default.png`.
+The image endpoint checks the same live public audience as the HTML preview
+and returns `404` if access changes. Post and profile cards are sent with
+`Cache-Control: no-store`; third-party services can keep their own copies.
+The renderer does not fetch avatars or other remote media. If it cannot
+produce a card, it serves the bundled site PNG. Existing Open Graph
+`.svg` links redirect to the PNG equivalents.
 
 ## oEmbed
 

@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Aplicații OAuth",
+  "botOAuth.body": "Înregistrează o aplicație care poate cere acces la postările publice ale utilizatorilor. Este întotdeauna necesar acordul acestora.",
+  "botOAuth.name": "Numele aplicației",
+  "botOAuth.redirect": "URL de redirecționare",
+  "botOAuth.clientId": "ID client:",
+  "botOAuth.create": "Înregistrează aplicația",
+  "botOAuth.remove": "Elimină aplicația",
+  "botOAuth.confirm": "Eliminarea aplicației revocă tokenurile sale de acces active pentru toți utilizatorii.",
+  "botOAuth.failed": "Rezultatul nu a putut fi confirmat. Reîncarcă lista de aplicații înainte de a încerca din nou.",
+  "botOAuth.reload": "Reîncarcă aplicațiile",
+  "botOAuth.unavailable": "Înregistrarea aplicațiilor nu este disponibilă pe acest server.",
+  "developers.reference": "Documentație API",
   "account.backupCodesTitle": "Coduri de rezervă",
   "account.forgotPassword": "Ai uitat parola?",
   "account.oauthApple": "Continuă cu Apple",

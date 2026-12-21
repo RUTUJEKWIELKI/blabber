@@ -17,6 +17,7 @@
     "@astryxdesign/theme-neutral": "^0.7.23",
     "@better-auth/passkey": "1.7.30",
     "@blabber/api": "workspace:*",
+    "@blabber/auth": "workspace:*",
     "@blabber/ui": "workspace:*",
     "@emoji-components/twemoji-font": "1.0.0-alpha.4",
     "@neon/auth": "^0.8.2",

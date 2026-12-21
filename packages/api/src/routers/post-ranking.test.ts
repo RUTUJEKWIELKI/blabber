@@ -73,7 +73,8 @@ type Query = {
 
 type InterestQuery = { where: { userId: string; slug: { in: string[] } }; select: { slug: true } };
 
-function feedCaller(rows: readonly { id: string; authorId: string; quotedPost?: { id: string; authorId: string } | null }[], selected: string[] = [], extraError?: unknown) {
+function feedCaller(rows: readonly { id: string; authorId: string; quotedPost?: { id: string; authorId: string } | null }[], selected: string[] = [], extraError?: unknown,
+  preference: { display: string; recommendations: string } | null = null) {
   const interestReads: InterestQuery[] = [];
   function interests(error?: unknown) {
     return { findMany: async (query: InterestQuery) => {
@@ -98,6 +99,7 @@ function feedCaller(rows: readonly { id: string; authorId: string; quotedPost?: 
     userInterest: interests(), userInterestExt: interests(extraError),
     friendship: empty, friendListMember: empty, postModeration: empty,
     accountState: empty, accountDeletion: empty,
+    contentPreference: { findUnique: async () => preference },
     postMetaSocial: { findMany: async () => policyRows.map(({ id, authorId }) => ({
       postId: id, authorId, visibility: id === "only" ? "onlyMe" : "public",
       spoiler: id === "spoiler", contentWarning: id === "warning" ? "Sensitive" : null,
@@ -290,4 +292,18 @@ test("search constrains date, exact author and image in SQL, still applies audie
   assert.deepEqual(queries[0]?.where.AND?.[1], { authorId: { notIn: ["muted", "blocked", "blocker"] } });
   await assert.rejects(api.list({ from: to, to: from }), { code: "BAD_REQUEST" });
   await assert.rejects(api.list({ author: "bad name" }), { code: "BAD_REQUEST" });
+});
+
+test("warning preferences may narrow discovery but cannot unlock adult-labeled posts", async () => {
+  const posts = [post("warning"), post("declared", "creator", 0, "[NSFW] sample"), post("ordinary")];
+  const api = (display: string, recommendations: string) => feedCaller(posts, [], undefined, { display, recommendations }).api;
+  for (const [display, recommendations, expected] of [
+    ["blur", "less", ["ordinary"]], ["blur", "standard", ["ordinary", "warning"]],
+    ["hide", "standard", ["ordinary"]], ["show", "standard", ["ordinary"]],
+  ] as const) {
+    const list = await api(display, recommendations).list({ sort: "recommended" });
+    assert.deepEqual(ids(list.items).sort(), [...expected].sort());
+  }
+  assert.deepEqual(ids((await api("blur", "less").list({ sort: "latest" })).items), ["warning", "ordinary"]);
+  assert.deepEqual(ids((await api("hide", "standard").list({ sort: "latest" })).items), ["ordinary"]);
 });

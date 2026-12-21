@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "App OAuth",
+  "botOAuth.body": "Registra un’app che possa chiedere agli utenti il permesso di accedere ai loro post pubblici. Serve sempre il loro consenso.",
+  "botOAuth.name": "Nome dell’app",
+  "botOAuth.redirect": "URL di callback",
+  "botOAuth.clientId": "ID client:",
+  "botOAuth.create": "Registra app",
+  "botOAuth.remove": "Rimuovi app",
+  "botOAuth.confirm": "Rimuovendo l’app, tutti i suoi token di accesso attivi verranno revocati per ogni utente.",
+  "botOAuth.failed": "Impossibile confermare il risultato. Ricarica l’elenco delle app prima di riprovare.",
+  "botOAuth.reload": "Ricarica app",
+  "botOAuth.unavailable": "La registrazione delle app non è disponibile su questo server.",
+  "developers.reference": "Documentazione API",
   "account.backupCodesTitle": "Codici di recupero",
   "account.forgotPassword": "Hai dimenticato la password?",
   "account.oauthApple": "Continua con Apple",

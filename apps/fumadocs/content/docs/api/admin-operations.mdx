@@ -8,6 +8,14 @@ These procedures are **not bot endpoints**. A group administrator is not
 necessarily a site administrator. Check `admin.me` before displaying staff
 controls, then let the server authorize each call.
 
+## Profile verification requests
+
+`admin.verificationRequests` lists profile review requests for staff with
+the `users.verify` permission. This is separate from general feedback.
+Staff can use `admin.closeVerificationRequest` without awarding a badge or grant verification
+through the existing, audited user action. A request never grants new
+role permissions and does not include identity documents.
+
 ## Content safety and report handling
 
 The server rejects high-confidence restricted text and known adult

@@ -31,6 +31,7 @@ import {
   useRealtimeConnected,
   type ChatMessage, type ConversationDetail,
 } from "./chat-api";
+import { canReadConversationImages, conversationImagesKey, useConversationImages } from "./conversation-images";
 import type { OptimisticSend } from "./composer";
 import { ChannelComments } from "./etap1-panels";
 import { ConversationSettings, wallpaperClass } from "./chat-settings";
@@ -206,6 +207,8 @@ function ScopedThread({
     refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
   });
   const conversation = conversationQuery.data as ConversationDetail | undefined;
+  const conversationImages = useConversationImages(myId, conversationId,
+    (!compact || panel === "settings") && conversationQuery.isSuccess && canReadConversationImages(conversation));
 
   const messagesQuery = useInfiniteQuery({
     ...chat.messages.infiniteQueryOptions(
@@ -357,6 +360,11 @@ function ScopedThread({
         name,
         window.setTimeout(() => setTypingNames((names) => names.filter((n) => n !== name)), 4000),
       );
+    } else if (event.type === "conversation") {
+      // Membership and image changes share this event. Clear any
+      // previous blob immediately and recheck its read permission.
+      void queryClient.resetQueries({ queryKey: conversationImagesKey(myId, conversationId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: chat.getConversation.queryOptions({ conversationId }).queryKey, exact: true });
     } else if (
       ["message", "message-edited", "message-deleted", "read", "delivered", "reaction", "channel-comment"].includes(
         event.type,
@@ -471,7 +479,7 @@ function ScopedThread({
               <ArrowLeft className="size-5" aria-hidden="true" />
             </Link>
           )}
-          <UserAvatar name={name || "?"} image={conversationImage(conversation, myId)} size="sm" />
+          <UserAvatar name={name || "?"} image={conversationImages.avatar ?? conversationImage(conversation, myId)} size="sm" />
           <div className="min-w-0 flex-1 px-1">
             <Heading className="truncate text-base font-semibold" title={name}>{name}</Heading>
             <p className="truncate text-xs text-muted-foreground">
@@ -525,6 +533,9 @@ function ScopedThread({
         </div>
       </header>
 
+      {conversationImages.banner && panel === "none" && !compact && (
+        <img src={conversationImages.banner} alt="" decoding="async" className="h-12 w-full shrink-0 border-b border-border object-cover sm:h-20" />
+      )}
       {conversation.announcement && (
         <p className="border-b border-border bg-primary/10 px-4 py-2 text-sm">
           <span className="font-semibold">{t("chat.announcement")}:</span> {conversation.announcement}
@@ -627,7 +638,7 @@ function ScopedThread({
 
       {panel === "settings" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ConversationSettings conversation={conversation} myId={myId} />
+          <ConversationSettings conversation={conversation} myId={myId} images={conversationImages} />
         </div>
       )}
         <ThreadViewport

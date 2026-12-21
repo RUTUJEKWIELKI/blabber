@@ -76,7 +76,11 @@ function fixture(t: TestContext) {
     },
     $queryRaw: async (_query: TemplateStringsArray, ownerId: string) => {
       assert.equal(ownerId, owner.id);
-      return [{ id: "published", content: "Published" }];
+      return [
+        { id: "published", content: "Published" },
+        { id: "restricted", content: "Sample", title: "[NSFW] Example" },
+        { id: "labeled", content: "18+: Sample" },
+      ];
     },
   };
   registerBotRoutes(app, {
@@ -135,7 +139,7 @@ test("public discovery accepts either base URL and never personalizes its respon
 test("session-only issue, one-time secret, owner-only list and revocation", async (t) => {
   const { app, issue, tokens } = fixture(t);
   const { token, credential } = await issue();
-  assert.match(token, /^ibot_[A-Za-z0-9_-]{43}$/);
+  assert.match(token, /^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/);
   assert.equal(credential.name, "Reader");
   assert.equal(tokens[0]?.tokenHash, createHash("sha256").update(token).digest("hex"));
   assert.ok(!JSON.stringify(tokens).includes(token));
@@ -251,6 +255,11 @@ test("REST bot publication cannot bypass content checks or echo blocked text", a
   });
   assert.equal(response.statusCode, 400);
   assert.deepEqual(response.json(), { error: "content_policy" });
+  const labeled = await app.inject({
+    method: "POST", url: prefix + "/posts", headers: bearer(token), payload: { content: "#NSFW example" },
+  });
+  assert.equal(labeled.statusCode, 400);
+  assert.deepEqual(labeled.json(), { error: "content_policy" });
   assert.deepEqual(posts, []);
 });
 
@@ -284,4 +293,28 @@ test("an unavailable token schema is never an empty list or a leaked database ex
     assert.match(JSON.stringify(errors), new RegExp(code));
     assert.doesNotMatch(JSON.stringify(errors), /internal-db-detail|test=owner|P2021|P2022|P1001/);
   }
+});
+
+test("legacy and extended post bearers coexist after the extended issuance flag is turned off", async (t) => {
+  const prior = process.env.BOT_EXTENDED_TOKENS_ENABLED;
+  t.after(() => {
+    if (prior === undefined) delete process.env.BOT_EXTENDED_TOKENS_ENABLED;
+    else process.env.BOT_EXTENDED_TOKENS_ENABLED = prior;
+  });
+  const { app, issue, tokens } = fixture(t);
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "false";
+  const old = await issue();
+  assert.equal(Buffer.from(old.token.slice(5), "base64url").length, 32);
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "true";
+  const current = await issue();
+  assert.match(current.token, /^ibot_[A-Za-z0-9_-]{64}$/);
+  assert.equal(Buffer.from(current.token.slice(5), "base64url").length, 48);
+  assert.equal(tokens[1]?.tokenHash, createHash("sha256").update(current.token).digest("hex"));
+  const me = (token: string) => app.inject({ url: prefix + "/me", headers: bearer(token) });
+  assert.equal((await me(old.token)).statusCode, 200);
+  assert.equal((await me(current.token)).statusCode, 200);
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "false";
+  assert.equal((await me(current.token)).statusCode, 200);
+  assert.equal((await me(current.token.replace("ibot_", "ibdm_"))).statusCode, 401);
+  assert.equal((await me(current.token.slice(0, -1))).statusCode, 401);
 });

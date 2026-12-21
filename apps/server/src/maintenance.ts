@@ -54,6 +54,8 @@ export function loggablePath(raw: string | undefined) {
 
 export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.addHook("onRequest", async (request: any, reply: any) => {
+    // Invitation cards are static guest-safe HTML, not database operations.
+    if (request.routeOptions?.config?.invitePreview === true) return;
     const pathname = String(request.url ?? "/").split("?")[0] ?? "/";
     const flag = await maintenanceCache.get(MAINTENANCE_FLAG_KEY, async (key) => {
       const row = await db.featureFlag.findUnique({ where: { key } });

@@ -1,0 +1,9 @@
+/// Private presentation preferences, never grants or age-assurance evidence.
+model ContentPreference {
+  userId          String @id
+  user            User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  display         String @default("blur")
+  recommendations String @default("less")
+
+  @@map("content_preference")
+}

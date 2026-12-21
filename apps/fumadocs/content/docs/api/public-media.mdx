@@ -68,9 +68,12 @@ Warnings, spoilers and unavailable authors are excluded; quotes must pass
 the same checks independently. These anonymous endpoints do not identify
 blocked or logged-in visitors. They cannot recall third-party copies.
 
-- `GET /og/default.svg` supplies the site card. `GET /og/posts/:id.svg`
-  and `GET /og/users/:username.svg` render a specific card or return
-  `404` text. Share metadata prefers an HTTP(S) avatar when present.
+- `GET /og/default.png` supplies the branded site card. `GET
+  /og/posts/:id.png` and `GET /og/users/:username.png` return 1200×630
+  PNG previews for currently public content, or `404`. Share metadata
+  declares the image type and dimensions. Cards do not fetch arbitrary
+  remote avatars or post images. Older `.svg` preview URLs redirect to
+  the equivalent PNG where the target is still available.
 - `GET /favicon.svg` serves the Fastify icon. With the repository's
   `vercel.json` rewrites, `/favicon.svg` and `/` go to the web app
   instead. Check the actual origin when testing these two paths.

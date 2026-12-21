@@ -18,7 +18,7 @@ async function protectIssuance(page: Page) {
     const response = await route.fetch({ maxRedirects: 0 });
     if (response.status() !== 201) return route.fulfill({ status: response.status(), json: {} });
     const data = await response.json();
-    if (/^ibot_[A-Za-z0-9_-]{43}$/.test(data.token)) issuedScopes = data.credential.scopes;
+    if (/^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/.test(data.token)) issuedScopes = data.credential.scopes;
     await route.fulfill({ response, json: { credential: data.credential, token: placeholderToken } });
   });
   return () => issuedScopes;

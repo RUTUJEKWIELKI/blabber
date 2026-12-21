@@ -43,7 +43,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("bot credentials", () => {
-  it("creates and copies once through Settings → Account without caching the secret", async () => {
+  it.each([43, 64])("creates and copies a %i-character token payload without caching the secret", async (size) => {
+    const token = "ibot_" + "x".repeat(size);
     const user = userEvent.setup();
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     api.mockResolvedValueOnce(Response.json({ tokens: [] }))

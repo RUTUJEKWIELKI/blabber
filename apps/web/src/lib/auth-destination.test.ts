@@ -5,6 +5,7 @@ import { getAuthDestination } from "./auth-destination";
 describe("getAuthDestination", () => {
   it("keeps internal deep links", () => {
     expect(getAuthDestination("/home")).toBe("/home");
+    expect(getAuthDestination("/profile/account_1?one=two#section")).toBe("/profile/account_1");
     expect(getAuthDestination("/messages/abc123")).toBe("/messages/abc123");
     expect(getAuthDestination("/users/by-username/ala")).toBe("/users/by-username/ala");
   });
@@ -16,7 +17,7 @@ describe("getAuthDestination", () => {
     expect(getAuthDestination("/tags/%C5%82%C3%B3d%C5%BA")).toBe("/tags/%C5%82%C3%B3d%C5%BA");
   });
 
-  it.each(["/api/auth", "/register/", "/posts/", "/posts/bad/id", "/posts/bad%20id", "/tags/%"])(
+  it.each(["/api/auth", "/register/", "/posts/", "/posts/bad/id", "/posts/bad%20id", "/profile/%2Foutside", "/profile/u/other", "/tags/%"])(
     "only allows app destinations (%s)", (path) => {
       expect(getAuthDestination(path)).toBe("/home");
     },

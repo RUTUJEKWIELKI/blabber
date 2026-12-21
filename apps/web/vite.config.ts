@@ -2,7 +2,20 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+
+function staticSocialImage(serverUrl: string | undefined) {
+  const configured = serverUrl ? URL.parse(serverUrl) : null;
+  const canonical = "https://www.incommon.rocks";
+  const origin = configured && !configured.username && !configured.password &&
+      ["https:", "http:"].includes(configured.protocol)
+    ? configured.origin === "https://incommon.rocks" ? canonical : configured.origin
+    : canonical;
+  return new URL("/og/default.png", origin).href;
+}
+
+let webMode = "production";
+let webRoot = process.cwd();
 
 export default defineConfig({
   server: {
@@ -32,6 +45,19 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: "incommon-static-social-preview",
+      configResolved(config) {
+        webMode = config.mode;
+        webRoot = config.root;
+      },
+      transformIndexHtml(html) {
+        const env = loadEnv(webMode, webRoot, "VITE_");
+        const image = staticSocialImage(process.env.VITE_SERVER_URL ?? env.VITE_SERVER_URL);
+        // Only a parsed, origin-relative HTTPS/HTTP URL enters the raw head.
+        return html.replaceAll("__INCOMMON_OG_IMAGE__", image);
+      },
+    },
     varlockVitePlugin({ ssrInjectMode: "auto-load" }),
     tailwindcss(),
     tanstackRouter({

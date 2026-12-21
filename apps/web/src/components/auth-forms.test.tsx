@@ -314,14 +314,14 @@ describe("auth routes", () => {
     authMocks.signInEmail.mockImplementation(async (_credentials, callbacks) => {
       callbacks.onSuccess({});
     });
-    const { router, user } = await renderAt("/profile");
+    const { router, user } = await renderAt("/profile/user-1");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     await user.type(await screen.findByLabelText("Email"), "person@example.test");
     await user.type(screen.getByLabelText("Password"), "correct-horse-battery");
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Sign In" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/profile"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profile/user-1"));
     expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
   });
 
@@ -344,7 +344,7 @@ describe("auth routes", () => {
     await fillRegistrationForm(user);
     await user.click(screen.getByRole("button", { name: "Sign Up" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/profile"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profile/user-1"));
     expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
   });
 

@@ -1,6 +1,18 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "botOAuth.title": "Aplikasi OAuth",
+  "botOAuth.body": "Daftarkan aplikasi yang dapat meminta izin untuk mengakses postingan publik pengguna. Persetujuan pengguna selalu diperlukan.",
+  "botOAuth.name": "Nama aplikasi",
+  "botOAuth.redirect": "URL callback",
+  "botOAuth.clientId": "ID klien:",
+  "botOAuth.create": "Daftarkan aplikasi",
+  "botOAuth.remove": "Hapus aplikasi",
+  "botOAuth.confirm": "Menghapus aplikasi ini akan mencabut token akses aktifnya untuk semua pengguna.",
+  "botOAuth.failed": "Hasil belum dapat dipastikan. Muat ulang daftar aplikasi sebelum mencoba lagi.",
+  "botOAuth.reload": "Muat ulang aplikasi",
+  "botOAuth.unavailable": "Pendaftaran aplikasi tidak tersedia di server ini.",
+  "developers.reference": "Referensi API",
   "account.backupCodesTitle": "Kode cadangan",
   "account.forgotPassword": "Lupa kata sandi?",
   "account.oauthApple": "Lanjutkan dengan Apple",

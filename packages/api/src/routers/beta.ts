@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readSmtpConfig, sendMail } from "@blabber/auth";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -62,6 +63,13 @@ const inviteCheckLimiter = createSharedRateLimiter({ name: "beta-invite-check", 
 
 function tooMany(): never {
   throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests" });
+}
+
+// A repeat tap or concurrent request cannot add another staff-queue item.
+// Use an opaque, namespaced key; the request accepts no private documents,
+// email addresses, target user ids or free-form messages.
+function verificationRequestKey(userId: string) {
+  return "profile-review:" + createHash("sha256").update(userId).digest("hex");
 }
 
 const pageInput = z.object({
@@ -175,6 +183,40 @@ export const betaRouter = router({
       return { id: row.id as string };
     }),
 
+  verificationRequestStatus: protectedProcedure
+    .input(z.object({ userId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const me = ctx.session.user.id;
+      // The input partitions client caches, not authorization.
+      if (input.userId !== me) throw new TRPCError({ code: "FORBIDDEN" });
+      const row = await db(ctx).feedback.findFirst({
+        where: { id: verificationRequestKey(me), userId: me, category: "verification" },
+        select: { status: true },
+      });
+      return { status: !row ? "none" as const : row.status === "closed" ? "closed" as const : "pending" as const };
+    }),
+
+  requestVerification: protectedProcedure
+    .input(z.void().optional())
+    .mutation(async ({ ctx }) => {
+      const me = ctx.session.user.id;
+      if (!(await feedbackLimiter.allow(me))) tooMany();
+      return ctx.db.$transaction(async tx => {
+        // Serialize with the account deletion worker. It takes FOR UPDATE
+        // before clearing these records; don't leave an orphan after deletion.
+        const [account] = await tx.$queryRaw<{ verified: boolean }[]>`
+          SELECT verified FROM "user" WHERE id = ${me} FOR SHARE
+        `;
+        if (!account) throw new TRPCError({ code: "NOT_FOUND" });
+        if (account.verified) return { submitted: false };
+        const inserted = await tx.feedback.createMany({
+          data: [{ id: verificationRequestKey(me), userId: me, category: "verification", message: "" }],
+          skipDuplicates: true,
+        });
+        return { submitted: inserted.count === 1 };
+      });
+    }),
+
   tourState: protectedProcedure.query(async ({ ctx }) => {
     const row = await db(ctx)
       .betaTourState.findUnique({ where: { userId: ctx.session.user.id } })
@@ -258,7 +300,7 @@ export const betaRouter = router({
       db(ctx).betaInvite.count(),
       db(ctx).betaWaitlist.count({ where: { status: "waiting" } }),
       db(ctx).betaWaitlist.count({ where: { status: "invited" } }),
-      db(ctx).feedback.count({ where: { status: "open" } }),
+      db(ctx).feedback.count({ where: { status: "open", category: { not: "verification" } } }),
       db(ctx).betaInviteRedemption.count(),
     ]);
     return {
@@ -421,7 +463,7 @@ export const betaRouter = router({
     .query(async ({ ctx, input }) => {
       await requireAdmin(ctx);
       const rows = await db(ctx).feedback.findMany({
-        where: input.status ? { status: input.status } : undefined,
+        where: { category: { not: "verification" }, ...(input.status && { status: input.status }) },
         orderBy: { createdAt: "desc" },
         take: input.limit,
         skip: input.offset,
@@ -443,7 +485,7 @@ export const betaRouter = router({
     .mutation(async ({ ctx, input }) => {
       const actor = await requireAdmin(ctx);
       const row = await db(ctx).feedback.update({
-        where: { id: input.id },
+        where: { id: input.id, category: { not: "verification" } },
         data: {
           status: input.status,
           reviewedById: input.status === "open" ? null : actor.id,

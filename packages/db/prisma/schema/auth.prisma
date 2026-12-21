@@ -83,6 +83,7 @@ model User {
   eventsOrganized Event[] @relation("EventOrganizer")
   eventRsvps EventRsvp[]
   interests UserInterest[]
+  contentPreference ContentPreference?
   feedPreference FeedPreference?
   customFeeds CustomFeed[]
   boards Board[]
@@ -95,6 +96,7 @@ model User {
   botAccounts BotAccount[]
   botConversations BotConversation[]
   botTokens BotToken[]
+  botTokenIncidents BotTokenIncident[]
   botOAuthApps BotOAuthApp[]
   botOAuthRequests BotOAuthRequest[]
   botOAuthCodes BotOAuthCode[]

@@ -13,6 +13,8 @@ test("More can find visible destinations without adding a top navigation control
   await expect(page.getByRole("searchbox", { name: "Find a section", exact: true })).toBeHidden();
   await more.click();
   await expect(dialog.getByRole("link", { name: "Bookmarks", exact: true })).toBeVisible();
+  await filter.fill("OAuth");
+  await expect(dialog.getByRole("link", { name: "OAuth apps", exact: true })).toHaveAttribute("href", "/apps");
   await filter.fill("BooKmarks");
   await expect(dialog.getByRole("link", { name: "Bookmarks", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Drafts", exact: true })).toBeHidden();

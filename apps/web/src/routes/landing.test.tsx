@@ -315,13 +315,16 @@ describe("public landing page", () => {
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "incommon" },
+        { property: "og:image:type", content: "image/png" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: "incommon — Krótkie wpisy. Prawdziwe rozmowy." },
         { name: "twitter:description", content: description },
       ]),
     );
     const ogImage = head.meta.find((m) => "property" in m && m.property === "og:image");
-    expect(ogImage && "content" in ogImage ? ogImage.content : "").toMatch(/\/og\/default\.svg$/);
+    expect(ogImage && "content" in ogImage ? ogImage.content : "").toMatch(/\/og\/default\.png$/);
   });
 
   it("shows story and account actions immediately with reduced motion and no viewport observer", async () => {

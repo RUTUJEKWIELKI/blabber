@@ -808,6 +808,9 @@ export async function runAccountDeletions(
           where: { ...active, requestedAt: { lte: latest.requestedAt } },
           data: { completedAt: now },
         });
+        // Verification requests use the private staff queue, a legacy table
+        // without a User foreign key. Clear these along with the account.
+        await tx.feedback.deleteMany({ where: { userId: row.userId, category: "verification" } });
         // An already-absent user is reconciled, not counted as deleted.
         // Any actual database failure rolls back the completion stamp.
         return (await tx.user.deleteMany({ where: { id: row.userId } })).count === 1;

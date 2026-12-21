@@ -2368,6 +2368,7 @@ export const de: Record<MessageKey, string> = {
   "design.shortcutsCommand": "Befehlspalette öffnen",
   "design.feedSwipe": "Feed-Tabs. Wisch nach links oder rechts, um zu wechseln.",
   "design.emptyNotificationsAction": "Personen zum Folgen finden",
+  "botOAuth.unavailable": "Die App-Registrierung ist auf diesem Server nicht verfügbar.",
   "botOAuth.title": "OAuth-Apps",
   "botOAuth.body": "Registriere eine App, die um Zugriff auf öffentliche Beiträge bitten kann. Die Zustimmung der Nutzer ist immer nötig.",
   "botOAuth.name": "App-Name",

@@ -163,3 +163,15 @@ test("request and response body deadlines are both enforced", async (t) => {
   await assert.rejects(client.me(), failure("timeout", 200));
   assert.equal(request.mock.callCount(), 2);
 });
+
+test("client accepts both opaque post bearer sizes but not sibling token types", async (t) => {
+  const extended = "ibot_" + "t".repeat(64);
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json(who));
+  for (const candidate of [token, extended]) {
+    const client = new IncommonClient({ ...opts, token: candidate });
+    await client.me();
+    assert.equal(new Headers(request.mock.calls.at(-1).arguments[1].headers).get("authorization"), "Bearer " + candidate);
+  }
+  assert.throws(() => new IncommonClient({ ...opts, token: extended.replace("ibot_", "ibdm_") }), { code: "invalid_token" });
+  assert.throws(() => new IncommonClient({ ...opts, token: extended.slice(0, -1) }), { code: "invalid_token" });
+});

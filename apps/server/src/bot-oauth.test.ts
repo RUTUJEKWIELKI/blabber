@@ -252,7 +252,7 @@ test("an approved code yields one scoped bearer for the grantor, revocable by th
   assert.match(String(res.headers["cache-control"]), /no-store/);
   const { access_token, ...metadata } = res.json();
   assert.deepEqual(metadata, { token_type: "Bearer", expires_in: 3600, scope: "posts:read" });
-  assert.match(access_token, /^ibot_[A-Za-z0-9_-]{43}$/);
+  assert.match(access_token, /^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/);
   const row = tokens.rows[0]!;
   assert.equal(row.tokenHash, digest(access_token));
   assert.equal(row.oauthAppId, id);
@@ -325,4 +325,27 @@ test("two simultaneous exchanges can issue only one credential in the single-use
   assert.deepEqual(results.map((res) => res.statusCode).sort(), [200, 400]);
   assert.equal(tokens.rows.length, 1);
   assert.deepEqual(tokens.rows[0]!.scopes, ["posts:read", "posts:write"]);
+});
+
+test("extended OAuth access tokens preserve the consent code format, scope, and digest storage", async (t) => {
+  const prior = process.env.BOT_EXTENDED_TOKENS_ENABLED;
+  t.after(() => {
+    if (prior === undefined) delete process.env.BOT_EXTENDED_TOKENS_ENABLED;
+    else process.env.BOT_EXTENDED_TOKENS_ENABLED = prior;
+  });
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "true";
+  const { app, register, grant, exchange, tokens } = fixture(t);
+  const id = await register();
+  const code = await grant(id);
+  assert.match(code, /^[A-Za-z0-9_-]{43}$/);
+  const response = await exchange(id, code);
+  assert.equal(response.statusCode, 200);
+  const { access_token, scope } = response.json();
+  assert.match(access_token, /^ibot_[A-Za-z0-9_-]{64}$/);
+  assert.equal(scope, "posts:read");
+  assert.equal(tokens.rows[0]?.tokenHash, digest(access_token));
+  process.env.BOT_EXTENDED_TOKENS_ENABLED = "false";
+  const identity = await app.inject({ url: "/api/bots/v1/me", headers: { authorization: "Bearer " + access_token } });
+  assert.equal(identity.statusCode, 200);
+  assert.equal(identity.json().owner.id, "member");
 });

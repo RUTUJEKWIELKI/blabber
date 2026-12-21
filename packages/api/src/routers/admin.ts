@@ -520,14 +520,59 @@ export const adminRouter = router({
       return warnUser(ctx as Ctx, actor, input.userId, input.reason);
     }),
 
+  verificationRequests: protectedProcedure.input(pageInput).query(async ({ ctx, input }) => {
+    await requirePermission(ctx as Ctx, "users.verify");
+    const where = { category: "verification", status: { not: "closed" }, userId: { not: null } };
+    const [rows, total] = await Promise.all([
+      ctx.db.feedback.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: input.limit, skip: input.offset, select: { id: true, userId: true } }),
+      ctx.db.feedback.count({ where }),
+    ]);
+    const users = await ctx.db.user.findMany({
+      where: { id: { in: rows.flatMap(row => row.userId ? [row.userId] : []) } },
+      select: { id: true, name: true, username: true },
+    });
+    const accounts = new Map(users.map(user => [user.id, user]));
+    return { total, items: rows.flatMap(row => {
+      const account = row.userId && accounts.get(row.userId);
+      return account ? [{ id: row.id, account }] : [];
+    }) };
+  }),
+
+  closeVerificationRequest: protectedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const actor = await requirePermission(ctx as Ctx, "users.verify");
+      return ctx.db.$transaction(async tx => {
+        const { count } = await tx.feedback.updateMany({
+          where: { id: input.id, category: "verification", status: { not: "closed" } },
+          data: { status: "closed", reviewedAt: new Date(), reviewedById: actor.id },
+        });
+        if (count) await tx.adminAuditLog.create({ data: {
+          actorId: actor.id, action: "user.verify_request.close", targetType: "feedback", targetId: input.id,
+        } });
+        return { closed: count === 1 };
+      });
+    }),
+
   setVerified: protectedProcedure
     .input(z.object({ userId: z.string().min(1), verified: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const actor = await requirePermission(ctx as Ctx, "users.verify");
-      const target = await requireUser(ctx as Ctx, input.userId);
-      await db(ctx).user.update({ where: { id: input.userId }, data: { verified: input.verified } });
-      await audit(ctx as Ctx, actor, "user.verify", "user", input.userId, { verified: input.verified });
-      return presentUser({ ...target, verified: input.verified });
+      return ctx.db.$transaction(async tx => {
+        const target = await tx.user.update({
+          where: { id: input.userId }, data: { verified: input.verified }, select: userSelect,
+        });
+        if (input.verified) await tx.feedback.updateMany({
+          where: { userId: input.userId, category: "verification", status: { not: "closed" } },
+          data: { status: "closed", reviewedAt: new Date(), reviewedById: actor.id },
+        });
+        await tx.adminAuditLog.create({ data: {
+          actorId: actor.id, action: "user.verify", targetType: "user", targetId: input.userId,
+          details: { verified: input.verified },
+        } });
+        return presentUser(target);
+      });
     }),
 
   /* ------------------------------ posts ------------------------------ */

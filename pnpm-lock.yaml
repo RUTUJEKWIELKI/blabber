@@ -401,6 +401,9 @@ importers:
       '@blabber/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@blabber/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@blabber/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -13,6 +13,7 @@ import {
   PROFILE_FIELDS,
   smtpConfigured,
 } from "../lib/account";
+import { contentPreferencesInput, presentContentPreferences, readContentPreferences } from "../lib/content-preferences";
 import { enqueueJob } from "../lib/jobs";
 import { authorizedNotificationHistory } from "../lib/notifications";
 import { isMissingTableError } from "../lib/social";
@@ -33,6 +34,9 @@ import { exportPostReferences } from "../lib/post-export";
 
 const visibilitySchema = z.enum(["everyone", "followers", "onlyMe"]);
 const chatAudienceSchema = z.enum(["everyone", "following", "nobody"]);
+
+const incidentKind = z.enum(["personal", "oauth", "dm"]);
+const incidentSource = z.enum(["github", "gitlab", "npm", "manual"]);
 
 async function accountState(db: any, userId: string) {
   try {
@@ -88,6 +92,43 @@ async function withAccountLock<T>(
 }
 
 export const accountRouter = router({
+  botTokenIncidents: protectedProcedure
+    .input(z.strictObject({ userId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      if (input.userId !== userId) throw new TRPCError({ code: "FORBIDDEN" });
+      try {
+        const rows = await ctx.db.botTokenIncident.findMany({
+          where: { ownerId: userId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 25,
+          select: { id: true, kind: true, source: true, reference: true, createdAt: true },
+        });
+        return { items: rows.flatMap(row => {
+          const kind = incidentKind.safeParse(row.kind);
+          const source = incidentSource.safeParse(row.source);
+          return kind.success && source.success ? [{
+            id: row.id, kind: kind.data, source: source.data, reference: row.reference,
+            createdAt: row.createdAt.toISOString(),
+          }] : [];
+        }) };
+      } catch (error) {
+        if (isMissingTableError(error)) return { items: [] };
+        throw error;
+      }
+    }),
+
+  contentPreferences: protectedProcedure.query(({ ctx }) =>
+    readContentPreferences(ctx.db, ctx.session.user.id)),
+
+  setContentPreferences: protectedProcedure.input(contentPreferencesInput).mutation(async ({ ctx, input }) => {
+    const userId = ctx.session.user.id;
+    await ctx.db.contentPreference.upsert({
+      where: { userId }, create: { userId, ...input }, update: input, select: { userId: true },
+    });
+    return presentContentPreferences(input);
+  }),
+
   /** Which sign-in options this deployment actually offers. Public: the
    *  login/register pages render OAuth buttons only for configured
    *  providers, and the forgot-password page knows whether mail can go

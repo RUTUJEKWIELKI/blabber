@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import Fastify from "fastify";
+import sharp from "sharp";
 
 import { registerEmbedRoutes } from "./embed";
 import { loggablePath, registerMaintenance, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
@@ -107,7 +108,10 @@ test("embed/share routes answer once with the right status and no secrets", asyn
       ["/s/posts/missing", 404],
       ["/s/users/ada", 200],
       ["/s/", 200],
-      ["/og/posts/post1.svg", 200],
+      ["/og/posts/post1.png", 200],
+      ["/og/posts/post1.svg", 308],
+      ["/og/users/ada.png", 200],
+      ["/og/default.png", 200],
       ["/og/posts/missing.svg", 404],
       [`/oembed?url=${encodeURIComponent(`${SERVER}/s/posts/post1`)}&format=json`, 200],
       ["/oembed?url=https://nope.example/x&format=json", 404],
@@ -272,7 +276,8 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
     sample("closing", { author: unavailable("closing") }),
     sample("suspended", { author: { ...unavailable("suspended"), suspendedUntil: new Date("2099-01-01") } }),
     sample("locked", { author: { ...unavailable("locked"), isPrivate: true } }),
-    sample("thread-part"), sample("orphaned-thread-part"),
+    sample("thread-part"), sample("orphaned-thread-part"), sample("restricted-title"),
+    sample("restricted-label", { content: "[NSFW] example #common" }),
   ];
   const app = publicApp({
     ...fakeDb(),
@@ -291,6 +296,7 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
       threadPosition: id === "thread-part" || id === "orphaned-thread-part" ? 2 : id === "visible" ? 1 : null,
       spoiler: id === "spoiler",
       contentWarning: id === "warned" ? "warning" : null,
+      title: id === "restricted-title" ? "[18+] example" : null,
     })) },
   });
   t.after(() => app.close());
@@ -310,7 +316,7 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
     assert.equal(res.statusCode, 404, id);
     assert.ok(!res.body.includes("entry-" + id));
   }
-  for (const url of ["/s/posts/private", "/og/posts/private.svg", "/oembed?url=" + encodeURIComponent(SERVER + "/s/posts/private")]) {
+  for (const url of ["/s/posts/private", "/posts/private", "/og/posts/private.png", "/og/posts/private.svg", "/oembed?url=" + encodeURIComponent(SERVER + "/s/posts/private")]) {
     const res = await app.inject({ url });
     assert.equal(res.statusCode, 404, url);
     assert.equal(res.headers["cache-control"], "no-store");
@@ -379,11 +385,12 @@ test("signed-out cards respect profile field settings after a visibility change"
   assert.match(first.body, /Exampleville/);
   assert.match(first.body, /profile\.example\.test/);
   assert.match(first.body, /4 followers/);
+  assert.match(first.body, /5 following/);
   visibility = { website: "followers", location: "onlyMe", followers: false };
   const second = await app.inject({ url });
   assert.equal(second.statusCode, 200);
   assert.equal(second.headers["cache-control"], "no-store");
-  assert.doesNotMatch(second.body, /Exampleville|Exampleland|profile\.example\.test|4 followers/);
+  assert.doesNotMatch(second.body, /Exampleville|Exampleland|profile\.example\.test|4 followers|5 following/);
   assert.match(second.body, /bio text/);
 });
 
@@ -405,7 +412,7 @@ test("changing audience, withholding metadata or deleting a post invalidates eve
     audience = mode;
     deletedAt = deleted ? new Date() : null;
     for (const url of [
-      "/embed/posts/post1", "/s/posts/post1", "/og/posts/post1.svg",
+      "/embed/posts/post1", "/s/posts/post1", "/posts/post1", "/og/posts/post1.png",
       "/oembed?url=" + encodeURIComponent(SERVER + "/s/posts/post1"),
     ]) {
       const res = await app.inject({ url });
@@ -433,4 +440,108 @@ test("guest posts wait for a reader action and carry only the canonical discussi
   const missing = await app.inject({ url: "/s/posts/missing" });
   assert.equal(missing.statusCode, 404);
   assert.doesNotMatch(missing.body, /<article>|register\?returnTo|hello embed/);
+});
+
+test("OG and oEmbed advertise and serve first-party PNG bytes without reusing remote avatars", async t => {
+  const avatar = "https://other.example.test/arbitrary.svg";
+  const db = fakeDb();
+  const app = publicApp({
+    ...db,
+    user: { findFirst: async () => ({ ...profile, image: avatar }) },
+    post: { findUnique: async () => ({ ...post, author: { ...post.author, image: avatar } }) },
+  });
+  t.after(() => app.close());
+
+  const cards = [
+    ["/s/", "/og/default.png"],
+    ["/s/explore", "/og/default.png"],
+    ["/s/tags/news", "/og/default.png"],
+    ["/s/posts/post1", "/og/posts/post1.png?lang=en"],
+    ["/posts/post1", "/og/posts/post1.png?lang=en"],
+    ["/posts/post1/", "/og/posts/post1.png?lang=en"],
+    ["/s/users/ada", "/og/users/ada.png?lang=en"],
+    ["/users/by-username/ada", "/og/users/ada.png?lang=en"],
+    ["/users/by-username/ada/", "/og/users/ada.png?lang=en"],
+  ] as const;
+  const images = new Map<string, Buffer>();
+  for (const [url, imagePath] of cards) {
+    const page = await app.inject({ url, headers: { "accept-language": "en", "user-agent": "Discordbot/2.0" } });
+    assert.equal(page.statusCode, 200, url);
+    assert.ok(page.body.includes(`<meta property="og:image" content="${SERVER}${imagePath}"`), url);
+    assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${SERVER}${imagePath}"`), url);
+    assert.ok(page.body.includes(`<meta name="twitter:image" content="${SERVER}${imagePath}"`), url);
+    assert.ok(page.body.includes('<meta property="og:image:type" content="image/png"'), url);
+    assert.ok(!page.body.includes(avatar), url);
+    if (images.has(imagePath)) continue;
+    const raster = await app.inject({ url: imagePath });
+    assert.equal(raster.statusCode, 200, imagePath);
+    assert.equal(raster.headers["content-type"], "image/png");
+    assert.equal(raster.headers["x-content-type-options"], "nosniff");
+    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png" ? "public, max-age=86400" : "no-store");
+    assert.equal(raster.rawPayload.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    const { width, height, format } = await sharp(raster.rawPayload).metadata();
+    assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: "png" });
+    images.set(imagePath, raster.rawPayload);
+  }
+
+  assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en"), images.get("/og/default.png"), "a live post should render its own card");
+  assert.notDeepEqual(images.get("/og/users/ada.png?lang=en"), images.get("/og/default.png"), "a live profile should render its own card");
+
+  for (const [url, imagePath] of [["/s/posts/post1", "/og/posts/post1.png"], ["/s/users/ada", "/og/users/ada.png"]]) {
+    const oembed = await app.inject({ url: "/oembed?lang=en&url=" + encodeURIComponent(SERVER + url) });
+    assert.equal(oembed.statusCode, 200);
+    const { thumbnail_url, thumbnail_width, thumbnail_height } = oembed.json();
+    assert.deepEqual({ thumbnail_url, thumbnail_width, thumbnail_height }, {
+      thumbnail_url: SERVER + imagePath + "?lang=en", thumbnail_width: 1200, thumbnail_height: 630,
+    });
+    const legacy = await app.inject({ url: imagePath!.replace(".png", ".svg") + "?lang=en" });
+    assert.equal(legacy.statusCode, 308);
+    assert.equal(legacy.headers.location, thumbnail_url);
+    assert.equal(legacy.headers["cache-control"], "no-store");
+  }
+});
+
+test("profile crawler and raster output track live visibility", async t => {
+  let isPrivate = false;
+  const app = publicApp({
+    ...fakeDb(),
+    user: { findFirst: async () => ({ ...profile, isPrivate }) },
+  });
+  t.after(() => app.close());
+  for (const isHidden of [false, true]) {
+    isPrivate = isHidden;
+    for (const url of ["/og/users/ada.png", "/users/by-username/ada", "/s/users/ada"]) {
+      const sessionless = await app.inject({ url });
+      assert.equal(sessionless.statusCode, isHidden ? 404 : 200, url);
+      assert.equal(sessionless.headers["cache-control"], "no-store");
+      if (isHidden) {
+        assert.doesNotMatch(sessionless.body, /Ada|bio text/);
+        assert.notEqual(sessionless.headers["content-type"], "image/png");
+      }
+    }
+  }
+});
+
+test("routing selects the preview service only for raw posts and username profiles with known crawler agents", () => {
+  type Rewrite = { source: string; has?: { type: string; key: string; value: string }[]; destination: { service: string } };
+  const { rewrites }: { rewrites: Rewrite[] } = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8"));
+  function service(path: string, agent: string) {
+    return rewrites.find(({ source, has }) =>
+      new RegExp("^" + source + "$").test(path) && (has ?? []).every(condition =>
+        condition.type === "header" && condition.key === "user-agent" && new RegExp("^" + condition.value + "$").test(agent),
+      ),
+    )?.destination.service;
+  }
+  for (const path of ["/posts/post1", "/posts/post1/", "/users/by-username/ada"]) {
+    assert.equal(service(path, "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)"), "server");
+    assert.equal(service(path, "TelegramBot (like TwitterBot)"), "server");
+    assert.equal(service(path, "Mozilla/5.0 Chrome/151.0.0.0"), "web");
+    assert.equal(service(path, ""), "web");
+  }
+  for (const path of ["/messages", "/users/u1", "/assets/missing.js", "/posts/post1/other"]) {
+    assert.equal(service(path, "Discordbot/2.0"), "web");
+  }
+  for (const path of ["/s/posts/post1", "/og/posts/post1.png", "/oembed"]) {
+    assert.equal(service(path, ""), "server");
+  }
 });

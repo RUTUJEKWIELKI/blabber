@@ -11,6 +11,7 @@
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
+import { OG_MIME } from "./og-png";
 import { checkServices, overallStatus } from "./health-services";
 import {
   requestLanguage,
@@ -695,8 +696,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
             tagline: translateServer(language, "tagline"),
           }),
           url: `${server}/s/explore`,
-          image: `${server}/og/default.svg?lang=${language}`,
-          imageType: "image/svg+xml",
+          image: `${server}/og/default.png`,
+          imageType: OG_MIME,
           type: "website",
         },
         `${web}/explore`,
@@ -720,8 +721,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
             title: translateServer(language, "notFoundTitle"),
             description: translateServer(language, "tagNotFound"),
             url: `${server}/s/`,
-            image: `${server}/og/default.svg?lang=${language}`,
-            imageType: "image/svg+xml",
+            image: `${server}/og/default.png`,
+            imageType: OG_MIME,
             type: "website",
             noindex: true,
           },
@@ -741,8 +742,8 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
           title: `#${tag} · ${SITE_NAME}`,
           description: translateServer(language, "taggedPosts", { tag }),
           url: `${server}/s/tags/${encodeURIComponent(tag)}`,
-          image: `${server}/og/default.svg?lang=${language}`,
-          imageType: "image/svg+xml",
+          image: `${server}/og/default.png`,
+          imageType: OG_MIME,
           type: "website",
         },
         `${web}/tags/${encodeURIComponent(tag)}`,

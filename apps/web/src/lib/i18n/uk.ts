@@ -2368,6 +2368,7 @@ export const uk: Record<MessageKey, string> = {
   "design.shortcutsCommand": "Відкрити палітру команд",
   "design.feedSwipe": "Вкладки стрічки. Проведіть ліворуч або праворуч, щоб змінити.",
   "design.emptyNotificationsAction": "Знайти людей для підписки",
+  "botOAuth.unavailable": "Реєстрація застосунків на цьому сервері недоступна.",
   "botOAuth.title": "Застосунки OAuth",
   "botOAuth.body": "Зареєструйте застосунок, який може запитувати доступ до публічних дописів. Для авторизації завжди потрібна згода користувача.",
   "botOAuth.name": "Назва застосунку",

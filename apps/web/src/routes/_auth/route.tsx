@@ -7,6 +7,7 @@ import SocialAppShell from "@/components/social-app-shell";
 import { getSessionCached } from "@/lib/auth-client";
 import { cachedViewer, setCachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { translate, useI18n } from "@/lib/i18n";
+import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/lib/message-share";
 import { getLanguage } from "@/lib/preferences";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
@@ -26,9 +27,13 @@ export const Route = createFileRoute("/_auth")({
     }
     setCachedViewer(context.queryClient, session.data?.user.id ?? null);
     if (!session.data) {
+      const share = cause === "preload"
+        ? undefined
+        : readMessageShare(location.pathname, location.searchStr, location.hash);
+      const returnTo = share && rememberMessageShare(share) ? MESSAGE_SHARE_RESUME : location.pathname;
       throw redirect({
         to: "/login",
-        search: { returnTo: location.pathname },
+        search: { returnTo },
       });
     }
     return { session };

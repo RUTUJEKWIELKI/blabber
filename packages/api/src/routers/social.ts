@@ -1,3 +1,4 @@
+import { assertPublishableLabel } from "../lib/content-policy";
 import { askFeedback, isAskQuestion } from "../lib/ask-feedback";
 import { notify } from "../lib/notifications";
 import { profileDomain } from "../lib/domain-verification";
@@ -527,6 +528,7 @@ export const socialRouter = router({
     .mutation(async ({ ctx, input }) => {
       const me = ctx.session.user.id;
       const parts = splitThread(input.text, 280);
+      for (const part of parts) assertPublishableLabel({ content: part, contentWarning: input.contentWarning });
       if (!parts.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Write something first" });
       if (parts.length > 20) throw new TRPCError({ code: "BAD_REQUEST", message: "Threads can have at most 20 posts" });
       const { text: _text, ...publication } = input;
@@ -561,6 +563,7 @@ export const socialRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const me = ctx.session.user.id;
+      assertPublishableLabel(input);
       const { title, content, imageUrl, ...publication } = input;
       return ctx.db.$transaction(async (tx) => {
         await assertOwnedPostAudience(tx, me, publication, { imageUrl });

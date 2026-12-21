@@ -4,11 +4,12 @@ import type { MessageKey } from "../en";
 // plus signed-in navigation, page titles and a subset of shared controls.
 type EntryKey =
   | Extract<MessageKey,
-      | `nav.${string}` | `title.${string}`
+      | `botOAuth.${string}` | `nav.${string}` | `title.${string}`
       | `room.${string}` | `landing.${string}` | `auth.${string}` | `kind.${string}`
       | `validation.${string}` | `meta.${string}` | `account.oauth${string}`
       | `beta7.invite${string}` | `beta7.landing${string}` | `beta7.waitlist${string}`
     >
+  | "developers.reference"
   | "account.backupCodesTitle"
   | "account.forgotPassword"
   | "account.twoFactorCode"

@@ -2368,6 +2368,7 @@ export const fr: Record<MessageKey, string> = {
   "design.shortcutsCommand": "Ouvrir la palette de commandes",
   "design.feedSwipe": "Onglets du fil. Balayez à gauche ou à droite pour changer.",
   "design.emptyNotificationsAction": "Trouver des personnes à suivre",
+  "botOAuth.unavailable": "L’enregistrement d’applications n’est pas disponible sur ce serveur.",
   "botOAuth.title": "Applications OAuth",
   "botOAuth.body": "Enregistrez une application qui peut demander l’accès à des publications publiques. L’autorisation nécessite toujours le consentement de l’utilisateur.",
   "botOAuth.name": "Nom de l’application",

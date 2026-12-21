@@ -16,6 +16,34 @@
 			flush_interval -1
 		}
 	}
+	# Share previews are read-only and use code-free raster artwork.
+	@chatInvite {
+		path /messages /messages/
+		query invite=*
+	}
+	handle @chatInvite {
+		reverse_proxy server:3000
+	}
+	@betaInvite {
+		path /register /register/
+		query invite=*
+		not query invite_continue=*
+	}
+	handle @betaInvite {
+		reverse_proxy server:3000
+	}
+	@betaContinuation {
+		path /register /register/
+		query invite_continue=*
+	}
+	header @betaContinuation >Referrer-Policy no-referrer
+	@communityInvite {
+		path /register /register/
+		query invite_card=community
+	}
+	handle @communityInvite {
+		reverse_proxy server:3000
+	}
 	@api path /api/* /trpc /trpc/* /health /link-preview /s /s/* /embed/* /embed.js /og/* /oembed /sitemap.xml /robots.txt /rss/* /feed/*
 	handle @api {
 		reverse_proxy server:3000

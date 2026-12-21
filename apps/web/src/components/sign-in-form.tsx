@@ -48,7 +48,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
                 setTwoFactorPending(true);
                 return;
               }
-              navigate({ to: getAuthDestination(returnTo) });
+              navigate({ href: getAuthDestination(returnTo) });
               toast.success(t("auth.signedIn"));
             },
             onError: (error) => {
@@ -82,7 +82,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
         ? await client.twoFactor.verifyBackupCode({ code: twoFactorCode.trim() })
         : await client.twoFactor.verifyTotp({ code: twoFactorCode.trim() });
       if (result?.error) throw new Error(result.error.message);
-      navigate({ to: getAuthDestination(returnTo) });
+      navigate({ href: getAuthDestination(returnTo) });
       toast.success(t("auth.signedIn"));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "auth.signInFailed");

@@ -6,6 +6,8 @@
 //
 // A missing audience is private. Never interpret migration failures,
 // orphaned metadata or an unknown visibility as permission to publish.
+import { isRestrictedPostLabel } from "@blabber/auth/content-policy";
+import { readContentPreferences } from "./content-preferences";
 import { containsMutedWord, viewerExclusions } from "./features";
 import { isPostVisible } from "./post-visibility";
 import { fetchWithTimeout, getBreaker } from "./resilience";
@@ -647,6 +649,8 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
 }
 
 type AccessOptions = {
+  /** Discovery preferences may only narrow the already-authorized audience. */
+  recommended?: boolean;
   /** Only the offline ranking experiments need the feed preferences migration. */
   includeLanguage?: boolean;
   /** Preview surfaces have no spoiler or warning reveal controls. */
@@ -744,7 +748,10 @@ async function resolveInSnapshot(
   }
   if (!records.size) return result;
   const authorIds = [...new Set([...records.values()].map(({ row }) => row.authorId))];
-  const [sets, exclusions, inactive, deleting] = await Promise.all([
+  // Preview surfaces already omit every warning. Normal pages issue at most
+  // one preferences lookup per snapshot, and none on an unflagged timeline.
+  const hasWarnings = !options.requirePreview && [...records.values()].some(({ meta }) => meta?.contentWarning);
+  const [sets, exclusions, inactive, deleting, preferences] = await Promise.all([
     loadViewerSocialSets(db, viewerId),
     options.exclusions ?? viewerExclusions(db, viewerId),
     db.accountState.findMany({
@@ -753,6 +760,7 @@ async function resolveInSnapshot(
     db.accountDeletion.findMany({
       where: { userId: { in: authorIds }, completedAt: null, cancelledAt: null }, select: { userId: true },
     }),
+    hasWarnings ? readContentPreferences(db, viewerId) : null,
   ]);
   const excluded = new Set<string>(exclusions.authorIds);
   for (const { userId } of [...inactive, ...deleting]) excluded.add(userId);
@@ -766,6 +774,11 @@ async function resolveInSnapshot(
     const record = records.get(id);
     if (!record) return false;
     const { row, meta } = record;
+    // A warning/reveal preference never grants access to an adult-labeled post.
+    // Apply this before checking owners, ancestors, reply counts or previews.
+    if (!isPostVisible(row) || isRestrictedPostLabel({ content: row.content, title: meta?.title, contentWarning: meta?.contentWarning })) return false;
+    if (meta?.contentWarning && (preferences?.display === "hide" ||
+        (options.recommended && preferences?.recommendations === "less"))) return false;
     if (!row.author || excluded.has(row.authorId) || hidden.has(id) ||
         row.deletedAt !== null || row.moderation !== null ||
         (row.author.suspendedUntil && row.author.suspendedUntil > now)) return false;

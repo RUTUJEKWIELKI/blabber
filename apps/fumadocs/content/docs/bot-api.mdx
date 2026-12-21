@@ -215,3 +215,48 @@ that authenticated token storage is ready.
 Application errors use an `error` field. Proxies and framework errors
 can have a different shape. Check HTTP status before parsing a response,
 and never parse a `204` as JSON.
+
+## Respond to accidentally exposed bot tokens
+
+Revoke a token immediately if you know it was exposed. Issue a replacement,
+update the integration, then remove the exposed value from the repository
+or artifact. Deleting the value from the latest commit does not revoke it.
+
+Operators can connect an **authorized detector** to a private relay. With
+the bot-token incidents migration applied, set
+`BOT_TOKEN_EXPOSURE_RELAY_SECRET` on the API server to a dedicated,
+cryptographically random 32-byte value encoded as lowercase hex. Keep it
+in server-side secret storage. When it is absent or invalid, intake is
+disabled. Do not send this secret to the web app, to a scanner vendor, or
+reuse it as a bot credential.
+
+The operator-controlled relay accepts findings only from sources it is
+authorized to monitor, hashes its own incommon token locally using SHA-256,
+and sends a bounded JSON report over HTTPS. This is not a scanner or a
+credential validation service. The relay never sends the raw token, file
+content, or a full URL to incommon.
+
+- **Route:** `POST /api/bots/v1/internal/token-exposures`. This is an
+  operator endpoint, not part of the public Bot API. Use the private relay
+  secret in the Authorization header. Browser origins are rejected.
+- **Fields:** `fingerprint` (64 lowercase hex characters), `source`
+  (`github`, `gitlab`, `npm`, or `manual`) and optional `reference`.
+  Use `commit:` with a 40-character lowercase commit ID or `alert:` with
+  a nonzero numeric alert ID (up to 14 digits). Leave it out if unsupported.
+- **Result:** `204` acknowledges both a matched and an unmatched report.
+  This prevents the response from acting as a token validity check. A
+  matching active credential is invalidated and the owner's private
+  notice is recorded in the same transaction. An already revoked,
+  expired, unknown, or replaced token does not produce a new notice.
+  Retry a `503` with backoff; respect `Retry-After` on `429`.
+
+The notice is visible only to the token owner in **Messages**. It records
+the provider and optional reference, not the token or fingerprint.
+Revocation affects the specific credential, not other tokens, clients or
+bot identities. An OAuth notice goes to the account that granted access,
+not to the app developer. No public message, email or social DM is sent.
+
+The source field is incident metadata; it does not switch on GitHub,
+GitLab, npm, or public web scanning. Use your detector only on resources
+you administer or have permission to monitor. A deployment does not
+automatically join the GitHub secret scanning partner program.

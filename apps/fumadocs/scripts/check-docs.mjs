@@ -26,6 +26,26 @@ async function get(path, type) {
   return res.text();
 }
 
+async function checkSocialImage(html, pagePath) {
+  const match = html.match(/<meta property="og:image" content="([^"]+)"/);
+  assert.ok(match, pagePath + " has server-rendered Open Graph artwork");
+  const url = new URL(match[1]);
+  assert.ok(["http:", "https:"].includes(url.protocol), pagePath + " absolute image URL");
+  assert.match(url.pathname, /^\/og\/docs\/.*image\.png$/);
+  for (const [field, value] of [["type", "image/png"], ["width", "1200"], ["height", "630"]]) {
+    assert.ok(html.includes(`<meta property="og:image:${field}" content="${value}"`), pagePath + " image " + field);
+  }
+  // Inspect bytes from the same local build even when metadata declares a
+  // production hostname. Do not fetch any external or token-bearing URL.
+  const response = await fetch(origin + url.pathname, { redirect: "manual" });
+  assert.equal(response.status, 200, pagePath + " image status");
+  assert.match(response.headers.get("content-type") ?? "", /^image\/png(?:;|$)/);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", pagePath + " PNG signature");
+  assert.equal(bytes.readUInt32BE(16), 1200, pagePath + " PNG width");
+  assert.equal(bytes.readUInt32BE(20), 630, pagePath + " PNG height");
+}
+
 const home = await fetch(origin, { redirect: "manual" });
 assert.ok([307, 308].includes(home.status));
 assert.equal(new URL(home.headers.get("location"), origin).pathname, "/docs");
@@ -39,6 +59,7 @@ for (const { slug, path } of pages) {
   assert.ok(title, slug + " title");
   const html = await get(path, "text/html");
   assert.ok(html.includes(title), path + " page");
+  await checkSocialImage(html, path);
   assert.ok(index.includes("(" + path + ".md)"), path + " index");
   assert.ok(full.includes("# " + title + " (" + path + ")"), path + " full export");
   const markdown = await get(path + ".md", "text/");
@@ -77,4 +98,4 @@ for (const [path, methods] of Object.entries({
 })) {
   for (const method of methods) assert.ok(openApi.paths[path]?.[method], method + " " + path);
 }
-console.log("Verified redirect, " + routes.size + " pages, links, Markdown, exports, search and Bot API OpenAPI.");
+console.log("Verified redirect, " + routes.size + " pages, links, raster previews, Markdown, exports, search and Bot API OpenAPI.");

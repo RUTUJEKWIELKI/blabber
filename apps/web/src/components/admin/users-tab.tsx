@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { UserAvatar } from "@/components/user-avatar";
+import { verificationLabels } from "@/lib/i18n/verification";
 import { formatDate } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
@@ -42,6 +43,11 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
   const [role, setRole] = useState<RoleFilter>("all");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
   const [offset, setOffset] = useState(0);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [queueOffset, setQueueOffset] = useState(0);
+  const canVerify = hasPermission(permissions, "users.verify");
+  const queue = useQuery({ ...trpc.admin.verificationRequests.queryOptions({ limit: LIMIT, offset: queueOffset }), enabled: canVerify && queueOpen });
+  const closeRequest = useMutation(trpc.admin.closeVerificationRequest.mutationOptions(options));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [days, setDays] = useState(7);
@@ -69,6 +75,27 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
 
   return (
     <div className="space-y-4">
+      {canVerify && (
+        <details className={panelCls} onToggle={(event) => setQueueOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer rounded-md font-semibold focus-visible:outline-2">{verificationLabels(language).queue}</summary>
+          {queueOpen && (queue.isPending ? <LoadingLine /> : queue.isError || !queue.data ? <ErrorLine /> : <>
+            <ul className="mt-2 divide-y divide-border">
+              {queue.data.items.map(row => (
+                <li key={row.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1 break-words">{row.account.name} {row.account.username && <bdi>@{row.account.username}</bdi>}</span>
+                  <Button size="sm" type="button" variant="outline" onClick={() => setSelectedId(row.account.id)}>{t("admin.actionDetails")}</Button>
+                  <ConfirmButton label={t("beta7.adminMarkClosed")} disabled={closeRequest.isPending}
+                    onConfirm={() => closeRequest.mutate({ id: row.id })} />
+                </li>
+              ))}
+            </ul>
+            {!queue.data.items.length && <EmptyLine />}
+            {(queueOffset > 0 && queueOffset >= queue.data.total)
+              ? <Button type="button" variant="ghost" onClick={() => setQueueOffset(0)}>{t("admin.prevPage")}</Button>
+              : <Pager offset={queueOffset} limit={LIMIT} total={queue.data.total} onPage={setQueueOffset} />}
+          </>)}
+        </details>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${labelCls} min-w-56 flex-1`}>
           {t("admin.tabUsers")}

@@ -158,3 +158,10 @@ test("errors cannot echo credentials and the exchange is never automatically ret
   await assert.rejects(exchangeOAuthCode(await exchangeInput()), { code: "rate_limited", retryAfterSeconds: 60 });
   assert.equal(stub.mock.callCount(), 4);
 });
+
+test("OAuth client accepts a 48-byte-format access bearer without changing the verifier contract", async (t) => {
+  const extended = "ibot_" + "t".repeat(64);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ ...reply, access_token: extended }));
+  const response = await exchangeOAuthCode(await exchangeInput());
+  assert.equal(response.accessToken, extended);
+});

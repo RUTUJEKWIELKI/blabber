@@ -58,7 +58,7 @@ test("registered app uses consent and PKCE; removing the app revokes access", as
     }, maxRedirects: 0 });
     expect(tokenResponse.status()).toBe(200);
     const { access_token: token, scope } = await tokenResponse.json();
-    expect(typeof token === "string" && /^ibot_[A-Za-z0-9_-]{43}$/.test(token)).toBe(true);
+    expect(typeof token === "string" && /^ibot_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/.test(token)).toBe(true);
     expect(scope).toBe("posts:read");
     const headers = { Authorization: "Bearer " + token };
     const me = await request.get(api + "/api/bots/v1/me", { headers });

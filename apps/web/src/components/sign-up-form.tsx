@@ -241,7 +241,7 @@ export default function SignUpForm({
           {
             onSuccess: async ({ data }) => {
               await invitation.finish(data?.user?.id);
-              navigate({ to: getAuthDestination(returnTo) });
+              navigate({ href: getAuthDestination(returnTo) });
               toast.success(t("auth.accountCreated"));
             },
             onError: (error) => {

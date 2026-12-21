@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { ProfileTabs } from "@/components/profile-tabs";
+import { UserProfilePage } from "@/components/user-profile-page";
 import { ProfileHeader, type Profile } from "@/components/profile-header";
 import { ProfileSkeleton } from "@/components/skeletons";
 import SocialAppShell from "@/components/social-app-shell";
@@ -12,12 +13,21 @@ import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
-export const Route = createFileRoute("/_auth/profile")({
+export const Route = createFileRoute("/_auth/profile/$profileId")({
   component: ProfilePage,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.profile") }] }),
 });
 
 function ProfilePage() {
+  const { profileId } = Route.useParams();
+  const { session } = Route.useRouteContext();
+  const viewerId = session.data!.user.id;
+  // Only an exact match to the signed-in identity can render owner data.
+  if (viewerId === profileId) return <OwnProfilePage key={viewerId} />;
+  return <UserProfilePage key={profileId} profileId={profileId} viewerId={viewerId} />;
+}
+
+function OwnProfilePage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { session } = Route.useRouteContext();
