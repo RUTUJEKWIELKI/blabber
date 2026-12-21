@@ -181,6 +181,12 @@ jobs:
           RUN_POST_PUBLISH_PG: "1"
         run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/post-publish.pg.test.ts src/routers/ask-feedback.pg.test.ts
 
+      - name: Community game review and publication against real PostgreSQL
+        working-directory: packages/api
+        env:
+          RUN_COMMUNITY_GAMES_PG: "1"
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/community-games.pg.test.ts
+
       - name: Account and chat write consistency against real PostgreSQL
         working-directory: packages/api
         env:
