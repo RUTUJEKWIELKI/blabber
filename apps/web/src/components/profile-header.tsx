@@ -178,10 +178,10 @@ export function ProfileHeader({
   });
   // Only public handles have a preview endpoint. Other profiles are
   // shareable by their in-app URL, which keeps the same viewer checks.
-  const publicUsername = !profile.isPrivate && profile.username ? profile.username : null;
+  const publicUsername = profile.isPrivate === false && profile.username ? profile.username : null;
   const shareUrl = publicUsername
     ? profileShareUrl(publicUsername)
-    : new URL(`/users/${encodeURIComponent(profile.id)}`, window.location.origin).href;
+    : new URL(`/profile/${encodeURIComponent(profile.id)}`, window.location.origin).href;
   const displayName = profile.username ? `${profile.name} (@${profile.username})` : profile.name;
   const shareText = (publicUsername ? profile.bio : undefined) ?? t("common.onIncommon", { name: displayName });
   const [privateDetailsOpen, setPrivateDetailsOpen] = useState(false);

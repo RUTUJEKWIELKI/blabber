@@ -143,6 +143,7 @@ export const ROUTE_NAV_PAGES: ReadonlyArray<readonly [string, NavPage | null]> =
   ["/bookmarks", "bookmarks"],
   ["/drafts", "drafts"],
   ["/profile", "profile"],
+  ["/profile/user-1", "profile"],
   ["/settings", "settings"],
   ["/apps", "apps"],
   ["/developers", "developers"],

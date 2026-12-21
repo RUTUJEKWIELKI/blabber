@@ -3,7 +3,7 @@ import { OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Bell, Bookmark, ChevronDown, CircleEllipsis, CircleHelp, Command, Compass, FileText, Hash, Home, MessageCircle, PenLine, Plus, Search, Shield, UserRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -18,7 +18,6 @@ import { PeopleSkeleton } from "@/components/skeletons";
 import { CallHost } from "@/components/chat/call-overlay";
 import { chat, pollIntervalMs, useChatEvents, useRealtimeConnected } from "@/components/chat/chat-api";
 import { MiniChatHost } from "@/components/chat/mini-chat";
-import { getSessionCached } from "@/lib/auth-client";
 import { FollowButton } from "@/components/follow-button";
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
@@ -28,7 +27,7 @@ import { commandScore, getOnboardingState, shouldRedirectToOnboarding } from "@/
 import { playNotificationSound, shouldApplyPersonalizationTheme, syncAccountScope } from "@/lib/preferences";
 import { applyPersonalization, clearPersonalizationTheme, msUntilAutoThemeBoundary, orderModules, personalizationThemeFingerprint } from "@/lib/beta5";
 import { moreDestinations, moreGroups, type MoreDestination } from "@/lib/more-navigation";
-import { navPageForPath, type NavPage } from "@/lib/navigation";
+import { navPageForPath, normalizePathname, type NavPage } from "@/lib/navigation";
 import { motionScrollBehavior } from "@/lib/page-scroll";
 import { isTaskViewPath, trendingTags } from "@/lib/feed-ui";
 import {
@@ -253,7 +252,14 @@ export default function SocialAppShell({
   // Single source of truth for the active item: the current route.
   // Refresh, history navigation and query params all stay correct
   // because nothing is hand-passed by route components any more.
-  const activePage = navPageForPath(location.pathname);
+  const me = useRouteContext({ from: "/_auth", select: ({ session }) => session.data?.user });
+  const myId = me?.id;
+  const profileLink = myId
+    ? { to: "/profile/$profileId", params: { profileId: myId } } as const
+    : { to: "/profile" } as const;
+  const routePage = navPageForPath(location.pathname);
+  const targetProfileId = routePage === "profile" ? normalizePathname(location.pathname).split("/")[2] : undefined;
+  const activePage = targetProfileId && targetProfileId !== myId ? null : routePage;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsRef = useModal(shortcutsOpen, () => setShortcutsOpen(false));
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -368,21 +374,6 @@ export default function SocialAppShell({
     refetchOnMount: false,
   });
   const chatUnreadCount = chatUnreadQuery.data?.count ?? 0;
-  const [me, setMe] = useState<
-    { id: string; name: string; username?: string | null; image?: string | null } | undefined
-  >(undefined);
-  const myId = me?.id;
-  useEffect(() => {
-    let cancelled = false;
-    // Shell remounts per route; the shared cache makes this free
-    // after the first navigation instead of a fetch per mount.
-    void getSessionCached().then((session) => {
-      if (!cancelled && session.data?.user) setMe(session.data.user);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   // Account-bound preferences (quiet mirror, synced personalization)
   // must not carry over to another account on this device.
   useEffect(() => {
@@ -565,7 +556,7 @@ export default function SocialAppShell({
             return (
               <Fragment key={page}>
               <Link
-                to={to}
+                {...(page === "profile" ? profileLink : { to })}
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
@@ -631,7 +622,7 @@ export default function SocialAppShell({
           <section className="hidden lg:grid"><FeedbackDialog /></section>
           {me && (
             <Link
-              to="/profile"
+              {...profileLink}
               aria-label={me.username ? `${me.name} (@${me.username})` : me.name}
               aria-current={activePage === "profile" ? "page" : undefined}
               className="flex min-h-11 items-center justify-center gap-3 rounded-[10px] p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
@@ -711,7 +702,7 @@ export default function SocialAppShell({
           >
             <header className="flex items-center justify-between pl-3">
               {phone && me ? (
-                <Link to="/profile" onClick={() => setMoreOpen(false)}
+                <Link {...profileLink} onClick={() => setMoreOpen(false)}
                   className="flex min-w-0 flex-1 items-center gap-3 py-5">
                   <UserAvatar name={me.name} image={me.image} />
                   <span className="min-w-0">
@@ -731,7 +722,8 @@ export default function SocialAppShell({
                 event.preventDefault();
                 if (moreMatches.length !== 1) return;
                 setMoreOpen(false);
-                void navigate({ to: moreMatches[0]!.to });
+                const match = moreMatches[0]!;
+                void navigate(match.page === "profile" ? profileLink : { to: match.to });
               }}
             >
               <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -757,7 +749,7 @@ export default function SocialAppShell({
                   <ul className="grid gap-0.5">
                     {moreMatches.map(({ page, to, label, icon: Icon }) => (
                       <li key={page}>
-                        <Link to={to} aria-current={page === activePage ? "page" : undefined}
+                        <Link {...(page === "profile" ? profileLink : { to })} aria-current={page === activePage ? "page" : undefined}
                           onClick={() => setMoreOpen(false)}
                           className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm [overflow-wrap:anywhere] hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
                           <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -771,7 +763,7 @@ export default function SocialAppShell({
                 <>
                   {phone && <section className="grid gap-1 border-t border-border py-3">
                     {mobileExtras.map(({ page, to, label, icon: Icon }) => (
-                      <Link key={page} to={to} aria-current={page === activePage ? "page" : undefined}
+                      <Link key={page} {...(page === "profile" ? profileLink : { to })} aria-current={page === activePage ? "page" : undefined}
                         onClick={() => setMoreOpen(false)}
                         className="flex min-h-12 items-center gap-4 rounded-lg px-3 font-semibold hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-primary-text">
                         <Icon className="size-5" aria-hidden="true" />

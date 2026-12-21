@@ -234,7 +234,7 @@ function SettingsPage() {
         await getSessionCached({ force: true });
         await queryClient.invalidateQueries();
         await router.invalidate();
-        await navigate({ to: "/profile" });
+        await navigate({ to: "/profile/$profileId", params: { profileId: user.id } });
       },
     }),
   );
@@ -357,7 +357,8 @@ function SettingsPage() {
         <header className="col-span-full flex min-w-0 items-center justify-between gap-3 border-b border-border pb-3">
           <h1 className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{t("nav.settings")}</h1>
           <Link
-            to="/profile"
+            to="/profile/$profileId"
+            params={{ profileId: user.id }}
             className="settings-profile-link rounded-full border border-border bg-card ps-1.5 pe-2.5"
           >
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />

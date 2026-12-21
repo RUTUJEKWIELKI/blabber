@@ -42,7 +42,7 @@
           "destination": "/index.html"
         },
         {
-          "source": "/((?:bots|messages|posts|tags|users|users/by-username)/[^/]+/?)",
+          "source": "/((?:bots|messages|posts|profile|tags|users|users/by-username)/[^/]+/?)",
           "destination": "/index.html"
         }
       ]

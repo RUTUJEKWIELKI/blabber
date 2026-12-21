@@ -17,7 +17,7 @@ export function getAuthDestination(returnTo?: string): string {
   const path = pathname.replace(/\/$/, "");
   if (hasMessageShareResume(pathname, search)) return MESSAGE_SHARE_RESUME;
   if (isDiscussionPath(path)) return path;
-  if (/^\/(messages|users|users\/by-username)\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
+  if (/^\/(messages|profile|users|users\/by-username)\/[A-Za-z0-9_-]{1,128}$/.test(path)) {
     return path;
   }
   if (path.startsWith("/tags/")) {

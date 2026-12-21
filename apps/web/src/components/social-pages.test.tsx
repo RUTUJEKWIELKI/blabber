@@ -72,7 +72,7 @@ describe("protected social pages", () => {
   });
 
   it("redirects signed-out visitors from protected pages to login", async () => {
-    for (const path of ["/home", "/profile", "/search", "/settings"]) {
+    for (const path of ["/home", "/profile", "/profile/user-1", "/search", "/settings"]) {
       const { router } = renderAt(path);
 
       await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
@@ -101,7 +101,7 @@ describe("protected social pages", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
-    expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
+    expect(authMocks.getSession).toHaveBeenCalledTimes(2); // route guard fails once, then retries
   });
 
   it("retries a session response that contains an error", async () => {
@@ -112,7 +112,7 @@ describe("protected social pages", () => {
 
     await user.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
-    expect(authMocks.getSession).toHaveBeenCalledTimes(3); // route guard (fail + retry) + shell chat identity
+    expect(authMocks.getSession).toHaveBeenCalledTimes(2); // route guard fails once, then retries
   });
 
   it("Home shows a post composer and feed tabs", async () => {
@@ -171,7 +171,8 @@ describe("protected social pages", () => {
     });
     renderAt("/profile");
 
-    expect(await screen.findByText("@alex_example")).toBeInTheDocument();
+    const ownProfile = await screen.findByRole("region", { name: "Alex Example's profile" });
+    expect(within(ownProfile).getByText("@alex_example")).toBeInTheDocument();
     expect(screen.getByText("Hello from Warsaw")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "https://example.com/alex" })).toHaveAttribute(
       "href",
@@ -191,14 +192,17 @@ describe("protected social pages", () => {
 
   it("social navigation links to Home, Search, Notifications, Messages, Bookmarks, and Profile", async () => {
     authMocks.getSession.mockResolvedValue(makeSession("Alex"));
-    renderAt("/home");
+    const { router, user } = renderAt("/home");
 
     const navigation = await screen.findByRole("navigation", { name: "Primary navigation" });
     const destinations = within(navigation)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
 
-    expect(destinations).toEqual(["/home", "/explore", "/search", "/notifications", "/messages", "/bookmarks", "/drafts", "/profile"]);
+    expect(destinations).toEqual(["/home", "/explore", "/search", "/notifications", "/messages", "/bookmarks", "/drafts", "/profile/user-1"]);
+    await user.click(within(navigation).getByRole("link", { name: /^Profile$/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profile/user-1"));
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
   it("reports a failed sign-out and allows another attempt", async () => {
@@ -212,7 +216,7 @@ describe("protected social pages", () => {
     await user.click(signOutButton);
 
     expect(await screen.findByText(/could not sign out/i)).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/profile");
+    expect(router.state.location.pathname).toBe("/profile/user-1");
     expect(authMocks.leaveViewerSession).not.toHaveBeenCalled();
     await user.click(signOutButton);
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
@@ -246,7 +250,7 @@ describe("protected social pages", () => {
     authMocks.signOut.mockImplementation(({ fetchOptions }) => fetchOptions.onSuccess());
     const { router, user } = renderAt("/profile");
     authMocks.leaveViewerSession.mockImplementationOnce(() => {
-      expect(router.state.location.pathname).toBe("/profile");
+      expect(router.state.location.pathname).toBe("/profile/user-1");
     });
 
     await user.click(await screen.findByRole("button", { name: "Sign out" }));

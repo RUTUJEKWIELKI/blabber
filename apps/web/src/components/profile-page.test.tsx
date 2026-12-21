@@ -12,13 +12,13 @@ import { ProfileBanner } from "./profile-banner";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "me", name: "Alex", email: "private@example.test" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "me", name: "Alex", username: "alex", bio: "Private account biography", email: "private@example.test" } } }),
 }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 
 // Keep the real route, query keys, profile sections and disclosure controls.
 // Only the session, shell and HTTP responses are fixtures.
-function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean; verified?: boolean } = {}) {
+function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean; verified?: boolean; pauseProfile?: Promise<void> } = {}) {
   window.localStorage.setItem("incommon:language", language);
   const calls: string[] = [];
   let requested = false;
@@ -26,17 +26,19 @@ function openProfile(path: string, language = "en", options: { username?: string
     const { pathname, searchParams } = new URL(url, window.location.origin);
     if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
     const input = JSON.parse(searchParams.get("input") ?? "{}");
+    if (pathname.split("/").at(-1)?.split(",").includes("user.profile")) await options.pauseProfile;
     const results = pathname.split("/").at(-1)!.split(",").map((method, i) => {
       calls.push(input[i]?.previewAsOther ? method + ":preview" : method);
-      const isSelf = path === "/profile" && !input[i]?.previewAsOther;
+      const isOwner = input[i]?.userId === "me";
+      const isSelf = isOwner && !input[i]?.previewAsOther;
       let data: unknown = [];
       if (method === "beta.verificationRequestStatus") data = { status: requested ? "pending" : "none" };
       if (method === "beta.requestVerification") { requested = true; data = { submitted: true }; }
       if (method === "user.profile") {
         data = {
-          id: path === "/profile" ? "me" : "other",
-          name: path === "/profile" ? "Alex" : "Sam",
-          username: options.username === undefined ? (path === "/profile" ? "alex" : "sam") : options.username,
+          id: isOwner ? "me" : "other",
+          name: isOwner ? "Alex" : "Sam",
+          username: options.username === undefined ? (isOwner ? "alex" : "sam") : options.username,
           isPrivate: options.isPrivate ?? false,
           verified: options.verified ?? false,
           joinedAt: "2026-03-19T13:00:00Z",
@@ -70,7 +72,7 @@ function openProfile(path: string, language = "en", options: { username?: string
     context: { queryClient, trpc },
   });
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  return { calls, user: userEvent.setup() };
+  return { calls, router, user: userEvent.setup() };
 }
 
 afterEach(() => {
@@ -79,6 +81,21 @@ afterEach(() => {
 });
 
 describe("profile pages", () => {
+  it.each(["/profile/other", "/users/other"])("uses the same gated viewer profile at %s", async (path) => {
+    const { router } = openProfile(path);
+    expect(await screen.findByRole("heading", { name: "Sam" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/profile/other");
+    expect(screen.queryByRole("link", { name: "Edit profile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    expect(screen.queryByText("private@example.test")).not.toBeInTheDocument();
+  });
+
+  it("keeps the legacy owner shortcut working and shows the stable ID", async () => {
+    const { router } = openProfile("/profile");
+    expect(await screen.findByRole("heading", { name: "Alex" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/profile/me");
+  });
+
   it("keeps the identity, share action and edit destination together on the owner page", async () => {
     const { user } = openProfile("/profile");
     const header = (await screen.findByText("@alex")).closest("header")!;
@@ -103,6 +120,19 @@ describe("profile pages", () => {
     const { calls } = openProfile("/users/other", "pl", { verified: true });
     expect(await screen.findByText("Konto zweryfikowane przez incommon")).toBeVisible();
     expect(calls).not.toContain("beta.verificationRequestStatus");
+  });
+
+  it("does not offer public sharing or expose the session biography in share controls before privacy is confirmed", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const { user } = openProfile("/profile/me", "en", { pauseProfile: pending, isPrivate: true });
+    try {
+      await user.click(await screen.findByRole("button", { name: /share.*Alex/i }));
+      const share = within(await screen.findByRole("dialog", { name: "Share profile" }));
+      expect(share.getByText(new URL("/profile/me", window.location.origin).href)).toBeVisible();
+      expect(share.queryByText("Private account biography")).not.toBeInTheDocument();
+      expect(share.queryByRole("button", { name: "Embed on your website" })).not.toBeInTheDocument();
+    } finally { finish(); }
   });
 
   it("copies the public username URL from the share menu and the QR dialog", async () => {
@@ -130,7 +160,7 @@ describe("profile pages", () => {
     { kind: "account without a username", username: null, isPrivate: false },
   ])("shares only the protected profile URL for a $kind", async ({ username, isPrivate }) => {
     const { user } = openProfile("/profile", "en", { username, isPrivate });
-    const inAppUrl = new URL("/users/me", window.location.origin).href;
+    const inAppUrl = new URL("/profile/me", window.location.origin).href;
     await user.click(await screen.findByRole("button", { name: /share.*Alex/i }));
     const share = within(await screen.findByRole("dialog", { name: "Share profile" }));
     expect(share.getByText(inAppUrl)).toBeVisible();

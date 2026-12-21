@@ -36,6 +36,28 @@ test("Profile: identity, actions and readable section tabs fit narrow and wide l
   await expect(tabs.getByRole("tab", { name: "Posts", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
+test("Profile: navigation, direct refresh and legacy routes converge on the stable account ID", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const account = await register(page, uniqueUser("profile-id"));
+  const link = page.getByRole("navigation", { name: "Primary navigation" })
+    .getByRole("link", { name: "Profile", exact: true });
+  await expect(link).toHaveAttribute("href", /^\/profile\/[A-Za-z0-9_-]+$/);
+  const canonical = (await link.getAttribute("href"))!;
+  const accountId = canonical.split("/").at(-1)!;
+  await link.click();
+  await expect(page).toHaveURL(url => url.pathname === canonical);
+  await expect(page.getByRole("heading", { name: account.name, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(url => url.pathname === canonical);
+  await expect(page.getByRole("link", { name: "Edit profile" })).toBeVisible();
+  for (const oldPath of ["/profile", `/users/${accountId}`]) {
+    const res = await page.goto(oldPath);
+    expect(res?.ok()).toBe(true);
+    await expect(page).toHaveURL(url => url.pathname === canonical);
+    await expect(page.getByRole("heading", { name: account.name, exact: true })).toBeVisible();
+  }
+});
+
 test("Profile: a decorative cover stays compact without shrinking an uploaded cover", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const account = await register(page, uniqueUser("cover"));

@@ -55,7 +55,7 @@ describe("Settings navigation", () => {
     const { user, router } = openSettings("/settings?section=discovery");
     const discovery = await screen.findByRole("tab", { name: "Discovery", selected: true });
     expect(screen.getAllByRole("tab")).toHaveLength(6);
-    expect(screen.getByRole("link", { name: "Back to profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "Back to profile" })).toHaveAttribute("href", "/profile/reader");
     discovery.focus();
     await user.keyboard("{Home}");
     const profile = await screen.findByRole("tab", { name: "Profile", selected: true });

@@ -39,7 +39,6 @@ import { Route as AuthMediaRouteImport } from './routes/_auth/media'
 import { Route as AuthNotificationsRouteImport } from './routes/_auth/notifications'
 import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
 import { Route as AuthPersonalizeRouteImport } from './routes/_auth/personalize'
-import { Route as AuthProfileRouteImport } from './routes/_auth/profile'
 import { Route as AuthProjectsRouteImport } from './routes/_auth/projects'
 import { Route as AuthSearchRouteImport } from './routes/_auth/search'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
@@ -51,6 +50,8 @@ import { Route as AuthBotsBotIdRouteImport } from './routes/_auth/bots.$botId'
 import { Route as AuthMessagesIndexRouteImport } from './routes/_auth/messages.index'
 import { Route as AuthMessagesConversationIdRouteImport } from './routes/_auth/messages.$conversationId'
 import { Route as AuthPostsPostIdRouteImport } from './routes/_auth/posts.$postId'
+import { Route as AuthProfileIndexRouteImport } from './routes/_auth/profile.index'
+import { Route as AuthProfileProfileIdRouteImport } from './routes/_auth/profile.$profileId'
 import { Route as AuthTagsTagRouteImport } from './routes/_auth/tags.$tag'
 import { Route as AuthUsersUserIdRouteImport } from './routes/_auth/users.$userId'
 import { Route as AuthUsersByUsernameUsernameRouteImport } from './routes/_auth/users.by-username.$username'
@@ -204,11 +205,6 @@ const AuthPersonalizeRoute = AuthPersonalizeRouteImport.update({
   path: '/personalize',
   getParentRoute: () => AuthRouteRoute,
 } as any)
-const AuthProfileRoute = AuthProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => AuthRouteRoute,
-} as any)
 const AuthProjectsRoute = AuthProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -265,6 +261,16 @@ const AuthPostsPostIdRoute = AuthPostsPostIdRouteImport.update({
   path: '/posts/$postId',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthProfileIndexRoute = AuthProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthProfileProfileIdRoute = AuthProfileProfileIdRouteImport.update({
+  id: '/profile/$profileId',
+  path: '/profile/$profileId',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthTagsTagRoute = AuthTagsTagRouteImport.update({
   id: '/tags/$tag',
   path: '/tags/$tag',
@@ -312,7 +318,6 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthNotificationsRoute
   '/onboarding': typeof AuthOnboardingRoute
   '/personalize': typeof AuthPersonalizeRoute
-  '/profile': typeof AuthProfileRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
   '/settings': typeof AuthSettingsRoute
@@ -323,9 +328,11 @@ export interface FileRoutesByFullPath {
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
+  '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
   '/users/$userId': typeof AuthUsersUserIdRoute
   '/messages/': typeof AuthMessagesIndexRoute
+  '/profile/': typeof AuthProfileIndexRoute
   '/users/by-username/$username': typeof AuthUsersByUsernameUsernameRoute
 }
 export interface FileRoutesByTo {
@@ -358,7 +365,6 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthNotificationsRoute
   '/onboarding': typeof AuthOnboardingRoute
   '/personalize': typeof AuthPersonalizeRoute
-  '/profile': typeof AuthProfileRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
   '/settings': typeof AuthSettingsRoute
@@ -369,9 +375,11 @@ export interface FileRoutesByTo {
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
+  '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
   '/users/$userId': typeof AuthUsersUserIdRoute
   '/messages': typeof AuthMessagesIndexRoute
+  '/profile': typeof AuthProfileIndexRoute
   '/users/by-username/$username': typeof AuthUsersByUsernameUsernameRoute
 }
 export interface FileRoutesById {
@@ -406,7 +414,6 @@ export interface FileRoutesById {
   '/_auth/notifications': typeof AuthNotificationsRoute
   '/_auth/onboarding': typeof AuthOnboardingRoute
   '/_auth/personalize': typeof AuthPersonalizeRoute
-  '/_auth/profile': typeof AuthProfileRoute
   '/_auth/projects': typeof AuthProjectsRoute
   '/_auth/search': typeof AuthSearchRoute
   '/_auth/settings': typeof AuthSettingsRoute
@@ -417,9 +424,11 @@ export interface FileRoutesById {
   '/_auth/bots/$botId': typeof AuthBotsBotIdRoute
   '/_auth/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/_auth/posts/$postId': typeof AuthPostsPostIdRoute
+  '/_auth/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/_auth/tags/$tag': typeof AuthTagsTagRoute
   '/_auth/users/$userId': typeof AuthUsersUserIdRoute
   '/_auth/messages/': typeof AuthMessagesIndexRoute
+  '/_auth/profile/': typeof AuthProfileIndexRoute
   '/_auth/users/by-username/$username': typeof AuthUsersByUsernameUsernameRoute
 }
 export interface FileRouteTypes {
@@ -454,7 +463,6 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/personalize'
-    | '/profile'
     | '/projects'
     | '/search'
     | '/settings'
@@ -465,9 +473,11 @@ export interface FileRouteTypes {
     | '/bots/$botId'
     | '/messages/$conversationId'
     | '/posts/$postId'
+    | '/profile/$profileId'
     | '/tags/$tag'
     | '/users/$userId'
     | '/messages/'
+    | '/profile/'
     | '/users/by-username/$username'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -500,7 +510,6 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/onboarding'
     | '/personalize'
-    | '/profile'
     | '/projects'
     | '/search'
     | '/settings'
@@ -511,9 +520,11 @@ export interface FileRouteTypes {
     | '/bots/$botId'
     | '/messages/$conversationId'
     | '/posts/$postId'
+    | '/profile/$profileId'
     | '/tags/$tag'
     | '/users/$userId'
     | '/messages'
+    | '/profile'
     | '/users/by-username/$username'
   id:
     | '__root__'
@@ -547,7 +558,6 @@ export interface FileRouteTypes {
     | '/_auth/notifications'
     | '/_auth/onboarding'
     | '/_auth/personalize'
-    | '/_auth/profile'
     | '/_auth/projects'
     | '/_auth/search'
     | '/_auth/settings'
@@ -558,9 +568,11 @@ export interface FileRouteTypes {
     | '/_auth/bots/$botId'
     | '/_auth/messages/$conversationId'
     | '/_auth/posts/$postId'
+    | '/_auth/profile/$profileId'
     | '/_auth/tags/$tag'
     | '/_auth/users/$userId'
     | '/_auth/messages/'
+    | '/_auth/profile/'
     | '/_auth/users/by-username/$username'
   fileRoutesById: FileRoutesById
 }
@@ -788,13 +800,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthPersonalizeRouteImport
       parentRoute: typeof AuthRouteRoute
     }
-    '/_auth/profile': {
-      id: '/_auth/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof AuthProfileRouteImport
-      parentRoute: typeof AuthRouteRoute
-    }
     '/_auth/projects': {
       id: '/_auth/projects'
       path: '/projects'
@@ -872,6 +877,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthPostsPostIdRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/profile/': {
+      id: '/_auth/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof AuthProfileIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/profile/$profileId': {
+      id: '/_auth/profile/$profileId'
+      path: '/profile/$profileId'
+      fullPath: '/profile/$profileId'
+      preLoaderRoute: typeof AuthProfileProfileIdRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/tags/$tag': {
       id: '/_auth/tags/$tag'
       path: '/tags/$tag'
@@ -918,7 +937,6 @@ interface AuthRouteRouteChildren {
   AuthNotificationsRoute: typeof AuthNotificationsRoute
   AuthOnboardingRoute: typeof AuthOnboardingRoute
   AuthPersonalizeRoute: typeof AuthPersonalizeRoute
-  AuthProfileRoute: typeof AuthProfileRoute
   AuthProjectsRoute: typeof AuthProjectsRoute
   AuthSearchRoute: typeof AuthSearchRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
@@ -929,9 +947,11 @@ interface AuthRouteRouteChildren {
   AuthBotsBotIdRoute: typeof AuthBotsBotIdRoute
   AuthMessagesConversationIdRoute: typeof AuthMessagesConversationIdRoute
   AuthPostsPostIdRoute: typeof AuthPostsPostIdRoute
+  AuthProfileProfileIdRoute: typeof AuthProfileProfileIdRoute
   AuthTagsTagRoute: typeof AuthTagsTagRoute
   AuthUsersUserIdRoute: typeof AuthUsersUserIdRoute
   AuthMessagesIndexRoute: typeof AuthMessagesIndexRoute
+  AuthProfileIndexRoute: typeof AuthProfileIndexRoute
   AuthUsersByUsernameUsernameRoute: typeof AuthUsersByUsernameUsernameRoute
 }
 
@@ -957,7 +977,6 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthNotificationsRoute: AuthNotificationsRoute,
   AuthOnboardingRoute: AuthOnboardingRoute,
   AuthPersonalizeRoute: AuthPersonalizeRoute,
-  AuthProfileRoute: AuthProfileRoute,
   AuthProjectsRoute: AuthProjectsRoute,
   AuthSearchRoute: AuthSearchRoute,
   AuthSettingsRoute: AuthSettingsRoute,
@@ -968,9 +987,11 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthBotsBotIdRoute: AuthBotsBotIdRoute,
   AuthMessagesConversationIdRoute: AuthMessagesConversationIdRoute,
   AuthPostsPostIdRoute: AuthPostsPostIdRoute,
+  AuthProfileProfileIdRoute: AuthProfileProfileIdRoute,
   AuthTagsTagRoute: AuthTagsTagRoute,
   AuthUsersUserIdRoute: AuthUsersUserIdRoute,
   AuthMessagesIndexRoute: AuthMessagesIndexRoute,
+  AuthProfileIndexRoute: AuthProfileIndexRoute,
   AuthUsersByUsernameUsernameRoute: AuthUsersByUsernameUsernameRoute,
 }
 
