@@ -41,7 +41,7 @@ function Messages({ t }: PreviewProps) {
 function Profile({ t }: PreviewProps) {
   return (
     <div className="story-profile">
-      <img className="story-profile-banner" src={sketch} width={560} height={220} alt="" loading="lazy" />
+      <div className="story-profile-banner" aria-hidden="true" />
       <img src={portrait} width={72} height={72} alt="" loading="lazy" />
       <div>
         <strong>{t("landing.demo.name")}</strong>
