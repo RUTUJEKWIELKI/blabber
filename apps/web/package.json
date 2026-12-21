@@ -13,20 +13,20 @@
     "env:generate": "varlock codegen"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.23",
-    "@astryxdesign/theme-neutral": "^0.7.23",
-    "@better-auth/passkey": "1.7.30",
+    "@astryxdesign/core": "^0.7.29",
+    "@astryxdesign/theme-neutral": "^0.7.29",
+    "@better-auth/passkey": "1.7.31",
     "@blabber/api": "workspace:*",
     "@blabber/auth": "workspace:*",
     "@blabber/ui": "workspace:*",
     "@emoji-components/twemoji-font": "1.0.0-alpha.4",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-form": "^1.33.5",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.170.46",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
-    "@trpc/tanstack-react-query": "^11.36.8",
+    "@trpc/tanstack-react-query": "^11.37.2",
     "@varlock/vite-integration": "1.5.7",
     "better-auth": "catalog:",
     "livekit-client": "^2.26.3",
@@ -40,9 +40,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.23",
+    "@astryxdesign/cli": "^0.7.29",
     "@blabber/config": "workspace:*",
-    "@tanstack/react-query-devtools": "^5.108.7",
+    "@tanstack/react-query-devtools": "^5.108.9",
     "@tanstack/react-router-devtools": "^1.167.3",
     "@tanstack/router-plugin": "^1.169.0",
     "@testing-library/jest-dom": "^8.0.0",
@@ -54,11 +54,11 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "postcss": "^8.5.34",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "^8.3.8",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }

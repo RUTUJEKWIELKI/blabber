@@ -23,17 +23,17 @@
     "@trpc/server": "catalog:",
     "better-auth": "catalog:",
     "dotenv": "^18.0.10",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "sharp": "0.35.6",
     "varlock": "catalog:",
-    "ws": "^8.23.2",
+    "ws": "^8.23.4",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@blabber/config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "^0.23.7",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "catalog:"
   }
 }
