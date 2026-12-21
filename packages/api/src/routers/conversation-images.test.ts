@@ -28,6 +28,7 @@ function fixture() {
   };
   let beforeTransaction: (() => void) | null = null;
   let accesses = 0;
+  const readKinds: Array<string | undefined> = [];
   const db = {
     $transaction: async (run: (tx: unknown) => Promise<unknown>, options: { isolationLevel: string }) => {
       assert.ok(["ReadCommitted", "RepeatableRead", "Serializable"].includes(options.isolationLevel));
@@ -85,10 +86,12 @@ function fixture() {
     project: { findFirst: async () => null },
     message: { findMany: async () => [], count: async () => 0 },
     conversationImage: {
-      findMany: async () => {
+      findMany: async ({ where }: { where: { kind?: string } }) => {
         accesses++;
+        readKinds.push(where.kind);
         if (missingMigration.current) throw Object.assign(new Error(), { code: "P2021" });
-        return [...images.entries()].map(([kind, bytes]) => ({ kind, bytes }));
+        return [...images.entries()].filter(([kind]) => !where.kind || kind === where.kind)
+          .map(([kind, bytes]) => ({ kind, bytes }));
       },
       upsert: async ({ create }: { create: { kind: string; bytes: Uint8Array } }) => {
         accesses++;
@@ -103,7 +106,7 @@ function fixture() {
   } as never);
   const input = (viewerId = ownerId) => ({ conversationId, viewerId });
   return { caller, ownerId, memberId, input, roles, conversation, images, inactive, closing, suspended,
-    missingMigration, accesses: () => accesses, beforeTransaction: (fn: () => void) => { beforeTransaction = fn; } };
+    missingMigration, readKinds, accesses: () => accesses, beforeTransaction: (fn: () => void) => { beforeTransaction = fn; } };
 }
 
 async function pngFixture(withOrientation = false) {
@@ -140,6 +143,32 @@ test("owner can replace and clear private avatar and banner; member receives onl
   assert.deepEqual(await member.readConversationImages(f.input(f.memberId)), { avatar: null, banner });
   await owner.setConversationImage({ ...input, kind: "banner", image: null });
   assert.deepEqual(await owner.readConversationImages(input), { avatar: null, banner: null });
+});
+
+test("avatar-only reads retrieve no banner bytes and preserve current membership requirements", async () => {
+  const f = fixture();
+  const owner = f.caller(f.ownerId);
+  const member = f.caller(f.memberId);
+  const image = await pngFixture();
+  await owner.setConversationImage({ ...f.input(), kind: "avatar", image });
+  await owner.setConversationImage({ ...f.input(), kind: "banner", image });
+
+  const memberInput = { ...f.input(f.memberId), avatarOnly: true as const };
+  assert.deepEqual(await member.readConversationImages(memberInput), {
+    avatar: Buffer.from(f.images.get("avatar")!).toString("base64"),
+    banner: null,
+  });
+  assert.deepEqual(f.readKinds, ["avatar"]);
+
+  await assert.rejects(f.caller(null).readConversationImages(memberInput), { code: "UNAUTHORIZED" });
+  await assert.rejects(f.caller("outsider").readConversationImages(memberInput), { code: "NOT_FOUND" });
+  await assert.rejects(f.caller("outsider").readConversationImages({ ...memberInput, viewerId: "outsider" }), { code: "NOT_FOUND" });
+  f.roles.set(f.memberId, { role: "member", status: "removed" });
+  await assert.rejects(member.readConversationImages(memberInput), { code: "NOT_FOUND" });
+  assert.deepEqual(f.readKinds, ["avatar"], "denied reads do not access image bytes");
+
+  const unsupportedWrite = { ...f.input(), avatarOnly: true, kind: "avatar" as const, image: null };
+  await assert.rejects(owner.setConversationImage(unsupportedWrite), { code: "BAD_REQUEST" });
 });
 
 test("groups, private channel images and invite secrets require current membership; a public group flag is ignored", async () => {

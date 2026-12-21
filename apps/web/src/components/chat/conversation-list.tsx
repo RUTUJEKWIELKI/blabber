@@ -26,6 +26,7 @@ import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import { GroupInvitations } from "./group-invitations";
+import { ConversationListAvatar } from "./conversation-list-avatar";
 
 import { RichText } from "@/components/rich-text";
 import { richTextSnippet } from "@/lib/rich-text/parser";
@@ -548,7 +549,7 @@ export function ConversationList({
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
-                        <UserAvatar name={name || "?"} image={conversationImage(item, myId)} />
+                        <ConversationListAvatar conversation={item} name={name} viewerId={myId} />
                         {item.type === "channel" && (
                           <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
                             <Hash className="size-3" aria-hidden="true" />

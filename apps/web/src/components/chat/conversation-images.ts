@@ -29,6 +29,11 @@ export function canEditConversationImages(conversation?: ConversationDetail) {
 export const conversationImagesKey = (viewerId: string, conversationId: string) =>
   ["conversation-images", viewerId, conversationId] as const;
 
+function imageQueryKey(viewerId: string, conversationId: string, avatarOnly: boolean) {
+  const prefix = conversationImagesKey(viewerId, conversationId);
+  return avatarOnly ? [...prefix, "avatar"] as const : prefix;
+}
+
 function decodeImage(base64?: string | null): Blob | null {
   if (!base64 || base64.length > Math.ceil(normalizedLimit / 3) * 4) return null;
   try {
@@ -52,15 +57,16 @@ function usePrivateImage(base64: string | null | undefined, scope: string) {
   return snapshot && snapshot.source === base64 && snapshot.scope === scope ? snapshot.url : null;
 }
 
-export function useConversationImages(viewerId: string, conversationId: string, shouldRead: boolean) {
+export function useConversationImages(viewerId: string, conversationId: string, shouldRead: boolean, avatarOnly = false) {
   const cache = useQueryClient();
   // The route may still carry an old ID in the render that follows sign-out.
   const activeViewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache), () => undefined);
   const allowed = shouldRead && (activeViewer === undefined || activeViewer === viewerId);
-  const key = conversationImagesKey(viewerId, conversationId);
+  const key = imageQueryKey(viewerId, conversationId, avatarOnly);
+  const input = { viewerId, conversationId, ...(avatarOnly ? { avatarOnly: true as const } : {}) };
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => trpcClient.chat.readConversationImages.mutate({ viewerId, conversationId }, { signal }),
+    queryFn: ({ signal }) => trpcClient.chat.readConversationImages.mutate(input, { signal }),
     enabled: allowed,
     gcTime: 0,
     staleTime: 30_000,
@@ -68,14 +74,14 @@ export function useConversationImages(viewerId: string, conversationId: string, 
     retry: false,
   });
   useEffect(() => {
-    if (!allowed) cache.removeQueries({ queryKey: conversationImagesKey(viewerId, conversationId), exact: true });
-  }, [cache, allowed, viewerId, conversationId]);
+    if (!allowed) cache.removeQueries({ queryKey: imageQueryKey(viewerId, conversationId, avatarOnly), exact: true });
+  }, [cache, allowed, viewerId, conversationId, avatarOnly]);
   // No cached bytes before re-checking this mount, or after a failed read.
   const data = allowed && query.isFetchedAfterMount && query.isSuccess ? query.data : undefined;
   const scope = JSON.stringify(key);
   return {
     avatar: usePrivateImage(data?.avatar, scope),
-    banner: usePrivateImage(data?.banner, scope),
+    banner: usePrivateImage(avatarOnly ? null : data?.banner, scope),
     available: Boolean(data),
     failed: allowed && query.isError,
     refresh: query.refetch,

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCachedViewer } from "@/lib/viewer-cache";
 import { ConversationImageSettings } from "./conversation-image-settings";
+import { ConversationListAvatar } from "./conversation-list-avatar";
 import { canReadConversationImages, useConversationImages } from "./conversation-images";
 import type { ConversationDetail } from "./chat-api";
 
@@ -13,7 +14,7 @@ const conversation: ConversationDetail = {
   unreadCount: 0, lastMessage: null, lastMessageAt: null, myRole: "owner", myStatus: "active", participants: [],
 };
 
-function mount(overrides: Partial<ConversationDetail> = {}, settings = true) {
+function mount(overrides: Partial<ConversationDetail> = {}, settings = true, sidebar = false) {
   localStorage.setItem("incommon:language", "en");
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let files = { avatar: btoa("fixture avatar"), banner: btoa("fixture banner") } as Record<string, string | null>;
@@ -47,14 +48,31 @@ function mount(overrides: Partial<ConversationDetail> = {}, settings = true) {
   const data = { ...conversation, ...overrides };
   function Fixture() {
     const [active, setActive] = useState(true);
-    const images = useConversationImages("reader", data.id, active && canReadConversationImages(data));
+    const images = useConversationImages("reader", data.id, (settings || !sidebar) && active && canReadConversationImages(data));
     return <><button type="button" onClick={() => setActive(false)}>Revoke membership</button>
+      {sidebar && <div data-testid="sidebar-row"><ConversationListAvatar conversation={active ? data : { ...data, myStatus: "removed" }}
+        viewerId="reader" name={data.name ?? "Room"} /></div>}
       {images.banner && <img alt="Banner preview" src={images.banner} />}
       {settings && <ConversationImageSettings viewerId="reader" conversation={data} images={images} />}</>;
   }
   const mounted = render(<QueryClientProvider client={cache}><Fixture /></QueryClientProvider>);
   return { ...mounted, cache, reads, writes, requested, allocate, release, user: userEvent.setup({ applyAccept: false }) };
 }
+function observeSidebar() {
+  let callback: IntersectionObserverCallback | undefined;
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(change: IntersectionObserverCallback) { callback = change; }
+    observe = observe;
+    disconnect = disconnect;
+  });
+  return { observe, disconnect, show: (isIntersecting: boolean) => act(() => {
+    if (!callback) throw new Error("Missing intersection observer");
+    callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+  }) };
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("private conversation images", () => {
@@ -74,6 +92,47 @@ describe("private conversation images", () => {
     await act(async () => { setCachedViewer(cache, "reader"); setCachedViewer(cache, "different-viewer"); });
     expect(screen.queryByAltText("Banner preview")).toBeNull();
     expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it("only requests a private channel avatar when the sidebar row is visible and revokes it on account change", async () => {
+    const observer = observeSidebar();
+    const { reads, allocate, release, cache } = mount({ type: "channel" }, false, true);
+    const row = screen.getByTestId("sidebar-row");
+    expect(observer.observe).toHaveBeenCalledTimes(1);
+    expect(reads).toEqual([]);
+    expect(row).toHaveTextContent("SW");
+    observer.show(true);
+    await waitFor(() => expect(row.querySelector("img")).toHaveAttribute("src", "blob:http://localhost/image-1"));
+    expect(reads).toEqual([{ viewerId: "reader", conversationId: "room", avatarOnly: true }]);
+    // Never allocate a banner blob for a list row, even with a full older response.
+    expect(allocate).toHaveBeenCalledTimes(1);
+    await act(async () => { setCachedViewer(cache, "different-viewer"); });
+    expect(row.querySelector("img")).toBeNull();
+    expect(release).toHaveBeenCalledWith("blob:http://localhost/image-1");
+    expect(row).toHaveTextContent("SW");
+  });
+
+  it("keeps a legacy DM image without requesting private conversation artwork", () => {
+    const observer = observeSidebar();
+    const { reads } = mount({ type: "dm", imageUrl: null, participants: [
+      { id: "reader", name: "Reader", username: null, image: null },
+      { id: "other", name: "Other", username: null, image: "/other.png" },
+    ] }, false, true);
+    expect(screen.getByTestId("sidebar-row").querySelector("img")).toHaveAttribute("src", "/other.png");
+    expect(observer.observe).not.toHaveBeenCalled();
+    expect(reads).toEqual([]);
+  });
+
+  it("refreshes the left avatar when an owner removes the private conversation photo", async () => {
+    const observer = observeSidebar();
+    const { reads, user } = mount({}, true, true);
+    observer.show(true);
+    const row = screen.getByTestId("sidebar-row");
+    await waitFor(() => expect(row.querySelector("img")).toBeInTheDocument());
+    const photo = await screen.findByRole("region", { name: "Conversation photo" });
+    await user.click(within(photo).getByRole("button", { name: "Remove image" }));
+    await waitFor(() => expect(row.querySelector("img")).toBeNull());
+    expect(reads.filter((input) => (input as { avatarOnly?: boolean }).avatarOnly)).toHaveLength(2);
   });
 
   it("lets channel admins clear a cover without sending any image or URL fields", async () => {
