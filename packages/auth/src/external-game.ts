@@ -4,6 +4,9 @@ const firstParty = ["incommon.rocks"];
 const specialTlds = new Set(["localhost", "local", "internal", "intranet", "lan", "home", "corp", "test", "invalid", "example", "onion", "arpa", "alt", "localdomain"]);
 const domainLabel = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const specialDomains = ["example.com", "example.net", "example.org", "nip.io", "sslip.io", "localtest.me", "lvh.me"];
+// Reject well-known redirect-only services. This is not a reputation service
+// and does not guarantee that another external destination won't redirect.
+const redirectors = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "rebrand.ly", "shorturl.at", "buff.ly", "linktr.ee", "lnk.to"];
 const hostUnder = (host: string, parent: string) => host === parent || host.endsWith("." + parent);
 
 /** Never publish recognisable Incommon bot credentials pasted into listing fields. */
@@ -28,7 +31,7 @@ export function externalGameDestination(raw: string, trustedOrigins: readonly st
     if (target.protocol !== "https:" || target.port || target.username || target.password ||
       host.length > 253 || labels.length < 2 || !labels.every(label => domainLabel.test(label)) ||
       !/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(tld) || specialTlds.has(tld) ||
-      [...firstParty, ...specialDomains].some(domain => hostUnder(host, domain))) return null;
+      [...firstParty, ...specialDomains, ...redirectors].some(domain => hostUnder(host, domain))) return null;
     for (const origin of trustedOrigins) {
       if (!origin) continue;
       let own: string;

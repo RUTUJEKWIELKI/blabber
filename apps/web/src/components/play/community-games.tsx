@@ -9,7 +9,8 @@ import { useI18n } from "@/lib/i18n";
 import { communityGamesCopy } from "@/lib/i18n/community-games";
 import { trpcClient } from "@/utils/trpc";
 
-import { CommunityGameLaunch, gameDestination } from "./community-game-launch";
+import { MemberGameLaunch, gameDestination } from "./community-game-launch";
+import { CommunityGameReport } from "./community-game-report";
 
 type Copy = ReturnType<typeof communityGamesCopy>;
 type Status = "pending" | "approved" | "rejected" | "removed" | "withdrawn";
@@ -97,7 +98,8 @@ function GamesPanel({ ownerId }: { ownerId: string }) {
                     <h3 dir="auto" className="break-words text-base font-semibold">{game.title}</h3>
                     <p dir="auto" className="whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">{game.description}</p>
                   </header>
-                  <CommunityGameLaunch title={game.title} url={game.url} host={game.host} />
+                  <MemberGameLaunch id={game.id} title={game.title} host={game.host} />
+                  <CommunityGameReport id={game.id} title={game.title} />
                 </li>
               ))}</ul> : <p className="text-sm text-muted-foreground">{copy.empty}</p>
             )}

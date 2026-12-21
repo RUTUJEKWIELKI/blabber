@@ -1,3 +1,4 @@
+import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { externalGameDestination, hasGameListingCredential } from "@blabber/auth/external-game";
 import type { Database } from "@blabber/db";
 import { TRPCError } from "@trpc/server";
@@ -18,6 +19,7 @@ const cleanText = (min: number, max: number) => z.string().trim().min(min).max(m
   .refine(text => !hasGameListingCredential(text) && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(text));
 const submission = z.object({ title: cleanText(2, 80), description: cleanText(5, 320), url: z.string().trim().max(512) }).strict();
 const attempts = createSharedRateLimiter({ name: "community-game-write", limit: 30, windowMs: 60_000 });
+const launchAttempts = createSharedRateLimiter({ name: "community-game-launch", limit: 60, windowMs: 60_000 });
 const fields = { id: true, title: true, description: true, url: true } as const;
 type Store = Pick<Database, "user" | "accountState" | "accountDeletion" | "$queryRaw">;
 type Listing = { id: string; title: string; description: string; url: string };
@@ -35,7 +37,7 @@ async function allowWrite(actor: string) {
   if (!await attempts.allow(actor)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
 }
 
-async function activeAccount(db: Store, userId: string) {
+export async function activeAccount(db: Store, userId: string) {
   const [user, state, deletion] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { role: true, email: true, emailVerified: true, suspendedUntil: true } }),
     db.accountState.findUnique({ where: { userId }, select: { deactivatedAt: true } }),
@@ -47,7 +49,7 @@ async function activeAccount(db: Store, userId: string) {
   return user;
 }
 
-async function requireReviewer(db: Store, userId: string) {
+export async function requireReviewer(db: Store, userId: string) {
   if (!can(effectiveRole(await activeAccount(db, userId)), "communities.moderate")) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
@@ -64,26 +66,73 @@ function card(row: Listing, origins: string[]) {
 }
 const changed = (count: number) => { if (!count) throw new TRPCError({ code: "CONFLICT" }); };
 
+/** The player catalog, fresh launch, and report filing share this visibility gate. */
+function visibleGames(
+  db: Pick<Database, "$queryRaw">, viewerId: string,
+  selector: { cursor?: string; id?: string; limit: number },
+): Promise<Listing[]> {
+  const { cursor = null, id: gameId = null, limit } = selector;
+  // Include only active participants in this snapshot. An approved listing
+  // is public by submitter choice, independently of profile visibility.
+  // Prisma stores suspendedUntil as UTC without a timezone.
+  return db.$queryRaw<Listing[]>`
+    SELECT g."id", g."title", g."description", g."publishedUrl" AS "url"
+    FROM "community_game" g
+    JOIN "user" u ON u."id" = g."ownerId"
+    JOIN "user" viewer ON viewer."id" = ${viewerId}
+    WHERE g."status" = 'approved' AND g."publishedUrl" IS NOT NULL
+      AND (${gameId}::text IS NULL OR g."id" = ${gameId}::text)
+      AND (${cursor}::text IS NULL OR g."id" < ${cursor}::text)
+      AND (u."suspendedUntil" IS NULL OR u."suspendedUntil" <= (statement_timestamp() AT TIME ZONE 'UTC'))
+      AND (viewer."suspendedUntil" IS NULL OR viewer."suspendedUntil" <= (statement_timestamp() AT TIME ZONE 'UTC'))
+      AND NOT EXISTS (
+        SELECT 1 FROM "account_state" s
+        WHERE s."userId" IN (u."id", viewer."id") AND s."deactivatedAt" IS NOT NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "account_deletion" d
+        WHERE d."userId" IN (u."id", viewer."id") AND d."cancelledAt" IS NULL AND d."completedAt" IS NULL
+      )
+      AND NOT EXISTS (SELECT 1 FROM "blocked_user" b
+        WHERE (b."blockerId" = viewer."id" AND b."blockedId" = u."id")
+           OR (b."blockedId" = viewer."id" AND b."blockerId" = u."id"))
+    ORDER BY g."id" DESC LIMIT ${limit}
+  `;
+}
+
+function playerDestination(row: Listing, origins: string[]) {
+  if (violatesContentPolicy(row.title, row.description, row.url) ||
+      hasGameListingCredential(row.title) || hasGameListingCredential(row.description)) return null;
+  return externalGameDestination(row.url, origins);
+}
+
+export async function findLaunchableCommunityGame(db: Pick<Database, "$queryRaw">, viewerId: string, id: string) {
+  const [row] = await visibleGames(db, viewerId, { id, limit: 1 });
+  return row ? playerDestination(row, gameOrigins()) : null;
+}
+
 export const communityGamesRouter = router({
   list: protectedProcedure.input(page.optional()).query(async ({ ctx, input }) => {
-    // All visibility predicates run before pagination. Never include contact
-    // info, submitter ID, review state, a launch token or data from the target.
-    const rows = await ctx.db.$queryRaw<Listing[]>`
-      SELECT g."id", g."title", g."description", g."url"
-      FROM "community_game" g JOIN "user" u ON u."id" = g."ownerId"
-      WHERE g."status" = 'approved'
-        AND (${input?.cursor ?? null}::text IS NULL OR g."id" < ${input?.cursor ?? null}::text)
-        AND (u."suspendedUntil" IS NULL OR u."suspendedUntil" <= CURRENT_TIMESTAMP)
-        AND NOT EXISTS (SELECT 1 FROM "account_state" s WHERE s."userId" = u."id" AND s."deactivatedAt" IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM "account_deletion" d WHERE d."userId" = u."id" AND d."cancelledAt" IS NULL AND d."completedAt" IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM "blocked_user" b
-          WHERE (b."blockerId" = ${ctx.session.user.id} AND b."blockedId" = u."id")
-            OR (b."blockedId" = ${ctx.session.user.id} AND b."blockerId" = u."id"))
-      ORDER BY g."id" DESC LIMIT ${PAGE + 1}
-    `;
-    const { items, nextCursor } = slicePage(rows);
+    const { items, nextCursor } = slicePage(await visibleGames(ctx.db, ctx.session.user.id, {
+      cursor: input?.cursor, limit: PAGE + 1,
+    }));
     const origins = gameOrigins();
-    return { items: items.map(row => card(row, origins)).filter(row => !!row.url), nextCursor };
+    return {
+      items: items.flatMap(row => {
+        const destination = playerDestination(row, origins);
+        return destination ? [{ id: row.id, title: row.title, description: row.description, host: destination.host }] : [];
+      }),
+      nextCursor,
+    };
+  }),
+  prepareLaunch: protectedProcedure.input(z.object({ id }).strict()).mutation(async ({ ctx, input }) => {
+    const viewerId = ctx.session.user.id;
+    if (!await launchAttempts.allow(viewerId)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
+    // Do not redirect, fetch or open the URL. The client must still confirm
+    // opening a separate tab and send no Incommon credentials or referrer.
+    const destination = await findLaunchableCommunityGame(ctx.db, viewerId, input.id);
+    if (!destination) throw new TRPCError({ code: "NOT_FOUND" });
+    return destination;
   }),
   mine: protectedProcedure.input(page.optional()).query(async ({ ctx, input }) => {
     const { items, nextCursor } = slicePage(await ctx.db.communityGame.findMany({
@@ -91,7 +140,10 @@ export const communityGamesRouter = router({
       orderBy: { id: "desc" }, take: PAGE + 1, select: { ...fields, status: true, createdAt: true },
     }));
     const origins = gameOrigins();
-    return { items: items.map(row => ({ ...card(row, origins), status: row.status, createdAt: row.createdAt.toISOString() })), nextCursor };
+    return { items: items.map(row => ({
+      id: row.id, title: row.title, description: row.description, host: externalGameDestination(row.url, origins)?.host ?? "",
+      status: row.status, createdAt: row.createdAt.toISOString(),
+    })), nextCursor };
   }),
   submit: protectedProcedure.input(submission).mutation(async ({ ctx, input }) => {
     const ownerId = ctx.session.user.id;

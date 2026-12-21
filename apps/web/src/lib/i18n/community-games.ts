@@ -11,6 +11,7 @@ const en = {
   pending: "Awaiting review", approved: "Published", rejected: "Not approved", removed: "Removed", withdrawn: "Withdrawn",
   visit: "Open game", leave: "You’re leaving incommon", warning: "This game is run by a third party. We don’t send your incommon login, tokens or profile. Never enter your incommon password or paste a token there.",
   continue: "Open in a new tab", blocked: "This game address is unavailable.",
+  checkAvailability: "Check availability", checkExpired: "The link expired. Check availability again to continue.", checkLimited: "Too many checks. Wait a moment and try again.",
 };
 type Copy = typeof en;
 const pl: Copy = {
@@ -24,6 +25,7 @@ const pl: Copy = {
   pending: "Czeka na sprawdzenie", approved: "Opublikowana", rejected: "Odrzucona", removed: "Usunięta", withdrawn: "Wycofana",
   visit: "Otwórz grę", leave: "Opuszczasz incommon", warning: "Ta gra działa na cudzej stronie. Nie przekazujemy jej Twoich danych logowania, tokenów ani profilu. Nigdy nie wpisuj tam hasła do incommon ani nie wklejaj tokenu.",
   continue: "Otwórz w nowej karcie", blocked: "Ten adres gry jest niedostępny.",
+  checkAvailability: "Sprawdź dostępność", checkExpired: "Link wygasł. Sprawdź dostępność ponownie, żeby przejść dalej.", checkLimited: "Za dużo prób. Odczekaj chwilę i spróbuj ponownie.",
 };
 const de: Copy = {
   title: "Spiele der Community", intro: "Entdecke Spiele von Mitgliedern. Sie laufen auf den Websites ihrer Entwickler, nicht auf incommon.",
@@ -36,6 +38,7 @@ const de: Copy = {
   pending: "Wird geprüft", approved: "Veröffentlicht", rejected: "Abgelehnt", removed: "Entfernt", withdrawn: "Zurückgezogen",
   visit: "Spiel öffnen", leave: "Du verlässt incommon", warning: "Ein Drittanbieter betreibt dieses Spiel. Wir senden weder deine Anmeldedaten noch deine Tokens oder dein Profil. Gib dort niemals dein incommon-Passwort oder ein Token ein.",
   continue: "In neuem Tab öffnen", blocked: "Diese Spieladresse ist nicht verfügbar.",
+  checkAvailability: "Verfügbarkeit prüfen", checkExpired: "Der Link ist abgelaufen. Prüfe die Verfügbarkeit erneut, um fortzufahren.", checkLimited: "Zu viele Prüfungen. Warte kurz und versuche es erneut.",
 };
 const fr: Copy = {
   title: "Jeux de la communauté", intro: "Découvrez les jeux des membres. Ils fonctionnent sur le site de leur créateur, en dehors d’incommon.",
@@ -48,6 +51,7 @@ const fr: Copy = {
   pending: "En attente", approved: "Publié", rejected: "Refusé", removed: "Supprimé", withdrawn: "Retiré",
   visit: "Ouvrir le jeu", leave: "Vous quittez incommon", warning: "Ce jeu est géré par un tiers. Nous ne lui transmettons ni vos identifiants, ni vos jetons, ni votre profil incommon. N’y saisissez jamais votre mot de passe incommon ni de jeton.",
   continue: "Ouvrir dans un nouvel onglet", blocked: "Cette adresse de jeu est indisponible.",
+  checkAvailability: "Vérifier la disponibilité", checkExpired: "Le lien a expiré. Vérifiez à nouveau la disponibilité pour continuer.", checkLimited: "Trop de vérifications. Patientez un instant avant de réessayer.",
 };
 const es: Copy = {
   title: "Juegos de la comunidad", intro: "Descubre juegos creados por la comunidad. Se ejecutan en el sitio de su creador, fuera de incommon.",
@@ -60,6 +64,7 @@ const es: Copy = {
   pending: "Pendiente de revisión", approved: "Publicado", rejected: "No aprobado", removed: "Eliminado", withdrawn: "Retirado",
   visit: "Abrir juego", leave: "Vas a salir de incommon", warning: "Este juego lo gestiona un tercero. No enviamos tus datos de acceso, tus tokens ni tu perfil. Nunca introduzcas tu contraseña de incommon ni pegues un token allí.",
   continue: "Abrir en una pestaña nueva", blocked: "Esta dirección no está disponible.",
+  checkAvailability: "Comprobar disponibilidad", checkExpired: "El enlace ha caducado. Vuelve a comprobar la disponibilidad para continuar.", checkLimited: "Demasiadas comprobaciones. Espera un momento y vuelve a intentarlo.",
 };
 const uk: Copy = {
   title: "Ігри спільноти", intro: "Відкривай ігри від учасників спільноти. Вони працюють на сайтах авторів, поза incommon.",
@@ -72,6 +77,7 @@ const uk: Copy = {
   pending: "Очікує перевірки", approved: "Опубліковано", rejected: "Відхилено", removed: "Видалено", withdrawn: "Відкликано",
   visit: "Відкрити гру", leave: "Ти залишаєш incommon", warning: "Ця гра працює на сторонньому сайті. Ми не передаємо твої дані для входу, токени чи профіль. Ніколи не вводь там пароль від incommon і не вставляй токени.",
   continue: "Відкрити в новій вкладці", blocked: "Ця адреса гри недоступна.",
+  checkAvailability: "Перевірити доступність", checkExpired: "Термін дії посилання минув. Перевір доступність гри ще раз, щоб продовжити.", checkLimited: "Забагато перевірок. Зачекай трохи та спробуй ще раз.",
 };
 const languages: Partial<Record<LanguagePreference, Copy>> = {en, pl, de, fr, es, uk};
 

@@ -20,7 +20,7 @@ test("game destinations are standalone HTTPS links with no credential or input f
     "https://127.0.0.1/", "https://2130706433/", "https://server.home.arpa/", "https://services.internal/",
     "https://incommon.rocks/", "https://games.incommon.rocks/", "https://studio.mysite.dev/",
     "https://myweb.org/", "https://api.myweb.org/", "https://selfhost-project.vercel.app/",
-    "https://studio.itch.io./game", "https://intranet/", "https://bad_label.dev", "https://x.localtest.me/",
+    "https://bit.ly/retro-arcade", "https://studio.itch.io./game", "https://intranet/", "https://bad_label.dev", "https://x.localtest.me/",
     "https://studio.itch.io/" + "a".repeat(513),
   ]) assert.equal(externalGameDestination(raw, origins), null, raw);
   const placeholder = "ibot_" + "Z".repeat(43);
@@ -57,7 +57,7 @@ test("signed-in submissions start pending and neither client input nor account b
   const caller = (id: string | null) => communityGamesRouter.createCaller({ db, session: id ? { user: { id, role: "admin" } } : null } as never);
   const user = caller(authorId), moderator = caller("game-reviewer"), anon = caller(null);
   const { id, ...input } = game;
-  for (const call of [() => anon.list(), () => anon.mine(), () => anon.submit(input), () => anon.queue({ status: "pending" })]) {
+  for (const call of [() => anon.list(), () => anon.mine(), () => anon.prepareLaunch({ id }), () => anon.submit(input), () => anon.queue({ status: "pending" })]) {
     await assert.rejects(call, { code: "UNAUTHORIZED" });
   }
   await assert.rejects(user.submit({ ...input, status: "approved" } as never), { code: "BAD_REQUEST" });
@@ -69,7 +69,7 @@ test("signed-in submissions start pending and neither client input nor account b
   assert.equal(submitted.length, 0);
   assert.deepEqual(await user.submit(input), { id, status: "pending" });
   assert.deepEqual(submitted, [{ ...input, ownerId: authorId }]);
-  assert.deepEqual((await user.mine()).items[0], { ...game, host: "studio.itch.io", status: "pending", createdAt: date.toISOString() });
+  assert.deepEqual((await user.mine()).items[0], { id, title: game.title, description: game.description, host: "studio.itch.io", status: "pending", createdAt: date.toISOString() });
   assert.equal(scope?.ownerId, authorId);
   assert.equal((await moderator.queue({ status: "pending" })).items[0]?.ownerId, authorId);
   authorId = "game-reviewer";
@@ -83,4 +83,35 @@ test("signed-in submissions start pending and neither client input nor account b
   await assert.rejects(moderator.review({ id, decision: "reject" }), { code: "CONFLICT" });
   await assert.rejects(user.withdraw({ id }), { code: "CONFLICT" });
   assert.deepEqual(staffWrites.at(-1), { where: { id, ownerId: authorId, status: { in: ["pending", "approved"] } }, data: { status: "withdrawn", publishedUrl: null } });
+});
+
+test("catalog omits the destination; authenticated launch reads approval afresh and never accepts a supplied URL", async () => {
+  const descriptor = { id: "fresh-game", title: "Orbit", description: "An orbit puzzle", url: "https://studio.itch.io/orbit" };
+  let approved = true;
+  let storedUrl = descriptor.url;
+  const queries: string[] = [];
+  const db = {
+    user: { findUnique: async () => ({ suspendedUntil: null }) },
+    $queryRaw: async (sql: TemplateStringsArray, ...params: unknown[]) => {
+      const expectedId = queries.length === 0 ? null : descriptor.id;
+      const expectedLimit = queries.length === 0 ? 25 : 1;
+      assert.deepEqual(params, ["viewer-fresh", expectedId, expectedId, null, null, expectedLimit]);
+      queries.push(sql.join("?"));
+      return approved ? [{ ...descriptor, url: storedUrl }] : [];
+    },
+  };
+  const caller = communityGamesRouter.createCaller({ db, session: { user: { id: "viewer-fresh" } } } as never);
+  const input = { id: descriptor.id };
+  assert.deepEqual(await caller.list(), { items: [
+    { id: descriptor.id, title: descriptor.title, description: descriptor.description, host: "studio.itch.io" },
+  ], nextCursor: null });
+  await assert.rejects(caller.prepareLaunch({ ...input, url: descriptor.url } as never), { code: "BAD_REQUEST" });
+  assert.deepEqual(await caller.prepareLaunch(input), { url: descriptor.url, host: "studio.itch.io" });
+  storedUrl = "https://incommon.rocks/";
+  await assert.rejects(caller.prepareLaunch(input), { code: "NOT_FOUND" });
+  storedUrl = descriptor.url;
+  approved = false;
+  await assert.rejects(caller.prepareLaunch(input), { code: "NOT_FOUND" });
+  assert.equal(queries.length, 4);
+  assert.equal(new Set(queries).size, 1, "list and launch use the same live visibility gate");
 });

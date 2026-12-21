@@ -197,7 +197,7 @@ fastify.register(fastifyTRPCPlugin, {
     router: appRouter,
     createContext,
     onError({ path, error }) {
-      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|communityGames\.)/.test(path) ||
+      if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|communityGames\.|communityGameReports\.)/.test(path) ||
         path === "post.create" || path === "post.readReplyImage" ||
         path === "chat.setConversationImage" || path === "chat.readConversationImages")) {
         // Never log private payloads, invite codes, credentials or decoder exceptions.

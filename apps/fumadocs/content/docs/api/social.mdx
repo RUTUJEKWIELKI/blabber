@@ -680,6 +680,9 @@ not part of Bot API or bot OAuth.
 | `communityGames.withdraw` | Withdraw your own pending or published item. |
 | `communityGames.queue` | Page through pending or approved submissions as a community moderator. |
 | `communityGames.review` | Approve or reject a pending item, or remove a published item, with an audit record. Reviewers cannot approve their own submissions. |
+| `communityGames.prepareLaunch` | Resolve only the requested listing ID after a fresh visibility and approval check. The response has just the current external address and host. The server does not contact the destination. |
+| `communityGameReports.submit` | Report a visible published listing by ID and a fixed reason. Repeat reports by the same account do not increase the count. |
+| `communityGameReports.queue` | View report aggregates as a community moderator, without reporter identities. |
 
 There is no upload, iframe, preview fetch, score sync, or credential
 transfer. Use the [community game guide](../apps-and-games.mdx) for the

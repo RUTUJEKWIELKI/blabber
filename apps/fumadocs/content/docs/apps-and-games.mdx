@@ -32,7 +32,11 @@ submissions and submit at most three games in any 24-hour window. Use
 ### What the link can access
 
 Community games open only after the player chooses to leave incommon.
-incommon does not embed their code, fetch a remote preview, send its
+The directory shows the approved host, not a clickable destination.
+When the player confirms, incommon checks that the listing is still
+approved and visible to them, then briefly shows the external link.
+If the listing was removed or cannot be verified, they cannot open it
+through that dialog. incommon does not embed code, fetch a remote preview, send its
 session or OAuth credentials, or add any player data to the link. The
 new tab does not receive incommon as a referrer and cannot use
 [its opener](https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer)
@@ -44,6 +48,11 @@ its operator controls what happens after you leave, and the site may
 change or redirect. Never enter your incommon password, recovery code
 or bot token on a game page. Moderators can remove a listing from the
 catalog, but cannot revoke a link someone already copied.
+
+Use **Report game** for suspected phishing, unsafe content, spam, or
+a broken destination. An account can report a game once. Moderators
+see counts and reasons rather than the reporter's account. A report
+does not automatically take a game offline.
 
 For incommon maintainers: `communityGames.submit` creates an immutable,
 pending listing. `communityGames.mine` and `communityGames.withdraw` are

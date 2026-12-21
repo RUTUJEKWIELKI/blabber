@@ -94,6 +94,7 @@ model User {
   userBadges UserBadge[] @relation("UserBadges")
   passkeys Passkey[]
   communityGames CommunityGame[]
+  communityGameReports CommunityGameReport[]
   botAccounts BotAccount[]
   botConversations BotConversation[]
   botTokens BotToken[]

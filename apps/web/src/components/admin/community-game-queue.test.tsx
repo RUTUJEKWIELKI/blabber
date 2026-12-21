@@ -11,15 +11,15 @@ import { CommunityGameQueue } from "./community-game-queue";
 type Status = "pending" | "approved" | "rejected" | "removed";
 type Group = "pending" | "approved";
 type Input = { id: string; decision: "approve" | "reject" | "remove" };
-const fixture = vi.hoisted(() => ({ queue: vi.fn(), review: vi.fn() }));
+const fixture = vi.hoisted(() => ({ queue: vi.fn(), review: vi.fn(), reports: vi.fn() }));
 
 vi.mock("@/utils/trpc", () => ({
+  trpcClient: {
+    communityGames: { queue: { query: ({ status, cursor }: { status: Group; cursor?: string }) => fixture.queue(status, cursor) } },
+    communityGameReports: { queue: { query: (...args: unknown[]) => fixture.reports(...args) } },
+  },
   trpc: { communityGames: {
     pathFilter: () => ({ queryKey: ["communityGames"] }),
-    queue: { infiniteQueryOptions: ({ status }: { status: Group }, options: object) => ({
-      ...options, queryKey: ["communityGames", "queue", status], initialPageParam: undefined,
-      queryFn: ({ pageParam }: { pageParam?: string }) => fixture.queue(status, pageParam),
-    }) },
     review: { mutationOptions: (options: object) => ({ ...options, mutationFn: fixture.review }) },
   } },
 }));
@@ -35,6 +35,10 @@ beforeEach(() => {
   rows = [game("a", "One more tile"), game("b", "My game", "staff"), game("c", "Orbit", "artist", "approved")];
   fixture.queue.mockReset().mockImplementation(async (status: Group) => ({
     items: rows.filter(item => item.status === status), nextCursor: null,
+  }));
+  fixture.reports.mockReset().mockImplementation(async () => ({
+    items: rows.filter(item => item.status === "approved").map(item => ({ ...item, reportCount: 3,
+      reasons: { phishing: 2, broken_link: 1 }, lastReportedAt: "2026-03-19T10:00:00Z" })), nextCursor: null,
   }));
   fixture.review.mockReset().mockImplementation(async ({ id, decision }: Input) => {
     const row = rows.find(item => item.id === id)!;
@@ -107,6 +111,49 @@ describe("community game moderation", () => {
     expect(await screen.findByRole("group", { name: "My game" })).toBeVisible();
     expect(fixture.queue).toHaveBeenCalledWith("pending", "a");
     expect(screen.queryByRole("button", { name: "Load more games" })).not.toBeInTheDocument();
+  });
+
+  it("loads reported games on demand, shows aggregate reasons without links, and confirms removal", async () => {
+    const user = start();
+    await screen.findByRole("group", { name: "One more tile" });
+    expect(fixture.reports).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    const group = await screen.findByRole("group", { name: "Orbit" });
+    expect(screen.getByText("Reports: 3")).toBeVisible();
+    expect(screen.getByText("Phishing or credential theft: 2")).toBeVisible();
+    expect(screen.getByText("Broken link: 1")).toBeVisible();
+    expect(screen.queryByText("Spam: 0")).not.toBeInTheDocument();
+    expect(screen.queryByText("artist")).not.toBeInTheDocument();
+    expect(document.querySelector("iframe, object, embed, img, a[href]")).toBeNull();
+    await user.click(within(group).getByRole("button", {name: "Remove from arcade"}));
+    expect(fixture.review).not.toHaveBeenCalled();
+    await user.click(within(group).getByRole("button", {name: "Confirm?"}));
+    await waitFor(() => expect(group).not.toBeInTheDocument());
+    expect(fixture.review.mock.calls[0]?.[0]).toEqual({id: "c", decision: "remove"});
+  });
+
+  it("can request the next reports page when concurrent moderation emptied the current page", async () => {
+    fixture.reports.mockResolvedValueOnce({items: [], nextCursor: "g1"});
+    const user = start();
+    await user.click(screen.getByRole("button", {name: "Reports"}));
+    await user.click(await screen.findByRole("button", {name: "Load more games"}));
+    expect(await screen.findByRole("heading", {name: "Orbit"})).toBeVisible();
+    expect(fixture.reports).toHaveBeenLastCalledWith({cursor: "g1"}, {signal: expect.anything()});
+  });
+
+  it("does not display reports from a previous staff account or expose records after access is denied", async () => {
+    const view = (id: string) => <QueryClientProvider client={client}><I18nProvider>
+      <CommunityGameQueue viewerId={id}/></I18nProvider></QueryClientProvider>;
+    const {rerender} = render(view("first"));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Reports"}));
+    await screen.findByRole("heading", {name: "Orbit"});
+    fixture.reports.mockRejectedValue(new Error("FORBIDDEN"));
+    rerender(view("second"));
+    await user.click(screen.getByRole("button", {name: "Reports"}));
+    expect(screen.queryByRole("heading", {name: "Orbit"})).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("button", {name: "Remove from arcade"})).not.toBeInTheDocument();
   });
 
   it("provides all review labels for every supported language and renders Polish", async () => {
