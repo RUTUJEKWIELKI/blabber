@@ -48,3 +48,10 @@ test("Public account forms preserve readable fields and reachable recovery actio
   await expect(page.getByRole("button", { name: "Send reset link", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
 });
+
+test("Retired Neon signup links open the normal registration form", async ({ page }) => {
+  await page.goto("/neon-signup?callbackURL=https%3A%2F%2Fexample.test");
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.locator('input[name="confirmPassword"]')).toBeVisible();
+  await expect(page.locator('a[href="/login"]')).toBeVisible();
+});
