@@ -174,3 +174,54 @@ test("Landing: the product preview starts on the first mobile and desktop screen
     }))).toEqual({ hasRoom: true, fits: true });
   }
 });
+
+test("Landing: the header theme follows its saved preference without changing the app preview", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("incommon:language", "en");
+    if (localStorage.getItem("vite-ui-theme") === null) {
+      localStorage.setItem("vite-ui-theme", "light");
+    }
+  });
+  await page.goto("/");
+
+  const landing = page.locator(".product-landing");
+  const theme = page.getByRole("button", { name: "Toggle theme", exact: true });
+  const preview = page.locator(".product-preview");
+  const readBackground = () => landing.evaluate(element => getComputedStyle(element).backgroundColor);
+  const chooseTheme = async (label: string) => {
+    await theme.focus();
+    await theme.press("Enter");
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+    await expect(theme).toBeFocused();
+  };
+
+  await expect(theme).toBeVisible();
+  await expect(landing).toHaveAttribute("data-landing-theme", "light");
+  await expect(landing).toHaveCSS("color-scheme", "light");
+  const lightBackground = await readBackground();
+  await expect(preview).toHaveAttribute("data-preview-theme", "dark");
+
+  await chooseTheme("Dark");
+  await expect(landing).toHaveAttribute("data-landing-theme", "dark");
+  await expect(landing).toHaveCSS("color-scheme", "dark");
+  const darkBackground = await readBackground();
+  expect(darkBackground).not.toBe(lightBackground);
+  await expect(preview).toHaveAttribute("data-preview-theme", "dark");
+
+  await page.reload();
+  await expect(landing).toHaveAttribute("data-landing-theme", "dark");
+  await chooseTheme("System");
+  await expect(landing).toHaveAttribute("data-landing-theme", "system");
+  await expect.poll(readBackground).toBe(darkBackground);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(readBackground).toBe(lightBackground);
+
+  const previewTheme = page.getByRole("radiogroup", { name: "Preview: Toggle theme" });
+  await previewTheme.getByRole("radio", { name: "Dark", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(preview).toHaveAttribute("data-preview-theme", "light");
+  await expect(landing).toHaveAttribute("data-landing-theme", "system");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("vite-ui-theme"))).toBe("system");
+});

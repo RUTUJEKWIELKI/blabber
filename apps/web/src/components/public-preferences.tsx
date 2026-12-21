@@ -99,11 +99,11 @@ function LanguageMenu() {
   );
 }
 
-export function PublicPreferences() {
+export function PublicPreferences({ showThemeLabel = false }: { showThemeLabel?: boolean }) {
   return (
     <HStack align="center" gap={0}>
       <LanguageMenu />
-      <ModeToggle />
+      <ModeToggle showLabel={showThemeLabel} />
     </HStack>
   );
 }
