@@ -26,8 +26,10 @@
       position: relative;
       grid-row: 2;
     }
-    .social-shell[data-thread-keyboard]:has(.room-thread-layout) > .social-navigation,
-    .social-shell[data-thread-keyboard] .social-content:has(.room-thread-layout) > header {
+    /* Full conversations already have a back button and their own header.
+       Keep the global app bar on the inbox and other pages. */
+    .social-content:has(.room-thread-layout) > header,
+    .social-shell[data-thread-keyboard]:has(.room-thread-layout) > .social-navigation {
       display: none;
     }
   }

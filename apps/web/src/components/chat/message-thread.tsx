@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { AnchoredOverlay, OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
@@ -8,7 +9,7 @@ import {
   ArrowLeft, CheckCheck, Eye, FileDown, Images, Link2, Maximize, MessageSquare, Minimize, MoreHorizontal, Phone,
   Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
@@ -43,50 +44,21 @@ type ConversationAction = { label: string; icon: LucideIcon; run: () => void };
 
 function ConversationActionsMenu({ actions, buttonClass }: { actions: ConversationAction[]; buttonClass: string }) {
   const { t } = useI18n();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const label = t("chat.conversationActions");
   return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("chat.conversationActions")}
-        title={t("chat.conversationActions")}
-        className={buttonClass}
-        onClick={() => setOpen(current => !current)}
-      >
+    <DropdownMenu>
+      <DropdownMenuTrigger type="button" aria-label={label} title={label} className={buttonClass}>
         <MoreHorizontal className="size-5" aria-hidden="true" />
-      </button>
-      <AnchoredOverlay
-        open={open}
-        onClose={() => setOpen(false)}
-        anchor={trigger}
-        align="end"
-        role="menu"
-        aria-label={t("chat.conversationActions")}
-        autoFocus
-        className="w-56 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-popover)"
-      >
-        {actions.map(({ label, icon: Icon, run }) => (
-          <button
-            key={label}
-            type="button"
-            role="menuitem"
-            data-overlay-item=""
-            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-start text-sm [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-            onClick={() => {
-              setOpen(false);
-              run();
-            }}
-          >
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={label} className="w-56">
+        {actions.map(({ label: title, icon: Icon, run }) => (
+          <DropdownMenuItem key={title} className="wrap-anywhere" onClick={run}>
             <Icon className="size-4 shrink-0" aria-hidden="true" />
-            {label}
-          </button>
+            {title}
+          </DropdownMenuItem>
         ))}
-      </AnchoredOverlay>
-    </>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -204,10 +176,10 @@ function ScopedThread({
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [reactFor, setReactFor] = useState<string | null>(null);
+  const actionId = useId();
   // Anchor elements for the portalled message menu / reaction picker
   // (absolute positioning inside the scrollable thread clipped them
   // at the top of the viewport and under sticky bars).
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [reactAnchor, setReactAnchor] = useState<HTMLElement | null>(null);
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -915,49 +887,25 @@ function ScopedThread({
                                   )}
                                 </>
                               )}
-                              <button
-                                type="button"
-                                aria-label={t("chat.moreOptions")}
-                                title={t("chat.moreOptions")}
-                                aria-haspopup="menu"
-                                aria-expanded={menuFor === message.id}
-                                onClick={(event) => { setMenuAnchor(event.currentTarget); setMenuFor(menuFor === message.id ? null : message.id); }}
-                                className={messageAction}
-                              >
-                                <MoreHorizontal className="size-4" aria-hidden="true" />
-                              </button>
-                              <AnchoredOverlay
-                                open={reactFor === message.id}
-                                onClose={() => setReactFor(null)}
-                                anchor={reactAnchor}
-                                side="top"
-                                align={mine ? "end" : "start"}
-                                role="group"
-                                aria-label={t("chat.react")}
-                                autoFocus
-                              >
-                                <ReactionPicker
-                                  onPick={(emoji) => {
-                                    setReactFor(null);
-                                    react.mutate({ messageId: message.id, emoji });
-                                  }}
-                                />
-                              </AnchoredOverlay>
-                              <AnchoredOverlay
+                              <DropdownMenu
+                                modal={false}
                                 open={menuFor === message.id}
-                                onClose={() => setMenuFor(null)}
-                                anchor={menuAnchor}
-                                side="top"
-                                align={mine ? "end" : "start"}
-                                role="menu"
-                                aria-label={t("chat.messageActions")}
-                                autoFocus
-                                className="w-52 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-1"
+                                onOpenChange={open => setMenuFor(current => open ? message.id : current === message.id ? null : current)}
                               >
+                                <DropdownMenuTrigger
+                                  id={`${actionId}-more-${message.id}`}
+                                  type="button"
+                                  aria-label={t("chat.moreOptions")}
+                                  title={t("chat.moreOptions")}
+                                  className={messageAction}
+                                >
+                                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent side="top" align={mine ? "end" : "start"} aria-label={t("chat.messageActions")} className="w-52">
                                   {[
                                     ...(reducedActions
                                       ? [
-                                          [t("chat.react"), () => { setReactAnchor(menuAnchor); setReactFor(message.id); }] as const,
+                                          [t("chat.react"), () => { setReactAnchor(document.getElementById(`${actionId}-more-${message.id}`)); setReactFor(message.id); }] as const,
                                           [t("chat.reply"), () => setReplyTo(message)] as const,
                                           ...(conversation.type === "channel" && !message.localStatus
                                             ? [[t("etap1.comments"), () => setCommentsFor(current => current === message.id ? null : message.id)] as const]
@@ -976,17 +924,28 @@ function ScopedThread({
                                       ? [[t("chat.deleteMessage"), () => { setConfirmDelete(message.id); setMenuFor(null); }] as const]
                                       : []),
                                   ].map(([label, action]) => (
-                                    <button
-                                      key={label as string}
-                                      type="button"
-                                      role="menuitem"
-                                      data-overlay-item=""
-                                      onClick={() => { setMenuFor(null); (action as () => void)(); }}
-                                      className="flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                                    >
+                                    <DropdownMenuItem key={label as string} className="wrap-anywhere" onClick={action as () => void}>
                                       {label as string}
-                                    </button>
+                                    </DropdownMenuItem>
                                   ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                              <AnchoredOverlay
+                                open={reactFor === message.id}
+                                onClose={() => setReactFor(null)}
+                                anchor={reactAnchor}
+                                side="top"
+                                align={mine ? "end" : "start"}
+                                role="group"
+                                aria-label={t("chat.react")}
+                                autoFocus
+                              >
+                                <ReactionPicker
+                                  onPick={(emoji) => {
+                                    setReactFor(null);
+                                    react.mutate({ messageId: message.id, emoji });
+                                  }}
+                                />
                               </AnchoredOverlay>
                             </div>
                           )}

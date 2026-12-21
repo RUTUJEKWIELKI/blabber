@@ -103,8 +103,8 @@ test("A phone keeps the message composer next to navigation when viewport height
     await conversationAction(page, "Search in conversation");
 
     await messageMenuAction(page, text, "React");
-    const reactions = page.getByRole("group", { name: "React", exact: true });
-    await expect(reactions.getByRole("button", { name: "❤️", exact: true })).toBeVisible();
+    const reactions = page.getByRole("group", { name: "React", exact: true }).first();
+    await expect(reactions.getByRole("button", { name: "React with ❤️", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(reactions).toBeHidden();
     await expect(row.getByRole("button", { name: "More options", exact: true })).toBeFocused();
