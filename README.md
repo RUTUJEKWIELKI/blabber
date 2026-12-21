@@ -234,6 +234,7 @@ inviting real users.
 
 ## Documentation
 
+- [Changelog](https://www.incommon.rocks/changelog) · [JSON feed](https://www.incommon.rocks/changelog.json) · [source file](apps/web/public/changelog.json)
 - [Hosted documentation](https://www.incommon.rocks/docs) — user guide, self-hosting, API and operator guides
 - [Using incommon](https://www.incommon.rocks/docs/using-incommon) — Home, profiles, posting, messages and settings
 - [API reference](https://www.incommon.rocks/docs/api) — read the API overview and follow links to procedure and endpoint references

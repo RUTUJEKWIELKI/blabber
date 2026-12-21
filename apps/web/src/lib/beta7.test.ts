@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CHANGELOG,
   ClientErrorDeduper,
   HELP_FAQ,
   TOUR_STEPS,
@@ -11,16 +10,7 @@ import {
 } from "./beta7";
 import { en } from "./i18n/en";
 
-describe("beta7 changelog/help/tour data", () => {
-  it("changelog is newest-first with real i18n keys", () => {
-    const dates = CHANGELOG.map((entry) => entry.date);
-    expect(dates).toEqual([...dates].sort().reverse());
-    for (const entry of CHANGELOG) {
-      expect(en[entry.titleKey]).toBeTruthy();
-      for (const key of entry.itemKeys) expect(en[key]).toBeTruthy();
-    }
-  });
-
+describe("beta7 help and tour data", () => {
   it("help FAQ and tour steps resolve in the dictionary", () => {
     for (const item of HELP_FAQ) {
       expect(en[item.qKey]).toBeTruthy();
