@@ -50,7 +50,7 @@ export default defineConfig({
   reporter: smoke
     ? [["list"], ["./release-reporter.ts"]]
     : process.env.CI
-    ? [["list"], ["html", { open: "never" }], ["junit", { outputFile: "test-results/junit.xml" }]]
+    ? [["list"], ["github"], ["html", { open: "never" }], ["junit", { outputFile: "test-results/junit.xml" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
     // Web dev/preview runs on 3001 (apps/web/vite.config.ts).
