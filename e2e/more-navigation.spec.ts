@@ -11,6 +11,13 @@ test("More can find visible destinations without adding a top navigation control
   const more = page.getByRole("button", { name: "More", exact: true });
 
   await expect(page.getByRole("searchbox", { name: "Find a section", exact: true })).toBeHidden();
+  const paletteName = "Command palette";
+  await expect(page.getByRole("button", { name: paletteName, exact: true })).toBeHidden();
+  await more.click();
+  await dialog.getByRole("button", { name: paletteName, exact: true }).click();
+  await expect(page.getByRole("dialog", { name: paletteName, exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
   await more.click();
   await expect(dialog.getByRole("link", { name: "Bookmarks", exact: true })).toBeVisible();
   await filter.fill("OAuth");

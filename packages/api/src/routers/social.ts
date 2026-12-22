@@ -12,7 +12,6 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import {
   readablePostIds,
-  canViewStory,
   daysUntilAnniversary,
   domainTxtValue,
   filterPostsByVisibility,
@@ -32,6 +31,7 @@ import {
   wordDiff,
   type StoryElement,
 } from "../lib/social";
+import { lockStoryForAccess, requireStoryInSnapshot, requireVisibleStory, visibleStoryMetas, storyCoAuthors } from "../lib/story-access";
 import { VISIBLE_POST_WHERE, isPostVisible } from "../lib/post-visibility";
 import { assertOwnedPostAudience, editPostMetaSchema, publishPostMetaSchema } from "../lib/publish-post-meta";
 
@@ -213,23 +213,11 @@ async function loadStoryMetas(db: any, storyIds: string[]): Promise<Map<string, 
   return map;
 }
 
-/** Story + meta, with the audience gate applied for the viewer. */
-async function requireVisibleStory(db: any, me: string, storyId: string) {
-  const story = await db.story.findUnique({ where: { id: storyId } });
+/** Claim the parent row before editing retention metadata; expiry cleanup locks it too. */
+async function lockStoryForRetention(tx: any, id: string): Promise<{ id: string; userId: string }> {
+  const [story] = await tx.$queryRaw`SELECT id, "userId" FROM "story" WHERE id = ${id} FOR UPDATE`;
   if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
-  const meta = (await loadStoryMetas(db, [storyId])).get(storyId) ?? null;
-  const sets = await loadViewerSocialSets(db, me);
-  const coAuthors: Array<{ userId: string; status: string }> = Array.isArray(meta?.coAuthors) ? meta.coAuthors : [];
-  const visible = canViewStory({
-    viewerId: me,
-    authorId: story.userId,
-    audience: meta?.audience,
-    customAudience: meta?.customAudience,
-    closeFriendAuthorIds: sets.closeFriendAuthorIds,
-    coAuthorIds: new Set(coAuthors.filter((row) => row.status === "accepted").map((row) => row.userId)),
-  });
-  if (!visible) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
-  return { story, meta };
+  return story;
 }
 
 const readerLimit = createSharedRateLimiter({ name: "private-reader", limit: 20, windowMs: 60000 });
@@ -734,60 +722,43 @@ export const socialRouter = router({
   // -----------------------------------------------------------------------
   // Stories 2.0
   // -----------------------------------------------------------------------
-  listStories2: protectedProcedure.query(async ({ ctx }) => {
-    const db = ctx.db as any;
+  listStories2: protectedProcedure.query(({ ctx }) => ctx.db.$transaction(async (db: any) => {
     const me = ctx.session.user.id;
-    const [follows, sets] = await Promise.all([
+    const [follows, friends] = await Promise.all([
       db.follow.findMany({ where: { followerId: me }, select: { followingId: true } }),
-      loadViewerSocialSets(db, me),
+      db.friendship.findMany({ where: { status: "accepted", OR: [{ userAId: me }, { userBId: me }] },
+        select: { userAId: true, userBId: true } }),
     ]);
-    const authorIds = [...new Set([me, ...follows.map((row: any) => row.followingId), ...sets.friendAuthorIds])];
+    // Candidates are not grants. The audience resolver checks current close-friend flags.
+    const authorIds = [...new Set([me, ...follows.map((row: any) => row.followingId),
+      ...friends.map((row: any) => row.userAId === me ? row.userBId : row.userAId)])];
     const rows = await db.story.findMany({
       where: { userId: { in: authorIds }, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "asc" },
       take: 500,
     });
     // Co-authored stories from people I do not follow still show for me.
-    const coAuthoredMetas = await db.storyMeta
-      .findMany({ where: { authorId: { not: me } }, orderBy: { createdAt: "desc" }, take: 200 })
-      .catch((error: unknown) => {
-        if (isMissingTableError(error)) return [];
-        throw error;
-      });
-    const extraIds = coAuthoredMetas
-      .filter((meta: any) =>
-        (Array.isArray(meta.coAuthors) ? meta.coAuthors : []).some(
-          (row: any) => row.userId === me && row.status === "accepted",
-        ),
-      )
-      .map((meta: any) => meta.storyId)
-      .filter((id: string) => !rows.some((row: any) => row.id === id));
+    const coAuthoredMetas = await db.storyMeta.findMany({
+      where: { authorId: { not: me }, archived: false, coAuthors: { array_contains: [{ userId: me, status: "accepted" }] } },
+      select: { storyId: true }, orderBy: { createdAt: "desc" }, take: 200,
+    });
+    const rowIds = new Set(rows.map((row: any) => row.id));
+    const extraIds = coAuthoredMetas.map((meta: any) => meta.storyId).filter((id: string) => !rowIds.has(id));
     const extraRows = extraIds.length
       ? await db.story.findMany({ where: { id: { in: extraIds }, expiresAt: { gt: new Date() } } })
       : [];
     const all = [...rows, ...extraRows];
     if (!all.length) return { items: [] };
     const [metas, views, people] = await Promise.all([
-      loadStoryMetas(db, all.map((row: any) => row.id)),
+      visibleStoryMetas(db, me, all, { surface: "feed" }),
       db.storyView.findMany({ where: { userId: me, storyId: { in: all.map((row: any) => row.id) } }, select: { storyId: true } }),
       usersById(db, all.map((row: any) => row.userId)),
     ]);
     const seen = new Set<string>(views.map((view: any) => view.storyId));
     const groups = new Map<string, ReturnType<typeof serializeStory>[]>();
     for (const story of all) {
-      const meta = metas.get(story.id) ?? null;
-      if (meta?.archived && story.userId !== me) continue;
-      if (meta?.archived) continue; // archived stories leave the bar, even mine
-      const coAuthors: Array<{ userId: string; status: string }> = Array.isArray(meta?.coAuthors) ? meta.coAuthors : [];
-      const visible = canViewStory({
-        viewerId: me,
-        authorId: story.userId,
-        audience: meta?.audience,
-        customAudience: meta?.customAudience,
-        closeFriendAuthorIds: sets.closeFriendAuthorIds,
-        coAuthorIds: new Set(coAuthors.filter((row) => row.status === "accepted").map((row) => row.userId)),
-      });
-      if (!visible) continue;
+      if (!metas.has(story.id)) continue;
+      const meta = metas.get(story.id);
       const list = groups.get(story.userId) ?? [];
       list.push(serializeStory(story, meta, me, seen.has(story.id) || story.userId === me));
       groups.set(story.userId, list);
@@ -803,7 +774,7 @@ export const socialRouter = router({
       return score(a) - score(b);
     });
     return { items };
-  }),
+  }, { isolationLevel: "RepeatableRead" })),
 
   createStory2: protectedProcedure
     .input(
@@ -868,11 +839,9 @@ export const socialRouter = router({
         customAudienceIds: z.array(z.string().min(1)).max(200).optional(),
       }).refine(hasCustomAudience, customAudienceError),
     )
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const story = await db.story.findUnique({ where: { id: input.storyId }, select: { id: true, userId: true } });
-      if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+      const story = await lockStoryForRetention(db, input.storyId);
       if (story.userId !== me) throw new TRPCError({ code: "FORBIDDEN", message: "Only the author controls the audience" });
       await db.storyMeta.upsert({
         where: { storyId: story.id },
@@ -888,15 +857,13 @@ export const socialRouter = router({
         },
       });
       return { audience: input.audience };
-    }),
+    }, { isolationLevel: "ReadCommitted" })),
 
   archiveStory: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), archived: z.boolean() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const story = await db.story.findUnique({ where: { id: input.storyId }, select: { id: true, userId: true } });
-      if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+      const story = await lockStoryForRetention(db, input.storyId);
       if (story.userId !== me) throw new TRPCError({ code: "FORBIDDEN", message: "Only the author can archive a story" });
       await db.storyMeta.upsert({
         where: { storyId: story.id },
@@ -904,7 +871,7 @@ export const socialRouter = router({
         update: { archived: input.archived },
       });
       return { archived: input.archived };
-    }),
+    }, { isolationLevel: "ReadCommitted" })),
 
   /** Private archive: my archived or expired stories. */
   myStoryArchive: protectedProcedure.query(async ({ ctx }) => {
@@ -926,8 +893,7 @@ export const socialRouter = router({
 
   listHighlights: protectedProcedure
     .input(z.object({ userId: z.string().min(1), previewAsOther: z.boolean().optional() }))
-    .query(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .query(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       // Preview downgrades the owner to a stranger: close-friends /
       // custom-audience stories must not appear in the preview.
       const me = input.previewAsOther && input.userId === ctx.session.user.id ? "" : ctx.session.user.id;
@@ -937,37 +903,28 @@ export const socialRouter = router({
       });
       if (!highlights.length) return { items: [] };
       const metas = await db.storyMeta.findMany({
-        where: { highlightId: { in: highlights.map((row: any) => row.id) } },
+        where: { authorId: input.userId, highlightId: { in: highlights.map((row: any) => row.id) } },
+        select: { storyId: true },
       });
       const stories = metas.length
-        ? await db.story.findMany({ where: { id: { in: metas.map((meta: any) => meta.storyId) } } })
+        ? await db.story.findMany({ where: { userId: input.userId, id: { in: metas.map((meta: any) => meta.storyId) } } })
         : [];
-      const storyById = new Map(stories.map((story: any) => [story.id, story]));
-      const sets = me ? await loadViewerSocialSets(db, me) : { closeFriendAuthorIds: new Set<string>() };
+      const visible = await visibleStoryMetas(db, ctx.session.user.id, stories, { surface: "highlight", previewAsOther: !me });
       return {
         // Highlights with no story this viewer can see are just clutter
         // (including legacy empties left by a failed two-step create).
-        items: highlights.map((highlight: any) => ({
-          id: highlight.id,
-          title: highlight.title,
-          coverUrl: highlight.coverUrl ?? null,
-          stories: metas
-            .filter((meta: any) => meta.highlightId === highlight.id)
-            .map((meta: any) => ({ meta, story: storyById.get(meta.storyId) }))
-            .filter(({ story }: any) => Boolean(story))
-            .filter(({ story, meta }: any) =>
-              canViewStory({
-                viewerId: me,
-                authorId: story.userId,
-                audience: meta.audience,
-                customAudience: meta.customAudience,
-                closeFriendAuthorIds: sets.closeFriendAuthorIds,
-              }),
-            )
-            .map(({ story, meta }: any) => serializeStory(story, meta, me, true)),
-        })).filter((highlight: any) => highlight.stories.length > 0),
+        items: highlights.flatMap((highlight: any) => {
+          const readable = stories
+            .filter((story: any) => visible.get(story.id)?.highlightId === highlight.id)
+            .map((story: any) => serializeStory(story, visible.get(story.id), me, true));
+          if (!readable.length) return [];
+          // The editor copies a story image into the cover. Do not retain a
+          // cover URL from a story the viewer is no longer allowed to see.
+          const showCover = me === input.userId || readable.some((s: { mediaUrl: string | null }) => s.mediaUrl === highlight.coverUrl);
+          return [{ id: highlight.id, title: highlight.title, coverUrl: showCover ? highlight.coverUrl ?? null : null, stories: readable }];
+        }),
       };
-    }),
+    }, { isolationLevel: "RepeatableRead" })),
 
   createHighlight: protectedProcedure
     .input(z.object({
@@ -984,14 +941,12 @@ export const socialRouter = router({
         });
         return { id: highlight.id, title: highlight.title };
       }
+      const storyId = input.storyId;
       // Create-and-attach in one transaction: a failed attach leaves no
       // empty highlight behind, and retrying the same save after a lost
       // response returns the highlight it already made instead of a copy.
       return db.$transaction(async (tx: any) => {
-        const story = await tx.story.findUnique({
-          where: { id: input.storyId }, select: { id: true, userId: true },
-        });
-        if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+        const story = await lockStoryForRetention(tx, storyId);
         if (story.userId !== me) {
           throw new TRPCError({ code: "FORBIDDEN", message: "Only your own stories can be highlighted" });
         }
@@ -1028,11 +983,9 @@ export const socialRouter = router({
 
   addStoryToHighlight: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), highlightId: z.string().min(1).nullish() }))
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const story = await db.story.findUnique({ where: { id: input.storyId }, select: { id: true, userId: true } });
-      if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+      const story = await lockStoryForRetention(db, input.storyId);
       if (story.userId !== me) throw new TRPCError({ code: "FORBIDDEN", message: "Only your own stories can be highlighted" });
       if (input.highlightId) {
         const highlight = await db.storyHighlight.findFirst({
@@ -1047,49 +1000,48 @@ export const socialRouter = router({
         update: { highlightId: input.highlightId ?? null },
       });
       return { highlightId: input.highlightId ?? null };
-    }),
+    }, { isolationLevel: "ReadCommitted" })),
 
   respondCoAuthor: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), accept: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const meta = await db.storyMeta.findUnique({ where: { storyId: input.storyId } });
-      const coAuthors: Array<{ userId: string; status: string }> = Array.isArray(meta?.coAuthors) ? meta.coAuthors : [];
-      const mine = coAuthors.find((row) => row.userId === me);
-      if (!meta || !mine) throw new TRPCError({ code: "NOT_FOUND", message: "That invitation is gone" });
+      const { meta } = await requireVisibleStory(db, me, input.storyId, { surface: "invitation" });
+      const coAuthors = storyCoAuthors(meta?.coAuthors);
       const next = coAuthors.map((row) =>
         row.userId === me ? { ...row, status: input.accept ? "accepted" : "declined" } : row,
       );
-      await db.storyMeta.update({ where: { storyId: input.storyId }, data: { coAuthors: next } });
+      // Do not overwrite another co-author's concurrent decision or restore a revoked invitation.
+      const result = await db.storyMeta.updateMany({
+        where: { storyId: input.storyId, authorId: meta!.authorId, archived: false, coAuthors: { equals: meta!.coAuthors } },
+        data: { coAuthors: next },
+      });
+      if (!result.count) throw new TRPCError({ code: "CONFLICT" });
       return { status: input.accept ? "accepted" : "declined" };
     }),
 
   /** Co-author invitations waiting for me. */
-  coAuthorInvites: protectedProcedure.query(async ({ ctx }) => {
-    const db = ctx.db as any;
+  coAuthorInvites: protectedProcedure.query(({ ctx }) => ctx.db.$transaction(async (db: any) => {
     const me = ctx.session.user.id;
-    const metas = await db.storyMeta.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
-    const invited = metas.filter((meta: any) =>
-      (Array.isArray(meta.coAuthors) ? meta.coAuthors : []).some(
-        (row: any) => row.userId === me && row.status === "invited",
-      ),
-    );
+    const invited = await db.storyMeta.findMany({
+      where: { archived: false, coAuthors: { array_contains: [{ userId: me, status: "invited" }] } },
+      select: { storyId: true, authorId: true }, orderBy: { createdAt: "desc" }, take: 200,
+    });
     if (!invited.length) return { items: [] };
     const [stories, people] = await Promise.all([
       db.story.findMany({ where: { id: { in: invited.map((meta: any) => meta.storyId) }, expiresAt: { gt: new Date() } } }),
       usersById(db, invited.map((meta: any) => meta.authorId)),
     ]);
-    const storyById = new Map(stories.map((story: any) => [story.id, story]));
+    const visible = await visibleStoryMetas(db, me, stories, { surface: "invitation" });
     return {
-      items: invited
-        .filter((meta: any) => storyById.has(meta.storyId))
-        .map((meta: any) => ({
-          story: serializeStory(storyById.get(meta.storyId), meta, me, false),
-          author: people.get(meta.authorId) ?? { id: meta.authorId, name: "", username: null, image: null },
+      items: stories.filter((story: any) => visible.has(story.id))
+        .map((story: any) => ({
+          story: serializeStory(story, visible.get(story.id), me, false),
+          author: people.get(story.userId) ?? { id: story.userId, name: "", username: null, image: null },
         })),
     };
-  }),
+  }, { isolationLevel: "RepeatableRead" })),
 
   interactStory: protectedProcedure
     .input(
@@ -1100,10 +1052,10 @@ export const socialRouter = router({
         value: z.string().trim().min(1).max(500),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const { story, meta } = await requireVisibleStory(db, me, input.storyId);
+      await lockStoryForAccess(db, input.storyId);
+      const { story, meta } = await requireStoryInSnapshot(db, me, input.storyId);
       const elements: StoryElement[] = validateStoryElements(meta?.elements ?? []);
       const element = elements.find((el) => el.id === input.elementId);
       if (!element || element.type !== input.kind) {
@@ -1126,21 +1078,31 @@ export const socialRouter = router({
         create: { storyId: story.id, userId: me, elementId: input.elementId, kind: input.kind, value },
         update: { value },
       });
-      const rows = await db.storyInteraction.findMany({
-        where: { storyId: story.id, elementId: input.elementId, kind: input.kind },
-        select: { value: true },
-      });
+      // Text answers and reminder subscriptions are private. Only closed-choice
+      // votes have public aggregates; never use other people's answers as keys.
       const counts: Record<string, number> = {};
-      for (const row of rows) counts[row.value] = (counts[row.value] ?? 0) + 1;
-      return { value, correct, counts, total: rows.length };
-    }),
+      let total = 0;
+      if (element.type === "poll" || element.type === "quiz") {
+        const votes = await db.storyInteraction.groupBy({
+          by: ["value"],
+          where: { storyId: story.id, elementId: input.elementId, kind: input.kind,
+            value: { in: element.options.map((_, i) => String(i)) } },
+          _count: { _all: true },
+        });
+        for (const vote of votes) {
+          counts[vote.value] = vote._count._all;
+          total += vote._count._all;
+        }
+      }
+      return { value, correct, counts, total };
+    }, { isolationLevel: "RepeatableRead" })),
 
   storyInteractions: protectedProcedure
     .input(z.object({ storyId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const { story } = await requireVisibleStory(db, me, input.storyId);
+      const { story, meta } = await requireVisibleStory(db, me, input.storyId, { surface: "ownerHistory" });
       const isOwner = story.userId === me;
       const rows = await db.storyInteraction.findMany({
         where: { storyId: story.id, ...(isOwner ? {} : { userId: me }) },
@@ -1150,15 +1112,19 @@ export const socialRouter = router({
       const people = isOwner ? await usersById(db, rows.map((row: any) => row.userId)) : new Map();
       const aggregates: Record<string, { counts: Record<string, number>; total: number }> = {};
       if (!isOwner) {
-        const all = await db.storyInteraction.findMany({
-          where: { storyId: story.id, kind: { in: ["poll", "quiz"] } },
-          select: { elementId: true, kind: true, value: true },
-        });
-        for (const row of all) {
+        const choices = validateStoryElements(meta?.elements ?? []).flatMap(element =>
+          element.type === "poll" || element.type === "quiz" ? [{
+            elementId: element.id, kind: element.type, value: { in: element.options.map((_, i) => String(i)) },
+          }] : []);
+        // Transfer one row per valid option, not one row per viewer's vote.
+        const groups = choices.length ? await db.storyInteraction.groupBy({
+          by: ["kind", "elementId", "value"], where: { storyId: story.id, OR: choices }, _count: { _all: true },
+        }) : [];
+        for (const row of groups) {
           const key = `${row.kind}:${row.elementId}`;
           aggregates[key] ??= { counts: {}, total: 0 };
-          aggregates[key].counts[row.value] = (aggregates[key].counts[row.value] ?? 0) + 1;
-          aggregates[key].total += 1;
+          aggregates[key].counts[row.value] = row._count._all;
+          aggregates[key].total += row._count._all;
         }
       }
       return {
@@ -1199,10 +1165,10 @@ export const socialRouter = router({
 
   reactStory: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), emoji: z.string().trim().min(1).max(8) }))
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const { story } = await requireVisibleStory(db, me, input.storyId);
+      await lockStoryForAccess(db, input.storyId);
+      const { story } = await requireStoryInSnapshot(db, me, input.storyId);
       if (story.userId === me) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot react to your own story" });
       await db.storyInteraction.upsert({
         where: {
@@ -1213,7 +1179,7 @@ export const socialRouter = router({
       });
       const dm = await sendDmMessage(db, me, story.userId, input.emoji);
       return { reacted: true, conversationId: dm.conversationId };
-    }),
+    }, { isolationLevel: "RepeatableRead" })),
 
   replyStory: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), text: z.string().trim().min(1).max(1000) }))

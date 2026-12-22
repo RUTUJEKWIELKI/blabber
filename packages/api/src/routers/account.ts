@@ -158,10 +158,10 @@ export const accountRouter = router({
    *  login/register pages render OAuth buttons only for configured
    *  providers, and the forgot-password page knows whether mail can go
    *  out at all. */
-  providers: publicProcedure.query(() => ({
+  providers: publicProcedure.query(({ ctx }) => ({
     providers: configuredProviders(process.env),
     smtpConfigured: smtpConfigured(process.env),
-    passkeys: false, // @better-auth/passkey not installed; docs/account.md
+    passkeys: ctx.authCapabilities?.passkeys === true,
   })),
 
   status: protectedProcedure.query(async ({ ctx }) => {
@@ -173,6 +173,7 @@ export const accountRouter = router({
         select: {
           email: true,
           emailVerified: true,
+          twoFactorEnabled: true,
           isPrivate: true,
           chatWhoCanMessage: true,
           chatWhoCanCall: true,
@@ -191,13 +192,14 @@ export const accountRouter = router({
             })
         : Promise.resolve(null),
     ]);
+    // A vanished account must not produce a reassuring set of default settings.
+    if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
     const deletionInfo = deletionState(deletion);
     return {
       email: user?.email ?? ctx.session.user.email,
       emailVerified: Boolean(user?.emailVerified),
-      // twoFactorEnabled may be absent from the session payload shape;
-      // the client also reads it from the session user when present.
-      twoFactorEnabled: Boolean((ctx.session.user as any).twoFactorEnabled),
+      // Session metadata may lag a settings change or omit this plugin field.
+      twoFactorEnabled: user.twoFactorEnabled === true,
       deactivatedAt: state?.deactivatedAt?.toISOString() ?? null,
       fieldVisibility: normalizeFieldVisibility(state?.fieldVisibility),
       privacy: {

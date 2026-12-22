@@ -2088,13 +2088,16 @@ export const uniqueRouter = router({
         .uniqueNotification.count({ where: { userId: me(c), readAt: null } })
         .catch(() => 0),
     ]);
-    const actorIds = rows
+    // Older persisted countdown notifications held labels and actor IDs.
+    // These are only hints; an audience may have changed since delivery.
+    const safeRows = rows.map((r: any) => r.kind === "story_countdown_ended" ? { ...r, payload: {} } : r);
+    const actorIds = safeRows
       .map((r: any) => (r.payload as any)?.actorId)
       .filter((id: unknown): id is string => typeof id === "string");
     const users = await usersById(c, actorIds);
     return {
       unreadCount,
-      items: rows.map((r: any) => ({
+      items: safeRows.map((r: any) => ({
         id: r.id,
         kind: r.kind,
         payload: r.payload ?? {},

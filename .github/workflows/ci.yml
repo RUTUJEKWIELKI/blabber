@@ -261,7 +261,7 @@ jobs:
         env:
           RUN_ACCOUNT_PG: "1"
           RUN_CHAT_PG: "1"
-        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts src/routers/story-access.pg.test.ts
 
       - name: Scheduled jobs and account lifecycle against real PostgreSQL
         working-directory: packages/api
@@ -274,6 +274,13 @@ jobs:
         env:
           RUN_REPLY_MEDIA_PG: "1"
         run: node --import tsx --import ../db/test/local-postgres.mjs --test src/routers/reply-media.pg.test.ts
+
+      - name: Redis realtime reconnect against an isolated service
+        working-directory: packages/api
+        env:
+          RUN_REALTIME_REDIS: "1"
+          REDIS_URL: redis://127.0.0.1:6379
+        run: node --import tsx --test src/lib/realtime-redis.integration.test.ts
 
       - name: Offline For You with synthetic PostgreSQL and Redis data
         working-directory: packages/api

@@ -13,19 +13,51 @@ export function containsMutedWord(content: string, mutedWords: string[]) {
 export function pollPercent(votes: number, total: number) {
   return total <= 0 ? 0 : Math.round((votes / total) * 100);
 }
-export async function viewerExclusions(db: any, viewerId: string) {
-  const [muted, blocked, blockedBy, hidden, me, follows] = await Promise.all([
-    db.mutedUser.findMany({ where: { muterId: viewerId }, select: { mutedId: true } }),
-    db.blockedUser.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } }),
-    db.blockedUser.findMany({ where: { blockedId: viewerId }, select: { blockerId: true } }),
-    db.hiddenPost.findMany({ where: { userId: viewerId }, select: { postId: true } }),
+/**
+ * Account relations relevant to this viewer. Callers with an existing page
+ * of candidates should not materialize the viewer's entire account graph.
+ */
+export async function excludedActorIds(db: any, viewerId: string, authors?: string[]): Promise<string[]> {
+  if (authors?.length === 0) return [];
+  const scope = (field: string) => authors ? { AND: { [field]: { in: authors } } } : {};
+  const [muted, blocked, blockedBy] = await Promise.all([
+    db.mutedUser.findMany({ where: { muterId: viewerId, ...scope("mutedId") }, select: { mutedId: true } }),
+    db.blockedUser.findMany({ where: { blockerId: viewerId, ...scope("blockedId") }, select: { blockedId: true } }),
+    db.blockedUser.findMany({ where: { blockedId: viewerId, ...scope("blockerId") }, select: { blockerId: true } }),
+  ]);
+  const ids = new Set<string>([
+    ...muted.map((row: { mutedId: string }) => row.mutedId),
+    ...blocked.map((row: { blockedId: string }) => row.blockedId),
+    ...blockedBy.map((row: { blockerId: string }) => row.blockerId),
+  ]);
+  ids.delete(viewerId);
+  return [...ids];
+}
+
+type ExclusionScope = {
+  authorIds: string[];
+  postIds: string[];
+  // A follow is relevant to the visibility check only for private accounts.
+  privateAuthorIds: string[];
+};
+
+export async function viewerExclusions(db: any, viewerId: string, scope?: ExclusionScope) {
+  const [authorIds, hidden, me, follows] = await Promise.all([
+    excludedActorIds(db, viewerId, scope?.authorIds),
+    db.hiddenPost.findMany({
+      where: { userId: viewerId, ...(scope ? { postId: { in: scope.postIds } } : {}) },
+      select: { postId: true },
+    }),
     db.user.findUnique({ where: { id: viewerId }, select: { mutedWords: true } }),
-    db.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } }),
+    scope?.privateAuthorIds.length === 0 ? [] : db.follow.findMany({
+      where: { followerId: viewerId, ...(scope ? { followingId: { in: scope.privateAuthorIds } } : {}) },
+      select: { followingId: true },
+    }),
   ]);
   return {
-    authorIds: [...new Set([...muted.map((x:any)=>x.mutedId), ...blocked.map((x:any)=>x.blockedId), ...blockedBy.map((x:any)=>x.blockerId)])].filter((id:string)=>id!==viewerId),
-    hiddenPostIds: hidden.map((x:any)=>x.postId),
+    authorIds,
+    hiddenPostIds: hidden.map((x: { postId: string }) => x.postId),
     mutedWords: me?.mutedWords ?? [],
-    followingIds: follows.map((x:any)=>x.followingId),
+    followingIds: follows.map((x: { followingId: string }) => x.followingId),
   };
 }

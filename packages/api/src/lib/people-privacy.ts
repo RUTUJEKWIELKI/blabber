@@ -41,7 +41,7 @@ export function canReadNetwork(account: Account, access: Access) {
  * Muting suppresses discovery, not an intentional direct profile visit.
  */
 export async function peopleAccess(
-  db: Db,
+  db: Pick<Db, "accountState" | "accountDeletion" | "blockedUser" | "mutedUser" | "follow">,
   viewerId: string,
   accounts: Account[],
   { discovery = false, previewAsOther = false } = {},

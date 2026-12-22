@@ -10,6 +10,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 // stream out. A configured Redis bridge also delivers cross-instance events.
 export type RealtimeHandle = { closeAll: () => void; connectionCount: () => number };
 
+// A tab owns one subscription, heartbeat and (when enabled) upstream watch.
+// These budgets are per API process; all route aliases share the same pool.
+const DEFAULT_STREAM_LIMITS = { perUser: 8, total: 1024 } as const;
+const MAX_STREAM_LIFETIME_MS = 5 * 60_000;
+const MAX_QUEUED_BYTES = 256 * 1024;
+const DRAIN_TIMEOUT_MS = 15_000;
+
 export function unreadNotificationsQuery(userId: string) {
   return rawSql<{ count: number }>(
     'SELECT count(*)::int AS count FROM public.notification WHERE "recipientId" = $1 AND "readAt" IS NULL',
@@ -20,8 +27,10 @@ export function unreadNotificationsQuery(userId: string) {
 export function registerRealtimeRoutes(
   fastify: FastifyInstance,
   sessionUserId: (request: FastifyRequest) => Promise<string | null>,
+  limits: { perUser: number; total: number; maxLifetimeMs?: number } = DEFAULT_STREAM_LIMITS,
 ): RealtimeHandle {
   const openStreams = new Set<() => void>();
+  const perUser = new Map<string, number>();
   const { DATABASE_URL, NEON_REALTIME_SECRET, NEON_REALTIME_URL } = process.env;
   const neon = DATABASE_URL && NEON_REALTIME_SECRET && NEON_REALTIME_URL
     ? createRealtime({
@@ -31,54 +40,104 @@ export function registerRealtimeRoutes(
       })
     : null;
   const streamHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    // This also applies to the unauthorized and capacity responses.
+    reply.header("Cache-Control", "private, no-store, no-transform");
     const userId = await sessionUserId(request);
     if (!userId) {
       reply.status(401).send({ error: "unauthorized" });
       return;
     }
 
+    if (request.raw.destroyed || reply.raw.destroyed) return;
+    const count = perUser.get(userId) ?? 0;
+    if (count >= limits.perUser) {
+      return reply.header("Retry-After", "15").status(429).send({ error: "too_many_streams" });
+    }
+    if (openStreams.size >= limits.total) {
+      return reply.header("Retry-After", "15").status(503).send({ error: "stream_capacity" });
+    }
+
     reply.hijack();
     const raw = reply.raw;
-    // Hijacking bypasses Fastify's normal header serialization. Keep the
-    // headers already set by hooks, including credentialed, allowlisted CORS.
-    for (const [name, value] of Object.entries(reply.getHeaders())) {
-      if (value !== undefined) raw.setHeader(name, value);
-    }
-    raw.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-    });
-    raw.write(":ok\n\n");
-
-    const send = (event: RealtimeEvent) => {
-      raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-    };
-    const unsubscribe = subscribe(userId, send);
-    const heartbeat = setInterval(() => raw.write(":ping\n\n"), 25_000);
-
     let cleaned = false;
+    let heartbeat: NodeJS.Timeout | undefined;
+    let lease: NodeJS.Timeout | undefined;
+    let drainTimer: NodeJS.Timeout | undefined;
+    let unsubscribe: (() => void) | undefined;
     let unsubscribeNotifications: (() => void) | undefined;
+    const drained = () => {
+      clearTimeout(drainTimer);
+      drainTimer = undefined;
+    };
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
       clearInterval(heartbeat);
-      unsubscribe();
-      unsubscribeNotifications?.();
+      clearTimeout(lease);
+      drained();
+      raw.off("drain", drained);
+      request.raw.off("close", cleanup);
+      raw.off("close", cleanup);
       openStreams.delete(closeStream);
+      const remaining = (perUser.get(userId) ?? 1) - 1;
+      if (remaining > 0) perUser.set(userId, remaining);
+      else perUser.delete(userId);
+      unsubscribe?.();
+      unsubscribeNotifications?.();
     };
     const closeStream = () => {
       cleanup();
-      try {
-        raw.end();
-      } catch {
-        // Socket already gone.
+      raw.end();
+    };
+    const stopSlowStream = () => {
+      cleanup();
+      // Do not wait for a stalled socket to flush its buffered bytes.
+      raw.destroy();
+    };
+    const write = (chunk: string) => {
+      if (cleaned) return;
+      // Preserve a single legitimate large frame on a healthy transport. Only
+      // bound additional queued frames when the transport is already backed up.
+      if (raw.writableNeedDrain && raw.writableLength + Buffer.byteLength(chunk) > MAX_QUEUED_BYTES) {
+        return stopSlowStream();
+      }
+      if (!raw.write(chunk) && !drainTimer) {
+        drainTimer = setTimeout(stopSlowStream, DRAIN_TIMEOUT_MS);
+        drainTimer.unref();
+        raw.once("drain", drained);
       }
     };
+    const send = (event: RealtimeEvent) => {
+      write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+
+    // Reserve synchronously after auth and before any listeners/subscriptions.
+    perUser.set(userId, count + 1);
     openStreams.add(closeStream);
-    request.raw.on("close", cleanup);
-    raw.on("close", cleanup);
+    request.raw.once("close", cleanup);
+    raw.once("close", cleanup);
+    try {
+      // Hijacking bypasses Fastify serialization; keep CORS and private cache policy.
+      for (const [name, value] of Object.entries(reply.getHeaders())) {
+        if (value !== undefined) raw.setHeader(name, value);
+      }
+      raw.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      write(":ok\n\n");
+      if (cleaned) return;
+      unsubscribe = subscribe(userId, send);
+      // A revoked session must not watch an existing stream indefinitely.
+      // EventSource reconnects with cookies and performs a fresh server lookup.
+      lease = setTimeout(closeStream, Math.min(MAX_STREAM_LIFETIME_MS, limits.maxLifetimeMs ?? MAX_STREAM_LIFETIME_MS));
+      lease.unref();
+      heartbeat = setInterval(() => write(":ping\n\n"), 25_000);
+    } catch {
+      stopSlowStream();
+      return;
+    }
     if (neon) {
       void neon.subscribe(unreadNotificationsQuery(userId)).then((subscription) => {
         if (cleaned) {
@@ -93,8 +152,9 @@ export function registerRealtimeRoutes(
       }).catch(() => request.log.warn("Neon notification subscription unavailable"));
     }
   };
-  fastify.get("/events", streamHandler);
-  fastify.get("/api/events", streamHandler);
+  // A HEAD request has no event body and must never reserve a stream.
+  fastify.get("/events", { exposeHeadRoute: false }, streamHandler);
+  fastify.get("/api/events", { exposeHeadRoute: false }, streamHandler);
   return {
     // Graceful shutdown: hijacked SSE sockets would otherwise block
     // fastify.close() forever.

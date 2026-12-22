@@ -57,8 +57,15 @@ composers are active.
   before expiry); audience control after publishing
   (`setStoryAudience`).
 - The stories bar uses `social.listStories2` (following + friends +
-  co-authored; audience filtered server-side). The old `extras.*Story`
-  endpoints are unchanged.
+  co-authored). Both current and legacy story feeds, view receipts and
+  interactions enforce the audience and the account boundary on the server.
+  A private author requires an approved follow even for an invitation or
+  custom audience; accepting a co-author invitation never overrides a block.
+  Muting hides a story from discovery, not from an otherwise allowed direct
+  view. Explicitly archived stories leave other viewers' highlights; ordinary
+  expiration does not remove a highlight. Non-owners see a stored cover only
+  when it belongs to a story they can still view in that highlight. Only
+  poll/quiz choices have public response counts; free-text answers are private.
 
 ### 3. Profiles 3.0
 - `ProfileMeta`: layout `classic|compact|gallery`, aboutMe, favoriteMusic,

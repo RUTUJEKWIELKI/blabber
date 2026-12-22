@@ -66,7 +66,7 @@ test("developers: publishing requires consent and a one-time token can be copied
 
   const issuedScopes = await protectIssuance(page);
   await page.goto("/settings?section=account");
-  await page.getByRole("tabpanel").getByRole("link", { name: "Developer settings" }).click();
+  await page.locator("#settings-panel-account").getByRole("link", { name: "Developer settings" }).click();
   await expect(page).toHaveURL(/\/developers$/);
   await expect(page.getByRole("heading", { name: "API reference" })).toBeVisible();
   const bots = page.getByRole("region", { name: "Bot API" });

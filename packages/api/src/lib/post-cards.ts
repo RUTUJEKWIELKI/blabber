@@ -1,4 +1,4 @@
-import { viewerExclusions } from "./features";
+import type { viewerExclusions } from "./features";
 import { filterPostsByVisibility, readablePostIds } from "./social";
 
 type Exclusions = Awaited<ReturnType<typeof viewerExclusions>>;
@@ -33,12 +33,11 @@ export async function visiblePostCards<T extends Card>(
   db: any,
   posts: T[],
   viewerId: string,
-  snapshot?: Exclusions,
+  exclusions?: Exclusions,
   scheduledOnly = false,
   recommended = false,
 ) {
   if (!posts.length) return [];
-  const exclusions = snapshot ?? await viewerExclusions(db, viewerId);
   const visible = await filterPostsByVisibility(db, posts, viewerId, {
     exclusions, recommended,
     scheduledOwnerIds: scheduledOnly ? new Set(posts.map(({ id }) => id)) : undefined,
@@ -61,7 +60,7 @@ export async function childCounts(
   db: any,
   ids: string[],
   viewerId: string,
-  exclusions: Exclusions,
+  exclusions?: Exclusions,
   { requirePreview = false } = {},
 ) {
   const counts = new Map(ids.map((id) => [id, { replies: 0, quotes: 0 }]));

@@ -8,7 +8,7 @@ import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -58,6 +58,16 @@ const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
   activity: "service.activity",
 };
 
+// Short, already-translated landmarks keep the phone directory scannable.
+const SECTION_LANDMARKS = {
+  profile: ["common.name", "common.username"],
+  appearance: ["settings.accent", "settings.language"],
+  discovery: ["social.interestsSection", "extras.localRegionLabel"],
+  safety: ["settings.blockedPeople", "settings.followRequests"],
+  account: ["beta1.passkeyTitle", "settings.activeSessions"],
+  activity: ["profile.tabsPosts", "settings.statsNewFollowers"],
+} as const satisfies Record<SettingsSection, readonly MessageKey[]>;
+
 const ACCOUNT_DESTINATIONS = [
   ["settings-account-security", "account.title"],
   ["settings-account-passkeys", "beta1.passkeyTitle"],
@@ -70,7 +80,7 @@ const ACCOUNT_DESTINATIONS = [
 export const Route = createFileRoute("/_auth/settings")({
   component: SettingsPage,
   // A12: each settings area is linkable (?section=safety) instead of
-  // one giant scroll; unknown values degrade to the profile section.
+  // one giant scroll. Unknown values fall back to the default view.
   validateSearch: z.object({ section: optionalEnumParam(SETTINGS_SECTIONS) }),
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.settings") }] }),
 });
@@ -194,13 +204,31 @@ function SettingsPage() {
   const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
   const { section: sectionParam } = Route.useSearch();
-  const section: SettingsSection = sectionParam ?? "profile";
+  const phone = useMediaQuery("(width < 48rem)");
+  const section = sectionParam ?? (phone ? undefined : "profile");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef({ phone, section });
+  const directoryHistoryIndex = useRef<number | null>(null);
+  // Only move focus after an in-place phone navigation, never on a resize,
+  // initial load or a direct link to a particular account control.
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = { phone, section };
+    if (!phone || !before.phone || before.section === section || window.location.hash) return;
+    if (section) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      heading.current?.focus({ preventScroll: true });
+    } else {
+      document.getElementById(`settings-link-${before.section}`)?.focus();
+    }
+  }, [phone, section]);
   const sectionNavigate = Route.useNavigate();
   // Defer unrelated reads on direct links. After a panel is opened it stays
   // mounted so switching tabs does not discard an edit. Sensitive account
   // controls below deliberately still unmount when the account tab is left.
-  const [visited, setVisited] = useState<ReadonlySet<SettingsSection>>(() => new Set([section]));
+  const [visited, setVisited] = useState<ReadonlySet<SettingsSection>>(() => new Set(section ? [section] : []));
   useEffect(() => {
+    if (!section) return;
     setVisited((previous) => previous.has(section) ? previous : new Set([...previous, section]));
   }, [section]);
   const hasOpened = (id: SettingsSection) => id === section || visited.has(id);
@@ -240,7 +268,12 @@ function SettingsPage() {
   // additional fields can be missing/stale (username set via the API
   // after sign-in), which left Username empty here despite the
   // account having one — and saving would have cleared it.
-  const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
+  const profileQuery = useQuery({
+    ...trpc.user.profile.queryOptions({ userId: user.id }),
+    // The phone directory uses the session avatar. Leave unrelated reads
+    // idle until the user actually opens the editor or account controls.
+    enabled: hasOpened("profile") || section === "account",
+  });
   const profileLoaded = Boolean(profileQuery.data);
   const prefilledRef = useRef(false);
   const loadedValuesRef = useRef<ProfileFormValues | null>(null);
@@ -352,9 +385,32 @@ function SettingsPage() {
           });
         }}
       >
-        <header className="col-span-full flex min-w-0 items-center justify-between gap-3 border-b border-border pb-3">
-          <h1 className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{t("nav.settings")}</h1>
-          <Link
+        <header className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border pb-3">
+            {phone && section && (
+              <Link
+                to="/settings"
+                search={{}}
+                replace
+                className="settings-breadcrumb"
+                onClick={(event) => {
+                  // Return to the existing index entry when possible; a direct
+                  // deep link must never send the user out of settings.
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  const start = directoryHistoryIndex.current;
+                  if (start !== null && router.state.location.state.__TSR_index === start + 1 && !window.location.hash) {
+                    event.preventDefault();
+                    router.history.back();
+                  }
+                }}
+              >
+                <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+                {t("nav.settings")}
+              </Link>
+            )}
+            <h1 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
+              {t(phone && section ? SETTINGS_SECTION_LABELS[section] : "nav.settings")}
+            </h1>
+          {(!phone || !section) && <Link
             to="/profile/$profileId"
             params={{ profileId: user.id }}
             className="settings-profile-link rounded-full border border-border bg-card ps-1.5 pe-2.5"
@@ -362,9 +418,34 @@ function SettingsPage() {
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
             <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
             <ArrowUpRight aria-hidden="true" className="size-4" />
-          </Link>
+          </Link>}
         </header>
-        <nav
+        {phone && !section && (
+          <nav className="settings-mobile-index" aria-label={t("settingsPage.sectionsLabel")}>
+            {SETTINGS_SECTIONS.map((id) => {
+              const Icon = SETTINGS_ICONS[id];
+              return (
+                <Link
+                  key={id}
+                  id={`settings-link-${id}`}
+                  to="/settings"
+                  search={{ section: id }}
+                  aria-labelledby={`settings-label-${id}`}
+                  aria-describedby={`settings-hint-${id}`}
+                  onClick={() => { directoryHistoryIndex.current = router.state.location.state.__TSR_index; }}
+                >
+                  <Icon className="settings-category-icon" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <strong id={`settings-label-${id}`}>{t(SETTINGS_SECTION_LABELS[id])}</strong>
+                    <small id={`settings-hint-${id}`}>{SECTION_LANDMARKS[id].map((key) => t(key)).join(" · ")}</small>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+        {!phone && <nav
           className="settings-tabs min-w-0 overflow-hidden rounded-xl border border-border lg:gap-1! lg:bg-card! lg:p-1!"
           role="tablist"
           aria-orientation={rail ? "vertical" : "horizontal"}
@@ -372,7 +453,7 @@ function SettingsPage() {
           onKeyDown={(event) => {
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             const count = SETTINGS_SECTIONS.length;
-            const index = SETTINGS_SECTIONS.indexOf(section);
+            const index = SETTINGS_SECTIONS.indexOf(section ?? "profile");
             const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
             let target: number;
             switch (event.key) {
@@ -409,14 +490,16 @@ function SettingsPage() {
               </button>
             );
           })}
-        </nav>
+        </nav>}
 
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-profile"
-          aria-labelledby="settings-tab-profile"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.profile) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-profile"}
           hidden={section !== "profile"}
         >
+        {hasOpened("profile") && <>
         <form
           noValidate
           className="settings-panel space-y-4 sm:space-y-5"
@@ -581,36 +664,41 @@ function SettingsPage() {
           </div>
         </form>
 
-        {hasOpened("profile") && <ProfileExtrasSection key={user.id} user={user} />}
+        <ProfileExtrasSection key={user.id} user={user} />
+        </>}
         </div>
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-appearance"
-          aria-labelledby="settings-tab-appearance"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.appearance) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-appearance"}
           hidden={section !== "appearance"}
         >
           {hasOpened("appearance") && <AppearanceSection />}
         </div>
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-discovery"
-          aria-labelledby="settings-tab-discovery"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.discovery) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-discovery"}
           hidden={section !== "discovery"}
         >
           {hasOpened("discovery") && <DiscoverySection user={user} />}
         </div>
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-safety"
-          aria-labelledby="settings-tab-safety"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.safety) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-safety"}
           hidden={section !== "safety"}
         >
           {hasOpened("safety") && <SafetySection viewerId={user.id} />}
         </div>
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-account"
-          aria-labelledby="settings-tab-account"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.account) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-account"}
           hidden={section !== "account"}
         >
           {section === "account" && (
@@ -645,9 +733,10 @@ function SettingsPage() {
           )}
         </div>
         <div
-          role="tabpanel"
+          role={phone ? "group" : "tabpanel"}
           id="settings-panel-activity"
-          aria-labelledby="settings-tab-activity"
+          aria-label={phone ? t(SETTINGS_SECTION_LABELS.activity) : undefined}
+          aria-labelledby={phone ? undefined : "settings-tab-activity"}
           hidden={section !== "activity"}
         >
           {hasOpened("activity") && <AuthorStatsSection />}

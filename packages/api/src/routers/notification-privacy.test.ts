@@ -162,3 +162,38 @@ test("group reads authorize each supplied like and leave unrelated, newer and hi
   await api.markRead({ id: "n5", alsoLikeIds: ["later"] });
   assert.deepEqual(marked, ["n2", "n7", "n5"]);
 });
+
+test("the account-only inbox checks only unique page actors and no post policy tables", async () => {
+  const now = new Date();
+  const events = ["alice", "bob", "alice"].map((actorId, i) => ({
+    id: String(i), recipientId: "reader", type: "FOLLOW", actorId, postId: null,
+    readAt: null, createdAt: now, actor: { id: actorId, name: actorId, image: null, username: null },
+  }));
+  let queries = 0;
+  const db = {
+    notification: { findMany: async ({ where }: any) => {
+      assert.deepEqual(where, { recipientId: "reader", type: "FOLLOW" });
+      return events;
+    } },
+    // These are the only three relationship reads on an account-only page.
+    mutedUser: { findMany: async ({ where }: any) => {
+      assert.deepEqual(where, { muterId: "reader", AND: { mutedId: { in: ["alice", "bob"] } } });
+      queries++;
+      return [];
+    } },
+    blockedUser: { findMany: async ({ where }: any) => {
+      queries++;
+      if (where.blockerId === "reader") {
+        assert.deepEqual(where.AND.blockedId.in, ["alice", "bob"]);
+        return [];
+      }
+      assert.equal(where.blockedId, "reader");
+      assert.deepEqual(where.AND.blockerId.in, ["alice", "bob"]);
+      return [{ blockerId: "bob" }];
+    } },
+  };
+  const ctx = { db, session: { user: { username: "fixture_user", id: "reader" } } } as never;
+  const page = await notificationRouter.createCaller(ctx).list({ type: "FOLLOW" });
+  assert.deepEqual(page.items.map(({ actor }) => actor.id), ["alice", "alice"]);
+  assert.equal(queries, 3);
+});

@@ -125,6 +125,7 @@ test("intake is opt-in, authenticated, bounded, and returns identical receipts f
     assert.equal((await disabled.inject({ method: "POST", url: exposurePath, payload: report(personal) })).statusCode, 404);
     assert.equal((await inject(report(personal))).statusCode, 401);
     assert.equal((await inject(report(personal), { ...auth, origin: "https://example.test" })).statusCode, 401);
+    assert.equal((await inject(report(personal), { ...auth, cookie: "session=fixture" })).statusCode, 401);
     assert.equal((await inject({ ...report(personal), token: "not-an-accepted-field" }, auth)).statusCode, 400);
     assert.equal((await inject({ ...report(personal), reference: "https://example.test/" }, auth)).statusCode, 400);
     assert.equal((await inject(report(personal), auth, exposurePath + "?x=y")).statusCode, 400);

@@ -15,8 +15,9 @@ test("language: switch the interface to Polish and back to English", async ({ pa
   await page.goto("/settings?section=appearance");
   await page.getByRole("combobox", { name: "Language" }).click();
   await page.getByRole("option", { name: "Polski" }).click();
-  await expect(page.getByRole("heading", { name: "Ustawienia", exact: true })).toBeVisible();
+  const phone = await page.evaluate(() => matchMedia("(width < 48rem)").matches);
+  await expect(page.getByRole("heading", { level: 1, name: phone ? "Wygląd" : "Ustawienia", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Język" }).click();
   await page.getByRole("option", { name: "English" }).click();
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: phone ? "Appearance" : "Settings", exact: true })).toBeVisible();
 });

@@ -479,3 +479,81 @@ test("Wrapped verifies just its top preview and withholds warnings, restricted t
   assert.equal(await wrapped(), null);
   assert.deepEqual(checked, [["best"], ["best"], ["best"], ["best"]]);
 });
+
+test("opening a public reply reads only relations relevant to its cards, inside the policy snapshot", async () => {
+  const parent = post("root", "writer");
+  const reply = { ...post("leaf", "other"), parentId: parent.id };
+  const { db: policy } = fixture([parent, reply]);
+  const scopes: Record<string, string[][]> = { mute: [], blocked: [], blockedBy: [], hidden: [] };
+  const irrelevant = async () => assert.fail("public cards need no friend, list or follow lookups");
+  const tx = {
+    ...policy,
+    friendship: { findMany: irrelevant }, friendListMember: { findMany: irrelevant }, follow: { findMany: irrelevant },
+    mutedUser: { findMany: async ({ where }: any) => { scopes.mute!.push(where.AND.mutedId.in); return []; } },
+    blockedUser: { findMany: async ({ where }: any) => {
+      if (where.blockerId === "viewer") scopes.blocked!.push(where.AND.blockedId.in);
+      else {
+        assert.equal(where.blockedId, "viewer");
+        scopes.blockedBy!.push(where.AND.blockerId.in);
+      }
+      return [];
+    } },
+    hiddenPost: { findMany: async ({ where }: any) => { scopes.hidden!.push(where.postId.in); return []; } },
+  };
+  const db = {
+    // No unbounded graph reads are needed outside the permission snapshot.
+    post: {
+      findUnique: async () => ({ ...reply, parent }),
+      update: async () => ({ viewCount: 1 }),
+    },
+    $transaction: async (run: (snapshot: typeof tx) => unknown, options: { isolationLevel?: string }) => {
+      assert.equal(options.isolationLevel, "RepeatableRead");
+      return run(tx);
+    },
+  };
+  const api = postRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "viewer" } } } as never);
+  const result = await api.byId({ id: reply.id });
+  assert.equal(result.post.id, reply.id);
+  assert.equal(result.parent?.id, parent.id);
+  for (const key of ["mute", "blocked", "blockedBy"] as const) {
+    assert.deepEqual(scopes[key], [["writer", "other"]], key);
+  }
+  assert.deepEqual(scopes.hidden, [["root", "leaf"]]);
+});
+
+test("restricted parent and pinned dependencies scope friendship, follow and list checks independently", async () => {
+  const root = post("root", "writer");
+  root.author.isPrivate = true;
+  const leaf = { ...post("leaf", "helper"), parentId: root.id };
+  const pinned = { ...post("pinned", "guest"), parentId: leaf.id };
+  const { db: policy, metadata } = fixture([root, leaf, pinned]);
+  metadata.get(root.id)!.visibility = "closeFriends";
+  metadata.get(leaf.id)!.bestReplyId = pinned.id;
+  metadata.get(pinned.id)!.visibility = "list";
+  metadata.get(pinned.id)!.friendsListId = "guests";
+  let isClose = true, listOwner = "guest";
+  const db = {
+    ...policy,
+    follow: { findMany: async ({ where }: any) => {
+      assert.deepEqual(where, { followerId: "viewer", followingId: { in: ["writer"] } });
+      return [{ followingId: "writer" }];
+    } },
+    friendship: { findMany: async ({ where }: any) => {
+      const match = { in: ["writer"] };
+      assert.deepEqual(where, { status: "accepted", OR: [
+        { userAId: "viewer", userBId: match }, { userBId: "viewer", userAId: match },
+      ] });
+      return [{ userAId: "writer", userBId: "viewer", closeByA: isClose, closeByB: false }];
+    } },
+    friendListMember: { findMany: async ({ where }: any) => {
+      assert.deepEqual(where, { userId: "viewer", listId: { in: ["guests"] } });
+      return [{ listId: "guests", list: { ownerId: listOwner } }];
+    } },
+  };
+  const read = () => filterPostsByVisibility(db, [leaf], "viewer");
+  assert.equal((await read())[0]?._social?.bestReplyId, "pinned");
+  listOwner = "wrong";
+  assert.equal((await read())[0]?._social?.bestReplyId, null);
+  isClose = false;
+  assert.deepEqual(await read(), []);
+});

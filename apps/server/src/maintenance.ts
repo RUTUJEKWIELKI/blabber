@@ -1,3 +1,6 @@
+import { STATUS_CODES } from "node:http";
+import type { FastifyInstance } from "fastify";
+
 import {
   FlagCache,
   MAINTENANCE_FLAG_KEY,
@@ -46,10 +49,24 @@ export function replyAlreadySent(reply: any): boolean {
   return Boolean(reply?.sent || reply?.raw?.headersSent || reply?.raw?.writableEnded);
 }
 
-/** Password recovery URLs contain a credential in the path, not just the query. */
-export function loggablePath(raw: string | undefined) {
-  const path = raw?.split("?")[0] ?? "";
-  return /^\/api\/auth(?:\/|$)/.test(path) ? "/api/auth/*" : path;
+/** Log registered route shapes, not URL parameters, unknown paths or query strings. */
+export function loggablePath(raw: string | undefined, route?: string) {
+  if (/^\/api\/auth(?:[/?]|$)/.test(raw ?? "")) return "/api/auth/*";
+  return route ?? "<unmatched>";
+}
+
+/** A tRPC lookup can fail before the caller-supplied path resolves to a procedure. */
+export function knownProcedurePath(procedures: object, path: string | undefined) {
+  return path && Object.hasOwn(procedures, path) ? path : undefined;
+}
+
+export function registerPrivateNotFoundHandler(app: FastifyInstance) {
+  // Fastify's default 404 separately logs the *raw* URL, bypassing the req
+  // serializer. Preserve the standard JSON shape, but do not reflect the URL.
+  app.setNotFoundHandler((_request, reply) => reply
+    .header("Cache-Control", "no-store")
+    .status(404)
+    .send({ statusCode: 404, error: STATUS_CODES[404], message: STATUS_CODES[404] }));
 }
 
 export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
@@ -74,7 +91,7 @@ export function registerMaintenance(fastify: any, db: MaintenanceDb): void {
   fastify.setErrorHandler((error: any, request: any, reply: any) => {
     const statusCode =
       typeof error?.statusCode === "number" && error.statusCode >= 400 ? error.statusCode : 500;
-    const path = loggablePath(request.url) || null;
+    const path = loggablePath(request.url, request.routeOptions?.url);
     if (path === "/api/auth/*") {
       if (statusCode >= 500) {
         const eventCode = "auth_request_failed";

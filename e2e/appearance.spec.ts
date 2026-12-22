@@ -7,18 +7,18 @@ test("Appearance: deep link, saved preferences and narrow to wide layouts", asyn
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/settings?section=appearance");
 
-  const tab = page.getByRole("tab", { name: "Appearance", exact: true });
-  const panel = page.getByRole("tabpanel", { name: "Appearance", exact: true });
+  const heading = page.getByRole("heading", { name: "Appearance", exact: true, level: 1 });
+  const panel = page.locator("#settings-panel-appearance");
   const compact = panel.getByRole("radio", { name: "Compact", exact: true });
   const high = panel.getByRole("radio", { name: "High", exact: true });
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(heading).toBeVisible();
   await expect(panel).toBeVisible();
   await compact.check();
   await panel.getByRole("radio", { name: "Normal", exact: true }).press("ArrowRight");
   await expect(high).toBeChecked();
 
   await page.reload();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(heading).toBeVisible();
   await expect(compact).toBeChecked();
   await expect(high).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
@@ -56,8 +56,9 @@ test("Appearance: deep link, saved preferences and narrow to wide layouts", asyn
         const { x, y, width, height } = field.getBoundingClientRect();
         return { scrollers, unobscured: document.elementFromPoint(x + width / 2, y + height / 2) === field };
       })).toEqual({ scrollers: 1, unobscured: true });
-      // Re-focus a tab before resizing so the next focus scrolls anew.
-      await page.getByRole("tab", { name: "Profile", exact: true }).focus();
+      // Focus navigation before resizing so the next focus scrolls anew.
+      if (width < 768) await page.getByRole("link", { name: "Settings", exact: true }).focus();
+      else await page.getByRole("tab", { name: "Profile", exact: true }).focus();
     });
   }
 });

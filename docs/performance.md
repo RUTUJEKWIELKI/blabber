@@ -90,7 +90,7 @@ messages; no new pagination was added (see audit doc for
 `PerformanceObserver` (session-window CLS), started in production
 from `main.tsx`. Samples land on `window.__incommonVitals`; set
 `VITE_WEB_VITALS_ENDPOINT` to also `sendBeacon` them as JSON
-(`{ samples: [{ name, value, rating, path }] }`). Nothing is sent by
+(`{ samples: [{ name, value, rating, path }] }`). The `path` field is an allowlisted route group (for example `/messages`); unknown routes use `/other`. Dynamic IDs, handles, and URL parameters are not included in the payload. Nothing is sent by
 default. Note: the varlock env schema (`apps/web/.env.schema`) does
 not declare the variable yet — add it there (optional, public) when
 enabling reporting so typed `ENV` picks it up.

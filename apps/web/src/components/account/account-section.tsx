@@ -67,6 +67,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
 
   const invalidate = () => queryClient.invalidateQueries();
   const data = status.data;
+  const enrollment = status.isError ? undefined : data?.twoFactorEnabled;
 
   // Remember this account locally (no credentials) for the switcher.
   useEffect(() => {
@@ -214,19 +215,26 @@ export function AccountSecuritySection({ user }: { user: any }) {
 
         <Block title={t("account.twoFactorTitle")} body={t("account.twoFactorBody")} icon={<KeyRound className="size-4 text-primary-text" aria-hidden="true" />}>
           <p className="text-sm text-muted-foreground">
-            {data?.twoFactorEnabled ? t("common.on") : t("common.off")}
+            {typeof enrollment === "boolean" ? t(enrollment ? "common.on" : "common.off")
+              : status.isPending ? t("common.loading") : t("settings.couldNotLoadSafety")}
           </p>
+          {status.isError && (
+            <button type="button" className="min-h-11 underline" onClick={() => void status.refetch()}>
+              {t("common.tryAgain")}
+            </button>
+          )}
           <label className="mt-3 block max-w-sm text-sm font-medium">
             {t("account.twoFactorPassword")}
             <input
               type="password"
               autoComplete="current-password"
+              disabled={typeof enrollment !== "boolean"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={inputCls}
             />
           </label>
-          {!data?.twoFactorEnabled && !totpUri && (
+          {enrollment === false && !totpUri && (
             <Button
               type="button"
               size="sm"
@@ -312,7 +320,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               </Button>
             </div>
           )}
-          {data?.twoFactorEnabled && (
+          {enrollment === true && (
             <Button
               type="button"
               size="sm"

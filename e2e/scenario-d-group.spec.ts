@@ -36,7 +36,7 @@ async function allowInvitations(page: Page) {
   // before the sender and other test accounts open their own contexts.
   await page.bringToFront();
   await page.goto("/settings?section=account");
-  const account = page.getByRole("tabpanel", { name: "Account", exact: true });
+  const account = page.locator("#settings-panel-account");
   const choice = account.getByRole("group", { name: "Who can invite me to groups and channels?", exact: true });
   const option = (name: string) => choice.getByRole("button", { name, exact: true });
   const pressed = (name: string) => option(name).evaluateAll(

@@ -797,8 +797,12 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   /* 66. Health — no env values or secrets: liveness + per-service enums
      (database/redis/storage/jobs, Etap Beta 7). Optional services report
      not_configured; only a database outage answers 503. */
+  // Share only overlapping work on this Fastify instance. After settlement,
+  // the next request must probe again, including after a failure.
+  let healthInFlight: ReturnType<typeof checkServices> | undefined;
   fastify.get("/health", async (_req: Request, reply: Reply) => {
-    const services = await checkServices(db as never, process.env, fetchFn);
+    const services = await (healthInFlight ??= checkServices(db as never, process.env, fetchFn)
+      .finally(() => { healthInFlight = undefined; }));
     const status = overallStatus(services);
     // DB down is the one hard failure: 503 + machine-readable code +
     // Retry-After, so monitors/load balancers can tell "database gone"

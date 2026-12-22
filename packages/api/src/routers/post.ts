@@ -433,12 +433,11 @@ export const postRouter = router({
       }
       // Opening the detail view must not reveal a quote that the feed
       // redacted, or a reply outside this viewer's audience.
-      const exclusions = await viewerExclusions(ctx.db, currentUserId);
       // Resolve both cards together: the parent is not an implicit preview
       // grant. A disappearing/changed reply must never promote its parent
       // to the requested result, even if the parent is independently public.
       const { parent, ...requested } = post;
-      const cards = await visiblePostCards(ctx.db, parent ? [requested, parent] : [requested], currentUserId, exclusions);
+      const cards = await visiblePostCards(ctx.db, parent ? [requested, parent] : [requested], currentUserId);
       const visiblePost = cards.find(card => card.id === input.id);
       const visibleParent = cards.find(card => card.id === post.parentId);
       if (!visiblePost || (post.parentId && !visibleParent)) {
@@ -474,7 +473,7 @@ export const postRouter = router({
         // readable. Counts are always viewer-specific and bounded.
         take: 500,
       });
-      const visibleReplies = await visiblePostCards(ctx.db, replyRows, currentUserId, exclusions);
+      const visibleReplies = await visiblePostCards(ctx.db, replyRows, currentUserId);
       // Pinned best reply first, the rest chronological.
       const bestReplyId = visiblePost._social?.bestReplyId ?? null;
       const replies = visibleReplies

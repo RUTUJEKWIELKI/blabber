@@ -1,5 +1,5 @@
 import type { Context } from "../context";
-import { viewerExclusions } from "./features";
+import { excludedActorIds } from "./features";
 import { readablePostPreviews } from "./social";
 import { parseMentions, plainTextSnippet } from "./text";
 
@@ -28,9 +28,14 @@ async function notificationAccess<T extends Target>(
   db: NotificationDb, viewerId: string, rows: readonly T[], history = false,
 ) {
   const postIds = [...new Set(rows.flatMap(row => row.postId ? [row.postId] : []))];
-  const exclusions = await viewerExclusions(db, viewerId);
-  const blocked = new Set(exclusions.authorIds);
-  const previews = await readablePostPreviews(db, viewerId, postIds, { exclusions });
+  // Actor eligibility and post eligibility are independent: a like's actor
+  // need not be the author. Do not pass an actor-only set as post policy.
+  const actorIds = [...new Set(rows.map(({ actorId }) => actorId).filter(Boolean))];
+  const [excluded, previews] = await Promise.all([
+    excludedActorIds(db, viewerId, actorIds),
+    readablePostPreviews(db, viewerId, postIds),
+  ]);
+  const blocked = new Set(excluded);
   // Mutes are delivery preferences, not grants. Account events and
   // independent quote posts are not replies in the muted discussion.
   const muted = history ? new Set<string>() :
