@@ -113,3 +113,5 @@ see), and embeds reject posts with visibility other than
 `packages/api/src/lib/account.test.ts` — providers/SMTP from env, grace
 period (30 days, states, due), field visibility (normalization, defaults,
 followers, DTO), new device detection, media manifest.
+
+The `account.providers.passkeys` flag reports whether this server registered the passkey endpoints. It does not attest to device support, RP setup, or enrollment. Account settings read the signed-in user’s current TOTP enrollment flag from the database, not an earlier session snapshot.

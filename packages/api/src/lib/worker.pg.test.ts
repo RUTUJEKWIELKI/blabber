@@ -37,7 +37,14 @@ test("worker sweeps against local PostgreSQL", {
   const keys = [scheduled, second, muted, blocked, expired].map(id => "push-message:" + id);
   t.after(async () => {
     try {
-      await db.job.deleteMany({ where: { dedupeKey: { in: keys } } });
+      await db.job.deleteMany({ where: { OR: [
+        { dedupeKey: { in: keys } },
+        { dedupeKey: { startsWith: `s3-delete:uploads/${senderId}/` } },
+        { dedupeKey: { startsWith: `s3-delete:private/uploads/${senderId}/` } },
+      ] } });
+      await db.storyMeta.deleteMany({ where: { authorId: senderId } });
+      await db.storyHighlight.deleteMany({ where: { ownerId: senderId } });
+      await db.storyInteraction.deleteMany({ where: { userId: senderId } });
       await db.messageMeta.deleteMany({ where: { conversationId } });
       await db.accountDeletion.deleteMany({ where: { userId: { in: ids } } });
       await db.user.deleteMany({ where: { id: { in: ids } } });
@@ -60,7 +67,7 @@ test("worker sweeps against local PostgreSQL", {
     }));
     const prefix = "s3-delete:uploads/" + senderId + "/";
     const jobs = () => db.job.count({ where: { dedupeKey: { startsWith: prefix } } });
-    keys.push(...stories.map((_, i) => prefix + i + ".png"));
+
     await db.story.createMany({ data: stories });
     const failed = db.$extends({ query: { job: {
       async createMany() { throw new Error("Synthetic media queue failure"); },
@@ -72,6 +79,65 @@ test("worker sweeps against local PostgreSQL", {
     assert.equal((await cleanupExpired(db, now, quiet)).stories, 1);
     assert.equal(await jobs(), 201);
     assert.equal(await db.story.count({ where: { userId: senderId } }), 1);
+  });
+
+  await t.test("expiry keeps archived and highlighted stories and removes unsaved story companions", async () => {
+    const highlight = await db.storyHighlight.create({ data: { ownerId: senderId, title: "Keep" } });
+    const archived = randomUUID(), highlighted = randomUUID(), ordinary = randomUUID();
+    for (const id of [archived, highlighted, ordinary]) {
+      await db.story.create({ data: { id, userId: senderId, expiresAt: before, mediaUrl: `https://assets.example.test/uploads/${senderId}/${id}.png` } });
+      await db.storyMeta.create({ data: { storyId: id, authorId: senderId, archived: id === archived, highlightId: id === highlighted ? highlight.id : null } });
+      await db.storyInteraction.create({ data: { storyId: id, userId: senderId, elementId: "poll", kind: "poll", value: "0" } });
+    }
+    const result = await cleanupExpired(db, now, quiet);
+    assert.deepEqual(result, { messages: 0, notes: 0, stories: 1, s3Jobs: 1 });
+    assert.equal(await db.story.count({ where: { id: { in: [archived, highlighted] } } }), 2);
+    assert.equal(await db.storyInteraction.count({ where: { storyId: { in: [archived, highlighted] } } }), 2);
+    assert.equal(await db.storyInteraction.count({ where: { storyId: ordinary } }), 0);
+    assert.equal(await db.storyMeta.count({ where: { storyId: ordinary } }), 0);
+    assert.equal((await cleanupExpired(db, now, quiet)).stories, 0);
+  });
+
+  await t.test("message expiry retries its media handoff and concurrent workers do not erase future messages", async () => {
+    const group = await db.conversation.create({ data: { type: "group", createdById: senderId } });
+    const batch = Array.from({ length: 202 }, (_, index) => ({
+      id: randomUUID(), conversationId: group.id, senderId, expiresAt: index === 201 ? later : before,
+      // One shared legacy object; private metadata keys must survive the handoff too.
+      mediaUrl: `https://assets.example.test/uploads/${senderId}/expired.png`,
+    }));
+    const first = batch[0]!.id;
+    const legacy = `s3-delete:uploads/${senderId}/expired.png`;
+    const privateKey = `private/uploads/${senderId}/private.png`;
+    const privateJob = `s3-delete:${privateKey}`;
+    // A previous GC attempt can be done (kept while referenced), failed,
+    // or still running. Neither can replace a new release-bound check.
+    await db.job.createMany({ data: [
+      { type: "s3-delete", dedupeKey: legacy, status: "done", payload: { key: legacy.slice(10) } },
+      { type: "s3-delete", dedupeKey: privateJob, status: "running", payload: { key: privateKey } },
+    ] });
+    await db.message.createMany({ data: batch });
+    await db.messageMeta.create({ data: { messageId: first, senderId, conversationId: group.id, mediaKey: privateKey } });
+    await db.channelComment.create({ data: { messageId: first, conversationId: group.id, authorId: senderId, content: "Comment" } });
+    const failed = db.$extends({ query: { job: {
+      async createMany() { throw new Error("Synthetic media queue failure"); },
+    } } });
+    await assert.rejects(cleanupExpired(failed, now, quiet));
+    assert.equal(await db.message.count({ where: { conversationId: group.id } }), 202);
+    assert.ok(await db.messageMeta.findUnique({ where: { messageId: first } }));
+    assert.equal(await db.channelComment.count({ where: { messageId: first } }), 1);
+
+    const batches = await Promise.all([cleanupExpired(db, now, quiet), cleanupExpired(db, now, quiet)]);
+    assert.ok(batches.every(result => result.messages <= 200));
+    assert.equal(batches[0]!.messages + batches[1]!.messages, 201);
+    // One new check per distinct key in each release batch. The shared
+    // object remains referenced until the second transaction commits.
+    assert.equal(batches[0]!.s3Jobs + batches[1]!.s3Jobs, 3);
+    assert.equal(await db.job.count({ where: { status: "pending", dedupeKey: { startsWith: legacy + ":message:" } } }), 2);
+    assert.equal(await db.job.count({ where: { status: "pending", dedupeKey: { startsWith: privateJob + ":message:" } } }), 1);
+    assert.equal(await db.messageMeta.findUnique({ where: { messageId: first } }), null);
+    assert.equal(await db.channelComment.count({ where: { messageId: first } }), 0);
+    assert.ok(await db.message.findUnique({ where: { id: batch[201]!.id } }));
+    assert.equal((await cleanupExpired(db, now, quiet)).messages, 0);
   });
 
   await t.test("the 101st message reaches its recipient once, even with multiple workers", async () => {

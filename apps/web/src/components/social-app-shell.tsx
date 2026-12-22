@@ -662,7 +662,7 @@ export default function SocialAppShell({
             <BrandWordmark />
           </Link>
           <div className="ml-auto flex items-center gap-1 [&_button]:min-h-11 [&_button]:min-w-11">
-            <button
+            {!phone && <button
               type="button"
               aria-label={t("design.commandPalette")}
               aria-keyshortcuts="Control+K Meta+K"
@@ -673,7 +673,7 @@ export default function SocialAppShell({
               <kbd className="hidden rounded-md border border-border bg-secondary px-1.5 py-0.5 font-sans text-xs font-semibold lg:inline">
                 Ctrl K
               </kbd>
-            </button>
+            </button>}
             <FeedbackDialog compact />
             <ModeToggle />
           </div>
@@ -798,6 +798,11 @@ export default function SocialAppShell({
                 </>
               )}
             </nav>
+            {phone && !moreTerm && <button type="button" onClick={() => { setMoreOpen(false); setPaletteOpen(true); }}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">
+              <Command className="size-5" aria-hidden="true" />
+              {t("design.commandPalette")}
+            </button>}
             <button type="button" onClick={() => { setMoreOpen(false); setShortcutsOpen(true); }}
               className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">
               <CircleHelp className="size-5" aria-hidden="true" />

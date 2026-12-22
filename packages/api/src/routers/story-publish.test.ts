@@ -62,12 +62,18 @@ function database(metadataError = false) {
     $transaction: async <T>(run: (tx: {
       story: ReturnType<typeof story>; storyMeta: ReturnType<typeof storyMeta>;
       storyHighlight: ReturnType<typeof storyHighlight>;
+      $queryRaw: (strings: TemplateStringsArray, id: string) => Promise<Content[]>;
     }) => Promise<T>) => {
       transactions++;
       const pendingStories = new Map(stories);
       const pendingMetadata = new Map(metadata);
       const pendingHighlights = new Map(highlights);
       const value = await run({
+        $queryRaw: async (strings, id) => {
+          assert.match(strings.join("?"), /FROM "story" WHERE id = \? FOR UPDATE/i);
+          const row = pendingStories.get(id);
+          return row ? [row] : [];
+        },
         story: story(pendingStories), storyMeta: storyMeta(pendingMetadata),
         storyHighlight: storyHighlight(pendingHighlights),
       });

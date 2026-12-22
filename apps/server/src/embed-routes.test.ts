@@ -6,7 +6,7 @@ import Fastify from "fastify";
 import sharp from "sharp";
 
 import { registerEmbedRoutes } from "./embed";
-import { loggablePath, registerMaintenance, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
+import { knownProcedurePath, loggablePath, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { drawOgPng } from "./og-png";
 
@@ -154,7 +154,7 @@ test("error handler never sends a second response", async () => {
 test("recovery links and auth exceptions never enter HTTP error records", async (t) => {
   const url = "/api/auth/reset-password/" + SECRET_SENTINEL + "?callbackURL=unlogged";
   assert.equal(loggablePath(url), "/api/auth/*");
-  assert.equal(loggablePath("/health?test=private"), "/health");
+  assert.equal(loggablePath("/health?test=private", "/health"), "/health");
   const errors: unknown[] = [];
   const app = Fastify({ logger: false });
   t.after(() => app.close());
@@ -169,6 +169,35 @@ test("recovery links and auth exceptions never enter HTTP error records", async 
   assert.equal(errors.length, 1);
   assert.ok(!JSON.stringify(errors).includes(SECRET_SENTINEL));
   assert.ok(!result.body.includes(SECRET_SENTINEL));
+});
+
+test("access and error logs use route templates and omit unregistered URLs", async (t) => {
+  const logs: string[] = [];
+  const errors: unknown[] = [];
+  const app = Fastify({ logger: {
+    stream: { write: (line) => { logs.push(String(line)); } },
+    serializers: { req: (req) => ({ method: req.method, url: loggablePath(req.url, req.routeOptions?.url) }) },
+  } });
+  t.after(() => app.close());
+  registerPrivateNotFoundHandler(app);
+  registerMaintenance(app, {
+    featureFlag: { findUnique: async () => null },
+    errorLog: { create: async (args) => { errors.push(args); } },
+  });
+  app.get("/test/:id", async () => { throw new Error("fixture"); });
+  const failed = await app.inject({ url: `/test/${SECRET_SENTINEL}?key=${SECRET_SENTINEL}` });
+  assert.equal(failed.statusCode, 500);
+  assert.ok(JSON.stringify(errors).includes("/test/:id"));
+  assert.ok(!JSON.stringify(errors).includes(SECRET_SENTINEL));
+  const missing = await app.inject({ url: `/missing/${SECRET_SENTINEL}?key=${SECRET_SENTINEL}` });
+  assert.equal(missing.statusCode, 404);
+  assert.equal(missing.headers["cache-control"], "no-store");
+  assert.ok(!missing.body.includes(SECRET_SENTINEL));
+  assert.ok(logs.some((line) => line.includes("/test/:id")));
+  assert.ok(!logs.some((line) => line.includes(SECRET_SENTINEL)));
+  assert.equal(knownProcedurePath({ "chat.list": true }, "chat.list"), "chat.list");
+  assert.equal(knownProcedurePath({}, SECRET_SENTINEL), undefined);
+  assert.equal(knownProcedurePath({}, "constructor"), undefined);
 });
 
 test("replyAlreadySent covers sent flag and raw socket state", () => {

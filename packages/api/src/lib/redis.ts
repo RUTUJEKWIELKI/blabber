@@ -129,18 +129,26 @@ export function createRedisBus(options: {
     retryStrategy: (times: number) => Math.min(times * 500, 10_000),
   } as const;
   const publisher = new Redis(options.url, clientOptions);
-  const subscriber = new Redis(options.url, clientOptions);
+  // Own the one SUBSCRIBE per ready socket; otherwise ioredis can replay
+  // both the previous subscription and an unacknowledged SUBSCRIBE itself.
+  const subscriber = new Redis(options.url, {
+    ...clientOptions, autoResubscribe: false, autoResendUnfulfilledCommands: false,
+  });
   publisher.on("error", (error) => log("redis publisher error", error));
   subscriber.on("error", (error) => log("redis subscriber error", error));
-  subscriber.on("message", (receivedChannel: string, raw: string) => {
+  const handleMessage = (receivedChannel: string, raw: string) => {
     if (receivedChannel !== channel) return;
     const envelope = decodeEnvelope(raw);
     if (envelope && envelope.origin !== origin) options.onEnvelope(envelope);
-  });
-  void subscriber
-    .connect()
-    .then(() => subscriber.subscribe(channel))
-    .catch((error) => log("redis subscribe failed", error));
+  };
+  subscriber.on("message", handleMessage);
+  // connect() only reports the first attempt, even if the client's retry
+  // loop later reaches Redis. Keep subscription setup on the ready event.
+  const subscribeOnReady = () => {
+    void subscriber.subscribe(channel).catch((error) => log("redis subscribe failed", error));
+  };
+  subscriber.on("ready", subscribeOnReady);
+  void subscriber.connect().catch((error) => log("redis subscriber connect failed", error));
   void publisher.connect().catch((error) => log("redis connect failed", error));
 
   return {
@@ -152,6 +160,8 @@ export function createRedisBus(options: {
       });
     },
     async close() {
+      subscriber.off("ready", subscribeOnReady);
+      subscriber.off("message", handleMessage);
       publisher.disconnect();
       subscriber.disconnect();
     },

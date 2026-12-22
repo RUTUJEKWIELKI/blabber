@@ -35,11 +35,13 @@ test("chat SSE sends credentialed headers, delivers user-scoped events and relea
 
   const absent = await fetch(base + "/events", { headers: { origin }, signal });
   assert.equal(absent.status, 401);
+  assert.match(absent.headers.get("cache-control") ?? "", /private, no-store/);
   assert.equal(subscriberCount(user), 0);
   await absent.arrayBuffer();
 
   const stream = await fetch(base + "/api/events", { headers: { origin, cookie: scope }, signal });
   assert.equal(stream.status, 200);
+  assert.match(stream.headers.get("cache-control") ?? "", /private, no-store/);
   assert.equal(stream.headers.get("access-control-allow-origin"), origin);
   assert.equal(stream.headers.get("access-control-allow-credentials"), "true");
   assert.match(stream.headers.get("content-type") ?? "", /^text\/event-stream/);
@@ -88,4 +90,110 @@ test("SSE reconnect leaves one live subscription after the first transport close
   assert.equal(subscriberCount(user), 1);
   publish([user], { type: "read", conversationId: "resumed-thread" });
   assert.match(await frame(reader, "resumed-thread"), /event: read/);
+});
+
+test("stream budgets span both routes, isolate users and release capacity on disconnect", {
+  timeout: 8000,
+}, async (t) => {
+  const app = Fastify({ logger: false, forceCloseConnections: true });
+  const realtime = registerRealtimeRoutes(app, async (req) => req.headers.cookie ?? null, { perUser: 1, total: 2 });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  t.after(async () => { realtime.closeAll(); await app.close(); });
+  const signal = AbortSignal.timeout(6000);
+  const open = (path: string, cookie: string, abort = signal) =>
+    fetch(base + path, { headers: { cookie }, signal: abort });
+
+  const first = new AbortController();
+  const stream = await open("/api/events", "first", AbortSignal.any([first.signal, signal]));
+  await frame(stream.body!.getReader(), ":ok\n\n");
+  const duplicate = await open("/events", "first");
+  assert.equal(duplicate.status, 429);
+  assert.equal(duplicate.headers.get("retry-after"), "15");
+  assert.match(duplicate.headers.get("cache-control") ?? "", /no-store/);
+  await duplicate.arrayBuffer();
+  assert.equal(subscriberCount("first"), 1);
+
+  const other = await open("/events", "second");
+  assert.equal(other.status, 200);
+  await frame(other.body!.getReader(), ":ok\n\n");
+  const busy = await open("/api/events", "third");
+  assert.equal(busy.status, 503);
+  assert.equal(busy.headers.get("retry-after"), "15");
+  await busy.arrayBuffer();
+  assert.equal(subscriberCount("third"), 0);
+  assert.equal(realtime.connectionCount(), 2);
+
+  first.abort();
+  for (let n = 0; n < 30 && subscriberCount("first"); n++) await new Promise(resolve => setTimeout(resolve, 10));
+  const recovered = await open("/events", "third");
+  assert.equal(recovered.status, 200);
+  await frame(recovered.body!.getReader(), ":ok\n\n");
+  assert.equal(realtime.connectionCount(), 2);
+  realtime.closeAll();
+  assert.equal(realtime.connectionCount(), 0);
+});
+
+test("HEAD never acquires an event subscription", async (t) => {
+  const app = Fastify({ logger: false });
+  let authCalls = 0;
+  const realtime = registerRealtimeRoutes(app, async () => { authCalls++; return "head-user"; });
+  t.after(async () => { realtime.closeAll(); await app.close(); });
+  for (const url of ["/api/events", "/events"]) {
+    assert.equal((await app.inject({ method: "HEAD", url })).statusCode, 404);
+  }
+  assert.equal(authCalls, 0);
+  assert.equal(realtime.connectionCount(), 0);
+});
+
+test("a backed-up transport is released without disrupting another subscriber", {
+  timeout: 8000,
+}, async (t) => {
+  const app = Fastify({ logger: false, forceCloseConnections: true });
+  let stalled = false;
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.headers.cookie !== "slow") return;
+    // Simulate the transport signalling a full buffer; never flood a socket.
+    Object.defineProperties(reply.raw, {
+      writableNeedDrain: { get: () => stalled },
+      writableLength: { get: () => stalled ? 256 * 1024 : 0 },
+    });
+  });
+  const realtime = registerRealtimeRoutes(app, async (req) => req.headers.cookie ?? null);
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  t.after(async () => { realtime.closeAll(); await app.close(); });
+  const signal = AbortSignal.timeout(6000);
+  const slow = await fetch(base + "/events", { headers: { cookie: "slow" }, signal });
+  const normal = await fetch(base + "/events", { headers: { cookie: "normal" }, signal });
+  const normalReader = normal.body!.getReader();
+  await frame(slow.body!.getReader(), ":ok\n\n");
+  await frame(normalReader, ":ok\n\n");
+  stalled = true;
+  publish(["slow", "normal"], { type: "read", conversationId: "still-working" });
+  assert.equal(subscriberCount("slow"), 0);
+  assert.equal(realtime.connectionCount(), 1);
+  assert.match(await frame(normalReader, "still-working"), /event: read/);
+});
+
+test("an open stream expires and neither route accepts the revoked session on reconnect", { timeout: 5000 }, async (t) => {
+  const app = Fastify({ logger: false, forceCloseConnections: true });
+  let active = true;
+  const realtime = registerRealtimeRoutes(app, async (request) =>
+    active && request.headers.cookie === "fixture=active" ? "lease-reader" : null,
+    { total: 1, perUser: 1, maxLifetimeMs: 125 });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  t.after(async () => { realtime.closeAll(); await app.close(); });
+  const options = { headers: { cookie: "fixture=active" }, signal: AbortSignal.timeout(3500) };
+  const authorized = await fetch(base + "/events", options);
+  assert.equal(authorized.status, 200);
+  const reader = authorized.body!.getReader();
+  await frame(reader, ":ok");
+  active = false;
+  assert.equal((await reader.read()).done, true);
+  assert.equal(subscriberCount("lease-reader"), 0);
+  assert.equal(realtime.connectionCount(), 0);
+  for (const route of ["/events", "/api/events"]) {
+    const retry = await fetch(base + route, options);
+    assert.equal(retry.status, 401);
+    await retry.arrayBuffer();
+  }
 });

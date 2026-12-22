@@ -21,6 +21,8 @@ import {
   validateInterestSlugs,
   type CustomFeedDef,
 } from "../lib/extras";
+import { buildPublicUrl, extractUploadKey, isOwnUploadKey, readS3Config } from "../lib/s3";
+import { requireVisibleStory, visibleStoryMetas } from "../lib/story-access";
 import { isSpaceConversationVisible } from "../lib/chat";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
 import { filterPostsByVisibility, readablePostIds } from "../lib/social";
@@ -300,28 +302,27 @@ export const extrasRouter = router({
   // -------------------------------------------------------------------------
   // Stories (24h)
   // -------------------------------------------------------------------------
-  listStories: protectedProcedure.query(async ({ ctx }) => {
-    const db = ctx.db as any;
+  listStories: protectedProcedure.query(({ ctx }) => ctx.db.$transaction(async (db: any) => {
     const me = ctx.session.user.id;
-    const exclusions = await viewerExclusions(db, me);
-    const authorIds = [me, ...exclusions.followingIds].filter(
-      (id) => id === me || !exclusions.authorIds.includes(id),
-    );
+    const follows = await db.follow.findMany({ where: { followerId: me }, select: { followingId: true } });
+    const authorIds = [me, ...follows.map((row: any) => row.followingId)];
     const rows = await db.story.findMany({
       where: { userId: { in: authorIds }, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "asc" },
       take: 500,
     });
-    if (!rows.length) return { items: [] };
+    const visible = await visibleStoryMetas(db, me, rows, { surface: "feed" });
+    const allowed = rows.filter((row: any) => visible.has(row.id));
+    if (!allowed.length) return { items: [] };
     const [users, views] = await Promise.all([
-      usersById(db, rows.map((row: any) => row.userId)),
+      usersById(db, allowed.map((row: any) => row.userId)),
       db.storyView.findMany({
-        where: { userId: me, storyId: { in: rows.map((row: any) => row.id) } },
+        where: { userId: me, storyId: { in: allowed.map((row: any) => row.id) } },
         select: { storyId: true },
       }),
     ]);
     const seen = new Set<string>(views.map((view: any) => view.storyId));
-    const items = groupStories(rows, me, seen).map((group) => ({
+    const items = groupStories(allowed, me, seen).map((group) => ({
       user: users.get(group.userId) ?? { id: group.userId, name: "", username: null, image: null },
       stories: group.stories.map((story) => ({
         id: story.id,
@@ -335,7 +336,7 @@ export const extrasRouter = router({
       })),
     }));
     return { items };
-  }),
+  }, { isolationLevel: "RepeatableRead" })),
 
   createStory: protectedProcedure
     .input(
@@ -377,11 +378,7 @@ export const extrasRouter = router({
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
       const me = ctx.session.user.id;
-      const story = await db.story.findUnique({
-        where: { id: input.storyId },
-        select: { id: true, userId: true },
-      });
-      if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+      const { story } = await requireVisibleStory(db, me, input.storyId);
       if (story.userId !== me) {
         await db.storyView.upsert({
           where: { storyId_userId: { storyId: story.id, userId: me } },
@@ -394,19 +391,27 @@ export const extrasRouter = router({
 
   deleteStory: protectedProcedure
     .input(z.object({ storyId: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
-      const story = await db.story.findUnique({
-        where: { id: input.storyId },
-        select: { id: true, userId: true },
-      });
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async db => {
+      const [story] = await db.$queryRaw<Array<{ id: string; userId: string; mediaUrl: string | null }>>`
+        SELECT id, "userId", "mediaUrl" FROM "story" WHERE id = ${input.storyId} FOR UPDATE
+      `;
       if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
       if (story.userId !== ctx.session.user.id) {
         throw new TRPCError({ code: "FORBIDDEN", message: "You can only delete your own stories" });
       }
+      // No Story FK on these side tables. Commit removal (and the safe media
+      // handoff) atomically; StoryView already cascades from the parent.
+      await db.storyInteraction.deleteMany({ where: { storyId: story.id } });
+      await db.storyMeta.deleteMany({ where: { storyId: story.id } });
+      let key: string | null = null;
+      try { key = extractUploadKey(story.mediaUrl); } catch { /* malformed legacy URLs are not storage keys */ }
+      if (key && isOwnUploadKey(key, story.userId) && buildPublicUrl(readS3Config(), key) === story.mediaUrl) {
+        await db.job.createMany({ data: [{ type: "s3-delete", payload: { key },
+          dedupeKey: `s3-delete:${key}:story:${story.id}` }], skipDuplicates: true });
+      }
       await db.story.delete({ where: { id: story.id } });
       return { id: story.id };
-    }),
+    }, { isolationLevel: "ReadCommitted" })),
 
   // -------------------------------------------------------------------------
   // Notes (24h status line)

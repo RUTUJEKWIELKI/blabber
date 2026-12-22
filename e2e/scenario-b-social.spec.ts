@@ -32,7 +32,7 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
     });
 
     await test.step("author switches to a private account", async () => {
-      await author.page.goto("/settings");
+      await author.page.goto("/settings?section=profile");
       const toggle = settingToggle(author.page, "Private account (follow requests)");
       await expect(toggle).toBeEnabled({ timeout: 15_000 });
       if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();

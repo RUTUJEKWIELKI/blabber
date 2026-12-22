@@ -6,6 +6,8 @@ import type { StepUpVerifier } from "./lib/step-up";
 export type Context = {
   session: Session | null;
   db: Database;
+  /** Registration capabilities from the server auth instance, never client input. */
+  authCapabilities?: Readonly<{ passkeys: boolean }>;
   /**
    * Resolved client IP (lib/client-ip.ts), set by the HTTP layer on
    * every request. Procedure rate limits key on it (and on the user).

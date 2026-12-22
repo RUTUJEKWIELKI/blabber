@@ -613,7 +613,11 @@ export type ViewerSocialSets = {
 };
 
 /** Friendship/list sets for one viewer; empty before the migration runs. */
-export async function loadViewerSocialSets(db: any, viewerId: string): Promise<ViewerSocialSets> {
+export async function loadViewerSocialSets(
+  db: any,
+  viewerId: string,
+  scope?: { friendAuthors: string[]; listIds: string[] },
+): Promise<ViewerSocialSets> {
   const sets: ViewerSocialSets = {
     friendAuthorIds: new Set(),
     closeFriendAuthorIds: new Set(),
@@ -622,12 +626,15 @@ export async function loadViewerSocialSets(db: any, viewerId: string): Promise<V
   };
   try {
     const [friendships, memberships] = await Promise.all([
-      db.friendship.findMany({
-        where: { status: "accepted", OR: [{ userAId: viewerId }, { userBId: viewerId }] },
+      scope?.friendAuthors.length === 0 ? [] : db.friendship.findMany({
+        where: { status: "accepted", OR: [
+          { userAId: viewerId, ...(scope ? { userBId: { in: scope.friendAuthors } } : {}) },
+          { userBId: viewerId, ...(scope ? { userAId: { in: scope.friendAuthors } } : {}) },
+        ] },
         select: { userAId: true, userBId: true, closeByA: true, closeByB: true },
       }),
-      db.friendListMember.findMany({
-        where: { userId: viewerId },
+      scope?.listIds.length === 0 ? [] : db.friendListMember.findMany({
+        where: { userId: viewerId, ...(scope ? { listId: { in: scope.listIds } } : {}) },
         select: { listId: true, list: { select: { ownerId: true } } },
       }),
     ]);
@@ -747,13 +754,28 @@ async function resolveInSnapshot(
     }
   }
   if (!records.size) return result;
-  const authorIds = [...new Set([...records.values()].map(({ row }) => row.authorId))];
+  // Restrict policy reads to every resolved dependency, not just displayed
+  // posts. A restricted parent, series root or pinned reply still counts.
+  const authors = new Set<string>();
+  const privateAuthors = new Set<string>();
+  const friendAuthors = new Set<string>();
+  const lists = new Set<string>();
+  for (const { row, meta } of records.values()) {
+    authors.add(row.authorId);
+    if (row.authorId === viewerId) continue;
+    if (row.author?.isPrivate !== false) privateAuthors.add(row.authorId);
+    if (meta?.visibility === "friends" || meta?.visibility === "closeFriends") friendAuthors.add(row.authorId);
+    if (meta?.visibility === "list" && meta.friendsListId) lists.add(meta.friendsListId);
+  }
+  const authorIds = [...authors];
   // Preview surfaces already omit every warning. Normal pages issue at most
   // one preferences lookup per snapshot, and none on an unflagged timeline.
   const hasWarnings = !options.requirePreview && [...records.values()].some(({ meta }) => meta?.contentWarning);
   const [sets, exclusions, inactive, deleting, preferences] = await Promise.all([
-    loadViewerSocialSets(db, viewerId),
-    options.exclusions ?? viewerExclusions(db, viewerId),
+    loadViewerSocialSets(db, viewerId, { friendAuthors: [...friendAuthors], listIds: [...lists] }),
+    options.exclusions ?? viewerExclusions(db, viewerId, {
+      authorIds, postIds: [...records.keys()], privateAuthorIds: [...privateAuthors],
+    }),
     db.accountState.findMany({
       where: { userId: { in: authorIds }, deactivatedAt: { not: null } }, select: { userId: true },
     }),
@@ -890,11 +912,13 @@ export async function checkPostPolicy(
     return input.kind === "reply" ? "Replies are turned off for this post" : "Quoting is turned off for this post";
   }
   const [follow, sets] = await Promise.all([
-    db.follow.findUnique({
+    policy === "following" ? db.follow.findUnique({
       where: { followerId_followingId: { followerId: input.viewerId, followingId: input.authorId } },
       select: { followerId: true },
+    }) : null,
+    loadViewerSocialSets(db, input.viewerId, {
+      friendAuthors: policy === "friends" ? [input.authorId] : [], listIds: [],
     }),
-    loadViewerSocialSets(db, input.viewerId),
   ]);
   const allowed = policyAllows({
     policy,

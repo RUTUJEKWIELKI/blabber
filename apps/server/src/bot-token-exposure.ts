@@ -73,7 +73,7 @@ export function registerBotTokenExposureRoute(app: FastifyInstance, options: {
       const header = req.headers.authorization;
       const bearer = typeof header === "string" && /^Bearer [0-9a-f]{64}$/.test(header)
         ? Buffer.from(header.substring(7), "hex") : null;
-      if (req.headers.origin || !bearer || !timingSafeEqual(expected, bearer)) {
+      if (req.headers.origin !== undefined || req.headers.cookie !== undefined || !bearer || !timingSafeEqual(expected, bearer)) {
         return reply.code(401).send({ error: "unauthorized" });
       }
       if (!(await limit.allow("relay"))) {

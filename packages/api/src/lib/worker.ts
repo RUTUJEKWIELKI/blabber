@@ -11,6 +11,7 @@ import { publish } from "./realtime";
 import { trashPurgeCutoff } from "./post-visibility";
 import { deleteObject, extractUploadKey, isSafeUploadKey } from "./s3";
 import { plainTextSnippet } from "./text";
+import { visibleStoryMetas } from "./story-access";
 
 /**
  * Background execution for Etap 1: scheduled publication (messages +
@@ -195,75 +196,97 @@ export async function publishDuePosts(
 /* Cleanup                                                             */
 /* ------------------------------------------------------------------ */
 
+// Dedupe within this release, not for the lifetime of an object. A prior
+// check may have legitimately kept the object while another reference was
+// alive (or it may still be running using the old committed snapshot). A
+// later release needs its own durable reference check in either case.
+async function enqueueReleasedMedia(tx: Db, keys: Set<string>, source: "message" | "story", firstId: string) {
+  if (!keys.size) return { count: 0 };
+  return tx.job.createMany({
+    data: [...keys].sort().map(key => ({
+      type: "s3-delete", payload: { key }, dedupeKey: `s3-delete:${key}:${source}:${firstId}`,
+    })),
+    skipDuplicates: true,
+  });
+}
+
 export async function cleanupExpired(
   db: Db,
   now: Date = new Date(),
   log: WorkerLog = defaultLog,
 ): Promise<{ messages: number; stories: number; notes: number; s3Jobs: number }> {
-  const expired = await db.message.findMany({
-    where: { expiresAt: { lte: now } },
-    select: { id: true, mediaUrl: true },
-    orderBy: { expiresAt: "asc" },
-    take: 200,
-  });
-  let s3Jobs = 0;
-  if (expired.length) {
-    const ids = expired.map((row: Db) => row.id);
-    const metas = await db.messageMeta.findMany({
+  // Lock the bounded batch before gathering media keys. Commit expiry and
+  // its durable GC handoff together; a failed enqueue must be retriable.
+  const messages = await db.$transaction(async (tx: Db) => {
+    const rows = await tx.$queryRaw`
+      SELECT id, "mediaUrl" FROM "message" WHERE "expiresAt" <= ${now}
+      ORDER BY "expiresAt", id LIMIT 200 FOR UPDATE SKIP LOCKED
+    `;
+    if (!rows.length) return { count: 0, queued: 0 };
+    const ids = rows.map((row: Db) => row.id);
+    const metas = await tx.messageMeta.findMany({
       where: { messageId: { in: ids } },
       select: { mediaKey: true },
     });
     const keys = new Set<string>();
     for (const meta of metas) if (isSafeUploadKey(meta.mediaKey)) keys.add(meta.mediaKey);
-    for (const row of expired) {
+    for (const row of rows) {
       const key = extractUploadKey(row.mediaUrl);
       if (key) keys.add(key);
     }
-    await db.channelComment.deleteMany({ where: { messageId: { in: ids } } });
-    await db.messageMeta.deleteMany({ where: { messageId: { in: ids } } });
-    await db.message.deleteMany({ where: { id: { in: ids } } });
-    for (const key of keys) {
-      await enqueueJob(db, {
-        type: "s3-delete",
-        payload: { key },
-        dedupeKey: `s3-delete:${key}`,
-      }).catch(() => undefined);
-      s3Jobs += 1;
-    }
-  }
+    const queued = await enqueueReleasedMedia(tx, keys, "message", rows[0].id);
+    await tx.channelComment.deleteMany({ where: { messageId: { in: ids } } });
+    await tx.messageMeta.deleteMany({ where: { messageId: { in: ids } } });
+    const removed = await tx.message.deleteMany({
+      where: { id: { in: ids }, expiresAt: { lte: now } },
+    });
+    return { count: removed.count, queued: queued.count };
+  });
   // Beta 1: expired stories also release their media to S3 GC (the
   // reference check keeps objects still used by highlights/boards/...).
   // Delete only the scanned batch. Commit the media cleanup handoff
   // with the deletion so queue outages cannot orphan the stored files.
   const stories = await db.$transaction(async (tx: Db) => {
     const rows = await tx.$queryRaw`
-      SELECT id, "mediaUrl" FROM "story" WHERE "expiresAt" <= ${now}
-      ORDER BY "expiresAt", id LIMIT 200 FOR UPDATE SKIP LOCKED
+      SELECT s.id, s."mediaUrl" FROM "story" s
+      WHERE s."expiresAt" <= ${now} AND NOT EXISTS (
+        SELECT 1 FROM "story_meta" m WHERE m."storyId" = s.id
+          AND (m.archived OR m."highlightId" IS NOT NULL)
+      )
+      ORDER BY s."expiresAt", s.id LIMIT 200 FOR UPDATE OF s SKIP LOCKED
     `;
     if (!rows.length) return { count: 0, queued: 0 };
+    // Retention writers take the same story lock. A writer could have
+    // committed after the selection snapshot but before we got that lock.
+    // Recheck its saved intention on a new READ COMMITTED statement.
+    const retained = await tx.storyMeta.findMany({
+      where: { storyId: { in: rows.map((r: Db) => r.id) }, OR: [{ archived: true }, { highlightId: { not: null } }] },
+      select: { storyId: true },
+    });
+    const retainedIds = new Set(retained.map((r: Db) => r.storyId));
+    const disposable = rows.filter((r: Db) => !retainedIds.has(r.id));
+    if (!disposable.length) return { count: 0, queued: 0 };
+    const ids = disposable.map((r: Db) => r.id);
     const keys = new Set<string>();
-    for (const row of rows) {
+    for (const row of disposable) {
       const key = extractUploadKey(row.mediaUrl);
       if (key) keys.add(key);
     }
-    const queued = keys.size ? await tx.job.createMany({
-      data: [...keys].map(key => ({
-        type: "s3-delete", payload: { key }, dedupeKey: `s3-delete:${key}`,
-      })),
-      skipDuplicates: true,
-    }) : { count: 0 };
+    const queued = await enqueueReleasedMedia(tx, keys, "story", disposable[0].id);
+    // These companion tables predate story foreign keys.
+    await tx.storyInteraction.deleteMany({ where: { storyId: { in: ids } } });
+    await tx.storyMeta.deleteMany({ where: { storyId: { in: ids } } });
     const removed = await tx.story.deleteMany({
-      where: { id: { in: rows.map((row: Db) => row.id) }, expiresAt: { lte: now } },
+      where: { id: { in: ids }, expiresAt: { lte: now } },
     });
     return { count: removed.count, queued: queued.count };
   });
-  s3Jobs += stories.queued;
   const notes = await db.note.deleteMany({ where: { expiresAt: { lte: now } } });
   const result = {
-    messages: expired.length,
+    messages: messages.count,
     stories: stories.count,
     notes: notes.count,
-    s3Jobs,
+    s3Jobs: messages.queued + stories.queued,
   };
   if (result.messages || result.stories || result.notes) log("cleanup-expired", result);
   return result;
@@ -497,76 +520,73 @@ export async function openDueCapsules(
   return opened;
 }
 
-type CountdownElement = { id?: string; type?: string; label?: string; endsAt?: string };
+type CountdownRow = { id: string; userId: string; storyId: string; elementId: string };
 
-/**
- * Notify story countdown subscribers ("remind" interactions) once the
- * element's endsAt passes. notifiedAt is the atomic claim; interactions
- * whose story/element is gone are stamped silently so they never retry.
- */
+function countdownEnd(meta: { elements?: unknown } | null | undefined, elementId: string) {
+  const elements: unknown[] = Array.isArray(meta?.elements) ? meta.elements : [];
+  const element = elements.find((e): e is { type: string; id: string; endsAt: string } =>
+    e !== null && typeof e === "object" && "type" in e && e.type === "countdown" &&
+    "id" in e && e.id === elementId && "endsAt" in e && typeof e.endsAt === "string");
+  return element ? Date.parse(element.endsAt) : NaN;
+}
+
+// Share policy reads per recipient, not across recipients. A missing Story is
+// not readable just because its historical metadata still exists.
+async function readableCountdowns(db: Db, viewer: string, rows: CountdownRow[]) {
+  const ids = [...new Set(rows.map(r => r.storyId))];
+  const stories = await db.story.findMany({
+    where: { id: { in: ids } }, select: { id: true, userId: true, expiresAt: true },
+  });
+  return visibleStoryMetas(db, viewer, stories, { surface: "feed" });
+}
+
 export async function notifyDueCountdowns(
-  db: Db,
-  now: Date = new Date(),
-  log: WorkerLog = defaultLog,
+  db: Db, now: Date = new Date(), log: WorkerLog = defaultLog,
 ): Promise<number> {
   if (!db.storyInteraction || !db.storyMeta) return 0;
-  let pending: Db[];
-  try {
-    pending = await db.storyInteraction.findMany({
-      where: { kind: "countdown", value: "remind", notifiedAt: null },
-      orderBy: { createdAt: "asc" },
-      take: 500,
-    });
-  } catch {
-    return 0; // notifiedAt column not migrated yet
-  }
+  const pending: CountdownRow[] = await db.storyInteraction.findMany({
+    where: { kind: "countdown", value: "remind", notifiedAt: null },
+    orderBy: { createdAt: "asc" }, take: 500,
+  });
   if (!pending.length) return 0;
-  const storyIds = [...new Set(pending.map((row: Db) => row.storyId))];
-  const metas = await db.storyMeta
-    .findMany({ where: { storyId: { in: storyIds } } })
-    .catch(() => []);
-  const metaByStory = new Map<string, Db>(metas.map((meta: Db) => [meta.storyId, meta]));
-  let notified = 0;
+  const metas = await db.storyMeta.findMany({
+    where: { storyId: { in: [...new Set(pending.map(r => r.storyId))] } },
+    select: { storyId: true, elements: true },
+  });
+  const initial = new Map<string, { elements: unknown }>(metas.map((m: Db) => [m.storyId, m]));
+  const dueByUser = new Map<string, CountdownRow[]>();
   for (const row of pending) {
-    const meta = metaByStory.get(row.storyId);
-    const elements: CountdownElement[] = Array.isArray(meta?.elements) ? meta.elements : [];
-    const element = elements.find(
-      (entry) => entry?.type === "countdown" && entry?.id === row.elementId,
-    );
-    const endsAt = element?.endsAt ? new Date(element.endsAt) : null;
-    if (element && endsAt && !Number.isNaN(endsAt.getTime()) && endsAt > now) continue;
-    // Due (or the element/story vanished): claim exactly once.
-    const claim = await db.storyInteraction.updateMany({
-      where: { id: row.id, notifiedAt: null },
-      data: { notifiedAt: now },
-    });
-    if (!claim.count || !element) continue;
-    notified += 1;
-    const label = typeof element.label === "string" ? element.label : null;
-    await notifyUnique(db, [row.userId], "story_countdown_ended", {
-      storyId: row.storyId,
-      elementId: row.elementId,
-      label,
-      actorId: meta?.authorId ?? null,
-    });
-    publish([row.userId], {
-      type: "story-countdown-ended",
-      userId: meta?.authorId,
-      payload: { storyId: row.storyId, elementId: row.elementId, label },
-    });
-    await enqueueJob(db, {
-      type: "push-send",
-      dedupeKey: `push-countdown:${row.id}`,
-      payload: {
-        userIds: [row.userId],
-        title: "incommon",
-        body: plainTextSnippet(label ? `Countdown ended: ${label}` : "A story countdown ended"),
-        url: "/home",
-        tag: `countdown:${row.storyId}:${row.elementId}`,
-      },
-    }).catch(() => undefined);
-    log("story countdown notified", { storyId: row.storyId, userId: row.userId });
+    if (countdownEnd(initial.get(row.storyId), row.elementId) > now.getTime()) continue;
+    const rows = dueByUser.get(row.userId) ?? [];
+    rows.push(row);
+    dueByUser.set(row.userId, rows);
   }
+  let notified = 0;
+  for (const [userId, rows] of dueByUser) {
+    // Exceptions must leave the subscriptions unclaimed for a later attempt.
+    const visible = await readableCountdowns(db, userId, rows);
+    for (const row of rows) {
+      const end = countdownEnd(visible.get(row.storyId), row.elementId);
+      if (end > now.getTime()) continue;
+      const send = Number.isFinite(end);
+      const claimed = await db.$transaction(async (tx: Db) => {
+        const claim = await tx.storyInteraction.updateMany({
+          where: { id: row.id, userId, kind: "countdown", value: "remind", notifiedAt: null },
+          data: { notifiedAt: now },
+        });
+        if (!claim.count || !send) return false;
+        // Never attach a story title, author or identifier to a durable hint.
+        await tx.uniqueNotification.create({ data: { userId, kind: "story_countdown_ended", payload: {} } });
+        await enqueueJob(tx, { type: "push-send", dedupeKey: `push-countdown:${row.id}`,
+          payload: { userIds: [userId], countdownInteractionId: row.id, tag: "countdown" } });
+        return true;
+      });
+      if (!claimed) continue;
+      notified++;
+      publish([userId], { type: "story-countdown-ended" });
+    }
+  }
+  if (notified) log("story countdowns notified", { count: notified });
   return notified;
 }
 
@@ -626,6 +646,7 @@ export type PushJobPayload = {
   userIds?: string[];
   /** Internal pointer only. Never copy into the payload sent to a device. */
   notificationId?: string;
+  countdownInteractionId?: string;
   /** RC1 targeted retry: only these subscriptions are re-attempted. */
   subscriptionIds?: string[];
   pushAttempt?: number;
@@ -644,8 +665,9 @@ function pushDisplay(payload: PushJobPayload) {
   const { tag = "", url = "" } = payload;
   const conversation = tag.startsWith("conversation:") && /^\/messages\/[a-zA-Z0-9_-]+$/.test(url) &&
     tag === "conversation:" + url.slice("/messages/".length);
+  if (tag === "countdown") return { title: "incommon", body: "…", url: "/home", tag: "countdown" };
   if (conversation || (tag.startsWith("capsule:") && url === "/time-capsule") ||
-      (tag.startsWith("countdown:") && url === "/home") || (tag === "test" && url === "/messages")) {
+      (tag === "test" && url === "/messages")) {
     return { title: payload.title ?? "incommon", body: plainTextSnippet(payload.body ?? ""), url, tag };
   }
   return { title: "incommon", body: "…", url: "/notifications", tag: "notifications" };
@@ -676,6 +698,20 @@ export async function runPushSend(
     return { sent: 0, gone: 0, failed: 0, retryQueued: false };
   }
   let recipients = userIds;
+  const countdown = payload.countdownInteractionId !== undefined || payload.tag === "countdown" || payload.tag?.startsWith("countdown:");
+  if (countdown) {
+    const skipped = { sent: 0, gone: 0, failed: 0, retryQueued: false };
+    if (!payload.countdownInteractionId) return skipped; // Legacy queued snippets cannot be safely rebound.
+    const row: CountdownRow | null = await db.storyInteraction.findFirst({
+      where: { id: payload.countdownInteractionId, userId: { in: userIds }, kind: "countdown", value: "remind", notifiedAt: { not: null } },
+      select: { id: true, storyId: true, userId: true, elementId: true },
+    });
+    if (!row) return skipped;
+    const visible = await readableCountdowns(db, row.userId, [row]);
+    const end = countdownEnd(visible.get(row.storyId), row.elementId);
+    if (!Number.isFinite(end) || end > (deps.now ?? new Date()).getTime()) return skipped;
+    recipients = [row.userId];
+  }
   const isPostHint = payload.tag?.startsWith("post:") || payload.tag === "notifications" ||
     /^\/(?:posts?|notifications)(?:[/?#]|$)/.test(payload.url ?? "");
   if (payload.notificationId !== undefined || isPostHint) {
@@ -690,7 +726,7 @@ export async function runPushSend(
     if (!event?.postId || !(await allowedNotifications(db, event.recipientId, [event])).length) return skipped;
     recipients = [event.recipientId];
   }
-  const display = pushDisplay(payload.notificationId ? {} : payload);
+  const display = pushDisplay(countdown ? { tag: "countdown" } : payload.notificationId ? {} : payload);
   const subscriptions = await db.pushSubscription.findMany({
     where: {
       userId: { in: recipients },
@@ -724,6 +760,7 @@ export async function runPushSend(
       payload: {
         userIds: recipients,
         ...(payload.notificationId ? { notificationId: payload.notificationId } : {}),
+        ...(countdown ? { countdownInteractionId: payload.countdownInteractionId } : {}),
         subscriptionIds: failedIds,
         pushAttempt: attempt + 1,
         ...display,

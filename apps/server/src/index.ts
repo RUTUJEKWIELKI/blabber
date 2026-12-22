@@ -26,7 +26,7 @@ import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { registerInvitePreviewRoutes } from "./invite-preview";
-import { loggablePath, logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
+import { knownProcedurePath, loggablePath, logTrpcError, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
 import { auth, authGuard, db, prepareBetaSignup, proxyTrust, releaseBetaSignup } from "./services";
@@ -72,7 +72,7 @@ const fastify = Fastify({
   logger: {
     serializers: {
       req(request) {
-        return { method: request.method, url: loggablePath(request.url) };
+        return { method: request.method, url: loggablePath(request.url, request.routeOptions?.url) };
       },
     },
   },
@@ -83,6 +83,7 @@ const fastify = Fastify({
 });
 
 fastify.register(fastifyCors, baseCorsConfig);
+registerPrivateNotFoundHandler(fastify);
 
 // Maintenance mode (feature flag) + ErrorLog capture. See docs/admin.md.
 registerMaintenance(fastify, db as never);
@@ -277,7 +278,8 @@ fastify.register(fastifyTRPCPlugin, {
   trpcOptions: {
     router: appRouter,
     createContext,
-    onError({ path, error }) {
+    onError({ path: requestedPath, error }) {
+      const path = knownProcedurePath(appRouter._def.procedures, requestedPath);
       if (path && (/^(?:botChat\.|botAccount\.|beta\.community\.|feedPreferences\.|groupInvitations\.|communityGames\.|communityGameReports\.)/.test(path) ||
         path === "post.create" || path === "post.readReplyImage" ||
         path === "chat.setConversationImage" || path === "chat.readConversationImages" ||
@@ -322,7 +324,7 @@ registerPlatformRoutes(fastify as never, {
 
 // Chat realtime stream (SSE, session-cookie auth).
 const realtime = registerRealtimeRoutes(fastify, async (request) => {
-  const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers), query: { disableCookieCache: true } });
   return session?.user.id ?? null;
 });
 

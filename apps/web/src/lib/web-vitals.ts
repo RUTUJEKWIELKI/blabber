@@ -18,6 +18,21 @@ export interface VitalSample {
   path: string;
 }
 
+// Never put a raw path (user handles, message IDs, invite tokens, future
+// routes) in a metric. The wire format stays stable; cardinality is bounded.
+const vitalRouteGroups = new Map([
+  ["/", "/"], ["/home", "/home"], ["/login", "/login"], ["/register", "/register"],
+  ["/search", "/search"], ["/explore", "/explore"], ["/settings", "/settings"],
+  ["/notifications", "/notifications"], ["/messages", "/messages"], ["/posts", "/posts"],
+  ["/profile", "/profile"], ["/users", "/profile"], ["/spaces", "/spaces"],
+]);
+
+export function vitalRouteGroup(pathname: string): string {
+  const match = /^\/([^/?#]*)(?:[/?#]|$)/.exec(pathname);
+  if (!match || (match[1] === "" && pathname.startsWith("//"))) return "/other";
+  return vitalRouteGroups.get(`/${match[1]}`) ?? "/other";
+}
+
 /** Official web.dev thresholds: [good, poor] boundaries per metric. */
 export const VITAL_THRESHOLDS: Record<VitalName, [number, number]> = {
   LCP: [2500, 4000],
@@ -102,7 +117,7 @@ export function initWebVitals(endpoint?: string): void {
         name,
         value: Math.round(value * 1000) / 1000,
         rating: rateVital(name, value),
-        path: window.location.pathname,
+        path: vitalRouteGroup(window.location.pathname),
       }),
     );
     if (!samples.length) return;

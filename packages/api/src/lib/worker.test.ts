@@ -171,46 +171,61 @@ test("openDueCapsules claims, notifies recipients and queues push", async () => 
   assert.equal(await openDueCapsules(db, now, silent), 0);
 });
 
-test("notifyDueCountdowns fires once for ended countdowns only", async () => {
-  const interactions = [
-    { id: "i1", userId: "u1", storyId: "s1", elementId: "e1", value: "remind", notifiedAt: null as Date | null },
-    { id: "i2", userId: "u2", storyId: "s1", elementId: "e1", value: "remind", notifiedAt: null as Date | null },
-  ];
-  const notifications: Record<string, unknown>[] = [];
-  const db = {
+test("countdown reminders recheck active audiences at scheduling, delivery and retry", async () => {
+  const { runPushSend } = await import("./worker");
+  const { subscribe } = await import("./realtime");
+  const row = { id: "interaction", userId: "reader", storyId: "story", elementId: "e", notifiedAt: null as Date | null };
+  let exists = true, archived = false, blocked = false, policyFailure = false, expired = false;
+  const jobs: any[] = [], notices: any[] = [], wire: any[] = [], pushes: any[] = [];
+  const stop = subscribe("reader", e => wire.push(e));
+  const meta = () => ({ storyId: "story", authorId: "owner", audience: "everyone", archived,
+    elements: [{ id: "e", type: "countdown", endsAt: "2020-01-01T00:00:00Z", label: "Private label" }] });
+  const db: any = {
     storyInteraction: {
-      findMany: async () => interactions.filter((i) => !i.notifiedAt),
-      updateMany: async ({ where, data }: never) => {
-        const row = interactions.find((i) => i.id === (where as { id: string }).id);
-        if (!row || row.notifiedAt) return { count: 0 };
-        Object.assign(row, data);
-        return { count: 1 };
-      },
+      findMany: async () => row.notifiedAt ? [] : [row], findFirst: async () => row,
+      updateMany: async ({ data }: any) => { if (row.notifiedAt) return { count: 0 }; row.notifiedAt = data.notifiedAt; return { count: 1 }; },
     },
-    storyMeta: {
-      findMany: async () => [
-        {
-          storyId: "s1",
-          elements: [
-            { id: "e1", type: "countdown", label: "Premiera", endsAt: "2026-12-15T11:00:00Z" },
-          ],
-        },
-      ],
-    },
-    uniqueNotification: {
-      create: async ({ data }: never) => {
-        notifications.push(data as Record<string, unknown>);
-        return data;
-      },
-    },
-    job: {
-      create: async ({ data }: never) => data,
-      upsert: async ({ create }: never) => create,
-    },
+    storyMeta: { findMany: async () => [meta()] },
+    story: { findMany: async () => exists ? [{ id: "story", userId: "owner", expiresAt: new Date(expired ? 0 : Date.now() + 60_000) }] : [] },
+    user: { findMany: async () => [{ id: "owner", isPrivate: false, suspendedUntil: null }] },
+    accountState: { findMany: async () => { if (policyFailure) throw new Error("unavailable"); return []; } },
+    accountDeletion: { findMany: async () => [] }, mutedUser: { findMany: async () => [] }, follow: { findMany: async () => [] },
+    blockedUser: { findMany: async () => blocked ? [{ blockerId: "owner", blockedId: "reader" }] : [] },
+    uniqueNotification: { create: async ({ data }: any) => { notices.push(data); return data; } },
+    job: { upsert: async ({ create }: any) => jobs.push(create.payload), create: async ({ data }: any) => jobs.push(data.payload) },
+    pushSubscription: { findMany: async () => [{ id: "sub", userId: "reader", endpoint: "https://fcm.googleapis.com/fcm/send/testing", p256dh: "key", auth: "auth" }] },
   };
-  assert.equal(await notifyDueCountdowns(db, now, silent), 2);
-  assert.equal(notifications[0]!.kind, "story_countdown_ended");
-  assert.equal(await notifyDueCountdowns(db, now, silent), 0);
+  db.$transaction = (fn: any) => fn(db);
+  const deps = { config: { publicKey: "test", privateKey: "test", subject: "mailto:test@example.invalid" },
+    send: async (_: unknown, payload: string) => { pushes.push(JSON.parse(payload)); throw Object.assign(new Error("Transient"), { statusCode: 503 }); } };
+  try {
+    policyFailure = true;
+    await assert.rejects(notifyDueCountdowns(db, now, silent));
+    assert.equal(row.notifiedAt, null);
+    policyFailure = false;
+    for (const blockedState of ["deleted", "archived", "blocked", "expired"]) {
+      exists = blockedState !== "deleted"; archived = blockedState === "archived"; blocked = blockedState === "blocked"; expired = blockedState === "expired";
+      assert.equal(await notifyDueCountdowns(db, now, silent), 0);
+      assert.ok(row.notifiedAt); row.notifiedAt = null;
+    }
+    assert.deepEqual([jobs.length, notices.length, wire.length], [0, 0, 0]);
+    exists = true; archived = false; blocked = false; expired = false;
+    assert.equal(await notifyDueCountdowns(db, now, silent), 1);
+    assert.equal(await notifyDueCountdowns(db, now, silent), 0);
+    assert.deepEqual(notices, [{ userId: "reader", kind: "story_countdown_ended", payload: {} }]);
+    assert.deepEqual(Object.keys(wire[0]).sort(), ["id", "type"]);
+    assert.equal(jobs.length, 1);
+    await runPushSend(db, { userIds: ["reader"], tag: "countdown:story:e", body: "old private label" }, silent, deps);
+    assert.equal(pushes.length, 0, "legacy queued payloads cannot replay a label");
+    await runPushSend(db, jobs[0], silent, deps);
+    assert.deepEqual(pushes, [{ title: "incommon", body: "…", url: "/home", tag: "countdown" }]);
+    assert.equal(jobs[1].countdownInteractionId, row.id);
+    for (const state of ["deleted", "archived", "blocked"]) {
+      exists = state !== "deleted"; archived = state === "archived"; blocked = state === "blocked";
+      await runPushSend(db, jobs[1], silent, deps);
+    }
+    assert.equal(pushes.length, 1);
+  } finally { stop(); }
 });
 
 test("purgeTrashedPosts deletes only posts past the 30 day cutoff", async () => {

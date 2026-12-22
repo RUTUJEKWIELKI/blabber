@@ -5,12 +5,20 @@ import { fromNodeHeaders } from "better-auth/node";
 
 import { auth, db, proxyTrust } from "./services";
 
+// Only advertise server support that this auth instance actually registered.
+// The device must separately support WebAuthn and the configured RP origin.
+const authCapabilities = Object.freeze({
+  passkeys: typeof auth.api.generatePasskeyRegistrationOptions === "function" &&
+    typeof auth.api.generatePasskeyAuthenticationOptions === "function",
+});
+
 export async function createContext({ req }: CreateFastifyContextOptions): Promise<ApiContext> {
   const headers = fromNodeHeaders(req.headers);
   const session = await auth.api.getSession({ headers });
   return {
     db,
     session,
+    authCapabilities,
     // Same resolver as Fastify trustProxy and the auth route header
     // rewrite, so tRPC rate limits, Better Auth and req.ip consumers
     // all key on one client identity (lib/client-ip).

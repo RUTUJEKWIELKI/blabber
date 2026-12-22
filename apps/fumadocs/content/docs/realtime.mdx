@@ -5,6 +5,8 @@ description: Check live updates in a browser and choose the right transport for 
 
 **Chat does not expose a WebSocket endpoint.** Server-Sent Events (SSE) carry updates one way over HTTP, from the server to the browser. The browser sends commands on separate HTTP requests. Bot API v1 has no WebSocket, SSE or webhook subscription.
 
+The API renews each stream at least every five minutes. EventSource reconnects automatically; the server checks the session again, without trusting cached cookie session data. Revoking a session stops new subscriptions immediately and bounds any already-open stream to its remaining lifetime.
+
 ## Choose the right transport
 
 | What you want to do | What to use |
@@ -55,12 +57,15 @@ When present, the `id` inside an event's JSON helps detect duplicates. It is not
 | Symptom | Check |
 | --- | --- |
 | `401` or a CORS error | Confirm the receiver is signed in, the browser opens the trusted API origin with credentials, and the stream response permits the web origin. Inspect the actual response in the browser. Do not substitute a bot token. |
+| `429` or `503` opening a stream | Both SSE aliases share one pool per API process: up to 8 simultaneous streams per account and 1,024 total. Close unused tabs, keep the polling fallback and respect `Retry-After` in HTTP clients. These are simultaneous connection limits, not events-per-minute quotas. |
 | HTML instead of a stream | Use `/api/events` on the correct API origin. On the web origin, bare `/events` can open the calendar. |
 | Only history polling works or the stream drops periodically | Disable proxy buffering and caching for the route. Allow long-lived responses and set an idle timeout comfortably above the 25-second heartbeat. Check for an absolute response-duration limit too. |
 | Same-instance updates work, cross-instance updates do not | Check that each instance uses the same `REDIS_URL` within this deployment. Verify delivery once with sender and receiver on different staging instances. Redis fanout is not durable replay. |
 | Chat is live but the social unread badge only refreshes periodically | The optional Neon subscription is separate from chat delivery. Check its server configuration; the badge can still poll. |
 | Chat is live but the system notification never appears | Check the production web build's registered service worker, notification permission and VAPID configuration. A queued test push is not proof of device delivery. |
 | A call rings but has no audio or video | Check browser device permissions and ICE/TURN. For group media, check LiveKit signaling, the selected room and the participant's grant separately. |
+
+The server will close an individual stalled transport rather than buffering events indefinitely. After reconnection, refresh history to catch up; already stored messages are not removed. Stream responses must never be cached.
 
 The admin [Monitoring tab](./api/admin-operations.mdx#interpret-the-monitoring-tab) counts open streams per server process, not unique online users. A healthy API health check does not verify end-to-end event delivery.
 
