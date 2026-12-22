@@ -76,8 +76,9 @@ test("compromised passwords are rejected when the check is enabled", async () =>
 
 test("hibp check sends only the hash prefix and parses counts", async () => {
   const password = "correct horse battery staple";
-  // codeql[js/insufficient-password-hash] test fixture for the HIBP
+  // test fixture for the HIBP
   // k-anonymity protocol hash.
+  // codeql[js/insufficient-password-hash]
   const sha1 = createHash("sha1").update(password).digest("hex").toUpperCase();
   let requestedUrl = "";
   const compromised = await isPasswordCompromised(password, async (url) => {
