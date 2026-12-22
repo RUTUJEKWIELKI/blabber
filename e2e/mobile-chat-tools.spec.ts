@@ -39,7 +39,17 @@ test("Mobile chat shows advanced composer tools only on request", async ({ page,
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("link", { name: "Back to the conversation list", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Command palette", exact: true })).toBeVisible();
+    // Mobile list navigation keeps the header uncluttered; the palette is
+    // still available through More, including after leaving a thread.
+    const paletteName = "Command palette";
+    await expect(page.getByRole("button", { name: paletteName, exact: true })).toBeHidden();
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.click();
+    const destinations = page.getByRole("dialog", { name: "More destinations", exact: true });
+    await destinations.getByRole("button", { name: paletteName, exact: true }).click();
+    await expect(page.getByRole("dialog", { name: paletteName, exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
   } finally {
     await closeAccounts(peer);
   }
