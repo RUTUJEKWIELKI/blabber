@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { NO_PROXY_TRUST } from "@blabber/api/lib/client-ip";
+import { createSharedCounter } from "@blabber/api/lib/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { ordinaryAuthRoute, registerIdentityTransport } from "./identity-transport";
+import { registerOrdinaryAuthTransport } from "./ordinary-auth-transport";
 
 const origin = "https://id.example.test";
 const web = "https://incommon.example.test";
@@ -18,10 +21,9 @@ async function fixture(options: { enabled?: boolean; allow?: boolean; handler?: 
     allow: async () => options.allow ?? true,
     handler: async r => { requests.push(r); return options.handler ? options.handler(r) : Response.json({ accepted: true }); },
   });
-  // Mirror the sibling application's auth route. Unlisted native identity
-  // endpoints can never fall through to the general-purpose handler.
-  app.route({ method: ["GET", "POST"], url: "/api/auth/*", handler: (req, reply) => ordinaryAuthRoute(req.raw.url ?? "")
-    ? { ordinary: true } : reply.code(404).send({ error: "not_found" }) });
+  // Exercise the real scoped wildcard registration, not a second auth bridge.
+  registerOrdinaryAuthTransport(app, { trust: NO_PROXY_TRUST,
+    counter: createSharedCounter({ name: "ordinary-auth-fixture", redis: null }) }, async () => ({ ordinary: true }));
   await app.ready(); return { app, requests };
 }
 async function close(app: FastifyInstance) { await app.close(); }
@@ -121,4 +123,36 @@ test("reserves native provider management/JWT paths, keeps ordinary routes and f
   assert.equal((await app.inject(base + "/oauth2/userinfo")).statusCode, 401);
   assert.equal(requests.length, 0);
   assert.equal((await app.inject({ method: "GET", url: base + "/oauth2/userinfo", headers: { authorization: "Bearer fixture" } })).statusCode, 200);
+});
+
+test("ordinary auth shares a pre-handler IP quota while explicit identity routes retain their own budget", async t => {
+  const app = Fastify();
+  t.after(() => app.close());
+  let time = 0;
+  let authCalls = 0;
+  let parsed = 0;
+  const key = "192.0.2.31";
+  const counter = createSharedCounter({ name: "ordinary-auth-preflight", redis: null, now: () => time });
+  app.addHook("preValidation", async () => { parsed++; });
+  registerOrdinaryAuthTransport(app, { trust: NO_PROXY_TRUST, max: 2, counter }, async () => { authCalls++; return { ok: true }; });
+  registerIdentityTransport(app, {
+    enabled: true, apiOrigin: origin, webOrigins: [web], clientIp: () => key,
+    allow: async () => true, handler: async () => Response.json({ keys: [] }),
+  });
+  assert.equal((await app.inject({ url: base + "/get-session", remoteAddress: key })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: base + "/sign-up/email", remoteAddress: key, payload: {} })).statusCode, 200);
+  const denied = await app.inject({ method: "POST", url: base + "/sign-in/email", remoteAddress: key,
+    headers: { "x-forwarded-for": "192.0.2.99", "content-type": "application/json" }, payload: "{" });
+  assert.equal(denied.statusCode, 429);
+  assert.equal(denied.json().code, "RATE_LIMITED");
+  assert.equal(denied.headers["retry-after"], "60");
+  assert.match(String(denied.headers["cache-control"]), /no-store/);
+  assert.equal(denied.headers["referrer-policy"], "no-referrer");
+  assert.equal(parsed, 2);
+  assert.equal(authCalls, 2);
+  assert.equal((await app.inject({ url: base + "/jwks", remoteAddress: key })).statusCode, 200);
+  assert.equal((await app.inject({ url: base + "/get-session", remoteAddress: "192.0.2.32" })).statusCode, 200);
+  time += 60_001;
+  assert.equal((await app.inject({ url: base + "/get-session", remoteAddress: key })).statusCode, 200);
+  assert.equal(authCalls, 4);
 });

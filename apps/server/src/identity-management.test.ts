@@ -52,6 +52,9 @@ test("consent approval is bound to the reviewed session and exact signed paramet
   assert.equal(validIdentityTicket(secret,"session-a",q,ticket),true);
   assert.equal(validIdentityTicket(secret,"session-b",q,ticket),false);
   assert.equal(validIdentityTicket(secret,"session-a",q+"&prompt=consent",ticket),false);
+  assert.equal(validIdentityTicket(secret+"-different","session-a",q,ticket),false);
+  const forged = (ticket[0] === "A" ? "B" : "A") + ticket.slice(1);
+  assert.equal(validIdentityTicket(secret,"session-a",q,forged),false);
   for (const bad of [null, "", "a", "🌿".repeat(43), "a".repeat(44)]) assert.equal(validIdentityTicket(secret,"session-a",q,bad),false);
   assert.equal(await signedIdentityRequest({} as Database,q,secret),null);
 });

@@ -79,7 +79,12 @@ export async function signedIdentityRequest(db: Database, query: unknown, secret
   return app && parsed.redirectUri === app.redirectUri ? {...app,scopes:parsed.scopes} : null;
 }
 
-/** Never expose a session ID. Approval is valid only for the account and exact signed request reviewed. */
+/** Never expose a session ID. Approval is valid only for the account and exact signed request reviewed.
+ * This is a domain-separated message authentication code with the server secret,
+ * not a password hash: the signed authorization query contains public OIDC
+ * transaction parameters, not a password. Do not substitute a password KDF for
+ * the MAC. The provider separately verifies the signed request and expiration.
+ */
 export function identityConsentTicket(secret: string, sessionId: string, query: string) {
   return createHmac("sha256", secret).update(JSON.stringify(["incommon:identity-consent:v1",sessionId,query])).digest("base64url");
 }

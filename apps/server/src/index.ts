@@ -26,9 +26,10 @@ import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { registerIdentityManagement } from "./identity-management";
-import { authRequestHeaders, copyAuthResponseHeaders, ordinaryAuthRoute, registerIdentityTransport } from "./identity-transport";
+import { authRequestHeaders, copyAuthResponseHeaders, registerIdentityTransport } from "./identity-transport";
 import { registerInvitePreviewRoutes } from "./invite-preview";
 import { knownProcedurePath, loggablePath, logTrpcError, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent } from "./maintenance";
+import { registerOrdinaryAuthTransport } from "./ordinary-auth-transport";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
 import { auth, authGuard, db, prepareBetaSignup, proxyTrust, releaseBetaSignup } from "./services";
@@ -153,118 +154,109 @@ registerIdentityManagement(fastify, {
   },
 });
 
-fastify.route({
-  method: ["GET", "POST"],
-  url: "/api/auth/*",
-  async handler(request, reply) {
-    // Recovery links contain single-use tokens and may redirect to the web app.
-    reply.header("Cache-Control", "private, no-store").header("Referrer-Policy", "no-referrer");
-    let betaReservationId: string | undefined;
-    try {
-      if (!ordinaryAuthRoute(request.raw.url ?? request.url)) {
-        return reply.code(404).send({ error: "not_found" });
+registerOrdinaryAuthTransport(fastify, { trust: proxyTrust }, async (request, reply) => {
+  let betaReservationId: string | undefined;
+  try {
+    const url = new URL(publicAuthOrigin + request.url);
+    const clientIp = resolveClientIp({
+      remoteAddress: request.raw.socket.remoteAddress,
+      forwardedFor: request.headers["x-forwarded-for"],
+      trust: proxyTrust,
+    });
+    const headers = authRequestHeaders(request, clientIp);
+    // Closed beta gate (Etap Beta 7): email sign-up may carry a
+    // betaInviteCode. Validate + park the approval before Better Auth
+    // creates the user, and never forward the code field itself.
+    let body = request.body as Record<string, unknown> | undefined;
+    if (
+      request.method === "POST" &&
+      url.pathname.endsWith("/sign-up/email") &&
+      body &&
+      typeof body === "object"
+    ) {
+      const { betaInviteCode, ...rest } = body;
+      const prepared = await prepareBetaSignup(
+        typeof rest.email === "string" ? rest.email : "",
+        typeof betaInviteCode === "string" ? betaInviteCode : null,
+      );
+      if (!prepared.ok) {
+        return reply.status(403).send({
+          message: "BETA_INVITE_REQUIRED",
+          code: "BETA_INVITE_REQUIRED",
+          inviteState: prepared.state,
+        });
       }
-      const url = new URL(publicAuthOrigin + request.url);
-      const clientIp = resolveClientIp({
-        remoteAddress: request.raw.socket.remoteAddress,
-        forwardedFor: request.headers["x-forwarded-for"],
-        trust: proxyTrust,
-      });
-      const headers = authRequestHeaders(request, clientIp);
-      // Closed beta gate (Etap Beta 7): email sign-up may carry a
-      // betaInviteCode. Validate + park the approval before Better Auth
-      // creates the user, and never forward the code field itself.
-      let body = request.body as Record<string, unknown> | undefined;
-      if (
-        request.method === "POST" &&
-        url.pathname.endsWith("/sign-up/email") &&
-        body &&
-        typeof body === "object"
-      ) {
-        const { betaInviteCode, ...rest } = body;
-        const prepared = await prepareBetaSignup(
-          typeof rest.email === "string" ? rest.email : "",
-          typeof betaInviteCode === "string" ? betaInviteCode : null,
-        );
-        if (!prepared.ok) {
-          return reply.status(403).send({
-            message: "BETA_INVITE_REQUIRED",
-            code: "BETA_INVITE_REQUIRED",
-            inviteState: prepared.state,
-          });
-        }
-        betaReservationId = prepared.reservationId;
-        body = rest;
-      }
-      // Per-account auth limits (lib/auth-limits): sign-in backoff is
-      // checked before the password is verified and recorded from the
-      // outcome below; reset/verification mail over the cap is dropped
-      // silently with the same generic success Better Auth returns,
-      // so the response never reveals whether the address exists.
-      const authEmail = body && typeof body.email === "string" ? body.email : "";
-      const isSignIn = request.method === "POST" && url.pathname.endsWith("/sign-in/email");
-      if (isSignIn) {
-        const check = await authGuard.checkSignIn(authEmail, clientIp);
-        if (!check.allowed) {
-          return reply
-            .header("Retry-After", String(check.retryAfterSeconds))
-            .header("X-Retry-After", String(check.retryAfterSeconds))
-            .status(429)
-            .send({
-              message: "Too many requests. Please try again later.",
-              code: "RATE_LIMITED",
-            });
-        }
-      }
-      if (request.method === "POST" &&
-          (url.pathname.endsWith("/request-password-reset") ||
-           url.pathname.endsWith("/forget-password"))) {
-        if (!(await authGuard.allowPasswordResetMail(authEmail, clientIp))) {
-          return reply.status(200).send({
-            status: true,
-            message: "If this email exists in our system, check your email for the reset link",
-          });
-        }
-      }
-      if (request.method === "POST" && url.pathname.endsWith("/send-verification-email")) {
-        if (!(await authGuard.allowVerificationMail(authEmail, clientIp))) {
-          return reply.status(200).send({ status: true });
-        }
-      }
-      const req = new Request(url.toString(), {
-        method: request.method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      const response = await auth.handler(req);
-      if (isSignIn && response.status === 401) {
-        await authGuard.recordSignIn(authEmail, clientIp, false);
-      } else if (isSignIn && response.status === 200) {
-        await authGuard.recordSignIn(authEmail, clientIp, true);
-      }
-      if (betaReservationId && response.status >= 400) {
-        // Sign-up did not create the account: return the claimed use
-        // immediately instead of waiting for the reservation TTL.
-        await releaseBetaSignup(betaReservationId);
-      }
-      reply.status(response.status);
-      copyAuthResponseHeaders(response.headers, reply);
-      reply.send(response.body ? await response.text() : null);
-    } catch {
-      await releaseBetaSignup(betaReservationId);
-      fastify.log.error({ event: "AUTH_REQUEST_FAILED" });
-      // send() above may have thrown after the response went out;
-      // a second send would only add ERR_HTTP_HEADERS_SENT noise.
-      if (replyAlreadySent(reply)) return;
-      reply.status(500).send({
-        error: translateServer(
-          negotiateLanguage({ acceptLanguage: request.headers["accept-language"] }),
-          "errorAuthInternal",
-        ),
-        code: "AUTH_FAILURE",
-      });
+      betaReservationId = prepared.reservationId;
+      body = rest;
     }
-  },
+    // Per-account auth limits (lib/auth-limits): sign-in backoff is
+    // checked before the password is verified and recorded from the
+    // outcome below; reset/verification mail over the cap is dropped
+    // silently with the same generic success Better Auth returns,
+    // so the response never reveals whether the address exists.
+    const authEmail = body && typeof body.email === "string" ? body.email : "";
+    const isSignIn = request.method === "POST" && url.pathname.endsWith("/sign-in/email");
+    if (isSignIn) {
+      const check = await authGuard.checkSignIn(authEmail, clientIp);
+      if (!check.allowed) {
+        return reply
+          .header("Retry-After", String(check.retryAfterSeconds))
+          .header("X-Retry-After", String(check.retryAfterSeconds))
+          .status(429)
+          .send({
+            message: "Too many requests. Please try again later.",
+            code: "RATE_LIMITED",
+          });
+      }
+    }
+    if (request.method === "POST" &&
+        (url.pathname.endsWith("/request-password-reset") ||
+         url.pathname.endsWith("/forget-password"))) {
+      if (!(await authGuard.allowPasswordResetMail(authEmail, clientIp))) {
+        return reply.status(200).send({
+          status: true,
+          message: "If this email exists in our system, check your email for the reset link",
+        });
+      }
+    }
+    if (request.method === "POST" && url.pathname.endsWith("/send-verification-email")) {
+      if (!(await authGuard.allowVerificationMail(authEmail, clientIp))) {
+        return reply.status(200).send({ status: true });
+      }
+    }
+    const req = new Request(url.toString(), {
+      method: request.method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const response = await auth.handler(req);
+    if (isSignIn && response.status === 401) {
+      await authGuard.recordSignIn(authEmail, clientIp, false);
+    } else if (isSignIn && response.status === 200) {
+      await authGuard.recordSignIn(authEmail, clientIp, true);
+    }
+    if (betaReservationId && response.status >= 400) {
+      // Sign-up did not create the account: return the claimed use
+      // immediately instead of waiting for the reservation TTL.
+      await releaseBetaSignup(betaReservationId);
+    }
+    reply.status(response.status);
+    copyAuthResponseHeaders(response.headers, reply);
+    reply.send(response.body ? await response.text() : null);
+  } catch {
+    await releaseBetaSignup(betaReservationId);
+    fastify.log.error({ event: "AUTH_REQUEST_FAILED" });
+    // send() above may have thrown after the response went out;
+    // a second send would only add ERR_HTTP_HEADERS_SENT noise.
+    if (replyAlreadySent(reply)) return;
+    reply.status(500).send({
+      error: translateServer(
+        negotiateLanguage({ acceptLanguage: request.headers["accept-language"] }),
+        "errorAuthInternal",
+      ),
+      code: "AUTH_FAILURE",
+    });
+  }
 });
 
 fastify.addHook("onRequest", async (request, reply) => {
