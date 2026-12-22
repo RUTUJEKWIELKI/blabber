@@ -78,6 +78,7 @@ function ApiReference() {
         {[
           { path: "/docs/first-bot", label: t("developers.guide") },
           { path: "/docs/bot-oauth", label: `${t("developers.reference")} · ${t("botOAuth.title")}` },
+          { path: "/apps#identity-apps", label: t("botOAuth.identityTitle") },
         ].map(({ path, label }) => (
           <a key={path} href={path} className="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             <BookOpen aria-hidden="true" className="size-4 shrink-0" />

@@ -1,3 +1,4 @@
+import { incommonIdentityLoginClient } from "./identity-login-client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { inferAdditionalFields, multiSessionClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
@@ -21,6 +22,7 @@ export const authClient = createAuthClient({
     // Beta 1: passkeys (@better-auth/passkey). twoFactor/multiSession
     // client plugins were missing, so the settings UI calls through
     // `as any` had no actions behind them; register all three.
+    incommonIdentityLoginClient(),
     passkeyClient(),
     twoFactorClient(),
     multiSessionClient(),

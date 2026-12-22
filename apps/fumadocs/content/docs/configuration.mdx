@@ -171,6 +171,12 @@ the mailer skips real delivery. An accepted API request is not a receipt.
   worker running and verify delivery to a controlled test inbox. An
   enqueue failure can trigger direct delivery instead.
 
+## Sign in with Incommon
+
+This opt-in OpenID Connect provider lets other websites sign people in. It is separate from Google/GitHub/Apple sign-in to Incommon and from delegated Bot API tokens. Apply the migration for the identity provider before setting `INCOMMON_IDENTITY_ENABLED=true` on the **server**. Configure `BETTER_AUTH_URL` to the canonical public API origin over HTTPS. Set a stable `BETTER_AUTH_SECRET` using your deployment's secret manager. Do not copy production keys to a preview or change the issuer when rolling out new code.
+
+Verify public discovery, the published signing keys, and an actual approve/deny round trip using a test app before enabling sign-in for developers. See [the relying-party guide](./sign-in-with-incommon.mdx). Do not enable `BOT_OAUTH_ENABLED` just to use identity.
+
 ## Bot OAuth
 
 Treat bot credentials as opaque. Deploy readers supporting both lengths and

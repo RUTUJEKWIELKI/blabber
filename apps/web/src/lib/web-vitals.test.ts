@@ -27,6 +27,20 @@ describe("vitalRouteGroup", () => {
   });
 });
 
+it("does not even initialize observers on a signed authorization page", () => {
+  const priorPath = window.location.pathname + window.location.search + window.location.hash;
+  const observe = vi.fn();
+  try {
+    window.history.replaceState(null, "", "/identity/consent?oauth_query=signed-request");
+    vi.stubGlobal("PerformanceObserver", class { observe = observe; });
+    initWebVitals("/metrics");
+    expect(observe).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", priorPath);
+  }
+});
+
 it("reports only a route group to the configured endpoint and local metrics", async () => {
   const priorPath = window.location.pathname + window.location.search + window.location.hash;
   const previous = Object.getOwnPropertyDescriptor(navigator, "sendBeacon");

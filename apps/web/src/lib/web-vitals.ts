@@ -57,7 +57,8 @@ let started = false;
 
 /** Start observing; safe to call repeatedly and outside the browser. */
 export function initWebVitals(endpoint?: string): void {
-  if (started || typeof window === "undefined" || typeof PerformanceObserver === "undefined") {
+  if (started || typeof window === "undefined" || typeof PerformanceObserver === "undefined" ||
+      /^\/identity(?:\/|$)/.test(window.location.pathname)) {
     return;
   }
   started = true;
@@ -110,7 +111,7 @@ export function initWebVitals(endpoint?: string): void {
 
   let reported = false;
   const report = () => {
-    if (reported) return;
+    if (reported || /^\/identity(?:\/|$)/.test(window.location.pathname)) return;
     reported = true;
     const samples = (Object.entries(values) as Array<[VitalName, number]>).map(
       ([name, value]) => ({

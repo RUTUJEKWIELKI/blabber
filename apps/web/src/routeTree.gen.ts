@@ -47,6 +47,8 @@ import { Route as AuthSpacesRouteImport } from './routes/_auth/spaces'
 import { Route as AuthStatusRouteImport } from './routes/_auth/status'
 import { Route as AuthStudioRouteImport } from './routes/_auth/studio'
 import { Route as AuthTimeCapsuleRouteImport } from './routes/_auth/time-capsule'
+import { Route as IdentityConsentRouteImport } from './routes/identity/consent'
+import { Route as IdentityLoginRouteImport } from './routes/identity/login'
 import { Route as AuthBotsBotIdRouteImport } from './routes/_auth/bots.$botId'
 import { Route as AuthMessagesIndexRouteImport } from './routes/_auth/messages.index'
 import { Route as AuthMessagesConversationIdRouteImport } from './routes/_auth/messages.$conversationId'
@@ -246,6 +248,16 @@ const AuthTimeCapsuleRoute = AuthTimeCapsuleRouteImport.update({
   path: '/time-capsule',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const IdentityConsentRoute = IdentityConsentRouteImport.update({
+  id: '/identity/consent',
+  path: '/identity/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IdentityLoginRoute = IdentityLoginRouteImport.update({
+  id: '/identity/login',
+  path: '/identity/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthBotsBotIdRoute = AuthBotsBotIdRouteImport.update({
   id: '/bots/$botId',
   path: '/bots/$botId',
@@ -332,6 +344,8 @@ export interface FileRoutesByFullPath {
   '/status': typeof AuthStatusRoute
   '/studio': typeof AuthStudioRoute
   '/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
@@ -380,6 +394,8 @@ export interface FileRoutesByTo {
   '/status': typeof AuthStatusRoute
   '/studio': typeof AuthStudioRoute
   '/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
@@ -430,6 +446,8 @@ export interface FileRoutesById {
   '/_auth/status': typeof AuthStatusRoute
   '/_auth/studio': typeof AuthStudioRoute
   '/_auth/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/_auth/bots/$botId': typeof AuthBotsBotIdRoute
   '/_auth/messages/$conversationId': typeof AuthMessagesConversationIdRoute
   '/_auth/posts/$postId': typeof AuthPostsPostIdRoute
@@ -480,6 +498,8 @@ export interface FileRouteTypes {
     | '/status'
     | '/studio'
     | '/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/bots/$botId'
     | '/messages/$conversationId'
     | '/posts/$postId'
@@ -528,6 +548,8 @@ export interface FileRouteTypes {
     | '/status'
     | '/studio'
     | '/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/bots/$botId'
     | '/messages/$conversationId'
     | '/posts/$postId'
@@ -577,6 +599,8 @@ export interface FileRouteTypes {
     | '/_auth/status'
     | '/_auth/studio'
     | '/_auth/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/_auth/bots/$botId'
     | '/_auth/messages/$conversationId'
     | '/_auth/posts/$postId'
@@ -598,6 +622,8 @@ export interface RootRouteChildren {
   NeonSignupRoute: typeof NeonSignupRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  IdentityConsentRoute: typeof IdentityConsentRoute
+  IdentityLoginRoute: typeof IdentityLoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -868,6 +894,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTimeCapsuleRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/identity/consent': {
+      id: '/identity/consent'
+      path: '/identity/consent'
+      fullPath: '/identity/consent'
+      preLoaderRoute: typeof IdentityConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/identity/login': {
+      id: '/identity/login'
+      path: '/identity/login'
+      fullPath: '/identity/login'
+      preLoaderRoute: typeof IdentityLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_auth/bots/$botId': {
       id: '/_auth/bots/$botId'
       path: '/bots/$botId'
@@ -1030,6 +1070,8 @@ const rootRouteChildren: RootRouteChildren = {
   NeonSignupRoute: NeonSignupRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  IdentityConsentRoute: IdentityConsentRoute,
+  IdentityLoginRoute: IdentityLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

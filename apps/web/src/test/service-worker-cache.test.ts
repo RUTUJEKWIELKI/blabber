@@ -58,6 +58,8 @@ it("does not replay a docs page, user content or a private navigation as the off
   for (const path of [
     "/docs", "/docs/first-bot", "/rss/users/ada.xml", "/feed/users/ada.json", "/sitemap.xml",
     "/og/posts/example.svg", "/oembed", "/s/posts/example", "/embed/posts/example", "/api/events",
+    "/identity/login?oauth_query=signed", "/identity/consent?oauth_query=signed",
+    "/.well-known/oauth-authorization-server/api/auth",
   ]) {
     expect(await w.navigate(path), path).toBeUndefined();
   }

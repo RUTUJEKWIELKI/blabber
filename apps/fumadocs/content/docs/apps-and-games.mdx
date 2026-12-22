@@ -70,6 +70,7 @@ flow below; submitting a listing never grants OAuth access.
 
 | What you want to build | What to use | What the credential cannot do |
 | --- | --- | --- |
+| An external site that offers an Incommon sign-in button | [Sign in with Incommon](./sign-in-with-incommon.mdx) with `openid` | Publish, read messages or obtain the visitor's Incommon session cookie. |
 | A script that reads your own recent public posts | [A personal token](./first-bot.mdx) with `posts:read` | Publish, read restricted posts or read messages. |
 | A game that lets a player share a result as a post | [An OAuth app](./bot-oauth.mdx) with `posts:write`, authorized by that player | Read posts, identify other players, send DMs or publish a playable embed. |
 | A text bot with its own profile that answers questions | [A bot account and a DM-only token](./bot-accounts.mdx); creation requires an eligible public administrator | Contact someone first, read human-to-human conversations or publish posts. |

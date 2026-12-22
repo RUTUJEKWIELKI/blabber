@@ -1,4 +1,8 @@
 model User {
+  oauthClients OauthClient[]
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens OauthAccessToken[]
+  oauthConsents OauthConsent[]
   id            String    @id
   name          String
   email         String
@@ -115,6 +119,8 @@ model User {
 }
 
 model Session {
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens OauthAccessToken[]
   id        String   @id
   expiresAt DateTime
   token     String

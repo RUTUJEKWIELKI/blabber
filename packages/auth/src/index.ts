@@ -1,3 +1,4 @@
+import { bindIdentityVerificationGrant, checkIdentityRequest, identityPlugins } from "./identity-provider";
 import type { Database } from "@blabber/db";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth";
@@ -87,6 +88,7 @@ export type { SmtpConfig } from "./mailer";
  * a generic delivery warning is logged without the link or address).
  */
 export type AuthConfig = {
+  INCOMMON_IDENTITY_ENABLED?: string;
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
   CORS_ORIGIN: string;
@@ -350,6 +352,7 @@ export function createAuth(
       // two_factor table + user.twoFactorEnabled (migration
       // 20261215060000_account).
       twoFactor({ issuer: "incommon" }),
+      ...(env.INCOMMON_IDENTITY_ENABLED === "true" ? identityPlugins(database,env) : []),
       // Passkeys (Beta 1): @better-auth/passkey, needs the passkey table
       // (migration 20261216100000_beta1_passkeys_soft_delete). RP from
       // BETTER_AUTH_URL, see passkeyRpConfig. 🔵 HTTPS (or localhost).
@@ -359,6 +362,7 @@ export function createAuth(
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (env.INCOMMON_IDENTITY_ENABLED === "true") await checkIdentityRequest(ctx,database,env);
         // Breached-password check wherever a password is set (never on
         // sign-in: an existing compromised password must still log in
         // so its owner can change it). Fail-open inside the checker.
@@ -414,6 +418,15 @@ export function createAuth(
       }),
     },
     databaseHooks: {
+      verification: {
+        create: {
+          before: async (record) => {
+            if (env.INCOMMON_IDENTITY_ENABLED !== "true") return;
+            const value = await bindIdentityVerificationGrant(database, record.value);
+            if (value) return {data:{...record,value}};
+          },
+        },
+      },
       user: {
         create: {
           before: async (user, ctx) => {

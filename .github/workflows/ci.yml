@@ -238,6 +238,16 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec -i -e CI_RESTORE_DRILL=ephemeral "$POSTGRES_CONTAINER" bash -se < scripts/ci-restore-drill.sh
+      - name: Generate the server environment module
+        run: pnpm --filter server env:generate
+      - name: Sign in with Incommon against real HTTP and PostgreSQL
+        working-directory: apps/server
+        env:
+          INCOMMON_IDENTITY_ENABLED: "true"
+          BETTER_AUTH_URL: http://127.0.0.1:38317
+          CORS_ORIGIN: http://127.0.0.1:38318
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs test/identity-provider-http.mjs
+
       - name: Public surface authorization against real PostgreSQL
         working-directory: apps/server
         env:
@@ -312,6 +322,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BOT_OAUTH_ENABLED: "true"
+      INCOMMON_IDENTITY_ENABLED: ${{ matrix.suite == 'full' && 'true' || 'false' }}
       # Only these jobs start authenticated Redis and a disposable SMTP sink.
       REDIS_URL: redis://:blabber-ci-redis@localhost:6379
       SMTP_HOST: 127.0.0.1

@@ -25,6 +25,8 @@ import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
+import { registerIdentityManagement } from "./identity-management";
+import { authRequestHeaders, copyAuthResponseHeaders, ordinaryAuthRoute, registerIdentityTransport } from "./identity-transport";
 import { registerInvitePreviewRoutes } from "./invite-preview";
 import { knownProcedurePath, loggablePath, logTrpcError, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
@@ -55,7 +57,7 @@ const baseCorsConfig = {
     callback(null, isAllowedOrigin(origin));
   },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Identity-Consent"],
   credentials: true,
   maxAge: 86400,
 };
@@ -128,6 +130,29 @@ if (botOAuthEnabled) {
   });
 }
 
+// Identity grants have their own management boundary; they are not Bot API grants.
+const identityEnabled = process.env.INCOMMON_IDENTITY_ENABLED === "true";
+const publicAuthOrigin = new URL(authOrigin).origin;
+const identityBudget = createSharedRateLimiter({ name: "identity-protocol", limit: 180, windowMs: 60_000 });
+registerIdentityTransport(fastify, {
+  enabled: identityEnabled, apiOrigin: publicAuthOrigin, webOrigins: configuredOrigins,
+  handler: request => auth.handler(request),
+  clientIp: request => resolveClientIp({
+    remoteAddress: request.raw.socket.remoteAddress, forwardedFor: request.headers["x-forwarded-for"], trust: proxyTrust,
+  }),
+  allow: ip => identityBudget.allow(ip),
+});
+registerIdentityManagement(fastify, {
+  db, config: {
+    enabled: identityEnabled, secret: ENV.BETTER_AUTH_SECRET, apiOrigin: publicAuthOrigin,
+    webOrigins: configuredOrigins, allowLocalRedirects: ENV.NODE_ENV !== "production",
+  },
+  session: async req => {
+    const s = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return s ? { id: s.session.id, userId: s.user.id, name: s.user.name } : null;
+  },
+});
+
 fastify.route({
   method: ["GET", "POST"],
   url: "/api/auth/*",
@@ -136,26 +161,16 @@ fastify.route({
     reply.header("Cache-Control", "private, no-store").header("Referrer-Policy", "no-referrer");
     let betaReservationId: string | undefined;
     try {
-      const url = new URL(request.url, `http://${request.headers.host}`);
-      const headers = new Headers();
-      Object.entries(request.headers).forEach(([key, value]) => {
-        // Hop-by-hop / framing headers must not be forwarded: the body
-        // is re-serialized below (and may shrink when betaInviteCode is
-        // stripped), so a copied content-length would lie about it.
-        // Forwarded-IP headers are replaced below with the resolved
-        // client IP: Better Auth cannot see the socket peer, so the
-        // raw chain would let a direct caller forge its identity for
-        // session tracking and the per-IP auth limiter.
-        if (["content-length", "host", "connection", "transfer-encoding",
-          "x-forwarded-for", "x-real-ip", "forwarded"].includes(key)) return;
-        if (value) headers.append(key, value.toString());
-      });
+      if (!ordinaryAuthRoute(request.raw.url ?? request.url)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
+      const url = new URL(publicAuthOrigin + request.url);
       const clientIp = resolveClientIp({
         remoteAddress: request.raw.socket.remoteAddress,
         forwardedFor: request.headers["x-forwarded-for"],
         trust: proxyTrust,
       });
-      headers.set("x-forwarded-for", clientIp);
+      const headers = authRequestHeaders(request, clientIp);
       // Closed beta gate (Etap Beta 7): email sign-up may carry a
       // betaInviteCode. Validate + park the approval before Better Auth
       // creates the user, and never forward the code field itself.
@@ -233,9 +248,7 @@ fastify.route({
         await releaseBetaSignup(betaReservationId);
       }
       reply.status(response.status);
-      response.headers.forEach((value, key) => {
-        if (key !== "cache-control" && key !== "referrer-policy") reply.header(key, value);
-      });
+      copyAuthResponseHeaders(response.headers, reply);
       reply.send(response.body ? await response.text() : null);
     } catch {
       await releaseBetaSignup(betaReservationId);

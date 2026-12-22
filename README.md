@@ -18,6 +18,7 @@ admin panel, in one TypeScript monorepo you run on your own infrastructure.
 [Using incommon](https://www.incommon.rocks/docs/using-incommon) ·
 [Run locally](https://www.incommon.rocks/docs/quickstart) ·
 [Self-host on Linux, macOS or Windows](https://www.incommon.rocks/docs/self-hosting) ·
+[Sign in with Incommon](https://www.incommon.rocks/docs/sign-in-with-incommon) ·
 [Build your first bot](https://www.incommon.rocks/docs/first-bot) ·
 [Bot API v1](https://www.incommon.rocks/docs/bot-api) ·
 [Feed ranking](https://www.incommon.rocks/docs/ranking) ·

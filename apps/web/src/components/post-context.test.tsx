@@ -108,6 +108,32 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+describe("post action rail", () => {
+  it("keeps five named actions together and moves non-action views and More outside the rail", async () => {
+    openReply();
+    const post = await screen.findByRole("article", { name: "Sam" });
+    const rail = post.querySelector<HTMLElement>("[data-post-actions]")!;
+    const actions = within(rail);
+    expect(actions.getByRole("link", { name: "Reply in the discussion" })).toHaveAccessibleDescription("0 replies");
+    expect(actions.getByRole("button", { name: "Like post by Sam" })).toHaveAccessibleDescription("0 likes");
+    expect(actions.getByRole("button", { name: "Undo repost" })).toHaveAttribute("aria-pressed", "true");
+    expect(actions.getByRole("button", { name: "Bookmark post" })).toBeVisible();
+    expect(actions.getByRole("button", { name: "Share post" })).toBeVisible();
+    expect(rail).not.toContainElement(within(post).getByRole("button", { name: "More post actions" }));
+    expect(rail).not.toContainElement(within(post).getByTitle("1 view"));
+  });
+
+  it("keeps views and count descriptions out of Quiet mode without hiding actions", async () => {
+    localStorage.setItem("incommon:quiet-prefs", JSON.stringify({ ownerId: "reader", prefs: { quietEnabled: true, quietHideStats: true } }));
+    openReply();
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.queryByTitle("1 view")).toBeNull();
+    expect(post.getByRole("button", { name: "Like post by Sam" })).not.toHaveAttribute("aria-description");
+    expect(post.getByRole("link", { name: "Reply in the discussion" })).not.toHaveAttribute("aria-description");
+    expect(post.getByRole("button", { name: "Undo repost" })).not.toHaveTextContent("1");
+  });
+});
+
 describe("reply deep links", () => {
   it("focuses the selected reply, links back to the full thread, and never offers a nested reply", async () => {
     const { router, user, views } = openReply();

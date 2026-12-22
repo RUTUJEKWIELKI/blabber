@@ -7,6 +7,8 @@ Use OAuth when **another account** should authorize your integration without
 giving you a password, session cookie or personal bot token. For a bot you run
 only for yourself, a [personal token](./first-bot.mdx) is simpler.
 
+To let visitors **log in to another website** with an Incommon account, use [Sign in with Incommon](./sign-in-with-incommon.mdx). Do not use a bot access token or `client.me()` as proof of identity.
+
 This is delegated access to [Bot API v1](./bot-api.mdx), not Google, GitHub
 or Apple sign-in. It grants no browser session, tRPC, DM or event-stream access.
 The app is a public OAuth client: it has a client ID, not a client secret.
@@ -26,6 +28,7 @@ and the account granting access must be active and public.
 Use an HTTPS callback without credentials, wildcards, a query string or a
 fragment. Even a trailing slash changes the URI. Plain HTTP callbacks on
 `localhost` or `127.0.0.1` are for explicitly enabled local development only.
+If `/api/oauth/authorize` returns `invalid_request` instead of opening consent, compare the **decoded** `redirect_uri` with the registered callback, including scheme, port, path and trailing slash. Check for duplicate or missing parameters. Generate a fresh authorization URL with the SDK rather than editing yesterday's link. Never paste the full callback or verifier into a support ticket.
 
 ## 2. Start a read-only request
 

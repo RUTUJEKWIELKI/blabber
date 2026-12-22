@@ -197,7 +197,7 @@ export function PasskeySection() {
 }
 
 /** Passkey sign-in button for the login page (hidden when unsupported). */
-export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
+export function PasskeySignInButton({ returnTo, identityFlow = false }: { returnTo?: string; identityFlow?: boolean }) {
   const { t, tError } = useI18n();
   const [busy, setBusy] = useState(false);
   if (!passkeysSupported()) return null;
@@ -207,6 +207,13 @@ export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
     try {
       const result: any = await (authClient as any).signIn.passkey();
       if (result?.error) throw new Error(result.error.message);
+      if (identityFlow) {
+        if (result?.data?.redirect !== true || !result.data.url) {
+          toast.error(t("botOAuth.identityInvalid"));
+          setBusy(false);
+        }
+        return;
+      }
       window.location.assign(getAuthDestination(returnTo));
     } catch (error) {
       toast.error(tError(error));

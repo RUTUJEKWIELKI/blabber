@@ -9,6 +9,7 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { MaintenanceGate } from "@/components/maintenance";
@@ -63,6 +64,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootComponent() {
+  const identityInteraction = useLocation({ select: ({ pathname }) => /^\/identity(?:\/|$)/.test(pathname) });
   // Apply the stored motion preference before the first painted frame.
   useLayoutEffect(() => {
     applyStoredPreferences();
@@ -85,10 +87,11 @@ function RootComponent() {
         <AstryxTheme>
           <I18nProvider>
             <MaintenanceGate>
-              <AnnouncementBanner />
+              {!identityInteraction && <AnnouncementBanner />}
               <Outlet />
-              <Beta7Chrome />
-              <ExternalLinks />
+              {/* Do not mount global error capture, tours or PWA UI over a signed authorization interaction. */}
+              {!identityInteraction && <Beta7Chrome />}
+              {!identityInteraction && <ExternalLinks />}
             </MaintenanceGate>
             <AppNotifications />
             <StepUpDialogHost />
