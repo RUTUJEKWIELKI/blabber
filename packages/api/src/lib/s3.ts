@@ -193,6 +193,22 @@ export function buildUploadKey(
   return `${prefix}/${safeUserId}/${uuid}.${safeExt}`;
 }
 
+/**
+ * Owner segment of an upload key (`uploads/<userId>/...`), or null for
+ * keys this app did not mint. The segment is the sanitized user id from
+ * buildUploadKey, so ownership of an object is provable from the key
+ * alone — no upload registry row exists or is needed.
+ */
+export function uploadKeyOwner(key: string | null | undefined): string | null {
+  if (!isSafeUploadKey(key)) return null;
+  return key.replace(/^(?:private\/)?uploads\//, "").split("/")[0] ?? null;
+}
+
+/** True when `key` is an upload minted for exactly this user. */
+export function isOwnUploadKey(key: string | null | undefined, userId: string): boolean {
+  return uploadKeyOwner(key) === userId.replace(/[^A-Za-z0-9_-]/g, "-");
+}
+
 /** True for keys that must only ever be read via a presigned GET. */
 export function isPrivateUploadKey(key: string | null | undefined): boolean {
   return typeof key === "string" && key.startsWith("private/uploads/");
@@ -572,6 +588,20 @@ const sharedUploadLimiter = createSharedRateLimiter({
 });
 export const uploadRateLimiter: RateLimiter = {
   check: (key) => sharedUploadLimiter.allow(key),
+};
+
+/**
+ * Cleanup requests for abandoned uploads share the upload budget shape
+ * (30 per user per 10 minutes): enough for an editor session discarding
+ * drafts, too little to use the endpoint as a deletion oracle.
+ */
+const sharedUploadDeleteLimiter = createSharedRateLimiter({
+  name: "upload-delete",
+  limit: UPLOAD_RATE_LIMIT,
+  windowMs: UPLOAD_RATE_WINDOW_MS,
+});
+export const uploadDeleteRateLimiter: RateLimiter = {
+  check: (key) => sharedUploadDeleteLimiter.allow(key),
 };
 
 export type UploadErrorCode = "NOT_CONFIGURED" | "UNSUPPORTED_TYPE" | "TOO_LARGE" | "INVALID_SIZE" | "RATE_LIMITED" | "CONTENT_POLICY" | "CHECKSUM_REQUIRED" | "POLICY_UNAVAILABLE";

@@ -18,7 +18,17 @@ function fixture(initial: [string, string | null][]) {
       handles.set(where.id, data.username);
       return { count: 1 };
     },
-    update: async () => { profileWrites += 1; throw new Error("Unexpected profile write"); },
+    update: async ({ where, data }: { where: { id: string }; data: { username?: string } }) => {
+      profileWrites += 1;
+      if (data.username !== undefined) handles.set(where.id, data.username);
+      return {
+        id: where.id, name: "Fixture", email: "fixture@example.test", image: null,
+        username: handles.get(where.id) ?? null, dateOfBirth: null, gender: null,
+        phoneNumber: null, country: null, city: null, website: null,
+        isBusiness: false, verified: false, bio: null, createdAt: new Date(),
+        _count: { posts: 0, followers: 0, following: 0 },
+      };
+    },
   } };
   const caller = (id: string | null) => userRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id } } : null } as never);
   return { caller, handles, writes: () => profileWrites };
@@ -74,4 +84,50 @@ test("a non-canonical legacy handle is normalized by claiming, not treated as cl
   assert.deepEqual(
     await conflict.caller("legacy").claimMyUsername({ expectedUserId: "legacy", username: "fresh_1" }),
     { id: "legacy", username: "fresh_1" });
+});
+
+test("reserved handles cannot be claimed, in any case or spacing", async () => {
+  const { caller, handles } = fixture([["legacy", null]]);
+  for (const username of ["admin", " Admin ", "SUPPORT", "incommon", "blabber", "settings"]) {
+    await assert.rejects(
+      caller("legacy").claimMyUsername({ expectedUserId: "legacy", username }),
+      { code: "CONFLICT", message: "That username is reserved" });
+  }
+  assert.equal(handles.get("legacy"), null);
+  // Ordinary names still claim fine.
+  assert.deepEqual(
+    await caller("legacy").claimMyUsername({ expectedUserId: "legacy", username: "ordinary_1" }),
+    { id: "legacy", username: "ordinary_1" });
+});
+
+test("a legacy account holding a reserved handle is never locked out", async () => {
+  // Canonical reserved handle: claim is a no-op returning the owner,
+  // exactly like any claimed account (the gate/dialog see a handle).
+  const canonical = fixture([["legacy", "admin"]]);
+  assert.deepEqual(
+    await canonical.caller("legacy").claimMyUsername({ expectedUserId: "legacy", username: "admin" }),
+    { id: "legacy", username: "admin" });
+  // Non-canonical legacy row may normalize its own reserved handle.
+  const messy = fixture([["legacy", " Admin "]]);
+  assert.deepEqual(
+    await messy.caller("legacy").claimMyUsername({ expectedUserId: "legacy", username: "admin" }),
+    { id: "legacy", username: "admin" });
+  // But it may not switch to a different reserved handle.
+  const other = fixture([["legacy", " Admin "]]);
+  await assert.rejects(
+    other.caller("legacy").claimMyUsername({ expectedUserId: "legacy", username: "support" }),
+    { code: "CONFLICT", message: "That username is reserved" });
+});
+
+test("profile rename into a reserved handle is refused, keeping your own is not", async () => {
+  const { caller, handles, writes } = fixture([["existing", "retained"], ["legacy", "admin"]]);
+  await assert.rejects(caller("existing").updateProfile({ username: " Support " }),
+    { code: "CONFLICT", message: "That username is reserved" });
+  assert.equal(writes(), 0);
+  assert.equal(handles.get("existing"), "retained");
+  // The legacy owner re-submitting their own reserved handle passes the
+  // reserved check and reaches the profile write.
+  const kept = await caller("legacy").updateProfile({ username: "admin" });
+  assert.equal(kept.username, "admin");
+  assert.equal(handles.get("legacy"), "admin");
 });

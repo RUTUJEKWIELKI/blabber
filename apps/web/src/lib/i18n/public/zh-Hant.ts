@@ -160,6 +160,7 @@ export default {
   "error.generic": "發生錯誤，請再試一次。",
   "error.invalidCredentials": "電子郵件地址或密碼不正確",
   "error.usernameTaken": "這個使用者名稱已有人使用",
+  "error.usernameReserved": "該使用者名稱已被保留",
   "home.feedLabel": "動態",
   "home.followingTab": "追蹤中",
   "home.forYou": "為你推薦",

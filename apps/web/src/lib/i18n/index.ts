@@ -165,6 +165,7 @@ const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "This poll has ended": "error.pollEnded",
   "That poll option does not exist": "error.pollOptionNotExist",
   "That username is already taken": "error.usernameTaken",
+  "That username is reserved": "error.usernameReserved",
   "You cannot follow yourself": "error.followSelf",
   "That notification does not exist": "error.notificationNotExist",
   "You cannot do that to yourself": "error.selfAction",

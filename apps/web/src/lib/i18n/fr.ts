@@ -246,6 +246,7 @@ export const fr: Record<MessageKey, string> = {
   "error.pollEnded": "Ce sondage est terminé",
   "error.pollOptionNotExist": "Cette option du sondage n'existe pas",
   "error.usernameTaken": "Ce nom d'utilisateur est déjà pris",
+  "error.usernameReserved": "Ce nom d'utilisateur est réservé",
   "error.followSelf": "Vous ne pouvez pas vous suivre vous-même",
   "error.notificationNotExist": "Cette notification n'existe pas",
   "error.selfAction": "Vous ne pouvez pas vous faire cela",

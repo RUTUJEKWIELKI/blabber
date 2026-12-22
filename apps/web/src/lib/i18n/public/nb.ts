@@ -160,6 +160,7 @@ export default {
   "error.generic": "Noe gikk galt. Prøv igjen.",
   "error.invalidCredentials": "Feil e-postadresse eller passord",
   "error.usernameTaken": "Brukernavnet er opptatt",
+  "error.usernameReserved": "Brukernavnet er reservert",
   "home.feedLabel": "Strøm",
   "home.followingTab": "Følger",
   "home.forYou": "For deg",

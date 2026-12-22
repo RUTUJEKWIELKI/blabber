@@ -160,6 +160,7 @@ export default {
   "error.generic": "Jokin meni pieleen. Yritä uudelleen.",
   "error.invalidCredentials": "Väärä sähköpostiosoite tai salasana",
   "error.usernameTaken": "Käyttäjänimi on jo varattu",
+  "error.usernameReserved": "Käyttäjänimi on varattu",
   "home.feedLabel": "Syöte",
   "home.followingTab": "Seuratut",
   "home.forYou": "Sinulle",

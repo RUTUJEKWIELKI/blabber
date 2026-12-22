@@ -160,6 +160,7 @@ export default {
   "error.generic": "Ceva nu a mers bine. Încearcă din nou.",
   "error.invalidCredentials": "Adresa de e-mail sau parola este incorectă",
   "error.usernameTaken": "Acest nume de utilizator este deja folosit",
+  "error.usernameReserved": "Acest nume de utilizator este rezervat",
   "home.feedLabel": "Flux",
   "home.followingTab": "Urmărești",
   "home.forYou": "Pentru tine",

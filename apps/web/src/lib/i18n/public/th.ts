@@ -160,6 +160,7 @@ export default {
   "error.generic": "มีบางอย่างผิดพลาด โปรดลองอีกครั้ง",
   "error.invalidCredentials": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
   "error.usernameTaken": "มีผู้ใช้ชื่อนี้แล้ว",
+  "error.usernameReserved": "ชื่อผู้ใช้นั้นถูกสงวนไว้",
   "home.feedLabel": "ฟีด",
   "home.followingTab": "กำลังติดตาม",
   "home.forYou": "สำหรับคุณ",

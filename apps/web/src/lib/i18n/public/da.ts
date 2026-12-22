@@ -160,6 +160,7 @@ export default {
   "error.generic": "Noget gik galt. Prøv igen.",
   "error.invalidCredentials": "Mailadressen eller adgangskoden er forkert",
   "error.usernameTaken": "Brugernavnet er allerede taget",
+  "error.usernameReserved": "Brugernavnet er reserveret",
   "home.feedLabel": "Opslag",
   "home.followingTab": "Følger",
   "home.forYou": "Til dig",

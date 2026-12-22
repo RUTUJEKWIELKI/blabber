@@ -1,4 +1,4 @@
-import { canonicalUsername, isCanonicalUsername, usernameSchema } from "@blabber/auth/username";
+import { canonicalUsername, isCanonicalUsername, isReservedUsername, USERNAME_RESERVED_MESSAGE, usernameSchema } from "@blabber/auth/username";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -118,6 +118,13 @@ export function RequiredUsername({ user, children }: { user: Viewer; children: R
       return;
     }
     const username = parsed.data;
+    // Reserved handles cannot be claimed; normalizing a legacy row
+    // that already holds one (" Admin " -> "admin") stays allowed.
+    if (isReservedUsername(username) && username !== suggestion) {
+      setError(t("error.usernameReserved"));
+      field.current?.focus();
+      return;
+    }
     inFlight.current = true;
     try {
       const result = await claim.mutateAsync({ expectedUserId: user.id, username });
@@ -141,7 +148,10 @@ export function RequiredUsername({ user, children }: { user: Viewer; children: R
         invalidateSessionCache();
         void getSessionCached({ force: true }).then(() => router.invalidate()).catch(() => undefined);
       }
-      setError(code === "CONFLICT" ? copy.taken : tError(reason));
+      setError(code === "CONFLICT"
+        ? ((reason as { message?: string } | null)?.message === USERNAME_RESERVED_MESSAGE
+            ? t("error.usernameReserved") : copy.taken)
+        : tError(reason));
       field.current?.focus();
     } finally {
       inFlight.current = false;

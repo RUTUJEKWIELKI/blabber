@@ -160,6 +160,7 @@ export default {
   "error.generic": "出了点问题，请重试。",
   "error.invalidCredentials": "邮箱或密码错误",
   "error.usernameTaken": "该用户名已被占用",
+  "error.usernameReserved": "该用户名已被保留",
   "home.feedLabel": "动态",
   "home.followingTab": "正在关注",
   "home.forYou": "为你推荐",

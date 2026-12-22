@@ -164,3 +164,34 @@ export async function enqueueJob(
     update: {},
   });
 }
+
+/**
+ * Queue reference-checked deletion of one uploaded object (the worker's
+ * s3-delete handler keeps objects that are still referenced). Unlike a
+ * plain deduped enqueue, a finished job is re-queued: the first run may
+ * have kept the object because content still referenced it, and that
+ * content expiring later must be able to ask again. Pending/running
+ * jobs are left alone, so repeat calls stay idempotent.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function enqueueObjectDeletion(db: any, key: string): Promise<void> {
+  const dedupeKey = `s3-delete:${key}`;
+  const existing = await db.job.findUnique({
+    where: { dedupeKey }, select: { id: true, status: true },
+  });
+  if (!existing) {
+    await enqueueJob(db, { type: "s3-delete", payload: { key }, dedupeKey });
+    return;
+  }
+  if (existing.status === "done" || existing.status === "failed") {
+    // Conditional update: only resurrect a job that is still finished,
+    // never one another instance just claimed.
+    await db.job.updateMany({
+      where: { id: existing.id, status: { in: ["done", "failed"] } },
+      data: {
+        status: "pending", attempts: 0, runAt: new Date(),
+        finishedAt: null, lastError: null, lockedAt: null, lockedBy: null,
+      },
+    });
+  }
+}

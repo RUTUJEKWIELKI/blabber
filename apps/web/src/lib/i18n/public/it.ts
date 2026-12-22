@@ -160,6 +160,7 @@ export default {
   "error.generic": "Qualcosa è andato storto. Riprova.",
   "error.invalidCredentials": "Email o password non corretta",
   "error.usernameTaken": "Questo nome utente è già in uso",
+  "error.usernameReserved": "Quel nome utente è riservato",
   "home.feedLabel": "Feed",
   "home.followingTab": "Seguiti",
   "home.forYou": "Per te",

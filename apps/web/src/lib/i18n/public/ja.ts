@@ -160,6 +160,7 @@ export default {
   "error.generic": "問題が発生しました。もう一度お試しください。",
   "error.invalidCredentials": "メールアドレスまたはパスワードが違います",
   "error.usernameTaken": "このユーザー名はすでに使用されています",
+  "error.usernameReserved": "そのユーザー名は予約されています",
   "home.feedLabel": "フィード",
   "home.followingTab": "フォロー中",
   "home.forYou": "おすすめ",

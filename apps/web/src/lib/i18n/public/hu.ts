@@ -160,6 +160,7 @@ export default {
   "error.generic": "Hiba történt. Próbáld újra.",
   "error.invalidCredentials": "Helytelen e-mail-cím vagy jelszó",
   "error.usernameTaken": "Ez a felhasználónév már foglalt",
+  "error.usernameReserved": "Ez a felhasználónév foglalt",
   "home.feedLabel": "Hírfolyam",
   "home.followingTab": "Követések",
   "home.forYou": "Neked",

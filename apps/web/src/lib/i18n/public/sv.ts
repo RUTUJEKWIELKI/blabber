@@ -160,6 +160,7 @@ export default {
   "error.generic": "Något gick fel. Försök igen.",
   "error.invalidCredentials": "Fel e-postadress eller lösenord",
   "error.usernameTaken": "Användarnamnet är upptaget",
+  "error.usernameReserved": "Användarnamnet är reserverat",
   "home.feedLabel": "Flöde",
   "home.followingTab": "Följer",
   "home.forYou": "För dig",

@@ -160,6 +160,7 @@ export default {
   "error.generic": "Algo deu errado. Tente de novo.",
   "error.invalidCredentials": "E-mail ou senha incorretos",
   "error.usernameTaken": "Este nome de usuário já está em uso",
+  "error.usernameReserved": "Esse nome de usuário é reservado",
   "home.feedLabel": "Feed",
   "home.followingTab": "Seguindo",
   "home.forYou": "Para você",

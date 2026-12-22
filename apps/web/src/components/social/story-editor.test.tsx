@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLanguage } from "@/lib/preferences";
 import { StoryEditorDialog } from "./story-editor";
 
-const api = vi.hoisted(() => ({ publish: vi.fn(), upload: vi.fn() }));
+const api = vi.hoisted(() => ({ publish: vi.fn(), upload: vi.fn(), deleteUpload: vi.fn() }));
 vi.mock("@/utils/trpc", () => ({
   trpcClient: {},
   trpc: {
@@ -20,6 +20,7 @@ vi.mock("@/utils/trpc", () => ({
 }));
 vi.mock("@/lib/upload", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/upload")>(), uploadImage: api.upload,
+  deleteAbandonedUpload: api.deleteUpload,
 }));
 
 function start() {
@@ -34,6 +35,7 @@ beforeEach(() => {
   setLanguage("en");
   api.publish.mockReset().mockResolvedValue({});
   api.upload.mockReset();
+  api.deleteUpload.mockReset().mockResolvedValue(undefined);
 });
 
 describe("story editor publication guards", () => {
@@ -110,9 +112,11 @@ describe("story editor publication guards", () => {
     fireEvent.change(screen.getByLabelText("Add a photo"), { target: { files: [file] } });
     expect(publishButton()).toBeDisabled();
     await reopen();
-    await act(async () => { finish("https://media.example/story.png"); });
+    await act(async () => { finish("https://media.example/uploads/me/story.png"); });
     await waitFor(() => expect(screen.getByLabelText("Add a photo")).toBeEnabled());
     expect(publishButton()).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
+    // The abandoned object is queued for cleanup instead of orphaned.
+    expect(api.deleteUpload).toHaveBeenCalledWith("https://media.example/uploads/me/story.png");
   });
 });

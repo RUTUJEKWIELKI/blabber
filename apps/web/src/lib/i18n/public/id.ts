@@ -160,6 +160,7 @@ export default {
   "error.generic": "Terjadi kesalahan. Coba lagi.",
   "error.invalidCredentials": "Email atau kata sandi salah",
   "error.usernameTaken": "Nama pengguna sudah dipakai",
+  "error.usernameReserved": "Nama pengguna itu dicadangkan",
   "home.feedLabel": "Beranda",
   "home.followingTab": "Mengikuti",
   "home.forYou": "Untukmu",

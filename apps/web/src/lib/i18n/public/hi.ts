@@ -160,6 +160,7 @@ export default {
   "error.generic": "कुछ गड़बड़ हो गई। फिर कोशिश करें।",
   "error.invalidCredentials": "ईमेल या पासवर्ड गलत है",
   "error.usernameTaken": "यह यूज़रनेम पहले से इस्तेमाल में है",
+  "error.usernameReserved": "यह उपयोगकर्ता नाम आरक्षित है",
   "home.feedLabel": "फ़ीड",
   "home.followingTab": "फ़ॉलो कर रहे हैं",
   "home.forYou": "आपके लिए",

@@ -160,6 +160,7 @@ export default {
   "error.generic": "Bir sorun oluştu. Tekrar dene.",
   "error.invalidCredentials": "E-posta adresi veya şifre yanlış",
   "error.usernameTaken": "Bu kullanıcı adı zaten alınmış",
+  "error.usernameReserved": "Bu kullanıcı adı ayrılmıştır",
   "home.feedLabel": "Akış",
   "home.followingTab": "Takip edilenler",
   "home.forYou": "Sana özel",

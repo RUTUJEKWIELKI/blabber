@@ -1,4 +1,4 @@
-import { isCanonicalUsername, usernameSchema } from "@blabber/auth/username";
+import { canonicalUsername, isCanonicalUsername, isReservedUsername, USERNAME_RESERVED_MESSAGE, usernameSchema } from "@blabber/auth/username";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -195,6 +195,14 @@ export const userRouter = router({
       // normalizing it (or picking another name) is safe, and a taken
       // canonical form conflicts instead of duplicating by case/spacing.
       if (isCanonicalUsername(owner.username)) return owner;
+      // Reserved handles cannot be claimed. The one exception is
+      // normalizing a legacy row that already holds the reserved name
+      // in non-canonical form (" Admin " -> "admin"): that is keeping
+      // a handle, not claiming a new one.
+      if (isReservedUsername(input.username) &&
+          canonicalUsername(owner.username) !== input.username) {
+        throw new TRPCError({ code: "CONFLICT", message: USERNAME_RESERVED_MESSAGE });
+      }
       try {
         // Compare with the observed value, not just the id: a late second
         // tab or retried response must never rename an already claimed account.
@@ -409,7 +417,17 @@ export const userRouter = router({
       } = {};
 
       if (name !== undefined) data.name = name;
-      if (username !== undefined) data.username = username;
+      if (username !== undefined) {
+        // Renaming into a reserved handle is refused; a legacy account
+        // that already owns one may keep (and re-submit) it unchanged.
+        if (isReservedUsername(username)) {
+          const owner = await readOwnHandle(ctx.db, ctx.session.user.id);
+          if (canonicalUsername(owner.username) !== username) {
+            throw new TRPCError({ code: "CONFLICT", message: USERNAME_RESERVED_MESSAGE });
+          }
+        }
+        data.username = username;
+      }
       if (bio !== undefined) data.bio = bio;
       if (input.isBusiness !== undefined) data.isBusiness = input.isBusiness;
       if (website !== undefined) data.website = website;

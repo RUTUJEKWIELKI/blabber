@@ -133,6 +133,7 @@ type EntryKey =
   | "error.generic"
   | "error.invalidCredentials"
   | "error.usernameTaken"
+  | "error.usernameReserved"
   | "home.feedLabel"
   | "home.followingTab"
   | "home.forYou"

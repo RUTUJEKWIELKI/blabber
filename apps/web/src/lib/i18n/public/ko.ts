@@ -160,6 +160,7 @@ export default {
   "error.generic": "문제가 발생했습니다. 다시 시도하세요.",
   "error.invalidCredentials": "이메일 또는 비밀번호가 올바르지 않습니다",
   "error.usernameTaken": "이미 사용 중인 사용자 이름입니다",
+  "error.usernameReserved": "예약된 사용자 이름입니다",
   "home.feedLabel": "피드",
   "home.followingTab": "팔로잉",
   "home.forYou": "추천",

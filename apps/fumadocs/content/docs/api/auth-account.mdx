@@ -103,7 +103,7 @@ restart it. Missing or invalid values use 3.
 
 | HTTP | Access | Input | Result or error |
 | --- | --- | --- | --- |
-| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `username`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 400 `INVALID_USERNAME`, 403 if the invite gate rejects the request, 409 `USERNAME_TAKEN`, or 422 for a duplicate account |
+| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `username`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 400 `INVALID_USERNAME`, 403 if the invite gate rejects the request, 409 `USERNAME_TAKEN` or `USERNAME_RESERVED`, or 422 for a duplicate account |
 | POST `/sign-in/email` | Public | `email`, `password`, `rememberMe?`, `callbackURL?` | `{ user, token, redirect, url? }` or a pending second factor; 401 `INVALID_EMAIL_OR_PASSWORD` |
 | GET `/get-session` | Public | None | `{ user, session }` or `null` when signed out |
 | POST `/sign-out` | Browser cookies | No input needed | `{ success: true }`; also clears the device's saved multi-session entries |
@@ -111,7 +111,13 @@ restart it. Missing or invalid values use 3.
 The web form checks a trimmed name of 2–50 characters. Passwords must be
 8–128 characters; `confirmPassword` is a form field, not part of the HTTP body.
 Choose a unique username of 3–20 ASCII letters, digits or underscores. It is
-stored in lowercase and does not change the display name.
+stored in lowercase and does not change the display name. Reserved handles
+(staff and impersonation names such as `admin` or `support`, product names,
+and route words such as `settings` or `login`) cannot be claimed at sign-up,
+through `user.claimMyUsername`, or by renaming; those paths answer 409
+`USERNAME_RESERVED` (tRPC: `CONFLICT`, "That username is reserved"). An older
+account that already owns a reserved handle keeps it and is never locked
+out — reservation blocks claiming a name, not possessing one.
 Older and federated accounts may not have one yet. Until they claim a
 canonical username (`user.claimMyUsername`), the API rejects their other
 procedures with `FORBIDDEN` ("Username required"); claiming the handle,
@@ -351,7 +357,7 @@ API. They only affect existing eligibility and presentation rules.
 | M `account.setFieldVisibility` | Session | `{ field, visibility }` | `{ fieldVisibility }` with stored overrides |
 | M `account.updatePrivacy` | Session | Partial privacy object below | `{ ok: true }`; re-read `account.status` for current values |
 | Q `user.profile` | Session | `userId` or `username`, `previewAsOther?`; ID takes precedence | Viewer-specific profile; `NOT_FOUND` for missing or deactivated profiles viewed by others |
-| M `user.updateProfile` | Session | Partial profile object below | Updated owner profile; `CONFLICT` for a taken username |
+| M `user.updateProfile` | Session | Partial profile object below | Updated owner profile; `CONFLICT` for a taken or reserved username |
 | POST `/update-user` | Session | `name`, `image` or supported additional fields | `{ status: true }`; not an email-change operation |
 
 ### Field visibility
@@ -404,7 +410,7 @@ move existing chats or encrypt messages.
 | tRPC | Access | Input | Result |
 | --- | --- | --- | --- |
 | Q `user.myUsername` | Session | None | `{ id, username }` for the current account; older or federated accounts may still have no username |
-| M `user.claimMyUsername` | Session | `{ expectedUserId, username }` | Sets the first username on the current account and returns `{ id, username }`; preserves an existing handle and rejects an account mismatch or a taken name |
+| M `user.claimMyUsername` | Session | `{ expectedUserId, username }` | Sets the first username on the current account and returns `{ id, username }`; preserves an existing handle and rejects an account mismatch, a taken name or a reserved name |
 
 For `user.updateProfile`, omit unchanged fields. Clear nullable fields with
 `null` and clear links with `[]`. Use the tRPC mutation for validation

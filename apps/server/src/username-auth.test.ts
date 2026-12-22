@@ -115,3 +115,41 @@ test("username uniqueness races surface as 409 USERNAME_TAKEN, not a bare 500", 
       { data: { email: "taken@example.test" } } as never),
     { code: "P2002" });
 });
+
+test("reserved handles cannot be signed up or renamed into", async () => {
+  const { post, store, base } = fixture();
+  for (const username of ["admin", " Admin ", "SUPPORT", "incommon"]) {
+    const response = await post("/sign-up/email", { ...base, username });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(),
+      { code: "USERNAME_RESERVED", message: "error.usernameReserved" });
+  }
+  assert.equal(store.user!.length, 0);
+
+  const created = await post("/sign-up/email", { ...base, username: "ordinary_1" });
+  assert.equal(created.status, 200);
+  const cookie = created.headers.getSetCookie().map(item => item.split(";")[0]).join("; ");
+  const rename = await post("/update-user", { username: " Support " }, cookie);
+  assert.equal(rename.status, 409);
+  assert.deepEqual(await rename.json(),
+    { code: "USERNAME_RESERVED", message: "error.usernameReserved" });
+  assert.equal(store.user![0]?.username, "ordinary_1");
+});
+
+test("a legacy account that already owns a reserved handle keeps working", async () => {
+  const { post, store, base } = fixture();
+  const created = await post("/sign-up/email", { ...base, username: "ordinary_1" });
+  assert.equal(created.status, 200);
+  const cookie = created.headers.getSetCookie().map(item => item.split(";")[0]).join("; ");
+  // Simulate a pre-reservation account holding the handle.
+  store.user![0]!.username = "admin";
+  // Sign-in still works and re-submitting the same handle is allowed.
+  assert.equal((await post("/sign-in/email",
+    { email: base.email, password: base.password })).status, 200);
+  const keep = await post("/update-user", { username: "admin" }, cookie);
+  assert.equal(keep.status, 200);
+  assert.equal(store.user![0]?.username, "admin");
+  // Renaming away to an ordinary handle also still works.
+  assert.equal((await post("/update-user", { username: "ordinary_2" }, cookie)).status, 200);
+  assert.equal(store.user![0]?.username, "ordinary_2");
+});

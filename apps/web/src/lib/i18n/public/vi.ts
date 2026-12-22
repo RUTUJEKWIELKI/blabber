@@ -160,6 +160,7 @@ export default {
   "error.generic": "Đã xảy ra lỗi. Hãy thử lại.",
   "error.invalidCredentials": "Email hoặc mật khẩu không đúng",
   "error.usernameTaken": "Tên người dùng này đã có người sử dụng",
+  "error.usernameReserved": "Tên người dùng đó đã được dành riêng",
   "home.feedLabel": "Bảng tin",
   "home.followingTab": "Đang theo dõi",
   "home.forYou": "Dành cho bạn",

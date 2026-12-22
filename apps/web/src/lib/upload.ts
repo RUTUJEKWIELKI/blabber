@@ -202,3 +202,36 @@ export async function uploadToStorage(
   }
   return target;
 }
+
+/** Object key inside one of our upload URLs, or null for external URLs. */
+export function uploadKeyFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const match = pathname.match(/\/((?:private\/)?uploads\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.[a-z0-9]+)$/);
+  return match?.[1] ?? null;
+}
+
+/**
+ * Best-effort cleanup of an upload whose draft was abandoned (editor
+ * closed mid-upload, media replaced or removed before publishing).
+ * The server verifies ownership from the key and only deletes objects
+ * nothing references, so calling this for a published URL is harmless.
+ * Never throws: a failed cleanup must not break the editor.
+ */
+export async function deleteAbandonedUpload(
+  publicUrl: string | null | undefined,
+  deps: { deleteFn?: (key: string) => Promise<unknown> } = {},
+): Promise<void> {
+  const key = uploadKeyFromUrl(publicUrl);
+  if (!key) return;
+  try {
+    await (deps.deleteFn ?? ((k: string) => trpcClient.upload.deleteUpload.mutate({ key: k })))(key);
+  } catch {
+    // Orphaned bytes are a storage cost, not a user-facing error.
+  }
+}

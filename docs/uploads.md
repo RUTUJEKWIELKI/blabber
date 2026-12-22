@@ -237,9 +237,14 @@ exposed via tRPC.
   (`protectedProcedure`); rate limit 30 presigns / 10 min / user.
   The limiter is **in-memory and per server instance** — with several
   instances the effective limit multiplies, and a restart resets it.
-- A presign does not create an object: abandoned uploads leave no junk
-  in the bucket, but uploaded and never-attached images remain (no GC).
-  Deleting images/the banner does not delete the object from the bucket.
+- A presign does not create an object. An upload that landed but was
+  never attached (abandoned draft) can be cleaned up with
+  `upload.deleteUpload { key }`: ownership is proven by the
+  `uploads/<userId>/...` key, foreign keys answer `NOT_FOUND`, and the
+  worker's reference-checked `s3-delete` job keeps any object still
+  used by content. The story editor queues this automatically when
+  draft media is replaced, removed, or finishes uploading after the
+  editor closed.
 - S3 keys should have permissions only for this bucket
   (`s3:PutObject` on `uploads/*`; `GetObject` only if the bucket is private).
 

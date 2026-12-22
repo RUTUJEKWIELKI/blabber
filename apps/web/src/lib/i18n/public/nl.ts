@@ -160,6 +160,7 @@ export default {
   "error.generic": "Er ging iets mis. Probeer het opnieuw.",
   "error.invalidCredentials": "E-mailadres of wachtwoord is onjuist",
   "error.usernameTaken": "Deze gebruikersnaam is al in gebruik",
+  "error.usernameReserved": "Die gebruikersnaam is gereserveerd",
   "home.feedLabel": "Overzicht",
   "home.followingTab": "Volgend",
   "home.forYou": "Voor jou",

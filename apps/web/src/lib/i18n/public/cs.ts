@@ -160,6 +160,7 @@ export default {
   "error.generic": "Něco se pokazilo. Zkuste to znovu.",
   "error.invalidCredentials": "Nesprávný e-mail nebo heslo",
   "error.usernameTaken": "Toto uživatelské jméno je již obsazené",
+  "error.usernameReserved": "Toto uživatelské jméno je rezervováno",
   "home.feedLabel": "Příspěvky",
   "home.followingTab": "Sledovaní",
   "home.forYou": "Pro vás",

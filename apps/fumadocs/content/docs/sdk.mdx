@@ -1,10 +1,21 @@
 ---
 title: incommon.js SDK
-description: Install the local npm package, check your bot identity and read public posts with the typed Node.js client.
+description: Install the local npm package and use the typed Node.js clients for the Bot API, bot DM inbox, OAuth and the full session tRPC API.
 ---
 
-Use **incommon.js** for a Node.js bot that works with [Bot API v1](./bot-api.mdx).
-The SDK uses HTTP. It does not create a separate account, read DMs, open a WebSocket or receive webhooks.
+Use **incommon.js** from Node.js against incommon's HTTP APIs. It ships
+three clients, one per credential kind:
+
+- **`IncommonClient`** — [Bot API v1](./bot-api.mdx) with a posts token
+  (`ibot_…`), plus the OAuth helpers.
+- **`IncommonBotInboxClient`** — the bot DM inbox with a direct token
+  (`ibdm_…`).
+- **`IncommonSessionClient`** — the full user API with a session cookie:
+  every tRPC procedure in the [procedure inventory](./api/procedures.mdx),
+  email auth, presigned uploads and the realtime SSE stream. It acts as
+  the signed-in user, so treat the cookie like a password.
+
+The SDK uses HTTP and server-sent events. It does not receive webhooks.
 
 - **Your own automation:** [create a personal token](./first-bot.mdx).
 - **An integration other people authorize:** [register an OAuth app](./bot-oauth.mdx). Never ask users to paste personal tokens into your app.
@@ -93,11 +104,76 @@ show the audience and exact text to the operator, and publish **only after
 confirmation**. There is no edit or delete method in Bot API v1.
 See [an interactive confirmation example](./integration-recipes.mdx#confirm-a-one-off-public-post).
 
+## Bot DM inbox
+
+With a direct token (`ibdm_…`), `IncommonBotInboxClient` lists the
+threads humans opened with your bot, reads one thread and replies
+inside it while the reply window is open. Listings carry no names,
+emails or previews — threads are opaque IDs with cursor paging
+(`next` goes back as `before`).
+
+```js
+import { IncommonBotInboxClient } from "incommon.js";
+
+const inbox = new IncommonBotInboxClient({
+  origin: process.env.INCOMMON_ORIGIN,
+  token: process.env.INCOMMON_DM_TOKEN,
+});
+const { threads } = await inbox.listThreads();
+for (const thread of threads.filter((t) => t.canReply)) {
+  const { messages } = await inbox.readThread(thread.threadId);
+  console.log(thread.threadId, messages.length);
+}
+```
+
+## Full session API
+
+`IncommonSessionClient` covers **every tRPC procedure** — the manifest
+is generated from the [procedure inventory](./api/procedures.mdx) and a
+completeness test fails when a new procedure has no SDK entry point.
+Call procedures grouped by router namespace, or by path:
+
+```js
+import { IncommonSessionClient } from "incommon.js";
+
+const client = new IncommonSessionClient({ origin: process.env.INCOMMON_ORIGIN });
+await client.signIn(process.env.INCOMMON_EMAIL, process.env.INCOMMON_PASSWORD);
+// Persist client.cookie to reuse the session in the next run.
+
+const me = await client.myUsername();
+const profile = await client.api.user.profile({ username: me.username });
+const same = await client.call("user.profile", { username: me.username });
+await client.api.post.create({ content: "Hello from incommon.js" });
+```
+
+Sign-up requires a username; reserved names (`admin`, `support`, …)
+reject with `username_reserved`, taken ones with `username_taken`, and
+accounts that have not claimed a handle yet get `username_required`
+from gated procedures until `client.claimUsername(userId, name)`
+succeeds. Convenience helpers cover the common flows:
+`myUsername()`, `claimUsername()`, `deleteSpace(spaceId, confirmation)`,
+`readConversationImages({ viewerId, conversationId, avatarOnly })`,
+`uploadMedia({ purpose, contentType, body })` (presign + PUT, returns
+`{ key, publicUrl }`) and `deleteUpload(key)` for abandoned uploads —
+ownership is proven by the key and objects still referenced by content
+are kept. Realtime events stream over SSE:
+
+```js
+for await (const event of client.events()) {
+  console.log(event.type);
+}
+```
+
+Inputs and outputs are the tRPC contracts from the API guides; the
+server enforces ownership, roles, suspension and the username gate on
+every call, exactly as for the web app.
+
 ## Recover from errors
 
-The client does not follow redirects or automatically retry requests.
+The clients do not follow redirects or automatically retry requests.
 `IncommonError` carries `code`, an HTTP `status` when available, and
-`retryAfterSeconds` when provided by the server.
+`retryAfterSeconds` when provided by the server. Session-client errors
+also carry the `procedure`, the raw `trpcCode` and the `serverMessage`.
 
 - **401:** replace an expired or revoked personal token, or start a fresh OAuth consent flow.
 - **403:** check that the granting account is active and public and that the token has the required scope.

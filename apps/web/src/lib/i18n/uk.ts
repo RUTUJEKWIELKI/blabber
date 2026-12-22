@@ -246,6 +246,7 @@ export const uk: Record<MessageKey, string> = {
   "error.pollEnded": "Це опитування завершилося",
   "error.pollOptionNotExist": "Цього варіанта опитування не існує",
   "error.usernameTaken": "Це ім'я користувача вже зайняте",
+  "error.usernameReserved": "Це ім'я користувача зарезервовано",
   "error.followSelf": "Ви не можете відстежувати себе",
   "error.notificationNotExist": "Цього сповіщення не існує",
   "error.selfAction": "Ви не можете зробити це собі",

@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **446** procedures registered by the app router.
+This source-generated inventory lists all **447** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -113,6 +113,7 @@ Source: `packages/api/src/routers/upload.ts`.
 | Procedure | Operation | Base authentication | Input |
 | --- | --- | --- | --- |
 | `upload.createPresignedUpload` | mutation | Session | Schema |
+| `upload.deleteUpload` | mutation | Session | Schema |
 
 ## chat
 

@@ -1,5 +1,5 @@
 import type { Database } from "@blabber/db";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { passkey } from "@better-auth/passkey";
@@ -8,7 +8,7 @@ import { multiSession, twoFactor } from "better-auth/plugins";
 import { violatesContentPolicy } from "./content-policy";
 import { deliverAuthMail } from "./mailer";
 import { sanitizeProfileFields } from "./profile-fields";
-import { usernameSchema } from "./username";
+import { isReservedUsername, usernameSchema } from "./username";
 
 export { sanitizeProfileFields } from "./profile-fields";
 
@@ -290,6 +290,28 @@ export function createAuth(
           throw new APIError("BAD_REQUEST", {
             code: "INVALID_USERNAME", message: handle.error.issues[0]?.message ?? "validation.usernameChars",
           });
+        }
+        if (isReservedUsername(handle.data)) {
+          // A legacy account that already owns the reserved handle may
+          // re-submit it unchanged on /update-user; claiming or renaming
+          // into one is refused. The owner lookup distinguishes the two
+          // only together with the session, so without a session user id
+          // the safe answer is refusal.
+          // The global before-hook runs ahead of the endpoint's session
+          // middleware, so resolve the session explicitly here.
+          const session = ctx.path === "/update-user"
+            ? await getSessionFromCtx(ctx).catch(() => null) : null;
+          const sessionUserId = session?.user?.id;
+          const owner = ctx.path === "/update-user" && sessionUserId
+            ? await database.user.findUnique({
+                where: { username: handle.data }, select: { id: true },
+              })
+            : null;
+          if (!owner || owner.id !== sessionUserId) {
+            throw new APIError("CONFLICT", {
+              code: "USERNAME_RESERVED", message: "error.usernameReserved",
+            });
+          }
         }
         return { context: { body: { ...ctx.body, username: handle.data } } };
       }),

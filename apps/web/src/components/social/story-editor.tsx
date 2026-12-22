@@ -10,7 +10,7 @@ import { UserSearchPicker, inputCls, labelCls, type PersonUser } from "@/compone
 import { SimpleDialog } from "@/components/post-extras";
 import { useI18n } from "@/lib/i18n";
 import { storyQolCopy } from "@/lib/i18n/story-qol";
-import { uploadToStorage, uploadErrorKey, uploadImage } from "@/lib/upload";
+import { deleteAbandonedUpload, uploadToStorage, uploadErrorKey, uploadImage } from "@/lib/upload";
 import { trpc } from "@/utils/trpc";
 
 import { completeStoryLayer, emptyLayers, layerReducer, STORY_LAYER_LIMIT, toLocalDateInput } from "./story-layer-state";
@@ -129,6 +129,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
 
   async function handleFile(file: File) {
     const request = ++uploadVersion.current;
+    const replaced = mediaUrl;
     setUploading(true);
     try {
       const video = file.type.startsWith("video/");
@@ -136,6 +137,15 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
       if (request === uploadVersion.current) {
         setMediaUrl(url);
         setMediaType(video ? "video" : "image");
+        // The previous draft media is abandoned now; queue its cleanup
+        // (the server keeps anything still referenced by content).
+        if (replaced && replaced !== url) void deleteAbandonedUpload(replaced);
+      } else {
+        // The editor closed or a newer upload superseded this one while
+        // the bytes were in flight: the object landed in storage but no
+        // draft will ever reference it, so queue its deletion instead
+        // of orphaning it.
+        void deleteAbandonedUpload(url);
       }
     } catch (error) {
       if (request !== uploadVersion.current) return;
@@ -233,7 +243,7 @@ export function StoryEditorDialog({ open, onClose }: { open: boolean; onClose: (
             />
           </label>
           {mediaUrl && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" disabled={uploading || create.isPending} onClick={() => { setMediaUrl(null); setMediaType("text"); }}>
+            <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full font-semibold" disabled={uploading || create.isPending} onClick={() => { void deleteAbandonedUpload(mediaUrl); setMediaUrl(null); setMediaType("text"); }}>
                 {t("common.clear")}
               </Button>
             )}

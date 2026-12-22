@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { assertPublicMediaOwner } from "../lib/publish-post-meta";
-import { createImageUpload, UploadError } from "../lib/s3";
+import { enqueueObjectDeletion } from "../lib/jobs";
+import { createImageUpload, isOwnUploadKey, uploadDeleteRateLimiter, UploadError } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
 // strings. Do not reword without updating the client mapping.
@@ -48,5 +49,29 @@ export const uploadRouter = router({
         }
         throw error;
       }
+    }),
+
+  /**
+   * Queue cleanup of an upload the caller abandoned (e.g. a story draft
+   * discarded after the bytes landed in storage). Ownership is proven
+   * by the key itself — `uploads/<userId>/<uuid>.<ext>` is minted only
+   * for the session user — so foreign, unsafe and external keys all
+   * answer NOT_FOUND without revealing which. Deletion itself is the
+   * worker's reference-checked s3-delete job: an object still used by
+   * a story, post, profile or any other content is kept, and repeat
+   * calls are idempotent.
+   */
+  deleteUpload: protectedProcedure
+    .input(z.object({ key: z.string().min(1).max(300) }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      if (!isOwnUploadKey(input.key, userId)) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Upload not found" });
+      }
+      if (!(await uploadDeleteRateLimiter.check(userId))) {
+        throw new TRPCError(UPLOAD_ERRORS.RATE_LIMITED);
+      }
+      await enqueueObjectDeletion(ctx.db, input.key);
+      return { queued: true };
     }),
 });

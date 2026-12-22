@@ -32,6 +32,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
+import { isReservedUsername } from "@blabber/auth/username";
 import { authClient } from "@/lib/auth-client";
 import { getAuthDestination } from "@/lib/auth-destination";
 import { inviteStateKey } from "@/lib/beta7";
@@ -92,7 +93,8 @@ const signUpSchema = z
     username: z.string().trim()
       .min(3, "validation.usernameMin")
       .max(20, "validation.usernameMax")
-      .regex(/^[a-zA-Z0-9_]*$/, "validation.usernameChars"),
+      .regex(/^[a-zA-Z0-9_]*$/, "validation.usernameChars")
+      .refine((value) => !isReservedUsername(value), "error.usernameReserved"),
     // Optional profile details may be omitted.
     dateOfBirth: birthDateSchema,
     gender: z
@@ -242,10 +244,13 @@ export default function SignUpForm({
               toast.success(t("auth.accountCreated"));
             },
             onError: (error) => {
-              if (error.error.code === "USERNAME_TAKEN" || error.error.message === "error.usernameTaken") {
+              if (error.error.code === "USERNAME_TAKEN" || error.error.message === "error.usernameTaken" ||
+                  error.error.code === "USERNAME_RESERVED" || error.error.message === "error.usernameReserved") {
                 const input = usernameInput.current;
                 if (input?.value.trim().toLowerCase() === username) {
-                  setUsernameError("error.usernameTaken");
+                  setUsernameError(error.error.code === "USERNAME_RESERVED" ||
+                    error.error.message === "error.usernameReserved"
+                    ? "error.usernameReserved" : "error.usernameTaken");
                   input.focus();
                 }
                 return;

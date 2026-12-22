@@ -160,6 +160,7 @@ export default {
   "error.generic": "Κάτι πήγε στραβά. Δοκίμασε ξανά.",
   "error.invalidCredentials": "Λάθος email ή κωδικός πρόσβασης",
   "error.usernameTaken": "Το όνομα χρήστη χρησιμοποιείται ήδη",
+  "error.usernameReserved": "Το όνομα χρήστη είναι δεσμευμένο",
   "home.feedLabel": "Ροή",
   "home.followingTab": "Ακολουθείς",
   "home.forYou": "Για σένα",

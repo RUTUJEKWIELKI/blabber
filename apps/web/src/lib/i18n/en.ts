@@ -243,6 +243,7 @@ export const en = {
   "error.pollEnded": "This poll has ended",
   "error.pollOptionNotExist": "That poll option does not exist",
   "error.usernameTaken": "That username is already taken",
+  "error.usernameReserved": "That username is reserved",
   "error.followSelf": "You cannot follow yourself",
   "error.notificationNotExist": "That notification does not exist",
   "error.selfAction": "You cannot do that to yourself",

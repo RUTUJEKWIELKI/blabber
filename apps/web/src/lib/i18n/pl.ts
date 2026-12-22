@@ -246,6 +246,7 @@ export const pl: Record<MessageKey, string> = {
   "error.pollEnded": "Ta ankieta się zakończyła",
   "error.pollOptionNotExist": "Ta opcja ankiety nie istnieje",
   "error.usernameTaken": "Ta nazwa użytkownika jest zajęta",
+  "error.usernameReserved": "Ta nazwa użytkownika jest zarezerwowana",
   "error.followSelf": "Nie możesz obserwować siebie",
   "error.notificationNotExist": "To powiadomienie nie istnieje",
   "error.selfAction": "Nie możesz zrobić tego sobie",
