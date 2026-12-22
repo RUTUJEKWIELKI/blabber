@@ -21,7 +21,7 @@ test("Ask: public queue, real concurrent selections, muted delivery and receipt 
   const db = createPrismaClient({ DATABASE_URL: target.toString() });
   const owner = randomUUID(), helper = randomUUID(), other = randomUUID();
   const ids = [owner, helper, other];
-  const context = (id: string) => ({ db, session: { user: { id } } } as never);
+  const context = (id: string) => ({ db, session: { user: { username: "fixture_user", id } } } as never);
   const asker = socialRouter.createCaller(context(owner));
   const reader = socialRouter.createCaller(context(other));
   const inbox = notificationRouter.createCaller(context(helper));

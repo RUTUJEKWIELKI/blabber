@@ -67,7 +67,7 @@ function fixture(mode: "saved" | "none" | "error" | "unavailable" = "saved") {
     follow: { findMany: async () => [{ followingId: "followed" }] },
     $queryRaw: async () => [],
   };
-  const api = t.createCallerFactory(userRouter)({ db, session: { user: { id: "reader" } } } as never);
+  const api = t.createCallerFactory(userRouter)({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never);
   return { api, counts: () => ({ selections, windows }) };
 }
 

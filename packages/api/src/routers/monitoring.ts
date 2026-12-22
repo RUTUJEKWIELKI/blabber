@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { can, effectiveRole, writeAudit } from "../lib/admin";
+import { assertStaffTwoFactor, assertStepUp, type StepUpSession, hasPasskey } from "../lib/step-up";
 import {
   apiMetrics,
   configStatus,
@@ -44,21 +45,35 @@ import { getS3Client, isS3Configured, listS3BucketUsage, readS3Config } from "..
  * whole page.
  */
 
-type Ctx = { session: { user: { id: string; email?: string | null } }; db: unknown };
+type Ctx = {
+  session: { user: { id: string; email?: string | null } } & StepUpSession;
+  db: unknown;
+};
 
 function db(ctx: Ctx): any {
   return ctx.db as any;
 }
 
-async function requireSystemView(ctx: Ctx): Promise<{ id: string }> {
+async function requireSystemView(
+  ctx: Ctx,
+  options: { stepUp?: boolean } = {},
+): Promise<{ id: string }> {
   const me = await db(ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, emailVerified: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true, twoFactorEnabled: true },
   });
   if (!me) throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   if (!can(effectiveRole(me), "system.view")) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Admin access required" });
   }
+  // Staff actions require a second factor; job retries also step-up.
+  await assertStaffTwoFactor(db(ctx), me.id, {
+    totp: Boolean(me.twoFactorEnabled),
+    passkey: me.twoFactorEnabled
+      ? false
+      : await hasPasskey(db(ctx), me.id),
+  });
+  if (options.stepUp) await assertStepUp(ctx.session);
   return { id: me.id };
 }
 
@@ -464,7 +479,7 @@ export const monitoringRouter = router({
   retryJob: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requireSystemView(ctx as Ctx);
+      const actor = await requireSystemView(ctx as Ctx, { stepUp: true });
       const job = await db(ctx).job.findUnique({
         where: { id: input.id },
         select: { id: true, type: true, status: true },
@@ -498,7 +513,7 @@ export const monitoringRouter = router({
   retryFailedJobs: protectedProcedure
     .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).default({ limit: 100 }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requireSystemView(ctx as Ctx);
+      const actor = await requireSystemView(ctx as Ctx, { stepUp: true });
       const failed = await db(ctx).job.findMany({
         where: { status: "failed" },
         orderBy: { updatedAt: "asc" },

@@ -423,9 +423,9 @@ test("withTimeout bounds a hanging call; gif search degrades to empty", async ()
 
 test("push partial failure re-queues only failed subscriptions, capped", async () => {
   const subscriptions = [
-    { id: "s1", userId: "u1", endpoint: "https://push.example/1", p256dh: "a", auth: "b" },
-    { id: "s2", userId: "u1", endpoint: "https://push.example/2", p256dh: "a", auth: "b" },
-    { id: "s3", userId: "u1", endpoint: "https://push.example/3", p256dh: "a", auth: "b" },
+    { id: "s1", userId: "u1", endpoint: "https://fcm.googleapis.com/fcm/send/1", p256dh: "a", auth: "b" },
+    { id: "s2", userId: "u1", endpoint: "https://fcm.googleapis.com/fcm/send/2", p256dh: "a", auth: "b" },
+    { id: "s3", userId: "u1", endpoint: "https://fcm.googleapis.com/fcm/send/3", p256dh: "a", auth: "b" },
   ];
   const jobs: any[] = [];
   const db: any = {

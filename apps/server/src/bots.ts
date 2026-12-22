@@ -1,5 +1,6 @@
 import { bareBotToken, hashBotToken, issueBotToken } from "@blabber/api/lib/bot-token";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { stepUpState } from "@blabber/api/lib/step-up";
 import { parseMentions } from "@blabber/api/lib/text";
 import { MAX_POST_LENGTH } from "@blabber/api/routers/post";
 import { isRestrictedPostLabel, violatesContentPolicy } from "@blabber/auth/content-policy";
@@ -7,10 +8,16 @@ import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+export type BotSessionInfo = {
+  userId: string;
+  sessionId: string;
+  sessionCreatedAt: Date | string | null;
+};
+
 type BotOptions = {
   db: Database;
   webOrigins: readonly string[];
-  sessionUserId: (request: FastifyRequest) => Promise<string | null>;
+  sessionInfo: (request: FastifyRequest) => Promise<BotSessionInfo | null>;
   allowOAuth?: boolean;
   redis?: null; // force the per-instance limiter in tests
 };
@@ -104,7 +111,7 @@ function publicPosts(db: Database, ownerId: string) {
 /** Separate session-only credential management from bearer-only automation.
  * A bot token is never exchanged for a session, a tRPC caller or an invite. */
 export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
-  const { db, sessionUserId, webOrigins } = options;
+  const { db, sessionInfo, webOrigins } = options;
   const budget = (name: string, limit: number) => createSharedRateLimiter({
     name: "bots-v1-" + name, limit, windowMs: 60_000, redis: options.redis,
   });
@@ -121,16 +128,16 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
       reply.code(403).send({ error: "invalid_origin" });
       return null;
     }
-    const ownerId = authorization === undefined ? await sessionUserId(req) : null;
-    if (!ownerId) {
+    const info = authorization === undefined ? await sessionInfo(req) : null;
+    if (!info) {
       reply.code(401).send({ error: "session_required" });
       return null;
     }
-    if (!await management.allow(ownerId)) {
+    if (!await management.allow(info.userId)) {
       limited(reply);
       return null;
     }
-    return ownerId;
+    return info;
   }
 
   async function authorize(req: FastifyRequest, reply: FastifyReply, required?: z.infer<typeof scope>) {
@@ -176,7 +183,7 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
     api.get("/", { prefixTrailingSlash: "both" }, async () => discovery);
 
     api.get("/tokens", async (req, reply) => {
-      const ownerId = await sessionOwner(req, reply);
+      const ownerId = (await sessionOwner(req, reply))?.userId;
       if (!ownerId) return reply;
       const tokens = await db.botToken.findMany({
         where: { ownerId, expiresAt: { gt: new Date() } },
@@ -187,8 +194,20 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
     });
 
     api.post("/tokens", { bodyLimit: 4096 }, async (req, reply) => {
-      const ownerId = await sessionOwner(req, reply);
-      if (!ownerId) return reply;
+      const info = await sessionOwner(req, reply);
+      if (!info) return reply;
+      const ownerId = info.userId;
+      // Minting a credential requires confirmed identity (step-up,
+      // @blabber/api lib/step-up): a fresh sign-in or a recent
+      // password/TOTP confirmation. The web UI opens the dialog on
+      // this error and retries once.
+      const confirmed = await stepUpState({
+        user: { id: ownerId },
+        session: { id: info.sessionId, createdAt: info.sessionCreatedAt },
+      });
+      if (!confirmed.confirmed) {
+        return reply.code(403).send({ error: "step_up_required" });
+      }
       if (!await issuing.allow(ownerId)) return limited(reply);
       const input = issueInput.safeParse(req.body);
       if (!input.success) return reply.code(400).send({ error: "invalid_credential" });
@@ -216,7 +235,7 @@ export function registerBotRoutes(app: FastifyInstance, options: BotOptions) {
     });
 
     api.delete<{ Params: { id: string } }>("/tokens/:id", async (req, reply) => {
-      const ownerId = await sessionOwner(req, reply);
+      const ownerId = (await sessionOwner(req, reply))?.userId;
       if (!ownerId) return reply;
       if (!z.uuid().safeParse(req.params.id).success) return reply.code(404).send({ error: "not_found" });
       const { count } = await db.botToken.deleteMany({ where: { id: req.params.id, ownerId } });

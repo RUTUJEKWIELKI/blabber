@@ -1,3 +1,4 @@
+import { canonicalUsername, isCanonicalUsername, isReservedUsername, USERNAME_RESERVED_MESSAGE, usernameSchema } from "@blabber/auth/username";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -13,14 +14,6 @@ import {
 import { parseSearchQuery, personMatchesSearch } from "../lib/search";
 
 export const GENDERS = ["Female", "Male", "Non-binary", "Other", "Prefer not to say"] as const;
-
-const usernameSchema = z
-  .string()
-  .trim()
-  .min(3, "Username must be at least 3 characters")
-  .max(20, "Username must be at most 20 characters")
-  .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers, or underscores only")
-  .transform((value) => value.toLowerCase());
 
 const optionalText = (max: number, message: string) =>
   z
@@ -179,7 +172,51 @@ async function canSeeFollowLists(
   return Boolean(access && canReadNetwork(target, access));
 }
 
+const handleSelect = { id: true, username: true } as const;
+
+async function readOwnHandle(db: Context["db"], id: string) {
+  const owner = await db.user.findUnique({ where: { id }, select: handleSelect });
+  if (!owner) throw new TRPCError({ code: "NOT_FOUND", message: "That profile does not exist" });
+  return owner;
+}
+
 export const userRouter = router({
+  myUsername: protectedProcedure.query(({ ctx }) => readOwnHandle(ctx.db, ctx.session.user.id)),
+
+  claimMyUsername: protectedProcedure
+    .input(z.object({ expectedUserId: z.string().min(1), username: usernameSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const id = ctx.session.user.id;
+      // A stale tab may survive sign-out and a different account signing in.
+      if (id !== input.expectedUserId) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+      const owner = await readOwnHandle(ctx.db, id);
+      // A non-canonical legacy handle (" Alex_1 ") still needs claiming:
+      // the CAS below compares against the exact observed value, so
+      // normalizing it (or picking another name) is safe, and a taken
+      // canonical form conflicts instead of duplicating by case/spacing.
+      if (isCanonicalUsername(owner.username)) return owner;
+      // Reserved handles cannot be claimed. The one exception is
+      // normalizing a legacy row that already holds the reserved name
+      // in non-canonical form (" Admin " -> "admin"): that is keeping
+      // a handle, not claiming a new one.
+      if (isReservedUsername(input.username) &&
+          canonicalUsername(owner.username) !== input.username) {
+        throw new TRPCError({ code: "CONFLICT", message: USERNAME_RESERVED_MESSAGE });
+      }
+      try {
+        // Compare with the observed value, not just the id: a late second
+        // tab or retried response must never rename an already claimed account.
+        const claim = await ctx.db.user.updateMany({
+          where: { id, username: owner.username }, data: { username: input.username },
+        });
+        if (claim.count === 1) return { id, username: input.username };
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        throw new TRPCError({ code: "CONFLICT", message: "That username is already taken" });
+      }
+      return readOwnHandle(ctx.db, id);
+    }),
+
   profile: protectedProcedure
     .input(
       z
@@ -292,7 +329,7 @@ export const userRouter = router({
           .min(2, "Name must be at least 2 characters")
           .max(50, "Name is too long")
           .optional(),
-        username: usernameSchema.nullable().optional(),
+        username: usernameSchema.optional(),
         bio: optionalText(160, "Bio must be at most 160 characters"),
         isBusiness: z.boolean().optional(),
         website: z
@@ -361,7 +398,7 @@ export const userRouter = router({
 
       const data: {
         name?: string;
-        username?: string | null;
+        username?: string;
         bio?: string | null;
         website?: string | null;
         isBusiness?: boolean;
@@ -380,7 +417,17 @@ export const userRouter = router({
       } = {};
 
       if (name !== undefined) data.name = name;
-      if (username !== undefined) data.username = username;
+      if (username !== undefined) {
+        // Renaming into a reserved handle is refused; a legacy account
+        // that already owns one may keep (and re-submit) it unchanged.
+        if (isReservedUsername(username)) {
+          const owner = await readOwnHandle(ctx.db, ctx.session.user.id);
+          if (canonicalUsername(owner.username) !== username) {
+            throw new TRPCError({ code: "CONFLICT", message: USERNAME_RESERVED_MESSAGE });
+          }
+        }
+        data.username = username;
+      }
       if (bio !== undefined) data.bio = bio;
       if (input.isBusiness !== undefined) data.isBusiness = input.isBusiness;
       if (website !== undefined) data.website = website;

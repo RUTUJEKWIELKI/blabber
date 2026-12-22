@@ -24,7 +24,7 @@
  *     toast/alert/confirm copy, `?? "Word"` fallbacks and ternary copy in
  *     .tsx, and raw enum fields rendered as JSX children
  *     ({item.type}, {appeal.status}, …) or inside aria-label templates.
- *  4. Static surfaces drift: offline.html must carry the same keys in all
+ *  4. Static surfaces drift: offline.js must carry the same keys in all
  *     six languages; index.html / manifest.webmanifest English defaults
  *     must match the en dictionary meta strings they mirror.
  *
@@ -135,6 +135,14 @@ const ALLOWLIST = new Map([
   ["Status unavailable", "internal maintenance probe failure, never rendered"],
   ["livekit probe", "server log/health probe label"],
   ["Error in tRPC handler on path ' ':", "server log line"],
+  // Better Auth wire messages, reproduced exactly by the auth route's
+  // rate-limit guard; the web client localizes them via API_MESSAGE_KEYS.
+  ["Too many requests. Please try again later.", "Better Auth 429 wire message"],
+  // Step-up wire messages; the web client localizes them via API_MESSAGE_KEYS.
+  ["Step-up authentication required", "step-up wire message"],
+  ["That confirmation did not match", "step-up wire message"],
+  ["Two-factor authentication required for staff actions", "staff 2FA wire message"],
+  ["If this email exists in our system, check your email for the reset link", "Better Auth reset wire message"],
 ]);
 
 /**
@@ -582,10 +590,13 @@ for (const dir of ROOTS) {
 {
   const rel = "apps/web/public/offline.html";
   const offline = read(rel);
+  const offlineJs = read("apps/web/public/offline.js");
   if (offline === null) {
     fail(rel, "offline page is missing");
+  } else if (offlineJs === null) {
+    fail("apps/web/public/offline.js", "offline script is missing");
   } else {
-    const json = /var MESSAGES = (\{[\s\S]*?\});/.exec(offline)?.[1];
+    const json = /var MESSAGES = (\{[\s\S]*?\});/.exec(offlineJs)?.[1];
     let messages = null;
     try {
       messages = json ? JSON.parse(json) : null;
@@ -593,7 +604,7 @@ for (const dir of ROOTS) {
       messages = null;
     }
     if (!messages) {
-      fail(rel, "could not parse the inline MESSAGES dictionary");
+      fail("apps/web/public/offline.js", "could not parse the MESSAGES dictionary");
     } else {
       const baseKeys = Object.keys(messages.en ?? {}).sort();
       for (const language of LANGUAGES) {

@@ -19,8 +19,11 @@ const imageSchema = z.strictObject({
   base64: z.string().min(4).max(4 * Math.ceil(maxInput / 3)),
 });
 
-export const conversationImagesReadSchema = z.strictObject({ conversationId: id, viewerId: id });
-export const conversationImageWriteSchema = conversationImagesReadSchema.extend({
+const conversationImageScope = z.strictObject({ conversationId: id, viewerId: id });
+export const conversationImagesReadSchema = conversationImageScope.extend({
+  avatarOnly: z.literal(true).optional(),
+});
+export const conversationImageWriteSchema = conversationImageScope.extend({
   kind,
   image: imageSchema.nullable(),
 });
@@ -118,7 +121,8 @@ export async function readConversationImages(db: Database, sessionId: string, in
   return db.$transaction(async (tx) => {
     await authorize(tx, input, false);
     const rows = await tx.conversationImage.findMany({
-      where: { conversationId: input.conversationId }, select: { kind: true, bytes: true },
+      where: { conversationId: input.conversationId, ...(input.avatarOnly ? { kind: "avatar" } : {}) },
+      select: { kind: true, bytes: true },
     }).catch((error: unknown) => {
       if (prismaCode(error) === "P2021") return [];
       throw error;
@@ -126,7 +130,7 @@ export async function readConversationImages(db: Database, sessionId: string, in
     const result = noImages();
     for (const row of rows) {
       const part = kind.safeParse(row.kind);
-      if (!part.success || row.bytes.length > maxOutput) continue;
+      if (!part.success || (input.avatarOnly && part.data !== "avatar") || row.bytes.length > maxOutput) continue;
       const data = Buffer.from(row.bytes);
       if (signature(data) === "image/webp") result[part.data] = data.toString("base64");
     }

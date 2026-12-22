@@ -1,7 +1,23 @@
 import type { Session } from "@blabber/auth";
 import type { Database } from "@blabber/db";
 
+import type { StepUpVerifier } from "./lib/step-up";
+
 export type Context = {
   session: Session | null;
   db: Database;
+  /**
+   * Resolved client IP (lib/client-ip.ts), set by the HTTP layer on
+   * every request. Procedure rate limits key on it (and on the user).
+   * Absent only for trusted in-process callers (tests, internal jobs),
+   * which skip rate limiting; the HTTP server always sets it.
+   */
+  ip?: string | null;
+  /**
+   * Step-up proof verifier (lib/step-up.ts), set by the HTTP layer,
+   * which owns the Better Auth instance and request headers. Absent
+   * for in-process callers: sensitive actions can still pass on a
+   * fresh session, but no new grant can be minted.
+   */
+  stepUp?: StepUpVerifier;
 };

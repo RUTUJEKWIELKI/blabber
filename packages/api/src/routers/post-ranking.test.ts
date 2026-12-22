@@ -117,7 +117,7 @@ function feedCaller(rows: readonly { id: string; authorId: string; quotedPost?: 
   };
   return {
     queries, interestReads,
-    api: postRouter.createCaller({ db, session: { user: { id: "reader" } } } as never),
+    api: postRouter.createCaller({ db, session: { user: { username: "fixture_user", id: "reader" } } } as never),
   };
 }
 

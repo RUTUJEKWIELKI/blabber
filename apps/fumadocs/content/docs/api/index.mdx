@@ -51,6 +51,34 @@ and an error code; tRPC returns its own typed error shape; proxy failures
 can have a different format. See the relevant guide before assuming that
 an endpoint accepts retry, or that a successful write sends a notification.
 
+## Rate limits and batching
+
+Every tRPC procedure is rate-limited per user and/or client IP
+(Redis-shared when configured). Expensive or abusable procedures carry
+category limits — for example `post.create` 10/minute and 60/hour,
+`chat.sendMessage` 60/minute, `chat.createDm` 15/hour, reports
+20/hour, search 60/minute per user, and tighter hourly caps on
+`etap1.gifSearch` and `social.translatePost`, which burn external API
+quota. Unlisted procedures default to 600 queries/minute and 180
+mutations/minute per user. Public procedures are keyed per IP instead,
+with a tighter default of 60 mutations/minute. Exceeding a
+limit returns tRPC `TOO_MANY_REQUESTS`; back off instead of retrying
+in a tight loop. The full table lives in
+`packages/api/src/lib/trpc-rate-limit.ts`.
+
+One HTTP request may batch at most 50 procedures; larger batches are
+rejected with HTTP 413 before any procedure runs. The web client's
+batch link splits at the same size. `chat.signal` payloads must be a
+plain object of at most 64 KiB serialized.
+
+Internal failures are masked: an `INTERNAL_SERVER_ERROR` reaches the
+client as the generic message `"Internal server error"` with no stack
+or database detail, while documented contract errors (conflicts,
+validation, permission refusals) keep their stable messages. The
+sanitized detail goes to the server-side error log; quote the time and
+procedure name when reporting a failure instead of expecting the
+response to explain it.
+
 ## Reference guides
 
 <Cards>

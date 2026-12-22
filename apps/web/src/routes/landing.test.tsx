@@ -22,7 +22,7 @@ function t(key: MessageKey) {
 
 function signIn() {
   const data = {
-    user: { id: "user-1", name: "Alex", email: "person@example.test" },
+    user: { id: "user-1", name: "Alex", username: "alex", email: "person@example.test" },
     session: { id: "session-1", userId: "user-1" },
   };
   authMocks.useSession.mockReturnValue({ data, isPending: false });

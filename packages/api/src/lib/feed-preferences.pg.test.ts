@@ -30,7 +30,7 @@ test("local PostgreSQL: private preference writes race safely, reset and follow 
     } finally { await db.$disconnect(); }
   });
   await db.user.createMany({ data: [viewerId, other].map(id => ({ id, name: "Reader", email: id + "@example.test" })) });
-  const caller = feedPreferencesRouter.createCaller({ db, session: { user: { id: viewerId } } as Context["session"] });
+  const caller = feedPreferencesRouter.createCaller({ db, session: { user: { username: "fixture_user", id: viewerId } } as Context["session"] });
   const { preferences: initial } = await caller.read({ viewerId });
   assert.deepEqual(initial, { revision: "none", more: [], less: [], languages: [] });
   assert.equal(await db.feedPreference.count({ where: { userId: viewerId } }), 0);

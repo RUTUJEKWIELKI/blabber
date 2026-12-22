@@ -56,7 +56,7 @@ function dbFor(role: string) {
     user: {
       findUnique: async ({ select }: any) =>
         select?.role
-          ? { id: "admin-1", email: "admin@example.test", role }
+          ? { id: "admin-1", email: "admin@example.test", role, twoFactorEnabled: true }
           : { suspendedUntil: null },
       aggregate: boom,
     },
@@ -79,7 +79,7 @@ function dbFor(role: string) {
 function caller(role: string): any {
   return t.createCallerFactory(monitoringRouter)({
     db: dbFor(role),
-    session: { user: { id: "admin-1" } },
+    session: { user: { username: "fixture_user", id: "admin-1" } },
   } as never);
 }
 

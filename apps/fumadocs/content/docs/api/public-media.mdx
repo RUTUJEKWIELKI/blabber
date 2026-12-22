@@ -244,9 +244,14 @@ after upload, even if a draft is abandoned, scheduled or later restricted.
 
 ### 2. PUT the exact body
 
-The mutation returns `{ uploadUrl, publicUrl, key, expiresIn }`. The PUT
-signature lasts **300 seconds**. Use the same normalized MIME type
-(lowercase, without parameters), exact byte length and cache header.
+The mutation returns `{ uploadUrl, publicUrl, key, expiresIn, cacheControl }`.
+The PUT signature lasts **300 seconds**. Use the same normalized MIME type
+(lowercase, without parameters), exact byte length, and send the
+ticket's `cacheControl` verbatim as the `Cache-Control` header: it is
+signed into the URL. Public objects get
+`public, max-age=31536000, immutable`; private (chat) objects get
+`private, no-store`, so a presigned download never leaves a long-lived
+copy in shared caches after access ends.
 Send the raw file, not JSON or multipart form data. The browser sets
 `Content-Length`. Never log signed URLs or forward session cookies to the
 bucket.
@@ -296,10 +301,27 @@ validation, optimization and localized errors.
 
 **Never store the chat ticket's `publicUrl`.** Chat keys live under
 `private/uploads/`. Authorized message reads can resolve a key to a
-signed GET URL valid for one hour. Reload the message for a fresh URL.
+signed GET URL valid for one hour; the signed response pins
+`Cache-Control: private, no-store` (even for legacy objects stored
+with a public header) and forces non-inline types (PDF, text, ZIP and
+any unexpected extension) to download as attachments instead of
+rendering on the files domain. Reload the message for a fresh URL.
 Private storage is not end-to-end encryption. For other purposes, treat
 the object URL as public even if the surrounding post has a limited
 audience.
+
+### Abandon an upload
+
+If a draft is discarded after the PUT landed — the editor closed
+mid-upload, the media was replaced or removed before publishing — call
+`upload.deleteUpload` with `{ key }` from the presign ticket. Ownership
+is proven by the key itself (`uploads/<userId>/...` is minted only for
+the session user), so foreign, unsafe and external keys all answer
+`NOT_FOUND`. The call queues the worker's reference-checked deletion:
+an object still used by a story, post, profile or any other content is
+kept, and repeat calls are idempotent. The budget is 30 cleanup
+requests per user per 10 minutes. The web story editor already does
+this for abandoned draft media.
 
 ### Diagnose failures
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import Redis from "ioredis";
+import { safeErrorSummary } from "./error-sanitize";
 
 /**
  * Optional Redis pub/sub for the realtime bus (Etap 1). Without REDIS_URL
@@ -110,7 +111,11 @@ export function createRedisBus(options: {
 }): RedisBus {
   const channel = options.channel ?? REALTIME_CHANNEL;
   const origin = randomUUID();
-  const log = options.log ?? ((message, error) => console.error(message, error ?? ""));
+  // Redis errors can embed the connection URL (with password): log the
+  // class/code only.
+  const log =
+    options.log ??
+    ((message, error) => console.error(message, error ? safeErrorSummary(error) : ""));
   const tls = redisTlsOptions(options.url);
   const clientOptions = {
     ...(tls ? { tls } : {}),

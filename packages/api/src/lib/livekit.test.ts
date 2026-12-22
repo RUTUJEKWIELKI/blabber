@@ -3,13 +3,19 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 import {
+  createLiveKitAdminToken,
   createLiveKitToken,
   createTurnCredentials,
+  deleteLiveKitRoom,
   grantsForRole,
   iceServersForUser,
+  LIVEKIT_TOKEN_TTL_SECONDS,
+  liveKitApiBaseUrl,
   liveKitRoomName,
   readLiveKitConfig,
   readTurnConfig,
+  removeLiveKitParticipant,
+  updateLiveKitParticipantRole,
   verifyLiveKitToken,
 } from "./livekit";
 
@@ -68,6 +74,9 @@ test("grantsForRole: host administers, listener/viewer cannot publish", () => {
     const grants = grantsForRole(role, "r");
     assert.equal(grants.canPublish, false, role);
     assert.equal(grants.canSubscribe, true, role);
+    // The client never uses the data channel; passive roles must not
+    // get a broadcast channel nobody reads.
+    assert.equal(grants.canPublishData, false, role);
     assert.equal(grants.roomAdmin, undefined, role);
   }
   const broadcaster = grantsForRole("broadcaster", "r");
@@ -106,7 +115,7 @@ test("createLiveKitToken clamps TTL and validates required fields", () => {
   assert.equal(decodePart(createLiveKitToken({ ...base, ttlSeconds: 10 }).token, 1).exp, NOW + 60);
   assert.equal(
     decodePart(createLiveKitToken({ ...base, ttlSeconds: 999_999 }).token, 1).exp,
-    NOW + 12 * 60 * 60,
+    NOW + 60 * 60,
   );
   assert.throws(() => createLiveKitToken({ ...base, identity: "" }));
   assert.throws(() => createLiveKitToken({ ...base, room: "" }));
@@ -179,8 +188,167 @@ test("iceServersForUser prefers ephemeral TURN credentials over static", () => {
   assert.match(ephemeral.iceServers[1]!.username!, /^\d+:user-7$/);
   assert.ok(ephemeral.expiresAt);
 
+  // Production never returns the static account: without a secret the
+  // result is STUN-only instead of a permanent relay password.
+  const prodStatic = iceServersForUser("user-7", {
+    NODE_ENV: "production",
+    TURN_URLS: "turn:turn.example.com:3478",
+    TURN_USERNAME: "static",
+    TURN_PASSWORD: "static-password",
+  });
+  assert.equal(prodStatic.turnConfigured, false);
+  assert.equal(prodStatic.iceServers.length, 1);
+  assert.equal(JSON.stringify(prodStatic).includes("static-password"), false);
+
   const none = iceServersForUser("user-7", {});
   assert.equal(none.turnConfigured, false);
   assert.equal(none.iceServers.length, 1);
   assert.deepEqual(none.iceServers[0]!.urls, ["stun:stun.l.google.com:19302"]);
+});
+
+test("default join-token TTL is 30 minutes", () => {
+  assert.equal(LIVEKIT_TOKEN_TTL_SECONDS, 30 * 60);
+  const { token } = createLiveKitToken({
+    apiKey: "k",
+    apiSecret: "s",
+    identity: "u",
+    room: "r",
+    role: "viewer",
+    nowSeconds: NOW,
+  });
+  assert.equal(decodePart(token, 1).exp, NOW + 30 * 60);
+});
+
+test("liveKitApiBaseUrl maps ws(s) signaling URLs to http(s)", () => {
+  assert.equal(liveKitApiBaseUrl("wss://live.example.com"), "https://live.example.com");
+  assert.equal(liveKitApiBaseUrl("ws://localhost:7880/"), "http://localhost:7880");
+  assert.equal(liveKitApiBaseUrl("https://live.example.com"), "https://live.example.com");
+  assert.equal(liveKitApiBaseUrl("ftp://live.example.com"), null);
+  assert.equal(liveKitApiBaseUrl("not a url"), null);
+});
+
+test("createLiveKitAdminToken is a short-lived roomAdmin grant for one room", () => {
+  const token = createLiveKitAdminToken({
+    apiKey: "key",
+    apiSecret: "example-secret-example-secret-0123",
+    room: "live-room-1",
+    nowSeconds: NOW,
+  });
+  const payload = decodePart(token, 1);
+  assert.equal(payload.iss, "key");
+  assert.equal(payload.sub, undefined);
+  assert.equal(payload.exp, NOW + 10 * 60);
+  assert.deepEqual(payload.video, { roomAdmin: true, room: "live-room-1" });
+  const [header, body, signature] = token.split(".");
+  // expected HS256 JWT signature.
+  // codeql[js/insufficient-password-hash]
+  const expected = createHmac("sha256", "example-secret-example-secret-0123")
+    .update(`${header}.${body}`)
+    .digest("base64url");
+  assert.equal(signature, expected);
+});
+
+const ADMIN_ENV = {
+  LIVEKIT_URL: "wss://live.example.com",
+  LIVEKIT_API_KEY: "key",
+  LIVEKIT_API_SECRET: "example-secret-example-secret-0123",
+};
+
+function recordingFetch(response: Response) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn = (async (url: unknown, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return response;
+  }) as typeof fetch;
+  return { calls, fetchFn };
+}
+
+test("removeLiveKitParticipant calls Twirp RemoveParticipant with an admin token", async () => {
+  const { calls, fetchFn } = recordingFetch(new Response("{}", { status: 200 }));
+  const result = await removeLiveKitParticipant("call-1", "user-9", { env: ADMIN_ENV, fetchFn });
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.url, "https://live.example.com/twirp/livekit.RoomService/RemoveParticipant");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { room: "call-1", identity: "user-9" });
+  const auth = (calls[0]!.init.headers as Record<string, string>).authorization!;
+  assert.match(auth, /^Bearer [^.]+\.[^.]+\.[^.]+$/);
+  assert.deepEqual(decodePart(auth.slice("Bearer ".length), 1).video, {
+    roomAdmin: true,
+    room: "call-1",
+  });
+});
+
+test("updateLiveKitParticipantRole rewrites permission to the new role", async () => {
+  const { calls, fetchFn } = recordingFetch(new Response("{}", { status: 200 }));
+  const demoted = await updateLiveKitParticipantRole("live-1", "user-2", "listener", {
+    env: ADMIN_ENV,
+    fetchFn,
+  });
+  assert.deepEqual(demoted, { ok: true });
+  assert.equal(calls[0]!.url, "https://live.example.com/twirp/livekit.RoomService/UpdateParticipant");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), {
+    room: "live-1",
+    identity: "user-2",
+    permission: {
+      can_subscribe: true,
+      can_publish: false,
+      can_publish_data: false,
+      can_publish_sources: [],
+    },
+  });
+
+  const promoted = recordingFetch(new Response("{}", { status: 200 }));
+  await updateLiveKitParticipantRole("live-1", "user-2", "speaker", {
+    env: ADMIN_ENV,
+    fetchFn: promoted.fetchFn,
+  });
+  const permission = JSON.parse(String(promoted.calls[0]!.init.body)).permission;
+  assert.equal(permission.can_publish, true);
+  assert.equal(permission.can_publish_data, true);
+  assert.deepEqual(permission.can_publish_sources, [
+    "camera",
+    "microphone",
+    "screen_share",
+    "screen_share_audio",
+  ]);
+});
+
+test("deleteLiveKitRoom calls Twirp DeleteRoom", async () => {
+  const { calls, fetchFn } = recordingFetch(new Response("{}", { status: 200 }));
+  assert.deepEqual(await deleteLiveKitRoom("broadcast-1", { env: ADMIN_ENV, fetchFn }), { ok: true });
+  assert.equal(calls[0]!.url, "https://live.example.com/twirp/livekit.RoomService/DeleteRoom");
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { room: "broadcast-1" });
+});
+
+test("revocation is a silent skip when LiveKit is not configured", async () => {
+  const { calls, fetchFn } = recordingFetch(new Response("{}", { status: 200 }));
+  const result = await removeLiveKitParticipant("call-1", "user-9", { env: {}, fetchFn });
+  assert.deepEqual(result, { ok: false, skipped: true, reason: "not-configured" });
+  assert.equal(calls.length, 0);
+});
+
+test("revocation never throws: HTTP failure and network error are reported, not raised", async () => {
+  const httpFail = recordingFetch(new Response('{"code":"internal"}', { status: 500 }));
+  assert.deepEqual(
+    await removeLiveKitParticipant("call-1", "user-9", { env: ADMIN_ENV, fetchFn: httpFail.fetchFn }),
+    { ok: false, skipped: false, status: 500 },
+  );
+
+  const networkFail = (async () => {
+    throw new TypeError("fetch failed");
+  }) as typeof fetch;
+  assert.deepEqual(
+    await deleteLiveKitRoom("call-1", { env: ADMIN_ENV, fetchFn: networkFail }),
+    { ok: false, skipped: false },
+  );
+});
+
+test("revocation treats not-found as success (participant never connected)", async () => {
+  const { fetchFn } = recordingFetch(
+    new Response('{"code":"not_found","msg":"participant not found"}', { status: 404 }),
+  );
+  assert.deepEqual(
+    await removeLiveKitParticipant("call-1", "ghost", { env: ADMIN_ENV, fetchFn }),
+    { ok: true },
+  );
 });

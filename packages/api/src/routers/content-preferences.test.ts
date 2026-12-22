@@ -24,7 +24,7 @@ test("saved warning preferences are private to the session; server rejects forge
       upsert: async ({ where, update }: { where: { userId: string }; update: Pref }) => prefs.set(where.userId, update),
     },
   };
-  const caller = (id: string | null) => accountRouter.createCaller({ db, session: id ? { user: { id } } : null } as never);
+  const caller = (id: string | null) => accountRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id } } : null } as never);
   const a = caller("content-test-a"), b = caller("content-test-b");
   const input = { display: "hide", recommendations: "standard" } as const;
   const initial = { display: "blur", recommendations: "less", canAutoShow: false };

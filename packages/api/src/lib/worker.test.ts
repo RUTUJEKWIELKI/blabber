@@ -336,7 +336,7 @@ test("post push delivery and targeted retries carry no stale content or identifi
     } },
     pushSubscription: { findMany: async ({ where }: any) => {
       assert.deepEqual(where.userId.in, ["reader"]);
-      return [{ id: "subscription", userId: "reader" }];
+      return [{ id: "subscription", userId: "reader", endpoint: "https://fcm.googleapis.com/fcm/send/reader", p256dh: "k", auth: "a" }];
     } },
     job: { create: async ({ data }: any) => { retries.push(data.payload); return data; } },
   };

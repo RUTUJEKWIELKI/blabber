@@ -17,7 +17,9 @@ test("curated games: concurrent quota, private submissions, review transitions, 
 
   const db = createPrismaClient({ DATABASE_URL: target.toString() });
   const alice = randomUUID(), bob = randomUUID(), mod = randomUUID(), ids = [alice, bob, mod];
-  const caller = (id: string) => communityGamesRouter.createCaller({ db, session: { user: { id } } } as never);
+  // Fresh session: review requires step-up (fresh session or grant) and
+  // staff 2FA; the moderator row below enables twoFactorEnabled.
+  const caller = (id: string) => communityGamesRouter.createCaller({ db, session: { user: { username: "fixture_user", id }, session: { id: randomUUID(), createdAt: new Date() } } } as never);
   const first = caller(alice), second = caller(bob), reviewer = caller(mod);
   const unique = randomUUID(), url = (i: number) => "https://arcade.itch.io/" + unique + "-" + i;
   const input = (i: number) => ({ title: "Orbit", description: "A quick orbit puzzle", url: url(i) });
@@ -29,7 +31,7 @@ test("curated games: concurrent quota, private submissions, review transitions, 
     }
     finally { await db.$disconnect(); }
   });
-  await db.user.createMany({ data: ids.map(id => ({ id, name: "Synthetic", email: id + "@example.test", role: id === mod ? "moderator" : "user" })) });
+  await db.user.createMany({ data: ids.map(id => ({ id, name: "Synthetic", email: id + "@example.test", role: id === mod ? "moderator" : "user", twoFactorEnabled: id === mod })) });
   const all = await Promise.allSettled(Array.from({ length: 5 }, (_, i) => first.submit(input(i))));
   const ok = all.filter(result => result.status === "fulfilled");
   assert.equal(ok.length, 3);

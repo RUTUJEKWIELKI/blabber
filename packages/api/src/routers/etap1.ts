@@ -7,7 +7,9 @@ import { protectedProcedure, router } from "../index";
 import { isModeratorRole } from "../lib/chat";
 import { searchGifs } from "../lib/gif";
 import { enqueueJob } from "../lib/jobs";
-import { readVapidConfig } from "../lib/push";
+import { isUniqueViolation } from "../lib/prisma-errors";
+import { isAllowedPushEndpoint, readVapidConfig } from "../lib/push";
+import { createSharedRateLimiter } from "../lib/rate-limit";
 import { publish } from "../lib/realtime";
 import { isSafeUploadKey } from "../lib/s3";
 
@@ -17,6 +19,13 @@ import { isSafeUploadKey } from "../lib/s3";
 // convention as chat.ts/upload.ts.
 
 type Ctx = { db: any; session: { user: { id: string } } };
+
+/** Test notifications are a manual smoke check, not a broadcast channel. */
+const pushTestLimiter = createSharedRateLimiter({
+  name: "push-test",
+  limit: 5,
+  windowMs: 10 * 60_000,
+});
 const me = (ctx: Ctx) => ctx.session.user.id;
 const notFound = (what: string) =>
   new TRPCError({ code: "NOT_FOUND", message: `That ${what} does not exist` });
@@ -388,25 +397,33 @@ export const etap1Router = router({
           message: "Push notifications are not configured",
         });
       }
-      if (!input.endpoint.startsWith("https://")) {
+      if (!isAllowedPushEndpoint(input.endpoint)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid push endpoint" });
       }
-      await ctx.db.pushSubscription.upsert({
-        where: { endpoint: input.endpoint },
-        create: {
-          userId: me(ctx),
-          endpoint: input.endpoint,
-          p256dh: input.keys.p256dh,
-          auth: input.keys.auth,
-          userAgent: input.userAgent ?? null,
-        },
-        update: {
-          userId: me(ctx),
-          p256dh: input.keys.p256dh,
-          auth: input.keys.auth,
-          userAgent: input.userAgent ?? null,
-        },
+      const data = {
+        p256dh: input.keys.p256dh,
+        auth: input.keys.auth,
+        userAgent: input.userAgent ?? null,
+      };
+      // An endpoint belongs to whoever registered it first: refreshing
+      // my own subscription updates it, but claiming someone else's
+      // endpoint must not reassign their notifications to me.
+      const updated = await ctx.db.pushSubscription.updateMany({
+        where: { endpoint: input.endpoint, userId: me(ctx) },
+        data,
       });
+      if (!updated.count) {
+        try {
+          await ctx.db.pushSubscription.create({
+            data: { userId: me(ctx), endpoint: input.endpoint, ...data },
+          });
+        } catch (error) {
+          // Lost a create race, or the endpoint is another user's:
+          // either way it is not mine to claim.
+          if (!isUniqueViolation(error)) throw error;
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid push endpoint" });
+        }
+      }
       return { subscribed: true };
     }),
 
@@ -421,6 +438,9 @@ export const etap1Router = router({
 
   pushTest: protectedProcedure.mutation(async ({ ctx }) => {
     if (!readVapidConfig()) return { configured: false, queued: false };
+    if (!(await pushTestLimiter.allow(me(ctx)))) {
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests" });
+    }
     await enqueueJob(ctx.db, {
       type: "push-send",
       payload: { userIds: [me(ctx)], title: "incommon", body: "…", url: "/messages", tag: "test" },

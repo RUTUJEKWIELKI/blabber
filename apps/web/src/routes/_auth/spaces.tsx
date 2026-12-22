@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, Orbit, Pin, Plus, Shapes } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -16,6 +16,7 @@ import {
   type PersonUser,
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
+import { DeleteSpaceControl } from "@/components/spaces/delete-space-control";
 import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
@@ -74,7 +75,14 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
   );
 
   if (query.isPending || !query.isFetchedAfterMount) return <LoadingLine />;
-  if (query.isError || !query.data) return <ErrorLine />;
+  if (query.isError || !query.data) return (
+    <section className="mt-6">
+      <Button type="button" variant="outline" onClick={onBack}>
+        <ArrowLeft aria-hidden="true" /> {t("extras.spaceBack")}
+      </Button>
+      <ErrorLine />
+    </section>
+  );
   const { space } = query.data;
   const channels = [...query.data.channels].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   const mine = (conversations.data?.items ?? []).filter((item) =>
@@ -241,6 +249,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
           )}
         </div>
       )}
+      {space.mine && <DeleteSpaceControl key={space.id} spaceId={space.id} name={space.name} onExit={onBack} />}
     </div>
   );
 }
@@ -251,6 +260,14 @@ function SpacesPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [openSpaceId, setOpenSpaceId] = useState<string | null>(null);
+  const listSection = useRef<HTMLElement>(null);
+  const focusListOnReturn = useRef(false);
+  useEffect(() => {
+    if (!openSpaceId && focusListOnReturn.current) {
+      focusListOnReturn.current = false;
+      listSection.current?.focus();
+    }
+  }, [openSpaceId]);
   const spaces = useQuery(trpc.extras.listSpaces.queryOptions());
   const create = useMutation(
     trpc.extras.createSpace.mutationOptions({
@@ -267,10 +284,13 @@ function SpacesPage() {
 
   return (
     <SocialAppShell activePage="messages">
-      <section className="py-6 sm:py-8">
+      <section ref={listSection} tabIndex={-1} aria-label={t("extras.spacesTitle")} className="py-6 outline-none sm:py-8">
         <RoomHeading title={t("extras.spacesTitle")} subtitle={t("extras.spacesSubtitle")} icon={Shapes} />
         {openSpaceId ? (
-          <SpaceDetail spaceId={openSpaceId} onBack={() => setOpenSpaceId(null)} />
+          <SpaceDetail key={openSpaceId} spaceId={openSpaceId} onBack={() => {
+            focusListOnReturn.current = true;
+            setOpenSpaceId((current) => current === openSpaceId ? null : current);
+          }} />
         ) : (
           <>
             <CreateDisclosure label={t("extras.spaceCreate")} className="mt-6" panelClassName="mt-4">

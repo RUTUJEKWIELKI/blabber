@@ -1,6 +1,7 @@
 import type { AppRouter } from "@blabber/api/routers/index";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink, splitLink } from "@trpc/client";
+import { createTRPCClient, httpBatchLink, splitLink, type TRPCLink } from "@trpc/client";
+import { observable } from "@trpc/server/observable";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { toast } from "sonner";
 
@@ -9,6 +10,7 @@ import { localizeError, translate } from "../lib/i18n";
 import { getLanguage } from "../lib/preferences";
 import { maintenanceKey, readMaintenance } from "../lib/maintenance";
 import { shouldRetryQuery } from "../lib/query-retry";
+import { isStepUpError, requestStepUp } from "../lib/step-up";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +52,10 @@ export const queryClient = new QueryClient({
 function batch() {
   return httpBatchLink<AppRouter>({
     url: `${getServerOrigin()}/trpc`,
+    // Matches the server batch cap (TRPC_BATCH_MAX in
+    // @blabber/api lib/trpc-batch): larger page-load batches split
+    // into several requests instead of being rejected whole.
+    maxItems: 50,
     async fetch(url, options) {
       const response = await fetch(url, { ...options, credentials: "include" });
       const notice = await readMaintenance(response);
@@ -59,9 +65,40 @@ function batch() {
   });
 }
 
+/**
+ * Sensitive actions refused with "Step-up authentication required"
+ * open the confirmation dialog and retry once after the user proves
+ * their identity (lib/step-up.ts). The stepUp procedure itself is
+ * exempt so a failed confirmation never loops.
+ */
+const stepUpLink: TRPCLink<AppRouter> = () => ({ op, next }) =>
+  observable((observer) => {
+    let retried = false;
+    let subscription: { unsubscribe: () => void } | undefined;
+    const attempt = () => {
+      subscription = next(op).subscribe({
+        next: (value) => observer.next(value),
+        error: (error) => {
+          if (!retried && op.path !== "account.stepUp" && isStepUpError(error)) {
+            retried = true;
+            void requestStepUp().then((confirmed) => {
+              if (confirmed) attempt();
+              else observer.error(error);
+            });
+          } else {
+            observer.error(error);
+          }
+        },
+        complete: () => observer.complete(),
+      });
+    };
+    attempt();
+    return () => subscription?.unsubscribe();
+  });
+
 export const trpcClient = createTRPCClient<AppRouter>({
   // The server rejects a whole batch if any procedure is unavailable.
-  links: [splitLink({
+  links: [stepUpLink, splitLink({
     condition: op => /^(admin|monitoring)\./.test(op.path),
     true: batch(),
     false: batch(),

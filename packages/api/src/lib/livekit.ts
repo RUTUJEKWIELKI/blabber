@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { safeErrorSummary } from "./error-sanitize";
+
 /**
  * LiveKit join tokens and coturn REST credentials, signed with node:crypto
  * only (no livekit-server-sdk dependency).
@@ -7,8 +9,17 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * LiveKit accepts a standard HS256 JWT whose `video` claim carries the
  * room grants (the same shape livekit-server-sdk's AccessToken produces):
  * `iss` is the API key, `sub` the participant identity, and the token is
- * verified by the SFU against the API secret. Nothing here talks to a
- * LiveKit server; minting is local crypto, so it is fully unit-testable.
+ * verified by the SFU against the API secret. Minting is local crypto, so
+ * it is fully unit-testable.
+ *
+ * Revocation talks to the SFU's Twirp HTTP API directly (the same
+ * endpoints livekit-server-sdk's RoomServiceClient calls):
+ * RemoveParticipant kicks a participant, UpdateParticipant rewrites a
+ * live participant's permission in place (demotion/promotion), and
+ * DeleteRoom ends a room for everyone. These helpers are best-effort by
+ * design: they never throw, so a missing/unreachable SFU cannot break
+ * the database operation that triggered the revocation; failures are
+ * logged (value-free) for the operator instead.
  *
  * TURN credentials follow coturn's REST scheme (`use-auth-secret`): the
  * username is `<unix-expiry>:<userId>` and the credential is
@@ -24,11 +35,18 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /** Roles the live router maps onto LiveKit grants. */
 export type LiveRole = "host" | "speaker" | "listener" | "broadcaster" | "viewer";
 
-/** Default join-token lifetime. Only joining needs the token; an
- * established session is not cut off when it expires, but reconnects
- * re-join, so keep it comfortably longer than a network blip. */
-export const LIVEKIT_TOKEN_TTL_SECONDS = 2 * 60 * 60;
-export const LIVEKIT_TOKEN_MAX_TTL_SECONDS = 12 * 60 * 60;
+/**
+ * Default join-token lifetime: 30 minutes. Only joining (and a full
+ * re-join after a dropped connection) needs the token; an established
+ * session is not cut off when it expires, and the web client does not
+ * refresh tokens mid-call, so the TTL must comfortably outlast the
+ * join handshake plus a network blip without leaving a leaked token
+ * usable for hours. A participant removed or demoted in the meantime
+ * is revoked on the SFU immediately (see the Twirp helpers below), and
+ * re-joining always re-checks membership/role before minting.
+ */
+export const LIVEKIT_TOKEN_TTL_SECONDS = 30 * 60;
+export const LIVEKIT_TOKEN_MAX_TTL_SECONDS = 60 * 60;
 /** Default lifetime of ephemeral TURN credentials. */
 export const TURN_CREDENTIAL_TTL_SECONDS = 60 * 60;
 
@@ -45,9 +63,12 @@ export type LiveKitGrants = {
 };
 
 /**
- * Grant matrix per role. Listeners/viewers subscribe and may send data
- * messages (reactions/chat) but cannot publish media; speakers and
- * broadcasters publish; only the host gets roomAdmin.
+ * Grant matrix per role. Listeners/viewers only subscribe: they cannot
+ * publish media and cannot publish data either — the web client never
+ * uses the LiveKit data channel (reactions/chat go through tRPC +
+ * realtime SSE), so granting it would only give a passive participant
+ * a broadcast channel nobody reads. Speakers and broadcasters publish;
+ * only the host gets roomAdmin.
  */
 export function grantsForRole(role: LiveRole, room: string): LiveKitGrants {
   switch (role) {
@@ -77,7 +98,7 @@ export function grantsForRole(role: LiveRole, room: string): LiveKitGrants {
         room,
         canPublish: false,
         canSubscribe: true,
-        canPublishData: true,
+        canPublishData: false,
       };
   }
 }
@@ -164,6 +185,9 @@ export function createLiveKitToken(input: CreateLiveKitTokenInput): LiveKitToken
   if (input.metadata) payload.metadata = input.metadata;
 
   const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(payload))}`;
+  // HS256 JWT signing for LiveKit;
+  // apiKey is the issuer id, not a password being hashed.
+  // codeql[js/insufficient-password-hash]
   const signature = createHmac("sha256", input.apiSecret).update(signingInput).digest();
   return {
     token: `${signingInput}.${base64Url(signature)}`,
@@ -223,6 +247,176 @@ export function verifyLiveKitToken(
 }
 
 // ---------------------------------------------------------------------------
+// Revocation via the LiveKit Twirp HTTP API (RoomService)
+// ---------------------------------------------------------------------------
+
+/** HTTP(S) base for Twirp calls, derived from the ws(s) signaling URL. */
+export function liveKitApiBaseUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "wss:") parsed.protocol = "https:";
+    else if (parsed.protocol === "ws:") parsed.protocol = "http:";
+    else if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    parsed.pathname = parsed.pathname.replace(/\/+$/, "");
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Short-lived admin token for RoomService calls, the same shape
+ * livekit-server-sdk mints: `roomAdmin` grant scoped to one room, no
+ * participant identity. Never hand this to a client.
+ */
+export function createLiveKitAdminToken(input: {
+  apiKey: string;
+  apiSecret: string;
+  room: string;
+  nowSeconds?: number;
+}): string {
+  if (!input.apiKey || !input.apiSecret) throw new Error("LiveKit API key/secret are required");
+  if (!input.room) throw new Error("LiveKit room is required");
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const header = { alg: "HS256", typ: "JWT" };
+  const payload = {
+    iss: input.apiKey,
+    iat: now,
+    nbf: now,
+    exp: now + 10 * 60,
+    video: { roomAdmin: true, room: input.room },
+  };
+  const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(payload))}`;
+  // HS256 JWT signing for LiveKit;
+  // apiKey is the issuer id, not a password being hashed.
+  // codeql[js/insufficient-password-hash]
+  const signature = createHmac("sha256", input.apiSecret).update(signingInput).digest();
+  return `${signingInput}.${base64Url(signature)}`;
+}
+
+export type LiveKitAdminResult =
+  | { ok: true }
+  | { ok: false; skipped: true; reason: "not-configured" }
+  | { ok: false; skipped: false; status?: number };
+
+export type LiveKitAdminDeps = {
+  env?: Record<string, string | undefined>;
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+};
+
+/**
+ * One Twirp RoomService call. Best-effort: unconfigured LiveKit is a
+ * silent skip, HTTP/network failures are logged value-free (method,
+ * room and status/error class only — never the token or secret) and
+ * reported in the result instead of throwing.
+ */
+async function liveKitRoomService(
+  method: "RemoveParticipant" | "UpdateParticipant" | "DeleteRoom",
+  room: string,
+  body: Record<string, unknown>,
+  deps: LiveKitAdminDeps,
+): Promise<LiveKitAdminResult> {
+  const config = readLiveKitConfig(deps.env);
+  if (!config.configured || !config.url || !config.apiKey || !config.apiSecret) {
+    return { ok: false, skipped: true, reason: "not-configured" };
+  }
+  const base = liveKitApiBaseUrl(config.url);
+  if (!base) {
+    console.error(`[livekit] ${method} skipped: LIVEKIT_URL is not a ws(s)/http(s) URL`);
+    return { ok: false, skipped: false };
+  }
+  try {
+    const response = await (deps.fetchFn ?? fetch)(
+      `${base}/twirp/livekit.RoomService/${method}`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${createLiveKitAdminToken({
+            apiKey: config.apiKey,
+            apiSecret: config.apiSecret,
+            room,
+          })}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 5_000),
+      },
+    );
+    if (response.ok) return { ok: true };
+    // Drain the body so the connection can be reused; the Twirp error
+    // text is not logged (it can echo request fields).
+    const errorBody = await response.text().catch(() => "");
+    // "Participant/room not found" means the desired end state already
+    // holds (they never connected, or already left) — that is success
+    // for a revocation, not an operator-visible failure.
+    if (response.status === 404 || /not[_ ]?found/i.test(errorBody)) return { ok: true };
+    console.error(`[livekit] ${method} for room ${room} failed with HTTP ${response.status}`);
+    return { ok: false, skipped: false, status: response.status };
+  } catch (error) {
+    console.error(`[livekit] ${method} for room ${room} failed: ${safeErrorSummary(error)}`);
+    return { ok: false, skipped: false };
+  }
+}
+
+/**
+ * Kick one participant from a room (member removed, waiting-room
+ * rejection, …). Their join token stays cryptographically valid until
+ * expiry, but re-joining re-checks membership before minting, and the
+ * SFU drops the live session now. A participant who is not connected
+ * is a no-op success on the SFU side (Twirp may answer not-found,
+ * which is logged but harmless).
+ */
+export function removeLiveKitParticipant(
+  room: string,
+  identity: string,
+  deps: LiveKitAdminDeps = {},
+): Promise<LiveKitAdminResult> {
+  return liveKitRoomService("RemoveParticipant", room, { room, identity }, deps);
+}
+
+/**
+ * Rewrite a connected participant's permission to match a new role,
+ * in place: demoting a speaker to listener stops their publishing
+ * (and data) without dropping them from the room, promoting does the
+ * reverse. Without this the old token's grants would hold until the
+ * participant happened to re-join.
+ */
+export function updateLiveKitParticipantRole(
+  room: string,
+  identity: string,
+  role: LiveRole,
+  deps: LiveKitAdminDeps = {},
+): Promise<LiveKitAdminResult> {
+  const grants = grantsForRole(role, room);
+  return liveKitRoomService(
+    "UpdateParticipant",
+    room,
+    {
+      room,
+      identity,
+      permission: {
+        can_subscribe: grants.canSubscribe,
+        can_publish: grants.canPublish,
+        can_publish_data: grants.canPublishData,
+        can_publish_sources: grants.canPublishSources ?? [],
+      },
+    },
+    deps,
+  );
+}
+
+/** End a room for everyone (live room / broadcast stopped by host). */
+export function deleteLiveKitRoom(
+  room: string,
+  deps: LiveKitAdminDeps = {},
+): Promise<LiveKitAdminResult> {
+  return liveKitRoomService("DeleteRoom", room, { room }, deps);
+}
+
+// ---------------------------------------------------------------------------
 // coturn REST credentials
 // ---------------------------------------------------------------------------
 
@@ -240,9 +434,12 @@ export type TurnConfig = {
 
 /**
  * Read TURN config. TURN_URLS is a comma-separated list (TURN_URL is a
- * single-URL alias); the legacy WEBRTC_TURN_* trio from the 1:1 call
- * code is honored as a static fallback so existing deployments keep
- * working when coturn REST credentials are introduced.
+ * single-URL alias). Ephemeral coturn REST credentials (from
+ * TURN_STATIC_AUTH_SECRET) are the supported production path: a static
+ * TURN account handed to every signed-in client is a permanent,
+ * unrevocable relay credential, so the legacy WEBRTC_TURN_* /
+ * TURN_USERNAME+TURN_PASSWORD fallback only counts as configured
+ * outside production (local dev against a hand-run coturn).
  */
 export function readTurnConfig(env: Record<string, string | undefined> = process.env): TurnConfig {
   const rawUrls = env.TURN_URLS ?? env.TURN_URL ?? env.WEBRTC_TURN_URL ?? "";
@@ -254,8 +451,9 @@ export function readTurnConfig(env: Record<string, string | undefined> = process
   const username = (env.TURN_USERNAME ?? env.WEBRTC_TURN_USERNAME)?.trim() || undefined;
   const credential = (env.TURN_PASSWORD ?? env.WEBRTC_TURN_CREDENTIAL)?.trim() || undefined;
   const realm = env.TURN_REALM?.trim() || undefined;
+  const staticAllowed = env.NODE_ENV !== "production" && Boolean(username && credential);
   return {
-    configured: urls.length > 0 && Boolean(secret || (username && credential)),
+    configured: urls.length > 0 && Boolean(secret || staticAllowed),
     urls,
     secret,
     username,
@@ -297,9 +495,11 @@ export type IceServer = { urls: string[]; username?: string; credential?: string
 
 /**
  * ICE servers for a user: public STUN always, plus TURN with ephemeral
- * credentials when a secret is configured (preferred), or the static
- * account as fallback. Returns `turnConfigured: false` when no TURN is
- * set up — calls then rely on STUN/host candidates only.
+ * per-user credentials (TTL TURN_CREDENTIAL_TTL_SECONDS) when a secret
+ * is configured. The static account is only ever returned outside
+ * production (see readTurnConfig); in production without a secret the
+ * result is STUN-only with `turnConfigured: false` rather than leaking
+ * a permanent relay password to clients.
  */
 export function iceServersForUser(
   userId: string,

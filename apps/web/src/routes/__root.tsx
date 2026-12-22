@@ -12,6 +12,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { MaintenanceGate } from "@/components/maintenance";
+import { StepUpDialogHost } from "@/components/step-up-dialog";
 import { AnnouncementBanner } from "@/components/admin/announcement-banner";
 import { Beta7Chrome } from "@/components/beta7/chrome";
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
@@ -90,6 +91,7 @@ function RootComponent() {
               <ExternalLinks />
             </MaintenanceGate>
             <AppNotifications />
+            <StepUpDialogHost />
           </I18nProvider>
         </AstryxTheme>
       </ThemeProvider>

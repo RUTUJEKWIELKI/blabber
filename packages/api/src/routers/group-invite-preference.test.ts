@@ -27,7 +27,7 @@ function fixture(initial: string) {
     },
     $transaction: async (fn: (tx: object) => Promise<unknown>) => fn(db),
   };
-  const caller = (id: string | null = "recipient") => accountRouter.createCaller({ db, session: id ? { user: { id } } : null } as never);
+  const caller = (id: string | null = "recipient") => accountRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id } } : null } as never);
   return { caller, updates, closes };
 }
 

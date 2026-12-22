@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { hashBotToken, issueBotToken } from "@blabber/api/lib/bot-token";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { stepUpState } from "@blabber/api/lib/step-up";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -9,7 +10,11 @@ import { z } from "zod";
 
 import { negotiateLanguage, translateServer, type ServerMessageKey, type SupportedLanguage } from "./i18n";
 
-type Session = { userId: string; sessionId: string };
+type Session = {
+  userId: string;
+  sessionId: string;
+  sessionCreatedAt: Date | string | null;
+};
 type OAuthOptions = {
   db: Database;
   apiOrigin: string;
@@ -110,6 +115,7 @@ function consentPage(input: {
   account: string;
   request: string;
   scopes: string[];
+  stepUpRequired: boolean;
 }) {
   const { app, account, developer, request, language } = input;
   const copy = (key: ServerMessageKey) => html(translateServer(language, key));
@@ -130,6 +136,9 @@ function consentPage(input: {
     "<p>" + copy("botOAuth.clientId") + " <code>" + html(app.id) + "</code></p>",
     "<p>" + copy("botOAuth.returnTo") + " <bdi><code>" + html(app.redirectUri) + "</code></bdi></p>",
     "<p>" + copy("botOAuth.revoke") + "</p>",
+    ...(input.stepUpRequired
+      ? ['<p role="alert"><strong>' + copy("botOAuth.stepUp") + "</strong></p>"]
+      : []),
     '<form method="post" action="/api/oauth/authorize">',
     '<input type="hidden" name="request" value="' + html(request) + '">',
     '<button type="submit" name="decision" value="deny">' + copy("botOAuth.deny") + '</button> ',
@@ -157,6 +166,17 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
   const register = budget("register", 5);
   const consent = budget("consent", 30);
   const redeem = budget("redeem-ip", 120);
+
+  // Issuing delegated access is a sensitive action (step-up,
+  // @blabber/api lib/step-up): consent on a stale session alone must
+  // not mint tokens. Denying never requires confirmation.
+  async function confirmed(current: Session): Promise<boolean> {
+    const state = await stepUpState({
+      user: { id: current.userId },
+      session: { id: current.sessionId, createdAt: current.sessionCreatedAt },
+    });
+    return state.confirmed;
+  }
 
   async function browser(req: FastifyRequest, reply: FastifyReply, management: boolean) {
     const { origin } = req.headers;
@@ -228,6 +248,7 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
       if (!input.success) return fail(reply, 400, "invalid_app");
       if (violatesContentPolicy(input.data.name, input.data.redirectUri)) return fail(reply, 400, "content_policy");
       const ownerId = current.userId;
+      if (!await confirmed(current)) return fail(reply, 403, "step_up_required");
       if (!await active(db, ownerId)) return fail(reply, 403, "account_unavailable");
       const created = await db.$transaction(async (tx) => {
         if (await tx.botOAuthApp.count({ where: { ownerId } }) >= 10) return null;
@@ -284,6 +305,7 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
         .header("Content-Security-Policy",
           "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + callbackOrigin)
         .send(consentPage({
+          stepUpRequired: !await confirmed(current),
           language: negotiateLanguage({ acceptLanguage: req.headers["accept-language"] }),
           app: client, request, scopes: requested.data,
           account: owner.username ? "@" + owner.username : owner.id,
@@ -299,6 +321,9 @@ export function registerBotOAuthRoutes(app: FastifyInstance, options: OAuthOptio
       }
       const input = approval.safeParse(req.body);
       if (!input.success) return fail(reply, 400, "invalid_request");
+      if (input.data.decision === "allow" && !await confirmed(current)) {
+        return fail(reply, 403, "step_up_required");
+      }
       const requestHash = digest(input.data.request);
       const sessionHash = digest(current.sessionId);
       const callback = await db.$transaction(async (tx) => {

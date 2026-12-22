@@ -51,6 +51,15 @@ const urlSchema = z
   .refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL starting with https://");
 type Person = { id: string; name: string; username: string | null; image: string | null };
 
+// A custom audience with nobody in it would silently hide the story from
+// everyone; the editor blocks it, and so must every API client.
+const hasCustomAudience = (value: { audience: string; customAudienceIds?: string[] }) =>
+  value.audience !== "custom" || Boolean(value.customAudienceIds?.length);
+const customAudienceError = {
+  path: ["customAudienceIds"],
+  message: "Pick at least one person for a custom audience",
+};
+
 async function usersById(db: any, ids: string[]): Promise<Map<string, Person>> {
   const unique = [...new Set(ids)].filter(Boolean);
   if (!unique.length) return new Map();
@@ -167,7 +176,7 @@ async function upsertPostMeta(db: any, me: string, postId: string, data: Record<
   return serializePostMeta(row);
 }
 
-function serializeStory(story: any, meta: any, me: string, seen: boolean) {
+export function serializeStory(story: any, meta: any, me: string, seen: boolean) {
   const coAuthors: Array<{ userId: string; status: string }> = Array.isArray(meta?.coAuthors) ? meta.coAuthors : [];
   return {
     id: story.id,
@@ -180,12 +189,14 @@ function serializeStory(story: any, meta: any, me: string, seen: boolean) {
     seen,
     mine: story.userId === me,
     audience: meta?.audience ?? "everyone",
-    customAudience: Array.isArray(meta?.customAudience) ? meta.customAudience : [],
+    // Who else was chosen or invited is the author's business, not every
+    // viewer's; a co-author still sees their own row and status.
+    customAudience: story.userId === me && Array.isArray(meta?.customAudience) ? meta.customAudience : [],
     archived: Boolean(meta?.archived),
     highlightId: meta?.highlightId ?? null,
     mediaType: meta?.mediaType ?? (story.mediaUrl ? "image" : "text"),
     elements: validateStoryElements(meta?.elements ?? []),
-    coAuthors,
+    coAuthors: story.userId === me ? coAuthors : coAuthors.filter((row) => row.userId === me),
     myCoAuthorStatus: coAuthors.find((row) => row.userId === me)?.status ?? null,
   };
 }
@@ -809,35 +820,44 @@ export const socialRouter = router({
         })
         .refine((value) => Boolean(value.mediaUrl || value.text || value.elements?.length), {
           message: "Add a photo or some text to your story",
-        }),
+        })
+        .refine(hasCustomAudience, customAudienceError),
     )
     .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
       const me = ctx.session.user.id;
       const elements = validateStoryElements(input.elements ?? []);
+      // The schema refine sees the raw layer count; incomplete layers are
+      // dropped by validation, so re-check what would actually publish.
+      if (!input.mediaUrl && !input.text && !elements.length) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Add a photo or some text to your story" });
+      }
       const coAuthorIds = [...new Set(input.coAuthorIds ?? [])].filter((id) => id !== me);
-      for (const id of coAuthorIds) await requireUser(db, id);
-      const story = await db.story.create({
-        data: {
-          userId: me,
-          mediaUrl: input.mediaUrl ?? null,
-          text: input.text ?? null,
-          background: input.background ?? null,
-          expiresAt: new Date(Date.now() + DAY_MS),
-        },
+      for (const id of coAuthorIds) await requireUser(ctx.db, id);
+      // A story without metadata is a legacy story visible to everyone.
+      // Commit the content and its visibility rules together, or neither.
+      return ctx.db.$transaction(async (tx) => {
+        const story = await tx.story.create({
+          data: {
+            userId: me,
+            mediaUrl: input.mediaUrl ?? null,
+            text: input.text ?? null,
+            background: input.background ?? null,
+            expiresAt: new Date(Date.now() + DAY_MS),
+          },
+        });
+        const meta = await tx.storyMeta.create({
+          data: {
+            storyId: story.id,
+            authorId: me,
+            audience: input.audience,
+            customAudience: input.audience === "custom" ? [...new Set(input.customAudienceIds ?? [])] : undefined,
+            coAuthors: coAuthorIds.length ? coAuthorIds.map((userId) => ({ userId, status: "invited" })) : undefined,
+            elements: elements.length ? elements : undefined,
+            mediaType: input.mediaUrl ? input.mediaType : "text",
+          },
+        });
+        return { story: serializeStory(story, meta, me, true) };
       });
-      const meta = await db.storyMeta.create({
-        data: {
-          storyId: story.id,
-          authorId: me,
-          audience: input.audience,
-          customAudience: input.audience === "custom" ? [...new Set(input.customAudienceIds ?? [])] : null,
-          coAuthors: coAuthorIds.length ? coAuthorIds.map((userId) => ({ userId, status: "invited" })) : null,
-          elements: elements.length ? elements : null,
-          mediaType: input.mediaUrl ? input.mediaType : "text",
-        },
-      });
-      return { story: serializeStory(story, meta, me, true) };
     }),
 
   setStoryAudience: protectedProcedure
@@ -846,7 +866,7 @@ export const socialRouter = router({
         storyId: z.string().min(1),
         audience: z.enum(["everyone", "closeFriends", "custom"]),
         customAudienceIds: z.array(z.string().min(1)).max(200).optional(),
-      }),
+      }).refine(hasCustomAudience, customAudienceError),
     )
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
@@ -925,6 +945,8 @@ export const socialRouter = router({
       const storyById = new Map(stories.map((story: any) => [story.id, story]));
       const sets = me ? await loadViewerSocialSets(db, me) : { closeFriendAuthorIds: new Set<string>() };
       return {
+        // Highlights with no story this viewer can see are just clutter
+        // (including legacy empties left by a failed two-step create).
         items: highlights.map((highlight: any) => ({
           id: highlight.id,
           title: highlight.title,
@@ -943,18 +965,54 @@ export const socialRouter = router({
               }),
             )
             .map(({ story, meta }: any) => serializeStory(story, meta, me, true)),
-        })),
+        })).filter((highlight: any) => highlight.stories.length > 0),
       };
     }),
 
   createHighlight: protectedProcedure
-    .input(z.object({ title: z.string().trim().min(1).max(40), coverUrl: urlSchema.nullish() }))
+    .input(z.object({
+      title: z.string().trim().min(1).max(40),
+      coverUrl: urlSchema.nullish(),
+      storyId: z.string().min(1).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db as any;
-      const highlight = await db.storyHighlight.create({
-        data: { ownerId: ctx.session.user.id, title: input.title, coverUrl: input.coverUrl ?? null },
+      const me = ctx.session.user.id;
+      if (!input.storyId) {
+        const highlight = await db.storyHighlight.create({
+          data: { ownerId: me, title: input.title, coverUrl: input.coverUrl ?? null },
+        });
+        return { id: highlight.id, title: highlight.title };
+      }
+      // Create-and-attach in one transaction: a failed attach leaves no
+      // empty highlight behind, and retrying the same save after a lost
+      // response returns the highlight it already made instead of a copy.
+      return db.$transaction(async (tx: any) => {
+        const story = await tx.story.findUnique({
+          where: { id: input.storyId }, select: { id: true, userId: true },
+        });
+        if (!story) throw new TRPCError({ code: "NOT_FOUND", message: "That story is gone" });
+        if (story.userId !== me) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Only your own stories can be highlighted" });
+        }
+        const meta = await tx.storyMeta.findUnique({ where: { storyId: story.id } });
+        if (meta?.highlightId) {
+          const existing = await tx.storyHighlight.findFirst({
+            where: { id: meta.highlightId, ownerId: me, title: input.title },
+            select: { id: true, title: true },
+          });
+          if (existing) return existing;
+        }
+        const highlight = await tx.storyHighlight.create({
+          data: { ownerId: me, title: input.title, coverUrl: input.coverUrl ?? null },
+        });
+        await tx.storyMeta.upsert({
+          where: { storyId: story.id },
+          create: { storyId: story.id, authorId: me, highlightId: highlight.id },
+          update: { highlightId: highlight.id },
+        });
+        return { id: highlight.id, title: highlight.title };
       });
-      return { id: highlight.id, title: highlight.title };
     }),
 
   deleteHighlight: protectedProcedure

@@ -5,6 +5,7 @@ import z from "zod";
 
 import { useI18n } from "@/lib/i18n";
 import { getServerOrigin } from "@/lib/server-url";
+import { requestStepUp } from "@/lib/step-up";
 
 const appSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
@@ -68,11 +69,19 @@ function AppPanel({ standalone }: { standalone: boolean }) {
     setBusy(true);
     setError(false);
     try {
-      const res = await request("", {
+      const init = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim(), redirectUri: redirectUri.trim() }),
-      });
+      };
+      let res = await request("", init);
+      // Registering an app needs a fresh identity confirmation.
+      if (res.status === 403) {
+        const data = await res.clone().json().catch(() => null);
+        if (data?.error === "step_up_required" && (await requestStepUp())) {
+          res = await request("", init);
+        }
+      }
       if (res.status !== 201) throw new Error("create");
       const { app } = createdSchema.parse(await res.json());
       setApps((items) => [app, ...(items ?? [])]);

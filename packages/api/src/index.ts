@@ -1,11 +1,24 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
-import { suspensionBlocksPath, suspensionCache } from "./lib/admin";
-import { assertAllowedContent, redactRestrictedContent } from "./lib/content-policy";
-import { metricsMiddleware } from "./lib/monitoring";
+import { isCanonicalUsername } from "@blabber/auth/username";
 
-export const t = initTRPC.context<Context>().create();
+import { suspensionBlocksPath, suspensionCache } from "./lib/admin";
+import { usernameBlocksPath } from "./lib/username-gate";
+import { assertAllowedContent, redactRestrictedContent } from "./lib/content-policy";
+import { maskTrpcErrorShape } from "./lib/error-sanitize";
+import { metricsMiddleware } from "./lib/monitoring";
+import { enforceTrpcRateLimit } from "./lib/trpc-rate-limit";
+
+export const t = initTRPC.context<Context>().create({
+  // Internal errors reach the client as a generic message only:
+  // Prisma/driver details (tables, constraints, user values) stay
+  // server-side. Deliberate user-facing errors keep their contract
+  // messages (the web UI maps them to i18n strings).
+  errorFormatter({ shape, error }) {
+    return maskTrpcErrorShape(shape, error.code);
+  },
+});
 
 export const router = t.router;
 
@@ -13,9 +26,23 @@ export const router = t.router;
 // admin monitoring tab reads (lib/monitoring.ts). Recording never
 // throws and adds no I/O. On protectedProcedure it sits after the
 // auth/suspension check below, so it measures handler time.
-export const publicProcedure = t.procedure.use(metricsMiddleware());
+//
+// Global rate limits (lib/trpc-rate-limit.ts) run on both procedure
+// kinds: category rules for expensive/abusable paths, generous
+// defaults elsewhere, keyed by user and/or the ctx.ip the HTTP layer
+// resolved. On protectedProcedure the limit sits right after the
+// session check, before the suspension lookup, so a flood costs one
+// counter hit instead of a database read.
+const rateLimitMiddleware = t.middleware(async ({ ctx, path, type, next }) => {
+  await enforceTrpcRateLimit({ ctx, path, type });
+  return next();
+});
 
-export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) => {
+export const publicProcedure = t.procedure
+  .use(metricsMiddleware())
+  .use(rateLimitMiddleware);
+
+export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
   if (!ctx.session) {
     throw new TRPCError({
       code: "UNAUTHORIZED",
@@ -23,6 +50,8 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) =>
       cause: "No session",
     });
   }
+  return next({ ctx: { ...ctx, session: ctx.session } });
+}).use(rateLimitMiddleware).use(async ({ ctx, next, path }) => {
   // Suspension enforcement (Etap 6, docs/admin.md): one cached lookup per
   // user per instance (30s TTL). Fails open before the admin migration
   // runs, because the suspendedUntil column does not exist yet. Suspended
@@ -42,6 +71,21 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next, path }) =>
         cause: "Suspended",
       });
     }
+  }
+  // Username requirement, enforced server-side (lib/username-gate.ts):
+  // the dialog is only the friendly face of this gate. The session user
+  // carries the handle and there is no cookie cache, so this costs no
+  // extra query and a just-claimed handle passes on the next request.
+  // Deliberately no "missing field means pass" fallback: Better Auth may
+  // omit a null handle from the session, which is exactly the account
+  // this gate exists for.
+  if (usernameBlocksPath(path) &&
+      !isCanonicalUsername((ctx.session.user as { username?: unknown }).username)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Username required",
+      cause: "UsernameRequired",
+    });
   }
   return next({
     ctx: {

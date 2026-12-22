@@ -27,7 +27,7 @@ function metadata(row: Token) {
   return { id, name, scopes, createdAt, expiresAt };
 }
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, sessionCreatedAt: Date = new Date()) {
   const app = Fastify({ logger: false });
   t.after(() => app.close());
   const tokens: Token[] = [];
@@ -85,7 +85,13 @@ function fixture(t: TestContext) {
   };
   registerBotRoutes(app, {
     db: db as unknown as Database, redis: null, webOrigins: [origin],
-    sessionUserId: async (req) => req.headers.cookie?.split("=")[1] ?? null,
+    // Fresh sign-in: step-up confirmed for token issuance.
+    sessionInfo: async (req) => {
+      const userId = req.headers.cookie?.split("=")[1];
+      return userId
+        ? { userId, sessionId: "session-" + userId, sessionCreatedAt }
+        : null;
+    },
   });
   const issue = async (scopes = ["posts:read"]) => {
     const response = await app.inject({
@@ -281,7 +287,9 @@ test("an unavailable token schema is never an empty list or a leaked database ex
     } } };
     registerBotRoutes(app, {
       db: db as unknown as Database, redis: null, webOrigins: [origin],
-      sessionUserId: async (req) => req.headers.cookie ? "owner" : null,
+      sessionInfo: async (req) => req.headers.cookie
+        ? { userId: "owner", sessionId: "session-owner", sessionCreatedAt: new Date() }
+        : null,
     });
     const url = prefix + "/tokens";
     assert.equal((await app.inject({ url })).statusCode, 401);
@@ -317,4 +325,23 @@ test("legacy and extended post bearers coexist after the extended issuance flag 
   assert.equal((await me(current.token)).statusCode, 200);
   assert.equal((await me(current.token.replace("ibot_", "ibdm_"))).statusCode, 401);
   assert.equal((await me(current.token.slice(0, -1))).statusCode, 401);
+});
+
+test("issuing a token requires step-up: stale session refused, grant accepted", async (t) => {
+  const stale = new Date(Date.now() - 60 * 60_000);
+  const { app, tokens } = fixture(t, stale);
+  const attempt = () => app.inject({
+    method: "POST", url: prefix + "/tokens", headers: session,
+    payload: { name: "Reader", scopes: ["posts:read"] },
+  });
+  const refused = await attempt();
+  assert.equal(refused.statusCode, 403);
+  assert.deepEqual(refused.json(), { error: "step_up_required" });
+  assert.equal(tokens.length, 0);
+  // Listing/revoking stay available on the stale session.
+  assert.equal((await app.inject({ url: prefix + "/tokens", headers: session })).statusCode, 200);
+  const { stepUpGrants } = await import("@blabber/api/lib/step-up");
+  await stepUpGrants().grant("session-owner", "owner");
+  assert.equal((await attempt()).statusCode, 201);
+  assert.equal(tokens.length, 1);
 });

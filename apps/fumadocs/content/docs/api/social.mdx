@@ -136,7 +136,10 @@ async function publishMeetupPoll(guestIds: string[]) {
 The author can change the audience with `social.setStoryAudience` using
 `{ storyId, audience, customAudienceIds? }`. `everyone` is the default;
 `closeFriends` uses the author's close-friend selection; `custom` accepts
-up to 200 user IDs. The author and accepted co-authors have access in the
+1–200 user IDs. An empty or missing `customAudienceIds` with
+`audience: "custom"` is rejected at validation on both
+`social.createStory2` and `social.setStoryAudience` — a custom story
+never silently falls back to a wider audience. The author and accepted co-authors have access in the
 story bar. Neither a custom audience nor a private account encrypts content.
 
 The editor accepts up to 30 elements. Use stable IDs of at most 40
@@ -322,6 +325,13 @@ Only the space owner can call `extras.updateSpaceGuide`. Send one action:
 Success returns `{ spaceId }`. Refetch detail after each write. The reader
 still needs access to a private discussion, and the pin is suppressed if the
 host loses their role. Deleting the discussion clears its reference.
+
+Only the space owner can call `extras.deleteSpace({ spaceId, confirmation })`.
+Type the exact current space name (including case). A successful response is
+`{ ok: true }`: the space, its guide and its pin are gone. Linked groups and
+channels are no longer in a space; their visibility, members and messages
+do not change. A wrong name is rejected with `BAD_REQUEST`; a missing space
+or a space owned by another user returns `NOT_FOUND`.
 
 ## Interests, matching and preferences
 

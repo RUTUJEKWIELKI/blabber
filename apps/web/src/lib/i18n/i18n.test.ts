@@ -315,8 +315,11 @@ describe("check-i18n audit script", () => {
     files.set(
       "apps/web/public/offline.html",
       `<h1 id="offline-heading">Offline heading</h1>` +
-        `<button id="offline-retry" type="button">Try again</button>` +
-        `<script>var MESSAGES = ${JSON.stringify(offlineMessages)};</script>\n`,
+        `<button id="offline-retry" type="button">Try again</button>\n`,
+    );
+    files.set(
+      "apps/web/public/offline.js",
+      `var MESSAGES = ${JSON.stringify(offlineMessages)};\n`,
     );
     files.set(
       "apps/web/index.html",

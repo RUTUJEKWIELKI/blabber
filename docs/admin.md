@@ -16,6 +16,12 @@ every counter, list, and action goes through tRPC (`admin.*`) to Postgres.
 3. Verify that mailbox (Settings → Account → resend verification), then sign in and open `/admin`. From there you can grant the
    `admin`/`moderator` role to other accounts (the `User.role` column); after granting the role
    in the database, the `ADMIN_EMAILS` entry can be removed.
+4. Enable two-factor authentication (TOTP or passkey) in Settings → Account.
+   Staff procedures require it server-side; until then `admin.me` reports
+   `staffTwoFactorRequired: true` and the panel shows a banner instead of
+   working controls. Enrolment is never gated, so the bootstrap admin
+   cannot lock themselves out. Destructive staff actions additionally
+   require a fresh step-up identity confirmation.
 
 ### Upgrading or operating without SMTP
 

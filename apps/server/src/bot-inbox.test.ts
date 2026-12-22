@@ -56,7 +56,7 @@ function fixture(t: TestContext) {
     },
   };
   registerBotInbox(app, db as unknown as Database);
-  const api = (id: string) => botChatRouter.createCaller({ db, session: { user: { id } } } as never);
+  const api = (id: string) => botChatRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   return { app, bot, row, api, owner, authLookups: () => authLookups, counts: () => ({ checks, writes }) };
 }
 

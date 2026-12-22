@@ -38,7 +38,7 @@ test("concurrent publishes, ack loss, edits and tombstones with real PostgreSQL"
     }
   });
   await db.user.createMany({ data: users });
-  const caller = (id: string) => postRouter.createCaller({ db, session: { user: { id } } as never });
+  const caller = (id: string) => postRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } as never });
   const api = caller(authorId);
   const attempt = { authorId, key: randomUUID() };
   const input = {
@@ -89,7 +89,7 @@ test("post mutations preserve newer writes and a single profile pin in PostgreSQ
 }, async (t) => {
   const db = localDatabase();
   const authorId = randomUUID();
-  const session = { user: { id: authorId } } as never;
+  const session = { user: { username: "fixture_user", id: authorId } } as never;
   const api = postRouter.createCaller({ db, session });
   t.after(async () => {
     try {

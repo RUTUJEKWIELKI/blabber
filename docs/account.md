@@ -22,7 +22,12 @@ email/password login works as before.
 | Deactivation | ✅ | profile hidden (profile + embeds), sign-out everywhere, login reactivates |
 | Account deletion | ✅ | 30-day grace, cancellation, `account-delete` job + hourly worker sweep |
 | Privacy center | ✅ | per-field field visibility, private account, who can message/call, read receipts, activity status |
-| Data export | ✅ | JSON + `mediaManifest` (URLs of all files: posts, messages, stories, avatar, banner) |
+| Data export | ✅ | Full JSON archive of user-owned domains + `mediaManifest` + completeness `manifest` (per-domain total/exported/cap/status, omitted secrets named); caps signalled, never silent; step-up + 5/hour rate limit + audit entry + email notice (`lib/data-export.ts`) |
+| Step-up confirmation | ✅ | Sensitive actions (export, deactivate, deletion, bot token issuing, OAuth app registration/consent, destructive staff actions) need a fresh session (≤10 min) or a 5-minute grant from `account.stepUp` (password/TOTP/backup code); passkey/OAuth accounts confirm by signing in again (`lib/step-up.ts`) |
+| Staff 2FA | ✅ | Moderator/admin procedures require TOTP or passkey server-side; `admin.me` stays readable with `staffTwoFactorRequired` so the first admin can enrol |
+| Bot token revocation | ✅ | Password change/reset/set deletes personal + OAuth-delegated bot tokens and clears bot DM tokens (`packages/auth/src/bot-tokens.ts`) |
+| Password policy | ✅ | min. 12 chars when set (existing shorter passwords still sign in); HIBP breached-password check, `HIBP_CHECK_ENABLED=false` disables |
+| Auth rate limits | ✅ | per-IP Better Auth rules in Redis + per-account sign-in backoff + reset/verification mail caps (`lib/auth-limits.ts`); no captcha yet (follow-up) |
 
 ## better-auth 1.7.30 — what is actually in the package
 

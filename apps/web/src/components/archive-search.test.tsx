@@ -13,7 +13,7 @@ import { routeTree } from "../routeTree.gen";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader", username: "reader" } } }),
 }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./post-card", () => ({

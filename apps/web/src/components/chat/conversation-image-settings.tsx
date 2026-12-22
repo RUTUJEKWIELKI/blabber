@@ -43,7 +43,7 @@ export function ConversationImageSettings({ conversation, viewerId, images }: {
       await trpcClient.chat.setConversationImage.mutate({ viewerId, conversationId: conversation.id, kind, image });
       if (!isSameViewer()) return;
       await Promise.all([
-        cache.invalidateQueries({ queryKey: conversationImagesKey(viewerId, conversation.id), exact: true }),
+        cache.invalidateQueries({ queryKey: conversationImagesKey(viewerId, conversation.id) }),
         cache.invalidateQueries({ queryKey: trpc.chat.getConversation.queryKey({ conversationId: conversation.id }), exact: true }),
         cache.invalidateQueries({ queryKey: trpc.chat.listConversations.pathKey() }),
         cache.invalidateQueries({ queryKey: trpc.chat.channelCatalog.pathKey() }),

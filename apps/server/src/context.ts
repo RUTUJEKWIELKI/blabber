@@ -1,17 +1,49 @@
 import type { Context as ApiContext } from "@blabber/api/context";
+import { resolveClientIp } from "@blabber/api/lib/client-ip";
 import type { CreateFastifyContextOptions } from "@trpc/server/adapters/fastify";
 import { fromNodeHeaders } from "better-auth/node";
 
-import { db } from "./services";
-import { auth } from "./services";
+import { auth, db, proxyTrust } from "./services";
 
 export async function createContext({ req }: CreateFastifyContextOptions): Promise<ApiContext> {
-  const session = await auth.api.getSession({
-    headers: fromNodeHeaders(req.headers),
-  });
+  const headers = fromNodeHeaders(req.headers);
+  const session = await auth.api.getSession({ headers });
   return {
     db,
     session,
+    // Same resolver as Fastify trustProxy and the auth route header
+    // rewrite, so tRPC rate limits, Better Auth and req.ip consumers
+    // all key on one client identity (lib/client-ip).
+    ip: resolveClientIp({
+      remoteAddress: req.raw.socket.remoteAddress,
+      forwardedFor: req.headers["x-forwarded-for"],
+      trust: proxyTrust,
+    }),
+    // Step-up proof verification (lib/step-up): Better Auth checks the
+    // password / TOTP / backup code against this request's session.
+    // Any auth error (wrong proof, lockout, no such factor) is a
+    // failed confirmation, never a 500.
+    stepUp: {
+      verify: async (method, secret) => {
+        try {
+          if (method === "password") {
+            const result = await auth.api.verifyPassword({
+              body: { password: secret },
+              headers,
+            });
+            return Boolean((result as { status?: boolean })?.status);
+          }
+          if (method === "totp") {
+            await auth.api.verifyTOTP({ body: { code: secret }, headers });
+            return true;
+          }
+          await auth.api.verifyBackupCode({ body: { code: secret }, headers });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
   };
 }
 

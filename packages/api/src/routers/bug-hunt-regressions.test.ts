@@ -45,7 +45,7 @@ function baseDb(overrides: Record<string, unknown> = {}) {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function caller(router: never, db: unknown, viewerId: string): any {
-  return t.createCallerFactory(router)({ db, session: { user: { id: viewerId } } } as never);
+  return t.createCallerFactory(router)({ db, session: { user: { username: "fixture_user", id: viewerId } } } as never);
 }
 
 describe("toggle race safety", () => {

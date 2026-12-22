@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { gifSearchUrl, parseGiphyResults, parseTenorResults, readGifConfig, searchGifs } from "./gif";
-import { readVapidConfig, sendPush } from "./push";
+import { isAllowedPushEndpoint, readVapidConfig, sendPush } from "./push";
 
 // Run with: ../../apps/server/node_modules/.bin/tsx --test src/lib/etap1-libs.test.ts
 
@@ -54,7 +54,7 @@ test("vapid config needs all three values", () => {
 });
 
 test("sendPush maps 410 to gone and success to ok", async () => {
-  const subscription = { endpoint: "https://push.example/1", p256dh: "k", auth: "a" };
+  const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/1", p256dh: "k", auth: "a" };
   const config = { publicKey: "a", privateKey: "b", subject: "mailto:x@example.com" };
   assert.deepEqual(
     await sendPush(subscription, { title: "t", body: "b" }, { config: null }),
@@ -99,4 +99,55 @@ test("GIF searches request strict ratings and drop restricted previews, unrated 
     { id: "missing", images: { original: gif } },
     { id: "bad-preview", rating: "g", images: { original: gif, preview_gif: explicit } },
   ] }), []);
+});
+
+test("push endpoint allowlist covers the browser push providers only", () => {
+  for (const endpoint of [
+    "https://fcm.googleapis.com/fcm/send/abc",
+    "https://android.googleapis.com/gcm/send/abc",
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://web.push.apple.com/Qabc",
+    "https://db5p.notify.windows.com/?token=abc",
+    "https://wns2-db5p.notify.windows.com/?token=abc",
+  ]) {
+    assert.equal(isAllowedPushEndpoint(endpoint, {}), true, endpoint);
+  }
+  for (const endpoint of [
+    "https://push.example/1",
+    "http://fcm.googleapis.com/fcm/send/abc",
+    "https://fcm.googleapis.com.evil.example/fcm/send/abc",
+    "https://evilfcm.googleapis.com/fcm/send/abc",
+    "https://user:pass@fcm.googleapis.com/fcm/send/abc",
+    "https://fcm.googleapis.com:8443/fcm/send/abc",
+    "https://169.254.169.254/latest/meta-data",
+    "https://localhost:3000/trpc",
+    "not a url",
+  ]) {
+    assert.equal(isAllowedPushEndpoint(endpoint, {}), false, endpoint);
+  }
+  // Operator extension for self-hosted push distributors.
+  assert.equal(
+    isAllowedPushEndpoint("https://push.example.org/up/1", { PUSH_ALLOWED_HOSTS: "push.example.org" }),
+    true,
+  );
+  assert.equal(
+    isAllowedPushEndpoint("https://a.push.example.org/up/1", { PUSH_ALLOWED_HOSTS: "*.push.example.org" }),
+    true,
+  );
+});
+
+test("sendPush refuses a non-allowlisted endpoint without sending", async () => {
+  let sent = false;
+  const result = await sendPush(
+    { endpoint: "https://169.254.169.254/latest/meta-data", p256dh: "k", auth: "a" },
+    { title: "t", body: "b" },
+    {
+      config: { publicKey: "a", privateKey: "b", subject: "mailto:x@example.com" },
+      send: async () => {
+        sent = true;
+      },
+    },
+  );
+  assert.equal(sent, false);
+  assert.deepEqual(result, { ok: false, gone: true, error: "push endpoint not allowed" });
 });

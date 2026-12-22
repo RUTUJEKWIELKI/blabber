@@ -3,9 +3,11 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { effectiveRole, isStaff } from "../lib/admin";
+import { assertStaffTwoFactor, assertStepUp, type StepUpSession, hasPasskey } from "../lib/step-up";
 import { INTEREST_SLUGS } from "../lib/extras";
 import { viewerExclusions } from "../lib/features";
 import { enqueueJob } from "../lib/jobs";
+import { createPresignedDownloadUrls, isOwnUploadKey } from "../lib/s3";
 import {
   ALL_INTEREST_SLUGS,
   EXTRA_INTEREST_SLUGS,
@@ -16,6 +18,7 @@ import {
   canAsk,
   canManageProject,
   capsuleDTO,
+  capsulePrivateKey,
   conversationStarters,
   isCapsuleOpen,
   matchScoreV2,
@@ -42,7 +45,35 @@ const urlSchema = z
   .max(1000)
   .refine((v) => /^https?:\/\/\S+$/i.test(v), "Enter a full URL starting with https://");
 
-type Ctx = { db: any; session: { user: { id: string; email?: string | null } } };
+type Ctx = {
+  db: any;
+  session: { user: { id: string; email?: string | null } } & StepUpSession;
+};
+
+/**
+ * Capsule media may reference a private upload (voice notes use the
+ * chat presign purpose): store only the object key, never a public URL
+ * for it, and only when the caller owns the key. Public/external URLs
+ * pass through unchanged.
+ */
+function normalizeCapsuleMedia(value: string, userId: string): string {
+  const key = capsulePrivateKey(value);
+  if (!key) return value;
+  if (!isOwnUploadKey(key, userId)) throw badRequest("Invalid attachment");
+  return key;
+}
+
+/** Presigned GETs for every private capsule media value in `capsules`. */
+async function resolveCapsuleMedia(
+  capsules: Array<{ mediaUrls?: string[]; audioUrl?: string | null }>,
+): Promise<Map<string, string>> {
+  const keys = capsules.flatMap((capsule) =>
+    [...(capsule.mediaUrls ?? []), capsule.audioUrl ?? ""]
+      .map(capsulePrivateKey)
+      .filter((key): key is string => Boolean(key)),
+  );
+  return keys.length ? createPresignedDownloadUrls(keys) : new Map();
+}
 const me = (ctx: Ctx) => ctx.session.user.id;
 const db = (ctx: Ctx) => ctx.db as any;
 
@@ -246,14 +277,21 @@ async function notify(
     .catch(() => undefined);
 }
 
-async function requireStaff(ctx: Ctx) {
+async function requireStaff(ctx: Ctx, options: { stepUp?: boolean } = {}) {
   const row = await db(ctx).user.findUnique({
     where: { id: me(ctx) },
-    select: { role: true, email: true, emailVerified: true },
+    select: { role: true, email: true, emailVerified: true, twoFactorEnabled: true },
   });
   if (!row) throw forbidden("Staff only");
   const role = effectiveRole(row);
   if (!isStaff(role)) throw forbidden("Staff only");
+  await assertStaffTwoFactor(db(ctx), me(ctx), {
+    totp: Boolean(row.twoFactorEnabled),
+    passkey: row.twoFactorEnabled
+      ? false
+      : await hasPasskey(db(ctx), me(ctx)),
+  });
+  if (options.stepUp) await assertStepUp(ctx.session);
   return role;
 }
 
@@ -1620,6 +1658,10 @@ export const uniqueRouter = router({
         body: z.string().trim().min(1).max(10000),
         mediaUrls: z.array(urlSchema).max(10).default([]),
         audioUrl: urlSchema.optional(),
+        // Private voice-note object key (chat presign purpose); stored
+        // as-is in the audioUrl column and resolved to a presigned GET
+        // on read. Preferred over audioUrl for private uploads.
+        audioKey: z.string().trim().max(500).optional(),
         recipientIds: z.array(z.string().min(1)).min(1).max(20),
         opensAt: z.string().datetime(),
       }),
@@ -1646,13 +1688,14 @@ export const uniqueRouter = router({
           throw forbidden("You cannot send a capsule to a blocked user");
         }
       }
+      const audio = input.audioKey ?? input.audioUrl ?? null;
       const capsule = await db(c).timeCapsule.create({
         data: {
           authorId: me(c),
           title: input.title,
           body: input.body,
-          mediaUrls: input.mediaUrls,
-          audioUrl: input.audioUrl ?? null,
+          mediaUrls: input.mediaUrls.map((url) => normalizeCapsuleMedia(url, me(c))),
+          audioUrl: audio ? normalizeCapsuleMedia(audio, me(c)) : null,
           opensAt,
           recipients: { create: recipientIds.map((userId) => ({ userId })) },
         },
@@ -1695,11 +1738,14 @@ export const uniqueRouter = router({
         ...capsule.recipients.map((r: any) => r.userId),
       ]),
     );
+    const resolvedMedia = await resolveCapsuleMedia(all);
     const shape = (capsule: any) => ({
       ...capsuleDTO(
         capsule,
         me(c),
         capsule.recipients.map((r: any) => r.userId),
+        new Date(),
+        resolvedMedia,
       ),
       author: personDTO(users.get(capsule.authorId)),
       recipients: capsule.recipients.map((r: any) => personDTO(users.get(r.userId))),
@@ -1728,8 +1774,9 @@ export const uniqueRouter = router({
       }
       await lazyOpenCapsules(c, [capsule]);
       const users = await usersById(c, [capsule.authorId, ...recipientIds]);
+      const resolvedMedia = await resolveCapsuleMedia([capsule]);
       return {
-        ...capsuleDTO(capsule, me(c), recipientIds),
+        ...capsuleDTO(capsule, me(c), recipientIds, new Date(), resolvedMedia),
         author: personDTO(users.get(capsule.authorId)),
         recipients: recipientIds.map((id: string) => personDTO(users.get(id))),
       };
@@ -2007,7 +2054,7 @@ export const uniqueRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const c = ctx as Ctx;
-      await requireStaff(c);
+      await requireStaff(c, { stepUp: true });
       const ask = await db(c).askQuestion.findUnique({ where: { id: input.askId } });
       if (!ask) throw notFound("Question not found");
       if (input.action === "delete") {

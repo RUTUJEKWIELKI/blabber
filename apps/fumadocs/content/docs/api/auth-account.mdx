@@ -103,13 +103,45 @@ restart it. Missing or invalid values use 3.
 
 | HTTP | Access | Input | Result or error |
 | --- | --- | --- | --- |
-| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 403 if the invite gate rejects the request, 422 for a duplicate email |
+| POST `/sign-up/email` | Public, invite if required | `name`, `email`, `password`, `username`, `betaInviteCode?`, `callbackURL?`, `rememberMe?` and optional profile fields | `{ user, token }` and a session cookie; 400 `INVALID_USERNAME`, 403 if the invite gate rejects the request, 409 `USERNAME_TAKEN` or `USERNAME_RESERVED`, or 422 for a duplicate account |
 | POST `/sign-in/email` | Public | `email`, `password`, `rememberMe?`, `callbackURL?` | `{ user, token, redirect, url? }` or a pending second factor; 401 `INVALID_EMAIL_OR_PASSWORD` |
 | GET `/get-session` | Public | None | `{ user, session }` or `null` when signed out |
 | POST `/sign-out` | Browser cookies | No input needed | `{ success: true }`; also clears the device's saved multi-session entries |
 
-The web form checks a trimmed name of 2–50 characters. Passwords must be
-8–128 characters; `confirmPassword` is a form field, not part of the HTTP body.
+The web form checks a trimmed name of 2–50 characters. New, changed and
+reset passwords must be 12–128 characters and must not appear in the
+Have I Been Pwned breach corpus (checked with k-anonymity; a match is
+400 `PASSWORD_COMPROMISED`). Existing shorter passwords still sign in —
+the minimum applies when a password is set, not when it is verified.
+`confirmPassword` is a form field, not part of the HTTP body.
+
+Auth endpoints are rate-limited per client IP (shared across instances
+when Redis is configured; production only), and password sign-in adds a
+per-account backoff: repeated failures block the (email, IP) pair, then
+the account across addresses, then a stuffing address across accounts,
+each only for the rest of a 15-minute window — never a permanent
+lockout, and a successful sign-in clears the pair/account counters.
+Password-reset and verification mail are capped per address and per IP;
+over-cap requests get the same generic success response and no mail.
+Limited requests answer 429 with a `Retry-After` header; clients should
+back off instead of retrying immediately. Client IPs are resolved from
+the declared proxy topology — see
+[configuration](../configuration.mdx#reverse-proxy-and-client-ip).
+Choose a unique username of 3–20 ASCII letters, digits or underscores. It is
+stored in lowercase and does not change the display name. Reserved handles
+(staff and impersonation names such as `admin` or `support`, product names,
+and route words such as `settings` or `login`) cannot be claimed at sign-up,
+through `user.claimMyUsername`, or by renaming; those paths answer 409
+`USERNAME_RESERVED` (tRPC: `CONFLICT`, "That username is reserved"). An older
+account that already owns a reserved handle keeps it and is never locked
+out — reservation blocks claiming a name, not possessing one.
+Older and federated accounts may not have one yet. Until they claim a
+canonical username (`user.claimMyUsername`), the API rejects their other
+procedures with `FORBIDDEN` ("Username required"); claiming the handle,
+suspension appeals, and account management (sessions, privacy, export,
+deactivation, deletion) stay reachable, as do sign-out and password
+recovery. A stored handle that is not in canonical form (for example with
+spaces or uppercase) counts as unclaimed and is normalized by claiming it.
 For optional fields see [profile settings](#privacy-and-profile-settings).
 
 If another person claims the last use after validation, the sign-up response
@@ -186,6 +218,13 @@ inferring it from a successful sign-in.
 Both email links expire after one hour. The web flow starts at
 `/forgot-password`. After reset, send the user to `/login`. A reset is
 different from changing a known password while signed in.
+
+Changing, resetting or first setting a password **revokes every bot
+token** on the account: personal and OAuth-delegated tokens are deleted
+and bot accounts lose their DM token. A password reset is the
+compromise-recovery path, so credentials minted before it must not
+survive it. Issue fresh tokens afterwards; see the
+[bot API](../bot-api.mdx).
 
 `smtpConfigured` checks for `SMTP_HOST` and `SMTP_FROM`, not successful
 delivery. The server queues mail for the worker and falls back to direct
@@ -276,6 +315,43 @@ check the web origin, RP ID, session freshness and database migration. A
 cancelled browser prompt does not mean the credential was created. Keep an
 alternative sign-in method before removing a passkey.
 
+## Step-up confirmation for sensitive actions
+
+A signed-in session alone is not enough for the most sensitive actions.
+The server additionally requires a **fresh identity confirmation**
+(step-up) for: data export (`account.exportData`, `safety.exportData`),
+deactivation (`account.deactivate`), deletion requests
+(`account.requestDeletion`), issuing bot tokens
+(`botAccount.issueToken`, `POST /api/bots/v1/tokens`), registering a bot
+OAuth app and approving a bot OAuth consent, and destructive staff
+actions (see [administration](./admin-operations.mdx)). Revoking a token
+never requires step-up.
+
+Confirmation works two ways, checked server-side on every call:
+
+- **Fresh session.** A session created at most 10 minutes ago counts as
+  confirmed. Every sign-in produces one — password, TOTP, passkey or
+  OAuth — so an OAuth-only account without a password confirms simply by
+  signing in again with its provider (or a passkey).
+- **Step-up grant.** `account.stepUp` verifies a password, TOTP code or
+  backup code through Better Auth and mints a grant bound to the current
+  session for 5 minutes. Confirmation attempts are rate limited per
+  account (10 per 10 minutes).
+
+| tRPC | Access | Input | Result or error |
+| --- | --- | --- | --- |
+| Q `account.stepUpStatus` | Session | None | `{ confirmed, until, via, methods: { password, totp, passkey, oauthProviders }, freshWindowMinutes, grantMinutes }` |
+| M `account.stepUp` | Session | `{ method: "password" \| "totp" \| "backupCode", secret }` | `{ confirmed: true, until, via: "grant" }`; `FORBIDDEN` with `That confirmation did not match` for a wrong or unavailable proof |
+
+A refused sensitive call fails with `FORBIDDEN` and the stable message
+`Step-up authentication required` (the REST bot-token endpoint returns
+`403` with `{ "error": "step_up_required" }`). Clients should ask the
+user to confirm — the web app shows a dialog driven by
+`account.stepUpStatus` and retries the call once — instead of treating
+it as a permission error. Grants live in Redis when `REDIS_URL` is set,
+otherwise in per-instance memory; if Redis is unreachable the gate fails
+closed and the user confirms again.
+
 ## Sessions and login history
 
 There are two different lists in settings. **Sessions** belong to one
@@ -342,7 +418,7 @@ API. They only affect existing eligibility and presentation rules.
 | M `account.setFieldVisibility` | Session | `{ field, visibility }` | `{ fieldVisibility }` with stored overrides |
 | M `account.updatePrivacy` | Session | Partial privacy object below | `{ ok: true }`; re-read `account.status` for current values |
 | Q `user.profile` | Session | `userId` or `username`, `previewAsOther?`; ID takes precedence | Viewer-specific profile; `NOT_FOUND` for missing or deactivated profiles viewed by others |
-| M `user.updateProfile` | Session | Partial profile object below | Updated owner profile; `CONFLICT` for a taken username |
+| M `user.updateProfile` | Session | Partial profile object below | Updated owner profile; `CONFLICT` for a taken or reserved username |
 | POST `/update-user` | Session | `name`, `image` or supported additional fields | `{ status: true }`; not an email-change operation |
 
 ### Field visibility
@@ -392,14 +468,19 @@ move existing chats or encrypt messages.
 
 ### Editing a profile
 
+| tRPC | Access | Input | Result |
+| --- | --- | --- | --- |
+| Q `user.myUsername` | Session | None | `{ id, username }` for the current account; older or federated accounts may still have no username |
+| M `user.claimMyUsername` | Session | `{ expectedUserId, username }` | Sets the first username on the current account and returns `{ id, username }`; preserves an existing handle and rejects an account mismatch, a taken name or a reserved name |
+
 For `user.updateProfile`, omit unchanged fields. Clear nullable fields with
 `null` and clear links with `[]`. Use the tRPC mutation for validation
-feedback. The Better Auth sign-up and update hooks can trim or drop invalid
-optional fields, so read back the result.
+feedback. A username cannot be cleared once set; omit it when updating other
+fields. Read back the result after updating profile data.
 
 | Fields | Constraints |
 | --- | --- |
-| `name`, `username` | Name 2–50 characters. Nullable username 3–20 ASCII letters, digits or underscores, stored lowercase |
+| `name`, `username` | Name 2–50 characters. Username 3–20 ASCII letters, digits or underscores, stored lowercase |
 | `bio`, `country`, `city`, `statusText`, `bannerStyle` | Nullable text, up to 160, 60, 60, 80 and 40 characters respectively |
 | `website`, `bannerUrl` | Nullable HTTP(S) URLs, up to 200 and 500 characters respectively |
 | `profileLinks` | Up to three entries, each with a `label` of 1–30 characters and an HTTP(S) `url` up to 300 |
@@ -423,31 +504,54 @@ user out. These are separate actions.
 
 | tRPC | Access | Input | Result |
 | --- | --- | --- | --- |
-| Q `account.exportData` | Session | None | Account JSON with `exportedAt` and `mediaManifest`; limits below |
-| Q `safety.exportData` | Session | None | Smaller snapshot: profile, up to 1,000 posts, bookmarks, following, followers, up to 500 notifications and likes; no media manifest |
-| M `account.deactivate` | Session | None | `{ deactivated: true }`; sets `deactivatedAt` and removes all sessions for this account |
+| Q `account.exportData` | Session + step-up | None | Full account JSON with `exportedAt`, `mediaManifest` and a completeness `manifest`; limits below |
+| Q `safety.exportData` | Session + step-up | None | The same full archive as `account.exportData` (kept as an alias for the safety settings surface) |
+| M `account.deactivate` | Session + step-up | None | `{ deactivated: true }`; sets `deactivatedAt` and removes all sessions for this account |
 | M `account.reactivate` | Session | None | `{ deactivated: false }`; clears deactivation. Creating a new session also triggers reactivation |
-| M `account.requestDeletion` | Session | Exactly `{ "confirm": "DELETE" }` | `{ deleteAfter, alreadyRequested }`; repeating a pending request preserves the original deadline |
+| M `account.requestDeletion` | Session + step-up | Exactly `{ "confirm": "DELETE" }` | `{ deleteAfter, alreadyRequested }`; repeating a pending request preserves the original deadline |
 | M `account.cancelDeletion` | Session | None | `{ cancelled }`; false if missing, already cancelled or completed |
 
 ### What the account export contains
 
-This is a bounded snapshot, **not an archive of every file or conversation**.
-There is no pagination argument. The capped lists are newest first.
+The export covers the user-owned domains of the account: profile and
+preferences, posts (with post metadata, edit history and collaborations),
+sent messages, stories and highlights, bookmarks and collections, likes,
+reposts and poll votes, the social graph (follows, requests, mutes,
+blocks, friendships, followed hashtags), conversations the user takes
+part in, reactions, events and RSVPs, spaces, boards, custom feeds,
+saved searches and search history, interests, journal entries, guestbook
+and ask questions (an anonymous asker stays anonymous in the recipient's
+export), polls, challenges, goals, projects, time capsules, sticker
+packs, reports filed, appeals, warnings, badges, feedback, sessions and
+login events, connected accounts, passkey and bot-token **metadata**
+(never secrets), bot accounts and OAuth apps, and the user's own
+admin-audit entries.
 
-| JSON keys | Scope |
-| --- | --- |
-| `profile`, `fieldVisibility`, `deactivatedAt`, `exportedAt` | Selected profile fields, visibility overrides, deactivation time and export time |
-| `posts` | Up to 5,000 authored posts including replies, with edit and deletion timestamps where present |
-| `messages` | Up to 5,000 messages **sent by this user**, not other participants' messages |
-| `stories` | Up to 1,000, including expiry times |
-| `notifications`, `loginEvents` | Up to 500 received notifications and 200 login events |
-| `bookmarks`, `following`, `followers`, `likes` | Bookmark and relationship records; no explicit row cap in this query |
-| `mediaManifest` | Deduplicated HTTP(S) references `{ url, kind, sourceId? }` for avatar, banner, post images, message media and stories |
+The export is synchronous JSON, so each domain has a generous cap —
+posts and sent messages 10,000 rows, stories and notifications 2,000,
+login events 1,000, most other domains 5,000, newest first. Truncation
+is **never silent**: the `manifest` object lists every domain with its
+total row count, how many rows were exported, the cap and a status
+(`ok`, `truncated`, `unavailable` when a table is not migrated yet, or
+`redacted`), plus an `omitted` list naming what is excluded by design
+and why. `manifest.complete` is true only when every domain exported
+fully. Clients should warn the user when it is false; the web app does.
 
-The manifest keeps the first occurrence of each URL, not the file bytes.
-Keep the JSON private: it may include direct messages, IP addresses and
-personal information. Do not send session cookies to external media hosts.
+Omitted by design: password hashes, TOTP secrets and backup codes,
+session and bot token secrets, OAuth access/refresh tokens, push
+endpoints and keys (only the subscription count is exported),
+invite/share/domain-verification tokens, other people's messages (only
+messages the user sent are included), media file bytes (URLs are listed
+in `mediaManifest`), and short-lived operational data such as call
+signals and verification tokens. Post references in bookmarks and likes
+are redacted when the post is no longer readable by the owner.
+
+Exports require step-up confirmation, are rate limited to 5 per hour
+per account, write an `account.export` audit-log entry, and send a
+notice email to the account address (the archive itself is only
+downloaded in the browser, never attached). Keep the JSON private: it
+may include direct messages, IP addresses and personal information. Do
+not send session cookies to external media hosts.
 
 ### Follow the deletion state
 

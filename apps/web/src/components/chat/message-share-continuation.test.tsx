@@ -10,7 +10,7 @@ import { routeTree } from "@/routeTree.gen";
 import { trpc } from "@/utils/trpc";
 
 const auth = vi.hoisted(() => ({ signedIn: false }));
-const session = () => auth.signedIn ? { user: { id: "reader", name: "Reader" } } : null;
+const session = () => auth.signedIn ? { user: { id: "reader", name: "Reader", username: "reader" } } : null;
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
     useSession: () => ({ data: session(), isPending: false }),

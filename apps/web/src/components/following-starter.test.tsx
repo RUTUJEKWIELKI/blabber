@@ -12,7 +12,7 @@ import { DEFAULT_QUIET_PREFS, setQuietPrefs } from "./unique/quiet";
 
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader", username: "reader" } } }),
 }));
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./extras/notes-bar", () => ({ NotesBar: () => null }));

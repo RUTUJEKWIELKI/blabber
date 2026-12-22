@@ -29,11 +29,15 @@ export const Route = createFileRoute("/_auth/time-capsule")({
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.timeCapsule") }] }),
 });
 
-/** Voice note via the chat presign purpose (audio allowlist lives there). */
-async function uploadAudio(blob: Blob): Promise<string> {
+/**
+ * Voice note via the chat presign purpose (audio allowlist lives
+ * there). The object is private: only its key is sent to the API
+ * (reads resolve to a presigned GET); the preview plays the local blob.
+ */
+async function uploadAudio(blob: Blob): Promise<{ key: string; previewUrl: string }> {
   const contentType = blob.type.split(";")[0] || "audio/webm";
-  const { publicUrl } = await uploadToStorage(blob, "chat", contentType);
-  return publicUrl;
+  const { key } = await uploadToStorage(blob, "chat", contentType);
+  return { key, previewUrl: URL.createObjectURL(blob) };
 }
 
 type CapsuleItem = {
@@ -164,7 +168,8 @@ function TimeCapsulePage() {
   const [recipients, setRecipients] = useState<UniquePerson[]>([]);
   const [toSelf, setToSelf] = useState(false);
   const [mediaUrls, setMediaUrls] = useState<string[]>([]);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioKey, setAudioKey] = useState<string | null>(null);
+  const [audioPreview, setAudioPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -183,7 +188,8 @@ function TimeCapsulePage() {
         setRecipients([]);
         setToSelf(false);
         setMediaUrls([]);
-        setAudioUrl(null);
+        setAudioKey(null);
+        setAudioPreview(null);
         toast.success(t("unique.capsuleCreated"));
         await invalidate();
       },
@@ -226,7 +232,10 @@ function TimeCapsulePage() {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         setUploading(true);
         uploadAudio(blob)
-          .then(setAudioUrl)
+          .then(({ key, previewUrl }) => {
+            setAudioKey(key);
+            setAudioPreview(previewUrl);
+          })
           .catch(onError)
           .finally(() => setUploading(false));
       };
@@ -258,7 +267,7 @@ function TimeCapsulePage() {
               title: title.trim(),
               body: body.trim(),
               mediaUrls,
-              audioUrl: audioUrl ?? undefined,
+              audioKey: audioKey ?? undefined,
               recipientIds,
               opensAt: new Date(opensAt).toISOString(),
             });
@@ -361,15 +370,18 @@ function TimeCapsulePage() {
                 )}
                 {recording ? t("unique.capsuleAudioStop") : t("unique.capsuleAudioRecord")}
               </Button>
-              {audioUrl && (
+              {audioPreview && (
                 <>
-                  <audio controls src={audioUrl} preload="metadata" />
+                  <audio controls src={audioPreview} preload="metadata" />
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     className="min-h-11 text-destructive rounded-full font-semibold"
-                    onClick={() => setAudioUrl(null)}
+                    onClick={() => {
+                      setAudioKey(null);
+                      setAudioPreview(null);
+                    }}
                   >
                     {t("unique.capsuleAudioRemove")}
                   </Button>

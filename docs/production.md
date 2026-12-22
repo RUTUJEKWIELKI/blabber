@@ -106,6 +106,26 @@ signaling and file domains to their intended services over a protected
 network. An internal service name such as `minio:9000` is only reachable
 on the Docker network. Do not expose the MinIO console as a files URL.
 
+Client IP identification: rate limits and session records key on the
+client IP, resolved by one resolver
+([client-ip.ts](../packages/api/src/lib/client-ip.ts)) feeding Fastify
+`trustProxy`, Better Auth `trustedProxies` and the tRPC context. The
+operator declares the proxy: `TRUSTED_PROXIES` (comma-separated proxy
+IPs/CIDRs; `X-Forwarded-For` is honored only from those socket peers)
+or `TRUST_PROXY_HOPS` (appending-proxy count for platforms like Vercel
+whose edge addresses cannot be listed; only when the API is reachable
+exclusively through them). With neither set the header is ignored and
+the socket peer is the client — spoof-proof, but all users behind an
+undeclared proxy share its address in per-IP limits. Production
+Compose pins the backend subnet (`172.30.0.0/24`, `BACKEND_SUBNET`)
+and the Caddy address (`172.30.0.2`, `CADDY_IP`) and defaults
+`TRUSTED_PROXIES` to it; changing the subnet means changing all three
+together and recreating the Docker network on existing deployments.
+Self-host Compose does the same with `172.31.0.2`. An external proxy in
+front of `127.0.0.1:3000` needs `TRUSTED_PROXIES` set to the address
+the server sees it from (often the Docker bridge gateway), or
+`TRUSTED_PROXIES=` (empty) plus `TRUST_PROXY_HOPS=1`.
+
 Notes:
 
 - `LIVEKIT_URL` must be `wss://live.example.com` — a browser on an HTTPS

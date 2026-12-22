@@ -19,7 +19,7 @@ test("project membership never silently enrolls anyone in its chat", {
   const owner = randomUUID(), a = randomUUID(), b = randomUUID(), applicant = randomUUID(), outsider = randomUUID();
   const ids = [owner, a, b, applicant, outsider];
   const projectId = randomUUID();
-  const caller = (id: string) => uniqueRouter.createCaller({ db, session: { user: { id } } } as never);
+  const caller = (id: string) => uniqueRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   const open = (id: string) => caller(id).ensureProjectChat({ projectId });
   t.after(async () => {
     try {

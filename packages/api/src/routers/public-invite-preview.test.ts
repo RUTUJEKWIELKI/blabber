@@ -74,7 +74,7 @@ function fixture() {
       },
     },
   };
-  const caller = (id: string | null) => chatRouter.createCaller({ db, session: id ? { user: { id } } : null } as never);
+  const caller = (id: string | null) => chatRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id } } : null } as never);
   const enable = (viewerId: string, enabled: boolean) => caller(viewerId).setPublicInvitePreview({ conversationId, viewerId, enabled });
   return { caller, enable, db: db as never, row, assets, members, reads: () => ({ queries, assetReads }), linkProject: () => { projectChat = true; }, unavailable: () => { missing = true; } };
 }

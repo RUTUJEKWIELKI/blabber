@@ -15,9 +15,15 @@ Availability depends on the host, your account, membership and browser.
 ## Join and sign in
 
 1. On `/register`, choose **Personal** or **Business**, enter a name,
-   email and password of at least eight characters, then confirm the
-   password. **Add profile details (optional)** lets you choose a username
-   now or leave it for later. Business accounts show a business label.
+   email, a **username** and a password of at least 12 characters, then
+   confirm the password. The username is required: 3–20 letters, digits
+   or underscores, stored in lowercase. Names that are already taken or
+   reserved (staff, product and route names such as `admin`, `support`
+   or `settings`) are refused — pick another one. Passwords found in
+   known breach corpora are refused too. **Add profile details
+   (optional)** only covers the extra profile fields. Business accounts
+   show a business label. An older account without a username is asked
+   to claim one before it can use the app normally.
 2. If registration is invite-only, follow your invitation or enter the
    **Beta invite code** and wait for validation. Without a code, go to
    the landing page (`/`) while signed out and choose **Join the waitlist**.
@@ -156,7 +162,10 @@ material off the feed and use a trusted private channel instead.
 
 On **Home → Stories**, choose **Add story**. Write text or add media,
 then try a poll, quiz, countdown or question box. Choose the audience
-before **Publish story**. Stories last 24 hours in the story bar. Use
+before **Publish story**: everyone, close friends, or a custom list of
+people you pick. A custom audience needs at least one person — an
+empty selection cannot be published. Tap through stories in the viewer
+to react or reply. Stories last 24 hours in the story bar. Use
 **Archive** to find older stories, or **Save to a highlight** to put one
 on your profile. Reactions and replies go to messages.
 
@@ -242,7 +251,9 @@ matches, enable **Hide me from matches** under **Settings → Discovery**.
    an unassigned discussion you own or administer. Use **Pin discussion**
    to feature one at the top or **Unpin** to remove the highlight. Only the
    space owner has these controls. Direct messages cannot be added. A pin
-   never grants access to a private conversation.
+   never grants access to a private conversation. To remove a space you own, choose
+   **Delete space** and type its exact name. This removes the space and its
+   guide, not the linked conversations, their members or their messages.
 
 ### Questions and future messages
 
@@ -515,7 +526,17 @@ it.
    field visibility, contact permissions, read receipts and activity status.
    For an automation, use the [Bot API](./bot-api.mdx) with the narrowest
    scope needed. Never give a bot your password or session cookie.
-4. Use **Download JSON export** before closing the account. **Deactivate
+4. Sensitive actions — downloading your data export, deactivating or
+   deleting the account, issuing bot tokens — can ask you to confirm
+   your identity again (password, authenticator code, backup code or a
+   fresh sign-in), even while you are signed in. Changing or resetting
+   your password revokes all bot tokens, including OAuth-delegated ones
+   and bot DM tokens; issue fresh ones afterwards if you still need
+   them.
+5. Use **Download JSON export** before closing the account. The export
+   carries a completeness manifest: if it reports truncated or
+   unavailable sections, the archive is not the whole account.
+   **Deactivate
    temporarily** and **Delete account** are different actions. Deletion
    requires typing `DELETE`. If a deletion is scheduled, check the date
    shown and choose **Cancel deletion** before the deadline to keep the account.

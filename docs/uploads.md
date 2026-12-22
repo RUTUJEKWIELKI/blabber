@@ -62,18 +62,21 @@ is published. Restricting a post later cannot revoke its existing image URLs.
 2. The server validates the type and size, checks the request limit, generates the key
    `uploads/<userId>/<uuid>.<ext>`, and returns:
    ```ts
-   { uploadUrl, publicUrl, key, expiresIn: 300 }
+   { uploadUrl, publicUrl, key, expiresIn: 300, cacheControl }
    ```
 3. The client does a `PUT uploadUrl` with the file bytes within 300 s. **It must send
    exactly these headers** (they are part of the signature; a different header = `403`):
    - `Content-Type: <the same type as in step 1>`
-   - `Cache-Control: public, max-age=31536000, immutable`
+   - `Cache-Control: <cacheControl from step 2>` (`public, max-age=31536000,
+     immutable` for public purposes, `private, no-store` for `chat`)
    - `Content-Length` is set by the browser — it must equal the `size` from step 1
      (the signature enforces the exact size, so a larger file than
      declared cannot be uploaded).
 4. After a successful PUT, the client saves `publicUrl` where the image is to
    appear: the post's `imageUrl`, `image` (avatar), or the profile's `bannerUrl`
-   (`user.updateProfile`, `null` removes the banner).
+   (`user.updateProfile`, `null` removes the banner). For `purpose: "chat"`
+   `publicUrl` is empty by design — store only `key` and let reads resolve to
+   a presigned GET.
 
 Procedure errors (the messages are a contract with the UI, which maps them to i18n):
 
@@ -237,9 +240,14 @@ exposed via tRPC.
   (`protectedProcedure`); rate limit 30 presigns / 10 min / user.
   The limiter is **in-memory and per server instance** — with several
   instances the effective limit multiplies, and a restart resets it.
-- A presign does not create an object: abandoned uploads leave no junk
-  in the bucket, but uploaded and never-attached images remain (no GC).
-  Deleting images/the banner does not delete the object from the bucket.
+- A presign does not create an object. An upload that landed but was
+  never attached (abandoned draft) can be cleaned up with
+  `upload.deleteUpload { key }`: ownership is proven by the
+  `uploads/<userId>/...` key, foreign keys answer `NOT_FOUND`, and the
+  worker's reference-checked `s3-delete` job keeps any object still
+  used by content. The story editor queues this automatically when
+  draft media is replaced, removed, or finishes uploading after the
+  editor closed.
 - S3 keys should have permissions only for this bucket
   (`s3:PutObject` on `uploads/*`; `GetObject` only if the bucket is private).
 

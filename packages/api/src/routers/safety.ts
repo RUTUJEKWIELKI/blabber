@@ -1,13 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../index";
-import { authorizedNotificationHistory, notify } from "../lib/notifications";
+import { notify } from "../lib/notifications";
 import { VISIBLE_POST_WHERE } from "../lib/post-visibility";
-import { exportPostReferences } from "../lib/post-export";
 import { readablePostIds } from "../lib/social";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { normalizeHashtag } from "../lib/text";
 import { accountSelect, peopleAccess } from "../lib/people-privacy";
+import { runDataExport } from "../lib/data-export";
 
 // Unblock and unmute controls need identity, not bios or activity counts.
 const personSelect = { id: true, name: true, username: true, image: true } as const;
@@ -144,23 +144,13 @@ export const safetyRouter = router({
     }
     return { tag, following: true };
   }),
-  exportData: protectedProcedure.query(async ({ ctx }) => {
-    const me = ctx.session.user.id;
-    const [profile, posts, bookmarks, following, followers, notifications, likes] = await Promise.all([
-      ctx.db.user.findUnique({ where: { id: me }, select: { id: true, name: true, email: true, username: true, bio: true, website: true, city: true, country: true, createdAt: true, isPrivate: true, statusText: true, profileLinks: true } }),
-      ctx.db.post.findMany({ where: { authorId: me }, orderBy: { createdAt: "desc" }, take: 1000, select: { id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true, imageAlt: true, scheduledAt: true, viewCount: true, createdAt: true, editedAt: true, deletedAt: true } }),
-      ctx.db.bookmark.findMany({ where: { userId: me }, include: { collection: { select: { name: true } } } }),
-      ctx.db.follow.findMany({ where: { followerId: me }, select: { followingId: true, createdAt: true } }),
-      ctx.db.follow.findMany({ where: { followingId: me }, select: { followerId: true, createdAt: true } }),
-      ctx.db.notification.findMany({ where: { recipientId: me }, orderBy: { createdAt: "desc" }, take: 500, select: { id: true, type: true, actorId: true, postId: true, readAt: true, createdAt: true } }),
-      ctx.db.like.findMany({ where: { userId: me }, select: { postId: true, createdAt: true } }),
-    ]);
-    return {
-      exportedAt: new Date().toISOString(), profile, following, followers,
-      ...await exportPostReferences(ctx.db, me, posts, bookmarks, likes),
-      notifications: await authorizedNotificationHistory(ctx.db, me, notifications),
-    };
-  }),
+  /**
+   * Same full export as account.exportData (lib/data-export.ts):
+   * step-up confirmed, rate limited, audited, completeness manifest
+   * included. Kept as an alias so both settings surfaces download
+   * the identical archive.
+   */
+  exportData: protectedProcedure.query(({ ctx }) => runDataExport(ctx as never)),
   collections: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.bookmarkCollection.findMany({ where: { userId: ctx.session.user.id }, include: { _count: { select: { bookmarks: true } } }, orderBy: { createdAt: "asc" } });
     return rows.map((r: any) => ({ id: r.id, name: r.name, count: r._count.bookmarks }));

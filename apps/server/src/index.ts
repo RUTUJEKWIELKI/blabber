@@ -5,8 +5,11 @@
 import "dotenv/config";
 
 import { parseOrigins } from "@blabber/auth";
+import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
+import { safeErrorSummary } from "@blabber/api/lib/error-sanitize";
 import { closeSharedRedisClient, createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { TRPC_BATCH_MAX, trpcBatchSize } from "@blabber/api/lib/trpc-batch";
 import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
@@ -26,7 +29,7 @@ import { registerInvitePreviewRoutes } from "./invite-preview";
 import { loggablePath, logTrpcError, registerMaintenance, replyAlreadySent } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { registerRealtimeRoutes } from "./realtime";
-import { auth, db, prepareBetaSignup, releaseBetaSignup } from "./services";
+import { auth, authGuard, db, prepareBetaSignup, proxyTrust, releaseBetaSignup } from "./services";
 import { startWorker } from "./worker";
 
 // CORS_ORIGIN may hold several comma-separated origins. Outside
@@ -58,6 +61,14 @@ const baseCorsConfig = {
 };
 
 const fastify = Fastify({
+  // Declared proxy topology only (TRUSTED_PROXIES / TRUST_PROXY_HOPS,
+  // services.ts): req.ip then matches the client-ip resolver used for
+  // tRPC limits and the auth header rewrite below. Undeclared = false,
+  // so a client-supplied X-Forwarded-For is never trusted.
+  trustProxy: fastifyTrustProxy(proxyTrust),
+  // Explicit cap (Fastify's default): the largest legitimate bodies
+  // are batched tRPC inputs; media goes through presigned uploads.
+  bodyLimit: 1_048_576,
   logger: {
     serializers: {
       req(request) {
@@ -85,9 +96,15 @@ registerBotRoutes(fastify, {
   db,
   webOrigins: configuredOrigins,
   allowOAuth: botOAuthEnabled,
-  sessionUserId: async (req) => {
+  sessionInfo: async (req) => {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    return session?.user.id ?? null;
+    return session
+      ? {
+          userId: session.user.id,
+          sessionId: session.session.id,
+          sessionCreatedAt: session.session.createdAt,
+        }
+      : null;
   },
 });
 
@@ -99,7 +116,13 @@ if (botOAuthEnabled) {
     allowLocalRedirects: ENV.NODE_ENV !== "production",
     session: async (req) => {
       const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-      return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+      return current
+        ? {
+            userId: current.user.id,
+            sessionId: current.session.id,
+            sessionCreatedAt: current.session.createdAt,
+          }
+        : null;
     },
   });
 }
@@ -118,9 +141,20 @@ fastify.route({
         // Hop-by-hop / framing headers must not be forwarded: the body
         // is re-serialized below (and may shrink when betaInviteCode is
         // stripped), so a copied content-length would lie about it.
-        if (["content-length", "host", "connection", "transfer-encoding"].includes(key)) return;
+        // Forwarded-IP headers are replaced below with the resolved
+        // client IP: Better Auth cannot see the socket peer, so the
+        // raw chain would let a direct caller forge its identity for
+        // session tracking and the per-IP auth limiter.
+        if (["content-length", "host", "connection", "transfer-encoding",
+          "x-forwarded-for", "x-real-ip", "forwarded"].includes(key)) return;
         if (value) headers.append(key, value.toString());
       });
+      const clientIp = resolveClientIp({
+        remoteAddress: request.raw.socket.remoteAddress,
+        forwardedFor: request.headers["x-forwarded-for"],
+        trust: proxyTrust,
+      });
+      headers.set("x-forwarded-for", clientIp);
       // Closed beta gate (Etap Beta 7): email sign-up may carry a
       // betaInviteCode. Validate + park the approval before Better Auth
       // creates the user, and never forward the code field itself.
@@ -146,12 +180,52 @@ fastify.route({
         betaReservationId = prepared.reservationId;
         body = rest;
       }
+      // Per-account auth limits (lib/auth-limits): sign-in backoff is
+      // checked before the password is verified and recorded from the
+      // outcome below; reset/verification mail over the cap is dropped
+      // silently with the same generic success Better Auth returns,
+      // so the response never reveals whether the address exists.
+      const authEmail = body && typeof body.email === "string" ? body.email : "";
+      const isSignIn = request.method === "POST" && url.pathname.endsWith("/sign-in/email");
+      if (isSignIn) {
+        const check = await authGuard.checkSignIn(authEmail, clientIp);
+        if (!check.allowed) {
+          return reply
+            .header("Retry-After", String(check.retryAfterSeconds))
+            .header("X-Retry-After", String(check.retryAfterSeconds))
+            .status(429)
+            .send({
+              message: "Too many requests. Please try again later.",
+              code: "RATE_LIMITED",
+            });
+        }
+      }
+      if (request.method === "POST" &&
+          (url.pathname.endsWith("/request-password-reset") ||
+           url.pathname.endsWith("/forget-password"))) {
+        if (!(await authGuard.allowPasswordResetMail(authEmail, clientIp))) {
+          return reply.status(200).send({
+            status: true,
+            message: "If this email exists in our system, check your email for the reset link",
+          });
+        }
+      }
+      if (request.method === "POST" && url.pathname.endsWith("/send-verification-email")) {
+        if (!(await authGuard.allowVerificationMail(authEmail, clientIp))) {
+          return reply.status(200).send({ status: true });
+        }
+      }
       const req = new Request(url.toString(), {
         method: request.method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
       });
       const response = await auth.handler(req);
+      if (isSignIn && response.status === 401) {
+        await authGuard.recordSignIn(authEmail, clientIp, false);
+      } else if (isSignIn && response.status === 200) {
+        await authGuard.recordSignIn(authEmail, clientIp, true);
+      }
       if (betaReservationId && response.status >= 400) {
         // Sign-up did not create the account: return the claimed use
         // immediately instead of waiting for the reservation TTL.
@@ -182,6 +256,13 @@ fastify.route({
 fastify.addHook("onRequest", async (request, reply) => {
   const path = request.url.split("?", 1)[0]!;
   if (path !== "/trpc" && !path.startsWith("/trpc/")) return;
+  // Batch cap (lib/trpc-batch): the web client splits at the same
+  // maxItems, so only hand-crafted amplification batches hit this.
+  let decodedPath = path;
+  try { decodedPath = decodeURIComponent(path); } catch { /* malformed escapes: count raw */ }
+  if (trpcBatchSize(decodedPath) > TRPC_BATCH_MAX) {
+    return reply.code(413).send({ error: "batch_too_large", max: TRPC_BATCH_MAX });
+  }
   // tRPC includes authenticated reads and one-time credential responses.
   reply.header("Cache-Control", "private, no-store");
   // Non-browser clients may omit Origin. Browser-supplied origins are
@@ -207,7 +288,9 @@ fastify.register(fastifyTRPCPlugin, {
         fastify.log.warn({ event: "PRIVATE_PROCEDURE_ERROR", code: error.code });
         return;
       }
-      console.error(`Error in tRPC handler on path '${path}':`, error);
+      // Class/code only: full errors echo user values and credentials.
+      // The sanitized detail goes to ErrorLog via logTrpcError.
+      console.error(`Error in tRPC handler on path '${path}':`, safeErrorSummary(error));
       logTrpcError(db as never, path, error);
     },
   } satisfies FastifyTRPCPluginOptions<AppRouter>["trpcOptions"],
@@ -287,7 +370,7 @@ async function shutdown(signal: string): Promise<void> {
     console.log("[shutdown] clean");
     process.exit(0);
   } catch (error) {
-    console.error("[shutdown] failed", error);
+    console.error("[shutdown] failed", safeErrorSummary(error));
     process.exit(1);
   }
 }

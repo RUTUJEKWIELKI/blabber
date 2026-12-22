@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { protectedProcedure, publicProcedure, router } from "../index";
 import {
-  buildMediaManifest,
   configuredProviders,
   deletionDate,
   deletionState,
@@ -14,10 +13,30 @@ import {
   smtpConfigured,
 } from "../lib/account";
 import { contentPreferencesInput, presentContentPreferences, readContentPreferences } from "../lib/content-preferences";
+import { runDataExport } from "../lib/data-export";
 import { enqueueJob } from "../lib/jobs";
-import { authorizedNotificationHistory } from "../lib/notifications";
+import { createSharedRateLimiter } from "../lib/rate-limit";
 import { isMissingTableError } from "../lib/social";
-import { exportPostReferences } from "../lib/post-export";
+import {
+  assertStepUp,
+  STEP_UP_FRESH_MS,
+  STEP_UP_GRANT_MS,
+  STEP_UP_INVALID_MESSAGE,
+  stepUpGrants,
+  stepUpMethods,
+  stepUpState,
+} from "../lib/step-up";
+
+/**
+ * Step-up confirmation attempts (lib/step-up.ts). Better Auth already
+ * locks TOTP after repeated failures; this bounds password guessing
+ * through the confirmation dialog per account.
+ */
+const stepUpAttemptBudget = createSharedRateLimiter({
+  name: "step-up-attempts",
+  limit: 10,
+  windowMs: 10 * 60_000,
+});
 
 /**
  * Account & security (Etap 5, docs/account.md). Auth mechanics (email
@@ -333,9 +352,73 @@ export const accountRouter = router({
       return { ok: true };
     }),
 
+  /* ---------------- step-up confirmation ---------------- */
+
+  /**
+   * Whether this session currently counts as confirmed identity, and
+   * which proofs the account can present (lib/step-up.ts). Drives the
+   * confirmation dialog; sensitive procedures enforce server-side
+   * regardless of what the client shows.
+   */
+  stepUpStatus: protectedProcedure.query(async ({ ctx }) => {
+    const [state, methods] = await Promise.all([
+      stepUpState(ctx.session),
+      stepUpMethods(ctx.db as any, ctx.session.user.id),
+    ]);
+    return {
+      confirmed: state.confirmed,
+      until: state.until?.toISOString() ?? null,
+      via: state.via,
+      methods,
+      freshWindowMinutes: STEP_UP_FRESH_MS / 60_000,
+      grantMinutes: STEP_UP_GRANT_MS / 60_000,
+    };
+  }),
+
+  /**
+   * Re-prove identity with a password, TOTP code or backup code
+   * (verified by Better Auth through the injected verifier) and mint
+   * a short grant bound to this session. Passkey/OAuth accounts
+   * confirm by signing in again instead — that produces a fresh
+   * session, which the same gate accepts.
+   */
+  stepUp: protectedProcedure
+    .input(
+      z.strictObject({
+        method: z.enum(["password", "totp", "backupCode"]),
+        secret: z.string().min(1).max(256),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const sessionId = (ctx.session.session as any)?.id as string | undefined;
+      if (!sessionId) throw new TRPCError({ code: "UNAUTHORIZED" });
+      if (!(await stepUpAttemptBudget.allow(userId))) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many requests. Please try again later.",
+        });
+      }
+      const methods = await stepUpMethods(ctx.db as any, userId);
+      const available =
+        input.method === "password" ? methods.password : methods.totp;
+      if (!available || !ctx.stepUp) {
+        throw new TRPCError({ code: "FORBIDDEN", message: STEP_UP_INVALID_MESSAGE });
+      }
+      const verified = await ctx.stepUp
+        .verify(input.method, input.secret)
+        .catch(() => false);
+      if (!verified) {
+        throw new TRPCError({ code: "FORBIDDEN", message: STEP_UP_INVALID_MESSAGE });
+      }
+      const until = await stepUpGrants().grant(sessionId, userId);
+      return { confirmed: true, until: until.toISOString(), via: "grant" as const };
+    }),
+
   /* ---------------- deactivation & deletion ---------------- */
 
   deactivate: protectedProcedure.mutation(async ({ ctx }) => {
+    await assertStepUp(ctx.session);
     const userId = ctx.session.user.id;
     return withAccountLock(ctx.db, userId, async (tx) => {
       const deactivatedAt = new Date();
@@ -367,6 +450,7 @@ export const accountRouter = router({
   requestDeletion: protectedProcedure
     .input(z.object({ confirm: z.literal("DELETE") }))
     .mutation(async ({ ctx }) => {
+      await assertStepUp(ctx.session);
       const userId = ctx.session.user.id;
       const result = await withAccountLock(ctx.db, userId, async (tx) => {
         const existing = await readLatestDeletion(tx, userId);
@@ -414,78 +498,11 @@ export const accountRouter = router({
 
   /* ---------------- export ---------------- */
 
-  /** Full export: safety.exportData superset + media manifest (every
-   *  file URL referenced, so the actual media can be downloaded). */
-  exportData: protectedProcedure.query(async ({ ctx }) => {
-    const db = ctx.db as any;
-    const me = ctx.session.user.id;
-    const [profile, posts, messages, stories, bookmarks, following, followers, notifications, likes, state, loginEvents] =
-      await Promise.all([
-        db.user.findUnique({
-          where: { id: me },
-          select: {
-            id: true, name: true, email: true, emailVerified: true, username: true, bio: true,
-            website: true, city: true, country: true, image: true, bannerUrl: true,
-            createdAt: true, isPrivate: true, statusText: true, profileLinks: true,
-          },
-        }),
-        db.post.findMany({
-          where: { authorId: me },
-          orderBy: { createdAt: "desc" },
-          take: 5000,
-          select: {
-            id: true, content: true, parentId: true, quotedPostId: true, imageUrl: true,
-            imageAlt: true, linkUrl: true, scheduledAt: true, viewCount: true,
-            createdAt: true, editedAt: true, deletedAt: true,
-          },
-        }),
-        db.message.findMany({
-          where: { senderId: me },
-          orderBy: { createdAt: "desc" },
-          take: 5000,
-          select: { id: true, conversationId: true, content: true, mediaUrl: true, mediaType: true, mediaName: true, createdAt: true },
-        }),
-        db.story.findMany({
-          where: { userId: me },
-          orderBy: { createdAt: "desc" },
-          take: 1000,
-          select: { id: true, mediaUrl: true, text: true, createdAt: true, expiresAt: true },
-        }),
-        db.bookmark.findMany({ where: { userId: me }, include: { collection: { select: { name: true } } } }),
-        db.follow.findMany({ where: { followerId: me }, select: { followingId: true, createdAt: true } }),
-        db.follow.findMany({ where: { followingId: me }, select: { followerId: true, createdAt: true } }),
-        db.notification.findMany({
-          where: { recipientId: me },
-          orderBy: { createdAt: "desc" },
-          take: 500,
-          select: { id: true, type: true, actorId: true, postId: true, readAt: true, createdAt: true },
-        }),
-        db.like.findMany({ where: { userId: me }, select: { postId: true, createdAt: true } }),
-        accountState(db, me),
-        db.loginEvent
-          ? db.loginEvent.findMany({ where: { userId: me }, orderBy: { createdAt: "desc" }, take: 200 }).catch(() => [])
-          : Promise.resolve([]),
-      ]);
-    const mediaManifest = buildMediaManifest([
-      { url: profile?.image, kind: "avatar" },
-      { url: profile?.bannerUrl, kind: "banner" },
-      ...posts.map((post: any) => ({ url: post.imageUrl, kind: "post-image", sourceId: post.id })),
-      ...messages.map((message: any) => ({ url: message.mediaUrl, kind: `message-${message.mediaType ?? "media"}`, sourceId: message.id })),
-      ...stories.map((story: any) => ({ url: story.mediaUrl, kind: "story-media", sourceId: story.id })),
-    ]);
-    return {
-      exportedAt: new Date().toISOString(),
-      profile,
-      fieldVisibility: normalizeFieldVisibility(state?.fieldVisibility),
-      deactivatedAt: state?.deactivatedAt ?? null,
-      ...await exportPostReferences(db, me, posts, bookmarks, likes),
-      messages,
-      stories,
-      following,
-      followers,
-      notifications: await authorizedNotificationHistory(db, me, notifications),
-      loginEvents,
-      mediaManifest,
-    };
-  }),
+  /**
+   * Full data export with completeness manifest (lib/data-export.ts):
+   * step-up confirmed, rate limited, audited, and announced by email.
+   * Truncation and unavailable domains are signalled in the manifest,
+   * never silent.
+   */
+  exportData: protectedProcedure.query(({ ctx }) => runDataExport(ctx as never)),
 });

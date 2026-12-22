@@ -112,6 +112,180 @@ export function createSharedRateLimiter(options: {
 }
 
 /* ------------------------------------------------------------------ */
+/* Shared counter (auth backoff, mail caps, Better Auth storage)       */
+/* ------------------------------------------------------------------ */
+
+const INCR_TTL_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return {count, redis.call('PTTL', KEYS[1])}
+`;
+
+const GET_TTL_SCRIPT = `
+local count = redis.call('GET', KEYS[1])
+if not count then return {0, 0} end
+return {tonumber(count), redis.call('PTTL', KEYS[1])}
+`;
+
+export type CounterState = { count: number; ttlMs: number };
+
+export type SharedCounter = {
+  /** Record one hit in a fixed window anchored at the first hit. */
+  increment: (key: string, windowMs: number) => Promise<CounterState>;
+  /** Current state without recording; null when no window is active. */
+  get: (key: string) => Promise<CounterState | null>;
+  reset: (key: string) => Promise<void>;
+  backend: () => "redis" | "memory";
+};
+
+/**
+ * Fixed-window counter with the same Redis-or-memory degradation as
+ * createSharedRateLimiter, for callers that need the count and the
+ * remaining window (sign-in backoff, Better Auth's storage contract)
+ * rather than a plain allow/deny. Never throws: while Redis is down
+ * the per-instance memory window still enforces a local budget.
+ */
+export function createSharedCounter(options: {
+  name: string;
+  redis?: RedisEvalClient | null;
+  env?: Record<string, string | undefined>;
+  timeoutMs?: number;
+  now?: () => number;
+  breaker?: CircuitBreaker;
+}): SharedCounter {
+  const now = options.now ?? Date.now;
+  const timeoutMs = options.timeoutMs ?? 250;
+  const breaker =
+    options.breaker ??
+    new CircuitBreaker(`redis-counter:${options.name}`, {
+      failureThreshold: 3,
+      resetMs: 30_000,
+      now,
+    });
+  const memory = new Map<string, { count: number; expiresAt: number }>();
+  let lastBackend: "redis" | "memory" = "memory";
+  const redisKey = (key: string) => rateLimitRedisKey(options.name, key);
+
+  const memoryState = (key: string): CounterState | null => {
+    const entry = memory.get(redisKey(key));
+    if (!entry || entry.expiresAt <= now()) return null;
+    return { count: entry.count, ttlMs: entry.expiresAt - now() };
+  };
+
+  async function viaRedis<T>(
+    run: (client: RedisEvalClient) => Promise<T>,
+    fallback: () => T,
+  ): Promise<T> {
+    const client =
+      options.redis === undefined ? getSharedRedisClient(options.env) : options.redis;
+    if (!client) {
+      lastBackend = "memory";
+      return fallback();
+    }
+    try {
+      const result = await breaker.run(() =>
+        withTimeout(run(client), timeoutMs, "redis counter"),
+      );
+      lastBackend = "redis";
+      return result;
+    } catch {
+      lastBackend = "memory";
+      return fallback();
+    }
+  }
+
+  const parseState = (raw: unknown, windowMs: number): CounterState => {
+    const [count, ttl] = Array.isArray(raw) ? raw : [raw, windowMs];
+    return {
+      count: Number(count) || 0,
+      ttlMs: Number(ttl) > 0 ? Number(ttl) : windowMs,
+    };
+  };
+
+  return {
+    backend: () => lastBackend,
+    async increment(key, windowMs) {
+      return viaRedis(
+        async (client) =>
+          parseState(
+            await client.eval(INCR_TTL_SCRIPT, 1, redisKey(key), windowMs),
+            windowMs,
+          ),
+        () => {
+          const current = memoryState(key);
+          if (!current) {
+            if (memory.size > 10_000) {
+              for (const [k, v] of memory) {
+                if (v.expiresAt <= now()) memory.delete(k);
+              }
+            }
+            memory.set(redisKey(key), { count: 1, expiresAt: now() + windowMs });
+            return { count: 1, ttlMs: windowMs };
+          }
+          const entry = memory.get(redisKey(key))!;
+          entry.count += 1;
+          return { count: entry.count, ttlMs: current.ttlMs };
+        },
+      );
+    },
+    async get(key) {
+      return viaRedis(
+        async (client) => {
+          const state = parseState(
+            await client.eval(GET_TTL_SCRIPT, 1, redisKey(key)),
+            0,
+          );
+          return state.count > 0 ? state : null;
+        },
+        () => memoryState(key),
+      );
+    },
+    async reset(key) {
+      await viaRedis(
+        async (client) => {
+          await client.eval("return redis.call('DEL', KEYS[1])", 1, redisKey(key));
+        },
+        () => {
+          memory.delete(redisKey(key));
+        },
+      );
+      // A reset must also clear a memory window recorded while Redis
+      // was down, or the fallback would resurrect the count later.
+      memory.delete(redisKey(key));
+    },
+  };
+}
+
+/**
+ * Better Auth rate-limit storage (rateLimit.customStorage) on the
+ * shared counter: one budget across instances when REDIS_URL is set,
+ * per-instance memory otherwise. Fixed window anchored at the first
+ * request; retryAfter is the remaining window in seconds.
+ */
+export function createBetterAuthRateLimitStorage(options: {
+  redis?: RedisEvalClient | null;
+  env?: Record<string, string | undefined>;
+  now?: () => number;
+} = {}): {
+  consume: (
+    key: string,
+    rule: { window: number; max: number },
+  ) => Promise<{ allowed: boolean; retryAfter: number | null }>;
+} {
+  const counter = createSharedCounter({ name: "better-auth", ...options });
+  return {
+    async consume(key, rule) {
+      const state = await counter.increment(key, rule.window * 1000);
+      if (state.count <= rule.max) return { allowed: true, retryAfter: null };
+      return {
+        allowed: false,
+        retryAfter: Math.max(1, Math.ceil(state.ttlMs / 1000)),
+      };
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Shared ioredis client (lazy, one per process)                       */
 /* ------------------------------------------------------------------ */
 

@@ -1,7 +1,7 @@
 {
   "name": "incommon.js",
   "version": "0.1.0",
-  "description": "Typed Node.js client for the incommon Bot API.",
+  "description": "Typed Node.js client for incommon: Bot API, bot DM inbox, OAuth, and the full session tRPC API.",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -28,7 +28,8 @@
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc --noEmit",
     "prepack": "npm run build",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test",
+    "generate:procedures": "node scripts/generate-procedures.mjs"
   },
   "devDependencies": {
     "typescript": "catalog:"

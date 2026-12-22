@@ -9,7 +9,7 @@ test("token exposure receipts are session-owned, bounded and omit fingerprints",
   const calls: unknown[] = [];
   const createdAt = new Date("2026-12-21T12:00:00Z");
   const ctx = {
-    session: { user: { id: "owner-a" } },
+    session: { user: { username: "fixture_user", id: "owner-a" } },
     db: { botTokenIncident: { findMany: async (args: unknown) => {
       calls.push(args);
       return [{ id: "receipt", kind: "dm", source: "gitlab", reference: "alert:27", createdAt }];

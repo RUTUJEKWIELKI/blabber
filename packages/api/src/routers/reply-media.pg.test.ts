@@ -30,7 +30,7 @@ test("private reply images follow current conversation access and cannot be rebo
     } finally { await db.$disconnect(); }
   });
   await db.user.createMany({ data: ids.map(id => ({ id, name: "Synthetic", email: id + "@example.test" })) });
-  const caller = (id: string) => postRouter.createCaller({ db, session: { user: { id } } as never });
+  const caller = (id: string) => postRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } as never });
   const owner = caller(ownerId), author = caller(authorId), viewer = caller(viewerId);
   const parentId = (await owner.create({ content: "Topic", meta: { visibility: "onlyMe" } })).id as string;
   const source = await sharp({ create: { width: 3, height: 4, channels: 3, background: "blue" } }).png().toBuffer();

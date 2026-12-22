@@ -81,7 +81,7 @@ stores a SHA-256 digest, not a recoverable secret.
 | Session route | Result |
 | --- | --- |
 | `GET /tokens` | `200` with `{ tokens: [...] }`, unexpired credentials newest first. |
-| `POST /tokens` | `201` with `{ credential, token }`. Only `name` and `scopes` are accepted. |
+| `POST /tokens` | `201` with `{ credential, token }`. Only `name` and `scopes` are accepted. Requires step-up confirmation: a stale session gets `403` with `{ "error": "step_up_required" }` until the user confirms their identity (fresh sign-in, password, TOTP, backup code or passkey). |
 | `DELETE /tokens/:id` | `204` with no body. A missing or unowned ID returns `404`. |
 
 A credential contains `id`, `name`, `scopes`, `createdAt` and `expiresAt`.

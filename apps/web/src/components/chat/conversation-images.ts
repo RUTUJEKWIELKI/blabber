@@ -26,8 +26,18 @@ export function canEditConversationImages(conversation?: ConversationDetail) {
     conversation.myStatus === "active" && (conversation.myRole === "owner" || conversation.myRole === "admin");
 }
 
+export const conversationImagesScopeKey = (viewerId: string) =>
+  ["conversation-images", viewerId] as const;
 export const conversationImagesKey = (viewerId: string, conversationId: string) =>
-  ["conversation-images", viewerId, conversationId] as const;
+  [...conversationImagesScopeKey(viewerId), conversationId] as const;
+export const conversationAvatarKey = (viewerId: string, conversationId: string) =>
+  [...conversationImagesKey(viewerId, conversationId), "avatar"] as const;
+
+function imageQueryKey(viewerId: string, conversationId: string, avatarOnly: boolean) {
+  return avatarOnly
+    ? conversationAvatarKey(viewerId, conversationId)
+    : conversationImagesKey(viewerId, conversationId);
+}
 
 function decodeImage(base64?: string | null): Blob | null {
   if (!base64 || base64.length > Math.ceil(normalizedLimit / 3) * 4) return null;
@@ -52,30 +62,40 @@ function usePrivateImage(base64: string | null | undefined, scope: string) {
   return snapshot && snapshot.source === base64 && snapshot.scope === scope ? snapshot.url : null;
 }
 
-export function useConversationImages(viewerId: string, conversationId: string, shouldRead: boolean) {
+export function useConversationImages(viewerId: string, conversationId: string, shouldRead: boolean, avatarOnly = false) {
   const cache = useQueryClient();
   // The route may still carry an old ID in the render that follows sign-out.
   const activeViewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache), () => undefined);
-  const allowed = shouldRead && (activeViewer === undefined || activeViewer === viewerId);
-  const key = conversationImagesKey(viewerId, conversationId);
+  const viewerMatches = activeViewer === undefined || activeViewer === viewerId;
+  const allowed = shouldRead && viewerMatches;
+  const key = imageQueryKey(viewerId, conversationId, avatarOnly);
+  const input = { viewerId, conversationId, ...(avatarOnly ? { avatarOnly: true as const } : {}) };
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => trpcClient.chat.readConversationImages.mutate({ viewerId, conversationId }, { signal }),
+    queryFn: ({ signal }) => trpcClient.chat.readConversationImages.mutate(input, { signal }),
     enabled: allowed,
     gcTime: 0,
-    staleTime: 30_000,
+    // List avatars refresh from events (another admin's edit, own edit,
+    // resync), never from scrolling back or window focus: every re-read
+    // spends the shared 90/min image-read budget.
+    staleTime: avatarOnly ? Infinity : 30_000,
     refetchOnMount: "always",
     retry: false,
   });
   useEffect(() => {
-    if (!allowed) cache.removeQueries({ queryKey: conversationImagesKey(viewerId, conversationId), exact: true });
-  }, [cache, allowed, viewerId, conversationId]);
+    // A list row scrolled out of view keeps its avatar bytes for the scroll
+    // back; losing the viewer, or full-image permission, removes them at
+    // once. Unmounting the row still drops everything (gcTime: 0).
+    if (!viewerMatches || (!shouldRead && !avatarOnly)) {
+      cache.removeQueries({ queryKey: imageQueryKey(viewerId, conversationId, avatarOnly), exact: true });
+    }
+  }, [cache, viewerMatches, shouldRead, viewerId, conversationId, avatarOnly]);
   // No cached bytes before re-checking this mount, or after a failed read.
   const data = allowed && query.isFetchedAfterMount && query.isSuccess ? query.data : undefined;
   const scope = JSON.stringify(key);
   return {
     avatar: usePrivateImage(data?.avatar, scope),
-    banner: usePrivateImage(data?.banner, scope),
+    banner: usePrivateImage(avatarOnly ? null : data?.banner, scope),
     available: Boolean(data),
     failed: allowed && query.isError,
     refresh: query.refetch,

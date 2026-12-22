@@ -287,3 +287,16 @@
     .product-window-shelf p { padding: .65rem .55rem; border-block-end: 1px solid var(--product-window-line); font-weight: 680; color: var(--product-window-text); overflow-wrap: anywhere; }
   }
 }
+
+/* Unlayered on purpose: utility classes inside the preview (text-foreground,
+   bg-muted, ...) resolve app tokens that are remapped on .product-window,
+   but that remap loses to the utilities layer in some chunk orders, leaving
+   dark text on the dark preview panel. Pin the preview palette directly. */
+.product-window .text-foreground { color: var(--product-window-text); }
+.product-window .text-muted-foreground { color: var(--product-window-dim); }
+.product-window .text-primary-text { color: var(--product-window-mark); }
+.product-window .bg-muted { background-color: var(--product-window-selection); }
+.product-window .bg-primary-text { background-color: var(--product-window-mark); }
+.product-window .text-card { color: var(--product-window-card); }
+.product-window .ring-card { --tw-ring-color: var(--product-window-card); }
+.product-window .border-border { border-color: var(--product-window-line); }

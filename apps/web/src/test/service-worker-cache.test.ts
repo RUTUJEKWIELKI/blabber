@@ -25,7 +25,7 @@ function worker() {
     },
     caches: {
       open: async () => cache,
-      keys: async () => ["other-project", "incommon-shell-v2", "incommon-shell-v3"],
+      keys: async () => ["other-project", "incommon-shell-v3", "incommon-shell-v4"],
       delete: async (key: string) => deleted.push(key),
     },
     fetch: async ({ url, policy }: { url: string; policy: string }) => {
@@ -72,7 +72,7 @@ it("does not replay a docs page, user content or a private navigation as the off
 it("refreshes only the public app shell and removes only older incommon caches", async () => {
   const w = worker();
   await w.activate();
-  expect(w.deleted).toEqual(["incommon-shell-v2"]);
+  expect(w.deleted).toEqual(["incommon-shell-v3"]);
   await w.navigate("/index.html");
   expect(w.entries.get("/index.html")).toBe("https://local.example/index.html");
 });

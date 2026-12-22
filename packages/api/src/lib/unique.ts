@@ -256,23 +256,46 @@ export function isCapsuleOpen(capsule: Pick<CapsuleRow, "opensAt">, now: Date = 
  * payloads. After opensAt only author/recipients get content; the
  * router additionally refuses detail access for anyone else.
  */
+/**
+ * Private upload key behind a stored capsule media value (the key
+ * itself, or a legacy public URL pointing at a private object), else
+ * null for genuinely public/external URLs.
+ */
+export function capsulePrivateKey(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const match = value.match(
+    /(?:^|\/)(private\/uploads\/[A-Za-z0-9_-]+\/[A-Za-z0-9-]+\.[a-z0-9]+)$/,
+  );
+  return match?.[1] ?? null;
+}
+
 export function capsuleDTO(
   capsule: CapsuleRow,
   viewerId: string,
   recipientIds: readonly string[],
   now: Date = new Date(),
+  resolvedPrivateUrls?: ReadonlyMap<string, string>,
 ) {
   const open = isCapsuleOpen(capsule, now);
   const isAuthor = capsule.authorId === viewerId;
   const isRecipient = recipientIds.includes(viewerId);
   const canRead = open && (isAuthor || isRecipient);
+  // Private media leaves only as a short-lived presigned GET the router
+  // resolved; the stored key / legacy public URL never reaches clients.
+  const resolve = (value: string | null): string | null => {
+    if (!value) return null;
+    const key = capsulePrivateKey(value);
+    return key ? (resolvedPrivateUrls?.get(key) ?? null) : value;
+  };
   return {
     id: capsule.id,
     authorId: capsule.authorId,
     title: capsule.title,
     body: canRead ? capsule.body : null,
-    mediaUrls: canRead ? capsule.mediaUrls : [],
-    audioUrl: canRead ? capsule.audioUrl : null,
+    mediaUrls: canRead
+      ? capsule.mediaUrls.map(resolve).filter((url): url is string => Boolean(url))
+      : [],
+    audioUrl: canRead ? resolve(capsule.audioUrl) : null,
     opensAt: new Date(capsule.opensAt).toISOString(),
     openedAt: capsule.openedAt ? new Date(capsule.openedAt).toISOString() : null,
     createdAt: new Date(capsule.createdAt).toISOString(),

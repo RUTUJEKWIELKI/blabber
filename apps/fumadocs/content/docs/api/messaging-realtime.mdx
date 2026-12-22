@@ -109,7 +109,7 @@ users. A `subscriber` can comment on channel posts but cannot publish one.
 | M `chat.setRole` | `conversationId, userId, role` | Owner only, another active participant. Returns `{ role }`: `admin`, `moderator`, `member` or `subscriber`. |
 | M `chat.leave` | `conversationId` | `{ left: true }`. When the owner leaves, the earliest joined active admin, then moderator, then remaining participant inherits ownership if available. |
 | M `chat.updateMySettings` | `conversationId` and optional fields below | Member or pending recipient. Returns the caller's updated settings. |
-| M `chat.readConversationImages` | `{ viewerId, conversationId }` | A POST-only, no-store read. The viewer must match the session and qualify for the conversation. Returns `{ avatar, banner }` as normalized WebP Base64 or null. No public image URL. |
+| M `chat.readConversationImages` | `{ viewerId, conversationId, avatarOnly? }` | A POST-only, no-store read. The viewer must match the session and qualify for the conversation. Returns `{ avatar, banner }` as normalized WebP Base64 or null. With `avatarOnly: true` only the avatar is read and `banner` is always null — for list rows; omit the field for both images (`false` is rejected). Access rules and the per-viewer read limit are the same either way. No public image URL. |
 | M `chat.setPublicInvitePreview` | `{ viewerId, conversationId, enabled }` | Active group/channel owner or admin. Off by default. When enabled on a current invite, crawlers can see the approved name and normalized images, never messages or members. Disabling, rotating the invite, or changing the photo/banner invalidates the old public image ID. |
 | M `chat.setConversationImage` | `{ viewerId, conversationId, kind, image }`; kind is `avatar` or `banner`; image is null or `{ mime, base64 }` | Active group/channel owner or admin. Upload PNG, JPEG or WebP up to 512 KiB, or null to remove. The server verifies format, strips embedded metadata and stores a bounded single-frame WebP. |
 | M `chat.updateConversation` | `conversationId` and optional fields below | Admin in groups/channels. In DMs either active participant can change **only** the timer. Returns `id` and shared settings. |
@@ -172,16 +172,18 @@ require a moderator role. DMs use the request rules above.
 | --- | --- |
 | `content`, `replyToId` | Trimmed text up to 4,000 characters. Reply target must be in the same conversation. |
 | `clientMessageId` | Trimmed 1–100 character string per logical send. A matching stored key returns the original message, not an edit. |
-| `mediaKey`, `mediaUrl` | Safe upload key (up to 500) or legacy URL (up to 1,000). With a key, the server stores that key rather than a public URL. |
+| `mediaKey`, `mediaUrl` | Safe upload key (up to 500) or legacy URL (up to 1,000). A key must be your own chat upload (`private/uploads/<yourId>/…` from the presign ticket); another user's key is rejected with `BAD_REQUEST` ("Invalid attachment"). With a key, the server stores that key rather than a public URL. |
 | `mediaType`, `mediaName`, `sticker` | Type: `image`, `video`, `audio`, `file`, `gif` or `sticker`. Name up to 255, sticker string up to 500. |
 | `poll` | `{ question, options }`. Question 1–300 characters, 2–6 options of 1–100 characters each. |
 | `scheduledAt`, `disappearingSeconds` | Send an ISO date for scheduling. The worker announces future messages when due. Lifetime is 1–2,592,000 seconds from the later of now and the scheduled time. An omitted or null lifetime uses the conversation default. |
 
 **Returned message:** `id, conversationId, clientMessageId, sender,
-content, mediaUrl, mediaKey, mediaType, mediaName, sticker, replyTo,
+content, mediaUrl, mediaType, mediaName, sticker, replyTo,
 forwarded, reactions, poll, pollVotesCount, myVote, editedAt, deleted,
 pinnedAt, scheduledAt, expiresAt, viewCount, createdAt, mine`.
-`sender` contains `id, name, username, image`; a reply preview contains
+The stored `mediaKey` is never returned in message DTOs or realtime
+events — readers only get `mediaUrl`, a signed download URL for private
+attachments. `sender` contains `id, name, username, image`; a reply preview contains
 `id, content, senderId`. Reactions are `{ emoji, count, mine }` and
 polls add `counts, total, myVote` to the original question and options.
 Read viewer-specific fields from a query or the caller's mutation, not
@@ -194,8 +196,11 @@ another user's event.
    JPEG, PNG, WebP, GIF, AVIF, MP4/WebM video, WebM/MPEG/Ogg/MP4 audio,
    PDF, plain text and ZIP.
 2. PUT the exact bytes to `uploadUrl` before `expiresIn` (300 seconds).
-   Set the same `Content-Type` and `Cache-Control: public, max-age=31536000, immutable`
-   as the app's `uploadChatFile` helper. Check the PUT succeeded.
+   Send the ticket's `cacheControl` value verbatim as the
+   `Cache-Control` header — for chat it is `private, no-store`, signed
+   into the URL, so private attachments never land in shared caches.
+   Set the same `Content-Type` as the app's `uploadChatFile` helper.
+   Check the PUT succeeded.
 3. Pass the resulting `key` as `mediaKey`, with `mediaType` and
    `mediaName`, to `chat.sendMessage`. Do not share `publicUrl` for chat.
    Storage policy must prevent public reads of the private prefix.
@@ -307,9 +312,13 @@ Call Q `live.status` without input for `{ configured, url, turnConfigured }`.
 LiveKit uses `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
 Q `live.turnCredentials` takes no input and returns `{ configured,
 iceServers, expiresAt }`, where `configured` means **TURN**. It always
-includes STUN. TURN can use one-hour credentials with a shared server
-secret or a configured static account. Static or absent TURN yields a
-null expiry. Do not log ICE credentials or room tokens.
+includes STUN. TURN credentials are ephemeral: with
+`TURN_STATIC_AUTH_SECRET` configured, each user gets a one-hour
+coturn REST credential and `expiresAt` says when it lapses. A static
+TURN account is only handed out outside production (local development);
+in production without the secret the result is STUN-only with
+`configured: false` rather than a permanent relay password. Do not log
+ICE credentials or room tokens.
 
 Call M `live.createJoinToken` with one of these targets:
 
@@ -325,9 +334,14 @@ Only connect with `status: "approved"`, a URL and a non-null token.
 A missing LiveKit configuration still permits bookkeeping but gives no
 token. The web client retries waiting joins every four seconds; stop on
 `rejected`. An approval event does not contain a token. Request another
-join after approval, a role change or token expiry. Default token lifetime
-is two hours. All roles may subscribe and send data. Only hosts get room
-administration grants. The session host, not the grant alone, controls
+join after approval, a role change or token expiry. Join tokens live
+for 30 minutes; that bounds joining and re-joining, not an established
+session. Publishers (hosts, speakers, broadcasters, group-call members)
+may publish media and data; listeners and viewers can only subscribe —
+reactions and chat travel over tRPC/SSE, not the LiveKit data channel.
+Only hosts get room administration grants. Removing or demoting a
+participant revokes or rewrites their LiveKit access immediately; see
+[LiveKit and TURN](../configuration.mdx#livekit-and-turn). The session host, not the grant alone, controls
 the host-only tRPC mutations below.
 
 | Operation | Input | Result and access |
@@ -410,11 +424,20 @@ skipped while muted.
 2. After browser permission, subscribe using the service worker and the
    public key. Send M `etap1.pushSubscribe` the browser's HTTPS `endpoint`
    (up to 2,000 characters), `keys: { p256dh, auth }` (1–500 each) and
-   optional `userAgent` (500). It upserts by endpoint for the current
-   user and returns `{ subscribed: true }`. Keep subscription data private.
+   optional `userAgent` (500). It returns `{ subscribed: true }`.
+   The endpoint host must be a known browser push provider (FCM,
+   Mozilla autopush, Apple, WNS) or an operator-allowlisted host
+   (`PUSH_ALLOWED_HOSTS`); anything else is `BAD_REQUEST`
+   ("Invalid push endpoint"), because the server POSTs to that URL.
+   An endpoint belongs to the account that registered it first:
+   re-subscribing refreshes your own subscription, but claiming
+   another account's endpoint is refused with the same error instead
+   of reassigning their notifications. Keep subscription data private.
 3. M `etap1.pushTest` takes no input. `{ configured: true, queued: true }`
    means queued for this account, not delivered. Without configuration both
-   flags are false. Verify the system notification on the subscribed device.
+   flags are false. Test pushes are limited to 5 per 10 minutes per
+   account (`TOO_MANY_REQUESTS` beyond that). Verify the system
+   notification on the subscribed device.
 4. To disable, call M `etap1.pushUnsubscribe` with `{ endpoint }` and
    unsubscribe in the browser. The server deletes the matching subscription
    for the caller and returns `{ unsubscribed: true }`.
@@ -465,7 +488,7 @@ Use events to invalidate cached data and refetch as the current viewer.
 
 | Event | Fields and delivery |
 | --- | --- |
-| `conversation` | Creation, membership or shared settings changed. Payload absent or `{ requestPending }`, `{ requestAccepted }` or `{ role }`. Some changes go only to affected accounts, not the whole conversation. |
+| `conversation` | Creation, membership or shared settings (including avatar/banner) changed. Payload absent or `{ requestPending }`, `{ requestAccepted }` or `{ role }`. Some changes go only to affected accounts, not the whole conversation. |
 | `message` | Top-level `message`. Immediate and scheduled sends also reach pending recipients. Forwards go to other active participants. A scheduled worker event has only `id, conversationId, sender, content, mediaUrl, mediaType, mediaName, sticker, scheduledAt, createdAt, mine` in `message`. |
 | `message-edited` | Top-level `message` after editing, pinning or voting. |
 | `message-deleted` | `payload: { messageId }`. Refetch the tombstone. |

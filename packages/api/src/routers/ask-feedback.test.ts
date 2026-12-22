@@ -15,7 +15,7 @@ function setup() {
   const muted: { threadKey: string }[] = [];
   const tx = { ...policy, threadMute: { findMany: async () => muted } };
   const db = { ...tx, $transaction: (fn: (value: typeof tx) => unknown) => fn(tx) };
-  const caller = (id: string) => socialRouter.createCaller({ db, session: { user: { id } } } as never);
+  const caller = (id: string) => socialRouter.createCaller({ db, session: { user: { username: "fixture_user", id } } } as never);
   const respond = async () => (await caller("reader").askFeedback({ mode: "respond" })).items;
   const mine = async () => (await caller("writer").askFeedback({ mode: "mine" })).items;
   return { question, answer, muted, blocks, metadata, respond, mine, caller };

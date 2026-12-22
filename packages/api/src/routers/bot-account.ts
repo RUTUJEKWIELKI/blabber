@@ -6,6 +6,7 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import { botPrincipal, isBotOwnerActive, newBotDMToken } from "../lib/bot-account";
 import { createSharedRateLimiter } from "../lib/rate-limit";
+import { assertStepUp } from "../lib/step-up";
 
 const limit = 10;
 const issueBudget = createSharedRateLimiter({ name: "bot-account-issue", limit: 5, windowMs: 60_000 });
@@ -155,6 +156,9 @@ export const botAccountRouter = router({
     }),
 
   issueToken: protectedProcedure.input(byId).mutation(async ({ ctx, input: { id } }) => {
+    // Minting a credential is a sensitive action (lib/step-up.ts);
+    // revoking one never is.
+    await assertStepUp(ctx.session);
     const ownerId = ctx.session.user.id;
     if (!await issueBudget.allow(ownerId)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
     return change(ctx.db, ownerId, "issue", async (tx) => {

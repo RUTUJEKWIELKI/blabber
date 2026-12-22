@@ -22,12 +22,22 @@ import { conversationImagesReadSchema, conversationImageWriteSchema, readConvers
 import { publicInvitePreviewInput, rotateChatInvite, setPublicInvitePreview } from "../lib/public-invite-preview";
 import { queueGroupInvitations } from "../lib/group-invitations";
 import { createSharedRateLimiter } from "../lib/rate-limit";
+import { isValidSignalPayload } from "../lib/signal-payload";
 import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { publish, type RealtimeEvent } from "../lib/realtime";
 import { plainTextSnippet } from "../lib/text";
-import { createPresignedDownloadUrls, extractUploadKey, isSafeUploadKey } from "../lib/s3";
+import {
+  deleteLiveKitRoom,
+  iceServersForUser,
+  liveKitRoomName,
+  removeLiveKitParticipant,
+  updateLiveKitParticipantRole,
+  type LiveRole,
+} from "../lib/livekit";
+import { safeErrorSummary } from "../lib/error-sanitize";
+import { createPresignedDownloadUrls, extractUploadKey, isOwnUploadKey, isSafeUploadKey } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
 // strings (same convention as upload.ts). Do not reword casually.
@@ -106,6 +116,49 @@ async function leaveIfStillActive(ctx: Ctx, conversationId: string, role: string
     data: { status: "left", leftAt: new Date() },
   });
   if (!change.count) throw new TRPCError({ code: "CONFLICT" });
+}
+
+/**
+ * Mirror a membership/role change onto the LiveKit session, best-effort:
+ * the SFU call itself never throws (unconfigured = silent skip), and the
+ * LiveSessionParticipant bookkeeping sync is guarded so a missing model
+ * or a transient DB error cannot fail the main operation. Without this,
+ * a removed/demoted participant would keep publishing until their join
+ * token expired.
+ */
+async function syncLiveSessionParticipant(
+  ctx: Ctx,
+  where: { conversationId: string } | { liveRoomId: string },
+  userId: string,
+  data: Record<string, unknown>,
+) {
+  try {
+    if (typeof ctx.db.liveSession?.findFirst !== "function") return;
+    const session = await ctx.db.liveSession.findFirst({ where });
+    if (!session) return;
+    await ctx.db.liveSessionParticipant.updateMany({
+      where: { sessionId: session.id, userId },
+      data,
+    });
+  } catch (error) {
+    console.error("[livekit] session participant sync failed:", safeErrorSummary(error));
+  }
+}
+
+/** Kick a user from a conversation's group call and mark them left. */
+async function revokeFromCall(ctx: Ctx, conversationId: string, userId: string) {
+  await removeLiveKitParticipant(liveKitRoomName("group_call", conversationId), userId);
+  await syncLiveSessionParticipant(ctx, { conversationId }, userId, {
+    status: "left",
+    leftAt: new Date(),
+  });
+}
+
+/** Call role for a conversation role (mirrors live.createJoinToken). */
+function callRoleFor(conversationType: string, role: string): LiveRole {
+  if (role === "owner" || role === "admin") return "host";
+  if (conversationType === "channel" && role === "subscriber") return "listener";
+  return "speaker";
 }
 
 /** A conversation may only be created inside a space the caller owns. */
@@ -364,7 +417,9 @@ function serializeMessage(message: any, viewerId: string) {
     // Private attachments resolve to a presigned GET (1h) in attachMetas;
     // legacy rows keep their stored public mediaUrl.
     mediaUrl: message.deletedAt ? null : (message._resolvedMediaUrl ?? message.mediaUrl),
-    mediaKey: message._mediaKey ?? null,
+    // mediaKey deliberately absent as a field: participants only get the
+    // expiring presigned mediaUrl above, and sendMessage rejects reusing
+    // another user's key, so the key alone grants nothing.
     clientMessageId: message._clientMessageId ?? null,
     mediaType: message.mediaType,
     mediaName: message.mediaName,
@@ -411,7 +466,6 @@ async function attachMetas(ctx: Ctx, rows: any[]): Promise<any[]> {
       const meta = byMessage.get(row.id);
       if (!meta) continue;
       row._clientMessageId = meta.clientMessageId ?? null;
-      row._mediaKey = meta.mediaKey ?? null;
       if (meta.mediaKey && urls.has(meta.mediaKey)) {
         row._resolvedMediaUrl = urls.get(meta.mediaKey);
       }
@@ -910,6 +964,7 @@ export const chatRouter = router({
         });
         if (!changed.count) throw new TRPCError({ code: "CONFLICT" });
       }
+      await revokeFromCall(ctx, input.conversationId, input.userId);
       publish([input.userId], {
         type: "conversation",
         conversationId: input.conversationId,
@@ -936,6 +991,18 @@ export const chatRouter = router({
         where: { conversationId_userId: { conversationId: input.conversationId, userId: input.userId } },
         data: { role: input.role },
       });
+      // Demotion (e.g. admin -> member, member -> channel subscriber)
+      // must shrink the live call permission now, not at next join.
+      const conversation = await getConversation(ctx, input.conversationId);
+      const callRole = callRoleFor(conversation.type, input.role);
+      await updateLiveKitParticipantRole(
+        liveKitRoomName("group_call", input.conversationId),
+        input.userId,
+        callRole,
+      );
+      await syncLiveSessionParticipant(ctx, { conversationId: input.conversationId }, input.userId, {
+        role: callRole,
+      });
       publish([input.userId], {
         type: "conversation",
         conversationId: input.conversationId,
@@ -949,6 +1016,7 @@ export const chatRouter = router({
     const participant = await requireParticipant(ctx, input.conversationId);
     await leaveIfStillActive(ctx, input.conversationId, participant.role);
     await promoteSuccessor(ctx, input.conversationId, participant.role);
+    await revokeFromCall(ctx, input.conversationId, me(ctx));
     await publishToConversation(ctx, input.conversationId, { type: "conversation" });
     return { left: true };
   }),
@@ -1045,7 +1113,11 @@ export const chatRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const conversation = await getConversation(ctx, input.conversationId);
-      if (input.mediaKey && !isSafeUploadKey(input.mediaKey)) {
+      // Ownership is proven by the key prefix (minted only for the
+      // uploader): attaching someone else's private object would hand
+      // every participant a presigned GET and block its GC. Forwards
+      // copy the key server-side and never pass through here.
+      if (input.mediaKey && !isOwnUploadKey(input.mediaKey, me(ctx))) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid attachment" });
       }
       if (!input.content && !input.mediaUrl && !input.mediaKey && !input.sticker && !input.poll) {
@@ -1553,6 +1625,7 @@ export const chatRouter = router({
     const participant = await requireParticipant(ctx, input.conversationId);
     if (participant.role === "owner") throw forbidden("The owner cannot unsubscribe");
     await leaveIfStillActive(ctx, input.conversationId, participant.role);
+    await revokeFromCall(ctx, input.conversationId, me(ctx));
     return { subscribed: false };
   }),
 
@@ -1602,19 +1675,11 @@ export const chatRouter = router({
     };
   }),
 
-  iceServers: protectedProcedure.query(async () => {
-    const iceServers: Array<{ urls: string; username?: string; credential?: string }> = [
-      { urls: "stun:stun.l.google.com:19302" },
-    ];
-    const turnUrl = process.env.WEBRTC_TURN_URL?.trim();
-    if (turnUrl) {
-      iceServers.push({
-        urls: turnUrl,
-        username: process.env.WEBRTC_TURN_USERNAME?.trim() || undefined,
-        credential: process.env.WEBRTC_TURN_CREDENTIAL?.trim() || undefined,
-      });
-    }
-    return { iceServers };
+  // Same ephemeral-credential path as live rooms: never hand clients
+  // the static TURN password from env (lib/livekit.ts).
+  iceServers: protectedProcedure.query(async ({ ctx }) => {
+    const { iceServers, expiresAt } = iceServersForUser(me(ctx));
+    return { iceServers, expiresAt };
   }),
 
   startCall: protectedProcedure
@@ -1663,7 +1728,12 @@ export const chatRouter = router({
       z.object({
         callId: z.string().min(1),
         type: z.enum(["offer", "answer", "ice", "hangup", "reject", "screen"]),
-        payload: z.unknown().optional(),
+        // Bounded plain object (lib/signal-payload): the payload is
+        // persisted and relayed, so size and shape are capped here
+        // instead of trusting z.unknown().
+        payload: z.record(z.string(), z.unknown())
+          .refine(isValidSignalPayload, "Signal payload too large")
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1860,6 +1930,11 @@ export const chatRouter = router({
         where: { roomId: input.roomId, userId: me(ctx) },
         data: { leftAt: new Date(), handRaised: false },
       });
+      await removeLiveKitParticipant(liveKitRoomName("live", input.roomId), me(ctx));
+      await syncLiveSessionParticipant(ctx, { liveRoomId: input.roomId }, me(ctx), {
+        status: "left",
+        leftAt: new Date(),
+      });
       await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { left: true } });
       return { left: true };
     }),
@@ -1897,6 +1972,17 @@ export const chatRouter = router({
       await ctx.db.liveRoomParticipant.update({
         where: { roomId_userId: { roomId: input.roomId, userId: input.userId } },
         data: { role: input.role, handRaised: false },
+      });
+      // Speaker <-> listener must apply to the connected participant
+      // immediately; the old token's grants would otherwise hold
+      // until they happened to re-join.
+      await updateLiveKitParticipantRole(
+        liveKitRoomName("live", input.roomId),
+        input.userId,
+        input.role,
+      );
+      await syncLiveSessionParticipant(ctx, { liveRoomId: input.roomId }, input.userId, {
+        role: input.role,
       });
       await publishToLiveRoom(ctx, input.roomId, {
         type: "live",
@@ -1968,6 +2054,20 @@ export const chatRouter = router({
         where: { id: input.roomId },
         data: { endedAt: new Date() },
       });
+      // End the media session and drop everyone from the SFU room;
+      // otherwise participants keep publishing/listening until their
+      // tokens expire even though the room has ended.
+      try {
+        if (typeof ctx.db.liveSession?.updateMany === "function") {
+          await ctx.db.liveSession.updateMany({
+            where: { kind: "live", liveRoomId: input.roomId, status: { not: "ended" } },
+            data: { status: "ended", endedAt: new Date() },
+          });
+        }
+      } catch (error) {
+        console.error("[livekit] session end sync failed:", safeErrorSummary(error));
+      }
+      await deleteLiveKitRoom(liveKitRoomName("live", input.roomId));
       await publishToLiveRoom(ctx, input.roomId, { type: "live", payload: { ended: true } });
       return { ended: true };
     }),

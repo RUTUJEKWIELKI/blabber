@@ -1,13 +1,25 @@
 import { Button } from "@blabber/ui/components/button";
+import { registerOverlay } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
+import { draggedPoint, nudgedPoint, pointOnCanvas, type LayerPoint } from "./story-position";
 import type { SocialStory, StoryElement } from "./types";
+
+const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+const MOVE_SHORTCUTS = [...MOVE_KEYS, ...MOVE_KEYS.map((key) => `Shift+${key}`)].join(" ");
+
+type PositionedElement = Exclude<StoryElement, { type: "drawing" }>;
+export type StoryCanvasEditor = {
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onMove: (id: string, x: number, y: number) => void;
+};
 
 /**
  * Story 2.0 element overlay: text, stickers and drawings are positioned
@@ -15,11 +27,11 @@ import type { SocialStory, StoryElement } from "./types";
  * widgets backed by social.interactStory. Rendered inside a relative
  * canvas by the story viewer.
  */
-export function StoryElements({ story, interactive = true }: { story: SocialStory; interactive?: boolean }) {
+export function StoryElements({ story, interactive = true, editor }: { story: SocialStory; interactive?: boolean; editor?: StoryCanvasEditor }) {
   const { t } = useI18n();
   const interactions = useQuery({
     ...trpc.social.storyInteractions.queryOptions({ storyId: story.id }),
-    enabled: interactive && story.elements.some((el) => ["poll", "quiz", "question", "countdown"].includes(el.type)),
+    enabled: !editor && interactive && story.elements.some((el) => ["poll", "quiz", "question", "countdown"].includes(el.type)),
   });
   const mine = new Map<string, string>();
   for (const row of interactions.data?.items ?? []) {
@@ -56,38 +68,152 @@ export function StoryElements({ story, interactive = true }: { story: SocialStor
           top: `${element.y}%`,
           transform: "translate(-50%, -50%)",
         } as const;
-        if (element.type === "text") {
-          return (
-            <p
-              key={element.id}
-              className="absolute max-w-[85%] text-center font-semibold break-words"
-              style={{ ...style, fontSize: element.size }}
-            >
-              {element.text}
-            </p>
-          );
-        }
-        if (element.type === "sticker") {
-          return (
-            <span key={element.id} aria-hidden="true" className="absolute" style={{ ...style, fontSize: element.size }}>
-              {element.emoji}
-            </span>
-          );
-        }
-        return (
-          <div key={element.id} className="absolute w-[min(80%,20rem)]" style={style}>
-            <InteractiveElement
-              story={story}
-              element={element}
-              interactive={interactive}
-              myValue={mine.get(`${element.type}:${element.id}`)}
-              aggregate={aggregates[`${element.type}:${element.id}`]}
-              hint={t("social.storyTapToVote")}
-            />
-          </div>
+        const isWidget = element.type !== "text" && element.type !== "sticker";
+        const widthClass = isWidget ? "w-[min(80%,20rem)]" : "max-w-[85%]";
+        const contents = element.type === "text" ? (
+          <p className="text-center font-semibold break-words" style={{ fontSize: element.size }}>{element.text}</p>
+        ) : element.type === "sticker" ? (
+          <span aria-hidden="true" style={{ fontSize: element.size }}>{element.emoji}</span>
+        ) : (
+          <InteractiveElement
+            story={story}
+            element={element}
+            interactive={!editor && interactive}
+            myValue={mine.get(`${element.type}:${element.id}`)}
+            aggregate={aggregates[`${element.type}:${element.id}`]}
+            hint={t("social.storyTapToVote")}
+          />
         );
+        if (editor) {
+          const caption = element.type === "text" ? element.text : element.type === "sticker" ? element.emoji
+            : element.type === "countdown" ? element.label : element.type === "question" ? element.prompt : element.question;
+          return (
+            <EditableLayer
+              key={element.id}
+              element={element}
+              editor={editor}
+              label={`${t(`social.storyElement.${element.type}`)}: ${caption}`}
+              widthClass={widthClass}
+            >
+              {contents}
+            </EditableLayer>
+          );
+        }
+        // Preserve the original viewer DOM and positioning (especially inline sticker metrics).
+        if (element.type === "sticker") return (
+          <span key={element.id} aria-hidden="true" className="absolute" style={{ ...style, fontSize: element.size }}>{element.emoji}</span>
+        );
+        if (element.type === "text") return (
+          <p key={element.id} className="absolute max-w-[85%] text-center font-semibold break-words" style={{ ...style, fontSize: element.size }}>{element.text}</p>
+        );
+        return <div key={element.id} className={`absolute ${widthClass}`} style={style}>{contents}</div>;
       })}
     </>
+  );
+}
+
+/** Capture starts only on the layer itself; the uncovered canvas can still scroll on touch. */
+function EditableLayer({ element, editor, label, widthClass, children }: {
+  element: PositionedElement;
+  editor: StoryCanvasEditor;
+  label: string;
+  widthClass: string;
+  children: ReactNode;
+}) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; start: LayerPoint; offset: LayerPoint; moved: boolean; unregister: () => void } | null>(null);
+  const [preview, setPreview] = useState<LayerPoint | null>(null);
+  const selected = editor.selectedId === element.id;
+
+  useEffect(() => () => { drag.current?.unregister(); }, []);
+
+  function geometry() {
+    const layer = layerRef.current;
+    const canvas = layer?.parentElement;
+    if (!layer || !canvas) return undefined;
+    return { canvas: canvas.getBoundingClientRect(), size: layer.getBoundingClientRect() };
+  }
+  function finishCapture(target: HTMLButtonElement, id: number) {
+    drag.current?.unregister();
+    drag.current = null;
+    setPreview(null);
+    if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
+  }
+  function track(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
+    const active = drag.current;
+    if (!active || event.pointerId !== active.id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const point = { x: event.clientX, y: event.clientY };
+    if (Math.hypot(point.x - active.start.x, point.y - active.start.y) >= 3) active.moved = true;
+    const box = active.moved ? geometry() : undefined;
+    const next = box && draggedPoint(point, active.offset, box.canvas, box.size);
+    if (!commit) {
+      if (next) setPreview(next);
+      return;
+    }
+    finishCapture(event.currentTarget, event.pointerId);
+    if (next && (next.x !== element.x || next.y !== element.y)) editor.onMove(element.id, next.x, next.y);
+  }
+  const pos = preview ?? element;
+  return (
+    <div
+      ref={layerRef}
+      className={`absolute grid min-h-11 min-w-11 items-center ${widthClass}`}
+      style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%, -50%)" }}
+    >
+      <div inert aria-hidden="true" className="pointer-events-none min-w-0 select-none">{children}</div>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={selected}
+        aria-keyshortcuts={MOVE_SHORTCUTS}
+        className={`absolute inset-0 touch-none cursor-grab select-none rounded-lg active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${selected ? "ring-2 ring-white ring-offset-1 ring-offset-black" : ""}`}
+        onClick={() => editor.onSelect(element.id)}
+        onPointerDown={(event) => {
+          if (drag.current || !event.isPrimary || event.button !== 0) return;
+          const box = geometry();
+          const point = { x: event.clientX, y: event.clientY };
+          const relative = box && pointOnCanvas(point, box.canvas);
+          if (!relative) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          const target = event.currentTarget;
+          const id = event.pointerId;
+          // The modal owns Escape during document capture. Put an active gesture
+          // above it until release, so cancelling a drag cannot dismiss the editor.
+          const { unregister } = registerOverlay({
+            element: () => target, anchor: () => null, closeOnOutside: false, closeOnEscape: true,
+            onClose: () => finishCapture(target, id),
+          });
+          drag.current = { id, start: point, offset: { x: relative.x - element.x, y: relative.y - element.y }, moved: false, unregister };
+          editor.onSelect(element.id);
+        }}
+        onPointerMove={(event) => track(event, false)}
+        onPointerUp={(event) => track(event, true)}
+        onPointerCancel={(event) => {
+          if (event.pointerId === drag.current?.id) finishCapture(event.currentTarget, event.pointerId);
+        }}
+        onLostPointerCapture={(event) => {
+          if (event.pointerId === drag.current?.id) finishCapture(event.currentTarget, event.pointerId);
+        }}
+        onKeyDown={(event) => {
+          if (drag.current || event.altKey || event.ctrlKey || event.metaKey) return;
+          const box = geometry();
+          const next = box && nudgedPoint(element, event.key, event.shiftKey, box.canvas, box.size);
+          if (!next) return;
+          event.preventDefault();
+          event.stopPropagation();
+          // One key press is one undo step; a held arrow must not flood
+          // the history with repeat snapshots.
+          if (event.repeat) return;
+          editor.onSelect(element.id);
+          if (next.x !== element.x || next.y !== element.y) editor.onMove(element.id, next.x, next.y);
+        }}
+      />
+    </div>
   );
 }
 

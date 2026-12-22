@@ -12,7 +12,7 @@ import { routeTree } from "../routeTree.gen";
 const events = vi.hoisted(() => ({ send: (_event: { type: string }) => {} }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
-  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader" } } }),
+  getSessionCached: async () => ({ data: { user: { id: "reader", name: "Reader", username: "reader" } } }),
 }));
 vi.mock("./chat/chat-api", async (original) => ({
   ...await original<typeof import("./chat/chat-api")>(),

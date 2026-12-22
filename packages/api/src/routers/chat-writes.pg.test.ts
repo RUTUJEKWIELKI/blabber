@@ -21,7 +21,7 @@ test("chat writes and call catch-up on real PostgreSQL", {
   const a = randomUUID(), b = randomUUID(), c = randomUUID();
   const ids = [a, b, c];
   const caller = (id: string, database: unknown = db) =>
-    chatRouter.createCaller({ db: database, session: { user: { id } } } as never);
+    chatRouter.createCaller({ db: database, session: { user: { username: "fixture_user", id } } } as never);
   const alice = caller(a), bob = caller(b);
   const received: string[] = [];
   const stop = subscribe(b, event => { received.push(event.type); });

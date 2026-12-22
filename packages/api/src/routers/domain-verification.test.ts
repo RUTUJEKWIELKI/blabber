@@ -26,7 +26,7 @@ function setup(userId: string) {
       },
     },
   };
-  const api = t.createCallerFactory(socialRouter)({ db, session: { user: { id: userId } } } as never);
+  const api = t.createCallerFactory(socialRouter)({ db, session: { user: { username: "fixture_user", id: userId } } } as never);
   return { api, row, userId };
 }
 

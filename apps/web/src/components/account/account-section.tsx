@@ -11,7 +11,8 @@ import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
-import { trpc } from "@/utils/trpc";
+import { requestStepUp } from "@/lib/step-up";
+import { trpc, trpcClient } from "@/utils/trpc";
 
 /**
  * Account security & privacy center (Etap 5, docs/account.md), rendered
@@ -505,7 +506,12 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
+        <Block title={t("stepUp.confirmIdentity")} body={t("stepUp.sectionBody")}>
+          <StepUpButton />
+        </Block>
+
         <Block title={t("settings.exportTitle")} body={t("account.exportBody")}>
+          <p className="mb-3 text-sm text-muted-foreground">{t("account.exportManifestNote")}</p>
           <ExportButton />
         </Block>
 
@@ -576,12 +582,53 @@ function ExportButton() {
           anchor.download = "incommon-my-data.json";
           anchor.click();
           URL.revokeObjectURL(url);
-          toast.success(t("settings.exportDownloaded"));
+          const manifest = (result.data as any)?.manifest;
+          const cut = manifest?.domains?.filter(
+            (entry: any) => entry.truncated || entry.status === "unavailable",
+          ).length ?? 0;
+          if (manifest && !manifest.complete && cut > 0) {
+            toast.warning(t("account.exportTruncated", { count: cut }));
+          } else {
+            toast.success(t("settings.exportDownloaded"));
+          }
         })
       }
     >
       <Download className="size-4" aria-hidden="true" />{" "}
       {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}
+    </Button>
+  );
+}
+
+function StepUpButton() {
+  const { t, language } = useI18n();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="min-h-11 rounded-full font-semibold"
+      disabled={busy}
+      onClick={() =>
+        void (async () => {
+          setBusy(true);
+          try {
+            if (await requestStepUp()) {
+              const status = await trpcClient.account.stepUpStatus.query().catch(() => null);
+              toast.success(
+                status?.until
+                  ? t("stepUp.confirmed", { time: formatDateTime(status.until, language) })
+                  : t("stepUp.confirmIdentity"),
+              );
+            }
+          } finally {
+            setBusy(false);
+          }
+        })()
+      }
+    >
+      <ShieldAlert className="size-4" aria-hidden="true" /> {t("stepUp.confirmIdentity")}
     </Button>
   );
 }

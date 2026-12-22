@@ -49,7 +49,7 @@ function discussion() {
     },
     searchAlert: { findMany: async () => [] },
   };
-  const ctx = { db, session: { user: { id: "reader" } } } as never;
+  const ctx = { db, session: { user: { username: "fixture_user", id: "reader" } } } as never;
   return { db, keys, metadata, blocks, rows, created,
     center: t.createCallerFactory(beta5Router)(ctx),
     inbox: t.createCallerFactory(notificationRouter)(ctx),

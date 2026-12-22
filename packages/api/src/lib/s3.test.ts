@@ -445,3 +445,46 @@ test("known media hashes block every purpose, require an exact digest, and bind 
   assert.match(url.searchParams.get("X-Amz-SignedHeaders") ?? "", /x-amz-checksum-sha256/);
   assert.equal(url.searchParams.has("x-amz-checksum-sha256"), false);
 });
+
+test("private uploads are private/no-store and return no public URL", async () => {
+  let captured: { command: unknown } | null = null;
+  const sign: PresignSigner = async (_client, command) => {
+    captured = { command };
+    return "https://signed.example/upload";
+  };
+  const result = await createImageUpload(
+    { userId: "u1", contentType: "audio/webm", size: 99, purpose: "chat" },
+    { config: configured, rateLimiter: createRateLimiter(), sign },
+  );
+  assert.match(result.key, /^private\/uploads\/u1\//);
+  assert.equal(result.publicUrl, "");
+  assert.equal(result.cacheControl, "private, no-store");
+  const { command } = captured as unknown as { command: PutObjectCommand };
+  assert.equal(command.input.CacheControl, "private, no-store");
+});
+
+test("presigned GET of a private file pins no-store and attachment", async () => {
+  let captured: { command: unknown } | null = null;
+  const sign: PresignSigner = async (_client, command) => {
+    captured = { command };
+    return "https://signed.example/download";
+  };
+  await createPresignedDownloadUrl({
+    config: configured,
+    key: "private/uploads/u1/secret.pdf",
+    sign,
+  });
+  const { command } = captured as unknown as { command: GetObjectCommand };
+  assert.equal(command.input.ResponseCacheControl, "private, no-store");
+  assert.equal(command.input.ResponseContentDisposition, "attachment");
+
+  // Inline media stays inline, but still never publicly cacheable.
+  await createPresignedDownloadUrl({
+    config: configured,
+    key: "private/uploads/u1/photo.png",
+    sign,
+  });
+  const second = captured as unknown as { command: GetObjectCommand };
+  assert.equal(second.command.input.ResponseCacheControl, "private, no-store");
+  assert.equal(second.command.input.ResponseContentDisposition, undefined);
+});

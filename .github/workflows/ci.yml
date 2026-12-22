@@ -1,5 +1,9 @@
 # CI (Beta 2): typecheck, unit tests, build, migrations from an empty
 # database, and Playwright e2e against the real server + web build.
+# Security jobs: dependency audit, dependency review (PRs) and a
+# gitleaks secret scan. Actions are pinned to full commit SHAs with
+# the release version in a trailing comment (Dependabot's
+# github-actions ecosystem keeps both current).
 #
 # All secrets below are TEST-ONLY throwaway values for the ephemeral CI
 # services — never reuse them anywhere else.
@@ -42,9 +46,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -62,14 +66,79 @@ jobs:
           bash scripts/backup-restore.test.sh
           bash scripts/verify-migrations.test.sh
 
+  audit:
+    name: Dependency audit (pnpm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # pnpm audit reads the lockfile; no install needed. High and
+      # critical advisories block. A known exception is added as
+      # --ignore GHSA-xxxx-xxxx-xxxx on the blocking step, with a
+      # comment giving the reason and a review date; prefer fixing
+      # via an override in pnpm-workspace.yaml (see the effect and
+      # mysql2 pins) over ignoring.
+      - name: Audit (high/critical block)
+        run: pnpm audit --audit-level=high
+      - name: Audit report (low/moderate, non-blocking)
+        if: always()
+        continue-on-error: true
+        run: pnpm audit --audit-level=low
+
+  dependency-review:
+    name: Dependency review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Only for the on-failure summary comment.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+          # Vulnerability gate only; license policy is not enforced here.
+          license-check: false
+
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Narrow placeholder/test-fixture allowlist lives in the repo.
+          GITLEAKS_CONFIG: .gitleaks.toml
+          # No PR comments or SARIF artifact (keeps permissions minimal
+          # and secret context out of artifacts); the job summary and
+          # log carry the findings. Personal-account repo: no
+          # GITLEAKS_LICENSE needed (organizations only).
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_VERSION: "8.30.0"
+
   unit:
     name: Unit tests (web + api + server) with coverage
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -88,7 +157,7 @@ jobs:
         run: node --test apps/status/*.test.mjs scripts/status-history.test.mjs
       - name: Upload coverage
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-coverage
           path: apps/web/coverage
@@ -100,9 +169,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -142,9 +211,9 @@ jobs:
         # the e2e job's docker run instead. Here Redis just proves the
         # pinned image boots and answers.
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -192,7 +261,7 @@ jobs:
         env:
           RUN_ACCOUNT_PG: "1"
           RUN_CHAT_PG: "1"
-        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts
 
       - name: Scheduled jobs and account lifecycle against real PostgreSQL
         working-directory: packages/api
@@ -270,9 +339,9 @@ jobs:
           --health-timeout 3s
           --health-retries 12
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -308,7 +377,7 @@ jobs:
           NODE_ENV: ${{ matrix.suite == 'full' && 'production' || 'test' }}
         run: pnpm run build
       - name: Cache Playwright browsers
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.suite }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -369,12 +438,49 @@ jobs:
         env:
           E2E_PRIVATE_REPLY_MEDIA: "true"
         run: pnpm exec playwright test --config e2e/playwright.config.ts
+      - name: Summarize Playwright failures (junit)
+        # The smoke suite uses the release reporter (no junit.xml);
+        # full/signaling write e2e/test-results/junit.xml in CI.
+        # Reporting only: this step always exits 0 and never masks
+        # the e2e result that triggered it.
+        if: failure() && matrix.suite != 'smoke'
+        run: |
+          junit="e2e/test-results/junit.xml"
+          if [ ! -f "$junit" ]; then
+            echo "No junit report at $junit (suite may have failed before tests ran)."
+            exit 0
+          fi
+          python3 - "$junit" <<'PY'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          failures = []
+          for case in root.iter("testcase"):
+              for kind in ("failure", "error"):
+                  node = case.find(kind)
+                  if node is not None:
+                      name = f"{case.get('classname', '')} › {case.get('name', '')}".strip(" ›")
+                      message = (node.get("message") or node.text or "").strip().splitlines()
+                      failures.append((name, message[0] if message else kind))
+          lines = [f"Playwright failures: {len(failures)}"]
+          lines += [f"- {name}: {message}" for name, message in failures[:50]]
+          if len(failures) > 50:
+              lines.append(f"- … and {len(failures) - 50} more (see the junit report)")
+          print("\n".join(lines))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as handle:
+                  handle.write("## Playwright failures\n\n")
+                  handle.write("\n".join(lines[1:]) + "\n")
+          PY
       - name: Upload visual layout audit only
         if: failure() && matrix.suite == 'full'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Raw traces, network payloads, login videos and cookies are not artifacts.
           name: playwright-visual-layout
-          path: test-results/visual/**/*.png
+          path: e2e/test-results/visual/**/*.png
           if-no-files-found: ignore
           retention-days: 7

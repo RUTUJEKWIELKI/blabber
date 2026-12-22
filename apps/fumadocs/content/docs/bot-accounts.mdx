@@ -84,7 +84,11 @@ plugin runtime, private human mailbox, attachment API or public bot feed.
   an enabled boolean. The server takes the owner ID from the session.
 - `botAccount.issueToken` and `botAccount.revokeToken` take a bot ID.
   They require an eligible owner to issue; an owner may still revoke
-  an existing key after losing creation permission.
+  an existing key after losing creation permission. Issuing requires a
+  fresh step-up identity confirmation; revoking never does. Changing or
+  resetting the owner's password clears every bot DM token (and revokes
+  personal and OAuth-delegated bot tokens), so bots must be re-issued a
+  token afterwards.
 - `botChat.inbox` lists existing conversations for the bot's operator.
   `botChat.history` reads an eligible thread. Use `botChat.send` for text,
   `botChat.setBlocked` for the thread's delivery control, and
