@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   closeAccounts,
   dismissTour,
+  messageRow,
   newAccount,
   newContext,
   openDm,
@@ -73,7 +74,13 @@ test("H2: offline send is marked, retry after reconnect delivers once", async ({
     await expect(alice.page.getByText("Not sent")).toHaveCount(0, { timeout: 20_000 });
     await expect(bob.page.getByText(text).first()).toBeVisible({ timeout: 20_000 });
     await bob.page.getByText(text).first().click();
-    await expect(bob.page.getByText(text, { exact: true })).toHaveCount(1);
+    await expect(bob.page).toHaveURL(/\/messages\//);
+    // The desktop inbox previews the latest message alongside its bubble.
+    // Count actual message rows, not duplicate text in navigation, and
+    // reload the recipient to verify the persisted history is still unique.
+    await expect(messageRow(bob.page, text)).toHaveCount(1);
+    await bob.page.reload();
+    await expect(messageRow(bob.page, text)).toHaveCount(1);
   } finally {
     await closeAccounts(alice, bob);
   }
