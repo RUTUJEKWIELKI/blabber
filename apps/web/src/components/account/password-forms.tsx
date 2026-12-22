@@ -125,13 +125,13 @@ export function ResetPasswordForm({ token }: { token?: string }) {
               type="password"
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={12}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={inputCls}
             />
           </label>
-          <Button type="submit" className="min-h-11 w-full rounded-full font-semibold" disabled={busy || password.length < 8}>
+          <Button type="submit" className="min-h-11 w-full rounded-full font-semibold" disabled={busy || password.length < 12}>
             {t("account.resetButton")}
           </Button>
         </form>

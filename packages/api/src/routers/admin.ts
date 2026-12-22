@@ -24,6 +24,13 @@ import {
 import { readSmtpConfig } from "@blabber/auth";
 
 import { readLiveKitConfig } from "../lib/livekit";
+import {
+  assertStaffTwoFactor,
+  assertStepUp,
+  hasSecondFactor,
+  type StepUpSession,
+  hasPasskey,
+} from "../lib/step-up";
 import { readVapidConfig } from "../lib/push";
 import { breakerSnapshots, withTimeout } from "../lib/resilience";
 import {
@@ -41,18 +48,27 @@ import {
  * queries are written against admin.prisma + the auth.prisma additions.
  */
 
-type Ctx = { session: { user: { id: string; email?: string | null } }; db: unknown };
+type Ctx = {
+  session: { user: { id: string; email?: string | null } } & StepUpSession;
+  db: unknown;
+};
 
 function db(ctx: Ctx): any {
   return ctx.db as any;
 }
 
-type Actor = { id: string; email: string | null; role: Role; storedRole: Role };
+type Actor = {
+  id: string;
+  email: string | null;
+  role: Role;
+  storedRole: Role;
+  twoFactorEnabled: boolean;
+};
 
 async function loadActor(ctx: Ctx): Promise<Actor> {
   const me = await db(ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, emailVerified: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true, twoFactorEnabled: true },
   });
   if (!me) throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   return {
@@ -60,14 +76,35 @@ async function loadActor(ctx: Ctx): Promise<Actor> {
     email: me.email ?? null,
     role: effectiveRole(me),
     storedRole: normalizeRole(me.role),
+    twoFactorEnabled: Boolean(me.twoFactorEnabled),
   };
 }
 
-async function requirePermission(ctx: Ctx, permission: Permission): Promise<Actor> {
+/**
+ * Staff gate: role permission + a second factor on the account
+ * (TOTP or passkey, lib/step-up.ts). admin.me stays ungated so the UI
+ * can explain the requirement, and enrolment itself happens through
+ * Better Auth/settings — a first admin without 2FA can always enrol,
+ * they just cannot use staff powers until they do. Destructive or
+ * privilege-changing mutations additionally require step-up
+ * confirmation (fresh session or a recent password/TOTP proof).
+ */
+async function requirePermission(
+  ctx: Ctx,
+  permission: Permission,
+  options: { stepUp?: boolean } = {},
+): Promise<Actor> {
   const actor = await loadActor(ctx);
   if (!can(actor.role, permission)) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Admin access required" });
   }
+  await assertStaffTwoFactor(db(ctx), actor.id, {
+    totp: actor.twoFactorEnabled,
+    passkey: actor.twoFactorEnabled
+      ? false
+      : await hasPasskey(db(ctx), actor.id),
+  });
+  if (options.stepUp) await assertStepUp(ctx.session);
   return actor;
 }
 
@@ -214,11 +251,19 @@ export const adminRouter = router({
       where: { id: actor.id },
       select: { suspendedUntil: true, suspensionReason: true, verified: true },
     });
+    const passkeyRegistered = await hasPasskey(db(ctx as Ctx), actor.id);
     return {
       id: actor.id,
       role: actor.role,
       storedRole: actor.storedRole,
       isStaff: isStaff(actor.role),
+      twoFactorEnabled: actor.twoFactorEnabled,
+      hasPasskey: passkeyRegistered,
+      // Staff without a second factor: the panel explains and links
+      // to enrolment instead of failing every tab (see requirePermission).
+      staffTwoFactorRequired:
+        isStaff(actor.role) &&
+        !hasSecondFactor({ totp: actor.twoFactorEnabled, passkey: passkeyRegistered }),
       permissions: permissionsFor(actor.role),
       verified: Boolean(me?.verified),
       suspended: isSuspended(me ?? {}),
@@ -477,7 +522,7 @@ export const adminRouter = router({
   setRole: protectedProcedure
     .input(z.object({ userId: z.string().min(1), role: z.enum(["user", "moderator", "admin"]) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "users.role");
+      const actor = await requirePermission(ctx as Ctx, "users.role", { stepUp: true });
       const target = await requireUser(ctx as Ctx, input.userId);
       guardTarget(actor, target, "change the role of");
       await db(ctx).user.update({ where: { id: input.userId }, data: { role: input.role } });
@@ -494,7 +539,7 @@ export const adminRouter = router({
       reason: z.string().trim().min(2).max(500),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "users.suspend");
+      const actor = await requirePermission(ctx as Ctx, "users.suspend", { stepUp: true });
       const until = new Date(Date.now() + input.days * 24 * 3600_000);
       return suspendUser(ctx as Ctx, actor, input.userId, until, input.reason);
     }),
@@ -502,7 +547,7 @@ export const adminRouter = router({
   unsuspendUser: protectedProcedure
     .input(z.object({ userId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "users.suspend");
+      const actor = await requirePermission(ctx as Ctx, "users.suspend", { stepUp: true });
       const target = await requireUser(ctx as Ctx, input.userId);
       await db(ctx).user.update({
         where: { id: input.userId },
@@ -516,7 +561,7 @@ export const adminRouter = router({
   warnUser: protectedProcedure
     .input(z.object({ userId: z.string().min(1), reason: z.string().trim().min(2).max(500) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "users.warn");
+      const actor = await requirePermission(ctx as Ctx, "users.warn", { stepUp: true });
       return warnUser(ctx as Ctx, actor, input.userId, input.reason);
     }),
 
@@ -558,7 +603,7 @@ export const adminRouter = router({
   setVerified: protectedProcedure
     .input(z.object({ userId: z.string().min(1), verified: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "users.verify");
+      const actor = await requirePermission(ctx as Ctx, "users.verify", { stepUp: true });
       return ctx.db.$transaction(async tx => {
         const target = await tx.user.update({
           where: { id: input.userId }, data: { verified: input.verified }, select: userSelect,
@@ -625,7 +670,7 @@ export const adminRouter = router({
   deletePost: protectedProcedure
     .input(z.object({ postId: z.string().min(1), reason: z.string().trim().max(500).optional() }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "posts.moderate");
+      const actor = await requirePermission(ctx as Ctx, "posts.moderate", { stepUp: true });
       const post = await db(ctx).post.findUnique({
         where: { id: input.postId }, select: { id: true, authorId: true },
       });
@@ -644,7 +689,7 @@ export const adminRouter = router({
       reason: z.string().trim().max(500).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "posts.moderate");
+      const actor = await requirePermission(ctx as Ctx, "posts.moderate", { stepUp: true });
       const post = await db(ctx).post.findUnique({ where: { id: input.postId }, select: { id: true } });
       if (!post) throw new TRPCError({ code: "NOT_FOUND", message: "That post does not exist" });
       if (input.hidden) {
@@ -713,7 +758,7 @@ export const adminRouter = router({
   deleteCommunity: protectedProcedure
     .input(z.object({ id: z.string().min(1), kind: z.enum(["group", "channel", "space"]) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "communities.moderate");
+      const actor = await requirePermission(ctx as Ctx, "communities.moderate", { stepUp: true });
       if (input.kind === "space") {
         const space = await db(ctx).space.findUnique({ where: { id: input.id }, select: { id: true } });
         if (!space) throw new TRPCError({ code: "NOT_FOUND", message: "That space does not exist" });
@@ -802,7 +847,7 @@ export const adminRouter = router({
       note: z.string().trim().max(500).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "reports.review");
+      const actor = await requirePermission(ctx as Ctx, "reports.review", { stepUp: true });
       const report = await db(ctx).report.findUnique({
         where: { id: input.reportId },
         select: { id: true, postId: true, post: { select: { authorId: true } } },
@@ -922,7 +967,7 @@ export const adminRouter = router({
       liftSuspension: z.boolean().default(true),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "appeals.review");
+      const actor = await requirePermission(ctx as Ctx, "appeals.review", { stepUp: true });
       const appeal = await db(ctx).appeal.findUnique({ where: { id: input.appealId } });
       if (!appeal) throw new TRPCError({ code: "NOT_FOUND", message: "That appeal does not exist" });
       await db(ctx).appeal.update({
@@ -1005,7 +1050,7 @@ export const adminRouter = router({
   deleteBadge: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "badges.manage");
+      const actor = await requirePermission(ctx as Ctx, "badges.manage", { stepUp: true });
       await db(ctx).badge.deleteMany({ where: { id: input.id } });
       await audit(ctx as Ctx, actor, "badge.delete", "badge", input.id);
       return { deleted: true };
@@ -1017,7 +1062,7 @@ export const adminRouter = router({
       note: z.string().trim().max(300).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "badges.manage");
+      const actor = await requirePermission(ctx as Ctx, "badges.manage", { stepUp: true });
       await requireUser(ctx as Ctx, input.userId);
       const badge = await db(ctx).badge.findUnique({ where: { id: input.badgeId }, select: { id: true, slug: true } });
       if (!badge) throw new TRPCError({ code: "NOT_FOUND", message: "That badge does not exist" });
@@ -1033,7 +1078,7 @@ export const adminRouter = router({
   revokeBadge: protectedProcedure
     .input(z.object({ userId: z.string().min(1), badgeId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "badges.manage");
+      const actor = await requirePermission(ctx as Ctx, "badges.manage", { stepUp: true });
       await db(ctx).userBadge.deleteMany({ where: { userId: input.userId, badgeId: input.badgeId } });
       await audit(ctx as Ctx, actor, "badge.revoke", "badge", input.badgeId, { userId: input.userId });
       return { revoked: true };
@@ -1082,7 +1127,7 @@ export const adminRouter = router({
       endsAt: z.string().datetime().nullish(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "announcements.manage");
+      const actor = await requirePermission(ctx as Ctx, "announcements.manage", { stepUp: true });
       const data = {
         title: input.title, body: input.body, level: input.level, isActive: input.isActive,
         startsAt: input.startsAt ? new Date(input.startsAt) : null,
@@ -1098,7 +1143,7 @@ export const adminRouter = router({
   deleteAnnouncement: protectedProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "announcements.manage");
+      const actor = await requirePermission(ctx as Ctx, "announcements.manage", { stepUp: true });
       await db(ctx).announcement.deleteMany({ where: { id: input.id } });
       await audit(ctx as Ctx, actor, "announcement.delete", "announcement", input.id);
       return { deleted: true };
@@ -1198,7 +1243,7 @@ export const adminRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const permission: Permission = input.key === MAINTENANCE_FLAG_KEY ? "maintenance.manage" : "flags.manage";
-      const actor = await requirePermission(ctx as Ctx, permission);
+      const actor = await requirePermission(ctx as Ctx, permission, { stepUp: true });
       const value = input.message ? { message: input.message } : null;
       const row = await db(ctx).featureFlag.upsert({
         where: { key: input.key },
@@ -1237,7 +1282,7 @@ export const adminRouter = router({
   clearErrors: protectedProcedure
     .input(z.object({ olderThanDays: z.number().int().min(0).max(3650).default(30) }))
     .mutation(async ({ ctx, input }) => {
-      const actor = await requirePermission(ctx as Ctx, "errors.view");
+      const actor = await requirePermission(ctx as Ctx, "errors.view", { stepUp: true });
       const cutoff = new Date(Date.now() - input.olderThanDays * 24 * 3600_000);
       const result = await db(ctx).errorLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
       await audit(ctx as Ctx, actor, "errors.clear", "error_log", null, { deleted: result.count, olderThanDays: input.olderThanDays });

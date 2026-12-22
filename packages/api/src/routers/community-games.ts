@@ -9,6 +9,7 @@ import { can, effectiveRole } from "../lib/admin";
 import { assertAllowedContent } from "../lib/content-policy";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { createSharedRateLimiter } from "../lib/rate-limit";
+import { assertStaffTwoFactor, assertStepUp, hasPasskey } from "../lib/step-up";
 
 const PAGE = 24;
 const DAY = 86_400_000;
@@ -21,7 +22,7 @@ const submission = z.object({ title: cleanText(2, 80), description: cleanText(5,
 const attempts = createSharedRateLimiter({ name: "community-game-write", limit: 30, windowMs: 60_000 });
 const launchAttempts = createSharedRateLimiter({ name: "community-game-launch", limit: 60, windowMs: 60_000 });
 const fields = { id: true, title: true, description: true, url: true } as const;
-type Store = Pick<Database, "user" | "accountState" | "accountDeletion" | "$queryRaw">;
+type Store = Pick<Database, "user" | "accountState" | "accountDeletion" | "passkey" | "$queryRaw">;
 type Listing = { id: string; title: string; description: string; url: string };
 
 export function gameOrigins(env: NodeJS.ProcessEnv = process.env) {
@@ -39,7 +40,7 @@ async function allowWrite(actor: string) {
 
 export async function activeAccount(db: Store, userId: string) {
   const [user, state, deletion] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { role: true, email: true, emailVerified: true, suspendedUntil: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { role: true, email: true, emailVerified: true, suspendedUntil: true, twoFactorEnabled: true } }),
     db.accountState.findUnique({ where: { userId }, select: { deactivatedAt: true } }),
     db.accountDeletion.findFirst({ where: { userId, cancelledAt: null, completedAt: null }, select: { id: true } }),
   ]);
@@ -50,9 +51,16 @@ export async function activeAccount(db: Store, userId: string) {
 }
 
 export async function requireReviewer(db: Store, userId: string) {
-  if (!can(effectiveRole(await activeAccount(db, userId)), "communities.moderate")) {
+  const account = await activeAccount(db, userId);
+  if (!can(effectiveRole(account), "communities.moderate")) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
+  await assertStaffTwoFactor(db as never, userId, {
+    totp: Boolean(account.twoFactorEnabled),
+    passkey: account.twoFactorEnabled
+      ? false
+      : await hasPasskey(db, userId),
+  });
 }
 
 function slicePage<T extends { id: string }>(rows: T[]) {
@@ -188,6 +196,7 @@ export const communityGamesRouter = router({
   }),
   review: protectedProcedure.input(z.object({ id, decision: z.enum(["approve", "reject", "remove"]) }).strict()).mutation(async ({ ctx, input }) => {
     const actorId = ctx.session.user.id;
+    await assertStepUp(ctx.session);
     await allowWrite(actorId);
     return ctx.db.$transaction(async tx => {
       await requireReviewer(tx, actorId);

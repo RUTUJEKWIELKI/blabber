@@ -1,0 +1,29 @@
+# Gitleaks configuration (CI job "Secret scan (gitleaks)").
+# Default rules, plus a narrow allowlist for values that are public by
+# design: example placeholders and test-only throwaway credentials.
+# Keep entries specific (value-shaped, not whole files) so a real
+# secret added to the same file still fails the scan.
+title = "incommon gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example placeholders and test-only fixture values"
+regexes = [
+  # .env.production.example placeholders ("zmien-mnie" = "change-me",
+  # "twojadomena" = "your-domain").
+  '''(?i)zmien[_-]mnie''',
+  '''twojadomena''',
+  # Throwaway CI-only credentials in .github/workflows/ci.yml and e2e
+  # fixtures; every such value carries a blabber-ci or ci-test marker.
+  '''blabber-ci''',
+  '''ci-test''',
+  # Deterministic test fixtures, not credentials:
+  # apps/server/src/invite-preview.test.ts ("0123456789abcdef".repeat(3))
+  # and packages/api/src/lib/livekit.test.ts signing secrets.
+  '''0123456789abcdef''',
+  '''secret-secret-secret-secret''',
+  '''devsecret-devsecret''',
+  '''example-secret-example-secret''',
+]

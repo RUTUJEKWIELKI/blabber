@@ -3,12 +3,20 @@ RUN npm install -g pnpm@12
 WORKDIR /app
 
 COPY . .
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
+# Only the web app's own env (public VITE_* values, see
+# apps/web/.env.schema) is mounted. Server secrets must never enter
+# this build: anything Vite can read can end up in the public bundle.
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
 
+# Public web configuration only (all values ship in the bundle).
 ARG VITE_SERVER_URL
+ARG VITE_WEB_VITALS_ENDPOINT
+ARG VITE_PUBLIC_STATUS_URL
 ENV VITE_SERVER_URL=${VITE_SERVER_URL}
+ENV VITE_WEB_VITALS_ENDPOINT=${VITE_WEB_VITALS_ENDPOINT}
+ENV VITE_PUBLIC_STATUS_URL=${VITE_PUBLIC_STATUS_URL}
 ENV NODE_ENV=production
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && pnpm run build
+RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local cd apps/web && pnpm run build
 
 FROM nginx:alpine AS runner
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html

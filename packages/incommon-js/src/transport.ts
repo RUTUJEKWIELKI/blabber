@@ -5,7 +5,7 @@ export type IncommonErrorCode =
   | "invalid_oauth_request" | "invalid_oauth_callback" | "invalid_state"
   | "access_denied" | "invalid_grant" | "invalid_scope" | "invalid_client" | "invalid_request"
   // Session (tRPC) client
-  | "unknown_procedure" | "unauthorized" | "forbidden" | "not_found" | "conflict"
+  | "unknown_procedure" | "invalid_upload_url" | "unauthorized" | "forbidden" | "not_found" | "conflict"
   | "bad_request" | "precondition_failed" | "payload_too_large" | "username_required"
   | "username_taken" | "username_reserved" | "invalid_username" | "content_policy"
   // Bot inbox (DM) client
@@ -86,4 +86,55 @@ export function retryAfterSeconds(headers: Headers): number | undefined {
 
 export function isBotDmToken(value: unknown): value is string {
   return typeof value === "string" && /^ibdm_(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{64})$/.test(value);
+}
+
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Validate a presigned upload URL received from the server before any
+ * bytes are PUT to it. The URL is server-supplied data, not operator
+ * config: without this check a compromised/misconfigured API could
+ * point the SDK (and the file bytes) at an arbitrary internal or
+ * third-party endpoint. https is required, except plain http to a
+ * loopback host for local development (same rule as trustedOrigin);
+ * userinfo is refused. When `allowedHosts` is non-empty the hostname
+ * must match an entry exactly, or a "*.example.com" suffix entry.
+ */
+export function validateUploadUrl(input: unknown, allowedHosts?: readonly string[]): string {
+  if (typeof input !== "string" || /[\s\p{Cc}]/u.test(input)) {
+    throw new IncommonError("invalid_upload_url");
+  }
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new IncommonError("invalid_upload_url");
+  }
+  const hostname = url.hostname.toLowerCase();
+  if (url.username || url.password) throw new IncommonError("invalid_upload_url");
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && LOCAL_HOSTS.has(hostname))) {
+    throw new IncommonError("invalid_upload_url");
+  }
+  if (allowedHosts?.length) {
+    const allowed = allowedHosts.some((entry) => {
+      const normalized = entry.trim().toLowerCase();
+      return normalized.startsWith("*.")
+        ? hostname.endsWith(normalized.slice(1))
+        : hostname === normalized;
+    });
+    if (!allowed) throw new IncommonError("invalid_upload_url");
+  }
+  return url.href;
+}
+
+/** Validate/normalize the optional storage-host allowlist option. */
+export function storageHostsOption(input: string[] | undefined): string[] | undefined {
+  if (input === undefined) return undefined;
+  if (!Array.isArray(input) || input.some(
+    (entry) => typeof entry !== "string" ||
+      !/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(entry.trim()),
+  )) {
+    throw new IncommonError("invalid_request");
+  }
+  return input.map((entry) => entry.trim().toLowerCase());
 }

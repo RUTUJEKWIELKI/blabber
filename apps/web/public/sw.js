@@ -1,12 +1,14 @@
 /* incommon service worker: app-shell cache only.
    Navigations are network-first with an offline fallback; API, tRPC and
    auth traffic is never cached. Bump CACHE_VERSION to invalidate. */
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `incommon-shell-${CACHE_VERSION}`;
 const SHELL_URLS = [
   "/",
   "/index.html",
   "/offline.html",
+  "/offline.css",
+  "/offline.js",
   "/manifest.webmanifest",
   "/favicon.svg",
   "/icon.svg",

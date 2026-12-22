@@ -56,7 +56,7 @@ function dbFor(role: string) {
     user: {
       findUnique: async ({ select }: any) =>
         select?.role
-          ? { id: "admin-1", email: "admin@example.test", role }
+          ? { id: "admin-1", email: "admin@example.test", role, twoFactorEnabled: true }
           : { suspendedUntil: null },
       aggregate: boom,
     },

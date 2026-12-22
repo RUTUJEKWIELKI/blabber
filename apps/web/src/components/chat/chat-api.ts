@@ -87,7 +87,6 @@ export type ChatMessage = {
   createdAt: string;
   mine: boolean;
   clientMessageId?: string | null;
-  mediaKey?: string | null;
   /** Local optimistic state; absent for server-confirmed messages. */
   localStatus?: "sending" | "error";
   payload?: Record<string, unknown>;

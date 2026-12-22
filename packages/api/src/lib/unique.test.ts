@@ -234,3 +234,29 @@ test("normalizeSkills trims, dedupes case-insensitively and caps", () => {
     "UI design",
   ]);
 });
+
+test("capsule private media leaves only as a resolved presigned URL", () => {
+  const key = "private/uploads/author/123e4567-e89b-12d3-a456-426614174000.webm";
+  const legacy = {
+    ...capsule,
+    mediaUrls: [`https://files.example.com/assets/${key.replace("webm", "png")}`],
+    audioUrl: key,
+  };
+  const after = new Date("2027-01-02T00:00:00.000Z");
+  // Without a resolved URL the private value is dropped, never leaked.
+  const unresolved = capsuleDTO(legacy, "author", ["friend"], after);
+  assert.equal(unresolved.audioUrl, null);
+  assert.deepEqual(unresolved.mediaUrls, []);
+  const resolved = capsuleDTO(
+    legacy,
+    "friend",
+    ["friend"],
+    after,
+    new Map([
+      [key, "https://files.example.com/signed-audio"],
+      [key.replace("webm", "png"), "https://files.example.com/signed-image"],
+    ]),
+  );
+  assert.equal(resolved.audioUrl, "https://files.example.com/signed-audio");
+  assert.deepEqual(resolved.mediaUrls, ["https://files.example.com/signed-image"]);
+});

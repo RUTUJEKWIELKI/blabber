@@ -1,6 +1,7 @@
 import { PROCEDURES, procedureKind, type ProcedurePath } from "./procedures.js";
 import {
-  IncommonError, retryAfterSeconds, timeoutMs, trustedOrigin, type IncommonErrorCode,
+  IncommonError, retryAfterSeconds, storageHostsOption, timeoutMs, trustedOrigin,
+  validateUploadUrl, type IncommonErrorCode,
 } from "./transport.js";
 
 /**
@@ -26,6 +27,13 @@ export interface IncommonSessionOptions {
   cookie?: string;
   /** Per-request deadline, including body reads. Defaults to 10 seconds. */
   timeoutMs?: number;
+  /**
+   * Optional allowlist of storage hostnames uploadMedia may PUT to
+   * (exact hosts, or "*.example.com" for subdomains). The presigned
+   * uploadUrl is always required to be https (http only on loopback);
+   * set this to also pin uploads to your bucket/CDN host.
+   */
+  storageHosts?: string[];
 }
 
 export interface SessionUser {
@@ -50,9 +58,12 @@ export type UploadPurpose =
 
 export interface PresignedUpload {
   uploadUrl: string;
+  /** Empty for private (chat) uploads: there is no public URL to store. */
   publicUrl: string;
   key: string;
   expiresIn: number;
+  /** Cache-Control header the PUT must send verbatim (private for chat). */
+  cacheControl?: string;
 }
 
 export interface RealtimeEvent {
@@ -124,6 +135,7 @@ function authError(body: unknown, status: number, retry: number | undefined) {
 export class IncommonSessionClient {
   readonly #origin: string;
   readonly #timeout: number;
+  readonly #storageHosts: string[] | undefined;
   #cookie: string | undefined;
   /** Every tRPC procedure, grouped by router namespace. */
   readonly api: ProcedureApi;
@@ -131,6 +143,7 @@ export class IncommonSessionClient {
   constructor(options: IncommonSessionOptions) {
     this.#origin = trustedOrigin(options?.origin);
     this.#timeout = timeoutMs(options.timeoutMs);
+    this.#storageHosts = storageHostsOption(options.storageHosts);
     if (options.cookie !== undefined &&
         (typeof options.cookie !== "string" || /[\r\n]/.test(options.cookie))) {
       throw new IncommonError("invalid_request");
@@ -279,10 +292,12 @@ export class IncommonSessionClient {
     const ticket = await this.createPresignedUpload({
       contentType: input.contentType, size, purpose: input.purpose, sha256: input.sha256,
     });
+    // Never PUT bytes to an unvalidated server-supplied URL.
+    const uploadUrl = validateUploadUrl(ticket?.uploadUrl, this.#storageHosts);
     const signal = AbortSignal.timeout(this.#timeout);
     let response: Response;
     try {
-      response = await fetch(ticket.uploadUrl, {
+      response = await fetch(uploadUrl, {
         method: "PUT",
         credentials: "omit",
         redirect: "error",
@@ -290,7 +305,13 @@ export class IncommonSessionClient {
         signal,
         headers: {
           "Content-Type": input.contentType,
-          "Cache-Control": "public, max-age=31536000, immutable",
+          // Signed into the presigned URL: private (chat) objects are
+          // private/no-store, public ones immutable.
+          "Cache-Control":
+            ticket.cacheControl ??
+            (input.purpose === "chat"
+              ? "private, no-store"
+              : "public, max-age=31536000, immutable"),
         },
         body: input.body as BodyInit,
       });

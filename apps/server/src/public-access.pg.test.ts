@@ -26,7 +26,7 @@ test("public projections, counts and bot reads honor audience changes in Postgre
   const options = { db, webOrigin: "https://web.example.test", serverOrigin: "https://api.example.test" };
   registerEmbedRoutes(app as never, options);
   registerPlatformRoutes(app as never, options);
-  registerBotRoutes(app, { db, redis: null, webOrigins: [], sessionUserId: async () => null });
+  registerBotRoutes(app, { db, redis: null, webOrigins: [], sessionInfo: async () => null });
 
   const authorId = randomUUID();
   const username = "fixture" + authorId.slice(0, 8);

@@ -132,6 +132,8 @@ type EntryKey =
   | "error.emailRegistered"
   | "error.generic"
   | "error.invalidCredentials"
+  | "error.passwordCompromised"
+  | "error.rateLimited"
   | "error.usernameTaken"
   | "error.usernameReserved"
   | "home.feedLabel"

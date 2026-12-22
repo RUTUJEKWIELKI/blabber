@@ -114,6 +114,29 @@ if you also proxy previews, embeds or feeds.
   on that `www` origin also stays there if the configured API points at
   the apex. Other domains do not receive this rewrite.
 
+### Reverse proxy and client IP
+
+Rate limits and session records key on the client IP, so the server
+must know which proxy in front of it may speak for clients. Declare
+exactly one of:
+
+| Variable | Meaning |
+| --- | --- |
+| `TRUSTED_PROXIES` | Comma-separated proxy IPs / CIDR ranges, e.g. `172.30.0.2` or `10.0.0.0/24`. `X-Forwarded-For` is only honored when the socket peer is in this list; the chain is walked right to left past trusted hops. Keep the list narrow — an address inside a trusted range is treated as a proxy hop, never as a client. Invalid entries fail startup. |
+| `TRUST_PROXY_HOPS` | Number of appending proxies in front of the API, for platforms whose edge addresses cannot be listed (for example `1` on Vercel). Only safe when the API is reachable exclusively through those proxies and each appends or overwrites `X-Forwarded-For`. |
+
+With neither set, the header is ignored and the socket peer is the
+client: safe against spoofing, but every user behind an undeclared
+proxy then shares that proxy's address in per-IP limits. The shipped
+Compose files pin the Caddy container address (`172.30.0.2` in
+production Compose, `172.31.0.2` in self-host) and default
+`TRUSTED_PROXIES` to it, matching the topology where Caddy is the
+only ingress and the API port is bound to localhost. If you put a
+different proxy in front, set `TRUSTED_PROXIES` to its address (or
+empty plus `TRUST_PROXY_HOPS=1` for a platform edge). The same
+declaration drives Fastify `trustProxy`, Better Auth
+`trustedProxies` and the tRPC context IP.
+
 ### Optional browser settings
 
 | Variable | Behavior when configured | When omitted |
@@ -132,6 +155,8 @@ All settings below are server-side and optional at startup. See
 | Bootstrap admin | `ADMIN_EMAILS` grants an effective admin role to matching email-verified accounts, not a stored database role. Use controlled addresses only. The parser accepts commas, semicolons or whitespace and ignores case. Confirm a stored administrator before removing this grant. |
 | Passkeys | `PASSKEY_RP_NAME` defaults to `incommon`. `PASSKEY_RP_ID` defaults to the configured auth hostname. For a separate API host, set the web hostname or a valid parent domain, without scheme or port. Use HTTPS or localhost. |
 | OAuth | Set both variables for each provider: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, or `APPLE_CLIENT_ID` and `APPLE_CLIENT_SECRET`. An incomplete pair leaves that provider off. |
+| Password policy | New, changed and reset passwords need at least 12 characters; existing shorter passwords still sign in. Breached passwords are rejected via the Have I Been Pwned k-anonymity API (only a 5-character hash prefix leaves the server; the check fails open if the API is unreachable). Set `HIBP_CHECK_ENABLED=false` to disable the breach check, e.g. on a no-egress self-host. |
+| Auth rate limits | Per-IP limits on auth endpoints (Redis-shared when `REDIS_URL` is set) plus per-account sign-in backoff and reset/verification mail caps. On in production; `AUTH_LIMITS_ENABLED=true` or `false` overrides. See [authentication and accounts](./api/auth-account.mdx). |
 
 ### SMTP
 
@@ -169,7 +194,7 @@ without affecting personal Bot API tokens.
 | `WORKER_DISABLED`, `WORKER_INTERVAL_MS` | The server starts a worker immediately, then ticks every 15000 ms by default. Supply a positive interval in milliseconds. Literal `true` disables the worker on that process; another worker must drain scheduled work and email, push and cleanup jobs. |
 | `REDIS_URL` | A Redis connection URL enables cross-instance event delivery and shared rate limits. Use `rediss://` for TLS. Without Redis, event delivery and limiter state are local to each instance. Redis is not the durable job database. |
 | `NEON_REALTIME_URL`, `NEON_REALTIME_SECRET` | Together with `DATABASE_URL`, enable the extra subscription to changes in the signed-in user's unread notification count. Without the pair, the session event stream still uses the app's realtime bus. |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push requires all three. Use a `mailto:` or HTTPS contact for the subject. Without a complete set, push is unconfigured and jobs cannot deliver notifications. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push requires all three. Use a `mailto:` or HTTPS contact for the subject. Without a complete set, push is unconfigured and jobs cannot deliver notifications. Subscription endpoints must point at a known browser push provider (FCM, Mozilla autopush, Apple, WNS); for a self-hosted distributor, extend the allowlist with `PUSH_ALLOWED_HOSTS` (comma-separated hostnames, `*.example.org` for subdomains). |
 | `TENOR_API_KEY`, `GIPHY_API_KEY` | GIF search chooses Tenor first, otherwise Giphy. Without either key, GIF search is unavailable. |
 | `LIBRETRANSLATE_URL`, `LIBRETRANSLATE_API_KEY` | The URL enables server-side translation; the key is optional. Only configure a service approved to receive text for translation. |
 | `READER_SOCKET` | Connects the reader to the optional preview renderer. Without a socket the reader can still extract text without a rendered snapshot. |
@@ -208,18 +233,138 @@ connections fail. Enabling one does not configure the other.
   `LIVEKIT_WS_URL`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
   Use `wss://` with HTTPS. Missing any part yields `configured: false`
   and no LiveKit join token. Check `live.status` before testing a room.
-- **Relay locations:** `live.turnCredentials` checks `TURN_URLS`
+- **Relay locations:** both `live.turnCredentials` and
+  `chat.iceServers` read the same configuration: `TURN_URLS`
   (comma-separated), then `TURN_URL`, then `WEBRTC_TURN_URL`.
   `TURN_REALM` identifies the relay realm. Omit unused primary settings
   rather than assigning blank strings: these aliases use nullish fallback.
-- **Relay credentials:** prefer `TURN_STATIC_AUTH_SECRET` (alias
-  `TURN_SECRET`) shared with coturn. It produces temporary credentials.
-  The static fallback is `TURN_USERNAME` and `TURN_PASSWORD` with
-  `WEBRTC_TURN_USERNAME` and `WEBRTC_TURN_CREDENTIAL` as aliases.
-  If either URLs or complete credentials are missing, this path returns STUN only.
-- **Legacy path:** `chat.iceServers` reads only `WEBRTC_TURN_URL`,
-  `WEBRTC_TURN_USERNAME` and `WEBRTC_TURN_CREDENTIAL`. It always includes
-  a STUN server. Do not assume the two procedures use identical settings.
+  Both always include a public STUN server.
+- **Relay credentials:** set `TURN_STATIC_AUTH_SECRET` (alias
+  `TURN_SECRET`) to the same value as coturn's `static-auth-secret`
+  (with `use-auth-secret` on coturn). Each signed-in user then gets an
+  ephemeral, per-user credential that expires after one hour; nothing
+  permanent is handed to clients. This is the only supported
+  production path.
+- **Static account (development only):** `TURN_USERNAME` and
+  `TURN_PASSWORD` (aliases `WEBRTC_TURN_USERNAME` and
+  `WEBRTC_TURN_CREDENTIAL`) count as configured only outside
+  production, for a hand-run local coturn. In production, URLs without
+  the secret return STUN only (`turnConfigured: false`) instead of
+  leaking a permanent relay password to every client.
+- **Relay peer ranges:** the shipped Compose stacks run coturn with
+  `denied-peer-ip` covering loopback, private, link-local, CGNAT,
+  documentation and multicast ranges, so the relay cannot be used to
+  reach internal addresses. Keep equivalent ranges if you run coturn
+  yourself; a relay that can peer with `169.254.169.254` or your LAN
+  is an SSRF hole.
+
+Join tokens live for 30 minutes. That only bounds joining (and a full
+re-join after a dropped connection): an established session is not cut
+off when its token expires, and re-joining always re-checks membership
+and role before a new token is minted. Listeners and viewers can only
+subscribe — they cannot publish media or data-channel messages
+(reactions and chat travel over tRPC/SSE, not the LiveKit data
+channel).
+
+Membership changes are revoked on the SFU immediately, not at token
+expiry: removing a conversation member, leaving/unsubscribing, a
+waiting-room rejection and leaving a session kick the participant
+(`RemoveParticipant`); demoting or promoting (conversation role, live
+speaker/listener) rewrites the connected participant's permission in
+place (`UpdateParticipant`); ending a live room or broadcast deletes
+the SFU room for everyone (`DeleteRoom`). The server calls the LiveKit
+Twirp HTTP API on the same host as `LIVEKIT_URL` with a short-lived
+room-admin token, so that host must be reachable from the server
+process, not only from browsers. Revocation is best-effort: if LiveKit
+is unconfigured it is skipped, and if the SFU is unreachable the main
+operation still succeeds and the failure is logged as
+`[livekit] <method> for room <room> failed …` — watch for those lines
+after moderation actions.
+
+## Security headers
+
+Every serving variant ships the same SPA header policy; only
+`connect-src` differs, because each variant knows different origins:
+
+| Variant | File | `connect-src` |
+| --- | --- | --- |
+| Production Compose | `deploy/caddy/Caddyfile` | `'self'` plus `https://` API/files/LiveKit domains and `wss://` LiveKit domain, from `.env.production` |
+| Self-host | `deploy/self-host/Caddyfile` | `'self'` (API/SSE same-origin; the stack ships without LiveKit/uploads) |
+| Web image alone | `apps/web/nginx.conf` | `'self' https: wss:` (nginx does not know the other domains) |
+| Vercel | `vercel.json` | `'self' https: wss:` (same reason) |
+
+Behind the production Caddyfile the browser receives both the nginx
+and Caddy policies and enforces their intersection, so the exact
+production origins win. If you serve nginx or Vercel standalone and
+know your API/files/LiveKit origins, replace `https:`/`wss:` in
+`connect-src` with those exact origins to tighten it.
+
+The rest of the Content-Security-Policy is identical everywhere and
+matched to what the app actually loads:
+
+- `default-src 'self'`, `script-src 'self'`, `font-src 'self'`,
+  `worker-src 'self' blob:`, `manifest-src 'self'` — the Vite build,
+  fonts, service worker and offline page are all same-origin files
+  with no inline scripts, so no `unsafe-inline`/`unsafe-eval` script
+  exception is needed (and no build-time nonce/hash plumbing).
+- `style-src 'self' 'unsafe-inline'` — React/Astryx set inline styles;
+  this is the one deliberate exception.
+- `img-src 'self' data: blob: https:` and
+  `media-src 'self' data: blob: https:` — user media on the files
+  domain, Tenor/Giphy GIFs, link-preview images, external image/video
+  URLs users post, plus local `blob:`/`data:` previews.
+- `frame-src 'none'`, `object-src 'none'`, `base-uri 'self'`,
+  `form-action 'self'`, `frame-ancestors 'none'` — the SPA embeds
+  nothing and is never framed. Embeds (`/embed/*`) are served by the
+  API with their own framing policy and are deliberately excluded
+  from the SPA headers in the self-host and Vercel variants, as are
+  server-rendered invite previews (`?invite=`) and `/docs`.
+
+`Permissions-Policy` allows `camera`, `microphone` and
+`display-capture` for `self` (calls and screen sharing), plus
+`fullscreen`, `autoplay`, `picture-in-picture`, `clipboard-write`,
+passkeys (`publickey-credentials-get/create`) and `web-share` for
+`self`; unused device APIs (geolocation, payment, USB, Bluetooth,
+serial, HID, MIDI, motion sensors, battery, topics, wake lock,
+clipboard read, …) are disabled. `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin` and
+`Strict-Transport-Security: max-age=31536000; includeSubDomains`
+complete the set (HSTS is ignored over plain HTTP, so the local
+self-host origin is unaffected).
+
+Adding your own origins: if uploads go to a files domain other than
+`FILES_DOMAIN` (for example a cloud S3 endpoint), if LiveKit runs on
+a different host than `LIVE_DOMAIN`, or if you set
+`VITE_WEB_VITALS_ENDPOINT` to an external collector, append that
+`https://` origin (and `wss://` for LiveKit signaling) to
+`connect-src` in the variant you deploy — presigned uploads and the
+LiveKit websocket are the first things to break otherwise. A custom
+status page (`VITE_PUBLIC_STATUS_URL`) is only linked, never fetched,
+so it needs no entry. After changing headers, load the app with the
+browser console open and check for CSP violation reports, then test
+sign-in, an upload, and joining a live room.
+
+### Files domain and access logs
+
+Uploaded files are served from their own domain with a document-proof
+header set: `X-Content-Type-Options: nosniff`,
+`Content-Security-Policy: default-src 'none'; sandbox` and
+`Referrer-Policy: no-referrer` on every
+response, plus `Content-Disposition: attachment` for non-inline types
+(documents, archives and unexpected extensions). An uploaded file can
+therefore never render as a page on the files domain. Private objects
+additionally carry `Cache-Control: private, no-store` (see
+[uploads and media](./api/public-media.mdx)). If you front storage with
+your own CDN or proxy instead of the shipped Caddyfiles, reproduce
+these headers there.
+
+The shipped Caddyfiles log access **without query strings** and strip
+the `Referer`, `Cookie` and `Authorization` request headers: presigned
+storage URLs and invite tokens live in query strings and must not land
+in log files. Keep that property in any replacement proxy or log
+pipeline, and treat existing logs that contain full URLs as
+credential-bearing.
 
 ## Docs service
 

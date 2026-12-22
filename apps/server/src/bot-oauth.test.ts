@@ -124,11 +124,17 @@ function fixture(t: TestContext) {
     ...shared, apiOrigin,
     session: async (req) => {
       const userId = sessionUser(req.headers.cookie);
-      return userId ? { userId, sessionId } : null;
+      return userId ? { userId, sessionId, sessionCreatedAt: new Date() } : null;
     },
   });
   registerBotRoutes(app, {
-    ...shared, allowOAuth: true, sessionUserId: async (req) => sessionUser(req.headers.cookie),
+    ...shared, allowOAuth: true,
+    sessionInfo: async (req) => {
+      const userId = sessionUser(req.headers.cookie);
+      return userId
+        ? { userId, sessionId, sessionCreatedAt: new Date() }
+        : null;
+    },
   });
   const state = random();
   const verifier = random();

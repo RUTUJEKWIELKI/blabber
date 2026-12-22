@@ -131,8 +131,14 @@ See `apps/server/src/realtime.ts` and `packages/api/src/lib/realtime.ts`.
 3. Check that `etap1.pushSubscribe` succeeded for this browser and account.
    Run one test. `etap1.pushTest` returning `queued: true` confirms only
    that a job was queued. Check the [worker](#scheduled-work-is-late)
-   before trying again. A push service response of 404 or 410 removes
+   before trying again. Test pushes are limited to 5 per 10 minutes
+   per account. A push service response of 404 or 410 removes
    an expired subscription; subscribe again on that device.
+4. If subscribing itself fails with "Invalid push endpoint", the
+   browser's push host is not on the provider allowlist (FCM, Mozilla,
+   Apple, WNS). Self-hosted distributors need the operator to add the
+   host via `PUSH_ALLOWED_HOSTS`. The same error means the endpoint is
+   already registered to a different account.
 
 See `apps/web/src/main.tsx`, `apps/web/src/components/chat/etap1-panels.tsx`
 and `packages/api/src/lib/worker.ts`.
@@ -145,7 +151,11 @@ Then distinguish the two connection paths:
 - **Direct call:** the chat overlay uses WebRTC and `chat.iceServers`.
   If it works on one network but not another, check that the operator
   configured a reachable TURN relay for direct calls. A STUN entry alone
-  does not confirm relay availability.
+  does not confirm relay availability. In production TURN needs
+  `TURN_STATIC_AUTH_SECRET` matching coturn's `static-auth-secret` —
+  a static TURN username/password is ignored there and yields
+  STUN-only, and coturn's `denied-peer-ip` ranges must not cover the
+  peers you expect to relay to.
 - **Live room, broadcast or group call:** check `live.status`. Its
   `configured` flag refers to LiveKit; `turnConfigured` is separate.
   A `live.createJoinToken` result with `waiting` needs host approval.

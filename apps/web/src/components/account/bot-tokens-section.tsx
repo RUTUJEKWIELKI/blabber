@@ -9,6 +9,7 @@ import { getBotApiBaseUrl } from "@/lib/bot-api-url";
 import { formatDate } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { getServerOrigin } from "@/lib/server-url";
+import { requestStepUp } from "@/lib/step-up";
 
 const scopes = ["posts:read", "posts:write"] as const;
 type Scope = (typeof scopes)[number];
@@ -34,7 +35,7 @@ async function request(method: "GET" | "POST" | "DELETE", options: {
   signal?: AbortSignal;
   id?: string;
   body?: { name: string; scopes: Scope[] };
-} = {}) {
+} = {}, retried = false) {
   const path = options.id ? "/" + encodeURIComponent(options.id) : "";
   const response = await fetch(getServerOrigin() + "/api/bots/v1/tokens" + path, {
     method,
@@ -51,6 +52,12 @@ async function request(method: "GET" | "POST" | "DELETE", options: {
   });
   if (method === "DELETE" && response.status === 204) return;
   const data = await response.json().catch(() => null);
+  // Issuing a token needs a fresh identity confirmation (step-up):
+  // ask once, then retry the issuance exactly once.
+  if (method === "POST" && !retried && response.status === 403 && data?.error === "step_up_required") {
+    if (await requestStepUp()) return request(method, options, true);
+    throw new TokenError("error.stepUpRequired");
+  }
   if (method === "DELETE" && response.status === 404 && data?.error === "not_found") return;
   if (response.status === 401) throw new TokenError("error.authRequired");
   if (response.status === 429) throw new TokenError("botTokens.slowDown");
@@ -360,6 +367,7 @@ export function BotTokensSection({ ownerId, isPrivate }: { ownerId: string; isPr
         {t("botTokens.title")}
       </h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("botTokens.body")}</p>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("botTokens.passwordNote")}</p>
       {session.isPending ? (
         <p role="status">{t("common.checkingSession")}</p>
       ) : session.data?.user.id === ownerId ? (

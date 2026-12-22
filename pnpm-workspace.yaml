@@ -4,6 +4,9 @@ packages:
 overrides:
   # GHSA-7589-6fvf-x4pw: Prisma CLI pins the affected Effect release.
   "effect@3.20.0": 3.22.1
+  # GHSA-f763-mv98-7rv9: mysql2 (optional peer of better-auth/prisma,
+  # MySQL itself is unused) is pinned below the patched release.
+  "mysql2@<3.25.0": "^3.25.0"
 allowBuilds:
   # These postinstall scripts only suggest running astryx init.
   "@astryxdesign/cli": false

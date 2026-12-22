@@ -88,7 +88,7 @@ const signUpSchema = z
   .object({
     name: z.string().trim().min(2, "validation.nameMin").max(50, "validation.nameLong"),
     email: z.email("validation.email"),
-    password: z.string().min(8, "validation.passwordMin"),
+    password: z.string().min(12, "validation.passwordMin"),
     confirmPassword: z.string().min(1, "validation.confirmPassword"),
     username: z.string().trim()
       .min(3, "validation.usernameMin")
@@ -144,9 +144,9 @@ const inputIconClass =
 const STRENGTH_LABELS = ["auth.strengthTooShort", "auth.strengthWeak", "auth.strengthFair", "auth.strengthGood", "auth.strengthStrong"] as const;
 
 function passwordStrength(password: string): number {
-  if (password.length < 8) return 0;
+  if (password.length < 12) return 0;
   let score = 1;
-  if (password.length >= 12) score += 1;
+  if (password.length >= 16) score += 1;
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
   if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) score += 1;
   return Math.min(score, 4);

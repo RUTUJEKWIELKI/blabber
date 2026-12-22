@@ -26,6 +26,8 @@ export const USERNAME_EXEMPT_PATHS: readonly string[] = [
   "account.groupInvitePreference",
   "account.setGroupInvitePreference",
   "groupInvitations.list",
+  "account.stepUpStatus",
+  "account.stepUp",
   "account.exportData",
   "account.deactivate",
   "account.reactivate",

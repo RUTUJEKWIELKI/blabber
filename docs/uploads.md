@@ -62,18 +62,21 @@ is published. Restricting a post later cannot revoke its existing image URLs.
 2. The server validates the type and size, checks the request limit, generates the key
    `uploads/<userId>/<uuid>.<ext>`, and returns:
    ```ts
-   { uploadUrl, publicUrl, key, expiresIn: 300 }
+   { uploadUrl, publicUrl, key, expiresIn: 300, cacheControl }
    ```
 3. The client does a `PUT uploadUrl` with the file bytes within 300 s. **It must send
    exactly these headers** (they are part of the signature; a different header = `403`):
    - `Content-Type: <the same type as in step 1>`
-   - `Cache-Control: public, max-age=31536000, immutable`
+   - `Cache-Control: <cacheControl from step 2>` (`public, max-age=31536000,
+     immutable` for public purposes, `private, no-store` for `chat`)
    - `Content-Length` is set by the browser — it must equal the `size` from step 1
      (the signature enforces the exact size, so a larger file than
      declared cannot be uploaded).
 4. After a successful PUT, the client saves `publicUrl` where the image is to
    appear: the post's `imageUrl`, `image` (avatar), or the profile's `bannerUrl`
-   (`user.updateProfile`, `null` removes the banner).
+   (`user.updateProfile`, `null` removes the banner). For `purpose: "chat"`
+   `publicUrl` is empty by design — store only `key` and let reads resolve to
+   a presigned GET.
 
 Procedure errors (the messages are a contract with the UI, which maps them to i18n):
 

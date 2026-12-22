@@ -214,6 +214,33 @@ export function isPrivateUploadKey(key: string | null | undefined): boolean {
   return typeof key === "string" && key.startsWith("private/uploads/");
 }
 
+/** Cache header bound into presigned PUTs of public (uuid-keyed) objects. */
+export const PUBLIC_UPLOAD_CACHE_CONTROL = "public, max-age=31536000, immutable";
+/**
+ * Cache header for private objects: a presigned GET must not leave a
+ * year-long public copy in shared caches / on disk after access ends.
+ */
+export const PRIVATE_UPLOAD_CACHE_CONTROL = "private, no-store";
+
+export function cacheControlForKey(key: string): string {
+  return isPrivateUploadKey(key) ? PRIVATE_UPLOAD_CACHE_CONTROL : PUBLIC_UPLOAD_CACHE_CONTROL;
+}
+
+/**
+ * Extensions the app renders inline (<img>/<video>/<audio>). Everything
+ * else (pdf/txt/zip, and any surprise extension) is served as an
+ * attachment so uploaded content can never execute/render as a document
+ * on the files domain.
+ */
+const INLINE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "jpg", "jpeg", "png", "webp", "gif", "avif", "mp4", "webm", "mp3", "ogg", "m4a",
+]);
+
+export function contentDispositionForKey(key: string): "attachment" | null {
+  const ext = key.split(".").pop()?.toLowerCase() ?? "";
+  return INLINE_EXTENSIONS.has(ext) ? null : "attachment";
+}
+
 /**
  * Public read URL for an object key, in priority order:
  * 1. S3_PUBLIC_URL base (CDN or provider public URL): `<base>/<key>`
@@ -390,9 +417,10 @@ const defaultSigner: PresignSigner = (client, command, expiresIn) =>
  * Presigned PUT URL for one object. ContentType, ContentLength and
  * CacheControl are part of the signature: the bucket rejects an upload
  * whose type or exact byte size differs from what was validated here, and
- * the client must send `Content-Type` and
- * `Cache-Control: public, max-age=31536000, immutable` verbatim on the PUT.
- * Objects are immutable (uuid keys), hence the year-long cache.
+ * the client must send `Content-Type` and the `cacheControl` returned by
+ * createImageUpload verbatim on the PUT. Public objects are immutable
+ * (uuid keys), hence the year-long public cache; private objects get
+ * `private, no-store` so they never land in shared caches.
  */
 export async function createPresignedUploadUrl(options: {
   config: S3Config;
@@ -410,7 +438,7 @@ export async function createPresignedUploadUrl(options: {
     ContentType: options.contentType,
     ContentLength: options.size,
     ...(options.checksumSha256 ? { ChecksumSHA256: options.checksumSha256 } : {}),
-    CacheControl: "public, max-age=31536000, immutable",
+    CacheControl: cacheControlForKey(options.key),
   });
   return (options.sign ?? defaultSigner)(
     options.client ?? getS3Client(options.config),
@@ -420,9 +448,10 @@ export async function createPresignedUploadUrl(options: {
 }
 
 /**
- * Presigned GET URL for one object (1 hour). Helper for a future private
- * bucket setup; not exposed over tRPC — public reads go through
- * `buildPublicUrl` today.
+ * Presigned GET URL for one object (1 hour). Private keys additionally
+ * pin `Cache-Control: private, no-store` on the response (overriding
+ * whatever the object was stored with, including legacy public/immutable
+ * uploads), and non-inline types are forced to download as attachments.
  */
 export async function createPresignedDownloadUrl(options: {
   config: S3Config;
@@ -431,7 +460,15 @@ export async function createPresignedDownloadUrl(options: {
   client?: S3Client;
   sign?: PresignSigner;
 }): Promise<string> {
-  const command = new GetObjectCommand({ Bucket: bucketForKey(options.config, options.key), Key: options.key });
+  const disposition = contentDispositionForKey(options.key);
+  const command = new GetObjectCommand({
+    Bucket: bucketForKey(options.config, options.key),
+    Key: options.key,
+    ...(isPrivateUploadKey(options.key)
+      ? { ResponseCacheControl: PRIVATE_UPLOAD_CACHE_CONTROL }
+      : {}),
+    ...(disposition ? { ResponseContentDisposition: disposition } : {}),
+  });
   return (options.sign ?? defaultSigner)(
     options.client ?? getS3Client(options.config),
     command,
@@ -617,9 +654,12 @@ export class UploadError extends Error {
 
 export type PresignedUpload = {
   uploadUrl: string;
+  /** Empty for private (chat) uploads: there is no public URL to store. */
   publicUrl: string;
   key: string;
   expiresIn: number;
+  /** Cache-Control header the client must send verbatim on the PUT. */
+  cacheControl: string;
 };
 
 /**
@@ -674,9 +714,13 @@ export async function createImageUpload(
 
   return {
     uploadUrl,
-    publicUrl: buildPublicUrl(config, key),
+    // Never hand out a public URL for a private object: a caller that
+    // stores whatever it gets (the time-capsule bug) must end up with
+    // nothing shareable, only the key.
+    publicUrl: isPrivateUploadKey(key) ? "" : buildPublicUrl(config, key),
     key,
     expiresIn: UPLOAD_URL_EXPIRES_IN,
+    cacheControl: cacheControlForKey(key),
   };
 }
 

@@ -369,6 +369,8 @@ export const PROCEDURES = [
   { path: "account.setGroupInvitePreference", kind: "mutation" },
   { path: "account.setFieldVisibility", kind: "mutation" },
   { path: "account.updatePrivacy", kind: "mutation" },
+  { path: "account.stepUpStatus", kind: "query" },
+  { path: "account.stepUp", kind: "mutation" },
   { path: "account.deactivate", kind: "mutation" },
   { path: "account.reactivate", kind: "mutation" },
   { path: "account.requestDeletion", kind: "mutation" },

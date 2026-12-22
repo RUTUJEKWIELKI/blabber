@@ -38,7 +38,8 @@ for configuration and a human review process.
 ## Roles and request conventions
 
 `admin.me` is a query with no input. It returns `{ id, role, storedRole,
-isStaff, permissions, verified, suspended, suspendedUntil, suspensionReason }`.
+isStaff, permissions, verified, suspended, suspendedUntil, suspensionReason,
+twoFactorEnabled, hasPasskey, staffTwoFactorRequired }`.
 Use `role` for the effective role. An address in the server's `ADMIN_EMAILS`
 list grants `admin` only after email verification. It does not change `storedRole`. Changing
 the stored role does not revoke that environment grant.
@@ -54,6 +55,33 @@ The server rejects a missing session with `UNAUTHORIZED` and insufficient
 permissions with `FORBIDDEN`. During suspension the only **protected**
 exceptions are `admin.me`, `admin.createAppeal` and `admin.myAppeals`.
 Suspension state can be cached for 30 seconds per instance.
+
+### Staff two-factor requirement and step-up
+
+Moderator and administrator powers require **two-factor authentication**
+on the staff account — an authenticator app (TOTP) or a passkey. Every
+staff-gated procedure (admin, monitoring, beta administration, unique
+moderation, community-game review) checks this server-side and refuses
+with `FORBIDDEN` and the stable message
+`Two-factor authentication required for staff actions` until it is
+enabled. `admin.me` stays readable and reports
+`staffTwoFactorRequired: true`, so clients can show a banner with a link
+to security settings. Enrolling in 2FA goes through Better Auth and
+account settings, never through a gated procedure, so a first admin
+without 2FA (including an `ADMIN_EMAILS` bootstrap admin) can always
+enable it; staff powers unlock as soon as it is on. Ordinary account use
+is unaffected.
+
+Destructive staff mutations additionally require a fresh **step-up
+confirmation** (fresh session or a 5-minute grant; see
+[step-up](./auth-account.mdx#step-up-confirmation-for-sensitive-actions)):
+role changes, suspensions and warnings, verification changes, deleting
+or hiding posts and communities, report and appeal decisions, badge
+changes, announcements, feature flags, clearing error logs, monitoring
+job retries, beta invite creation, unique moderation and community-game
+review. Staff reads require 2FA but not step-up. A refused call fails
+with `Step-up authentication required`; the web app asks for
+confirmation and retries once.
 
 In the tables, **Q** means query and **M** means mutation. Fields marked
 `?` are optional. Send an object even when using all defaults for a paged

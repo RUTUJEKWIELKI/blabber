@@ -6,10 +6,13 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import {
   createLiveKitToken,
+  deleteLiveKitRoom,
   iceServersForUser,
   liveKitRoomName,
   readLiveKitConfig,
   readTurnConfig,
+  removeLiveKitParticipant,
+  updateLiveKitParticipantRole,
   type LiveRole,
 } from "../lib/livekit";
 import { publish } from "../lib/realtime";
@@ -545,6 +548,16 @@ export const liveRouter = router({
           update: { leftAt: null, role: roomRole },
         });
       }
+      // Revocation/grant on the SFU itself, best-effort: a rejected
+      // participant is kicked from the room now instead of keeping a
+      // live session until their token expires; an approved one's
+      // permission is synced in case they were already connected
+      // under an older role. Unconfigured LiveKit is a silent skip.
+      if (input.approve) {
+        await updateLiveKitParticipantRole(session.roomName, input.userId, role);
+      } else {
+        await removeLiveKitParticipant(session.roomName, input.userId);
+      }
       publish([input.userId], {
         type: "live",
         roomId: session.liveRoomId ?? undefined,
@@ -575,6 +588,9 @@ export const liveRouter = router({
           data: { role: input.role === "speaker" ? "speaker" : "listener", handRaised: false },
         });
       }
+      // Demotion must bite on the SFU immediately, not at next join:
+      // rewrite the connected participant's permission in place.
+      await updateLiveKitParticipantRole(session.roomName, input.userId, input.role);
       publish([input.userId], {
         type: "live",
         roomId: session.liveRoomId ?? undefined,
@@ -659,6 +675,10 @@ export const liveRouter = router({
         where: { sessionId: session.id, status: "waiting" },
         data: { status: "left", leftAt: new Date() },
       });
+      // Drop everyone from the SFU room; otherwise viewers keep a
+      // live session (and the broadcaster could keep publishing)
+      // until their tokens expire.
+      await deleteLiveKitRoom(session.roomName);
       publish(
         rows.map((row: any) => row.userId).filter((id: string) => id !== me(ctx)),
         { type: "live", userId: me(ctx), payload: { ended: true, sessionId: session.id } },
@@ -674,6 +694,12 @@ export const liveRouter = router({
       const mine = await getParticipant(ctx, session.id, me(ctx));
       if (mine && mine.status !== "left") {
         await upsertParticipant(ctx, session.id, me(ctx), mine.role, "left");
+        // Also drop the SFU session: leaving in the UI disconnects
+        // the client, but a stale tab must not keep publishing.
+        // Skipped when the session already ended (room deleted).
+        if (session.status !== "ended") {
+          await removeLiveKitParticipant(session.roomName, me(ctx));
+        }
       }
       return { left: true };
     }),

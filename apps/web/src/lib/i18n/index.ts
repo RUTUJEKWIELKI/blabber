@@ -143,6 +143,9 @@ export function formatNumber(language: LanguagePreference, value: number): strin
  */
 const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "Authentication required": "error.authRequired",
+  "Step-up authentication required": "error.stepUpRequired",
+  "Two-factor authentication required for staff actions": "stepUp.staffTwoFactorBody",
+  "That confirmation did not match": "stepUp.invalid",
   "Admin access required": "admin.accessRequired",
   "That user does not exist": "admin.userMissing",
   "Only an admin can do that to an admin": "admin.adminOnly",
@@ -173,6 +176,8 @@ const API_MESSAGE_KEYS: Record<string, MessageKey> = {
   "That collection already exists": "error.collectionExists",
   "That collection does not exist": "error.collectionNotExist",
   "This is private": "error.private",
+  "Too many requests. Please try again later.": "error.rateLimited",
+  "Too many requests": "error.rateLimited",
   "Invalid email or password": "error.invalidCredentials",
   "Email or password is incorrect": "error.invalidCredentials",
   "User already exists": "error.emailRegistered",

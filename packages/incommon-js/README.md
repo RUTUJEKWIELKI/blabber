@@ -41,6 +41,9 @@ const profile = await client.api.user.profile({ username: me.username });
 await client.api.post.create({ content: "Hello from incommon.js" });
 
 // Uploads: presign + PUT, then attach the publicUrl — or clean up.
+// The presigned uploadUrl is validated before the PUT (https required,
+// http only on loopback); pass storageHosts: ["files.example.com"] in
+// the client options to also pin uploads to your storage host.
 const { key, publicUrl } = await client.uploadMedia({
   purpose: "story", contentType: "image/png", body: pngBytes,
 });

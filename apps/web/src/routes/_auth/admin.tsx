@@ -106,6 +106,16 @@ function AdminPage() {
           {t("nav.homeShort")}
         </Link>
       </header>
+      {me.data?.staffTwoFactorRequired && (
+        <section role="alert" className="border-b border-border bg-destructive/10 px-4 py-3 sm:px-6">
+          <h2 className="text-sm font-semibold">{t("stepUp.staffTwoFactorTitle")}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("stepUp.staffTwoFactorBody")}</p>
+          <Link to="/settings" search={{ section: "account" }} hash="settings-account-security"
+            className="mt-2 inline-flex min-h-11 items-center rounded-control px-2.5 text-sm font-semibold text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            {t("stepUp.goToSecurity")}
+          </Link>
+        </section>
+      )}
       <section className={me.data?.isStaff ? "admin-workspace" : "mx-auto max-w-3xl p-5"}>
         {me.isPending ? (
           <LoadingLine />

@@ -3,7 +3,7 @@ title: Registered tRPC procedures
 description: Source-generated inventory of internal tRPC names, operation kinds and base authentication.
 ---
 
-This source-generated inventory lists all **447** procedures registered by the app router.
+This source-generated inventory lists all **449** procedures registered by the app router.
 These are internal web application contracts, not stable public bot endpoints.
 A session is a minimum requirement, not a grant of access: individual handlers can check
 ownership, role, visibility, account state or feature configuration.
@@ -500,6 +500,8 @@ Source: `packages/api/src/routers/account.ts`.
 | `account.setGroupInvitePreference` | mutation | Session | Schema |
 | `account.setFieldVisibility` | mutation | Session | Schema |
 | `account.updatePrivacy` | mutation | Session | Schema |
+| `account.stepUpStatus` | query | Session | None declared |
+| `account.stepUp` | mutation | Session | Schema |
 | `account.deactivate` | mutation | Session | None declared |
 | `account.reactivate` | mutation | Session | None declared |
 | `account.requestDeletion` | mutation | Session | Schema |

@@ -17,6 +17,7 @@ const fixture = () => {
     user: {
       findUnique: async ({ where }: { where: { id: string } }) => ({
         role: where.id === members.staff ? "moderator" : "user",
+        twoFactorEnabled: true,
         suspendedUntil: where.id === members.a && state.suspended ? new Date(Date.now() + 60_000) : null,
       }),
     },

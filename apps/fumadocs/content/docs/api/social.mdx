@@ -136,7 +136,10 @@ async function publishMeetupPoll(guestIds: string[]) {
 The author can change the audience with `social.setStoryAudience` using
 `{ storyId, audience, customAudienceIds? }`. `everyone` is the default;
 `closeFriends` uses the author's close-friend selection; `custom` accepts
-up to 200 user IDs. The author and accepted co-authors have access in the
+1–200 user IDs. An empty or missing `customAudienceIds` with
+`audience: "custom"` is rejected at validation on both
+`social.createStory2` and `social.setStoryAudience` — a custom story
+never silently falls back to a wider audience. The author and accepted co-authors have access in the
 story bar. Neither a custom audience nor a private account encrypts content.
 
 The editor accepts up to 30 elements. Use stable IDs of at most 40

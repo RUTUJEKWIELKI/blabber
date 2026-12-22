@@ -10,6 +10,8 @@
  * these helpers stay honest about what they call.
  */
 
+import { safeErrorSummary, sanitizeErrorText } from "./error-sanitize";
+
 export type Role = "user" | "moderator" | "admin";
 
 export const ROLES: readonly Role[] = ["user", "moderator", "admin"];
@@ -464,7 +466,7 @@ export async function writeAudit(
       },
     });
   } catch (error) {
-    console.error("admin audit write failed", entry.action, error);
+    console.error("admin audit write failed", entry.action, safeErrorSummary(error));
   }
 }
 
@@ -476,7 +478,7 @@ type ErrorLogDb = {
 export async function writeErrorLog(
   db: ErrorLogDb,
   entry: {
-    source: "trpc" | "http" | "server";
+    source: "trpc" | "http" | "server" | "client";
     message: string;
     stack?: string | null;
     path?: string | null;
@@ -487,8 +489,10 @@ export async function writeErrorLog(
     await db.errorLog.create({
       data: {
         source: entry.source,
-        message: entry.message.slice(0, 2000),
-        stack: entry.stack ? entry.stack.slice(0, 8000) : null,
+        // ErrorLog is admin-visible but still must not become a store
+        // of user payloads/credentials echoed by driver errors.
+        message: sanitizeErrorText(entry.message).slice(0, 2000),
+        stack: entry.stack ? sanitizeErrorText(entry.stack).slice(0, 8000) : null,
         path: entry.path ?? null,
         userId: entry.userId ?? null,
       },

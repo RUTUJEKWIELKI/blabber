@@ -84,7 +84,7 @@ web origin. The SDK handles the authorization request and code exchange, not app
 | Route | Request or result |
 | --- | --- |
 | `GET /api/oauth/apps` | List the signed-in developer's apps. |
-| `POST /api/oauth/apps` | JSON `{ name, redirectUri }`. Registers a public client. |
+| `POST /api/oauth/apps` | JSON `{ name, redirectUri }`. Registers a public client. Requires step-up confirmation (`403` with `{ "error": "step_up_required" }` on a stale session). |
 | `DELETE /api/oauth/apps/:id` | The developer deletes their own app and invalidates its grants. |
 | `GET /api/oauth/authorize` | Browser request with `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge` and `code_challenge_method=S256`. |
 | `POST /api/oauth/authorize` | The server's consent form submits the signed-in user's decision. Do not automate consent. |
@@ -96,6 +96,12 @@ request expires after five minutes. An approved code is single-use and
 expires after five minutes. The token response contains `access_token`,
 `token_type` (`Bearer`), `expires_in` (seconds) and `scope`. Access tokens
 last one hour. **No refresh token is issued.** Reauthorize after expiry.
+
+Approving consent also requires a fresh identity confirmation
+(step-up): the consent page tells the user to confirm in account
+security settings first when their session is stale, and denying never
+requires it. Changing or resetting the account password revokes all
+delegated tokens immediately, like personal tokens.
 
 ## Revoke access and test the result
 

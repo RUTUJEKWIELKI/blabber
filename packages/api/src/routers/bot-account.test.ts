@@ -80,7 +80,11 @@ function fixture() {
     },
   };
   const caller = (who: string | null) => botAccountRouter.createCaller({
-    db, session: who ? { user: { username: "fixture_user", id: who, role: "admin" } } : null,
+    // Fresh sign-in: issuing a bot token requires step-up confirmation.
+    db, session: who ? {
+      user: { username: "fixture_user", id: who, role: "admin" },
+      session: { id: "session-" + who, createdAt: new Date() },
+    } : null,
   } as never);
   const authenticate = (token?: string) => authenticateBotDM(db as never, token && "Bearer " + token);
   return { owner, bot, state, audits, caller, api: caller(owner.id), authenticate };

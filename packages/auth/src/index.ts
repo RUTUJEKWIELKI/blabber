@@ -5,7 +5,9 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { passkey } from "@better-auth/passkey";
 import { multiSession, twoFactor } from "better-auth/plugins";
 
+import { isPasswordChangePath, revokeBotTokens } from "./bot-tokens";
 import { violatesContentPolicy } from "./content-policy";
+import { isPasswordCompromised } from "./hibp";
 import { deliverAuthMail } from "./mailer";
 import { sanitizeProfileFields } from "./profile-fields";
 import { isReservedUsername, usernameSchema } from "./username";
@@ -103,6 +105,32 @@ export type AuthConfig = {
   /** Optional passkey RP overrides (Beta 1, docs/beta1-notes.md). */
   PASSKEY_RP_ID?: string;
   PASSKEY_RP_NAME?: string;
+  /**
+   * Comma-separated reverse-proxy IPs / CIDR ranges (TRUSTED_PROXIES).
+   * Better Auth walks X-Forwarded-For past these hops to find the
+   * client IP for session tracking and its per-IP rate limiter. The
+   * server resolves the client IP itself (socket peer + this list,
+   * @blabber/api lib/client-ip) and rewrites the header to that single
+   * address before delegating, because Better Auth cannot see the
+   * socket and would trust a forged chain from a direct caller; this
+   * list is the same declaration, kept here as defense in depth.
+   * Unset = no proxy declared; the rewritten single value (the socket
+   * peer) is still the client. See docs/production.md.
+   */
+  TRUSTED_PROXIES?: string;
+  /**
+   * Runtime environment; the per-IP auth rate limiter is enabled in
+   * production only (Better Auth's own default), so dev/test sign-ins
+   * are never throttled. Absent = Better Auth decides from its env.
+   */
+  NODE_ENV?: string;
+  /**
+   * Breached-password (HIBP k-anonymity) check on sign-up / change /
+   * reset, "true" enables. The server passes it defaulting to true;
+   * absent here means off so tests never call the network. See
+   * src/hibp.ts for the fail-open rationale.
+   */
+  HIBP_CHECK_ENABLED?: string;
 };
 
 export type AuthHooks = {
@@ -132,6 +160,20 @@ export type AuthHooks = {
     text: string;
     kind: "auth-verify" | "auth-reset";
   }) => Promise<boolean>;
+  /**
+   * Shared storage for Better Auth's per-IP rate limiter
+   * (rateLimit.customStorage). The server passes the Redis-backed
+   * counter from @blabber/api so every instance enforces one budget;
+   * without it Better Auth counts in per-instance memory.
+   */
+  rateLimitStorage?: {
+    consume: (
+      key: string,
+      rule: { window: number; max: number },
+    ) => Promise<{ allowed: boolean; retryAfter: number | null }>;
+  };
+  /** Test seam for the HIBP check; defaults to the real API call. */
+  checkPasswordCompromised?: (password: string) => Promise<boolean>;
 };
 
 /**
@@ -236,14 +278,51 @@ export function createAuth(
       provider: "postgresql",
     }),
     trustedOrigins: [...parseOrigins(env.CORS_ORIGIN), ...desktopOrigins],
+    // Per-IP auth limits (audit 2026-12-22 item 2). Better Auth's
+    // built-in special rules (3 sign-ins / 10 s per IP) turn a shared
+    // NAT address into a login DoS, so the sensitive paths get
+    // explicit rules sized for shared addresses; the per-account
+    // backoff and mail caps live in @blabber/api lib/auth-limits and
+    // are enforced by the server auth route. The default rule only
+    // bounds flooding (get-session is called on every page load).
+    rateLimit: {
+      enabled: env.NODE_ENV ? env.NODE_ENV === "production" : undefined,
+      window: 60,
+      max: 600,
+      customStorage: hooks.rateLimitStorage,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 30 },
+        "/sign-in/social": { window: 60, max: 30 },
+        "/sign-up/email": { window: 3600, max: 20 },
+        "/request-password-reset": { window: 3600, max: 10 },
+        "/forget-password": { window: 3600, max: 10 },
+        "/send-verification-email": { window: 3600, max: 10 },
+        "/change-password": { window: 60, max: 10 },
+        "/change-email": { window: 3600, max: 10 },
+        "/two-factor/*": { window: 60, max: 20 },
+        "/passkey/*": { window: 60, max: 30 },
+      },
+    },
     socialProviders: socialProviders(env),
     emailAndPassword: {
       enabled: true,
+      // Minimum 12 for new/changed passwords (audit item 2). Sign-in
+      // does not enforce the minimum, so existing shorter passwords
+      // keep working until their owners change them.
+      minPasswordLength: 12,
       // Deliberately NOT required: existing accounts predate verification
       // and would be locked out. The settings banner + resend flow nudges
       // verification; flipping this is a product decision (docs/account.md).
       requireEmailVerification: false,
       revokeSessionsOnPasswordReset: true,
+      // Reset writes the credential through updateMany, which does
+      // not carry the endpoint context into databaseHooks; this
+      // callback is the reliable revocation point for resets.
+      onPasswordReset: async ({ user }) => {
+        await revokeBotTokens(database, user.id).catch((error) =>
+          console.error("[auth] bot token revocation after password reset failed", error),
+        );
+      },
       sendResetPassword: async ({ user, url }) => {
         await deliver({
           kind: "auth-reset",
@@ -280,6 +359,24 @@ export function createAuth(
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Breached-password check wherever a password is set (never on
+        // sign-in: an existing compromised password must still log in
+        // so its owner can change it). Fail-open inside the checker.
+        if (env.HIBP_CHECK_ENABLED === "true") {
+          const candidate =
+            ctx.path === "/sign-up/email" ? ctx.body?.password
+            : ctx.path === "/change-password" || ctx.path === "/reset-password" ||
+                ctx.path === "/set-password" ? ctx.body?.newPassword
+            : undefined;
+          if (typeof candidate === "string" && candidate.length > 0) {
+            const check = hooks.checkPasswordCompromised ?? isPasswordCompromised;
+            if (await check(candidate)) {
+              throw new APIError("BAD_REQUEST", {
+                code: "PASSWORD_COMPROMISED", message: "error.passwordCompromised",
+              });
+            }
+          }
+        }
         // Use the canonical Better Auth endpoint, for HTTP and auth.api calls alike.
         // Do not make an additionalField globally required: OAuth providers may
         // supply no handle, and changing a password must still work for legacy users.
@@ -351,6 +448,29 @@ export function createAuth(
           before: async (user) => ({ data: checkedProfile(user) }),
         },
       },
+      account: {
+        // Password change/reset/set revokes every bot credential the
+        // user owns (src/bot-tokens.ts): a reset is the compromise
+        // recovery path, so pre-reset tokens must not survive it.
+        // Runs after the password write; a revocation failure is
+        // logged loudly but cannot roll the password back.
+        create: {
+          after: async (account, ctx) => {
+            if (account.providerId !== "credential" || !isPasswordChangePath(ctx?.path)) return;
+            await revokeBotTokens(database, account.userId).catch((error) =>
+              console.error("[auth] bot token revocation after password set failed", error),
+            );
+          },
+        },
+        update: {
+          after: async (account, ctx) => {
+            if (account.providerId !== "credential" || !isPasswordChangePath(ctx?.path)) return;
+            await revokeBotTokens(database, account.userId).catch((error) =>
+              console.error("[auth] bot token revocation after password change failed", error),
+            );
+          },
+        },
+      },
       session: {
         create: {
           after: async (session) => {
@@ -386,6 +506,14 @@ export function createAuth(
     baseURL: env.BETTER_AUTH_URL,
     advanced: {
       defaultCookieAttributes: resolveCookieAttributes(env),
+      ipAddress: {
+        // Only the header the server itself rewrites to the resolved
+        // client IP (see TRUSTED_PROXIES above); never a header a
+        // client or an undeclared proxy can set directly.
+        ipAddressHeaders: ["x-forwarded-for"],
+        trustedProxies: (env.TRUSTED_PROXIES ?? "")
+          .split(",").map((entry) => entry.trim()).filter(Boolean),
+      },
     },
   });
 }

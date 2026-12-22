@@ -14,6 +14,7 @@ import {
   UploadError,
   uploadErrorKey,
   uploadImage,
+  uploadToStorage,
   validateImageFile,
 } from "./upload";
 
@@ -209,5 +210,26 @@ describe("signed moderation checks", () => {
     for (const language of ["en", "de", "es", "pl", "fr", "uk"] as const) {
       expect(localizeMessage(language, "error.contentPolicy")).toBe(translate(language, "error.contentPolicy"));
     }
+  });
+});
+
+describe("uploadToStorage cache headers", () => {
+  it("sends private/no-store for chat uploads, never public immutable", async () => {
+    const fetchFn = vi.fn(async () => ({ ok: true }) as Response);
+    const presign = vi.fn(async () => ({
+      uploadUrl: "https://storage.example.com/put/abc",
+      publicUrl: "",
+      key: "private/uploads/u1/abc.webm",
+      expiresIn: 300,
+      cacheControl: "private, no-store",
+    }));
+    const file = new File(["x"], "voice.webm", { type: "audio/webm" });
+    await uploadToStorage(file, "chat", "audio/webm", { presign, fetchFn });
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://storage.example.com/put/abc",
+      expect.objectContaining({
+        headers: { "Content-Type": "audio/webm", "Cache-Control": "private, no-store" },
+      }),
+    );
   });
 });

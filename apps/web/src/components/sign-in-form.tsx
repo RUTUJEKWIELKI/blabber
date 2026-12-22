@@ -63,7 +63,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
     validators: {
       onSubmit: z.object({
         email: z.email("validation.email"),
-        password: z.string().min(8, "validation.passwordMin"),
+        password: z.string().min(1, "validation.passwordRequired"),
       }),
     },
   });

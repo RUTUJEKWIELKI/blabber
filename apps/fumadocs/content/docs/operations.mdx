@@ -24,6 +24,25 @@ migration audit compares files; only an actual migration against a fresh
 database tests the SQL. A successful build alone says nothing about a live
 database or an authenticated request.
 
+After building the web app, scan the bundle for leaked server secrets
+and scan the tree for committed credentials:
+
+```bash
+pnpm check:web-bundle
+gitleaks git --config .gitleaks.toml
+```
+
+`check:web-bundle` fails if server env values, secret assignments or
+credential shapes appear in `apps/web/dist` (it reports file and check,
+never the value); the web image builds without server env, so a hit
+means something reintroduced it. The gitleaks config carries a narrow
+allowlist for public example placeholders and throwaway CI fixtures —
+extend it only with value-shaped entries, never whole paths. Internal
+tRPC failures reach clients masked as `"Internal server error"`; the
+sanitized detail is in the server error log, and the shipped Caddy
+access logs omit query strings and credential headers, so neither log
+should contain presigned URLs or tokens.
+
 ## Exercise a running app
 
 Start the API and web app against **disposable** data. The tests can

@@ -56,7 +56,7 @@ test("verification requests are private, idempotent and never award a badge", as
 
 test("the verification queue is separate from feedback and both decisions require staff permission", async () => {
   const ordinary = { id: "requester", name: "Reader", username: "reader", role: "user", verified: false, createdAt: new Date() };
-  const staff = { id: "reviewer", username: "reviewer", role: "admin", suspendedUntil: null };
+  const staff = { id: "reviewer", username: "reviewer", role: "admin", suspendedUntil: null, twoFactorEnabled: true };
   let closed = false;
   const audit: string[] = [];
   const db = {
@@ -94,7 +94,10 @@ test("the verification queue is separate from feedback and both decisions requir
     },
   };
   const owner = adminRouter.createCaller({ db, session: { user: ordinary } } as never);
-  const admin = adminRouter.createCaller({ db, session: { user: staff } } as never);
+  const admin = adminRouter.createCaller({
+    db,
+    session: { user: staff, session: { id: "session-reviewer", createdAt: new Date() } },
+  } as never);
   await assert.rejects(owner.verificationRequests({}), { code: "FORBIDDEN" });
   await assert.rejects(owner.setVerified({ userId: ordinary.id, verified: true }), { code: "FORBIDDEN" });
   await assert.rejects(owner.closeVerificationRequest({ id: "request" }), { code: "FORBIDDEN" });

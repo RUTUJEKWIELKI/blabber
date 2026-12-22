@@ -4,12 +4,33 @@
 	}
 }
 
+# Access logs without the query string: invite tokens and presigned
+# URLs live there and must not land in logs.
+(access_log) {
+	log {
+		output stdout
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "^([^?]*).*" "$1"
+				request>headers>Referer delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+}
+
 {$IC_ORIGIN} {
 	header {
+		# HSTS is ignored over plain http (local origin) and takes
+		# effect as soon as the same origin is served over HTTPS.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	import access_log
 	# /events is also an SPA route; the web client uses /api/events for SSE.
 	handle /api/events {
 		reverse_proxy server:3000 {
@@ -49,6 +70,18 @@
 		reverse_proxy server:3000
 	}
 	handle {
+		# SPA-only security headers. This handle is last, so API, embed
+		# and invite-preview responses above keep their own headers
+		# (embeds must stay frameable). connect-src is same-origin:
+		# this stack serves API/SSE from the same origin and ships
+		# without LiveKit/uploads. If you add an external LiveKit or
+		# files domain, append its https:/wss: origin to connect-src
+		# (docs: configuration, "Security headers").
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
+			X-Frame-Options "DENY"
+		}
 		encode zstd gzip
 		root * /srv
 		try_files {path} /index.html

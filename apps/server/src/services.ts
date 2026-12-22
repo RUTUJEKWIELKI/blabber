@@ -10,11 +10,15 @@ import {
   releaseInviteReservation,
   type InviteState,
 } from "@blabber/api/lib/beta";
+import { createAuthGuard } from "@blabber/api/lib/auth-limits";
+import { parseProxyTrust } from "@blabber/api/lib/client-ip";
 import { enqueueEmail } from "@blabber/api/lib/email";
+import { createBetterAuthRateLimitStorage } from "@blabber/api/lib/rate-limit";
 import { createPrismaClient } from "@blabber/db";
 
 import { authOrigin, ENV, webOrigins } from "./env.server";
 import { translateServer } from "./i18n";
+import { safeErrorSummary } from "@blabber/api/lib/error-sanitize";
 
 export const db = createPrismaClient(ENV);
 
@@ -41,11 +45,38 @@ const OPTIONAL_AUTH_ENV = [
   "PASSKEY_RP_NAME",
 ] as const;
 
+/**
+ * Declared reverse-proxy topology (TRUSTED_PROXIES / TRUST_PROXY_HOPS,
+ * @blabber/api lib/client-ip). Parsed once at boot — an invalid entry
+ * fails startup instead of silently misidentifying every client. The
+ * same declaration drives Fastify trustProxy, Better Auth
+ * trustedProxies and the tRPC context IP. Unset = no proxy trusted:
+ * X-Forwarded-For is ignored and the socket peer is the client.
+ */
+export const proxyTrust = parseProxyTrust(process.env);
+
 const authConfig: AuthConfig = {
   BETTER_AUTH_URL: authOrigin,
   BETTER_AUTH_SECRET: ENV.BETTER_AUTH_SECRET,
   CORS_ORIGIN: webOrigins,
+  TRUSTED_PROXIES: proxyTrust.trustedProxies.join(","),
+  NODE_ENV: ENV.NODE_ENV,
+  // Breached-password check on by default; HIBP_CHECK_ENABLED=false
+  // opts out (e.g. no-egress self-host). Fail-open on API errors.
+  HIBP_CHECK_ENABLED: process.env.HIBP_CHECK_ENABLED ?? "true",
 };
+
+/**
+ * Per-account sign-in backoff + auth mail caps (@blabber/api
+ * lib/auth-limits), enforced by the auth route in index.ts. On in
+ * production; AUTH_LIMITS_ENABLED=true/false overrides (e.g. staging
+ * load tests). Counters are Redis-shared when REDIS_URL is set.
+ */
+export const authGuard = createAuthGuard({
+  enabled: process.env.AUTH_LIMITS_ENABLED
+    ? process.env.AUTH_LIMITS_ENABLED === "true"
+    : ENV.NODE_ENV === "production",
+});
 for (const key of OPTIONAL_AUTH_ENV) {
   const value = process.env[key]?.trim();
   if (value) authConfig[key] = value;
@@ -118,7 +149,7 @@ async function onSessionCreated(session: {
   // Queued with retry (RC1); direct send only if the queue write fails.
   await enqueueEmail(db as never, mail).catch(() =>
     deliverAuthMail(authConfig as unknown as Record<string, string | undefined>, mail).catch(
-      (error) => console.error("[auth] new-device mail failed", error),
+      (error) => console.error("[auth] new-device mail failed", safeErrorSummary(error)),
     ),
   );
 }
@@ -165,7 +196,7 @@ export async function prepareBetaSignup(
   } catch (error) {
     // Reservation table not migrated yet / DB error: invite-only fails
     // CLOSED (no uninvited accounts), open mode proceeds without badge.
-    console.error("[beta] invite claim failed", error);
+    console.error("[beta] invite claim failed", safeErrorSummary(error));
     return isBetaInviteOnly()
       ? { ok: false, state: "not_found" }
       : { ok: true, state: "not_found" };
@@ -176,7 +207,7 @@ export async function prepareBetaSignup(
 export async function releaseBetaSignup(reservationId: string | undefined): Promise<void> {
   if (!reservationId) return;
   await releaseInviteReservation(db as never, reservationId).catch((error) =>
-    console.error("[beta] invite reservation release failed", error),
+    console.error("[beta] invite reservation release failed", safeErrorSummary(error)),
   );
 }
 
@@ -192,7 +223,7 @@ async function onUserCreated(user: { id: string; email: string }): Promise<void>
     email: user.email,
     userId: user.id,
   }).catch((error) => {
-    console.error("[beta] invite finalize after signup failed", error);
+    console.error("[beta] invite finalize after signup failed", safeErrorSummary(error));
     return null;
   });
   if (result && !result.ok && isBetaInviteOnly()) {
@@ -218,4 +249,6 @@ export const auth = createAuth(authConfig, db, [], {
   onUserCreateBefore,
   onUserCreated,
   enqueueMail: enqueueAuthMail,
+  // One per-IP auth budget across instances (Redis), memory fallback.
+  rateLimitStorage: createBetterAuthRateLimitStorage(),
 });

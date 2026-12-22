@@ -199,6 +199,16 @@ fails on inventory drift or a registered name missing from the API
 guides. Neither check verifies the explanation. If the schema changes
 without a name change, review the guide even when the check passes.
 
+The [incommon.js SDK](./sdk.mdx) manifest is generated from the same
+inventory. After adding or removing a procedure, regenerate it and run
+the SDK completeness test, which fails when a registered procedure has
+no SDK entry point:
+
+```bash
+pnpm --filter incommon.js generate:procedures
+pnpm --filter incommon.js test
+```
+
 Stop any docs dev server, then build and serve the docs in one terminal:
 
 ```bash

@@ -514,7 +514,15 @@ export function AccountSection() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = "incommon-my-data.json"; a.click();
     URL.revokeObjectURL(url);
-    toast.success(t("settings.exportDownloaded"));
+    const manifest = (result.data as any)?.manifest;
+    const cut = manifest?.domains?.filter(
+      (entry: any) => entry.truncated || entry.status === "unavailable",
+    ).length ?? 0;
+    if (manifest && !manifest.complete && cut > 0) {
+      toast.warning(t("account.exportTruncated", { count: cut }));
+    } else {
+      toast.success(t("settings.exportDownloaded"));
+    }
   }
   return (
     <Section title={t("settings.accountTitle")} description={t("settings.accountBody")}>
@@ -534,11 +542,13 @@ export function AccountSection() {
           <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.changePassword")}</h3>
           <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base" /></label>
           <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base" /></label>
-          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 8}>{t("settings.changePassword")}</Button>
+          <p className="text-sm text-muted-foreground">{t("settings.passwordChangeRevokesTokens")}</p>
+          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 12}>{t("settings.changePassword")}</Button>
         </form>
         <div>
           <h3 id="settings-account-export" tabIndex={-1} className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportBody")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("account.exportManifestNote")}</p>
           <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
         </div>
       </div>

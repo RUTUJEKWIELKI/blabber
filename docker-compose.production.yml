@@ -146,6 +146,8 @@ services:
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
       TURN_MIN_PORT: ${TURN_MIN_PORT:-49152}
       TURN_MAX_PORT: ${TURN_MAX_PORT:-49252}
+    # denied-peer-ip: relay nigdy do zakresów prywatnych/loopback/
+    # link-local/reserved — inaczej TURN jest proxy do sieci wewnętrznej.
     entrypoint:
       - /bin/sh
       - -c
@@ -157,6 +159,8 @@ services:
           --lt-cred-mech --use-auth-secret \
           --static-auth-secret="$$TURN_STATIC_AUTH_SECRET" \
           --fingerprint --no-multicast-peers \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 --denied-peer-ip=192.0.0.0-192.0.0.255 --denied-peer-ip=192.0.2.0-192.0.2.255 \
+          --denied-peer-ip=192.88.99.0-192.88.99.255 --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=198.18.0.0-198.19.255.255 --denied-peer-ip=198.51.100.0-198.51.100.255 --denied-peer-ip=203.0.113.0-203.0.113.255 --denied-peer-ip=224.0.0.0-255.255.255.255 --denied-peer-ip=::1 --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           $${TURN_EXTERNAL_IP:+--external-ip="$$TURN_EXTERNAL_IP"}
     ports:
       - "${TURN_PORT:-3478}:3478/udp"
@@ -274,6 +278,16 @@ services:
       APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET:-}
       PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
       PASSKEY_RP_NAME: ${PASSKEY_RP_NAME:-incommon}
+      # Identyfikacja IP klienta: Caddy (profil caddy) ma stały adres
+      # w sieci backend i tylko jemu ufamy w X-Forwarded-For. Inne
+      # proxy przed 127.0.0.1:3000 = ustaw TRUSTED_PROXIES na jego
+      # adres, a przy proxy o nieznanych adresach (np. platforma)
+      # TRUSTED_PROXIES= (puste) + TRUST_PROXY_HOPS=1.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES-172.30.0.2}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-}
+      # Sprawdzanie haseł wyciekłych (HIBP); false wyłącza.
+      HIBP_CHECK_ENABLED: ${HIBP_CHECK_ENABLED:-true}
+      AUTH_LIMITS_ENABLED: ${AUTH_LIMITS_ENABLED:-}
       WORKER_DISABLED: ${WORKER_DISABLED:-}
       WORKER_INTERVAL_MS: ${WORKER_INTERVAL_MS:-15000}
     depends_on:
@@ -308,9 +322,10 @@ services:
       dockerfile: apps/web/Dockerfile
       secrets:
         - web_env
-        - server_env
       args:
         VITE_SERVER_URL: ${VITE_SERVER_URL:?ustaw VITE_SERVER_URL w .env.production}
+        VITE_WEB_VITALS_ENDPOINT: ${VITE_WEB_VITALS_ENDPOINT:-}
+        VITE_PUBLIC_STATUS_URL: ${VITE_PUBLIC_STATUS_URL:-}
     init: true
     restart: unless-stopped
     ports:
@@ -353,7 +368,12 @@ services:
         condition: service_healthy
       server:
         condition: service_healthy
-    networks: [backend]
+    networks:
+      backend:
+        # Stały adres: serwer ufa X-Forwarded-For tylko od tego IP
+        # (TRUSTED_PROXIES powyżej). Zmiana podsieci wymaga zmiany
+        # BACKEND_SUBNET, CADDY_IP i TRUSTED_PROXIES razem.
+        ipv4_address: ${CADDY_IP:-172.30.0.2}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
       interval: 15s
@@ -395,6 +415,12 @@ volumes:
 networks:
   backend:
     driver: bridge
+    # Stała podsieć pod stały adres Caddy (identyfikacja IP klienta).
+    # Istniejące wdrożenie: zmiana podsieci wymaga odtworzenia sieci
+    # (docker compose down && up), wolumeny zostają.
+    ipam:
+      config:
+        - subnet: ${BACKEND_SUBNET:-172.30.0.0/24}
 
 # BuildKit secrets: pliki env aplikacji muszą istnieć przed buildem
 # (scripts/setup.sh kopiuje je z .env.production; patrz START-HERE.md).

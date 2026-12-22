@@ -123,8 +123,13 @@ const { threads } = await inbox.listThreads();
 for (const thread of threads.filter((t) => t.canReply)) {
   const { messages } = await inbox.readThread(thread.threadId);
   console.log(thread.threadId, messages.length);
+  await inbox.sendMessage(thread.threadId, "Thanks for writing!");
 }
 ```
+
+`sendMessage(threadId, content)` only works while the thread's reply
+window is open (`canReply`); outside it the call rejects instead of
+queueing. The inbox client cannot start a thread with a human.
 
 ## Full session API
 
@@ -146,7 +151,12 @@ const same = await client.call("user.profile", { username: me.username });
 await client.api.post.create({ content: "Hello from incommon.js" });
 ```
 
-Sign-up requires a username; reserved names (`admin`, `support`, …)
+`signUp({ name, email, password, username })` creates the account and
+keeps the session cookie; `getSession()` returns the current
+`{ user, session }` or `null`, and `signOut()` ends the session and
+forgets the cookie. Sign-up requires a username and a password of at
+least 12 characters that does not appear in known breach corpora;
+reserved names (`admin`, `support`, …)
 reject with `username_reserved`, taken ones with `username_taken`, and
 accounts that have not claimed a handle yet get `username_required`
 from gated procedures until `client.claimUsername(userId, name)`
@@ -163,6 +173,29 @@ for await (const event of client.events()) {
   console.log(event.type);
 }
 ```
+
+`uploadMedia` never PUTs bytes to an unvalidated server-supplied URL:
+the presigned `uploadUrl` must be HTTPS (plain HTTP only on loopback),
+and the optional `storageHosts` constructor option pins uploads to
+your bucket/CDN hosts — exact hostnames, or `"*.example.com"` for
+subdomains. A ticket pointing anywhere else rejects with
+`invalid_upload_url` before any bytes are sent. For a manual flow,
+`createPresignedUpload({ contentType, size, purpose })` returns the
+ticket (`uploadUrl`, `publicUrl`, `key`, `expiresIn`, `cacheControl`);
+send `cacheControl` verbatim on the PUT. Chat uploads return an empty
+`publicUrl` and a `private, no-store` cache header — attach the `key`
+as `mediaKey`, never a URL.
+
+Sensitive procedures (data export, deactivation, deletion, bot-token
+issuing, destructive staff actions) additionally require step-up
+confirmation. A session younger than 10 minutes counts as confirmed;
+otherwise the call rejects with `serverMessage`
+`"Step-up authentication required"`. Confirm with
+`client.api.account.stepUp({ method: "password", secret })`
+(`method` is `"password"`, `"totp"` or `"backupCode"`; check
+`client.api.account.stepUpStatus()` for the available proofs), then
+retry the original call within the 5-minute grant. Never collect
+another user's password or codes to do this for them.
 
 Inputs and outputs are the tRPC contracts from the API guides; the
 server enforces ownership, roles, suspension and the username gate on

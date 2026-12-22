@@ -41,6 +41,10 @@ services:
       POLAR_SUCCESS_URL: ${IC_ORIGIN:?}
       # Required by the environment schema, not a payment provider credential.
       POLAR_ACCESS_TOKEN: self-host-payments-not-configured
+      # Client IP identification: the edge Caddy has a fixed address
+      # on the default network and is the only trusted
+      # X-Forwarded-For sender (see docs/production.md).
+      TRUSTED_PROXIES: 172.31.0.2
     networks: [database, default]
     depends_on:
       wsproxy: {condition: service_started}
@@ -60,6 +64,9 @@ services:
       IC_ORIGIN: ${IC_ORIGIN:?}
     depends_on:
       server: {condition: service_healthy}
+    networks:
+      default:
+        ipv4_address: 172.31.0.2
     volumes:
       - certs:/data
     restart: unless-stopped
@@ -67,6 +74,11 @@ services:
 networks:
   database:
     internal: true
+  default:
+    # Fixed subnet for the edge container's static address above.
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
 volumes:
   db:
   certs:

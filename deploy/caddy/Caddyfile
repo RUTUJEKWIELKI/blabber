@@ -16,6 +16,24 @@
 	}
 }
 
+# Logi dostępu bez query stringa: presigned URL-e S3 i tokeny zaproszeń
+# żyją w query i nie mogą lądować w logach. Referer/Cookie/Authorization
+# też wycinamy — Referer potrafi nieść token zaproszenia w URL-u strony.
+(access_log) {
+	log {
+		output stdout
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "^([^?]*).*" "$1"
+				request>headers>Referer delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+}
+
 # --- Aplikacja web (SPA) ---
 {$APP_DOMAIN} {
 	encode zstd gzip
@@ -23,15 +41,23 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# Ramki embedów (/embed/*) celowo bez X-Frame-Options DENY —
-		# embedy mają działać na cudzych stronach (docs: embeds).
+		# SPA nigdy nie jest osadzana w ramce; embedy (/embed/*) serwuje
+		# domena API i to ona celowo pozwala na framing (docs: embeds).
+		X-Frame-Options "DENY"
+		# CSP dopasowany do źródeł aplikacji: skrypty/fonty/workery tylko
+		# z własnej domeny (build Vite nie ma inline scriptów), style
+		# inline (React/Astryx), obrazy/media https: (media użytkowników,
+		# Tenor/Giphy, podglądy linków), connect tylko API/pliki/LiveKit.
+		# Własna domena plików/LiveKit poza FILES/LIVE_DOMAIN: dopisz ją
+		# do connect-src (docs: configuration, "Security headers").
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://{$FILES_DOMAIN} https://{$LIVE_DOMAIN} wss://{$LIVE_DOMAIN}; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Kamera/mikrofon/udostępnianie ekranu tylko dla rozmów (self);
+		# reszta nieużywanych API wyłączona.
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
 		-Server
 	}
 	reverse_proxy web:80
-	log {
-		output stdout
-		format console
-	}
+	import access_log
 }
 
 # --- API (Fastify: tRPC, auth, SSE, /health) ---
@@ -40,25 +66,25 @@
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
 	# SSE (realtime czatu/powiadomień): bez buforowania odpowiedzi.
 	reverse_proxy server:3000 {
 		flush_interval -1
 	}
-	log {
-		output stdout
-		format console
-	}
+	import access_log
 }
 
 # --- LiveKit: sygnalizacja WebSocket (media UDP omijają proxy) ---
 {$LIVE_DOMAIN} {
-	reverse_proxy livekit:7880
-	log {
-		output stdout
-		format console
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
 	}
+	reverse_proxy livekit:7880
+	import access_log
 }
 
 # --- Pliki (MinIO/Silo S3): presigned PUT/GET z przeglądarki ---
@@ -70,9 +96,20 @@
 	request_body {
 		max_size 16MB
 	}
-	reverse_proxy minio:9000
-	log {
-		output stdout
-		format console
+	# Treści użytkowników: nigdy nie renderuj ich jako dokumentu na tej
+	# domenie. nosniff + CSP sandbox blokują HTML/SVG/polyglot udające
+	# obraz; media osadzone w aplikacji (<img>/<video>/<audio>) działają
+	# dalej, bo CSP dotyczy dokumentu, nie subzasobu.
+	header {
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; sandbox"
+		Referrer-Policy "no-referrer"
+		-Server
 	}
+	# Wszystko poza typami wyświetlanymi inline w aplikacji wymuszamy
+	# jako pobranie (pdf/txt/zip i każde niespodziewane rozszerzenie).
+	@download not path_regexp \.(jpg|jpeg|png|webp|gif|avif|mp4|webm|mp3|ogg|m4a)$
+	header @download Content-Disposition "attachment"
+	reverse_proxy minio:9000
+	import access_log
 }

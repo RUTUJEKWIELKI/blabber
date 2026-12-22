@@ -4,7 +4,9 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, publicProcedure, router } from "../index";
-import { effectiveRole, writeAudit } from "../lib/admin";
+import { effectiveRole, writeAudit, writeErrorLog } from "../lib/admin";
+import { assertStaffTwoFactor, assertStepUp, type StepUpSession, hasPasskey } from "../lib/step-up";
+import { safeErrorSummary } from "../lib/error-sanitize";
 import {
   BETA_TESTER_BADGE_SLUG,
   FEEDBACK_CATEGORIES,
@@ -42,14 +44,24 @@ function db(ctx: Ctx): any {
   return ctx.db as any;
 }
 
-async function requireAdmin(ctx: { session: { user: { id: string } }; db: unknown }) {
+async function requireAdmin(
+  ctx: { session: { user: { id: string } } & StepUpSession; db: unknown },
+  options: { stepUp?: boolean } = {},
+) {
   const me = await db(ctx as Ctx).user.findUnique({
     where: { id: ctx.session.user.id },
-    select: { id: true, email: true, emailVerified: true, role: true },
+    select: { id: true, email: true, emailVerified: true, role: true, twoFactorEnabled: true },
   });
   if (!me || effectiveRole(me) !== "admin") {
     throw new TRPCError({ code: "FORBIDDEN", message: "Admin access required" });
   }
+  await assertStaffTwoFactor(db(ctx as Ctx), me.id, {
+    totp: Boolean(me.twoFactorEnabled),
+    passkey: me.twoFactorEnabled
+      ? false
+      : await hasPasskey(db(ctx as Ctx), me.id),
+  });
+  if (options.stepUp) await assertStepUp(ctx.session);
   return me as { id: string; email: string | null };
 }
 
@@ -278,17 +290,13 @@ export const betaRouter = router({
     .mutation(async ({ ctx, input }) => {
       if (!(await clientErrorLimiter.allow(clientErrorKey(input)))) return { ok: true, dropped: true };
       const clean = sanitizeClientError(input);
-      await db(ctx)
-        .errorLog.create({
-          data: {
-            source: "client",
-            message: clean.message,
-            stack: clean.stack,
-            path: clean.path,
-            userId: ctx.session?.user.id ?? null,
-          },
-        })
-        .catch(() => undefined);
+      await writeErrorLog(db(ctx), {
+        source: "client",
+        message: clean.message,
+        stack: clean.stack,
+        path: clean.path,
+        userId: ctx.session?.user.id ?? null,
+      });
       return { ok: true, dropped: false };
     }),
 
@@ -322,7 +330,7 @@ export const betaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const actor = await requireAdmin(ctx);
+      const actor = await requireAdmin(ctx, { stepUp: true });
       const invite = await createInvite(db(ctx), {
         label: input.label?.trim() || null,
         maxUses: input.maxUses,
@@ -443,7 +451,7 @@ export const betaRouter = router({
               await sendMail(smtp, mail);
               emailed = true;
             } catch (error) {
-              console.error("[beta] waitlist invite mail failed", error);
+              console.error("[beta] waitlist invite mail failed", safeErrorSummary(error));
             }
           }
         }

@@ -39,7 +39,7 @@ test("signed-in submissions start pending and neither client input nor account b
   const game = { id: "local-game", title: "Orbit", description: "An orbit puzzle", url: "https://studio.itch.io/orbit" };
   const db = {
     user: { findUnique: async ({ where }: { where: { id: string } }) =>
-      ({ role: where.id === "game-reviewer" ? "moderator" : "user", verified: true, suspendedUntil: null }) },
+      ({ role: where.id === "game-reviewer" ? "moderator" : "user", verified: true, suspendedUntil: null, twoFactorEnabled: true }) },
     accountState: { findUnique: async () => null }, accountDeletion: { findFirst: async () => null },
     $queryRaw: async () => [],
     $transaction: async (run: (tx: unknown) => unknown) => run(db),
@@ -54,7 +54,12 @@ test("signed-in submissions start pending and neither client input nor account b
     },
     adminAuditLog: { create: async ({ data }: { data: Record<string, unknown> }) => staffWrites.push(data) },
   };
-  const caller = (id: string | null) => communityGamesRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id, role: "admin" } } : null } as never);
+  const caller = (id: string | null) => communityGamesRouter.createCaller({
+    db,
+    session: id
+      ? { user: { username: "fixture_user", id, role: "admin" }, session: { id: "session-" + id, createdAt: new Date() } }
+      : null,
+  } as never);
   const user = caller(authorId), moderator = caller("game-reviewer"), anon = caller(null);
   const { id, ...input } = game;
   for (const call of [() => anon.list(), () => anon.mine(), () => anon.prepareLaunch({ id }), () => anon.submit(input), () => anon.queue({ status: "pending" })]) {

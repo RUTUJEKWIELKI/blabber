@@ -176,7 +176,9 @@ describe("auth routes", () => {
     await user.keyboard("{Enter}");
 
     expect(await screen.findByText("Invalid email address")).toBeInTheDocument();
-    expect(screen.getByText("Password must be at least 8 characters")).toBeInTheDocument();
+    // No length minimum at sign-in: existing shorter passwords must
+    // keep working, so "short" is not a client-side error here.
+    expect(screen.queryByText("Password must be at least 12 characters")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Invalid email address");
     expect(screen.getByText("Invalid email address")).toHaveAttribute("role", "alert");

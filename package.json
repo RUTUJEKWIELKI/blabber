@@ -41,7 +41,8 @@
     "seed:demo": "node scripts/seed-demo.mjs",
     "doctor": "node scripts/doctor.mjs",
     "env:check": "node scripts/env-check.mjs --production",
-    "healthcheck": "node scripts/healthcheck.mjs"
+    "healthcheck": "node scripts/healthcheck.mjs",
+    "check:web-bundle": "node scripts/check-web-bundle-secrets.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.16.0",

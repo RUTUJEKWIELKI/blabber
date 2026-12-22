@@ -35,3 +35,49 @@ test("staff endpoints authorize against current email verification, not session 
   user.emailVerified = false;
   assert.equal((await admin.me()).role, "user");
 });
+
+test("staff without a second factor can read admin.me but cannot use staff powers until enrolment", async () => {
+  const user = {
+    id: "boss", role: "admin", email: "boss@example.test", emailVerified: true,
+    verified: false, suspendedUntil: null, suspensionReason: null, twoFactorEnabled: false,
+  };
+  const ctx = {
+    session: {
+      user: { username: "fixture_user", ...user },
+      session: { id: "session-boss", createdAt: new Date() },
+    },
+    db: {
+      user: {
+        findUnique: async ({ select }: { select: Record<string, boolean> }) =>
+          Object.fromEntries(Object.entries(user).filter(([key]) => select[key])),
+        count: async () => 1,
+        findMany: async () => [],
+        aggregate: async () => ({ _count: { image: 0, bannerUrl: 0 } }),
+      },
+      passkey: { count: async () => 0 },
+      post: { count: async () => 0, findMany: async () => [] },
+      message: { count: async () => 0, findMany: async () => [] },
+      report: { count: async () => 0 },
+      conversation: { count: async () => 0 },
+      story: { count: async () => 0 },
+      event: { count: async () => 0 },
+      appeal: { count: async () => 0 },
+      postModeration: { count: async () => 0 },
+      session: { findMany: async () => [] },
+    },
+  } as never;
+  const admin = adminRouter.createCaller(ctx);
+  const me = await admin.me();
+  assert.equal(me.isStaff, true);
+  assert.equal(me.staffTwoFactorRequired, true);
+  await assert.rejects(admin.dashboard(), {
+    code: "FORBIDDEN",
+    message: "Two-factor authentication required for staff actions",
+  });
+  // Enrolment (Better Auth/settings, outside the gated procedures)
+  // flips the flag; staff powers unlock without any other change.
+  user.twoFactorEnabled = true;
+  assert.equal((await admin.me()).staffTwoFactorRequired, false);
+  const dashboard = await admin.dashboard();
+  assert.equal(dashboard.counts.users, 1);
+});

@@ -25,6 +25,58 @@ export function readVapidConfig(
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
+/**
+ * Push-service hosts a browser subscription endpoint may point at.
+ * Anything else is refused at subscribe time and again before sending:
+ * the endpoint is fetched server-side with a VAPID-signed POST, so an
+ * arbitrary https URL would be a blind SSRF primitive. Operators running
+ * another push service (e.g. a self-hosted UnifiedPush distributor) can
+ * extend the list with PUSH_ALLOWED_HOSTS (comma-separated hostnames;
+ * a leading "*." allows subdomains).
+ */
+const PUSH_ALLOWED_HOSTS: ReadonlySet<string> = new Set([
+  "fcm.googleapis.com", // Chrome / Chromium / Brave (FCM)
+  "android.googleapis.com", // legacy FCM/GCM endpoints still in the wild
+  "updates.push.services.mozilla.com", // Firefox autopush
+  "web.push.apple.com", // Safari (APNs web push)
+]);
+
+const PUSH_ALLOWED_SUFFIXES: readonly string[] = [
+  ".push.services.mozilla.com",
+  ".push.apple.com",
+  ".notify.windows.com", // Edge / WNS channel URIs
+  ".wns.windows.com",
+];
+
+function hostMatches(hostname: string, entry: string): boolean {
+  const normalized = entry.trim().toLowerCase().replace(/^\*\./, ".");
+  if (!normalized) return false;
+  return normalized.startsWith(".")
+    ? hostname.endsWith(normalized)
+    : hostname === normalized;
+}
+
+/** True only for https endpoints on a known push provider (no userinfo/port tricks). */
+export function isAllowedPushEndpoint(
+  endpoint: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  if (url.port && url.port !== "443") return false;
+  const hostname = url.hostname.toLowerCase();
+  if (PUSH_ALLOWED_HOSTS.has(hostname)) return true;
+  if (PUSH_ALLOWED_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) return true;
+  return (env.PUSH_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .some((entry) => hostMatches(hostname, entry));
+}
+
 export type PushSubscriptionRow = { endpoint: string; p256dh: string; auth: string };
 
 export type PushSendResult =
@@ -64,6 +116,12 @@ export async function sendPush(
 ): Promise<PushSendResult> {
   const config = deps?.config === undefined ? readVapidConfig() : deps.config;
   if (!config) return { ok: false, gone: false, error: "push not configured" };
+  // Defense in depth for rows stored before the allowlist existed:
+  // never POST to a non-provider host; report gone so the worker
+  // deletes the subscription instead of retrying it.
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    return { ok: false, gone: true, error: "push endpoint not allowed" };
+  }
   try {
     await withTimeout(
       (deps?.send ?? defaultSender)(subscription, JSON.stringify(payload), config),

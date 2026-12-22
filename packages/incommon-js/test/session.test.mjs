@@ -162,3 +162,71 @@ test("events yields parsed SSE frames and skips heartbeats", async (t) => {
     { type: "typing", userId: "u2" },
   ]);
 });
+
+test("uploadMedia refuses a non-https or userinfo uploadUrl before any PUT", async (t) => {
+  for (const uploadUrl of [
+    "http://storage.example.test/put?sig=1",
+    "https://user:pass@storage.example.test/put?sig=1",
+    "https://169.254.169.254/latest/meta-data",
+    "not a url",
+  ]) {
+    const calls = [];
+    fake(t, (url) => {
+      calls.push(url);
+      return Response.json({ result: { data: {
+        uploadUrl, publicUrl: "", key: "uploads/u1/abc.png", expiresIn: 300,
+      } } });
+    });
+    const client = new IncommonSessionClient({
+      origin, cookie,
+      // Pinning hosts also rejects the metadata IP above; the scheme
+      // and userinfo cases fail even without an allowlist.
+      storageHosts: ["storage.example.test"],
+    });
+    await assert.rejects(
+      client.uploadMedia({ purpose: "story", contentType: "image/png", body: new Uint8Array([1]) }),
+      { code: "invalid_upload_url" },
+      uploadUrl,
+    );
+    assert.equal(calls.length, 1, "only the presign call, no PUT: " + uploadUrl);
+  }
+});
+
+test("uploadMedia enforces the storageHosts allowlist and allows loopback http", async (t) => {
+  const calls = [];
+  fake(t, (url) => {
+    calls.push(url);
+    if (url.includes("/trpc/")) {
+      return Response.json({ result: { data: {
+        uploadUrl: "https://evil.example.test/put?sig=1",
+        publicUrl: "", key: "uploads/u1/abc.png", expiresIn: 300,
+      } } });
+    }
+    return new Response(null, { status: 200 });
+  });
+  const pinned = new IncommonSessionClient({
+    origin, cookie, storageHosts: ["*.storage.example.test", "files.example.test"],
+  });
+  await assert.rejects(
+    pinned.uploadMedia({ purpose: "story", contentType: "image/png", body: new Uint8Array([1]) }),
+    { code: "invalid_upload_url" },
+  );
+  assert.equal(calls.length, 1);
+
+  // Local development: http to loopback storage is fine without a pin.
+  fake(t, (url) => {
+    if (url.includes("/trpc/")) {
+      return Response.json({ result: { data: {
+        uploadUrl: "http://localhost:9000/assets/uploads/u1/abc.png?sig=1",
+        publicUrl: "http://localhost:9000/assets/uploads/u1/abc.png",
+        key: "uploads/u1/abc.png", expiresIn: 300,
+      } } });
+    }
+    return new Response(null, { status: 200 });
+  });
+  const local = new IncommonSessionClient({ origin: "http://localhost:3000", cookie });
+  const result = await local.uploadMedia({
+    purpose: "story", contentType: "image/png", body: new Uint8Array([1]),
+  });
+  assert.equal(result.key, "uploads/u1/abc.png");
+});

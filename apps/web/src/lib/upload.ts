@@ -58,6 +58,8 @@ export type PresignedUpload = {
   publicUrl: string;
   key: string;
   expiresIn: number;
+  /** Signed Cache-Control the PUT must send verbatim (private for chat). */
+  cacheControl?: string;
 };
 
 export type UploadDeps = {
@@ -178,7 +180,6 @@ export async function uploadToStorage(
   const input = { contentType, size: file.size, purpose };
   const headers: Record<string, string> = {
     "Content-Type": contentType,
-    "Cache-Control": "public, max-age=31536000, immutable",
   };
   let target: PresignedUpload;
   try {
@@ -194,6 +195,12 @@ export async function uploadToStorage(
   if (!target.uploadUrl || (purpose === "chat" ? !target.key : !target.publicUrl)) {
     throw new UploadError("upload.failed");
   }
+  // The Cache-Control is part of the signature: private (chat) objects
+  // are private/no-store, public ones immutable. Prefer the server's
+  // value; fall back to the purpose for older API responses.
+  headers["Cache-Control"] =
+    target.cacheControl ??
+    (purpose === "chat" ? "private, no-store" : "public, max-age=31536000, immutable");
   try {
     const response = await (deps.fetchFn ?? fetch)(target.uploadUrl, { method: "PUT", headers, body: file });
     if (!response.ok) throw new UploadError("upload.failed");
