@@ -28,6 +28,8 @@ export async function isPasswordCompromised(
   fetchFn: HibpFetch = fetch as HibpFetch,
 ): Promise<boolean> {
   try {
+    // codeql[js/insufficient-password-hash] SHA-1 is the HIBP k-anonymity
+    // protocol hash, never stored or used to verify credentials.
     const sha1 = createHash("sha1").update(password).digest("hex").toUpperCase();
     const prefix = sha1.slice(0, 5);
     const suffix = sha1.slice(5);

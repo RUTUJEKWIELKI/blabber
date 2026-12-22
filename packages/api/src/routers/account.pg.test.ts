@@ -19,7 +19,8 @@ test("account settings and deletion requests stay consistent under concurrent wr
   const db = createPrismaClient({ DATABASE_URL: target.toString() });
   const userId = randomUUID();
   const currentId = randomUUID();
-  const session = { user: { username: "fixture_user", id: userId }, session: { id: currentId } };
+  // Fresh session: deactivate/requestDeletion require step-up.
+  const session = { user: { username: "fixture_user", id: userId }, session: { id: currentId, createdAt: new Date() } };
   const api = accountRouter.createCaller({ db, session: session as never });
   const pending = { userId, cancelledAt: null, completedAt: null };
   t.after(async () => {

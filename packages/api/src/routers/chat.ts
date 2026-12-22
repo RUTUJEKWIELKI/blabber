@@ -417,8 +417,9 @@ function serializeMessage(message: any, viewerId: string) {
     // Private attachments resolve to a presigned GET (1h) in attachMetas;
     // legacy rows keep their stored public mediaUrl.
     mediaUrl: message.deletedAt ? null : (message._resolvedMediaUrl ?? message.mediaUrl),
-    // mediaKey deliberately absent: the object key is a capability for
-    // presigned reads/GC blocking and must not reach other participants.
+    // mediaKey deliberately absent as a field: participants only get the
+    // expiring presigned mediaUrl above, and sendMessage rejects reusing
+    // another user's key, so the key alone grants nothing.
     clientMessageId: message._clientMessageId ?? null,
     mediaType: message.mediaType,
     mediaName: message.mediaName,

@@ -240,6 +240,7 @@ test("createLiveKitAdminToken is a short-lived roomAdmin grant for one room", ()
   assert.equal(payload.exp, NOW + 10 * 60);
   assert.deepEqual(payload.video, { roomAdmin: true, room: "live-room-1" });
   const [header, body, signature] = token.split(".");
+  // codeql[js/insufficient-password-hash] expected HS256 JWT signature.
   const expected = createHmac("sha256", "example-secret-example-secret-0123")
     .update(`${header}.${body}`)
     .digest("base64url");

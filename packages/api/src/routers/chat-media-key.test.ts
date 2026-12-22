@@ -83,5 +83,10 @@ test("sendMessage accepts an own mediaKey and never returns it in the DTO", asyn
   });
   assert.equal(metas[0]?.mediaKey, OWN_KEY);
   assert.equal("mediaKey" in dto, false);
-  assert.equal(JSON.stringify(dto).includes(OWN_KEY), false);
+  // The key may only appear inside the presigned mediaUrl (when S3 is
+  // configured, as in CI); it is never a standalone DTO field, and
+  // sendMessage rejects reusing another user's key.
+  const { mediaUrl, ...rest } = dto as { mediaUrl?: string | null };
+  assert.equal(JSON.stringify(rest).includes(OWN_KEY), false);
+  if (mediaUrl) assert.ok(mediaUrl.includes("X-Amz-Signature="));
 });

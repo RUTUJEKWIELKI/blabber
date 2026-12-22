@@ -185,6 +185,8 @@ export function createLiveKitToken(input: CreateLiveKitTokenInput): LiveKitToken
   if (input.metadata) payload.metadata = input.metadata;
 
   const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(payload))}`;
+  // codeql[js/insufficient-password-hash] HS256 JWT signing for LiveKit;
+  // apiKey is the issuer id, not a password being hashed.
   const signature = createHmac("sha256", input.apiSecret).update(signingInput).digest();
   return {
     token: `${signingInput}.${base64Url(signature)}`,
@@ -286,6 +288,8 @@ export function createLiveKitAdminToken(input: {
     video: { roomAdmin: true, room: input.room },
   };
   const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(payload))}`;
+  // codeql[js/insufficient-password-hash] HS256 JWT signing for LiveKit;
+  // apiKey is the issuer id, not a password being hashed.
   const signature = createHmac("sha256", input.apiSecret).update(signingInput).digest();
   return `${signingInput}.${base64Url(signature)}`;
 }

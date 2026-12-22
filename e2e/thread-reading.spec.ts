@@ -9,7 +9,9 @@ test("An incoming DM preserves the reader's place until they jump to the latest 
     await reader.page.setViewportSize({ width: 390, height: 740 });
     await openDm(author.page, reader.user.username);
     // One long message provides scrollable history without a burst of writes.
-    const history = ("The notes from our walk are ready to read. ".repeat(35)).trim();
+    // ~3.5k chars (under the 4000 composer/server cap): repeat(35) gave
+    // only ~76px of overflow at 390x740 in CI, below the >200 assertion.
+    const history = ("The notes from our walk are ready to read. ".repeat(80)).trim();
     await sendChat(author.page, history, "enter");
     await reader.page.goto(author.page.url());
     const thread = reader.page.getByRole("region", { name: "Messages", exact: true });
