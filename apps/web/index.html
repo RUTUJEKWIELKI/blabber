@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Route CSS can precede the entry bundle. Establish all layers before
+         any chunk can register utilities ahead of the reset. -->
+    <style>@layer properties, reset, theme, base, astryx-base, astryx-theme, components, utilities;</style>
     <meta name="referrer" content="strict-origin" />
     <link rel="help" href="/twemoji.txt" title="Twemoji artwork credits and license" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
