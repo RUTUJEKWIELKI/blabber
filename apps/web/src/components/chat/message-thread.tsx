@@ -273,11 +273,10 @@ function ScopedThread({
     chat.sendMessage.mutationOptions({
       networkMode: "always",
       retry: false,
-      onSuccess: async (_result: unknown, variables: { clientMessageId?: string }) => {
-        setOptimistic((rows) =>
-          rows.filter((row) => row.clientMessageId !== variables.clientMessageId),
-        );
-        await queryClient.invalidateQueries({ queryKey: [["chat"]] }).catch(() => undefined);
+      onSuccess: () => {
+        // Keep the bubble until an authoritative thread read replaces it.
+        // ACK and refetch are independent; removing it here makes it blink.
+        void queryClient.invalidateQueries({ queryKey: [["chat"]] }).catch(() => undefined);
       },
       onError: (_error: unknown, variables: { clientMessageId?: string }) => {
         setOptimistic((rows) =>
@@ -1066,7 +1065,7 @@ function ScopedThread({
         onOptimistic={(send: OptimisticSend) => {
           const meParticipant = conversation.participants.find((person) => person.id === myId);
           setOptimistic((rows) => [
-            ...rows,
+            ...rows.filter(row => row.clientMessageId !== send.clientMessageId),
             {
               id: `local-${send.clientMessageId}`,
               clientMessageId: send.clientMessageId,

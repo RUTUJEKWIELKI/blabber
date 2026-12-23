@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Lukukielet",
+  "feedPrefs.topic": "Aihe",
+  "feedPrefs.pick": "Valitse aihe",
+  "feedPrefs.more": "Lisää tällaisia",
+  "feedPrefs.less": "Vähemmän tällaisia",
+  "feedPrefs.undo": "Tyhjennä aiheen {topic} asetus",
+  "feedPrefs.reset": "Palauta asetukset",
+  "feedPrefs.conflict": "Asetukset muuttuivat toisessa välilehdessä. Uudelleenlataus hylkää tämän luonnoksen.",
+  "feedPrefs.reload": "Lataa tallennetut asetukset",
+  "feedPrefs.failed": "Tallennusta ei voitu vahvistaa. Muutoksesi ovat edelleen tässä.",
+  "feedPrefs.postLanguage": "Julkaisun kieli (valinnainen)",
+  "feedPrefs.unspecified": "Ei määritetty",
+
   "chat.accept": "Hyväksy",
   "chat.decline": "Hylkää",
   "chat.channel": "Kanava",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Ilmoitukset",
   "search.subtitle": "Etsi ihmisiä, julkaisuja ja aihetunnisteita incommonista.",
   "search.title": "Haku",
+  "bookmarks.collectionsLabel": "Kirjanmerkkikokoelmat",
+  "search.resultsLabel": "Hakutulokset",
+  "chat.moreOptions": "Lisää vaihtoehtoja",
+  "design.messagePerson": "Lähetä viesti käyttäjälle {name}",
+  "notifications.markAsRead": "Merkitse luetuksi",
+  "common.all": "Kaikki",
+  "common.people": "Henkilöt",
+  "profile.tabsPosts": "Julkaisut",
+  "common.hashtags": "Aihetunnisteet",
+  "beta5.searchCommunities": "Yhteisöt",
+  "beta5.searchChannels": "Kanavat",
+  "beta5.searchEvents": "Tapahtumat",
+  "beta5.searchMedia": "Media",
 } satisfies EntryDictionary;

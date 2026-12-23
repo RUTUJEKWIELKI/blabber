@@ -1,0 +1,109 @@
+@layer components {
+  /* Identity is printed beside the art, never on top of it. One frame and
+     three groups keep even a long name or a translated action readable. */
+  .identity-record {
+    --record-inset: clamp(.875rem, 3cqi, 1.5rem);
+    overflow: clip;
+    min-inline-size: 0;
+  }
+  .identity-mast {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "art" "identity" "actions" "notes";
+    gap: .875rem;
+    padding: var(--record-inset);
+  }
+  .identity-artwork {
+    grid-area: art;
+    align-self: center;
+    position: relative;
+    aspect-ratio: var(--profile-cover-phone);
+    border-radius: .75rem;
+    isolation: isolate;
+    margin: 0;
+  }
+  .identity-artwork > :is(img, svg) {
+    position: absolute;
+    inset: 0;
+    object-fit: cover;
+    object-position: center center;
+  }
+  /* A preset is a small bookplate. Only an actual banner gets the full
+     device crop; a failed request should not leave a large empty frame. */
+  .identity-artwork[data-cover-kind="preset"] {
+    max-block-size: 4.5rem;
+  }
+  .identity-signature {
+    grid-area: identity;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .875rem;
+    min-inline-size: 0;
+  }
+  .identity-trust {
+    border-radius: .35rem;
+    background: var(--accent);
+    padding-inline: .35rem;
+  }
+  .identity-actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    min-inline-size: 0;
+  }
+  .identity-actions > :is(a, button) { min-block-size: 2.75rem; }
+  .identity-notes {
+    grid-area: notes;
+    min-inline-size: 0;
+    display: grid;
+    gap: .6rem;
+    padding-block-start: .875rem;
+    border-block-start: 1px solid var(--border);
+  }
+  .identity-facts > li {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .identity-stat-index {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: .35rem var(--record-inset);
+    border-block-start: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--muted) 55%, var(--card));
+  }
+  .identity-stat-index > li { min-inline-size: 0; }
+  .identity-stat-index > li + li { border-inline-start: 1px solid var(--border); }
+  .identity-stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    gap: .125rem .2rem;
+    width: 100%;
+    min-height: 3.125rem;
+    padding: .25rem clamp(.375rem, 1.8cqi, 1rem);
+    border-radius: .4rem;
+    text-align: start;
+  }
+  .identity-stat > strong { grid-area: 1 / 1; font-variant-numeric: tabular-nums; }
+  .identity-stat > small { grid-area: 2 / 1 / auto / -1; line-height: 1.25; }
+  .identity-stat > svg { grid-area: 1 / 2; justify-self: end; }
+  @container (min-width: 560px) {
+    .identity-mast {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+      grid-template-areas: "identity art" "actions art" "notes notes";
+      column-gap: clamp(1rem, 4cqi, 2rem);
+    }
+    .identity-signature { align-self: end; }
+    .identity-actions { align-self: start; }
+    .identity-artwork {
+      aspect-ratio: var(--profile-cover-wide);
+      border-radius: .875rem;
+    }
+  }
+}

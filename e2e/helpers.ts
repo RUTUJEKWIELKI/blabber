@@ -110,7 +110,7 @@ export async function dismissTour(page: Page): Promise<void> {
 export async function register(
   page: Page,
   user: E2EUser = uniqueUser(),
-  options: { inviteCode?: string } = {},
+  options: { inviteCode?: string; keepOnboarding?: boolean } = {},
 ): Promise<E2EUser> {
   await preparePage(page);
   const invite = options.inviteCode ? `?invite=${encodeURIComponent(options.inviteCode)}` : "";
@@ -128,6 +128,10 @@ export async function register(
   await page.getByLabel("Confirm password").fill(user.password);
   await page.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL(/\/(home|onboarding)/, { timeout: 20_000 });
+  if (options.keepOnboarding) {
+    await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible({ timeout: 20_000 });
+    return user;
+  }
   // /home renders briefly while the new account's interests are loading.
   // Wait for the actual first-run page before using any signed-in route.
   await page.getByRole("button", { name: "Skip for now", exact: true }).click({ timeout: 20_000 });

@@ -1,3 +1,4 @@
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
 import { useMediaQuery } from "@blabber/ui/components/overlay";
@@ -385,8 +386,12 @@ function SettingsPage() {
           });
         }}
       >
-        <header className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border pb-3">
-            {phone && section && (
+        <WorkspaceHeading
+          className="col-span-full"
+          icon={phone && section ? SETTINGS_ICONS[section] : Settings2}
+          headingRef={heading}
+          title={t(phone && section ? SETTINGS_SECTION_LABELS[section] : "nav.settings")}
+          before={phone && section && (
               <Link
                 to="/settings"
                 search={{}}
@@ -406,11 +411,9 @@ function SettingsPage() {
                 <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
                 {t("nav.settings")}
               </Link>
-            )}
-            <h1 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
-              {t(phone && section ? SETTINGS_SECTION_LABELS[section] : "nav.settings")}
-            </h1>
-          {(!phone || !section) && <Link
+          )}
+          actions={(!phone || !section) && (
+            <Link
             to="/profile/$profileId"
             params={{ profileId: user.id }}
             className="settings-profile-link rounded-full border border-border bg-card ps-1.5 pe-2.5"
@@ -418,31 +421,41 @@ function SettingsPage() {
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
             <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
             <ArrowUpRight aria-hidden="true" className="size-4" />
-          </Link>}
-        </header>
+          </Link>)}
+        />
         {phone && !section && (
-          <nav className="settings-mobile-index" aria-label={t("settingsPage.sectionsLabel")}>
-            {SETTINGS_SECTIONS.map((id) => {
-              const Icon = SETTINGS_ICONS[id];
-              return (
-                <Link
-                  key={id}
-                  id={`settings-link-${id}`}
-                  to="/settings"
-                  search={{ section: id }}
-                  aria-labelledby={`settings-label-${id}`}
-                  aria-describedby={`settings-hint-${id}`}
-                  onClick={() => { directoryHistoryIndex.current = router.state.location.state.__TSR_index; }}
-                >
-                  <Icon className="settings-category-icon" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <strong id={`settings-label-${id}`}>{t(SETTINGS_SECTION_LABELS[id])}</strong>
-                    <small id={`settings-hint-${id}`}>{SECTION_LANDMARKS[id].map((key) => t(key)).join(" · ")}</small>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
-                </Link>
-              );
-            })}
+          <nav className="grid min-w-0 gap-4" aria-label={t("settingsPage.sectionsLabel")}>
+            {([
+              ["beta5.navPersonalize", ["profile", "appearance", "discovery"]],
+              ["nav.groupAccount", ["safety", "account", "activity"]],
+            ] as const).map(([label, ids]) => (
+              <section key={label} aria-labelledby={`settings-group-${ids[0]}`} className="min-w-0">
+                <h2 id={`settings-group-${ids[0]}`} className="px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">{t(label)}</h2>
+                <div className="settings-mobile-index">
+                {ids.map((id) => {
+                  const Icon = SETTINGS_ICONS[id];
+                  return (
+                    <Link
+                      key={id}
+                      id={`settings-link-${id}`}
+                      to="/settings"
+                      search={{ section: id }}
+                      aria-labelledby={`settings-label-${id}`}
+                      aria-describedby={`settings-hint-${id}`}
+                      onClick={() => { directoryHistoryIndex.current = router.state.location.state.__TSR_index; }}
+                    >
+                      <Icon className="settings-category-icon" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <strong id={`settings-label-${id}`}>{t(SETTINGS_SECTION_LABELS[id])}</strong>
+                        <small id={`settings-hint-${id}`}>{SECTION_LANDMARKS[id].map((key) => t(key)).join(" · ")}</small>
+                      </span>
+                      <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                    </Link>
+                  );
+                })}
+                </div>
+              </section>
+            ))}
           </nav>
         )}
         {!phone && <nav
@@ -486,7 +499,8 @@ function SettingsPage() {
                 className="settings-tab lg:grid-cols-[auto_minmax(0,1fr)]! lg:rounded-lg lg:border-0!"
               >
                 <Icon className="settings-tab-icon" aria-hidden="true" />
-                <span>{t(SETTINGS_SECTION_LABELS[id])}</span>
+                <span className="min-w-0"><strong className="block font-semibold">{t(SETTINGS_SECTION_LABELS[id])}</strong>
+                  <small aria-hidden="true" className="mt-1 hidden text-xs leading-snug text-muted-foreground lg:block">{SECTION_LANDMARKS[id].map((key) => t(key)).join(" · ")}</small></span>
               </button>
             );
           })}

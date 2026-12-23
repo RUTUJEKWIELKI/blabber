@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Bahasa bacaan",
+  "feedPrefs.topic": "Topik",
+  "feedPrefs.pick": "Pilih topik",
+  "feedPrefs.more": "Lebih banyak seperti ini",
+  "feedPrefs.less": "Lebih sedikit seperti ini",
+  "feedPrefs.undo": "Hapus preferensi untuk {topic}",
+  "feedPrefs.reset": "Atur ulang preferensi",
+  "feedPrefs.conflict": "Preferensi berubah di tab lain. Memuat ulang akan membuang draf ini.",
+  "feedPrefs.reload": "Muat ulang preferensi",
+  "feedPrefs.failed": "Penyimpanan belum terkonfirmasi. Perubahanmu masih ada.",
+  "feedPrefs.postLanguage": "Bahasa postingan (opsional)",
+  "feedPrefs.unspecified": "Tidak ditentukan",
+
   "chat.accept": "Terima",
   "chat.decline": "Tolak",
   "chat.channel": "Kanal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Notifikasi",
   "search.subtitle": "Temukan orang, postingan, dan tagar di incommon.",
   "search.title": "Cari",
+  "bookmarks.collectionsLabel": "Koleksi markah",
+  "search.resultsLabel": "Hasil pencarian",
+  "chat.moreOptions": "Opsi lainnya",
+  "design.messagePerson": "Kirim pesan ke {name}",
+  "notifications.markAsRead": "Tandai sudah dibaca",
+  "common.all": "Semua",
+  "common.people": "Orang",
+  "profile.tabsPosts": "Postingan",
+  "common.hashtags": "Tagar",
+  "beta5.searchCommunities": "Komunitas",
+  "beta5.searchChannels": "Saluran",
+  "beta5.searchEvents": "Acara",
+  "beta5.searchMedia": "Media",
 } satisfies EntryDictionary;

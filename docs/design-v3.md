@@ -48,18 +48,30 @@ targets outside the shell). That is why the status is 🟠, not "AA passed".
 
 ## Onboarding `/onboarding`
 
-Four skippable steps: Common Ground interests
-(`unique.interestCatalog2`/`myInterests2`/`setMyInterests2`), profile
-(name + bio via `user.updateProfile`), people to follow
-(`user.suggestions` + FollowButton), language/theme/accent (applied
-immediately, saved as in settings). Progress is saved in localStorage
-(`incommon:onboarding`: status + step).
+Four skippable steps: catalog interests (`unique.setMyInterests2`),
+profile (name and bio), discovery, and preferences. Interests are saved only
+on Continue. Discovery uses the current viewer's `user.suggestions` and
+`extras.listSpaces`: up to three Spaces from the current directory page,
+filtered at the server before pagination to Spaces with a public channel
+and no existing membership. Picks each have a different owner.
+Matches to saved catalog interests in the Space name or description come
+first; other eligible Spaces keep directory order. A Space opens as a
+preview, never as an automatic membership. People are followed only by
+pressing Follow. Empty results show no invented people, posts or Spaces.
 
-Wiring: the shell redirects to `/onboarding` only when the API confirms an
-empty interest list and the status is `pending`
-(`shouldRedirectToOnboarding` in `lib/design-v3.ts`). Completing it or
-"Skip for now" saves the flag — an existing user sees it at most once, and
-an API error/unknown state never redirects.
+On the final step readers can choose For you or Following for their first
+feed. The tab choice is applied on Finish; changing interests invalidates
+the old feed so Home refetches eligible posts. Quiet mode with
+recommendations disabled remains authoritative and does not request
+discovery picks. Language, theme and accent still apply immediately.
+
+Progress is local to this browser **and this account**
+(`incommon:onboarding:<viewerId>`: status and step). Home offers setup
+after a successful interests read when interests are empty, or resumes a
+wizard already in progress. Opening a deep-linked post, Space, or message
+never diverts the reader. Finishing or dismissing the wizard stops automatic
+offers on this device. The old device-wide key is not imported: its owner is
+unknown.
 
 ## Layout and navigation
 

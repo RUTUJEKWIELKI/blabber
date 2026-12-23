@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "पढ़ने की भाषाएँ",
+  "feedPrefs.topic": "विषय",
+  "feedPrefs.pick": "विषय चुनें",
+  "feedPrefs.more": "ऐसे और दिखाएँ",
+  "feedPrefs.less": "ऐसे कम दिखाएँ",
+  "feedPrefs.undo": "{topic} की पसंद हटाएँ",
+  "feedPrefs.reset": "पसंद रीसेट करें",
+  "feedPrefs.conflict": "दूसरे टैब में पसंद बदली गई है। फिर से लोड करने पर यह ड्राफ़्ट हट जाएगा।",
+  "feedPrefs.reload": "सहेजी गई पसंद फिर लोड करें",
+  "feedPrefs.failed": "सेव की पुष्टि नहीं हुई। आपके बदलाव अभी यहीं हैं।",
+  "feedPrefs.postLanguage": "पोस्ट की भाषा (वैकल्पिक)",
+  "feedPrefs.unspecified": "तय नहीं",
+
   "chat.accept": "स्वीकार करें",
   "chat.decline": "अस्वीकार करें",
   "chat.channel": "चैनल",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "सूचनाएँ",
   "search.subtitle": "incommon पर लोग, पोस्ट और हैशटैग खोजें।",
   "search.title": "खोजें",
+  "bookmarks.collectionsLabel": "बुकमार्क संग्रह",
+  "search.resultsLabel": "खोज परिणाम",
+  "chat.moreOptions": "और विकल्प",
+  "design.messagePerson": "{name} को संदेश भेजें",
+  "notifications.markAsRead": "पढ़ा हुआ चिह्नित करें",
+  "common.all": "सभी",
+  "common.people": "लोग",
+  "profile.tabsPosts": "पोस्ट",
+  "common.hashtags": "हैशटैग",
+  "beta5.searchCommunities": "समुदाय",
+  "beta5.searchChannels": "चैनल",
+  "beta5.searchEvents": "इवेंट",
+  "beta5.searchMedia": "मीडिया",
 } satisfies EntryDictionary;

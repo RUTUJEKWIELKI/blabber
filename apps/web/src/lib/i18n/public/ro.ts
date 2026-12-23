@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Limbi de lectură",
+  "feedPrefs.topic": "Subiect",
+  "feedPrefs.pick": "Alege un subiect",
+  "feedPrefs.more": "Mai multe de acest fel",
+  "feedPrefs.less": "Mai puține de acest fel",
+  "feedPrefs.undo": "Șterge preferința pentru {topic}",
+  "feedPrefs.reset": "Resetează preferințele",
+  "feedPrefs.conflict": "Preferințele s-au schimbat în altă filă. Reîncărcarea va elimina această ciornă.",
+  "feedPrefs.reload": "Reîncarcă preferințele",
+  "feedPrefs.failed": "Salvarea nu a putut fi confirmată. Modificările sunt încă aici.",
+  "feedPrefs.postLanguage": "Limba postării (opțional)",
+  "feedPrefs.unspecified": "Nespecificată",
+
   "chat.accept": "Acceptă",
   "chat.decline": "Refuză",
   "chat.channel": "Canal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Notificări",
   "search.subtitle": "Găsește persoane, postări și hashtaguri pe incommon.",
   "search.title": "Caută",
+  "bookmarks.collectionsLabel": "Colecții de marcaje",
+  "search.resultsLabel": "Rezultatele căutării",
+  "chat.moreOptions": "Mai multe opțiuni",
+  "design.messagePerson": "Trimite un mesaj către {name}",
+  "notifications.markAsRead": "Marchează ca citit",
+  "common.all": "Toate",
+  "common.people": "Persoane",
+  "profile.tabsPosts": "Postări",
+  "common.hashtags": "Hashtaguri",
+  "beta5.searchCommunities": "Comunități",
+  "beta5.searchChannels": "Canale",
+  "beta5.searchEvents": "Evenimente",
+  "beta5.searchMedia": "Media",
 } satisfies EntryDictionary;

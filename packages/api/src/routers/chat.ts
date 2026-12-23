@@ -27,7 +27,6 @@ import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { publish, type RealtimeEvent } from "../lib/realtime";
-import { plainTextSnippet } from "../lib/text";
 import {
   deleteLiveKitRoom,
   iceServersForUser,
@@ -104,7 +103,7 @@ async function joinVoluntarily(ctx: Ctx, conversationId: string, role: "member" 
   }
   const changed = await ctx.db.conversationParticipant.updateMany({
     where: { conversationId, userId, status: { in: ["left", "invited", "request"] } },
-    data: { status: "active", role, leftAt: null },
+    data: { status: "active", role, leftAt: null, joinedAt: new Date() },
   });
   if (!changed.count) await requireParticipant(ctx, conversationId);
 }
@@ -635,7 +634,9 @@ async function writeChatMessage(
           scheduled ?? now, input.disappearingSeconds ?? conversation.disappearingSeconds,
         ),
       },
-      include: messageInclude,
+      // No reactions can exist before commit. A reply still needs its live
+      // parent projection; ordinary text sends need only the sender.
+      include: { sender: messageInclude.sender, ...(input.replyToId ? { replyTo: messageInclude.replyTo } : {}) },
     });
     await tx.messageMeta.create({
       data: {
@@ -772,7 +773,7 @@ export const chatRouter = router({
           if (mine && mine.status !== "active") {
             await tx.conversationParticipant.update({
               where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) } },
-              data: { status: "active", leftAt: null },
+              data: { status: "active", leftAt: null, ...(mine.status === "left" ? { joinedAt: new Date() } : {}) },
             });
           }
           const other = existing.participants.find(row => row.userId === input.userId);
@@ -1130,8 +1131,10 @@ export const chatRouter = router({
         return existing;
       }
       const { message, now, scheduled } = result;
-      await attachMetas(ctx, [message]);
-      const dto = serializeMessage(message, me(ctx));
+      // The receipt committed with this new message. For private attachments
+      // keep the normal signed-URL path. Replays always re-read current data.
+      if (input.mediaKey) await attachMetas(ctx, [message]);
+      const dto = serializeMessage({ ...message, _clientMessageId: input.clientMessageId ?? null }, me(ctx));
       // Scheduled messages go out when due; until then only the author
       // sees them, so nothing is published now.
       if (!scheduled) {
@@ -1150,19 +1153,12 @@ export const chatRouter = router({
         // Muted conversations still sync realtime, but never push.
         const pushIds = pushRecipientIds(recipients, now);
         if (pushIds.length) {
-          const sender = await ctx.db.user.findUnique({
-            where: { id: me(ctx) },
-            select: { name: true },
-          });
           await enqueueJob(ctx.db, {
             type: "push-send",
             dedupeKey: `push-message:${message.id}`,
             payload: {
               userIds: pushIds,
-              title: sender?.name ?? "incommon",
-              body: plainTextSnippet(input.content ?? "", 120) || "…",
-              url: `/messages/${input.conversationId}`,
-              tag: `conversation:${input.conversationId}`,
+              messageId: message.id,
             },
           }).catch(() => undefined);
         }

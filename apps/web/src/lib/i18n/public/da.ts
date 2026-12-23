@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Læsesprog",
+  "feedPrefs.topic": "Emne",
+  "feedPrefs.pick": "Vælg et emne",
+  "feedPrefs.more": "Mere af dette",
+  "feedPrefs.less": "Mindre af dette",
+  "feedPrefs.undo": "Ryd valget for {topic}",
+  "feedPrefs.reset": "Nulstil præferencer",
+  "feedPrefs.conflict": "Dine valg er ændret i en anden fane. Genindlæsning fjerner denne kladde.",
+  "feedPrefs.reload": "Genindlæs gemte valg",
+  "feedPrefs.failed": "Lagringen kunne ikke bekræftes. Dine ændringer er her stadig.",
+  "feedPrefs.postLanguage": "Opslagets sprog (valgfrit)",
+  "feedPrefs.unspecified": "Ikke angivet",
+
   "chat.accept": "Accepter",
   "chat.decline": "Afvis",
   "chat.channel": "Kanal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Notifikationer",
   "search.subtitle": "Find personer, opslag og hashtags på incommon.",
   "search.title": "Søg",
+  "bookmarks.collectionsLabel": "Bogmærkesamlinger",
+  "search.resultsLabel": "Søgeresultater",
+  "chat.moreOptions": "Flere muligheder",
+  "design.messagePerson": "Skriv til {name}",
+  "notifications.markAsRead": "Markér som læst",
+  "common.all": "Alle",
+  "common.people": "Personer",
+  "profile.tabsPosts": "Opslag",
+  "common.hashtags": "Hashtags",
+  "beta5.searchCommunities": "Fællesskaber",
+  "beta5.searchChannels": "Kanaler",
+  "beta5.searchEvents": "Begivenheder",
+  "beta5.searchMedia": "Medier",
 } satisfies EntryDictionary;

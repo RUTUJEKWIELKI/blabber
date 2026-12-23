@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarDays, CalendarHeart, ChevronDown, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
+import { ArrowDown, CalendarDays, CalendarHeart, ChevronDown, Compass, FolderKanban, Hash, Hourglass, LayoutGrid, MapPin, MessageCircleQuestion, Orbit, Rss, Sparkles, Users, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { optionalEnumParam } from "@/lib/search-params";
 import { toast } from "sonner";
@@ -11,7 +11,7 @@ import { FollowAction, FollowButton } from "@/components/follow-button";
 import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
-import { RoomHeading } from "@/components/room-heading";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { FeedSkeleton, PeopleSkeleton } from "@/components/skeletons";
 import { useQuiet } from "@/components/unique/quiet";
@@ -61,7 +61,7 @@ function ExplorePage() {
   // Keep the initial layout stable when people switch tabs in-place.
   // A shared tab URL opens with the requested results above the directory.
   const directory = (
-    <div className="room-directory overflow-hidden rounded-2xl">
+    <div className="room-directory min-w-0 overflow-hidden rounded-2xl">
       <h2 className="text-lg font-semibold tracking-tight">{t("extras.exploreTitle")}</h2>
       {([
         {
@@ -99,13 +99,13 @@ function ExplorePage() {
               <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open/directory:rotate-180" />
             </h3>
           </summary>
-          <nav aria-labelledby={`explore-group-${group.heading}`} className="room-directory-links">
+          <nav aria-labelledby={`explore-group-${group.heading}`} className="room-directory-links gap-2 pb-3 sm:grid-cols-2">
             {group.tiles.map(({ to, label, desc, icon: Icon, priority }) => (
-              <Link key={to} to={to} className="room-directory-entry">
-                <Icon className={`${priority ? "size-6" : "size-5"} mt-0.5 shrink-0 text-primary-text`} aria-hidden="true" />
+              <Link key={to} to={to} className="flex min-h-11 min-w-0 items-start gap-2 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-start wrap-anywhere hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring">
+                <Icon className={`mt-0.5 size-8 shrink-0 rounded-lg p-1.5 ${priority ? "bg-accent text-primary-text" : "bg-muted text-muted-foreground"}`} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className={`block font-semibold break-words ${priority ? "text-base" : "text-[15px]"}`}>{t(label)}</span>
-                  <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{t(desc)}</span>
+                  <span className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-none">{t(desc)}</span>
                 </span>
               </Link>
             ))}
@@ -117,15 +117,18 @@ function ExplorePage() {
   return (
     <SocialAppShell activePage="explore">
       <section className="py-4 sm:py-6">
-        <RoomHeading title={t("explore.title")} subtitle={t("explore.subtitle")} icon={Compass} />
+        <WorkspaceHeading title={t("explore.title")} subtitle={t("explore.subtitle")} icon={Compass} actions={!resultsFirst && <a href="#explore-posts-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-primary-text hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+          <ArrowDown className="size-4" aria-hidden="true" />{t("explore.postsLabel")}
+        </a>} />
         {!resultsFirst && directory}
 
+        <h2 id="explore-posts-title" tabIndex={-1} className="mt-6 scroll-mt-24 text-lg font-semibold tracking-tight">{t("explore.postsLabel")}</h2>
         <ContentTabs
           label={t("explore.postsLabel")}
           panelId="explore-posts"
           active={effectiveTab}
           onChange={setTab}
-          className="sticky top-12 z-(--layer-sticky) mt-6 lg:top-0"
+          className="sticky top-12 z-(--layer-sticky) mt-2 lg:top-0"
           tabs={[
             { id: "top", label: t("explore.topWeek"), disabled: quietNoRecs },
             { id: "latest", label: t("common.latest") },

@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Idiomas de leitura",
+  "feedPrefs.topic": "Assunto",
+  "feedPrefs.pick": "Escolha um assunto",
+  "feedPrefs.more": "Mostrar mais",
+  "feedPrefs.less": "Mostrar menos",
+  "feedPrefs.undo": "Limpar preferência por {topic}",
+  "feedPrefs.reset": "Redefinir preferências",
+  "feedPrefs.conflict": "As preferências mudaram em outra aba. Recarregar descarta este rascunho.",
+  "feedPrefs.reload": "Recarregar preferências",
+  "feedPrefs.failed": "Não foi possível confirmar o salvamento. Suas alterações continuam aqui.",
+  "feedPrefs.postLanguage": "Idioma da postagem (opcional)",
+  "feedPrefs.unspecified": "Não especificado",
+
   "chat.accept": "Aceitar",
   "chat.decline": "Recusar",
   "chat.channel": "Canal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Notificações",
   "search.subtitle": "Encontre pessoas, publicações e hashtags no incommon.",
   "search.title": "Pesquisar",
+  "bookmarks.collectionsLabel": "Coleções de itens salvos",
+  "search.resultsLabel": "Resultados da busca",
+  "chat.moreOptions": "Mais opções",
+  "design.messagePerson": "Enviar mensagem para {name}",
+  "notifications.markAsRead": "Marcar como lida",
+  "common.all": "Tudo",
+  "common.people": "Pessoas",
+  "profile.tabsPosts": "Publicações",
+  "common.hashtags": "Hashtags",
+  "beta5.searchCommunities": "Comunidades",
+  "beta5.searchChannels": "Canais",
+  "beta5.searchEvents": "Eventos",
+  "beta5.searchMedia": "Mídia",
 } satisfies EntryDictionary;

@@ -170,9 +170,18 @@ describe("private conversation images", () => {
     await user.upload(input, new File(["sample"], "sample.svg", { type: "image/svg+xml" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Use a JPEG, PNG or WebP image.");
     expect(writes).toEqual([]);
-    const photo = new File(["sample"], "sample.png", { type: "image/png" });
+    // jsdom does not decode blob URLs. Exercise the explicit original-file
+    // path with real PNG bytes and a browser unable to display the preview.
+    vi.stubGlobal("Image", class {
+      onerror: (() => void) | null = null;
+      set src(_url: string) { queueMicrotask(() => this.onerror?.()); }
+    });
+    const base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQyHIEAAFhAMRvN5CWAAAAAElFTkSuQmCC";
+    const photo = new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], "photo.png", { type: "image/png" });
     await user.upload(input, photo);
-    await waitFor(() => expect(writes).toEqual([{ viewerId: "reader", conversationId: "room", kind: "avatar", image: { mime: "image/png", base64: btoa("sample") } }]));
+    expect(writes).toEqual([]);
+    await user.click(await screen.findByRole("button", { name: "Use original" }));
+    await waitFor(() => expect(writes).toEqual([{ viewerId: "reader", conversationId: "room", kind: "avatar", image: { mime: "image/png", base64 } }]));
   });
 
   it("gives active ordinary members a preview, but no editor", async () => {

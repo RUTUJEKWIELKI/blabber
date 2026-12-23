@@ -1,6 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +8,8 @@ import { AccentPresets } from "@/components/accent-presets";
 import { PreferenceLanguageSelect } from "@/components/preference-language-select";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { RichText } from "@/components/rich-text";
+import { OnboardingSpacePicks } from "@/components/onboarding-space-picks";
+import { isQuietActive, quietPrefsFromServer, setQuietPrefs, useQuiet } from "@/components/unique/quiet";
 import { EmptyState } from "@/components/empty-state";
 import { chipCls, inputCls, labelCls, useInterestName } from "@/components/extras/shared";
 import { FollowButton } from "@/components/follow-button";
@@ -20,9 +22,15 @@ import {
   setOnboardingState,
 } from "@/lib/design-v3";
 import { translate, useI18n } from "@/lib/i18n";
+import { onboardingDiscoveryCopy } from "@/lib/i18n/onboarding-discovery";
+import { cachedViewer } from "@/lib/viewer-cache";
 import type { PersonSummary } from "@/lib/person";
 import {
   getAccent,
+  getAccountScope,
+  getFeedTab,
+  setFeedTab,
+  syncAccountScope,
   getLanguage,
   setAccent,
   type AccentPreference,
@@ -41,7 +49,8 @@ export const Route = createFileRoute("/_auth/onboarding")({
  * checks before ever redirecting here again.
  */
 function OnboardingPage() {
-  const { t, tError, formatNumber } = useI18n();
+  const { t, tError, formatNumber, language } = useI18n();
+  const copy = onboardingDiscoveryCopy(language);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
@@ -49,7 +58,18 @@ function OnboardingPage() {
   const interestName = useInterestName();
   const { theme, setTheme } = useTheme();
 
-  const [step, setStep] = useState(() => getOnboardingState().step);
+  const [step, setStep] = useState(() => getOnboardingState(user.id).step);
+  const [firstFeed, setFirstFeed] = useState<"following" | "for-you" | null>(null);
+  const quiet = useQuiet();
+  const localQuiet = getAccountScope() === user.id && quiet.active && quiet.prefs.quietNoRecommendations;
+  const policy = useQuery(trpc.unique.prefs.queryOptions(undefined, {
+    enabled: step >= 2 && !localQuiet, staleTime: 0, gcTime: 0,
+  }));
+  const policyFresh = Boolean(policy.isSuccess && policy.fetchStatus === "idle" && typeof policy.data?.quietEnabled === "boolean");
+  const remoteQuiet = policyFresh && policy.data && isQuietActive(quietPrefsFromServer(policy.data)) && policy.data.quietNoRecommendations;
+  const quietNoRecs = Boolean(localQuiet || remoteQuiet);
+  const allowDiscovery = policyFresh && !quietNoRecs;
+  const visibleFeed = quietNoRecs ? "following" : firstFeed ?? (getAccountScope() === user.id ? getFeedTab() : "for-you");
   const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
@@ -81,7 +101,7 @@ function OnboardingPage() {
   // interests. Recheck access every time the People step opens.
   const suggestions = useQuery(trpc.user.suggestions.queryOptions(
     { basis: "interests", limit: 6 },
-    { enabled: step === 2, staleTime: 0, gcTime: 0 },
+    { enabled: step === 2 && allowDiscovery, staleTime: 0, gcTime: 0 },
   ));
 
   // Preferences (applied immediately, like Settings)
@@ -93,11 +113,24 @@ function OnboardingPage() {
   function goTo(next: number) {
     const clamped = Math.min(Math.max(next, 0), ONBOARDING_STEPS.length - 1);
     setStep(clamped);
-    setOnboardingState({ status: "pending", step: clamped });
+    setOnboardingState(user.id, { status: "pending", step: clamped });
   }
 
   function finish(status: "done" | "dismissed") {
-    setOnboardingState({ status, step });
+    if (cachedViewer(queryClient) !== user.id) return;
+    if (remoteQuiet && policy.data) {
+      syncAccountScope(user.id);
+      setQuietPrefs(quietPrefsFromServer(policy.data), user.id);
+    }
+    if (status === "done" && firstFeed && allowDiscovery) {
+      syncAccountScope(user.id);
+      setFeedTab(firstFeed);
+      // Returning readers may have a cached tab; keep their filters and sort.
+      const key = ["home-selection", user.id];
+      const prior = queryClient.getQueryData<Record<string, unknown>>(key);
+      if (prior) queryClient.setQueryData(key, { ...prior, tab: firstFeed });
+    }
+    setOnboardingState(user.id, { status, step });
     if (status === "done") toast.success(t("design.onboardingSaved"));
     void navigate({ to: "/home" });
   }
@@ -111,7 +144,13 @@ function OnboardingPage() {
           selected.length !== before.length || selected.some((slug) => !before.includes(slug));
         if (dirty) {
           await saveInterests.mutateAsync({ slugs: selected });
-          await queryClient.invalidateQueries(trpc.unique.myInterests2.queryFilter());
+          if (cachedViewer(queryClient) !== user.id) return;
+          await Promise.all([
+            queryClient.invalidateQueries(trpc.unique.myInterests2.queryFilter()),
+            // A cached Home created before registration/setup must not mask
+            // the newly chosen topics. Fetch when the reader opens Home.
+            queryClient.invalidateQueries({ queryKey: trpc.post.list.pathKey(), refetchType: "none" }),
+          ]);
         }
       }
       if (step === 1) {
@@ -259,7 +298,7 @@ function OnboardingPage() {
             </div>
           )}
 
-          {step === 2 && (
+          {step === 2 && allowDiscovery && (
             suggestions.isPending || suggestions.fetchStatus !== "idle" ? (
               <PeopleSkeleton />
             ) : suggestions.isError ? (
@@ -268,6 +307,8 @@ function OnboardingPage() {
               <EmptyState
                 illustration="people"
                 title={t("shell.noSuggestions")}
+                action={<Link to="/search" search={{ tab: "people" }}
+                  className="inline-flex min-h-11 items-center rounded-full px-4 font-semibold text-primary-text hover:bg-muted">{t("nav.search")}</Link>}
               />
             ) : (
               <ul className="divide-y divide-border">
@@ -294,8 +335,27 @@ function OnboardingPage() {
             )
           )}
 
+          {step === 2 && (quietNoRecs
+            ? <p className="text-sm text-muted-foreground">{t("unique.quietNoRecommendations")}</p>
+            : allowDiscovery ? <OnboardingSpacePicks interests={mine.data?.slugs ?? []} />
+            : policy.isError || policy.fetchStatus === "paused" ? <p role="alert" className="text-sm text-muted-foreground">
+              {t("extras.loadError")} <button type="button" className="min-h-11 px-2 font-semibold text-primary-text" onClick={() => void policy.refetch()}>{t("common.tryAgain")}</button>
+            </p> : <PeopleSkeleton />)}
+
           {step === 3 && (
             <section className="@container min-w-0 space-y-6 wrap-anywhere">
+              <fieldset className="grid min-w-0 gap-2">
+                <legend className="mb-1 text-sm font-semibold">{copy.feed}</legend>
+                {(["for-you", "following"] as const).map(tab => (
+                  <label key={tab} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-3 py-2 has-checked:border-primary has-checked:bg-primary/5">
+                    <input type="radio" name="onboarding-first-feed" value={tab} disabled={!allowDiscovery}
+                      checked={visibleFeed === tab} onChange={() => setFirstFeed(tab)} className="size-4 shrink-0 accent-primary" />
+                    <strong className="text-sm font-semibold">{t(tab === "for-you" ? "home.forYou" : "home.followingTab")}</strong>
+                  </label>
+                ))}
+                <p className="text-sm leading-5 text-muted-foreground">{quietNoRecs ? t("unique.quietNoRecommendations")
+                  : visibleFeed === "following" ? t("home.followingHint") : copy.discover}</p>
+              </fieldset>
               <section className="grid min-w-0 gap-2">
                 <label htmlFor="onboarding-language" className={labelCls}>{t("settings.language")}</label>
                 <PreferenceLanguageSelect id="onboarding-language" />
@@ -354,7 +414,7 @@ function OnboardingPage() {
         </Button>
         <Button
           type="button"
-          className={`min-h-11 rounded-full font-semibold sm:ms-auto ${step > 0 ? "max-sm:col-span-2" : ""}`}
+          className={`min-h-11 rounded-full bg-foreground text-background font-semibold hover:bg-foreground/90 active:bg-foreground/90 sm:ms-auto ${step > 0 ? "max-sm:col-span-2" : ""}`}
           disabled={busy}
           onClick={() => void continueFromStep()}
         >

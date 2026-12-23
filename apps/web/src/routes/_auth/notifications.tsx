@@ -1,9 +1,11 @@
+import { useMediaQuery } from "@blabber/ui/components/overlay";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { Select } from "@blabber/ui/components/select";
 import { Button } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AtSign, Bell, Heart, MessageCircle, Quote, Repeat2, Trophy, UserCheck, UserPlus } from "lucide-react";
+import { AtSign, Bell, Heart, MessageCircle, MoreHorizontal, Quote, Repeat2, Trophy, UserCheck, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,10 +15,10 @@ import { FollowAction } from "@/components/follow-button";
 import { MessagesSkeleton } from "@/components/skeletons";
 import { NotificationCenter } from "@/components/beta5/notification-center";
 import { CreateDisclosure } from "@/components/create-disclosure";
-import { RoomHeading } from "@/components/room-heading";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
-import { formatRelativeTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { unreadOnlyLabel } from "@/lib/i18n/notification-filters";
 import { getLanguage } from "@/lib/preferences";
@@ -54,9 +56,12 @@ const TYPE_META = {
 } as const;
 
 /** Follow-back / open-conversation actions, straight from the list. */
-function NotificationActions({ actor, showFollowBack }: {
+function NotificationActions({ actor, showFollowBack, compact, markRead, marking }: {
   actor: { id: string; name: string };
   showFollowBack: boolean;
+  compact: boolean;
+  markRead?: () => void;
+  marking: boolean;
 }) {
   const { t, tError } = useI18n();
   const navigate = useNavigate();
@@ -84,9 +89,22 @@ function NotificationActions({ actor, showFollowBack }: {
       onError: (error: unknown) => toast.error(tError(error)),
     }),
   );
+  const canFollow = showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing;
+  if (compact) return (
+    <DropdownMenu>
+      <DropdownMenuTrigger type="button" aria-label={t("chat.moreOptions")} className="ms-auto flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+        <MoreHorizontal aria-hidden="true" className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {canFollow && <DropdownMenuItem disabled={follow.isPending} onClick={() => follow.mutate({ userId: actor.id })}>{t("design.followBack")}</DropdownMenuItem>}
+        <DropdownMenuItem disabled={createDm.isPending} onClick={() => createDm.mutate({ userId: actor.id })}>{t("design.messagePerson", { name: actor.name })}</DropdownMenuItem>
+        {markRead && <DropdownMenuItem disabled={marking} onClick={markRead}>{t("notifications.markAsRead")}</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <>
-      {showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing && (
+      {canFollow && (
         <FollowAction
           pending={follow.isPending}
           aria-label={t("follow.followName", { name: actor.name })}
@@ -106,6 +124,10 @@ function NotificationActions({ actor, showFollowBack }: {
       >
         {t("chat.messageAction")}
       </Button>
+      {markRead && (
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 rounded-full font-semibold text-muted-foreground"
+          disabled={marking} onClick={markRead}>{t("notifications.markAsRead")}</Button>
+      )}
     </>
   );
 }
@@ -140,6 +162,7 @@ function NotificationsPage() {
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<"all" | keyof typeof TYPE_META>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const compact = useMediaQuery("(width < 40rem)");
   const viewerId = Route.useRouteContext().session.data!.user.id;
   const unreadCount = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
@@ -211,12 +234,25 @@ function NotificationsPage() {
     () => groupLikes(notificationsQuery.data?.pages.flatMap(page => page.items) ?? []),
     [notificationsQuery.data],
   );
+  const dayFormatter = useMemo(() => new Intl.DateTimeFormat(language, { dateStyle: "long" }), [language]);
+  const timeFormatter = useMemo(() => new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }), [language]);
+  const days = useMemo(() => {
+    const sections: { label: string; entries: typeof displayItems }[] = [];
+    for (const entry of displayItems) {
+      const timestamp = new Date(entry.item.createdAt).getTime();
+      const label = Number.isFinite(timestamp) ? dayFormatter.format(timestamp) : "";
+      const last = sections.at(-1);
+      if (last && last.label === label) last.entries.push(entry);
+      else sections.push({ label, entries: [entry] });
+    }
+    return sections;
+  }, [displayItems, dayFormatter]);
   const hasUnread = (unreadCount.data?.count ?? 0) > 0 || displayItems.some(group => group.unreadIds.length);
 
   return (
     <SocialAppShell activePage="notifications">
-      <section className="py-6 sm:py-8">
-        <RoomHeading title={t("notifications.title")} subtitle={t("notifications.subtitle")} icon={Bell} actions={
+      <section className="min-w-0 py-4 sm:py-6">
+        <WorkspaceHeading title={t("notifications.title")} subtitle={t("notifications.subtitle")} icon={Bell} actions={
           <Button
             type="button"
             variant="outline"
@@ -228,8 +264,8 @@ function NotificationsPage() {
           </Button>
         } />
 
-        <div className="mt-4 rounded-2xl border border-border bg-card p-2 shadow-(--shadow-card)">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <section role="group" aria-label={t("notifications.filterLabel")} className="mt-4 border-b border-border pb-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <Select
               aria-label={t("notifications.filterLabel")}
               value={typeFilter}
@@ -238,7 +274,7 @@ function NotificationsPage() {
                   setTypeFilter(value as typeof typeFilter);
                 }
               }}
-              className="min-h-11 w-auto min-w-0 max-w-full flex-1 rounded-xl px-2 text-sm sm:hidden"
+              className="min-h-11 min-w-0 max-w-full flex-1 rounded-xl bg-card px-3 text-sm sm:max-w-64"
             >
               {TYPE_FILTERS.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
             </Select>
@@ -252,24 +288,7 @@ function NotificationsPage() {
               {unreadOnlyLabel[language]}
             </label>
           </div>
-          <div className="mt-1 hidden max-w-full flex-wrap gap-1 border-t border-border pt-1 sm:flex" role="group" aria-label={t("notifications.filterLabel")}>
-            {TYPE_FILTERS.map(([value, key]) => {
-              const Icon = value === "all" ? Bell : TYPE_META[value].icon;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={typeFilter === value}
-                  onClick={() => setTypeFilter(value)}
-                  className="inline-flex min-h-11 min-w-0 max-w-full flex-auto items-center justify-center gap-1.5 rounded-xl px-2.5 text-center text-sm font-medium wrap-anywhere text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary-text motion-reduce:transition-none"
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                  {t(key)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        </section>
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
           {notificationsQuery.isPending ? (
             <MessagesSkeleton />
@@ -306,83 +325,78 @@ function NotificationsPage() {
               )}
             />
           ) : (
-            <ul className="divide-y divide-border">
-              {displayItems.map(({ item, actors, unreadIds }) => {
-                const meta = TYPE_META[item.type];
-                const Icon = meta.icon;
-                const unread = unreadIds.length > 0;
-                const target = item.post
-                  ? ({ to: "/posts/$postId", params: { postId: item.post.id } } as const)
-                  : ({ to: "/users/$userId", params: { userId: item.actor.id } } as const);
-                return (
-                  <li key={item.id} className={cn(unread && "bg-primary/5")}>
-                    <div className="flex min-w-0 items-start gap-3 px-4 py-3 sm:px-5">
-                      <Link
-                        to="/users/$userId"
-                        params={{ userId: item.actor.id }}
-                        className="mt-0.5 h-fit rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        aria-label={t("common.viewProfile", { name: item.actor.name })}
-                      >
-                        <UserAvatar name={item.actor.name} image={item.actor.image} />
-                      </Link>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm leading-6 wrap-anywhere text-foreground">
-                          <Icon className="mr-1.5 inline size-4 align-[-2px] text-primary-text" aria-hidden="true" />
-                          <Link
-                            to="/users/$userId"
-                            params={{ userId: item.actor.id }}
-                            className="font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {item.actor.name}
-                          </Link>{" "}
-                          {item.type === "LIKE" && actors.size > 1 ? t("count.othersLiked", { count: actors.size - 1 }) : t(meta.verb as MessageKey)}
-                          <span className="text-muted-foreground">
-                            {" "}
-                            &middot; {formatRelativeTime(item.createdAt, language)}
-                          </span>
-                          {unread && <span className="sr-only"> {t("notifications.unread")}</span>}
-                        </p>
-                        {item.post && (
-                          <p className="mt-0.5 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
-                            <RichText content={item.post.content} mode="snippet" />
-                          </p>
-                        )}
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          <Link
-                            {...target}
-                            className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            onClick={() => {
-                              if (unread) markRead.mutate(unreadIds);
-                            }}
-                          >
-                            {item.post ? t("common.openPost") : t("notifications.viewProfile")}
-                          </Link>
-                          <NotificationActions
-                            actor={item.actor}
-                            showFollowBack={item.type === "FOLLOW" || item.type === "FOLLOW_ACCEPTED"}
-                          />
-                          {unread && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="min-h-11 text-muted-foreground rounded-full font-semibold"
-                              disabled={markRead.isPending || markAllRead.isPending}
-                              onClick={() => markRead.mutate(unreadIds)}
+            days.map(({ label, entries }) => (
+              <section key={entries[0]!.item.id}>
+                {label && <h2 className="border-y border-border bg-muted/50 px-4 py-2 text-xs font-semibold tracking-wide text-muted-foreground sm:px-5">{label}</h2>}
+                <ul className="divide-y divide-border">
+                {entries.map(({ item, actors, unreadIds }) => {
+                  const meta = TYPE_META[item.type];
+                  const Icon = meta.icon;
+                  const unread = unreadIds.length > 0;
+                  const target = item.post
+                    ? ({ to: "/posts/$postId", params: { postId: item.post.id } } as const)
+                    : ({ to: "/users/$userId", params: { userId: item.actor.id } } as const);
+                  return (
+                    <li key={item.id} className={cn("border-s-2", unread ? "border-s-primary bg-accent/30" : "border-s-transparent")}>
+                      <div className="flex min-w-0 items-start gap-3 px-4 py-3 sm:px-5">
+                        <Link
+                          to="/users/$userId"
+                          params={{ userId: item.actor.id }}
+                          className="mt-0.5 h-fit rounded-avatar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          aria-label={t("common.viewProfile", { name: item.actor.name })}
+                        >
+                          <UserAvatar name={item.actor.name} image={item.actor.image} />
+                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm leading-6 wrap-anywhere text-foreground">
+                            <Icon className="mr-1.5 inline size-4 align-[-2px] text-primary-text" aria-hidden="true" />
+                            <Link
+                              to="/users/$userId"
+                              params={{ userId: item.actor.id }}
+                              className="font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
-                              {t("notifications.markAsRead")}
-                            </Button>
+                              {item.actor.name}
+                            </Link>{" "}
+                            {item.type === "LIKE" && actors.size > 1 ? t("count.othersLiked", { count: actors.size - 1 }) : t(meta.verb as MessageKey)}
+                            <time dateTime={item.createdAt} title={formatDateTime(item.createdAt, language)} className="ms-2 inline-block text-xs text-muted-foreground">
+                              {label ? timeFormatter.format(new Date(item.createdAt)) : null}
+                            </time>
+                            {unread && <span className="sr-only"> {t("notifications.unread")}</span>}
+                          </p>
+                          {item.post && (
+                            <p className="mt-0.5 line-clamp-2 text-sm leading-6 wrap-anywhere text-muted-foreground">
+                              <RichText content={item.post.content} mode="snippet" />
+                            </p>
                           )}
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            <Link
+                              {...target}
+                              className="inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              onClick={() => {
+                                if (unread) markRead.mutate(unreadIds);
+                              }}
+                            >
+                              {item.post ? t("common.openPost") : t("notifications.viewProfile")}
+                            </Link>
+                            <NotificationActions
+                              actor={item.actor}
+                              showFollowBack={item.type === "FOLLOW" || item.type === "FOLLOW_ACCEPTED"}
+                              compact={compact}
+                              markRead={unread ? () => markRead.mutate(unreadIds) : undefined}
+                              marking={markRead.isPending || markAllRead.isPending}
+                            />
+                          </div>
                         </div>
+                        {unread && (
+                          <span aria-hidden="true" className="mt-2 size-2.5 shrink-0 rounded-full bg-primary" />
+                        )}
                       </div>
-                      {unread && (
-                        <span aria-hidden="true" className="mt-2 size-2.5 shrink-0 rounded-full bg-primary" />
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+                </ul>
+              </section>
+            ))
           )}
           {notificationsQuery.hasNextPage && (
             <div className="border-t border-border px-4 py-4 text-center">

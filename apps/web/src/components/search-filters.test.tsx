@@ -60,6 +60,27 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("shareable search", () => {
+  it("uses one mobile result picker, preserves the query, and restores the previous scope on Back", async () => {
+    const original = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(query => {
+      const match = original(query);
+      if (query === "(width < 40rem)") Object.defineProperty(match, "matches", { value: true });
+      return match;
+    });
+    try {
+      const { router, user } = renderSearch("/search?q=studio&tab=people");
+      const picker = await screen.findByRole("combobox", { name: "Search results" });
+      expect(picker).toHaveTextContent("People");
+      expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+      await user.click(picker);
+      await user.click(screen.getByRole("option", { name: "Media" }));
+      await waitFor(() => expect(router.state.location.search).toMatchObject({ q: "studio", tab: "media" }));
+      expect(picker).toHaveFocus();
+      act(() => router.history.back());
+      await waitFor(() => expect(picker).toHaveTextContent("People"));
+    } finally { media.mockRestore(); }
+  });
+
   it("distinguishes a failed trend lookup from an empty week and can retry it", async () => {
     const { user, requests } = renderSearch("/search", true);
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this");

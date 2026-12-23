@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "阅读语言",
+  "feedPrefs.topic": "主题",
+  "feedPrefs.pick": "选择主题",
+  "feedPrefs.more": "多看类似内容",
+  "feedPrefs.less": "少看类似内容",
+  "feedPrefs.undo": "清除 {topic} 的偏好",
+  "feedPrefs.reset": "重置偏好",
+  "feedPrefs.conflict": "偏好已在其他标签页更改。重新加载将丢弃此草稿。",
+  "feedPrefs.reload": "重新加载已保存的偏好",
+  "feedPrefs.failed": "无法确认保存。你的更改仍保留在此处。",
+  "feedPrefs.postLanguage": "帖子语言（可选）",
+  "feedPrefs.unspecified": "未指定",
+
   "chat.accept": "接受",
   "chat.decline": "拒绝",
   "chat.channel": "频道",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "通知",
   "search.subtitle": "在 incommon 上查找用户、帖子和话题标签。",
   "search.title": "搜索",
+  "bookmarks.collectionsLabel": "书签收藏夹",
+  "search.resultsLabel": "搜索结果",
+  "chat.moreOptions": "更多选项",
+  "design.messagePerson": "给{name}发消息",
+  "notifications.markAsRead": "标记为已读",
+  "common.all": "全部",
+  "common.people": "用户",
+  "profile.tabsPosts": "帖子",
+  "common.hashtags": "话题标签",
+  "beta5.searchCommunities": "社区",
+  "beta5.searchChannels": "频道",
+  "beta5.searchEvents": "活动",
+  "beta5.searchMedia": "媒体",
 } satisfies EntryDictionary;

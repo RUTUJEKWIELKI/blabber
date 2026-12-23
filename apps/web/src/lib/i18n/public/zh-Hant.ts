@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "閱讀語言",
+  "feedPrefs.topic": "主題",
+  "feedPrefs.pick": "選取主題",
+  "feedPrefs.more": "多看類似內容",
+  "feedPrefs.less": "少看類似內容",
+  "feedPrefs.undo": "清除 {topic} 的偏好",
+  "feedPrefs.reset": "重設偏好",
+  "feedPrefs.conflict": "偏好已在其他分頁變更。重新載入將捨棄這份草稿。",
+  "feedPrefs.reload": "重新載入已儲存的偏好",
+  "feedPrefs.failed": "無法確認是否已儲存。你的變更仍保留於此。",
+  "feedPrefs.postLanguage": "貼文語言（選填）",
+  "feedPrefs.unspecified": "未指定",
+
   "chat.accept": "接受",
   "chat.decline": "拒絕",
   "chat.channel": "頻道",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "通知",
   "search.subtitle": "在 incommon 上尋找使用者、貼文和主題標籤。",
   "search.title": "搜尋",
+  "bookmarks.collectionsLabel": "書籤收藏集",
+  "search.resultsLabel": "搜尋結果",
+  "chat.moreOptions": "更多選項",
+  "design.messagePerson": "傳送訊息給{name}",
+  "notifications.markAsRead": "標示為已讀",
+  "common.all": "全部",
+  "common.people": "使用者",
+  "profile.tabsPosts": "貼文",
+  "common.hashtags": "主題標籤",
+  "beta5.searchCommunities": "社群",
+  "beta5.searchChannels": "頻道",
+  "beta5.searchEvents": "活動",
+  "beta5.searchMedia": "媒體",
 } satisfies EntryDictionary;

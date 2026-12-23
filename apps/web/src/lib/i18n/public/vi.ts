@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Ngôn ngữ đọc",
+  "feedPrefs.topic": "Chủ đề",
+  "feedPrefs.pick": "Chọn chủ đề",
+  "feedPrefs.more": "Xem thêm nội dung tương tự",
+  "feedPrefs.less": "Xem ít nội dung tương tự",
+  "feedPrefs.undo": "Xóa tùy chọn cho {topic}",
+  "feedPrefs.reset": "Đặt lại tùy chọn",
+  "feedPrefs.conflict": "Tùy chọn đã thay đổi ở thẻ khác. Tải lại sẽ bỏ bản nháp này.",
+  "feedPrefs.reload": "Tải lại tùy chọn đã lưu",
+  "feedPrefs.failed": "Không thể xác nhận đã lưu. Các thay đổi vẫn còn ở đây.",
+  "feedPrefs.postLanguage": "Ngôn ngữ bài viết (không bắt buộc)",
+  "feedPrefs.unspecified": "Chưa xác định",
+
   "chat.accept": "Chấp nhận",
   "chat.decline": "Từ chối",
   "chat.channel": "Kênh",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Thông báo",
   "search.subtitle": "Tìm người dùng, bài viết và hashtag trên incommon.",
   "search.title": "Tìm kiếm",
+  "bookmarks.collectionsLabel": "Bộ sưu tập dấu trang",
+  "search.resultsLabel": "Kết quả tìm kiếm",
+  "chat.moreOptions": "Tùy chọn khác",
+  "design.messagePerson": "Nhắn tin cho {name}",
+  "notifications.markAsRead": "Đánh dấu là đã đọc",
+  "common.all": "Tất cả",
+  "common.people": "Mọi người",
+  "profile.tabsPosts": "Bài viết",
+  "common.hashtags": "Hashtag",
+  "beta5.searchCommunities": "Cộng đồng",
+  "beta5.searchChannels": "Kênh",
+  "beta5.searchEvents": "Sự kiện",
+  "beta5.searchMedia": "Phương tiện",
 } satisfies EntryDictionary;

@@ -64,7 +64,7 @@ All fields in the input object are optional. Boolean flags default to
 | Input | Effect |
 | --- | --- |
 | `limit`, `cursor` | Integer 1–50, default 20. Pass the previous `nextCursor` unchanged. |
-| `sort` | `latest` (default): creation time, then ID, both descending. `top`: likes, then replies, then newest. `recommended`: rerank eligible cards within a latest-first page. |
+| `sort` | `latest` (default): creation time, then ID, both descending. `top`: likes, then newest; Following remains chronological. `recommended`: rerank eligible cards within a latest-first page. `discovery`: For You with opt-in small-creator placement (not a wider candidate set). |
 | `following` | The viewer's own posts, followed authors or posts containing a whole followed tag. |
 | `authorId`, `pinnedOnly` | Restrict by author or require a pin. Combine both to find a profile pin. |
 | `repliesByAuthorId` | Only replies by this author. Takes precedence over `authorId`. |
@@ -541,14 +541,20 @@ A shared collection requires sign-in. It shows the collection's name,
 owner and eligible posts, not the owner's private notes or tag list.
 Bookmark fields on each returned card describe the **reader**.
 
-## Private For You controls (local evaluation only)
+## Private For You controls
 
-After applying `20261218040000_feed_preferences` and generating Prisma,
-run an isolated test or development API with `FOR_YOU_PREVIEW=true` and
-the local Vite development server with `VITE_FOR_YOU_PREVIEW=true`.
-Both switches default off. Production never enables the preferences
-procedures, even with the API flag. The panel in **Settings → Discovery**
-changes only explicit offline ranking inputs, not the live feed.
+Install the existing migration `20261218040000_feed_preferences` and generate
+Prisma before enabling these optional controls. To enable them in Home's real
+feed, deploy the server with `FOR_YOU_PREFERENCES_ENABLED=true` first and
+build the web app with `VITE_FOR_YOU_PREFERENCES_ENABLED=true`. These switches
+default off. If an enabled settings store cannot be read, the recommended
+request fails rather than silently ignoring a reader's choices. The separate
+New voices sort needs neither the optional table nor these switches.
+
+For the legacy offline experiment only, an isolated development/test API may
+instead use `FOR_YOU_PREVIEW=true` with `VITE_FOR_YOU_PREVIEW=true` on the
+Vite dev server. The legacy flags alone never enable production preferences
+or change Home. The two rollout paths are independent.
 
 - `feedPreferences.read` (session query) accepts `{ viewerId }`. The
   supplied ID must match the session; it does not select another user.
@@ -562,15 +568,15 @@ changes only explicit offline ranking inputs, not the live feed.
   Clearing any individual choice or resetting all three lists requires
   **Save**. Reset does not change public interests, follows or reports.
 
-The local editor lets authors explicitly label a post, thread or article
+When enabled, the editor lets authors explicitly label a post, thread or article
 with optional metadata `language`. No value is inferred from profile,
-text or interface language. The preview filter excludes declared mismatches
+text or interface language. The language filter excludes declared mismatches
 among eligible public recommendations; unknown languages remain eligible.
 Graph-only items are not mined for preference signals. No preference inputs
 come from reports, inbox activity or inferred identity. These are topic
-controls, not post-specific feedback or a rollout of a new live feed.
+controls, not post-specific feedback. See [How the feed works](../ranking.mdx#new-voices) for the live ranking contract.
 
-For rollback, disable both switches and revert application code first.
+To roll back private preferences, disable the web flag and rebuild, then disable the API flag.
 Retain the additive table and nullable column for a non-destructive rollback.
 Dropping either loses explicit choices: restore from a verified backup before
 attempting schema recovery. Reapplying SQL alone cannot restore data.

@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Leestalen",
+  "feedPrefs.topic": "Onderwerp",
+  "feedPrefs.pick": "Kies een onderwerp",
+  "feedPrefs.more": "Meer hiervan",
+  "feedPrefs.less": "Minder hiervan",
+  "feedPrefs.undo": "Voorkeur voor {topic} wissen",
+  "feedPrefs.reset": "Voorkeuren herstellen",
+  "feedPrefs.conflict": "Je voorkeuren zijn in een ander tabblad gewijzigd. Bij herladen vervalt dit concept.",
+  "feedPrefs.reload": "Voorkeuren herladen",
+  "feedPrefs.failed": "Opslaan niet bevestigd. Je wijzigingen staan hier nog.",
+  "feedPrefs.postLanguage": "Taal van bericht (optioneel)",
+  "feedPrefs.unspecified": "Niet opgegeven",
+
   "chat.accept": "Accepteren",
   "chat.decline": "Weigeren",
   "chat.channel": "Kanaal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Meldingen",
   "search.subtitle": "Vind mensen, posts en hashtags op incommon.",
   "search.title": "Zoeken",
+  "bookmarks.collectionsLabel": "Bladwijzerverzamelingen",
+  "search.resultsLabel": "Zoekresultaten",
+  "chat.moreOptions": "Meer opties",
+  "design.messagePerson": "Stuur {name} een bericht",
+  "notifications.markAsRead": "Markeren als gelezen",
+  "common.all": "Alles",
+  "common.people": "Personen",
+  "profile.tabsPosts": "Berichten",
+  "common.hashtags": "Hashtags",
+  "beta5.searchCommunities": "Community’s",
+  "beta5.searchChannels": "Kanalen",
+  "beta5.searchEvents": "Evenementen",
+  "beta5.searchMedia": "Media",
 } satisfies EntryDictionary;

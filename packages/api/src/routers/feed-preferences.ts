@@ -5,12 +5,12 @@ import { protectedProcedure, router } from "../index";
 import { feedPreferenceSchema, readFeedPreferences, saveFeedPreferences } from "../lib/feed-preferences";
 import { ALL_INTEREST_SLUGS } from "../lib/unique";
 
-// Local evaluation only. Never infer the account from request data; an
+// New live rollout is explicit; the old preview cannot enable production. Never infer the account from request data; an
 // expected viewer guards against stale tabs after the browser switched users.
 const owner = z.strictObject({ viewerId: z.string().min(1) });
 function assertPreviewOwner(sessionId: string, expectedId: string) {
-  if ((process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") ||
-    process.env.FOR_YOU_PREVIEW !== "true") {
+  if (process.env.FOR_YOU_PREFERENCES_ENABLED !== "true" && ((process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") ||
+    process.env.FOR_YOU_PREVIEW !== "true")) {
     throw new TRPCError({ code: "NOT_FOUND" });
   }
   if (sessionId !== expectedId) throw new TRPCError({ code: "FORBIDDEN" });

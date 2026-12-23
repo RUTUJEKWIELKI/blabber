@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Okuma dilleri",
+  "feedPrefs.topic": "Konu",
+  "feedPrefs.pick": "Bir konu seç",
+  "feedPrefs.more": "Bunun gibi daha fazla",
+  "feedPrefs.less": "Bunun gibi daha az",
+  "feedPrefs.undo": "{topic} tercihini temizle",
+  "feedPrefs.reset": "Tercihleri sıfırla",
+  "feedPrefs.conflict": "Tercihler başka bir sekmede değişti. Yeniden yüklemek taslağı siler.",
+  "feedPrefs.reload": "Kayıtlı tercihleri yükle",
+  "feedPrefs.failed": "Kayıt doğrulanamadı. Değişikliklerin hâlâ burada.",
+  "feedPrefs.postLanguage": "Gönderi dili (isteğe bağlı)",
+  "feedPrefs.unspecified": "Belirtilmedi",
+
   "chat.accept": "Kabul et",
   "chat.decline": "Reddet",
   "chat.channel": "Kanal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Bildirimler",
   "search.subtitle": "incommon’da kişileri, gönderileri ve etiketleri bul.",
   "search.title": "Ara",
+  "bookmarks.collectionsLabel": "Yer işareti koleksiyonları",
+  "search.resultsLabel": "Arama sonuçları",
+  "chat.moreOptions": "Diğer seçenekler",
+  "design.messagePerson": "{name} adlı kişiye mesaj gönder",
+  "notifications.markAsRead": "Okundu olarak işaretle",
+  "common.all": "Tümü",
+  "common.people": "Kişiler",
+  "profile.tabsPosts": "Gönderiler",
+  "common.hashtags": "Etiketler",
+  "beta5.searchCommunities": "Topluluklar",
+  "beta5.searchChannels": "Kanallar",
+  "beta5.searchEvents": "Etkinlikler",
+  "beta5.searchMedia": "Medya",
 } satisfies EntryDictionary;

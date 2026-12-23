@@ -1,3 +1,4 @@
+import { readChatPushRecipients } from "./chat-push";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { deletionDue, latestDeletionOrder } from "./account";
 import { canWriteInConversation, pushRecipientIds } from "./chat";
@@ -92,10 +93,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
         dedupeKey: `push-message:${messageId}`,
         payload: {
           userIds: pushIds,
-          title: message.sender?.name ?? "incommon",
-          body: plainTextSnippet(message.content ?? "", 120) || "…",
-          url: `/messages/${conversationId}`,
-          tag: `conversation:${conversationId}`,
+          messageId,
         },
       });
     }
@@ -647,6 +645,7 @@ export type PushJobPayload = {
   /** Internal pointer only. Never copy into the payload sent to a device. */
   notificationId?: string;
   countdownInteractionId?: string;
+  messageId?: string;
   /** RC1 targeted retry: only these subscriptions are re-attempted. */
   subscriptionIds?: string[];
   pushAttempt?: number;
@@ -663,10 +662,8 @@ export type PushJobPayload = {
  */
 function pushDisplay(payload: PushJobPayload) {
   const { tag = "", url = "" } = payload;
-  const conversation = tag.startsWith("conversation:") && /^\/messages\/[a-zA-Z0-9_-]+$/.test(url) &&
-    tag === "conversation:" + url.slice("/messages/".length);
   if (tag === "countdown") return { title: "incommon", body: "…", url: "/home", tag: "countdown" };
-  if (conversation || (tag.startsWith("capsule:") && url === "/time-capsule") ||
+  if ((tag.startsWith("capsule:") && url === "/time-capsule") ||
       (tag === "test" && url === "/messages")) {
     return { title: payload.title ?? "incommon", body: plainTextSnippet(payload.body ?? ""), url, tag };
   }
@@ -698,6 +695,14 @@ export async function runPushSend(
     return { sent: 0, gone: 0, failed: 0, retryQueued: false };
   }
   let recipients = userIds;
+  const chat = payload.messageId !== undefined || payload.tag === "chat" ||
+    payload.tag?.startsWith("conversation:") || /^\/messages\//.test(payload.url ?? "");
+  if (chat) {
+    const skipped = { sent: 0, gone: 0, failed: 0, retryQueued: false };
+    if (!payload.messageId) return skipped; // Legacy queued snippets cannot be safely rebound.
+    recipients = await readChatPushRecipients(db, payload.messageId, userIds, deps.now ?? new Date());
+    if (!recipients.length) return skipped;
+  }
   const countdown = payload.countdownInteractionId !== undefined || payload.tag === "countdown" || payload.tag?.startsWith("countdown:");
   if (countdown) {
     const skipped = { sent: 0, gone: 0, failed: 0, retryQueued: false };
@@ -726,7 +731,9 @@ export async function runPushSend(
     if (!event?.postId || !(await allowedNotifications(db, event.recipientId, [event])).length) return skipped;
     recipients = [event.recipientId];
   }
-  const display = pushDisplay(countdown ? { tag: "countdown" } : payload.notificationId ? {} : payload);
+  // Lock screens and queued retries must not contain a sender, message,
+  // conversation ID or snippet, even if a device changes hands before delivery.
+  const display = chat ? { title: "incommon", body: "…", url: "/messages", tag: "chat" } : pushDisplay(countdown ? { tag: "countdown" } : payload.notificationId ? {} : payload);
   const subscriptions = await db.pushSubscription.findMany({
     where: {
       userId: { in: recipients },
@@ -761,6 +768,7 @@ export async function runPushSend(
         userIds: recipients,
         ...(payload.notificationId ? { notificationId: payload.notificationId } : {}),
         ...(countdown ? { countdownInteractionId: payload.countdownInteractionId } : {}),
+        ...(chat ? { messageId: payload.messageId } : {}),
         subscriptionIds: failedIds,
         pushAttempt: attempt + 1,
         ...display,

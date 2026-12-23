@@ -187,6 +187,19 @@ the database migrations and verifying the [bot OAuth flow](./bot-oauth.mdx).
 It is off by default. Disabling it blocks existing delegated OAuth access tokens
 without affecting personal Bot API tokens.
 
+## Private feed preferences
+
+`FOR_YOU_PREFERENCES_ENABLED` (API runtime) and
+`VITE_FOR_YOU_PREFERENCES_ENABLED` (web build) accept `true` or `false`;
+omitting them leaves the live preference rollout off. Verify the existing
+`20261218040000_feed_preferences` migration first, deploy the API flag,
+then rebuild the web app with its flag. On **Home → For you → Filter posts
+→ Discovery**, save a reading language and reload to verify. To revert,
+rebuild the web app without its flag and then disable the API flag.
+Private preferences are retained; do not delete the migration or users' choices.
+The optional New voices sort works without either switch. This does not enable
+the separate offline snapshot pipeline. See [How the feed works](./ranking.mdx#new-voices).
+
 ## Jobs, realtime and notifications
 
 | Setting | What changes |

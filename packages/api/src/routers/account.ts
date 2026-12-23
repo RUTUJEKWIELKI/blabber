@@ -313,6 +313,9 @@ export const accountRouter = router({
           await tx.conversationJoinRequest.updateMany({
             where: { recipientId: me, status: "pending" }, data: { status: "closed" },
           });
+          await tx.spaceMembership.updateMany({
+            where: { userId: me, status: "pending" }, data: { status: "closed", role: "member" },
+          });
         }
         return { audience: input.audience };
       });

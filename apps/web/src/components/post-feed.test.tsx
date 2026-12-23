@@ -75,6 +75,11 @@ function renderHome(...pages: (ReturnType<typeof page> | "INTERNAL_SERVER_ERROR"
   return { calls, checks, badge, router, queryClient, user: userEvent.setup() };
 }
 
+async function refreshFeed(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "More…" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refresh" }));
+}
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("incommon:language", "en");
@@ -83,6 +88,24 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("home feed", () => {
+  it("opts into small-creator discovery from Home without changing Following", async () => {
+    const { user, calls } = renderHome(page(["baseline"]), page(["new-voice"]), page(["chronological"]));
+    await screen.findByText("baseline");
+    expect(calls[0]?.sort).toBe("recommended");
+    await user.click(screen.getByRole("button", { name: "Filter posts" }));
+    await user.click(screen.getByRole("combobox", { name: "Sort posts" }));
+    await user.click(screen.getByRole("option", { name: "New voices" }));
+    await screen.findByText("new-voice");
+    expect(calls.at(-1)?.sort).toBe("discovery");
+    expect(screen.getByText("Make room for smaller creators who post about your interests.")).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Following" }));
+    await screen.findByText("chronological");
+    expect(calls.at(-1)).toMatchObject({ following: true, sort: "latest" });
+    await user.click(screen.getByRole("button", { name: "Filter posts" }));
+    await user.click(screen.getByRole("combobox", { name: "Sort posts" }));
+    expect(screen.queryByRole("option", { name: "New voices" })).toBeNull();
+  });
+
   it("uses the newest timestamp in a ranked page and keeps Following chronological by default", async () => {
     const { user, calls, checks } = renderHome(page(["popular", "newest"]), page(["top"]), page(["friend"]));
     await screen.findByText("popular");
@@ -135,12 +158,12 @@ describe("home feed", () => {
   it("preserves cards for temporary refresh failures, but hides them if access is denied", async () => {
     const { user } = renderHome(page(["original"]), "INTERNAL_SERVER_ERROR", page(["updated"]), "FORBIDDEN");
     const original = await screen.findByText("original");
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByRole("alert");
     expect(original).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("updated");
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByRole("alert");
     expect(screen.queryByText("updated")).not.toBeInTheDocument();
   });
@@ -204,7 +227,7 @@ describe("home feed", () => {
     await user.click(notice);
     await screen.findByRole("alert");
     expect(scroll).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByText("c");
     expect(screen.getAllByRole("article").map(el => el.textContent)).toEqual(["b", "a", "c"]);
   });

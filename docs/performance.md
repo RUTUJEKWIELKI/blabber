@@ -181,3 +181,5 @@ no-cache-on-signed-out, invalidate/force races, seed) and
 not bypassed by remounts, hidden-tab deferral, resync, dedupe).
 Not verified live against a running server/browser in this pass;
 request counts above are from grep, and no timings are claimed.
+
+For write-path measurements, browser acknowledgement semantics and reproduction, see [Publishing, likes and messages](./interaction-performance.md).

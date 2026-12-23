@@ -144,7 +144,7 @@ material off the feed and use a trusted private channel instead.
   Choose **Edit & publish** in the same browser and account where you wrote
   the draft. Use **Search local drafts** to find text, article titles,
   image alt text or poll options on this device. This does not search
-  scheduled posts. Clearing site data can remove local drafts. For a
+  scheduled posts. Older drafts without an identifiable owner are left on the device but never opened or listed for a signed-in account. Clearing site data can remove local drafts. For a
   scheduled post, use **Publish now** or **Cancel scheduled**.
 - Open a post (`/posts/$postId`) to read replies or add one. **Repost**
   shares the post; **Quote** adds your own comment. A reply is part of
@@ -244,16 +244,32 @@ matches, enable **Hide me from matches** under **Settings → Discovery**.
    Open the project chat. Where permitted, assign tasks, move them from
    **To do** to **Doing** to **Done**, and add files or links. Check
    **Public update** before posting progress.
-3. **Spaces** (`/spaces`): group related conversations under a theme.
-   Create a space, open **Edit rules** and explain how people should
-   participate. Everyone who visits the space can read these rules; save
-   an empty field to remove them. Choose **Add a group or channel** to link
-   an unassigned discussion you own or administer. Use **Pin discussion**
-   to feature one at the top or **Unpin** to remove the highlight. Only the
-   space owner has these controls. Direct messages cannot be added. A pin
-   never grants access to a private conversation. To remove a space you own, choose
-   **Delete space** and type its exact name. This removes the space and its
-   guide, not the linked conversations, their members or their messages.
+3. **Spaces** (`/spaces`): browse a signed-in directory of related conversations.
+   Search by Space or owner, page through results, and use **Your spaces** for Spaces
+   you own or have accepted an invitation to. Counts and discussion links include
+   only conversations you can already see. A Space is not a private chat.
+   - **Personalize:** open a Space you own and choose **Manage**. Upload an icon or banner,
+     frame the crop and preview the banner on phone and desktop. Directory icons use small
+     thumbnails. Artwork and announcements are visible to eligible signed-in visitors,
+     not just members. Use only material intended for that audience. JPEG, PNG and WebP
+     are accepted; the server normalizes to static WebP, strips metadata and rejects
+     oversized images (512 KiB encoded-file input before base64, 256 KiB output).
+   - **Host:** only the owner changes artwork, manages invitations and member roles, edits
+     rules, or links an unassigned group/channel they also administer. An owner may pin one
+     eligible discussion. Owners and appointed Space moderators can post a pinned text
+     announcement (up to 500 characters); save an empty field to remove it.
+   - **Invite:** invite someone by username. Invitations appear under **Spaces**, last seven
+     days and respect the recipient’s group-invite privacy setting, blocks and account status.
+     The sender gets no delivery or rejection receipt. You can withdraw a pending invitation
+     by username. Recipients choose **Accept** or **Decline**. Accepting does **not** join
+     any group or channel; even a Space moderator receives no extra chat access.
+   - **Leave or delete:** members can leave the Space without leaving any conversations.
+     Owners can remove members or choose **Delete Space** and type the exact name.
+     Deletion removes the Space, artwork and invitations, not linked chats or messages.
+
+For self-hosting, apply the additive `20261223160000_space_hub` migration before serving
+the updated app. Existing Spaces keep their owners, linked rooms and memberships in
+those rooms. No member is automatically enrolled or sent an invitation.
 
 ### Questions and future messages
 

@@ -123,6 +123,9 @@ function ScopedComposer({
   const chunksRef = useRef<Blob[]>([]);
   const discardRef = useRef(false);
   const lastTypingRef = useRef(0);
+  const sendingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  const editSequence = useRef(0);
 
   const invalidate = async () => {
     // Chat scope only: the previous second, unscoped invalidation
@@ -146,8 +149,17 @@ function ScopedComposer({
     payload: Record<string, unknown>,
     preview: Partial<OptimisticSend>,
     onSubmitConfirmed?: () => void,
+    plainDraft?: Draft,
   ) {
-    const clientMessageId = localId();
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    // The local revision is a receipt only for exactly this plain-text
+    // payload. An edit, attachment, scheduled send or reply gets a fresh ID.
+    // Reopening a draft after a lost response must not send it twice.
+    const clientMessageId = plainDraft && plainDraft.revision.length <= 100 && plainDraft.revision
+      ? plainDraft.revision : localId();
+    const submittedAtEdit = editSequence.current;
+    if (plainDraft && onOptimistic) setDraft(null);
     let confirmed = false;
     const onConfirmed = () => {
       if (confirmed) return;
@@ -175,8 +187,14 @@ function ScopedComposer({
         onConfirmed();
         void invalidate();
       },
-      () => { if (mounted.current) onOptimisticError?.(clientMessageId); },
-    );
+      () => {
+        if (!mounted.current) return;
+        onOptimisticError?.(clientMessageId);
+        if (!confirmed && plainDraft && editSequence.current === submittedAtEdit) {
+          setDraft(current => current ?? plainDraft);
+        }
+      },
+    ).finally(() => { sendingRef.current = false; });
   }
 
   useEffect(() => {
@@ -199,6 +217,7 @@ function ScopedComposer({
   const richEditor = useRichTextEditor({ value: text, onChange: onTextChange, textareaRef });
 
   function onTextChange(value: string) {
+    editSequence.current++;
     const next = value ? { revision: localId(), text: value } : null;
     setDraft(next);
     // Persist only explicit input, never a mount, a stale render or a File.
@@ -218,13 +237,14 @@ function ScopedComposer({
 
   async function submit() {
     const content = text.trim();
-    if ((!content && !attachment) || send.isPending || uploading) return;
+    if ((!content && !attachment) || sendingRef.current || uploadingRef.current || send.isPending || uploading) return;
     if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
       toast.error(t("error.scheduledFuture"));
       return;
     }
     let media: Awaited<ReturnType<typeof uploadChatFile>> | null = null;
     if (attachment) {
+      uploadingRef.current = true;
       setUploading(true);
       try {
         media = await uploadChatFile(attachment);
@@ -234,6 +254,8 @@ function ScopedComposer({
         toast.error(t("chat.uploadFailed"));
         setUploading(false);
         return;
+      } finally {
+        uploadingRef.current = false;
       }
       setUploading(false);
     }
@@ -263,6 +285,7 @@ function ScopedComposer({
         setAttachment((current) => current === attachment ? null : current);
         setScheduledAt((current) => current === scheduledAt ? "" : current);
       },
+      !attachment && !replyTo && !scheduledAt && !disappearing && draft ? draft : undefined,
     );
   }
 

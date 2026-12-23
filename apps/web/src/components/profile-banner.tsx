@@ -1,6 +1,12 @@
 import { cn } from "@blabber/ui/lib/utils";
 import { useState } from "react";
 
+import { profileCoverStyle } from "@/lib/profile-cover";
+
+import "./profile-identity.css";
+
+const SVG_COVER_ASPECT = ["xMidYMid", "slice"].join(" ");
+
 export const BANNER_STYLES: Record<string, string> = {
   green: "bg-[linear-gradient(115deg,color-mix(in_oklab,var(--primary)_35%,var(--card)),var(--accent)_48%,color-mix(in_oklab,var(--primary)_45%,var(--card)))]",
   clay: "bg-[#9A3B1E]",
@@ -25,21 +31,28 @@ export function ProfileBanner({
   const preset = bannerStyle && Object.hasOwn(BANNER_STYLES, bannerStyle) ? bannerStyle : "green";
   const visibleBannerUrl = bannerUrl === failedUrl ? null : bannerUrl;
   return (
-    <figure aria-hidden="true" className={cn(
-      "h-28 w-full overflow-hidden sm:h-40",
-      BANNER_STYLES[preset],
-      compactFallback && !bannerUrl && "h-20 sm:h-28",
-      className,
-    )}>
+    <figure
+      aria-hidden="true"
+      style={compactFallback ? profileCoverStyle : undefined}
+      data-cover-kind={visibleBannerUrl ? "artwork" : "preset"}
+      className={cn(
+        "w-full overflow-hidden",
+        compactFallback ? "identity-artwork" : "h-28 sm:h-40",
+        BANNER_STYLES[preset],
+        className,
+      )}
+    >
       {visibleBannerUrl ? (
         <img src={visibleBannerUrl} alt="" className="size-full object-cover" onError={() => setFailedUrl(visibleBannerUrl)} />
       ) : preset === "green" ? (
-        <svg viewBox="0 0 720 160" preserveAspectRatio="none" fill="none" className="size-full text-primary">
-          <path d="M-12 136C205 155 445 43 732 29V164H-12Z" fill="currentColor" opacity=".08" />
-          <g stroke="currentColor" opacity=".26">
-            <path d="M-12 136C205 155 445 43 732 29" />
-            <path d="M-12 147C205 166 445 54 732 40" />
-            <path d="M-12 158C205 177 445 65 732 51" />
+        <svg viewBox="0 0 640 240" preserveAspectRatio={SVG_COVER_ASPECT} fill="none" focusable="false" className="size-full text-primary-text">
+          <circle cx="451" cy="68" r="34" fill="currentColor" opacity=".48" />
+          <path d="M-32 174 124 48l144 122 67-47 106 75L673 47v209H-32Z" fill="currentColor" opacity=".16" />
+          <path d="m-26 218 168-109 149 108 68-42 96 53L674 99v157H-26Z" fill="currentColor" opacity=".34" />
+          <g stroke="currentColor" strokeWidth="1.25" opacity=".38">
+            <path d="m-20 142 144-112 151 127 62-42" />
+            <path d="m-20 131 144-112 151 127 62-42" />
+            <path d="m-20 120 144-112 151 127 62-42" />
           </g>
         </svg>
       ) : null}

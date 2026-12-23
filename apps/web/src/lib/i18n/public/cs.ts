@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Jazyky pro čtení",
+  "feedPrefs.topic": "Téma",
+  "feedPrefs.pick": "Vyberte téma",
+  "feedPrefs.more": "Více podobných",
+  "feedPrefs.less": "Méně podobných",
+  "feedPrefs.undo": "Zrušit předvolbu pro {topic}",
+  "feedPrefs.reset": "Obnovit předvolby",
+  "feedPrefs.conflict": "Předvolby se změnily na jiné kartě. Načtením zahodíte tento koncept.",
+  "feedPrefs.reload": "Načíst předvolby",
+  "feedPrefs.failed": "Uložení se nepodařilo potvrdit. Vaše změny zůstávají zde.",
+  "feedPrefs.postLanguage": "Jazyk příspěvku (volitelný)",
+  "feedPrefs.unspecified": "Neuvedeno",
+
   "chat.accept": "Přijmout",
   "chat.decline": "Odmítnout",
   "chat.channel": "Kanál",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Oznámení",
   "search.subtitle": "Najděte na incommon lidi, příspěvky a hashtagy.",
   "search.title": "Hledat",
+  "bookmarks.collectionsLabel": "Sbírky záložek",
+  "search.resultsLabel": "Výsledky hledání",
+  "chat.moreOptions": "Další možnosti",
+  "design.messagePerson": "Napsat uživateli {name}",
+  "notifications.markAsRead": "Označit jako přečtené",
+  "common.all": "Vše",
+  "common.people": "Lidé",
+  "profile.tabsPosts": "Příspěvky",
+  "common.hashtags": "Hashtagy",
+  "beta5.searchCommunities": "Komunity",
+  "beta5.searchChannels": "Kanály",
+  "beta5.searchEvents": "Události",
+  "beta5.searchMedia": "Média",
 } satisfies EntryDictionary;

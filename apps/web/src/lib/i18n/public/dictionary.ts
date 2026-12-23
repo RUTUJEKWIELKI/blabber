@@ -3,6 +3,7 @@ import type { MessageKey } from "../en";
 // Public-entry locales cover complete landing, auth and registration flows,
 // plus signed-in navigation, page titles and a subset of shared controls.
 type EntryKey =
+  | Exclude<Extract<MessageKey, `feedPrefs.${string}`>, "feedPrefs.title" | "feedPrefs.body">
   | Extract<MessageKey,
       | `botOAuth.${string}` | `nav.${string}` | `title.${string}`
       | `room.${string}` | `landing.${string}` | `auth.${string}` | `kind.${string}`
@@ -166,6 +167,19 @@ type EntryKey =
   | "notifications.title"
   | "search.subtitle"
   | "search.title"
+  | "bookmarks.collectionsLabel"
+  | "search.resultsLabel"
+  | "chat.moreOptions"
+  | "design.messagePerson"
+  | "notifications.markAsRead"
+  | "common.all"
+  | "common.people"
+  | "profile.tabsPosts"
+  | "common.hashtags"
+  | "beta5.searchCommunities"
+  | "beta5.searchChannels"
+  | "beta5.searchEvents"
+  | "beta5.searchMedia"
   | "social.titleFriends";
 
 export type EntryDictionary = Pick<Record<MessageKey, string>, EntryKey>;

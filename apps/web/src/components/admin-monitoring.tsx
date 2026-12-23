@@ -267,16 +267,21 @@ export function AdminMonitoringTab() {
                   <th className={thCls}>{t("monitoring.colCount")}</th>
                   <th className={thCls}>{t("monitoring.colErrors")}</th>
                   <th className={thCls}>{t("monitoring.apiAvg")}</th>
+                  <th className={thCls}>p50</th>
                   <th className={thCls}>p95</th>
                 </tr>
               </thead>
               <tbody>
-                {data.api.topPaths.map((row) => (
+                {[
+                  ...(data.api.interactionPaths ?? []),
+                  ...data.api.topPaths.filter(row => !data.api.interactionPaths?.some(write => write.path === row.path)),
+                ].map((row) => (
                   <tr key={row.path} className="border-b border-border last:border-0">
                     <td className={`${tdCls} font-mono text-xs`}>{row.path}</td>
                     <td className={`${tdCls} tabular-nums`}>{formatNumber(row.count)}</td>
                     <td className={`${tdCls} tabular-nums`}>{formatNumber(row.errors)}</td>
                     <td className={`${tdCls} tabular-nums`}>{ms(row.avgMs)}</td>
+                    <td className={`${tdCls} tabular-nums`}>{ms(row.p50Ms ?? null)}</td>
                     <td className={`${tdCls} tabular-nums`}>{ms(row.p95Ms)}</td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ function fixture(initial: string) {
   let pref = initial;
   const updates: unknown[] = [];
   const closes: unknown[] = [];
+  const spaceCloses: unknown[] = [];
   const db = {
     user: {
       findUnique: async () => ({ suspendedUntil: null }),
@@ -20,6 +21,7 @@ function fixture(initial: string) {
         return { id: where.id };
       },
     },
+    spaceMembership: { updateMany: async (args: unknown) => { spaceCloses.push(args); return { count: 1 }; } },
     conversationJoinRequest: { updateMany: async (args: unknown) => { closes.push(args); return { count: 1 }; } },
     $queryRaw: async (_query: TemplateStringsArray, value: string) => {
       assert.equal(value, "recipient");
@@ -28,7 +30,7 @@ function fixture(initial: string) {
     $transaction: async (fn: (tx: object) => Promise<unknown>) => fn(db),
   };
   const caller = (id: string | null = "recipient") => accountRouter.createCaller({ db, session: id ? { user: { username: "fixture_user", id } } : null } as never);
-  return { caller, updates, closes };
+  return { caller, updates, closes, spaceCloses };
 }
 
 test("group invite settings are session-bound and reject unrecognized options", async () => {
@@ -43,13 +45,14 @@ test("group invite settings are session-bound and reject unrecognized options", 
 });
 
 test("tightening closes only the recipient's pending requests; widening and repeated saves cannot reopen them", async () => {
-  const { caller, updates, closes } = fixture("everyone");
+  const { caller, updates, closes, spaceCloses } = fixture("everyone");
   const api = caller();
   for (const audience of ["everyone", "mutuals", "mutuals", "nobody", "everyone"] as const) {
     assert.deepEqual(await api.setGroupInvitePreference({ userId: "recipient", audience }), { audience });
     assert.deepEqual(await api.groupInvitePreference({ userId: "recipient" }), { audience });
   }
   assert.equal(updates.length, 3);
+  assert.deepEqual(spaceCloses, Array(2).fill({ where: { userId: "recipient", status: "pending" }, data: { status: "closed", role: "member" } }));
   assert.deepEqual(closes, Array(2).fill({ where: { recipientId: "recipient", status: "pending" }, data: { status: "closed" } }));
 });
 

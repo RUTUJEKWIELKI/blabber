@@ -259,6 +259,7 @@ services:
       TURN_REALM: ${TURN_REALM:?}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       BETA_INVITE_ONLY: ${BETA_INVITE_ONLY:-false}
+      FOR_YOU_PREFERENCES_ENABLED: ${FOR_YOU_PREFERENCES_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -325,6 +326,7 @@ services:
       args:
         VITE_SERVER_URL: ${VITE_SERVER_URL:?ustaw VITE_SERVER_URL w .env.production}
         VITE_WEB_VITALS_ENDPOINT: ${VITE_WEB_VITALS_ENDPOINT:-}
+        VITE_FOR_YOU_PREFERENCES_ENABLED: ${VITE_FOR_YOU_PREFERENCES_ENABLED:-false}
         VITE_PUBLIC_STATUS_URL: ${VITE_PUBLIC_STATUS_URL:-}
     init: true
     restart: unless-stopped

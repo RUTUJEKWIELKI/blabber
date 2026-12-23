@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Γλώσσες ανάγνωσης",
+  "feedPrefs.topic": "Θέμα",
+  "feedPrefs.pick": "Επιλέξτε θέμα",
+  "feedPrefs.more": "Περισσότερα παρόμοια",
+  "feedPrefs.less": "Λιγότερα παρόμοια",
+  "feedPrefs.undo": "Απαλοιφή προτίμησης για {topic}",
+  "feedPrefs.reset": "Επαναφορά προτιμήσεων",
+  "feedPrefs.conflict": "Οι προτιμήσεις άλλαξαν σε άλλη καρτέλα. Η επαναφόρτωση θα απορρίψει αυτό το πρόχειρο.",
+  "feedPrefs.reload": "Επαναφόρτωση προτιμήσεων",
+  "feedPrefs.failed": "Η αποθήκευση δεν επιβεβαιώθηκε. Οι αλλαγές σας παραμένουν εδώ.",
+  "feedPrefs.postLanguage": "Γλώσσα ανάρτησης (προαιρετική)",
+  "feedPrefs.unspecified": "Δεν καθορίστηκε",
+
   "chat.accept": "Αποδοχή",
   "chat.decline": "Απόρριψη",
   "chat.channel": "Κανάλι",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Ειδοποιήσεις",
   "search.subtitle": "Βρες άτομα, αναρτήσεις και hashtag στο incommon.",
   "search.title": "Αναζήτηση",
+  "bookmarks.collectionsLabel": "Συλλογές σελιδοδεικτών",
+  "search.resultsLabel": "Αποτελέσματα αναζήτησης",
+  "chat.moreOptions": "Περισσότερες επιλογές",
+  "design.messagePerson": "Μήνυμα προς {name}",
+  "notifications.markAsRead": "Σήμανση ως αναγνωσμένου",
+  "common.all": "Όλα",
+  "common.people": "Άτομα",
+  "profile.tabsPosts": "Αναρτήσεις",
+  "common.hashtags": "Hashtag",
+  "beta5.searchCommunities": "Κοινότητες",
+  "beta5.searchChannels": "Κανάλια",
+  "beta5.searchEvents": "Εκδηλώσεις",
+  "beta5.searchMedia": "Πολυμέσα",
 } satisfies EntryDictionary;

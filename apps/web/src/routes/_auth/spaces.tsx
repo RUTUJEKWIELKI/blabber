@@ -17,6 +17,9 @@ import {
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
 import { DeleteSpaceControl } from "@/components/spaces/delete-space-control";
+import { SpaceArt, SpaceHubControls, SpaceInvitations } from "@/components/spaces/space-hub";
+import { spaceHubCopy } from "@/lib/i18n/space-hub-copy";
+import { authClient } from "@/lib/auth-client";
 import { SpaceMark } from "@/components/spaces/space-mark";
 import "@/components/spaces/spaces-directory.css";
 import SocialAppShell from "@/components/social-app-shell";
@@ -43,9 +46,11 @@ type Space = {
   owner: PersonUser;
   channelCount: number;
   mine: boolean;
+  joined?: boolean;
+  hasAvatar?: boolean;
 };
 
-function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void }) {
+function SpaceDetail({ spaceId, viewerId, onBack }: { spaceId: string; viewerId: string; onBack: () => void }) {
   const { t } = useI18n();
   const invalidate = useInvalidate();
   const [draft, setDraft] = useState<string | null>(null);
@@ -104,7 +109,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
     <div className="spaces-detail">
       {back}
       <header className="space-cover">
-        <SpaceMark seed={space.id} large />
+        {space.hasAvatar || space.hasBanner ? <SpaceArt spaceId={space.id} viewerId={viewerId} /> : <SpaceMark seed={space.id} large />}
         <div className="min-w-0">
           <p className="space-kicker"><Shapes size={14} aria-hidden="true" />{t("extras.spacesTitle")}</p>
           <h1 ref={focusHeading} tabIndex={-1} dir="auto" className="space-title">{space.name}</h1>
@@ -115,11 +120,12 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
           </div>
         </div>
       </header>
-      {space.mine && <button type="button" className="space-manage" aria-expanded={manage}
-        aria-controls="space-management" onClick={() => setManage(open => !open)}>
+      {(space.mine || space.myRole === "moderator") && <button type="button" className="space-manage" aria-expanded={manage}
+        onClick={() => setManage(open => !open)}>
         <Settings2 size={16} aria-hidden="true" /> {t("post.menuManage")}
       </button>}
 
+      {viewerId && <SpaceHubControls target={{viewerId,spaceId}} role={space.myRole} announcement={space.announcement} present={{avatar:space.hasAvatar,banner:space.hasBanner}} manage={manage}/>}
       <section className="space-discussions" aria-labelledby="space-discussions-title">
         <h2 id="space-discussions-title" className="space-section-title"><Layers3 size={17} aria-hidden="true" />{t("extras.cgDiscussions")}</h2>
         {channels.length ? <ul className="space-channel-list">
@@ -248,7 +254,10 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
 
 function SpacesPage() {
   const { t, tError, language } = useI18n();
-  const copy = spaceDirectoryCopy(language);
+  const copy = spaceDirectoryCopy(language), hub = spaceHubCopy(language);
+  const viewerId = authClient.useSession().data?.user.id ?? "";
+  const [delayed,setDelayed] = useState("");
+  const [cursors,setCursors] = useState<{at:string;id:string}[]>([]);
   const invalidate = useInvalidate();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -271,11 +280,16 @@ function SpacesPage() {
     }
     previouslyOpen.current = openSpaceId;
   }, [openSpaceId]);
-  const spaces = useQuery({ ...trpc.extras.listSpaces.queryOptions(), enabled: !openSpaceId });
+  useEffect(() => {
+    const timer=setTimeout(()=>{setDelayed(term.trim());setCursors([]);},220);
+    return ()=>clearTimeout(timer);
+  },[term]);
+  const input = delayed || onlyMine || cursors.length ? {query:delayed || undefined,yours:onlyMine||undefined,cursor:cursors.at(-1)} : undefined;
+  const spaces = useQuery({ ...trpc.extras.listSpaces.queryOptions(input), enabled: !openSpaceId });
   const items = (spaces.data?.items ?? []) as Space[];
   const terms = foldLocalSearch(term).trim().split(/\s+/u).filter(Boolean);
   const visible = items.filter(space => {
-    if (onlyMine && !space.mine) return false;
+    if (onlyMine && !space.mine && !space.joined) return false;
     const searchable = foldLocalSearch([space.name, space.description, space.owner.name, space.owner.username].filter(Boolean).join(" "));
     return terms.every(part => searchable.includes(part));
   });
@@ -297,7 +311,7 @@ function SpacesPage() {
     <SocialAppShell activePage="messages">
       <section ref={listSection} tabIndex={-1} aria-label={t("extras.spacesTitle")} className="spaces-workspace">
         {openSpaceId ? (
-          <SpaceDetail key={openSpaceId} spaceId={openSpaceId} onBack={() => {
+          <SpaceDetail key={viewerId+":"+openSpaceId} viewerId={viewerId} spaceId={openSpaceId} onBack={() => {
             if (fromList.current === openSpaceId && router.history.canGoBack()) router.history.back();
             else void navigate({ search: {}, replace: true });
           }} />
@@ -310,6 +324,7 @@ function SpacesPage() {
                 <p className="space-blurb">{t("extras.spacesSubtitle")}</p>
               </div>
             </header>
+            {viewerId && <SpaceInvitations key={viewerId} viewerId={viewerId}/>}
             <CreateDisclosure label={t("extras.spaceCreate")} className="spaces-create" panelClassName="mt-3">
             <form
               className={`${panelCls} space-y-4`}
@@ -335,7 +350,7 @@ function SpacesPage() {
             </form>
             </CreateDisclosure>
 
-            {items.length > 0 && <div className="spaces-toolbar">
+            {(items.length > 0 || term || onlyMine || cursors.length > 0) && <div className="spaces-toolbar">
               <div className="spaces-search">
                 <Search size={16} aria-hidden="true" />
                 <input ref={search} type="search" dir="auto" maxLength={200} aria-label={copy.search}
@@ -344,12 +359,12 @@ function SpacesPage() {
                   onClick={() => { setTerm(""); search.current?.focus(); }}><X size={15} aria-hidden="true" /></button>}
               </div>
               <div role="group" aria-label={t("extras.spacesTitle")} className="spaces-filter">
-                <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>{t("common.all")}</button>
-                <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>{copy.yours}</button>
+                <button type="button" aria-pressed={!onlyMine} onClick={() => {setOnlyMine(false);setCursors([]);}}>{t("common.all")}</button>
+                <button type="button" aria-pressed={onlyMine} onClick={() => {setOnlyMine(true);setCursors([]);}}>{copy.yours}</button>
               </div>
             </div>}
             <div className="spaces-directory">
-              {spaces.isPending ? <LoadingLine /> : spaces.isError ? <ErrorLine /> : !items.length ? (
+              {spaces.isPending ? <LoadingLine /> : spaces.isError ? <ErrorLine /> : !items.length && !term && !onlyMine && !cursors.length ? (
                 <EmptyBox>{t("extras.spaceEmpty")}</EmptyBox>
               ) : !visible.length ? (
                 <div role="status" className="space-no-results">
@@ -362,7 +377,7 @@ function SpacesPage() {
                   <Link id={`open-space-${space.id}`} to="/spaces" search={{ space: space.id }}
                     className="space-tile" aria-labelledby={`space-open-${space.id} space-name-${space.id}`}
                     onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) fromList.current = space.id; }}>
-                    <span className="space-tile-head"><SpaceMark seed={space.id} />
+                    <span className="space-tile-head">{viewerId && space.hasAvatar ? <SpaceArt thumbnail viewerId={viewerId} spaceId={space.id}/> : <SpaceMark seed={space.id} />}
                       {space.mine && <span className="space-mine">{t("extras.spaceMine")}</span>}
                       <ChevronRight className="space-tile-arrow rtl:rotate-180" size={17} aria-hidden="true" />
                     </span>
@@ -376,6 +391,10 @@ function SpacesPage() {
                 </li>)}
               </ul>}
             </div>
+            {(cursors.length>0 || spaces.data?.nextCursor) && <nav className="space-hub-pagination" aria-label={copy.search}>
+              {cursors.length>0 && <Button variant="outline" className="min-h-11" onClick={()=>setCursors(c=>c.slice(0,-1))}>{hub.prev}</Button>}
+              {spaces.data?.nextCursor && <Button variant="outline" className="min-h-11" onClick={()=>setCursors(c=>[...c,spaces.data!.nextCursor!])}>{hub.next}</Button>}
+            </nav>}
           </>
         )}
       </section>

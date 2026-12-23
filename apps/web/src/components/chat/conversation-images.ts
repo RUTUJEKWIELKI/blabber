@@ -47,7 +47,7 @@ function decodeImage(base64?: string | null): Blob | null {
   } catch { return null; }
 }
 
-function usePrivateImage(base64: string | null | undefined, scope: string) {
+export function usePrivateImage(base64: string | null | undefined, scope: string) {
   const [snapshot, setSnapshot] = useState<{ source: string; scope: string; url: string } | null>(null);
   useEffect(() => {
     const image = decodeImage(base64);

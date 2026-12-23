@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Olvasási nyelvek",
+  "feedPrefs.topic": "Téma",
+  "feedPrefs.pick": "Válassz témát",
+  "feedPrefs.more": "Több ilyet",
+  "feedPrefs.less": "Kevesebb ilyet",
+  "feedPrefs.undo": "A(z) {topic} beállításának törlése",
+  "feedPrefs.reset": "Beállítások visszaállítása",
+  "feedPrefs.conflict": "A beállítások egy másik lapon megváltoztak. Újratöltéskor ez a piszkozat elvész.",
+  "feedPrefs.reload": "Mentett beállítások újratöltése",
+  "feedPrefs.failed": "A mentés nem igazolható. A módosításaid itt maradtak.",
+  "feedPrefs.postLanguage": "A bejegyzés nyelve (nem kötelező)",
+  "feedPrefs.unspecified": "Nincs megadva",
+
   "chat.accept": "Elfogadás",
   "chat.decline": "Elutasítás",
   "chat.channel": "Csatorna",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Értesítések",
   "search.subtitle": "Keress embereket, bejegyzéseket és hashtageket az incommonon.",
   "search.title": "Keresés",
+  "bookmarks.collectionsLabel": "Könyvjelzőgyűjtemények",
+  "search.resultsLabel": "Keresési találatok",
+  "chat.moreOptions": "További lehetőségek",
+  "design.messagePerson": "Üzenet küldése neki: {name}",
+  "notifications.markAsRead": "Megjelölés olvasottként",
+  "common.all": "Összes",
+  "common.people": "Emberek",
+  "profile.tabsPosts": "Bejegyzések",
+  "common.hashtags": "Hashtagek",
+  "beta5.searchCommunities": "Közösségek",
+  "beta5.searchChannels": "Csatornák",
+  "beta5.searchEvents": "Események",
+  "beta5.searchMedia": "Média",
 } satisfies EntryDictionary;

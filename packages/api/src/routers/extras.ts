@@ -23,6 +23,7 @@ import {
 } from "../lib/extras";
 import { buildPublicUrl, extractUploadKey, isOwnUploadKey, readS3Config } from "../lib/s3";
 import { requireVisibleStory, visibleStoryMetas } from "../lib/story-access";
+import { directoryRows, directorySchema, scope as spaceScope } from "../lib/space-hub";
 import { isSpaceConversationVisible } from "../lib/chat";
 import { containsMutedWord, viewerExclusions } from "../lib/features";
 import { filterPostsByVisibility, readablePostIds } from "../lib/social";
@@ -1498,34 +1499,35 @@ export const extrasRouter = router({
   // -------------------------------------------------------------------------
   // Spaces (containers for group/channel conversations)
   // -------------------------------------------------------------------------
-  listSpaces: protectedProcedure.query(async ({ ctx }) => {
+  listSpaces: protectedProcedure.input(directorySchema).query(async ({ ctx, input }) => {
     const db = ctx.db as any;
     const me = ctx.session.user.id;
-    const spaces = await db.space.findMany({
-      select: { id: true, name: true, description: true, ownerId: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
-    if (!spaces.length) return { items: [] };
+    const rows = await directoryRows(ctx.db, me, input);
+    const spaces = rows.slice(0, 50);
+    const last = spaces.at(-1);
+    const nextCursor = rows.length > 50 && last ? { at: last.createdAt.toISOString(), id: last.id } : null;
+    if (!spaces.length) return { items: [], nextCursor };
     const [owners, channelCounts] = await Promise.all([
-      usersById(db, spaces.map((space: any) => space.ownerId)),
+      usersById(db, spaces.map((space) => space.ownerId)),
       db.conversation.groupBy({
         by: ["spaceId"],
-        where: { spaceId: { in: spaces.map((space: any) => space.id) }, ...visibleSpaceConversations(me) },
+        where: { spaceId: { in: spaces.map((space) => space.id) }, ...visibleSpaceConversations(me) },
         _count: { spaceId: true },
       }),
     ]);
-    const countBySpace = new Map(
+    const countBySpace = new Map<string,number>(
       channelCounts.map((row: any) => [row.spaceId, row._count.spaceId]),
     );
     return {
-      items: spaces.map((space: any) => ({
+      nextCursor,
+      items: spaces.map((space) => ({
         id: space.id,
         name: space.name,
         description: space.description ?? null,
         owner: owners.get(space.ownerId) ?? { id: space.ownerId, name: "", username: null, image: null },
         channelCount: countBySpace.get(space.id) ?? 0,
         mine: space.ownerId === me,
+        joined: Boolean(space.joined), hasAvatar: Boolean(space.hasAvatar), hasPublicChannel: Boolean(space.hasPublicChannel),
         createdAt: space.createdAt.toISOString(),
       })),
     };
@@ -1588,7 +1590,8 @@ export const extrasRouter = router({
     .query(async ({ ctx, input }) => {
       const db = ctx.db;
       const me = ctx.session.user.id;
-      const space = await db.space.findUnique({ where: { id: input.id } });
+      const myRole = await spaceScope(db, me, input.id);
+      const space = await db.space.findUnique({ where: { id: input.id }, include: { artwork: {select: { kind: true }} } });
       if (!space) throw new TRPCError({ code: "NOT_FOUND", message: "That space does not exist" });
       const where = { spaceId: space.id, ...visibleSpaceConversations(me) };
       const select = {
@@ -1642,6 +1645,10 @@ export const extrasRouter = router({
           id: space.id,
           name: space.name,
           description: space.description ?? null,
+          hasAvatar: Boolean(space.artwork?.some(image => image.kind === "avatar")),
+          hasBanner: Boolean(space.artwork?.some(image => image.kind === "banner")),
+          announcement: space.announcement ?? null,
+          myRole,
           rules: space.rules ?? null,
           owner: owners.get(space.ownerId) ?? { id: space.ownerId, name: "", username: null, image: null },
           channelCount: visibleConversations.length,

@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "閲覧する言語",
+  "feedPrefs.topic": "トピック",
+  "feedPrefs.pick": "トピックを選択",
+  "feedPrefs.more": "このような投稿を増やす",
+  "feedPrefs.less": "このような投稿を減らす",
+  "feedPrefs.undo": "{topic} の設定を解除",
+  "feedPrefs.reset": "設定をリセット",
+  "feedPrefs.conflict": "別のタブで設定が変更されました。再読み込みすると編集中の内容が失われます。",
+  "feedPrefs.reload": "保存済みの設定を再読み込み",
+  "feedPrefs.failed": "保存を確認できませんでした。変更内容は残っています。",
+  "feedPrefs.postLanguage": "投稿の言語（任意）",
+  "feedPrefs.unspecified": "未指定",
+
   "chat.accept": "承認",
   "chat.decline": "辞退",
   "chat.channel": "チャンネル",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "通知",
   "search.subtitle": "incommonでユーザー、投稿、ハッシュタグを検索できます。",
   "search.title": "検索",
+  "bookmarks.collectionsLabel": "ブックマークのコレクション",
+  "search.resultsLabel": "検索結果",
+  "chat.moreOptions": "その他のオプション",
+  "design.messagePerson": "{name}さんにメッセージを送る",
+  "notifications.markAsRead": "既読にする",
+  "common.all": "すべて",
+  "common.people": "ユーザー",
+  "profile.tabsPosts": "投稿",
+  "common.hashtags": "ハッシュタグ",
+  "beta5.searchCommunities": "コミュニティ",
+  "beta5.searchChannels": "チャンネル",
+  "beta5.searchEvents": "イベント",
+  "beta5.searchMedia": "メディア",
 } satisfies EntryDictionary;

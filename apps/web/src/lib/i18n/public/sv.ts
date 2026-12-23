@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Lässpråk",
+  "feedPrefs.topic": "Ämne",
+  "feedPrefs.pick": "Välj ett ämne",
+  "feedPrefs.more": "Mer av detta",
+  "feedPrefs.less": "Mindre av detta",
+  "feedPrefs.undo": "Rensa valet för {topic}",
+  "feedPrefs.reset": "Återställ inställningar",
+  "feedPrefs.conflict": "Dina inställningar ändrades i en annan flik. Om du laddar om försvinner utkastet.",
+  "feedPrefs.reload": "Läs in sparade inställningar",
+  "feedPrefs.failed": "Det gick inte att bekräfta att det sparades. Dina ändringar finns kvar.",
+  "feedPrefs.postLanguage": "Inläggets språk (valfritt)",
+  "feedPrefs.unspecified": "Ej angivet",
+
   "chat.accept": "Acceptera",
   "chat.decline": "Avböj",
   "chat.channel": "Kanal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Aviseringar",
   "search.subtitle": "Hitta personer, inlägg och hashtaggar på incommon.",
   "search.title": "Sök",
+  "bookmarks.collectionsLabel": "Bokmärkessamlingar",
+  "search.resultsLabel": "Sökresultat",
+  "chat.moreOptions": "Fler alternativ",
+  "design.messagePerson": "Skicka meddelande till {name}",
+  "notifications.markAsRead": "Markera som läst",
+  "common.all": "Alla",
+  "common.people": "Personer",
+  "profile.tabsPosts": "Inlägg",
+  "common.hashtags": "Hashtaggar",
+  "beta5.searchCommunities": "Gemenskaper",
+  "beta5.searchChannels": "Kanaler",
+  "beta5.searchEvents": "Evenemang",
+  "beta5.searchMedia": "Medier",
 } satisfies EntryDictionary;

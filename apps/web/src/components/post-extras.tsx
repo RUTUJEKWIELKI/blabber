@@ -4,7 +4,7 @@ import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BarChart3, Eye, Flag, History, Repeat2, X } from "lucide-react";
+import { BarChart3, Check, Eye, Flag, History, Quote, Repeat2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { RichText } from "@/components/rich-text";
@@ -52,13 +52,18 @@ export function QuotedPost({ post }: { post: NonNullable<FeedPost["quotedPost"]>
   const { language } = useI18n();
   if (isRestrictedPostLabel({ content: post.content })) return null;
   return (
-    <Link to="/posts/$postId" params={{ postId: post.id }} className="mt-2.5 block rounded-[12px] border border-border bg-background p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-      <p className="flex min-w-0 items-center gap-2 text-[15px] leading-5 break-words">
-        <UserAvatar name={post.author.name} image={post.author.image} className="size-6 shrink-0 text-[10px]" />
-        <span className="min-w-0 truncate"><span className="font-semibold">{post.author.name}</span>{post.author.username && <span className="text-[13px] text-muted-foreground"> @{post.author.username}</span>}<span className="text-[13px] text-muted-foreground"> · {formatRelativeTime(post.createdAt, language)}</span></span>
-      </p>
-      <div className="mt-0.5 text-[15px] leading-[1.45] font-normal break-words"><RichText content={post.content} interactive={false} /></div>
-      {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 aspect-[16/10] max-h-64 w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
+    <Link to="/posts/$postId" params={{ postId: post.id }} className="post-entry-quote mt-3 block min-w-0 rounded-xl border border-border border-s-[3px] border-s-primary/55 bg-muted/40 p-3.5 text-card-foreground transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none">
+      <div className="flex items-start gap-2">
+        <UserAvatar name={post.author.name} image={post.author.image} className="size-7 shrink-0 text-[11px]" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 self-center text-[13px] leading-5">
+          <span dir="auto" className="font-semibold wrap-anywhere">{post.author.name}</span>
+          {post.author.username && <bdi className="text-muted-foreground wrap-anywhere">@{post.author.username}</bdi>}
+          <time dateTime={post.createdAt} className="text-xs text-muted-foreground">{formatRelativeTime(post.createdAt, language)}</time>
+        </div>
+        <Quote className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div dir="auto" className="mt-2 text-[15px] leading-relaxed wrap-anywhere"><RichText content={post.content} mode="snippet" interactive={false} /></div>
+      {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2 max-h-64 w-full rounded-lg bg-muted object-contain" loading="lazy" decoding="async" />}
     </Link>
   );
 }
@@ -74,8 +79,9 @@ export function PollView({ post }: { post: FeedPost }) {
   if (!post.poll) return null;
   const ended = post.poll.endsAt ? new Date(post.poll.endsAt) < new Date() : false;
   return (
-    <div className="mt-3" role="group" aria-label={t("composer.poll")}>
-      <p className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground"><BarChart3 className="size-4" aria-hidden="true" /> {!post.poll.endsAt
+    <div className="mt-3 min-w-0 rounded-xl border border-border bg-muted/40 p-3 sm:p-4" role="group" aria-label={t("composer.poll")}>
+      <p className="mb-1 flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary-text" aria-hidden="true" />{t("composer.poll")}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground"> {!post.poll.endsAt
           ? t("count.votes", { count: post.poll.totalVotes })
           : ended
             ? t("extras.pollVotesEnded", { votes: t("count.votes", { count: post.poll.totalVotes }) })
@@ -91,9 +97,9 @@ export function PollView({ post }: { post: FeedPost }) {
                 { onSettled: () => { votingRef.current = false; } },
               );
             }}
-            className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-[12px] border px-3 text-left text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
+            className={`relative min-h-11 w-full cursor-pointer overflow-hidden rounded-lg border bg-card px-3 py-2 text-start text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${post.poll?.myOptionId === option.id ? "border-primary" : "border-border hover:border-primary/60 hover:bg-primary/5"}`}>
             <span aria-hidden="true" className="post-poll-fill absolute inset-0 origin-left bg-primary/15 rtl:origin-right" style={{ transform: `scaleX(${Math.min(100, Math.max(0, option.percent)) / 100})` }} />
-            <span className="relative flex justify-between gap-3"><span className={`min-w-0 break-words ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatPercent(option.percent / 100, language, 2)}</span></span>
+            <span className="relative flex items-center gap-2">{post.poll?.myOptionId === option.id && <Check aria-hidden="true" className="size-4 shrink-0 text-primary-text" />}<span className={`min-w-0 flex-1 wrap-anywhere ${post.poll?.myOptionId === option.id ? "font-semibold" : ""}`}>{option.label}</span><span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatPercent(option.percent / 100, language, 2)}</span></span>
           </button>
         ))}
       </div>
@@ -103,7 +109,7 @@ export function PollView({ post }: { post: FeedPost }) {
 
 export function PostMedia({ post }: { post: FeedPost }) {
   return (<>
-    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-2.5 aspect-[16/10] max-h-[28rem] w-full rounded-[12px] border border-border object-cover" loading="lazy" decoding="async" />}
+    {post.imageUrl && <img src={post.imageUrl} alt={post.imageAlt ?? ""} className="mt-3 block max-h-[28rem] w-full rounded-xl border border-border bg-muted object-contain" loading="lazy" decoding="async" />}
     {post.linkUrl && <PostLinkCard href={post.linkUrl} title={post.linkTitle} description={post.linkDescription} />}
   </>);
 }

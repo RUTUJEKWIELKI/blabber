@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "ภาษาที่อ่าน",
+  "feedPrefs.topic": "หัวข้อ",
+  "feedPrefs.pick": "เลือกหัวข้อ",
+  "feedPrefs.more": "ดูเนื้อหาแบบนี้มากขึ้น",
+  "feedPrefs.less": "ดูเนื้อหาแบบนี้น้อยลง",
+  "feedPrefs.undo": "ล้างการตั้งค่าสำหรับ {topic}",
+  "feedPrefs.reset": "รีเซ็ตการตั้งค่า",
+  "feedPrefs.conflict": "การตั้งค่าเปลี่ยนในแท็บอื่น การโหลดใหม่จะทิ้งฉบับร่างนี้",
+  "feedPrefs.reload": "โหลดการตั้งค่าที่บันทึกไว้อีกครั้ง",
+  "feedPrefs.failed": "ยืนยันการบันทึกไม่ได้ การเปลี่ยนแปลงยังอยู่ที่นี่",
+  "feedPrefs.postLanguage": "ภาษาของโพสต์ (ไม่บังคับ)",
+  "feedPrefs.unspecified": "ไม่ระบุ",
+
   "chat.accept": "ยอมรับ",
   "chat.decline": "ปฏิเสธ",
   "chat.channel": "ช่อง",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "การแจ้งเตือน",
   "search.subtitle": "ค้นหาผู้คน โพสต์ และแฮชแท็กบน incommon",
   "search.title": "ค้นหา",
+  "bookmarks.collectionsLabel": "คอลเลกชันบุ๊กมาร์ก",
+  "search.resultsLabel": "ผลการค้นหา",
+  "chat.moreOptions": "ตัวเลือกเพิ่มเติม",
+  "design.messagePerson": "ส่งข้อความถึง {name}",
+  "notifications.markAsRead": "ทำเครื่องหมายว่าอ่านแล้ว",
+  "common.all": "ทั้งหมด",
+  "common.people": "ผู้คน",
+  "profile.tabsPosts": "โพสต์",
+  "common.hashtags": "แฮชแท็ก",
+  "beta5.searchCommunities": "ชุมชน",
+  "beta5.searchChannels": "ช่อง",
+  "beta5.searchEvents": "กิจกรรม",
+  "beta5.searchMedia": "สื่อ",
 } satisfies EntryDictionary;

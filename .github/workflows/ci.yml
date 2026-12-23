@@ -261,7 +261,7 @@ jobs:
         env:
           RUN_ACCOUNT_PG: "1"
           RUN_CHAT_PG: "1"
-        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts src/routers/story-access.pg.test.ts
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts src/routers/space-hub.pg.test.ts src/lib/chat-push.pg.test.ts src/routers/story-access.pg.test.ts
 
       - name: Scheduled jobs and account lifecycle against real PostgreSQL
         working-directory: packages/api

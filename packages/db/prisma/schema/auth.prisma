@@ -69,6 +69,7 @@ model User {
   followRequestsReceived FollowRequest[] @relation("FollowRequestTarget")
   followedHashtags FollowedHashtag[]
   bookmarkCollections BookmarkCollection[]
+  spaceMemberships SpaceMembership[]
   spacesOwned Space[] @relation("SpaceOwner")
   conversationsCreated Conversation[] @relation("ConversationCreator")
   conversationParticipants ConversationParticipant[]

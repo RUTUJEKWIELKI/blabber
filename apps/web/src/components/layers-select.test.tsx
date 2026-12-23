@@ -65,7 +65,7 @@ describe("layer scale: sticky always under modals/overlays", () => {
     const byPath = new Map(appSources);
     const expectations: Array<[string, string]> = [
       ["./social-app-shell.tsx", "pl-11"],
-      ["../routes/_auth/search.tsx", "pl-11"],
+      ["../routes/_auth/search.tsx", "ps-11"],
       ["./chat/conversation-list.tsx", "ps-9"],
       ["./chat/channel-catalog.tsx", "ps-11"],
       ["./extras/shared.tsx", "pl-10"],

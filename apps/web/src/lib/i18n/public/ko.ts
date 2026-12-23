@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "읽을 언어",
+  "feedPrefs.topic": "주제",
+  "feedPrefs.pick": "주제 선택",
+  "feedPrefs.more": "비슷한 글 더 보기",
+  "feedPrefs.less": "비슷한 글 덜 보기",
+  "feedPrefs.undo": "{topic} 설정 지우기",
+  "feedPrefs.reset": "환경설정 초기화",
+  "feedPrefs.conflict": "다른 탭에서 설정이 변경되었습니다. 다시 불러오면 작성 중인 내용이 사라집니다.",
+  "feedPrefs.reload": "저장된 설정 다시 불러오기",
+  "feedPrefs.failed": "저장 여부를 확인하지 못했습니다. 변경 내용은 남아 있습니다.",
+  "feedPrefs.postLanguage": "게시물 언어(선택 사항)",
+  "feedPrefs.unspecified": "지정하지 않음",
+
   "chat.accept": "수락",
   "chat.decline": "거절",
   "chat.channel": "채널",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "알림",
   "search.subtitle": "incommon에서 사람, 게시물, 해시태그를 찾아보세요.",
   "search.title": "검색",
+  "bookmarks.collectionsLabel": "북마크 모음",
+  "search.resultsLabel": "검색 결과",
+  "chat.moreOptions": "추가 옵션",
+  "design.messagePerson": "{name}님에게 메시지 보내기",
+  "notifications.markAsRead": "읽음으로 표시",
+  "common.all": "전체",
+  "common.people": "사용자",
+  "profile.tabsPosts": "게시물",
+  "common.hashtags": "해시태그",
+  "beta5.searchCommunities": "커뮤니티",
+  "beta5.searchChannels": "채널",
+  "beta5.searchEvents": "이벤트",
+  "beta5.searchMedia": "미디어",
 } satisfies EntryDictionary;

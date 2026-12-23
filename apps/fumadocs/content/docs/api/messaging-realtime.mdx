@@ -16,7 +16,7 @@ one object; a dash means no input. Times in responses are ISO strings or
 
 **Privacy:** the server stores and processes message contents. A private
 attachment key, a signed download URL and an authenticated stream do not
-provide end-to-end encryption. Message previews can appear in Web Push.
+provide end-to-end encryption. Chat pushes open the authenticated inbox without a message preview, sender name or conversation identifier. The worker rechecks audience, blocks, mute state and message availability before delivery and on retry. It cannot recall notifications that a push service or device already received.
 
 ## Send one message and recover from a timeout
 

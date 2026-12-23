@@ -91,6 +91,38 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("notification inbox", () => {
+  it("labels local calendar days and keeps the full instant available on each activity", async () => {
+    const recent = { ...like("a", "Ada"), type: "FOLLOW", createdAt: "2026-03-19T13:00:00.000Z" };
+    const previous = { ...like("b", "Ben"), type: "REPLY", createdAt: "2026-03-16T13:00:00.000Z" };
+    renderInbox([[recent, previous]]);
+    const format = new Intl.DateTimeFormat("en", { dateStyle: "long" });
+    for (const row of [recent, previous]) {
+      const heading = await screen.findByRole("heading", { name: format.format(new Date(row.createdAt)) });
+      const time = heading.closest("section")?.querySelector("time");
+      expect(time).toHaveAttribute("datetime", row.createdAt);
+      expect(time?.title).toBeTruthy();
+    }
+  });
+
+  it("keeps secondary notification actions in a keyboard-accessible menu on phones", async () => {
+    const original = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(query => {
+      const match = original(query);
+      if (query === "(width < 40rem)") Object.defineProperty(match, "matches", { value: true });
+      return match;
+    });
+    try {
+      const { user, batches } = renderInbox([[like("a", "Ada")]]);
+      const trigger = await screen.findByRole("button", { name: "More options" });
+      expect(screen.queryByRole("button", { name: "Mark as read" })).not.toBeInTheDocument();
+      trigger.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(await screen.findByRole("menuitem", { name: "Message Ada" })).toBeVisible();
+      await user.click(screen.getByRole("menuitem", { name: "Mark as read" }));
+      await waitFor(() => expect(batches).toEqual([["a"]]));
+    } finally { media.mockRestore(); }
+  });
+
   it("counts unique people across pages and marks only the loaded unread members", async () => {
     const pages = [
       [like("a", "Ada", true)],

@@ -279,11 +279,15 @@ model Space {
   rules       String?
   pinnedConversationId String?
   pinnedConversation Conversation? @relation("SpacePin", fields: [pinnedConversationId], references: [id], onDelete: SetNull)
+  announcement String?
+  members SpaceMembership[]
+  artwork SpaceArtwork[]
   conversations Conversation[] @relation("SpaceDiscussions")
   createdAt   DateTime @default(now())
 
   @@index([pinnedConversationId])
   @@index([ownerId])
+  @@index([createdAt, id])
   @@map("space")
 }
 

@@ -14,6 +14,7 @@ export function reconnectDelayMs(attempt: number, random: () => number = Math.ra
 export type SyncMessageLike = {
   id: string;
   clientMessageId?: string | null;
+  senderId?: string;
   createdAt: string;
 };
 
@@ -26,14 +27,15 @@ export function reconcileMessages<T extends SyncMessageLike>(
   server: readonly T[],
   optimistic: readonly T[],
 ): T[] {
-  const serverClientIds = new Set(
-    server.map((message) => message.clientMessageId).filter(Boolean),
-  );
+  // Server receipts are scoped to a conversation AND sender. An unrelated
+  // participant's independently chosen ID cannot confirm a local message.
+  const receipt = (message: T) => JSON.stringify([message.senderId ?? null, message.clientMessageId]);
+  const serverClientIds = new Set(server.filter(message => message.clientMessageId).map(receipt));
   const serverIds = new Set(server.map((message) => message.id));
   const pending = optimistic.filter(
     (message) =>
       !serverIds.has(message.id) &&
-      !(message.clientMessageId && serverClientIds.has(message.clientMessageId)),
+      !(message.clientMessageId && serverClientIds.has(receipt(message))),
   );
   const seen = new Set<string>();
   return [...server, ...pending]

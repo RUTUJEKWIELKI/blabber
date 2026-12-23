@@ -1,6 +1,19 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "feedPrefs.languages": "Lesespråk",
+  "feedPrefs.topic": "Emne",
+  "feedPrefs.pick": "Velg et emne",
+  "feedPrefs.more": "Mer av dette",
+  "feedPrefs.less": "Mindre av dette",
+  "feedPrefs.undo": "Fjern valget for {topic}",
+  "feedPrefs.reset": "Tilbakestill innstillinger",
+  "feedPrefs.conflict": "Valgene dine er endret i en annen fane. Hvis du laster inn på nytt, forkastes utkastet.",
+  "feedPrefs.reload": "Last inn lagrede valg på nytt",
+  "feedPrefs.failed": "Kunne ikke bekrefte lagringen. Endringene dine er her fortsatt.",
+  "feedPrefs.postLanguage": "Innleggets språk (valgfritt)",
+  "feedPrefs.unspecified": "Ikke angitt",
+
   "chat.accept": "Godta",
   "chat.decline": "Avslå",
   "chat.channel": "Kanal",
@@ -400,4 +413,17 @@ export default {
   "notifications.title": "Varsler",
   "search.subtitle": "Finn folk, innlegg og emneknagger på incommon.",
   "search.title": "Søk",
+  "bookmarks.collectionsLabel": "Bokmerkesamlinger",
+  "search.resultsLabel": "Søkeresultater",
+  "chat.moreOptions": "Flere alternativer",
+  "design.messagePerson": "Send melding til {name}",
+  "notifications.markAsRead": "Merk som lest",
+  "common.all": "Alle",
+  "common.people": "Personer",
+  "profile.tabsPosts": "Innlegg",
+  "common.hashtags": "Emneknagger",
+  "beta5.searchCommunities": "Fellesskap",
+  "beta5.searchChannels": "Kanaler",
+  "beta5.searchEvents": "Arrangementer",
+  "beta5.searchMedia": "Medier",
 } satisfies EntryDictionary;

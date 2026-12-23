@@ -1,4 +1,5 @@
 import { trpcClient } from "../utils/trpc";
+import { keepAnimatedOriginal } from "./artwork-crop";
 import type { MessageKey } from "./i18n";
 
 export type UploadPurpose = "post" | "publicPost" | "avatar" | "banner" | "story";
@@ -123,6 +124,7 @@ export async function compressImage(file: File, purpose: UploadPurpose): Promise
     return file;
   }
   try {
+    if ((purpose === "avatar" || purpose === "banner") && await keepAnimatedOriginal(file)) return file;
     const bitmap = await createImageBitmap(file);
     const { width, height } = targetDimensions(
       bitmap.width,
