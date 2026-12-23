@@ -23,13 +23,22 @@ function fixture() {
   const state = { points: 2, verified: true, blocked: false, deactivated: false, pendingDeletion: false };
   const admin = randomUUID();
   let locks = 0;
+  // Account creation is persisted, not calculated when the router reads it.
+  // Otherwise a millisecond tick after the router captured `now` could
+  // make an actually eligible fixture appear to have been created in the future.
+  const accountCreatedAt = new Map<string, Date>();
+  const registerAt = (id: string, createdAt: Date) => accountCreatedAt.set(id, createdAt);
   const summary = ({ id, createdAt, expiresAt, aurora }: Invite) => ({ id, createdAt, expiresAt, aurora });
   const db = {
     user: {
-      findUnique: async ({ where }: { where: { id: string } }) => ({
-        createdAt: where.id === "existing" ? new Date(0) : new Date(),
-        emailVerified: state.verified, suspendedUntil: null,
-      }),
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        // Exercise the real asynchronous lookup without moving the creation date.
+        if (accountCreatedAt.has(where.id)) await new Promise(resolve => setTimeout(resolve, 2));
+        return {
+          createdAt: accountCreatedAt.get(where.id) ?? new Date(0),
+          emailVerified: state.verified, suspendedUntil: null,
+        };
+      },
     },
     accountState: { findUnique: async () => ({ deactivatedAt: state.deactivated ? new Date() : null }) },
     accountDeletion: { findFirst: async () => state.pendingDeletion ? { id: "x" } : null },
@@ -72,7 +81,7 @@ function fixture() {
   } as never);
   const issue = (aurora = false) => as(admin).issue({ ownerId: admin, aurora });
   const accept = (accountId: string, token: string) => as(accountId).accept({ accountId, token });
-  return { admin, as, issue, accept, state, rows };
+  return { admin, as, issue, accept, state, rows, registerAt };
 }
 
 test("Aurora is cosmetic; recheck current server points and reject forged input", async () => {
@@ -107,9 +116,13 @@ test("one-time token is hashed; preview and active list disclose no account deta
 });
 
 test("self, old accounts, cross-session and blocked claims fail; duplicates cannot earn points", async () => {
-  const { admin, as, issue, accept, state } = fixture();
+  const { admin, as, issue, accept, state, registerAt } = fixture();
   const first = await issue();
   const second = await issue();
+  // Both contenders registered after both invites existed, so the duplicate
+  // assertion exercises recipient uniqueness, not an earlier age rejection.
+  registerAt("new", second.createdAt);
+  registerAt("racer", second.createdAt);
   for (const account of [admin, "existing"]) assert.deepEqual(await accept(account, first.token), { accepted: false });
   await assert.rejects(as("other").accept({ accountId: "new", token: first.token }), { code: "FORBIDDEN" });
   state.blocked = true;
@@ -126,22 +139,25 @@ test("self, old accounts, cross-session and blocked claims fail; duplicates cann
 });
 
 test("revocation is owner-only and idempotent; revoked links still count against quota", async () => {
-  const { admin, as, issue, accept, rows } = fixture();
+  const { admin, as, issue, accept, rows, registerAt } = fixture();
   const link = await issue();
+  registerAt("new", link.createdAt);
   await as("other").revoke({ id: link.id, ownerId: "other" });
   assert.ok(await as().preview({ token: link.token }));
   for (let i = 0; i < 2; i++) await as(admin).revoke({ id: link.id, ownerId: admin });
   assert.equal((await accept("new", link.token)).accepted, false);
   const expired = await issue();
+  registerAt("new-for-expired", expired.createdAt);
   rows[1]!.expiresAt = new Date(0);
-  assert.equal((await accept("new", expired.token)).accepted, false);
+  assert.equal((await accept("new-for-expired", expired.token)).accepted, false);
   for (let i = 0; i < 3; i++) await issue();
   await assert.rejects(issue(), { code: "TOO_MANY_REQUESTS" });
 });
 
 test("unverified, deactivated and deleting issuers cannot invite; no closed-beta bypass", async () => {
-  const { as, issue, accept, state } = fixture();
+  const { as, issue, accept, state, registerAt } = fixture();
   const link = await issue();
+  registerAt("new", link.createdAt);
   for (const flag of ["verified", "deactivated", "pendingDeletion"] as const) {
     state[flag] = !state[flag];
     await assert.rejects(issue(), { code: "FORBIDDEN" });

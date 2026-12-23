@@ -204,9 +204,9 @@ describe("private conversation images", () => {
   it("refreshes the sidebar avatar when another admin edits it (conversation event)", async () => {
     const observer = observeSidebar();
     const { reads, requested, setFiles } = mount({}, false, false, true);
-    await screen.findByText("Saturday Walk");
+    const row = (await screen.findByText("Saturday Walk")).closest("li")!;
     observer.show(true);
-    await waitFor(() => expect(document.querySelector("li img")).not.toBeNull());
+    await waitFor(() => expect(row.querySelector("img")).not.toBeNull());
     const avatarReads = () => reads.filter((input) => (input as { avatarOnly?: boolean }).avatarOnly);
     expect(avatarReads()).toHaveLength(1);
     // An event for another conversation must not re-read this avatar.
@@ -217,7 +217,7 @@ describe("private conversation images", () => {
     setFiles({ avatar: null });
     const listReadsBefore = requested.filter((method) => method === "chat.listConversations").length;
     act(() => events.send({ type: "conversation", conversationId: "room", userId: "other-admin" }));
-    await waitFor(() => expect(document.querySelector("li img")).toBeNull());
+    await waitFor(() => expect(row.querySelector("img")).toBeNull());
     expect(avatarReads()).toHaveLength(2);
     expect(requested.filter((method) => method === "chat.listConversations").length)
       .toBeGreaterThan(listReadsBefore);

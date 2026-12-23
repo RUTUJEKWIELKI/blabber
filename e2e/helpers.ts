@@ -359,7 +359,7 @@ export async function messageMenuAction(page: Page, text: string, action: string
 export async function conversationAction(page: Page, action: string): Promise<void> {
   const direct = page.getByRole("button", { name: action, exact: true });
   const more = page.getByRole("button", { name: "Conversation actions", exact: true });
-  await expect(direct.or(more)).toBeVisible();
+  await expect(direct.or(more).filter({ visible: true }).first()).toBeVisible();
   if (await direct.isVisible()) {
     await direct.click();
   } else {

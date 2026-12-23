@@ -50,6 +50,7 @@ import { Route as AuthTimeCapsuleRouteImport } from './routes/_auth/time-capsule
 import { Route as AuthBotsBotIdRouteImport } from './routes/_auth/bots.$botId'
 import { Route as AuthMessagesIndexRouteImport } from './routes/_auth/messages.index'
 import { Route as AuthMessagesConversationIdRouteImport } from './routes/_auth/messages.$conversationId'
+import { Route as AuthMessagesIncommonRouteImport } from './routes/_auth/messages.incommon'
 import { Route as AuthPostsPostIdRouteImport } from './routes/_auth/posts.$postId'
 import { Route as AuthProfileIndexRouteImport } from './routes/_auth/profile.index'
 import { Route as AuthProfileProfileIdRouteImport } from './routes/_auth/profile.$profileId'
@@ -262,6 +263,11 @@ const AuthMessagesConversationIdRoute =
     path: '/messages/$conversationId',
     getParentRoute: () => AuthRouteRoute,
   } as any)
+const AuthMessagesIncommonRoute = AuthMessagesIncommonRouteImport.update({
+  id: '/messages/incommon',
+  path: '/messages/incommon',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthPostsPostIdRoute = AuthPostsPostIdRouteImport.update({
   id: '/posts/$postId',
   path: '/posts/$postId',
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/time-capsule': typeof AuthTimeCapsuleRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/time-capsule': typeof AuthTimeCapsuleRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
@@ -432,6 +440,7 @@ export interface FileRoutesById {
   '/_auth/time-capsule': typeof AuthTimeCapsuleRoute
   '/_auth/bots/$botId': typeof AuthBotsBotIdRoute
   '/_auth/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/_auth/messages/incommon': typeof AuthMessagesIncommonRoute
   '/_auth/posts/$postId': typeof AuthPostsPostIdRoute
   '/_auth/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/_auth/tags/$tag': typeof AuthTagsTagRoute
@@ -482,6 +491,7 @@ export interface FileRouteTypes {
     | '/time-capsule'
     | '/bots/$botId'
     | '/messages/$conversationId'
+    | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
     | '/tags/$tag'
@@ -530,6 +540,7 @@ export interface FileRouteTypes {
     | '/time-capsule'
     | '/bots/$botId'
     | '/messages/$conversationId'
+    | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
     | '/tags/$tag'
@@ -579,6 +590,7 @@ export interface FileRouteTypes {
     | '/_auth/time-capsule'
     | '/_auth/bots/$botId'
     | '/_auth/messages/$conversationId'
+    | '/_auth/messages/incommon'
     | '/_auth/posts/$postId'
     | '/_auth/profile/$profileId'
     | '/_auth/tags/$tag'
@@ -889,6 +901,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthMessagesConversationIdRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/messages/incommon': {
+      id: '/_auth/messages/incommon'
+      path: '/messages/incommon'
+      fullPath: '/messages/incommon'
+      preLoaderRoute: typeof AuthMessagesIncommonRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/posts/$postId': {
       id: '/_auth/posts/$postId'
       path: '/posts/$postId'
@@ -966,6 +985,7 @@ interface AuthRouteRouteChildren {
   AuthTimeCapsuleRoute: typeof AuthTimeCapsuleRoute
   AuthBotsBotIdRoute: typeof AuthBotsBotIdRoute
   AuthMessagesConversationIdRoute: typeof AuthMessagesConversationIdRoute
+  AuthMessagesIncommonRoute: typeof AuthMessagesIncommonRoute
   AuthPostsPostIdRoute: typeof AuthPostsPostIdRoute
   AuthProfileProfileIdRoute: typeof AuthProfileProfileIdRoute
   AuthTagsTagRoute: typeof AuthTagsTagRoute
@@ -1007,6 +1027,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthTimeCapsuleRoute: AuthTimeCapsuleRoute,
   AuthBotsBotIdRoute: AuthBotsBotIdRoute,
   AuthMessagesConversationIdRoute: AuthMessagesConversationIdRoute,
+  AuthMessagesIncommonRoute: AuthMessagesIncommonRoute,
   AuthPostsPostIdRoute: AuthPostsPostIdRoute,
   AuthProfileProfileIdRoute: AuthProfileProfileIdRoute,
   AuthTagsTagRoute: AuthTagsTagRoute,

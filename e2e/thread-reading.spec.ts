@@ -61,6 +61,26 @@ test("A phone keeps the message composer next to navigation when viewport height
   const peer = await newAccount(browser, "layoutpeer");
   try {
     await openDm(page, peer.user.username);
+    // A real site-wide notice lives above the shell. Stub just this read,
+    // preserving any other procedures sharing the tRPC batch and the two
+    // real users/conversation created above. No global admin mutation.
+    const procedure = "admin.listActiveAnnouncements";
+    const notice = { id: "fixture-notice", title: "Community update", body: "A notice above the thread should not push the editor below the screen.", level: "info" };
+    await page.route(url => url.pathname.startsWith("/trpc/") && decodeURIComponent(url.pathname.slice(6)).split(",").includes(procedure), async route => {
+      const url = new URL(route.request().url());
+      const slot = decodeURIComponent(url.pathname.slice(6)).split(",").indexOf(procedure);
+      const entry = { result: { data: [notice] } };
+      const response = await route.fetch();
+      if (!url.searchParams.has("batch")) {
+        await route.fulfill({ response, json: entry });
+        return;
+      }
+      const batch = await response.json();
+      batch[slot] = entry;
+      await route.fulfill({ response, json: batch });
+    });
+    await page.reload();
+    await expect(page.locator("[data-site-announcements]").getByText(notice.title)).toBeVisible();
     const composer = page.locator(".room-thread-composer");
     const editor = composer.getByRole("textbox", { name: "Write a message…", exact: true });
     const text = uniqueText("An unsent draft");
@@ -71,6 +91,7 @@ test("A phone keeps the message composer next to navigation when viewport height
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 500 }]) {
       await test.step(`The composer fits at ${viewport.width}×${viewport.height}`, async () => {
         await page.setViewportSize(viewport);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
         await expect(editor).toBeFocused();
         await expect(editor).toHaveValue(text);
         await expect(editor).toBeInViewport({ ratio: 0.99 });
@@ -95,6 +116,16 @@ test("A phone keeps the message composer next to navigation when viewport height
     const row = messageRow(page, text);
     await expect(row).toBeVisible();
     await expect(editor).toHaveValue("");
+
+    // Keep actions reachable beside a short bubble, not on their own row.
+    const options = row.getByRole("button", { name: "More options", exact: true });
+    const bubble = row.locator(".thread-entry-bubble");
+    await expect(options).toBeInViewport();
+    const [optionBox, bubbleBox] = await Promise.all([options.boundingBox(), bubble.boundingBox()]);
+    expect(optionBox!.width).toBeGreaterThanOrEqual(44);
+    expect(optionBox!.height).toBeGreaterThanOrEqual(44);
+    expect(optionBox!.y).toBeLessThan(bubbleBox!.y + bubbleBox!.height);
+    expect(bubbleBox!.y).toBeLessThan(optionBox!.y + optionBox!.height);
 
     // Mobile hides shortcuts, but all actions stay available without gestures.
     await expect(row.getByRole("button", { name: "React", exact: true })).toBeHidden();

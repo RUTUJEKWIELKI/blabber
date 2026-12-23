@@ -1,0 +1,108 @@
+@layer components {
+  /* Protect reading order: author, content, actions, reactions and status.
+     The action strip shares the bubble's outside edge instead of taking up a
+     second row under every short message on a phone. */
+  .thread-timeline { container: thread-history / inline-size; }
+  .thread-day-rule {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    margin: 1.25rem auto .875rem;
+    color: var(--muted-foreground);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+  }
+  .thread-day-rule::before, .thread-day-rule::after {
+    content: "";
+    inline-size: clamp(1.5rem, 12%, 4rem);
+    block-size: 1px;
+    background: var(--border);
+  }
+  .thread-day-rule > span {
+    padding: .2rem .65rem;
+    border: 1px solid var(--border);
+    border-radius: 100rem;
+    background: var(--card);
+  }
+  .thread-entry-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    max-inline-size: min(100%, 56rem);
+  }
+  .thread-entry[data-direction="outgoing"] .thread-entry-content { align-items: flex-end; }
+  .thread-envelope {
+    display: flex;
+    align-items: flex-start;
+    gap: .25rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .thread-entry[data-direction="outgoing"] .thread-envelope { flex-direction: row-reverse; }
+  /* A stable text measure on ultrawide desktops; media stays inside both
+     the bubble and the available room next to the controls. */
+  .thread-entry .thread-entry-bubble { max-inline-size: min(100%, 60ch); }
+  .thread-entry-tools { align-self: flex-start; }
+  .thread-empty-state {
+    display: grid;
+    justify-items: center;
+    gap: .75rem;
+    max-inline-size: 24rem;
+    margin: clamp(1.5rem, 8vh, 4rem) auto;
+    padding: 1rem;
+    color: var(--muted-foreground);
+    font-size: .875rem;
+    line-height: 1.6;
+    text-align: center;
+  }
+  @container thread-history (inline-size < 38rem) {
+    /* MiniChat and split views can be narrow even with a desktop pointer.
+       Keep the full set of keyboard shortcuts below the bubble there. */
+    .thread-entry .thread-envelope:not([data-compact-tools]) { flex-direction: column; gap: .125rem; }
+    .thread-entry[data-direction="outgoing"] .thread-envelope:not([data-compact-tools]) > * { align-self: flex-end; }
+  }
+  .thread-compose-field {
+    display: flex;
+    align-items: flex-end;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: .1875rem;
+    gap: .125rem;
+    border: 1px solid var(--border);
+    border-radius: 1.125rem;
+    background: var(--surface);
+  }
+  .thread-compose-field:focus-within { border-color: var(--primary-text); }
+  .thread-compose-field > textarea {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    max-block-size: 8rem;
+    resize: vertical;
+    padding: .6rem .5rem;
+    border: 0;
+    border-radius: .75rem;
+    background: transparent;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .thread-compose-field > textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .thread-compose-field > textarea::placeholder { color: var(--muted-foreground); }
+  /* These are additional tools, not peers of the send button. Keep them on
+     their own compact baseline when the wide viewport has a narrow pane. */
+  .thread-compose-desk { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem; }
+  .thread-compose-desk > .thread-compose-field { flex-basis: 18rem; }
+  .thread-compose-accessories {
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+  @media (max-width: 39.999rem) {
+    .thread-compose-desk > .thread-compose-field { flex-basis: 100%; }
+  }
+}

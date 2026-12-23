@@ -72,7 +72,7 @@ export function ThreadViewport({ active = true, latestId, confirmedId, wallpaper
   if (!active) return null;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="thread-timeline relative flex min-h-0 flex-1 flex-col">
       <section
         ref={viewport}
         aria-label={t("nav.messages")}

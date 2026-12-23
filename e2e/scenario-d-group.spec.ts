@@ -24,7 +24,7 @@ async function openInbox(page: Page) {
   for (const result of Array.isArray(payload) ? payload : [payload]) {
     expect(result).not.toHaveProperty("error");
   }
-  await expect(page.getByRole("button", { name: "New group", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create", exact: true })).toBeVisible();
 }
 
 function requests(page: Page) {
@@ -78,7 +78,8 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
 
     await test.step("owner creates the group and requests both people", async () => {
       await owner.page.goto("/messages");
-      await owner.page.getByRole("button", { name: "New group", exact: true }).click();
+      await owner.page.getByRole("button", { name: "Create", exact: true }).click();
+      await owner.page.getByRole("menuitem", { name: "New group", exact: true }).click();
       const dialog = owner.page.getByRole("dialog", { name: "New group" });
       await dialog.getByLabel("Group name").fill(groupName);
       for (const person of [member, invited]) {
@@ -128,7 +129,8 @@ test("D: group, invite code, role, announcement, member removal", async ({ brows
 
     await test.step("invited joins with the code", async () => {
       await invited.page.goto("/messages");
-      await invited.page.getByRole("button", { name: "Join with an invite code" }).click();
+      await invited.page.getByRole("button", { name: "Create", exact: true }).click();
+      await invited.page.getByRole("menuitem", { name: "Join with an invite code", exact: true }).click();
       await invited.page.getByLabel("Invite code").fill(inviteCode);
       await invited.page.getByRole("button", { name: "Join", exact: true }).click();
       await expect(invited.page).toHaveURL(owner.page.url(), { timeout: 15_000 });
@@ -186,7 +188,8 @@ test("D: declining a private channel request never subscribes the recipient", as
     const owner = await newAccount(browser, "chanowner");
     accounts.push(owner);
     await owner.page.goto("/messages");
-    await owner.page.getByRole("button", { name: "New channel", exact: true }).click();
+    await owner.page.getByRole("button", { name: "Create", exact: true }).click();
+    await owner.page.getByRole("menuitem", { name: "New channel", exact: true }).click();
     const dialog = owner.page.getByRole("dialog", { name: "New channel", exact: true });
     await dialog.getByLabel("Channel name", { exact: true }).fill(name);
     await dialog.getByRole("checkbox", { name: "Public channel (listed in the catalog)" }).uncheck();

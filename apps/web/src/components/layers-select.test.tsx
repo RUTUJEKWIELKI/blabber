@@ -67,7 +67,7 @@ describe("layer scale: sticky always under modals/overlays", () => {
       ["./social-app-shell.tsx", "pl-11"],
       ["../routes/_auth/search.tsx", "pl-11"],
       ["./chat/conversation-list.tsx", "ps-9"],
-      ["./chat/channel-catalog.tsx", "pl-11"],
+      ["./chat/channel-catalog.tsx", "ps-11"],
       ["./extras/shared.tsx", "pl-10"],
       ["./bookmark-post-picker.tsx", "pl-10"],
       ["./sign-in-form.tsx", "pl-11"],

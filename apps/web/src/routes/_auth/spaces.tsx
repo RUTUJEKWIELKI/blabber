@@ -1,8 +1,8 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, Orbit, Pin, Plus, Shapes } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, Compass, Hash, Layers3, Orbit, Pin, Plus, Search, Settings2, Shapes, Users, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -17,14 +17,21 @@ import {
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
 import { DeleteSpaceControl } from "@/components/spaces/delete-space-control";
-import { RoomHeading } from "@/components/room-heading";
+import { SpaceMark } from "@/components/spaces/space-mark";
+import "@/components/spaces/spaces-directory.css";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
+import { spaceDirectoryCopy } from "@/lib/i18n/space-directory-copy";
+import { foldLocalSearch } from "@/lib/draft-search";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 
 export const Route = createFileRoute("/_auth/spaces")({
+  validateSearch: (search: Record<string, unknown>): { space?: string } => {
+    const id = search.space;
+    return typeof id === "string" && id.length > 0 && id.length <= 128 && !id.includes("\0") ? { space: id } : {};
+  },
   component: SpacesPage,
   head: () => ({ meta: [{ title: translate(getLanguage(), "title.spaces") }] }),
 });
@@ -42,6 +49,8 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
   const { t } = useI18n();
   const invalidate = useInvalidate();
   const [draft, setDraft] = useState<string | null>(null);
+  const [manage, setManage] = useState(false);
+  const focusHeading = useCallback((node: HTMLHeadingElement | null) => node?.focus(), []);
   // A membership may have ended since this detail was last opened.
   const query = useQuery({
     ...trpc.extras.getSpace.queryOptions({ id: spaceId }),
@@ -61,7 +70,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
   );
   const conversations = useQuery({
     ...trpc.chat.listConversations.queryOptions(undefined),
-    enabled: Boolean(query.data?.space.mine),
+    enabled: manage && Boolean(query.data?.space.mine),
     refetchOnMount: "always",
   });
   const add = useMutation(
@@ -74,12 +83,13 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
     }),
   );
 
-  if (query.isPending || !query.isFetchedAfterMount) return <LoadingLine />;
+  const back = <button type="button" className="space-back" onClick={onBack}>
+    <ArrowLeft aria-hidden="true" size={16} className="rtl:rotate-180" /> {t("extras.spaceBack")}
+  </button>;
+  if (query.isPending || !query.isFetchedAfterMount) return <>{back}<LoadingLine /></>;
   if (query.isError || !query.data) return (
     <section className="mt-6">
-      <Button type="button" variant="outline" onClick={onBack}>
-        <ArrowLeft aria-hidden="true" /> {t("extras.spaceBack")}
-      </Button>
+      {back}
       <ErrorLine />
     </section>
   );
@@ -91,27 +101,62 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
   );
 
   return (
-    <div className="mt-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" /> {t("extras.spaceBack")}
-      </button>
-      <h2 dir="auto" className="mt-2 [overflow-wrap:anywhere] text-[21px] leading-7 font-[650] tracking-[-0.01em]">{space.name}</h2>
-      {space.description && <p dir="auto" className="mt-1 whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere]">{space.description}</p>}
-      <p className="mt-1 text-xs text-muted-foreground">
-        {t("extras.spaceOwner", { name: space.owner.name })} ·{" "}
-        {t("extras.spaceChannels", { count: space.channelCount })}
-        {space.mine ? ` · ${t("extras.spaceMine")}` : ""}
-      </p>
+    <div className="spaces-detail">
+      {back}
+      <header className="space-cover">
+        <SpaceMark seed={space.id} large />
+        <div className="min-w-0">
+          <p className="space-kicker"><Shapes size={14} aria-hidden="true" />{t("extras.spacesTitle")}</p>
+          <h1 ref={focusHeading} tabIndex={-1} dir="auto" className="space-title">{space.name}</h1>
+          {space.description && <p dir="auto" className="space-blurb">{space.description}</p>}
+          <div className="space-meta"><span>{t("extras.spaceOwner", { name: space.owner.name })}</span>
+            <span><Hash size={13} aria-hidden="true" />{t("extras.spaceChannels", { count: space.channelCount })}</span>
+            {space.mine && <span className="space-mine">{t("extras.spaceMine")}</span>}
+          </div>
+        </div>
+      </header>
+      {space.mine && <button type="button" className="space-manage" aria-expanded={manage}
+        aria-controls="space-management" onClick={() => setManage(open => !open)}>
+        <Settings2 size={16} aria-hidden="true" /> {t("post.menuManage")}
+      </button>}
 
-      {(space.rules || space.mine) && (
-        <section className={`${panelCls} mt-5`} aria-labelledby="space-rules">
+      <section className="space-discussions" aria-labelledby="space-discussions-title">
+        <h2 id="space-discussions-title" className="space-section-title"><Layers3 size={17} aria-hidden="true" />{t("extras.cgDiscussions")}</h2>
+        {channels.length ? <ul className="space-channel-list">
+          {channels.map(channel => {
+            const type = t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup");
+            const name = channel.name?.trim() || type;
+            return <li key={channel.id} className={channel.pinned ? "is-pinned" : undefined}>
+              <Link to="/messages/$conversationId" params={{ conversationId: channel.id }} className="space-channel">
+                <UserAvatar name={name} image={channel.imageUrl} className="rounded-xl" />
+                <span className="min-w-0 flex-1">
+                  {channel.pinned && <span className="space-pin"><Pin size={12} aria-hidden="true" />{t("extras.spacePinned")}</span>}
+                  <span dir="auto" className="space-channel-name">{name}</span>
+                  {channel.description && <span dir="auto" className="space-channel-description">{channel.description}</span>}
+                  <span className="space-meta"><span>{type}</span>
+                    <span><Users size={12} aria-hidden="true" />{t("extras.cgMembers", { count: channel.memberCount })}</span>
+                    {channel.joined === true && <span className="space-join-state"><Check size={12} aria-hidden="true" />{t("extras.spaceJoined")}</span>}
+                    {channel.joined === false && channel.type === "channel" && channel.isPublic && <span>{t("extras.spacePreview")}</span>}
+                  </span>
+                </span>
+                <ArrowUpRight size={16} className="shrink-0 text-muted-foreground rtl:-rotate-90" aria-hidden="true" />
+              </Link>
+              {space.mine && manage && channel.canPin && <Button type="button" variant="outline" size="sm"
+                className="space-pin-action min-h-11" disabled={guide.isPending}
+                aria-label={t(channel.pinned ? "extras.spaceUnpinName" : "extras.spacePinName", { name })}
+                onClick={() => guide.mutate({ action: "pin", spaceId, conversationId: channel.pinned ? null : channel.id })}>
+                {t(channel.pinned ? "extras.spaceUnpin" : "extras.spacePin")}
+              </Button>}
+            </li>;
+          })}
+        </ul> : <EmptyBox>{t("extras.spaceNoChannels")}</EmptyBox>}
+      </section>
+
+      {(space.rules || (space.mine && manage)) && (
+        <section className="space-rules" aria-labelledby="space-rules">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="space-rules" className="text-[17px] font-semibold">{t("extras.spaceRules")}</h3>
-            {space.mine && draft === null && (
+            <h2 id="space-rules" className="space-section-title"><BookOpen size={16} aria-hidden="true" />{t("extras.spaceRules")}</h2>
+            {space.mine && manage && draft === null && (
               <Button
                 variant="outline"
                 className="min-h-11 rounded-full"
@@ -122,7 +167,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
               </Button>
             )}
           </div>
-          {space.mine && draft !== null ? (
+          {space.mine && manage && draft !== null ? (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -146,7 +191,7 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
                   disabled={guide.isPending} onClick={() => setDraft(null)}>
                   {t("common.cancel")}
                 </Button>
-                <Button type="submit" className="min-h-11 rounded-full"
+                <Button type="submit" className="space-primary min-h-11 rounded-full"
                   disabled={guide.isPending || draft.trim() === (space.rules ?? "")}>
                   {t("common.save")}
                 </Button>
@@ -160,63 +205,9 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
         </section>
       )}
 
-      {channels.length ? (
-        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
-          {channels.map((channel) => (
-            <li key={channel.id} className="flex flex-wrap items-center">
-              <Link
-                to="/messages/$conversationId"
-                params={{ conversationId: channel.id }}
-                className="flex min-h-11 min-w-0 flex-[1_1_14rem] items-center gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-              >
-                <UserAvatar
-                  name={channel.name ?? t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup")}
-                  image={channel.imageUrl}
-                />
-                <span className="min-w-0 flex-1">
-                  {channel.pinned && (
-                    <span className="flex items-center gap-1 text-xs font-medium text-primary-text">
-                      <Pin className="size-3 shrink-0" aria-hidden="true" /> {t("extras.spacePinned")}
-                    </span>
-                  )}
-                  <span className="block truncate text-sm font-semibold">{channel.name}</span>
-                  {channel.description && (
-                    <span className="block truncate text-sm text-muted-foreground">{channel.description}</span>
-                  )}
-                  <span className="block text-xs text-muted-foreground">
-                    {t(channel.type === "channel" ? "extras.cgChannel" : "extras.cgGroup")} ·{" "}
-                    {t("extras.cgMembers", { count: channel.memberCount })}
-                    {channel.joined === true && <> · {t("extras.spaceJoined")}</>}
-                    {channel.joined === false && channel.type === "channel" && channel.isPublic && (
-                      <> · {t("extras.spacePreview")}</>
-                    )}
-                  </span>
-                </span>
-              </Link>
-              {space.mine && channel.canPin && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mx-4 my-2 min-h-11 rounded-full"
-                  aria-label={t(channel.pinned ? "extras.spaceUnpinName" : "extras.spacePinName", { name: channel.name ?? "" })}
-                  disabled={guide.isPending}
-                  onClick={() => guide.mutate({ action: "pin", spaceId, conversationId: channel.pinned ? null : channel.id })}
-                >
-                  {t(channel.pinned ? "extras.spaceUnpin" : "extras.spacePin")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="mt-5">
-          <EmptyBox>{t("extras.spaceNoChannels")}</EmptyBox>
-        </div>
-      )}
-
-      {space.mine && (
-        <div className={`${panelCls} mt-6`}>
+      {space.mine && <section id="space-management" hidden={!manage}>
+        {manage && <>
+        <div className="space-management-panel">
           <h3 className="text-[17px] leading-6 font-semibold">{t("extras.spaceAddConversation")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("extras.spaceChooseConversation")}</p>
           {conversations.isPending ? (
@@ -248,34 +239,54 @@ function SpaceDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void 
             </ul>
           )}
         </div>
-      )}
-      {space.mine && <DeleteSpaceControl key={space.id} spaceId={space.id} name={space.name} onExit={onBack} />}
+        <DeleteSpaceControl key={space.id} spaceId={space.id} name={space.name} onExit={onBack} />
+        </>}
+      </section>}
     </div>
   );
 }
 
 function SpacesPage() {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
+  const copy = spaceDirectoryCopy(language);
   const invalidate = useInvalidate();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [openSpaceId, setOpenSpaceId] = useState<string | null>(null);
+  const { space: openSpaceId } = Route.useSearch();
+  const router = useRouter();
+  const navigate = Route.useNavigate();
+  const [term, setTerm] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
   const listSection = useRef<HTMLElement>(null);
-  const focusListOnReturn = useRef(false);
+  const fromList = useRef<string | null>(null);
+  const previouslyOpen = useRef<string | undefined>(openSpaceId);
   useEffect(() => {
-    if (!openSpaceId && focusListOnReturn.current) {
-      focusListOnReturn.current = false;
-      listSection.current?.focus();
+    if (!openSpaceId && previouslyOpen.current) {
+      // Restore the exact card following a detail visit, or the directory
+      // itself if deletion removed the card or the URL was entered directly.
+      const card = document.getElementById(`open-space-${previouslyOpen.current}`);
+      (card ?? listSection.current)?.focus();
+      fromList.current = null;
     }
+    previouslyOpen.current = openSpaceId;
   }, [openSpaceId]);
-  const spaces = useQuery(trpc.extras.listSpaces.queryOptions());
+  const spaces = useQuery({ ...trpc.extras.listSpaces.queryOptions(), enabled: !openSpaceId });
+  const items = (spaces.data?.items ?? []) as Space[];
+  const terms = foldLocalSearch(term).trim().split(/\s+/u).filter(Boolean);
+  const visible = items.filter(space => {
+    if (onlyMine && !space.mine) return false;
+    const searchable = foldLocalSearch([space.name, space.description, space.owner.name, space.owner.username].filter(Boolean).join(" "));
+    return terms.every(part => searchable.includes(part));
+  });
   const create = useMutation(
     trpc.extras.createSpace.mutationOptions({
       onSuccess: async (space) => {
         toast.success(t("extras.spaceCreated"));
         setName("");
         setDescription("");
-        setOpenSpaceId(space.id);
+        fromList.current = space.id;
+        await navigate({ search: { space: space.id } });
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -284,16 +295,22 @@ function SpacesPage() {
 
   return (
     <SocialAppShell activePage="messages">
-      <section ref={listSection} tabIndex={-1} aria-label={t("extras.spacesTitle")} className="py-6 outline-none sm:py-8">
-        <RoomHeading title={t("extras.spacesTitle")} subtitle={t("extras.spacesSubtitle")} icon={Shapes} />
+      <section ref={listSection} tabIndex={-1} aria-label={t("extras.spacesTitle")} className="spaces-workspace">
         {openSpaceId ? (
           <SpaceDetail key={openSpaceId} spaceId={openSpaceId} onBack={() => {
-            focusListOnReturn.current = true;
-            setOpenSpaceId((current) => current === openSpaceId ? null : current);
+            if (fromList.current === openSpaceId && router.history.canGoBack()) router.history.back();
+            else void navigate({ search: {}, replace: true });
           }} />
         ) : (
           <>
-            <CreateDisclosure label={t("extras.spaceCreate")} className="mt-6" panelClassName="mt-4">
+            <header className="spaces-intro">
+              <SpaceMark large />
+              <div className="min-w-0">
+                <h1 className="space-title">{t("extras.spacesTitle")}</h1>
+                <p className="space-blurb">{t("extras.spacesSubtitle")}</p>
+              </div>
+            </header>
+            <CreateDisclosure label={t("extras.spaceCreate")} className="spaces-create" panelClassName="mt-3">
             <form
               className={`${panelCls} space-y-4`}
               onSubmit={(event) => {
@@ -312,52 +329,52 @@ function SpacesPage() {
                   <input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
                 </label>
               </div>
-              <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}>
+              <Button type="submit" className="space-primary min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}>
                 <Orbit className="size-4" aria-hidden="true" /> {t("extras.spaceCreate")}
               </Button>
             </form>
             </CreateDisclosure>
 
-            <div className="mt-8">
-              {spaces.isPending ? (
-                <LoadingLine />
-              ) : spaces.isError ? (
-                <ErrorLine />
-              ) : !spaces.data.items.length ? (
+            {items.length > 0 && <div className="spaces-toolbar">
+              <div className="spaces-search">
+                <Search size={16} aria-hidden="true" />
+                <input ref={search} type="search" dir="auto" maxLength={200} aria-label={copy.search}
+                  placeholder={copy.search} value={term} onChange={event => setTerm(event.target.value)} />
+                {term && <button type="button" aria-label={t("search.clear")}
+                  onClick={() => { setTerm(""); search.current?.focus(); }}><X size={15} aria-hidden="true" /></button>}
+              </div>
+              <div role="group" aria-label={t("extras.spacesTitle")} className="spaces-filter">
+                <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>{t("common.all")}</button>
+                <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>{copy.yours}</button>
+              </div>
+            </div>}
+            <div className="spaces-directory">
+              {spaces.isPending ? <LoadingLine /> : spaces.isError ? <ErrorLine /> : !items.length ? (
                 <EmptyBox>{t("extras.spaceEmpty")}</EmptyBox>
-              ) : (
-                <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
-                  {(spaces.data.items as Space[]).map((space) => (
-                    <li key={space.id} className="min-w-0">
-                      <button
-                        type="button"
-                        aria-labelledby={`space-open-${space.id} space-name-${space.id}`}
-                        className="group flex h-full w-full cursor-pointer flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-start shadow-(--shadow-card) transition-colors hover:border-primary/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-                        onClick={() => setOpenSpaceId(space.id)}
-                      >
-                        <span className="flex w-full items-start gap-3">
-                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary-text">
-                            <Orbit className="size-5" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span id={`space-name-${space.id}`} dir="auto" className="block text-base font-semibold leading-snug [overflow-wrap:anywhere]">{space.name}</span>
-                            <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">{t("extras.spaceOwner", { name: space.owner.name })}</span>
-                          </span>
-                          <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary-text rtl:rotate-180" aria-hidden="true" />
-                        </span>
-                        {space.description && (
-                          <span dir="auto" className="line-clamp-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{space.description}</span>
-                        )}
-                        <span className="mt-auto flex w-full flex-wrap gap-x-2 gap-y-1 border-t border-border pt-2.5 text-xs text-muted-foreground">
-                          <span>{t("extras.spaceChannels", { count: space.channelCount })}</span>
-                          {space.mine && <span className="font-medium text-primary-text">{t("extras.spaceMine")}</span>}
-                        </span>
-                        <span className="sr-only" id={`space-open-${space.id}`}>{t("extras.open")}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              ) : !visible.length ? (
+                <div role="status" className="space-no-results">
+                  <Compass size={23} aria-hidden="true" />
+                  <p>{t("beta5.searchNoResults")}</p>
+                  <button type="button" onClick={() => { setTerm(""); setOnlyMine(false); search.current?.focus(); }}>{copy.clear}</button>
+                </div>
+              ) : <ul className="space-grid">
+                {visible.map(space => <li key={space.id}>
+                  <Link id={`open-space-${space.id}`} to="/spaces" search={{ space: space.id }}
+                    className="space-tile" aria-labelledby={`space-open-${space.id} space-name-${space.id}`}
+                    onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) fromList.current = space.id; }}>
+                    <span className="space-tile-head"><SpaceMark seed={space.id} />
+                      {space.mine && <span className="space-mine">{t("extras.spaceMine")}</span>}
+                      <ChevronRight className="space-tile-arrow rtl:rotate-180" size={17} aria-hidden="true" />
+                    </span>
+                    <span id={`space-name-${space.id}`} dir="auto" className="space-tile-title">{space.name}</span>
+                    {space.description && <span dir="auto" className="space-tile-desc">{space.description}</span>}
+                    <span className="space-meta"><span>{t("extras.spaceOwner", { name: space.owner.name })}</span>
+                      <span><Hash size={13} aria-hidden="true" />{t("extras.spaceChannels", { count: space.channelCount })}</span>
+                    </span>
+                    <span className="sr-only" id={`space-open-${space.id}`}>{t("extras.open")}</span>
+                  </Link>
+                </li>)}
+              </ul>}
             </div>
           </>
         )}

@@ -5,7 +5,7 @@ import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff,
+  Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff, Plus,
   Radio, Search, SquareArrowOutUpRight, Users, X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -26,6 +26,8 @@ import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import { GroupInvitations } from "./group-invitations";
+import { OfficialConversationRow } from "./official-inbox";
+import { officialInboxCopy } from "@/lib/i18n/official-inbox";
 import { ConversationListAvatar } from "./conversation-list-avatar";
 import { conversationAvatarKey, conversationImagesScopeKey } from "./conversation-images";
 
@@ -216,7 +218,7 @@ function CreateDialog({
           )}
         </div>
         <div className="flex shrink-0 gap-2 border-t border-border px-5 py-3">
-          <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={create.isPending || !name.trim()}>
+          <Button type="submit" className="min-h-11 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/90" disabled={create.isPending || !name.trim()}>
             {create.isPending ? t("chat.creating") : t("chat.create")}
           </Button>
           <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={onClose}>
@@ -231,10 +233,12 @@ function CreateDialog({
 
 export function ConversationList({
   activeId,
+  officialSelected = false,
   myId,
   initialInvite,
 }: {
   activeId?: string;
+  officialSelected?: boolean;
   myId?: string;
   initialInvite?: string;
 }) {
@@ -344,6 +348,12 @@ export function ConversationList({
     conversationId: string;
   })[];
 
+  // The system thread is not a DM and has no unread, archived or folder
+  // state. Never synthesize a user, unread badge, timestamp or presence.
+  const officialQuery = query.trim().replace(/^@/, "").toLocaleLowerCase(language);
+  const showOfficial = Boolean(myId) && folder === "all" && !unreadOnly &&
+    officialInboxCopy[language][0].toLocaleLowerCase(language).includes(officialQuery);
+
   const timeLabel = (iso: string | null) => {
     const info = conversationTimeKind(iso);
     if (!info || !iso) return "";
@@ -397,18 +407,6 @@ export function ConversationList({
   return (
     <div className="flex min-h-0 flex-col">
       {myId && <GroupInvitations key={myId} viewerId={myId} />}
-      <div className="flex flex-wrap gap-2 px-1 pb-3">
-        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateKind("group")}>
-          <Users className="size-4" aria-hidden="true" /> {t("chat.newGroup")}
-        </Button>
-        <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setCreateKind("channel")}>
-          <Radio className="size-4" aria-hidden="true" /> {t("chat.newChannel")}
-        </Button>
-        <Button type="button" variant="ghost" className="min-h-11 rounded-full font-semibold" aria-expanded={showInvite} onClick={() => setShowInvite((v) => !v)}>
-          <MessageSquarePlus className="size-4" aria-hidden="true" /> {t("chat.joinByInvite")}
-        </Button>
-      </div>
-
       {showInvite && (
         <form
           className="mb-3 flex gap-2 px-1"
@@ -424,7 +422,7 @@ export function ConversationList({
             aria-label={t("chat.inviteCode")}
             className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 font-mono text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
-          <Button type="submit" className="min-h-11 shrink-0 rounded-full font-semibold" disabled={joinByInvite.isPending || !inviteCode.trim()}>
+          <Button type="submit" className="min-h-11 shrink-0 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/90" disabled={joinByInvite.isPending || !inviteCode.trim()}>
             {t("chat.join")}
           </Button>
         </form>
@@ -442,6 +440,17 @@ export function ConversationList({
             className="min-h-11 w-full rounded-xl border border-border bg-secondary py-2 ps-9 pe-3 text-base outline-none transition-colors duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<button type="button" aria-label={t("chat.create")} title={t("chat.create")}
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" />}>
+            <Plus className="size-5" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className="max-w-[calc(100vw-2rem)]">
+            <DropdownMenuItem className="min-h-11" onClick={() => setCreateKind("group")}><Users aria-hidden="true" />{t("chat.newGroup")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onClick={() => setCreateKind("channel")}><Radio aria-hidden="true" />{t("chat.newChannel")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onClick={() => setShowInvite(v => !v)}><MessageSquarePlus aria-hidden="true" />{t("chat.joinByInvite")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {folder !== "requests" && (
           <button
             type="button"
@@ -537,24 +546,25 @@ export function ConversationList({
               ))}
             </ul>
           )
-        ) : listQuery.isPending ? (
-          <MessagesSkeleton />
-        ) : listQuery.isError ? (
-          <div className="px-4 py-8 text-center">
-            <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
-            <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void listQuery.refetch()}>
-              {t("common.tryAgain")}
-            </Button>
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState
-            illustration="messages"
-            title={query ? t("chat.noResults") : unreadOnly ? t("room.noUnread") : t("chat.emptyTitle")}
-            body={query || unreadOnly ? undefined : t("chat.emptyBody")}
-          />
-        ) : (
-          <ul className="divide-y divide-border">
-            {items.map((item) => {
+        ) : <>
+          {listQuery.isPending ? (
+            <MessagesSkeleton />
+          ) : listQuery.isError ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+              <Button type="button" variant="outline" className="mt-3 min-h-11 rounded-full font-semibold" onClick={() => void listQuery.refetch()}>
+                {t("common.tryAgain")}
+              </Button>
+            </div>
+          ) : items.length === 0 && !showOfficial ? (
+            <EmptyState
+              illustration="messages"
+              title={query ? t("chat.noResults") : unreadOnly ? t("room.noUnread") : t("chat.emptyTitle")}
+              body={query || unreadOnly ? undefined : t("chat.emptyBody")}
+            />
+          ) : null}
+          <ul className="divide-y divide-border empty:hidden">
+            {!listQuery.isPending && !listQuery.isError && items.map((item) => {
               const name = conversationName(item, myId) || t("contentUi.unnamedConversation");
               const unread = item.unreadCount > 0;
               return (
@@ -570,12 +580,12 @@ export function ConversationList({
                       <span className="relative shrink-0">
                         <ConversationListAvatar conversation={item} name={name} viewerId={myId} />
                         {item.type === "channel" && (
-                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-accent text-primary-text ring-1 ring-border">
                             <Hash className="size-3" aria-hidden="true" />
                           </span>
                         )}
                         {item.type === "group" && (
-                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-accent text-primary-text ring-1 ring-border">
                             <Users className="size-3" aria-hidden="true" />
                           </span>
                         )}
@@ -594,7 +604,7 @@ export function ConversationList({
                             {preview(item)}
                           </span>
                           {unread && (
-                            <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold tabular-nums text-primary-foreground">
+                            <span className="flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-foreground px-1 text-[0.625rem] font-semibold tabular-nums text-background">
                               {item.unreadCount > 99 ? `${formatNumber(99)}+` : formatNumber(item.unreadCount)}
                             </span>
                           )}
@@ -664,8 +674,9 @@ export function ConversationList({
                 </li>
               );
             })}
+            {showOfficial && <OfficialConversationRow selected={officialSelected} />}
           </ul>
-        )}
+        </>}
       </div>
 
       {createKind && <CreateDialog kind={createKind} onClose={() => setCreateKind(null)} />}

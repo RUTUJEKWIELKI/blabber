@@ -1,19 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { MessagesSquare } from "lucide-react";
+import { Select } from "@blabber/ui/components/select";
+import { Inbox, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
 import { hasMessageShareResume, readMessageShare, takeMessageShare, type MessageShare } from "@/lib/message-share";
 
-import { RoomMark } from "@/components/common-room-masthead";
 import { ContentTabs } from "@/components/content-tabs";
 import { chat, type ChatMessage } from "@/components/chat/chat-api";
 import { CallHistory, ChatPrivacySettings } from "@/components/chat/chat-settings";
 import { ChannelCatalog } from "@/components/chat/channel-catalog";
 import { ConversationList } from "@/components/chat/conversation-list";
 import { StickerPackShareBanner } from "@/components/chat/etap1-panels";
-import { OfficialInbox } from "@/components/chat/official-inbox";
 import { PrivateTokenNotices } from "@/components/chat/private-token-notices";
 import { LiveRooms } from "@/components/chat/live-rooms";
 import { EmptyState } from "@/components/empty-state";
@@ -99,12 +98,19 @@ function MessagesPage() {
   return (
     <SocialAppShell activePage="messages">
       <section className="py-3 sm:py-4">
-        <header className="room-masthead mt-0 mb-0 py-3">
-          <div className="room-masthead-copy">
-            <h1 className="room-masthead-title">{t("chat.title")}</h1>
-            <p>{t("chat.subtitle")}</p>
+        <header className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card text-primary-text"><Inbox className="size-5" aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("chat.title")}</h1>
+              <p className="hidden text-sm text-muted-foreground sm:block">{t("chat.subtitle")}</p>
+            </div>
           </div>
-          <RoomMark className="room-masthead-mark" />
+          <div className="min-w-0 max-w-full sm:hidden">
+            <Select aria-label={t("chat.title")} value={view} onValueChange={value => setView(value as View)}
+              className="w-auto max-w-full rounded-xl text-sm font-medium"
+              options={tabs.map(tab => ({ value: tab.id, label: tab.label }))} />
+          </div>
         </header>
         {stickerPack && (
           <div className="mt-4">
@@ -118,12 +124,11 @@ function MessagesPage() {
           active={view}
           onChange={setView}
           tabs={tabs}
-          className="mt-3 grid grid-cols-3 rounded-xl shadow-none md:flex [&>button]:min-w-0 [&>button]:px-2 [&>button]:text-xs [&>button]:whitespace-normal [&>button]:[overflow-wrap:anywhere] md:[&>button]:px-3 md:[&>button]:text-sm"
+          className="hidden rounded-xl shadow-none sm:flex"
         />
 
         <div className="mt-3" id="messages-panel" role="tabpanel" aria-labelledby={`messages-panel-${view}`}>
           {view === "conversations" && myId && <PrivateTokenNotices key={myId} userId={myId} />}
-          {view === "conversations" && <OfficialInbox />}
           {view === "conversations" && (
             <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[clamp(16rem,30%,20rem)_minmax(0,1fr)]">
               <ConversationList key={invite ?? ""} myId={myId} initialInvite={invite} />

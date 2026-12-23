@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-overlay";
+import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
@@ -38,6 +38,7 @@ import { ConversationSettings, wallpaperClass } from "./chat-settings";
 import { ChatComposer } from "./composer";
 import { ReactionPicker } from "./stickers";
 import { ThreadViewport } from "./thread-viewport";
+import "./thread-studio.css";
 
 type Panel = "none" | "settings" | "gallery" | "search";
 
@@ -53,7 +54,7 @@ function ConversationActionsMenu({ actions, buttonClass }: { actions: Conversati
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label={label} className="w-56">
         {actions.map(({ label: title, icon: Icon, run }) => (
-          <DropdownMenuItem key={title} className="wrap-anywhere" onClick={run}>
+          <DropdownMenuItem key={title} className="min-h-11 wrap-anywhere" onClick={run}>
             <Icon className="size-4 shrink-0" aria-hidden="true" />
             {title}
           </DropdownMenuItem>
@@ -127,12 +128,12 @@ function MessageMedia({ message }: { message: ChatMessage }) {
   if (message.mediaType === "image" || message.mediaType === "gif" || message.mediaType === "sticker") {
     return (
       <a href={message.mediaUrl} target="_blank" rel="noreferrer noopener" className="block">
-        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="aspect-[4/3] max-h-80 w-72 max-w-full rounded-2xl object-cover" loading="lazy" decoding="async" />
+        <img src={message.mediaUrl} alt={message.mediaName ?? t("chat.previewPhoto")} className="block h-auto max-h-80 max-w-full rounded-lg object-contain" loading="lazy" decoding="async" />
       </a>
     );
   }
   if (message.mediaType === "video") {
-    return <video src={message.mediaUrl} controls preload="metadata" className="aspect-video max-h-80 w-80 max-w-full rounded-2xl bg-muted" aria-label={t("chat.previewVideo")} />;
+    return <video src={message.mediaUrl} controls preload="metadata" className="block aspect-video max-h-80 w-80 max-w-full rounded-lg bg-muted" aria-label={t("chat.previewVideo")} />;
   }
   if (message.mediaType === "audio") {
     return <audio src={message.mediaUrl} controls preload="metadata" className="w-56 max-w-full" aria-label={t("chat.previewAudio")} />;
@@ -446,9 +447,9 @@ function ScopedThread({
   );
   const lastMineId = [...messages].reverse().find((m) => m.mine && !m.deleted)?.id;
   const iconButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring";
+    "thread-header-button flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-card-foreground";
   const messageAction =
-    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-card aria-expanded:text-card-foreground";
+    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-card-foreground";
   const togglePanel = (next: Exclude<Panel, "none">) => setPanel(current => current === next ? "none" : next);
   const conversationActions: ConversationAction[] = [
     ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name) }] : []),
@@ -468,7 +469,7 @@ function ScopedThread({
   return (
     <div
       ref={fullscreen.ref}
-      className={cn("flex min-h-0 flex-1 flex-col bg-card", fullscreen.className)}
+      className={cn("thread-studio flex min-h-0 min-w-0 flex-1 flex-col bg-card", fullscreen.className)}
       data-conversation-color={conversation.color && ACCENT_HEX[conversation.color] ? conversation.color : undefined}
       style={
         conversation.color && ACCENT_HEX[conversation.color]
@@ -507,45 +508,24 @@ function ScopedThread({
                 <Phone className="size-5" aria-hidden="true" />
               </button>
             )}
-            {!compact && (
-              <span className={cn("flex", !reducedActions && "@[42rem]/conversation:hidden")}>
+            {compact ? (
+              <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
+                <Settings2 className="size-5" aria-hidden="true" />
+              </button>
+            ) : (
+              <>
+                {!reducedActions && <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"}
+                  className={cn(iconButton, "hidden @[37rem]/conversation:flex")} onClick={() => togglePanel("search")}>
+                  <Search className="size-5" aria-hidden="true" />
+                </button>}
                 <ConversationActionsMenu actions={conversationActions} buttonClass={iconButton} />
-              </span>
-            )}
-            {(compact || !reducedActions) && (
-              <span className={cn("items-center gap-0.5", compact ? "flex" : "hidden @[42rem]/conversation:flex")}>
-                {conversation.type === "dm" && !compact && (
-                  <button type="button" aria-label={t("chat.videoCall")} title={t("chat.videoCall")} className={iconButton} onClick={() => startCall(conversationId, "video", name)}>
-                    <Video className="size-5" aria-hidden="true" />
-                  </button>
-                )}
-                {!compact && (
-                  <>
-                    <button type="button" aria-label={t("chat.searchInConversation")} title={t("chat.searchInConversation")} aria-pressed={panel === "search"} className={iconButton} onClick={() => togglePanel("search")}>
-                      <Search className="size-5" aria-hidden="true" />
-                    </button>
-                    <button type="button" aria-label={t("chat.gallery")} title={t("chat.gallery")} aria-pressed={panel === "gallery"} className={iconButton} onClick={() => togglePanel("gallery")}>
-                      <Images className="size-5" aria-hidden="true" />
-                    </button>
-                    <FullscreenToggleButton
-                      isFullscreen={fullscreen.isFullscreen}
-                      onToggle={() => void fullscreen.toggle()}
-                      enterLabel={t("chat.fullscreen")}
-                      exitLabel={t("chat.exitFullscreen")}
-                      className={iconButton}
-                    />
-                  </>
-                )}
-                <button type="button" aria-label={t("chat.settings")} title={t("chat.settings")} aria-pressed={panel === "settings"} className={iconButton} onClick={() => togglePanel("settings")}>
-                  <Settings2 className="size-5" aria-hidden="true" />
-                </button>
-              </span>
+              </>
             )}
           </div>
         </section>
 
         {announcement && (
-          <details data-conversation-announcement className="group mx-2 mb-2 min-w-0 rounded-lg border border-border border-s-2 border-s-primary bg-accent px-2 @[36rem]/conversation:mx-4">
+          <details data-conversation-announcement className="group mx-2 mb-2 min-w-0 rounded-lg border-s-2 border-s-primary-text bg-accent px-2.5 @[36rem]/conversation:mx-4">
             <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center gap-2 rounded-md text-xs focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               <Megaphone aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
               <strong className="shrink-0 font-semibold">{t("chat.announcement")}</strong>
@@ -573,7 +553,7 @@ function ScopedThread({
             autoFocus
             className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
-          <ul className="mt-2 max-h-[40dvh] divide-y divide-border overflow-y-auto overscroll-contain">
+          <ul className="mt-2 divide-y divide-border">
             {((searchResults.data?.items ?? searchResults.data ?? []) as ChatMessage[]).map((message) => (
               <li key={message.id} className="py-2 text-sm">
                 <span className="font-semibold">{message.sender?.name}</span>{" "}
@@ -582,15 +562,19 @@ function ScopedThread({
               </li>
             ))}
           </ul>
-          {searchQuery.trim().length >= 2 && !searchResults.isPending && !(searchResults.data?.items ?? searchResults.data)?.length && (
-            <p className="mt-2 text-sm text-muted-foreground">{t("chat.noResults")}</p>
+          {searchQuery.trim().length >= 2 && (
+            searchResults.isError ? <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => void searchResults.refetch()}>{t("common.tryAgain")}</Button>
+            </div> : searchResults.isPending ? <p className="mt-2 text-sm text-muted-foreground" role="status">{t("common.loading")}</p> :
+              !(searchResults.data?.items ?? searchResults.data)?.length && <p className="mt-2 text-sm text-muted-foreground">{t("chat.noResults")}</p>
           )}
         </div>
       )}
 
       {panel === "gallery" && (
         <div className="max-h-[42%] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-b border-border px-4 py-3">
-          <div className="flex gap-1" role="group" aria-label={t("chat.gallery")}>
+          <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-muted p-1" role="group" aria-label={t("chat.gallery")}>
             {(
               [
                 ["media", t("chat.galleryMedia")],
@@ -604,15 +588,20 @@ function ScopedThread({
                 aria-pressed={galleryKind === kind}
                 onClick={() => setGalleryKind(kind)}
                 className={cn(
-                  "min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-                  galleryKind === kind ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border text-muted-foreground",
+                  "min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+                  galleryKind === kind ? "bg-card font-semibold text-card-foreground shadow-sm" : "text-muted-foreground hover:text-card-foreground",
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          {galleryQuery.isPending ? (
+          {galleryQuery.isError ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-destructive" role="alert">{t("chat.loadError")}</p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => void galleryQuery.refetch()}>{t("common.tryAgain")}</Button>
+            </div>
+          ) : galleryQuery.isPending ? (
             <p className="mt-3 text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
           ) : !(galleryQuery.data?.items ?? galleryQuery.data)?.length ? (
             <p className="mt-3 text-sm text-muted-foreground">{t("chat.galleryEmpty")}</p>
@@ -629,7 +618,7 @@ function ScopedThread({
               )}
             </div>
           ) : (
-            <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain px-4 pb-4">
+            <ul className="divide-y divide-border">
               {((galleryQuery.data?.items ?? galleryQuery.data) as (ChatMessage & { url?: string })[]).map((item) => (
                 <li key={item.id}>
                   <a
@@ -690,7 +679,10 @@ function ScopedThread({
               </Button>
             </div>
           ) : mergedMessages.length === 0 ? (
-            <p className="mx-auto max-w-sm py-10 text-center text-sm leading-6 text-muted-foreground">{t("chat.emptyThread")}</p>
+            <div className="thread-empty-state">
+              <MessageSquare aria-hidden="true" className="size-9 rounded-xl border border-border bg-card p-2 text-primary-text" />
+              <p>{t("chat.emptyThread")}</p>
+            </div>
           ) : (
             <>
               {range.topSpacer > 0 && <div aria-hidden="true" style={{ height: range.topSpacer }} />}
@@ -701,8 +693,8 @@ function ScopedThread({
               return (
                 <div key={`${group.dayKey}-${first.id}`}>
                   {showDay && (
-                    <p className="my-4 text-center">
-                      <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                    <p className="thread-day-rule">
+                      <span>
                         {dayLabel(first.createdAt)}
                       </span>
                     </p>
@@ -716,27 +708,28 @@ function ScopedThread({
                     const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
                     const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
                     return (
-                      <div key={message.id} data-chat-message="" className={cn("flex gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-3" : "mt-1")}>
+                      <div key={message.id} data-chat-message="" data-direction={mine ? "outgoing" : "incoming"} className={cn("thread-entry flex items-start gap-1.5 sm:gap-2", mine ? "flex-row-reverse" : "flex-row", index === 0 ? "mt-4" : "mt-1.5")}>
                         {!mine && conversation.type !== "dm" && (
-                          <span className="w-9 shrink-0">
+                          <span className="w-8 shrink-0 self-end">
                             {index === group.messages.length - 1 && (
                               <UserAvatar name={message.sender.name} image={message.sender.image} size="sm" />
                             )}
                           </span>
                         )}
-                        <div className={cn("min-w-0 max-w-[85%] sm:max-w-[75%]", mine && "flex flex-col items-end")}>
+                        <div className="thread-entry-content">
                           {!mine && conversation.type !== "dm" && index === 0 && (
                             <p className="mb-0.5 px-1 text-xs font-semibold text-primary-text">{message.sender.name}</p>
                           )}
+                          <div className="thread-envelope" data-compact-tools={reducedActions || undefined}>
                           <div
                             className={cn(
-                              "relative w-fit max-w-full rounded-2xl px-3 py-2 text-[15px] leading-[1.35] [overflow-wrap:anywhere]",
+                              "thread-entry-bubble relative w-fit min-w-0 rounded-2xl px-3 py-2.5 text-[15px] leading-[1.5] [overflow-wrap:anywhere]",
                               message.deleted
                                 ? "border border-dashed border-border text-muted-foreground italic"
                                 : stickerText && !message.mediaUrl
                                   ? "bg-transparent px-1 text-5xl leading-tight"
                                   : mine
-                                    ? "rounded-ee-md border border-primary-text/25 bg-[color-mix(in_srgb,var(--card)_86%,var(--primary-text))] text-card-foreground"
+                                    ? "rounded-ee-md border border-primary-text/20 bg-[color-mix(in_srgb,var(--card)_90%,var(--primary))] text-card-foreground"
                                     : "rounded-es-md border border-border bg-card text-card-foreground",
                             )}
                           >
@@ -754,7 +747,7 @@ function ScopedThread({
                               <>
                                 <MessageMedia message={message} />
                                 {message.poll ? (
-                                  <div className="w-56 max-w-[calc(100vw-7rem)]">
+                                  <div className="w-56 max-w-full">
                                     <p className="font-semibold">{message.poll.question}</p>
                                     <div className="mt-2 space-y-1.5">
                                       {options.map((option, optionIndex) => (
@@ -787,7 +780,7 @@ function ScopedThread({
                               </>
                             )}
                             {!message.deleted && (
-                              <p className={cn("mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-card-foreground", mine && "justify-end")}>
+                              <p className={cn("mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[color:color-mix(in_srgb,var(--muted-foreground)_75%,var(--card-foreground))] tabular-nums", mine && "justify-end")}>
                                 <time dateTime={message.createdAt} title={formatDateTime(message.createdAt, language)}>
                                   {formatClockTime(message.createdAt, language)}
                                 </time>
@@ -805,82 +798,8 @@ function ScopedThread({
                             )}
                           </div>
 
-                          {message.reactions?.length > 0 && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {message.reactions.map((reaction) => (
-                                <button
-                                  key={reaction.emoji}
-                                  type="button"
-                                  aria-pressed={reaction.mine}
-                                  aria-label={`${t("contentUi.react", { emoji: reaction.emoji })} · ${formatNumber(reaction.count)}`}
-                                  onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
-                                  className={cn(
-                                    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
-                                    reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card",
-                                  )}
-                                >
-                                  {reaction.emoji} <span className="tabular-nums">{formatNumber(reaction.count)}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {mine && !message.deleted && (
-                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground" role="status">
-                              {(() => {
-                                const status = messageStatus({
-                                  createdAt: message.createdAt,
-                                  optimistic: message.localStatus ?? null,
-                                  others: otherSync,
-                                });
-                                return (
-                                  <>
-                                    <span>
-                                      {status === "sending"
-                                        ? t("etap1.statusSending")
-                                        : status === "error"
-                                          ? t("etap1.statusError")
-                                          : status === "read"
-                                            ? t("etap1.statusRead")
-                                            : status === "delivered"
-                                              ? t("etap1.statusDelivered")
-                                              : t("etap1.statusSent")}
-                                    </span>
-                                    {status === "error" && message.payload && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOptimistic((rows) =>
-                                            rows.map((row) =>
-                                              row.id === message.id
-                                                ? { ...row, localStatus: "sending" as const }
-                                                : row,
-                                            ),
-                                          );
-                                          void retrySend.mutateAsync(message.payload).then(message.onConfirmed, () => undefined);
-                                        }}
-                                        className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                                      >
-                                        {t("etap1.retry")}
-                                      </button>
-                                    )}
-                                  </>
-                                );
-                              })()}
-                            </p>
-                          )}
-
-                          {mine && message.id === lastMineId && readers.length > 0 && (
-                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
-                              <CheckCheck className="size-3.5 text-primary-text" aria-hidden="true" />
-                              {conversation.type === "dm"
-                                ? t("chat.seen")
-                                : t("chat.seenBy", { names: new Intl.ListFormat(language).format(readers.map((r) => r.nickname || r.name)) })}
-                            </p>
-                          )}
-
                           {!message.deleted && (
-                            <div className="relative mt-0.5 flex w-max max-w-full flex-wrap">
+                            <div className="thread-entry-tools relative flex shrink-0">
                               {!reducedActions && (
                                 <>
                                   <button
@@ -1004,6 +923,82 @@ function ScopedThread({
                                 />
                               </AnchoredOverlay>
                             </div>
+                          )}
+
+                          </div>
+
+                          {message.reactions?.length > 0 && (
+                            <div className="mt-1 flex max-w-full flex-wrap gap-1">
+                              {message.reactions.map((reaction) => (
+                                <button
+                                  key={reaction.emoji}
+                                  type="button"
+                                  aria-pressed={reaction.mine}
+                                  aria-label={`${t("contentUi.react", { emoji: reaction.emoji })} · ${formatNumber(reaction.count)}`}
+                                  onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
+                                  className={cn(
+                                    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
+                                    reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card",
+                                  )}
+                                >
+                                  {reaction.emoji} <span className="tabular-nums">{formatNumber(reaction.count)}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {mine && !message.deleted && (
+                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground" role="status">
+                              {(() => {
+                                const status = messageStatus({
+                                  createdAt: message.createdAt,
+                                  optimistic: message.localStatus ?? null,
+                                  others: otherSync,
+                                });
+                                return (
+                                  <>
+                                    <span>
+                                      {status === "sending"
+                                        ? t("etap1.statusSending")
+                                        : status === "error"
+                                          ? t("etap1.statusError")
+                                          : status === "read"
+                                            ? t("etap1.statusRead")
+                                            : status === "delivered"
+                                              ? t("etap1.statusDelivered")
+                                              : t("etap1.statusSent")}
+                                    </span>
+                                    {status === "error" && message.payload && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOptimistic((rows) =>
+                                            rows.map((row) =>
+                                              row.id === message.id
+                                                ? { ...row, localStatus: "sending" as const }
+                                                : row,
+                                            ),
+                                          );
+                                          void retrySend.mutateAsync(message.payload).then(message.onConfirmed, () => undefined);
+                                        }}
+                                        className="min-h-11 cursor-pointer rounded-xl px-2 font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                                      >
+                                        {t("etap1.retry")}
+                                      </button>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </p>
+                          )}
+
+                          {mine && message.id === lastMineId && readers.length > 0 && (
+                            <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground">
+                              <CheckCheck className="size-3.5 text-primary-text" aria-hidden="true" />
+                              {conversation.type === "dm"
+                                ? t("chat.seen")
+                                : t("chat.seenBy", { names: new Intl.ListFormat(language).format(readers.map((r) => r.nickname || r.name)) })}
+                            </p>
                           )}
 
                           {commentsFor === message.id && conversation.type === "channel" && (

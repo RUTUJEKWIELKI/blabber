@@ -85,8 +85,10 @@ function RootComponent() {
         <AstryxTheme>
           <I18nProvider>
             <MaintenanceGate>
-              <AnnouncementBanner />
-              <Outlet />
+              <div className="app-route-frame contents">
+                <AnnouncementBanner />
+                <Outlet />
+              </div>
               <Beta7Chrome />
               <ExternalLinks />
             </MaintenanceGate>

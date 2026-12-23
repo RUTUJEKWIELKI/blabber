@@ -344,7 +344,7 @@ function ScopedComposer({
   }
 
   const toolButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
+    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-card-foreground disabled:opacity-50";
 
   if (disabled) {
     return (
@@ -552,8 +552,8 @@ function ScopedComposer({
             fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
           />
         )}
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end">
-          <div className="flex min-w-0 flex-[1_1_auto] items-end gap-1">
+        <div className="thread-compose-desk">
+          <div className="thread-compose-field">
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<button type="button" className={`${toolButton} shrink-0 sm:hidden`} aria-label={t("composer.options")} />}
@@ -614,13 +614,13 @@ function ScopedComposer({
               placeholder={t("chat.messagePlaceholder")}
               aria-label={t("chat.messagePlaceholder")}
               maxLength={4000}
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+              className="text-card-foreground"
             />
             {text.trim() || attachment ? (
               <Button
                 type="button"
                 size="icon"
-                className="rounded-xl"
+                className="size-11 shrink-0 rounded-xl bg-foreground text-background hover:bg-foreground hover:text-background"
                 aria-label={t("chat.send")}
                 disabled={send.isPending || uploading}
                 onClick={() => void submit()}
@@ -633,7 +633,7 @@ function ScopedComposer({
               </button>
             )}
           </div>
-          <div className="hidden flex-wrap items-center sm:flex">
+          <div className="thread-compose-accessories hidden sm:flex">
             <input
               ref={fileRef}
               type="file"
