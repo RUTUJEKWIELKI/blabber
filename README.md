@@ -30,7 +30,9 @@ admin panel, in one TypeScript monorepo you run on your own infrastructure.
 describe earlier snapshots, not the current deployment.
 
 - **Direct messages are not end-to-end encrypted.** The server stores
-  message content. [E2EE is a design document](docs/e2ee-plan.md).
+  message content. A separate, disabled-by-default [experimental secure
+  inbox](docs/e2ee-self-host.md) does not protect legacy history. See the
+  [E2EE threat model and release plan](docs/e2ee-plan.md).
 - **Use a compatible database.** The application uses `PrismaNeon`,
   while migration tools use PostgreSQL directly. Successful migrations
   against a plain Docker database do not prove the app can query it.
@@ -254,7 +256,8 @@ and the repository runbooks below.
 - [Design system](docs/design-system.md) — tokens and components
 - [Admin panel](docs/admin.md) — roles, permissions, moderation
 - [Deployment](docs/deployment.md) — production Compose and HTTPS
-- [E2EE plan](docs/e2ee-plan.md) — why messages are not end-to-end encrypted yet
+- [E2EE plan](docs/e2ee-plan.md) — why ordinary messages are not end-to-end encrypted yet
+- [Experimental secure inbox](docs/e2ee-self-host.md) — isolated local two-person text pilot
 
 ## Contributing
 

@@ -484,19 +484,19 @@ per component.
 Unless noted, conversation events include top-level `conversationId`
 and actor `userId`. Extra fields below are top-level unless shown inside
 `payload`. Most go to **other active participants**, not the actor.
-Use events to invalidate cached data and refetch as the current viewer.
+Use events to invalidate cached data and refetch as the current viewer. Message events no longer embed a message DTO, even for scheduled sends: clients that previously displayed streamed content must read the authorized history endpoint instead. This reduces data sent through Redis and SSE; it does not encrypt message history.
 
 | Event | Fields and delivery |
 | --- | --- |
 | `conversation` | Creation, membership or shared settings (including avatar/banner) changed. Payload absent or `{ requestPending }`, `{ requestAccepted }` or `{ role }`. Some changes go only to affected accounts, not the whole conversation. |
-| `message` | Top-level `message`. Immediate and scheduled sends also reach pending recipients. Forwards go to other active participants. A scheduled worker event has only `id, conversationId, sender, content, mediaUrl, mediaType, mediaName, sticker, scheduledAt, createdAt, mine` in `message`. |
-| `message-edited` | Top-level `message` after editing, pinning or voting. |
+| `message` | `payload: { messageId }` when available. Immediate and scheduled sends can also reach pending recipients. Forwards go to other active participants. |
+| `message-edited` | `payload: { messageId }` after editing, pinning or voting. |
 | `message-deleted` | `payload: { messageId }`. Refetch the tombstone. |
-| `reaction` | Top-level `message` and `payload: { messageId, emoji }`. The event does not say whether the reaction was added or removed. |
+| `reaction` | `payload: { messageId }`. Refetch current reactions; neither the emoji nor message content travels in the stream. |
 | `typing` | No payload. Resolve the name from participants. |
 | `read` | `payload: { readAt }`. |
 | `delivered` | `payload: { deliveredAt }`. |
-| `channel-comment` | `payload: { messageId, comment }` or `payload: { messageId, deletedCommentId }`. |
+| `channel-comment` | `payload: { messageId }` for both additions and removals. Refetch the comments for that channel post. |
 | `incoming-call` | Top-level `callId` and `payload: { kind, callerId }`. |
 | `call-signal` | Top-level `callId` and `payload: { signalType, data, signalId }`. `conversationId` is omitted for calls without a linked conversation. Absent signal data arrives as null in SSE but as an empty object in polling. |
 | `live` | Top-level `userId`, optional `roomId` and one of the payloads below. No conversation ID required. |
@@ -508,7 +508,7 @@ Use events to invalidate cached data and refetch as the current viewer.
 **`live` payloads:** text-room updates include `roomId` and go to the
 other present participants. The payload is `{ joined: true }`,
 `{ left: true }`, `{ handRaised, role }`, `{ speakerUserId, role }`,
-`{ reaction, messageId }`, `{ message }` or `{ ended: true }`.
+`{ messageId }` for a new message or reaction, or `{ ended: true }`.
 For media sessions, `{ waiting: true, sessionId }` goes to the host,
 `{ decision, sessionId }` or `{ role, sessionId }` goes to the affected
 user, and `{ ended: true, sessionId }` goes to other approved and waiting

@@ -556,7 +556,7 @@ type ChatWrite = {
 /** A message must never commit without its attachment, receipt or publication state. */
 async function writeChatMessage(
   ctx: { db: Context["db"]; session: Ctx["session"] },
-  conversation: { type: string; disappearingSeconds: number | null },
+  conversation: { type: string; disappearingSeconds: number | null; plaintextWritesClosed?: boolean },
   input: ChatWrite,
 ) {
   const { conversationId, clientMessageId, forwardedFromId } = input;
@@ -570,6 +570,8 @@ async function writeChatMessage(
     const membership = () => requireParticipant(current, conversationId, { allowRequest: dm && !forwardedFromId });
     const peerStatus = () => requireDmWriteAccess(current, conversationId, forwardedFromId ? "forward" : "send");
     let member = await membership();
+    // The trigger is authoritative even when this snapshot predates closure.
+    if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     let pending = dm && await peerStatus() === "request";
     if (pending || member.status === "request") {
       // Both sides lock the same request row. A concurrent first reply may
@@ -723,6 +725,7 @@ export const chatRouter = router({
     const inviteModerator = participant?.status === "active" && isModeratorRole(participant.role);
     return {
       ...summary,
+      plaintextWritesClosed: conversation.plaintextWritesClosed === true,
       description: conversation.description,
       announcement: conversation.announcement,
       disappearingSeconds: conversation.disappearingSeconds,

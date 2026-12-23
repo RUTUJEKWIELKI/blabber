@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Select } from "@blabber/ui/components/select";
-import { Inbox, MessagesSquare } from "lucide-react";
+import { Inbox, MessagesSquare, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { optionalStringParam } from "@/lib/search-params";
@@ -21,6 +21,8 @@ import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
+import { pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
+import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 
 // Index route, sibling of messages.$conversationId — NOT its parent.
 // As messages.tsx this page was the parent layout of the thread route
@@ -67,7 +69,7 @@ function FavoritesPanel() {
 }
 
 function MessagesPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = Route.useRouteContext();
   const { pathname, searchStr, hash } = useLocation();
   const navigate = useNavigate();
@@ -112,6 +114,9 @@ function MessagesPage() {
               options={tabs.map(tab => ({ value: tab.id, label: tab.label }))} />
           </div>
         </header>
+        {pilotHomeserver() && <a href={SECURE_INBOX_PATH} className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <Shield className="size-4 shrink-0" aria-hidden="true" />{secureInboxCopy(language).title}
+        </a>}
         {stickerPack && (
           <div className="mt-4">
             <StickerPackShareBanner token={stickerPack} />

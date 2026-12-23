@@ -1,0 +1,10 @@
+version: 1
+disable_existing_loggers: true
+# Local pilot; no request/error bodies, token-bearing URIs or event traces.
+# Use the container healthcheck and pilot.sh check instead of access logs.
+handlers:
+  discard:
+    class: logging.NullHandler
+root:
+  handlers: [discard]
+  level: WARNING

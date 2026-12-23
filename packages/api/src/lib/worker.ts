@@ -49,8 +49,8 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
     if (meta?.publishedAt) return null;
     const message = await tx.message.findUniqueOrThrow({
       where: { id: messageId },
-      include: {
-        sender: { select: { id: true, name: true, username: true, image: true } },
+      select: {
+        id: true, conversationId: true, senderId: true,
         conversation: { select: { type: true } },
       },
     });
@@ -105,19 +105,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
     type: "message",
     conversationId: message.conversationId,
     userId: message.senderId,
-    message: {
-      id: message.id,
-      conversationId: message.conversationId,
-      sender: message.sender,
-      content: message.content,
-      mediaUrl: message.mediaUrl,
-      mediaType: message.mediaType,
-      mediaName: message.mediaName,
-      sticker: message.sticker,
-      scheduledAt: message.scheduledAt?.toISOString() ?? null,
-      createdAt: message.createdAt.toISOString(),
-      mine: false,
-    },
+    payload: { messageId: message.id },
   });
   log("published scheduled message", { messageId: message.id });
   return true;

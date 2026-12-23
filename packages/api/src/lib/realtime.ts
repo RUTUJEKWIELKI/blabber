@@ -30,6 +30,32 @@ export type RealtimeEvent = {
   payload?: unknown;
 };
 
+const messageHints = new Set(["message", "message-edited", "message-deleted", "reaction", "channel-comment"]);
+const record = (value: unknown) => value && typeof value === "object" ? value as Record<string, unknown> : undefined;
+
+/**
+ * Chat listeners refetch as their own account. Never fan an author's full
+ * DTO (which can include signed media links, private polls and excerpts) out
+ * through an SSE stream or Redis. Apply on inbound Redis too during upgrades.
+ * Signaling and LiveKit controls are separate protocols, not text messages.
+ */
+export function realtimeWireEvent(event: RealtimeEvent): RealtimeEvent {
+  const payload = record(event.payload);
+  const liveText = event.type === "live" && payload && ("message" in payload || "reaction" in payload || "messageId" in payload);
+  if (!messageHints.has(event.type) && !liveText) {
+    return event.type === "call-signal" ? event : redactRestrictedContent(event);
+  }
+  const messageId = payload?.messageId ?? record(event.message)?.id ?? record(payload?.message)?.id;
+  return {
+    type: event.type,
+    ...(typeof event.id === "string" && { id: event.id }),
+    ...(typeof event.conversationId === "string" && { conversationId: event.conversationId }),
+    ...(typeof event.roomId === "string" && { roomId: event.roomId }),
+    ...(typeof event.userId === "string" && { userId: event.userId }),
+    ...(typeof messageId === "string" && { payload: { messageId } }),
+  };
+}
+
 export type RealtimeListener = (event: RealtimeEvent) => void;
 
 const listeners = new Map<string, Set<RealtimeListener>>();
@@ -66,7 +92,7 @@ export function initRealtimeRedis(env: Record<string, string | undefined> = proc
     url,
     onEnvelope: (envelope) => {
       if (!deduper.check(envelope.id)) return;
-      deliverLocal(envelope.userIds, envelope.event as RealtimeEvent);
+      deliverLocal(envelope.userIds, realtimeWireEvent(envelope.event as RealtimeEvent));
     },
   });
   return true;
@@ -98,7 +124,7 @@ export function publish(userIds: Iterable<string>, event: RealtimeEvent): void {
   initRealtimeRedis();
   const ids = [...new Set(userIds)];
   if (!ids.length) return;
-  const safe = event.type === "call-signal" ? event : redactRestrictedContent(event);
+  const safe = realtimeWireEvent(event);
   const withId: RealtimeEvent = { ...safe, id: event.id ?? randomUUID() };
   deduper.check(withId.id!);
   deliverLocal(ids, withId);

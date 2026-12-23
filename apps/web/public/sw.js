@@ -44,7 +44,7 @@ self.addEventListener("activate", (event) => {
 
 function isNeverCached(url) {
   return (
-    /^\/(?:api|rss|feed|og|oembed|link-preview|docs|events|health)(?:\/|$)/.test(url.pathname) ||
+    /^\/(?:api|rss|feed|og|oembed|link-preview|docs|events|health|secure-messages|_matrix)(?:\/|$)/.test(url.pathname) ||
     url.pathname === "/docs.md" ||
     url.pathname === "/sitemap.xml" ||
     url.pathname.startsWith("/trpc") ||

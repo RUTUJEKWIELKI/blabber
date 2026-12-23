@@ -292,6 +292,8 @@ model Space {
 }
 
 model Conversation {
+  /// One-way fence for legacy writers, not an E2EE capability or claim.
+  plaintextWritesClosed Boolean @default(false)
   id                  String    @id @default(cuid())
   // dm | group | channel
   type                String
@@ -457,6 +459,8 @@ model CallSignal {
 }
 
 model LiveRoom {
+  /// One-way fence for text and reactions; does not encrypt audio or video.
+  plaintextWritesClosed Boolean @default(false)
   id           String    @id @default(cuid())
   title        String
   hostId       String

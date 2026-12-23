@@ -76,7 +76,7 @@ async function resolveThread(tx: Tx, target: Target) {
       botId: target.botId,
       ...(asBot ? { id: target.threadId } : { userId: target.userId }),
     },
-    select: { id: true, userId: true, userBlocked: true, botBlocked: true, replyUntil: true },
+    select: { id: true, userId: true, userBlocked: true, botBlocked: true, replyUntil: true, plaintextWritesClosed: true },
   });
   if (asBot && !thread) inaccessible();
   const userId = thread?.userId ?? target.userId;
@@ -94,7 +94,7 @@ async function resolveThread(tx: Tx, target: Target) {
   ]);
   if (!user || (user.suspendedUntil && user.suspendedUntil > new Date()) ||
       state?.deactivatedAt || deletion || blocked || userId === ownerId) inaccessible();
-  const stopped = !!(thread?.userBlocked || thread?.botBlocked);
+  const stopped = !!(thread?.userBlocked || thread?.botBlocked || thread?.plaintextWritesClosed);
   if (stopped && target.tokenId !== undefined) inaccessible();
   return { asBot, thread, stopped };
 }
@@ -106,7 +106,7 @@ export async function listBotThreads(db: Database, actor: ChatActor, before?: st
     if (ownerId !== actor.userId) inaccessible();
     const where = {
       botId: actor.botId,
-      ...(actor.tokenId !== undefined ? { userBlocked: false, botBlocked: false } : {}),
+      ...(actor.tokenId !== undefined ? { userBlocked: false, botBlocked: false, plaintextWritesClosed: false } : {}),
       user: {
         blocking: { none: { blockedId: ownerId } },
         blockedBy: { none: { blockerId: ownerId } },
@@ -120,7 +120,7 @@ export async function listBotThreads(db: Database, actor: ChatActor, before?: st
       where, take: pageSize + 1,
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      select: { id: true, userId: true, updatedAt: true, replyUntil: true },
+      select: { id: true, userId: true, updatedAt: true, replyUntil: true, plaintextWritesClosed: true },
     });
     const page = rows.slice(0, pageSize);
     const userId = { in: page.map((row) => row.userId) };
@@ -133,7 +133,7 @@ export async function listBotThreads(db: Database, actor: ChatActor, before?: st
     return {
       threads: page.filter((row) => !hidden.has(row.userId)).map((row) => ({
         threadId: row.id, updatedAt: row.updatedAt.toISOString(),
-        canReply: !!row.replyUntil && row.replyUntil > new Date(),
+        canReply: !row.plaintextWritesClosed && !!row.replyUntil && row.replyUntil > new Date(),
       })),
       next: rows.length > pageSize ? page.at(-1)!.id : null,
     };

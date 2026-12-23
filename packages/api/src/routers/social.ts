@@ -143,6 +143,7 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
       include: { participants: true },
     });
   } else {
+    if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     const mine = conversation.participants.find((row: any) => row.userId === me);
     if (mine && mine.status !== "active") {
       await db.conversationParticipant.update({

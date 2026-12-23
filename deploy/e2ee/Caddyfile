@@ -1,0 +1,51 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	log {
+		level ERROR
+		output discard
+	}
+}
+
+# Only this gateway is published, bound to loopback by Compose.
+:18008 {
+	route {
+		@foreign {
+			header Origin *
+			not header Origin http://localhost:3001
+		}
+		respond @foreign 403
+
+		# Registration is operator-only, using the separate internal listener.
+		@registration path /_matrix/client/*/register /_matrix/client/*/register/*
+		respond @registration 404
+
+		@client path /_matrix/client/*
+		handle @client {
+			header {
+				Access-Control-Allow-Origin "http://localhost:3001"
+				Access-Control-Allow-Headers "Authorization, Content-Type"
+				Access-Control-Allow-Methods "GET, HEAD, POST, PUT, DELETE, OPTIONS"
+				+Vary Origin
+				Cache-Control "private, no-store"
+				Referrer-Policy no-referrer
+				X-Content-Type-Options nosniff
+				-Server
+			}
+			@preflight method OPTIONS
+			respond @preflight 204
+			reverse_proxy {$PILOT_UPSTREAM:synapse:8008} {
+				header_up -Cookie
+				header_up -Referer
+				header_up -Proxy-Authorization
+				header_down -Access-Control-*
+				header_down -Set-Cookie
+				header_down -Cache-Control
+			}
+		}
+
+		# No forwarding of admin, key-server, federation, or discovery routes.
+		respond 404
+	}
+}

@@ -22,6 +22,7 @@ import {
 } from "@/lib/chat-ui";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { officialReadOnly } from "@/lib/i18n/official-inbox";
 import { useModal } from "@/lib/use-modal";
 
 import { estimateMessageHeight, messageStatus, reconcileMessages, windowRange } from "@/lib/chat-sync";
@@ -424,6 +425,15 @@ function ScopedThread({
         </div>
       </div>
     );
+  }
+
+  // The legacy transport never handles envelopes. Do not mount its composer
+  // or attachment controls on a closed generation; there is no fallback.
+  if (conversation.plaintextWritesClosed) {
+    return <section className="space-y-3 px-4 py-10 text-center">
+      <p role="status">{officialReadOnly[language]}</p>
+      {showBack && <Link to="/messages" className="inline-flex min-h-11 items-center text-primary-text underline">{t("chat.backToList")}</Link>}
+    </section>;
   }
 
   const name = conversationName(conversation, myId) || t("contentUi.unnamedConversation");

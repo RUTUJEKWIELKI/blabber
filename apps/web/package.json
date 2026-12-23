@@ -31,6 +31,7 @@
     "better-auth": "catalog:",
     "livekit-client": "^2.26.3",
     "lucide-react": "catalog:",
+    "matrix-js-sdk": "45.4.0",
     "next-themes": "catalog:",
     "qrcode": "^1.5.4",
     "react": "catalog:",

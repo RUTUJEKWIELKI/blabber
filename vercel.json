@@ -45,6 +45,31 @@
       ]
     },
     {
+      "source": "/(secure-messages/?)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), display-capture=(), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         {
@@ -175,6 +200,10 @@
         },
         {
           "source": "/((?:bots|messages|posts|profile|tags|users|users/by-username)/[^/]+/?)",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/(secure-messages/?)",
           "destination": "/index.html"
         }
       ]
@@ -352,22 +381,43 @@
     },
     {
       "source": "/(messages/?)",
-      "has": [{ "type": "query", "key": "invite" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite"
+        }
+      ],
       "destination": {
         "service": "server"
       }
     },
     {
       "source": "/(register/?)",
-      "has": [{ "type": "query", "key": "invite" }],
-      "missing": [{ "type": "query", "key": "invite_continue" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "invite_continue"
+        }
+      ],
       "destination": {
         "service": "server"
       }
     },
     {
       "source": "/(register/?)",
-      "has": [{ "type": "query", "key": "invite_card", "value": "community" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite_card",
+          "value": "community"
+        }
+      ],
       "destination": {
         "service": "server"
       }

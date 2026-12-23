@@ -42,6 +42,7 @@ import { Route as AuthPersonalizeRouteImport } from './routes/_auth/personalize'
 import { Route as AuthPlayRouteImport } from './routes/_auth/play'
 import { Route as AuthProjectsRouteImport } from './routes/_auth/projects'
 import { Route as AuthSearchRouteImport } from './routes/_auth/search'
+import { Route as AuthSecureMessagesRouteImport } from './routes/_auth/secure-messages'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
 import { Route as AuthSpacesRouteImport } from './routes/_auth/spaces'
 import { Route as AuthStatusRouteImport } from './routes/_auth/status'
@@ -222,6 +223,11 @@ const AuthSearchRoute = AuthSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthSecureMessagesRoute = AuthSecureMessagesRouteImport.update({
+  id: '/secure-messages',
+  path: '/secure-messages',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthSettingsRoute = AuthSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -333,6 +339,7 @@ export interface FileRoutesByFullPath {
   '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
+  '/secure-messages': typeof AuthSecureMessagesRoute
   '/settings': typeof AuthSettingsRoute
   '/spaces': typeof AuthSpacesRoute
   '/status': typeof AuthStatusRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
+  '/secure-messages': typeof AuthSecureMessagesRoute
   '/settings': typeof AuthSettingsRoute
   '/spaces': typeof AuthSpacesRoute
   '/status': typeof AuthStatusRoute
@@ -433,6 +441,7 @@ export interface FileRoutesById {
   '/_auth/play': typeof AuthPlayRoute
   '/_auth/projects': typeof AuthProjectsRoute
   '/_auth/search': typeof AuthSearchRoute
+  '/_auth/secure-messages': typeof AuthSecureMessagesRoute
   '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/spaces': typeof AuthSpacesRoute
   '/_auth/status': typeof AuthStatusRoute
@@ -484,6 +493,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/projects'
     | '/search'
+    | '/secure-messages'
     | '/settings'
     | '/spaces'
     | '/status'
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/projects'
     | '/search'
+    | '/secure-messages'
     | '/settings'
     | '/spaces'
     | '/status'
@@ -583,6 +594,7 @@ export interface FileRouteTypes {
     | '/_auth/play'
     | '/_auth/projects'
     | '/_auth/search'
+    | '/_auth/secure-messages'
     | '/_auth/settings'
     | '/_auth/spaces'
     | '/_auth/status'
@@ -845,6 +857,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSearchRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/secure-messages': {
+      id: '/_auth/secure-messages'
+      path: '/secure-messages'
+      fullPath: '/secure-messages'
+      preLoaderRoute: typeof AuthSecureMessagesRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/settings': {
       id: '/_auth/settings'
       path: '/settings'
@@ -978,6 +997,7 @@ interface AuthRouteRouteChildren {
   AuthPlayRoute: typeof AuthPlayRoute
   AuthProjectsRoute: typeof AuthProjectsRoute
   AuthSearchRoute: typeof AuthSearchRoute
+  AuthSecureMessagesRoute: typeof AuthSecureMessagesRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
   AuthSpacesRoute: typeof AuthSpacesRoute
   AuthStatusRoute: typeof AuthStatusRoute
@@ -1020,6 +1040,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthPlayRoute: AuthPlayRoute,
   AuthProjectsRoute: AuthProjectsRoute,
   AuthSearchRoute: AuthSearchRoute,
+  AuthSecureMessagesRoute: AuthSecureMessagesRoute,
   AuthSettingsRoute: AuthSettingsRoute,
   AuthSpacesRoute: AuthSpacesRoute,
   AuthStatusRoute: AuthStatusRoute,

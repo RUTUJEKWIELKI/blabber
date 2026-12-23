@@ -57,6 +57,7 @@ export type ConversationSummary = {
 };
 
 export type ConversationDetail = ConversationSummary & {
+  plaintextWritesClosed?: boolean;
   description?: string | null;
   announcement?: string | null;
   disappearingSeconds?: number | null;

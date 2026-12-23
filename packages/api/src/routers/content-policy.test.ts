@@ -79,7 +79,7 @@ test("legacy surfaces and SSE redact without mutating evidence or exposing restr
   const unsubscribe = subscribe("viewer", (event) => received.push(event.message));
   try {
     publish(["viewer"], { type: "message", message: input });
-    assert.deepEqual(received, [clean]);
+    assert.deepEqual(received, [undefined]); // Chat SSE contains no body at all.
   } finally { unsubscribe(); }
 });
 

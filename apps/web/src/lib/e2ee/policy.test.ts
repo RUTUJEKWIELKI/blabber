@@ -1,0 +1,27 @@
+import {describe,it,expect} from "vitest";
+import {validatedPair,normalizedHomeserver,deliveryScope,ciphertextOnly,PAIR_KEY,MEGOLM,type StateRecord} from "./policy";
+const self="@a:example.test",peer="@b:example.test",foreign="@c:example.test",roomId="!example:example.test";
+const item=(type:string,content:Record<string,unknown>,state_key=""):StateRecord=>({type,state_key,content});
+const pair=()=>[item("m.room.create",{[PAIR_KEY]:[self,peer],"m.federate":false}),item("m.room.encryption",{algorithm:MEGOLM}),item("m.room.history_visibility",{history_visibility:"joined"}),item("m.room.join_rules",{join_rule:"invite"}),item("m.room.guest_access",{guest_access:"forbidden"}),item("m.room.member",{membership:"join"},self),item("m.room.member",{membership:"join"},peer)];
+describe("private Matrix pilot policy",()=>{
+ it("binds two joined local users to an immutable room creation event",()=>expect(validatedPair(pair(),self)).toBe(peer));
+ it.each([["join"],["invite"],["leave"],["ban"],["knock"]])("refuses a third member even with %s membership",(membership)=>expect(()=>validatedPair([...pair(),item("m.room.member",{membership},foreign)],self)).toThrow("unsupported-room"));
+ it.each(["m.room.encryption","m.room.create","m.room.join_rules","m.room.history_visibility","m.room.guest_access"])("does not infer missing %s security state",type=>expect(()=>validatedPair(pair().filter(e=>e.type!==type),self)).toThrow("unsupported-room"));
+ it("never sends to a pending invite",()=>{const p=pair();p[p.length-1]=item("m.room.member",{membership:"invite"},peer);expect(()=>validatedPair(p,self)).toThrow();});
+ it.each(["http://matrix.example.test","https://u:pw@matrix.example.test","https://matrix.example.test/?a=b","https://matrix.example.test/f"])("rejects unsafe homeserver configuration",s=>expect(()=>normalizedHomeserver(s)).toThrow());
+ const put=(o:object)=>({method:"PUT",body:JSON.stringify(o)});
+ const room=(ev:string)=>new URL("https://matrix.example.test/_matrix/client/v3/rooms/"+encodeURIComponent(roomId)+"/send/"+ev+"/txn");
+ it("never permits a plaintext SDK room-send request",()=>expect(()=>ciphertextOnly(room("m.room.message"),put({body:"private"}))).toThrow());
+ it.each(["POST","PATCH","GET"])("rejects a room send with unsupported %s verb",method=>expect(()=>ciphertextOnly(room("m.room.encrypted"),{method})).toThrow());
+ it.each(["v4","unstable"])("rejects an unsupported %s room-send API version",version=>expect(()=>ciphertextOnly(new URL(room("m.room.message").href.replace("/v3/","/"+version+"/")),put({body:"private"}))).toThrow());
+ it("rejects a room send with a missing transaction id",()=>expect(()=>ciphertextOnly(new URL(room("m.room.message").href.replace("/txn","")),put({body:"private"}))).toThrow());
+ it("rejects cleartext fields inside an encrypted envelope",()=>expect(()=>ciphertextOnly(room("m.room.encrypted"),put({algorithm:MEGOLM,ciphertext:"ct",session_id:"s",body:"private"}))).toThrow());
+ it("accepts only a well formed room cipher envelope",()=>expect(()=>ciphertextOnly(room("m.room.encrypted"),put({algorithm:MEGOLM,ciphertext:"ct",session_id:"s"}))).not.toThrow());
+ const dest=new URL("https://matrix.example.test/_matrix/client/v3/sendToDevice/m.room.encrypted/txn");
+ const permit={roomId,peer,allowed:new Map([[peer,new Set(["approved"])],[self,new Set(["mine"])]])};
+ it("rejects a recipient arriving between preflight and key distribution",()=>expect(()=>deliveryScope(dest,put({messages:{[foreign]:{x:{}}}}),self,permit)).toThrow());
+ it("rejects an added device or wildcard",()=>{for(const other of ["another","*"])expect(()=>deliveryScope(dest,put({messages:{[peer]:{[other]:{}}}}),self,permit)).toThrow()});
+ it("never sends room keys to other accounts outside explicit send",()=>expect(()=>deliveryScope(dest,put({messages:{[peer]:{approved:{}}}}),self)).toThrow());
+ it("allows explicit verified device ids",()=>expect(()=>deliveryScope(dest,put({messages:{[peer]:{approved:{}}}}),self,permit)).not.toThrow());
+ it("cannot send encrypted content outside an active room",()=>expect(()=>deliveryScope(room("m.room.encrypted"),put({}),self)).toThrow());
+});
