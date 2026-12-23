@@ -75,6 +75,11 @@ function renderHome(...pages: (ReturnType<typeof page> | "INTERNAL_SERVER_ERROR"
   return { calls, checks, badge, router, queryClient, user: userEvent.setup() };
 }
 
+async function refreshFeed(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "More…" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refresh" }));
+}
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("incommon:language", "en");
@@ -135,12 +140,12 @@ describe("home feed", () => {
   it("preserves cards for temporary refresh failures, but hides them if access is denied", async () => {
     const { user } = renderHome(page(["original"]), "INTERNAL_SERVER_ERROR", page(["updated"]), "FORBIDDEN");
     const original = await screen.findByText("original");
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByRole("alert");
     expect(original).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("updated");
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByRole("alert");
     expect(screen.queryByText("updated")).not.toBeInTheDocument();
   });
@@ -204,7 +209,7 @@ describe("home feed", () => {
     await user.click(notice);
     await screen.findByRole("alert");
     expect(scroll).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await refreshFeed(user);
     await screen.findByText("c");
     expect(screen.getAllByRole("article").map(el => el.textContent)).toEqual(["b", "a", "c"]);
   });

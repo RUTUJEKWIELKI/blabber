@@ -1,10 +1,11 @@
+import "./workspace-shell.css";
 import { Button } from "@blabber/ui/components/button";
 import { OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { useModal } from "@/lib/use-modal";
 import { cn } from "@blabber/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Bell, Bookmark, ChevronDown, CircleEllipsis, CircleHelp, Command, Compass, FileText, Hash, Home, MessageCircle, PenLine, Plus, Search, Shield, UserRound, X } from "lucide-react";
+import { Bell, Bookmark, ChevronDown, CircleEllipsis, CircleHelp, Command, Compass, FileText, Hash, Home, MessageCircle, PenLine, Plus, Search, Shield, UserRound, UsersRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
@@ -74,6 +75,7 @@ function RightRail() {
   // appear below, Enter/submit goes to /search with the query.
   const [railQuery, setRailQuery] = useState("");
   const [railSuggestionsOpen, setRailSuggestionsOpen] = useState(false);
+  const [railActiveIndex, setRailActiveIndex] = useState(-1);
   const railTerm = railQuery.trim().replace(/^[@#]/, "");
   const autocomplete = useQuery({
     ...trpc.post.autocomplete.queryOptions({ query: railTerm }),
@@ -90,6 +92,7 @@ function RightRail() {
   ];
   const goSearch = (value: string) => {
     setRailSuggestionsOpen(false);
+    setRailActiveIndex(-1);
     void navigate({ to: "/search", search: value.trim() ? { q: value.trim() } : {} });
   };
   const trending = trendingTags(trendingQuery.data);
@@ -102,7 +105,7 @@ function RightRail() {
           className="relative"
           onSubmit={(event) => {
             event.preventDefault();
-            goSearch(railQuery);
+            goSearch(railSuggestionsOpen && railSuggestions[railActiveIndex] ? railSuggestions[railActiveIndex].value : railQuery);
           }}
         >
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-muted-foreground" strokeWidth={1.8} aria-hidden="true" />
@@ -111,17 +114,28 @@ function RightRail() {
             value={railQuery}
             onChange={(event) => {
               setRailQuery(event.target.value);
+              setRailActiveIndex(-1);
               setRailSuggestionsOpen(true);
             }}
             onFocus={() => setRailSuggestionsOpen(true)}
             onBlur={() => window.setTimeout(() => setRailSuggestionsOpen(false), 150)}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setRailSuggestionsOpen(false);
+              if (event.key === "Escape") {
+                setRailSuggestionsOpen(false);
+                setRailActiveIndex(-1);
+              } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && railSuggestions.length) {
+                event.preventDefault();
+                setRailSuggestionsOpen(true);
+                setRailActiveIndex((index) => event.key === "ArrowDown"
+                  ? (index + 1) % railSuggestions.length
+                  : index <= 0 ? railSuggestions.length - 1 : index - 1);
+              }
             }}
             placeholder={t("search.placeholderShort")}
             aria-label={t("search.placeholderShort")}
             aria-expanded={railSuggestionsOpen && railSuggestions.length > 0}
-            aria-controls="rail-search-suggestions"
+            aria-controls={railSuggestionsOpen && railSuggestions.length ? "rail-search-suggestions" : undefined}
+            aria-activedescendant={railSuggestionsOpen && railSuggestions[railActiveIndex] ? `rail-suggestion-${railActiveIndex}` : undefined}
             role="combobox"
             aria-autocomplete="list"
             className="min-h-11 w-full rounded-xl border border-border bg-card pr-3.5 pl-11 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
@@ -133,17 +147,17 @@ function RightRail() {
               aria-label={t("composer.suggestions")}
               className="absolute inset-x-0 top-full z-(--layer-popover) mt-1.5 overflow-hidden rounded-[12px] border border-border bg-popover p-1.5 text-popover-foreground shadow-(--shadow-popover)"
             >
-              {railSuggestions.map((item) => (
+              {railSuggestions.map((item, index) => (
                 <li key={item.value}>
                   <button
                     type="button"
                     role="option"
-                    aria-selected={false}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      goSearch(item.value);
-                    }}
-                    className="flex min-h-11 w-full cursor-pointer items-center truncate rounded-[8px] px-2.5 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                    id={`rail-suggestion-${index}`}
+                    tabIndex={-1}
+                    aria-selected={railActiveIndex === index}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => goSearch(item.value)}
+                    className="flex min-h-11 w-full cursor-pointer items-center truncate rounded-[8px] px-2.5 text-left text-sm transition-colors hover:bg-muted aria-selected:bg-accent aria-selected:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {item.label}
                   </button>
@@ -152,8 +166,12 @@ function RightRail() {
             </ul>
           )}
         </form>
-        <details className="room-rail-details" onToggle={(event) => setPeopleOpen(event.currentTarget.open)}>
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-suggestions">{t("nav.peopleToFollow")}</summary>
+        <details className="room-rail-details workspace-rail-card" onToggle={(event) => setPeopleOpen(event.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-suggestions">
+            <UsersRound className="size-[18px] text-primary-text" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t("nav.peopleToFollow")}</span>
+            <ChevronDown className="workspace-rail-chevron size-4 text-muted-foreground" aria-hidden="true" />
+          </summary>
           {suggestionsQuery.isPending ? (
             <div className="mt-3">
               <PeopleSkeleton />
@@ -173,7 +191,7 @@ function RightRail() {
           ) : (
             <ul className="mt-1">
               {(suggestionsQuery.data as unknown as PersonSummary[]).map((person) => (
-                <li key={person.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-surface-hover">
+                <li key={person.id} className="workspace-rail-person flex min-w-0 items-center gap-2 py-2">
                   <ProfileHoverCard userId={person.id} name={person.name} align="end">
                   <Link
                     to="/users/$userId"
@@ -200,8 +218,12 @@ function RightRail() {
           )}
         </details>
 
-        <details className="room-rail-details" onToggle={(event) => setTrendingOpen(event.currentTarget.open)}>
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-trending">{t("nav.trending")}</summary>
+        <details className="room-rail-details workspace-rail-card" onToggle={(event) => setTrendingOpen(event.currentTarget.open)}>
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold" id="rail-trending">
+            <Hash className="size-[18px] text-primary-text" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t("nav.trending")}</span>
+            <ChevronDown className="workspace-rail-chevron size-4 text-muted-foreground" aria-hidden="true" />
+          </summary>
           {trendingQuery.isPending ? (
             <div className="mt-3" role="status" aria-label={t("shell.loadingHashtags")}>
               <PeopleSkeleton />
@@ -555,18 +577,20 @@ export default function SocialAppShell({
             const showBadge = badgeCount > 0;
             return (
               <Fragment key={page}>
+              {page === "bookmarks" && <div className="workspace-nav-group hidden lg:block" aria-hidden="true" />}
               <Link
                 {...(page === "profile" ? profileLink : { to })}
                 aria-current={active ? "page" : undefined}
                 aria-label={showBadge ? `${label}, ${t("count.unread", { count: badgeCount })}` : label}
                 className={cn(
-                  "relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-hover md:size-11 md:flex-row md:justify-center md:gap-3.5 md:px-0 lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
+                  "workspace-nav-link relative flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[0.625rem] font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-hover md:size-11 md:flex-row md:justify-center md:gap-3.5 md:px-0 lg:h-11 lg:w-full lg:justify-start lg:px-3.5",
                   mobileHidden && "hidden md:flex",
                   active
                     ? "bg-surface-hover font-semibold text-foreground md:border md:border-border-light md:bg-card md:shadow-(--shadow-card)"
                     : "text-foreground",
                 )}
               >
+                <span className="workspace-nav-marker" aria-hidden="true" />
                 <span className="relative">
                   <Icon data-nav-icon={page} className="size-[22px] shrink-0 md:size-5" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
                   {showBadge && (
@@ -584,7 +608,7 @@ export default function SocialAppShell({
                 <button
                   type="button"
                   onClick={focusComposer}
-                  className="v3-press grid size-11 place-items-center justify-self-center rounded-2xl bg-primary text-primary-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+                  className="workspace-compose v3-press grid size-11 place-items-center justify-self-center rounded-2xl bg-primary text-primary-foreground shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
                 >
                   <Plus className="size-6" aria-hidden="true" />
                   <span className="sr-only">{t("design.newPost")}</span>
@@ -613,7 +637,7 @@ export default function SocialAppShell({
           type="button"
           onClick={focusComposer}
           aria-label={t("design.newPost")}
-          className="v3-press mt-4 hidden size-11 shrink-0 cursor-pointer items-center justify-center self-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:h-11 lg:w-full lg:self-stretch"
+          className="workspace-compose v3-press mt-4 hidden size-11 shrink-0 cursor-pointer items-center justify-center self-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex lg:h-11 lg:w-full lg:self-stretch"
         >
           <PenLine className="size-5 shrink-0 lg:hidden" strokeWidth={1.8} aria-hidden="true" />
           <span className="sr-only lg:not-sr-only">{t("design.newPost")}</span>
@@ -625,7 +649,7 @@ export default function SocialAppShell({
               {...profileLink}
               aria-label={me.username ? `${me.name} (@${me.username})` : me.name}
               aria-current={activePage === "profile" ? "page" : undefined}
-              className="flex min-h-11 items-center justify-center gap-3 rounded-[10px] p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
+              className="workspace-account-card flex min-h-11 items-center justify-center gap-3 rounded-[10px] p-1.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:justify-start lg:px-3"
             >
               <UserAvatar name={me.name} image={me.image} size="sm" />
               <span className="hidden min-w-0 flex-1 lg:block">
@@ -640,7 +664,7 @@ export default function SocialAppShell({
       </div>
 
       <div className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
-        <header className="sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
+        <header className="workspace-mobile-header sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <button
             type="button"
             aria-label={t("nav.more")}

@@ -71,6 +71,7 @@ export function PostComposer({
   parentId,
   placeholder,
   autoFocus = false,
+  compactEntry = false,
   onPosted,
   className,
   quotedPost,
@@ -87,6 +88,8 @@ export function PostComposer({
   draftKey?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  /** Home offers the real editor, without its secondary controls until writing starts. */
+  compactEntry?: boolean;
   onPosted?: (post: unknown) => void;
   className?: string;
 }) {
@@ -139,6 +142,7 @@ export function PostComposer({
     previewFeedPreferences() ? FEED_LANGUAGES.find(item => item === storedOptions.language) : undefined);
   const [gallery, setGallery] = useState<string[]>(storedOptions.gallery ?? []);
   const [showPreview, setShowPreview] = useState(false);
+  const [editingStarted, setEditingStarted] = useState(false);
   const [focused, setFocused] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -197,6 +201,7 @@ export function PostComposer({
 
   const resetEditor = () => {
     attemptRef.current = null;
+    setEditingStarted(false);
     richEditor.resetHistory();
     setContent("");
     setArticleTitle("");
@@ -358,6 +363,10 @@ export function PostComposer({
   const expanded =
     fullscreen.isFullscreen || focused || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
     showPoll || showImage || optionsOpen || showPreview;
+  // Once opened, keep the full desk while focus is in a portalled menu or a
+  // file chooser. A restored audience/attachment must never look like a new draft.
+  const compactIdle = compactEntry && standalone && !editingStarted && !expanded &&
+    !optionsActive && !error && !uploadingImage && !dragOver && !savedAt && !saveFailed;
   const maxLength = parentId || quotedPost || mode === "post" ? MAX_POST_LENGTH : mode === "thread" ? MAX_THREAD_LENGTH : MAX_ARTICLE_LENGTH;
   const remaining = maxLength - content.length;
   const progress = Math.min(content.length / maxLength, 1);
@@ -515,6 +524,8 @@ export function PostComposer({
   return (
     <form
       ref={fullscreen.ref}
+      data-entry-idle={compactIdle || undefined}
+      data-home-entry={compactEntry || undefined}
       aria-labelledby={standalone ? `${fieldId}-heading` : undefined}
       className={cn(
         "drafting-desk @container min-w-0 rounded-2xl border border-border bg-card p-3 text-card-foreground sm:p-4",
@@ -568,7 +579,7 @@ export function PostComposer({
         {standalone && (
           <header className="drafting-desk-mast">
             <h2 id={`${fieldId}-heading`} className="drafting-desk-title">{t("design.newPost")}</h2>
-            <section
+            {!compactIdle && <section
               role="group"
               aria-label={t("social.composerMode")}
               className="drafting-desk-modes"
@@ -588,11 +599,11 @@ export function PostComposer({
                   <span>{t(`social.mode.${value}`)}</span>
                 </Button>
               ))}
-            </section>
+            </section>}
           </header>
         )}
 
-        <header className="flex min-w-0 items-center gap-2.5">
+        {!compactIdle && <header className="flex min-w-0 items-center gap-2.5">
           <UserAvatar name={currentUser.name} image={currentUser.image} className="size-9 shrink-0 text-xs" />
           <section className="drafting-desk-byline min-w-0 flex-1">
             <p className="min-w-0 truncate text-sm font-semibold text-foreground" title={currentUser.name}>{currentUser.name}</p>
@@ -667,10 +678,11 @@ export function PostComposer({
               <X className="size-5" aria-hidden="true" />
             </Button>
           )}
-        </header>
+        </header>}
 
-        <fieldset className="min-w-0 space-y-3" disabled={publishing}>
+        <fieldset className="desk-fields min-w-0 space-y-3" disabled={publishing}>
           <section className="drafting-desk-sheet min-w-0">
+            {compactIdle && <UserAvatar name={currentUser.name} image={currentUser.image} className="desk-entry-avatar size-8 shrink-0 text-xs" />}
             {mode === "article" && standalone && (
               <input
                 aria-label={t("social.articleTitle")}
@@ -709,7 +721,7 @@ export function PostComposer({
               }}
               // Expanding on a footer pointer-down would move that button
               // before pointer-up, cancelling the first tap.
-              onFocus={() => setFocused(true)}
+              onFocus={() => { setFocused(true); if (compactEntry) setEditingStarted(true); }}
               onBlur={dismissSuggestions}
               onClick={dismissSuggestions}
               onPaste={(event) => {
@@ -911,7 +923,7 @@ export function PostComposer({
               {tMessage(error)}
             </p>
           )}
-          <footer className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t border-border pt-3">
+          <footer className="desk-actions flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 border-t border-border pt-3">
             {!parentId && (
               <section className="flex min-w-0 items-center gap-0.5">
                 <Button

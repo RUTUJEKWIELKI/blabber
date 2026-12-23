@@ -106,6 +106,8 @@ describe("profile editor", () => {
     await renderEditor();
     const file = new File(["example"], "portrait.png", { type: "image/png" });
     await actor.upload(screen.getByLabelText("Change profile photo"), file);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    await actor.click(screen.getByRole("button", { name: "Use original" }));
     expect(mocks.upload).toHaveBeenCalledWith(file, "avatar");
     expect(screen.getByLabelText("Upload banner image")).toBeDisabled();
     const save = screen.getByRole("button", { name: "Save profile images and extras" });

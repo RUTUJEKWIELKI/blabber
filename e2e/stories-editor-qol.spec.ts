@@ -52,7 +52,9 @@ test("move a story sticker on the canvas, undo a whole gesture and publish its p
     expect(["localhost", "127.0.0.1", "[::1]"]).toContain(new URL(url).hostname);
   }
   const user = await register(page, uniqueUser("sticker"));
-  const stories = page.getByRole("button", { name: "Stories", exact: true });
+  const feedMenu = page.locator(".stream-toolbar").getByRole("button", { name: "More…", exact: true });
+  const stories = page.getByRole("menuitem", { name: "Stories", exact: true });
+  await feedMenu.click();
   await stories.click();
   const bar = page.getByRole("region", { name: "Stories", exact: true });
   await bar.getByRole("button", { name: "Add story", exact: true }).click();
@@ -89,6 +91,7 @@ test("move a story sticker on the canvas, undo a whole gesture and publish its p
 
   // Reload first, to verify the server-backed position, not local preview state.
   await page.reload();
+  await feedMenu.click();
   await stories.click();
   const viewerName = `View ${user.name}'s story`;
   await bar.getByRole("button", { name: viewerName, exact: true }).click();

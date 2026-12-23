@@ -25,7 +25,6 @@ import { verificationLabels } from "@/lib/i18n/verification";
 import { VerificationRequest } from "./social/verification-request";
 import { Profile3Sections } from "./social/profile3";
 import { ShareDialog } from "./share-dialog";
-import { AskProfileSection } from "./unique/ask-profile-section";
 
 export { BANNER_STYLES, ProfileBanner } from "./profile-banner";
 
@@ -86,7 +85,7 @@ function SafetyActions({ profile }: { profile: Profile }) {
   const MuteIcon = muted ? Bell : BellOff;
   const BlockIcon = blocked ? ShieldCheck : Ban;
   return (
-    <footer className="flex flex-wrap justify-end gap-x-1 border-t border-border px-2 py-1 @md:px-4">
+    <footer className="flex flex-wrap items-center gap-x-1 border-t border-border px-2 py-1 @md:px-4">
       <Button
         type="button"
         variant="ghost"
@@ -193,23 +192,23 @@ export function ProfileHeader({
       aria-label={t("common.profileOf", { name: profile.name })}
       className="@container min-w-0 space-y-3 wrap-anywhere"
     >
-      <article className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-(--shadow-card)">
-        <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} compactFallback className="profile-cover" />
-        <header className="grid min-w-0 gap-x-5 gap-y-3 px-4 pt-3 pb-2 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @lg:px-6">
-          <div className="flex min-w-0 items-start gap-3 @lg:gap-4">
+      <article className="identity-record rounded-2xl border border-border bg-card text-card-foreground">
+        <header className="identity-mast">
+          <ProfileBanner bannerUrl={profile.bannerUrl} bannerStyle={profile.bannerStyle} compactFallback className="profile-cover" />
+          <div className="identity-signature">
             <UserAvatar
               name={profile.name}
               image={profile.image}
               size="lg"
               label={t("common.initialsFor", { name: profile.name })}
-              className="relative -mt-8 size-14 rounded-avatar ring-4 ring-card @lg:-mt-10 @lg:size-18 @lg:text-2xl"
+              className="size-14 rounded-2xl @lg:size-16 @lg:text-2xl"
             />
-            <hgroup className="min-w-0 flex-1">
-              <h2 className="wrap-anywhere font-sans text-2xl leading-tight font-bold tracking-tight @lg:text-3xl">{profile.name}</h2>
+            <hgroup className="min-w-0">
+              <h2 className="wrap-anywhere font-sans text-2xl leading-tight font-bold tracking-tight @lg:text-[1.875rem]">{profile.name}</h2>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
                 {profile.username && <span>@{profile.username}</span>}
                 {profile.verified === true && (
-                  <span className="inline-flex items-center gap-1 font-medium text-primary-text">
+                  <span className="identity-trust inline-flex max-w-full items-center gap-1 font-medium text-primary-text">
                     <BadgeCheck aria-hidden="true" className="size-4 shrink-0" />
                     {verificationLabels(language).verified}
                   </span>
@@ -227,7 +226,18 @@ export function ProfileHeader({
               </p>
             </hgroup>
           </div>
-          <div className="flex min-w-0 flex-wrap items-start gap-2 empty:hidden @2xl:col-start-2 @2xl:row-start-1 @2xl:justify-end">
+          <div className="identity-actions">
+            {!previewAsOther && (
+              profile.isSelf ? (
+                <Link to="/settings" search={{ section: "profile" }} className={buttonVariants({ variant: "outline", size: "sm", className: "border-border bg-muted/50 font-semibold hover:bg-accent" })}>
+                  <Pencil className="hidden size-4 @sm:inline" aria-hidden="true" />
+                  {t("profilePage.editProfile")}
+                </Link>
+              ) : (
+                <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
+              )
+            )}
+            {!isOwner && <MessageButton profile={profile} />}
             <IconButton
               ref={shareButtonRef}
               type="button"
@@ -240,26 +250,15 @@ export function ProfileHeader({
             >
               <Share2 className="size-4" aria-hidden="true" />
             </IconButton>
-            {!isOwner && <MessageButton profile={profile} />}
-            {!previewAsOther && (
-              profile.isSelf ? (
-                <Link to="/settings" search={{ section: "profile" }} className={buttonVariants({ variant: "outline", size: "sm", className: "bg-muted/40 hover:bg-accent" })}>
-                  <Pencil className="hidden size-4 @sm:inline" aria-hidden="true" />
-                  {t("profilePage.editProfile")}
-                </Link>
-              ) : (
-                <FollowButton userId={profile.id} name={profile.name} isFollowing={profile.isFollowing} requested={profile.followRequested} />
-              )
-            )}
           </div>
-          <section aria-label={t("social.profile3Title")} className="min-w-0 space-y-2 @2xl:col-span-2">
+          <section aria-label={t("social.profile3Title")} className="identity-notes">
             {profile.statusText && (
-              <p className="w-fit max-w-full border-s-2 border-primary ps-2 py-0.5 text-meta font-medium text-primary-text">
+              <p className="w-fit max-w-full border-s-2 border-primary ps-2.5 py-0.5 text-sm font-medium text-primary-text">
                 {profile.statusText}
               </p>
             )}
             {profile.bio && (
-              <div className="max-w-prose text-body leading-relaxed text-foreground">
+              <div className="max-w-prose text-[1rem] leading-relaxed text-foreground">
                 <RichText content={profile.bio} />
               </div>
             )}
@@ -270,7 +269,7 @@ export function ProfileHeader({
               </p>
             )}
 
-            <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+            <ul className="identity-facts flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
               {location && (
                 <li className="flex items-center gap-1.5">
                   <MapPin className="size-4 shrink-0" aria-hidden="true" />
@@ -393,7 +392,6 @@ export function ProfileHeader({
         previewAsOther={onPreviewAsOtherChange ? previewAsOther : undefined}
         onPreviewAsOtherChange={onPreviewAsOtherChange}
       />
-      <AskProfileSection userId={profile.id} isSelf={profile.isSelf} previewAsOther={previewAsOther} />
       <ShareDialog
         open={shareOpen}
         onClose={() => setShareOpen(false)}
