@@ -1,13 +1,4 @@
-/**
- * Lightweight Core Web Vitals collection (no dependency): LCP, CLS and
- * INP via PerformanceObserver, reported once when the page hides.
- *
- * Reporting is opt-in: set VITE_WEB_VITALS_ENDPOINT to a URL that
- * accepts a JSON POST (sent with navigator.sendBeacon). Without it the
- * metrics are only exposed on `window.__incommonVitals` for manual
- * inspection / Lighthouse-adjacent debugging, and nothing leaves the
- * browser. See docs/performance.md.
- */
+import { measurementEndpoint, readPrivacyChoice, restrictedMeasurementRoute, subscribePrivacyChoice } from "./privacy-choice";
 
 export type VitalName = "LCP" | "CLS" | "INP";
 
@@ -53,89 +44,102 @@ declare global {
   }
 }
 
-let started = false;
+type Cleanup = () => void;
+let stopCurrent: Cleanup | undefined;
 
-/** Start observing; safe to call repeatedly and outside the browser. */
-export function initWebVitals(endpoint?: string): void {
-  if (started || typeof window === "undefined" || typeof PerformanceObserver === "undefined") {
-    return;
-  }
-  started = true;
-
-  const values: Partial<Record<VitalName, number>> = {};
-  let clsValue = 0;
-  let clsSessionValue = 0;
-  let clsSessionStart = 0;
-  let lastShiftAt = 0;
-
-  const observe = (type: string, handler: (entries: PerformanceEntry[]) => void) => {
-    try {
-      const observer = new PerformanceObserver((list) => handler(list.getEntries()));
-      observer.observe({ type, buffered: true } as PerformanceObserverInit);
-    } catch {
-      // Entry type unsupported in this browser; skip that metric.
+/** Install once per bootstrap, replacing stale listeners after hot reload. */
+export function initWebVitals(endpoint?: string, subscribeRoute?: (listener: Cleanup) => Cleanup): Cleanup {
+  stopCurrent?.();
+  const url = measurementEndpoint(endpoint);
+  if (!url || typeof PerformanceObserver === "undefined") return () => {};
+  let endVisit: Cleanup | undefined;
+  let activePath: string | undefined;
+  const sync = () => {
+    const path = window.location.pathname;
+    const allowed = readPrivacyChoice(url.href)?.allowed === true && !restrictedMeasurementRoute(path);
+    if (allowed && endVisit && activePath === path) return;
+    endVisit?.();
+    endVisit = undefined;
+    activePath = undefined;
+    if (allowed) {
+      activePath = path;
+      endVisit = observeVisit(url, path);
     }
   };
+  const unlisten = subscribePrivacyChoice(url.href, sync);
+  const unroute = subscribeRoute?.(sync);
+  sync();
+  const stop = () => {
+    unlisten(); unroute?.(); endVisit?.();
+    if (stopCurrent === stop) stopCurrent = undefined;
+  };
+  stopCurrent = stop;
+  return stop;
+}
 
+function observeVisit(url: URL, path: string): Cleanup {
+  const values: Partial<Record<VitalName, number>> = {};
+  const observers: PerformanceObserver[] = [];
+  const controller = new AbortController();
+  const began = performance.now();
+  const permitted = () => !controller.signal.aborted && window.location.pathname === path && readPrivacyChoice(url.href)?.allowed === true;
+  const observe = (type: string, handler: (entries: PerformanceEntry[]) => void) => {
+    try {
+      const observer = new PerformanceObserver((list) => {
+        if (permitted()) handler(list.getEntries().filter((entry) => entry.startTime >= began));
+      });
+      // Even if consent was stored before this visit, do not replay entries
+      // buffered while the choice or page was ineligible.
+      observer.observe({ type, buffered: false });
+      observers.push(observer);
+    } catch { /* unsupported in this browser */ }
+  };
   observe("largest-contentful-paint", (entries) => {
     const last = entries.at(-1);
     if (last) values.LCP = last.startTime;
   });
-
+  let cls = 0, session = 0, start: number | undefined, previous = 0;
   observe("layout-shift", (entries) => {
     for (const entry of entries as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) {
       if (entry.hadRecentInput) continue;
-      // Session-window CLS (web.dev definition): shifts separated by
-      // >1s start a new window; windows are capped at 5s.
-      if (clsSessionStart && entry.startTime - lastShiftAt > 1000) {
-        clsSessionValue = 0;
-        clsSessionStart = entry.startTime;
+      if (start === undefined || entry.startTime - previous > 1000 || entry.startTime - start >= 5000) {
+        start = entry.startTime; session = 0;
       }
-      if (!clsSessionStart) clsSessionStart = entry.startTime;
-      if (entry.startTime - clsSessionStart < 5000) {
-        clsSessionValue += entry.value;
-        clsValue = Math.max(clsValue, clsSessionValue);
-      }
-      lastShiftAt = entry.startTime;
+      session += entry.value;
+      previous = entry.startTime;
+      cls = Math.max(cls, session);
+      values.CLS = cls;
     }
-    values.CLS = clsValue;
   });
-
   observe("event", (entries) => {
-    for (const entry of entries as Array<PerformanceEntry & { duration: number; interactionId?: number }>) {
-      if (!entry.interactionId) continue;
-      values.INP = Math.max(values.INP ?? 0, entry.duration);
+    for (const entry of entries as Array<PerformanceEntry & { interactionId?: number }>) {
+      if (entry.interactionId) values.INP = Math.max(values.INP ?? 0, entry.duration);
     }
   });
 
   let reported = false;
   const report = () => {
-    if (reported) return;
-    reported = true;
-    const samples = (Object.entries(values) as Array<[VitalName, number]>).map(
-      ([name, value]) => ({
-        name,
-        value: Math.round(value * 1000) / 1000,
-        rating: rateVital(name, value),
-        path: vitalRouteGroup(window.location.pathname),
-      }),
-    );
+    if (reported || !permitted()) return;
+    const samples = (Object.entries(values) as Array<[VitalName, number]>).map(([name, value]) => ({
+      name, value: Math.round(value * 1000) / 1000, rating: rateVital(name, value), path: vitalRouteGroup(path),
+    }));
     if (!samples.length) return;
+    reported = true;
     window.__incommonVitals = samples;
-    if (endpoint && typeof navigator !== "undefined" && navigator.sendBeacon) {
-      try {
-        navigator.sendBeacon(
-          endpoint,
-          new Blob([JSON.stringify({ samples })], { type: "application/json" }),
-        );
-      } catch {
-        // Metrics must never break the page.
-      }
-    }
+    // Unlike sendBeacon, fetch lets us omit cookies, referrers and redirects.
+    void fetch(url.href, {
+      method: "POST", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", keepalive: true,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ samples }), signal: controller.signal,
+    }).catch(() => { /* loss is preferable to a retry after consent changes */ });
   };
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") report();
-  });
+  const onVisibility = () => { if (document.visibilityState === "hidden") report(); };
+  document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", report);
+  return () => {
+    controller.abort();
+    for (const observer of observers) observer.disconnect();
+    delete window.__incommonVitals;
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("pagehide", report);
+  };
 }

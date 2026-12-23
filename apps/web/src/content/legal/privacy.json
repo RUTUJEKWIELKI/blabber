@@ -1,0 +1,204 @@
+{
+  "reviewedOn": "2026-12-23",
+  "effectiveOn": null,
+  "en": {
+    "title": "Privacy policy",
+    "lead": "This preview explains what happens to your data when you use Incommon. It is not yet an effective notice from the operator. The controller’s identity and private contact, the legal bases, actual recipients, transfers and retention schedule still need confirmation.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "What an account needs",
+        "paragraphs": [
+          "Email registration needs a display name, a unique username, an email address and a password. Without them, the email registration form cannot create an account. A bio, avatar, phone number, birthday, gender and location are optional. Adding these details can make it easier for someone to identify you.",
+          "When you sign in, Incommon creates a session. A login record can include the time, IP address and information about your browser or device. This helps detect unfamiliar sign-ins and lets you review sessions. If you choose a supported external sign-in provider, Incommon also receives the provider’s account identifier and the account details it returns."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Who can see your posts and profile",
+        "paragraphs": [
+          "Incommon stores the content you submit, including posts, replies, photos, videos and the audience you select. People can also create data about you by following you, mentioning you, replying, sending an invitation or reporting content. Your username, profile and public posts can appear in searches, link previews or on sites where someone shares a link.",
+          "Before publishing, check the audience. Account settings let you restrict access to selected profile fields, make your account private and manage blocks and mutes. Changing visibility or deleting a post cannot recall a screenshot, a copy already downloaded or a preview saved by another service. A previously shared public media URL can remain accessible separately from the post."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Messages, groups and calls",
+        "paragraphs": [
+          "Direct and group messages are not end-to-end encrypted. The server processes message text, attachments and conversation membership to deliver and display them. Private means the conversation has a restricted audience; it does not mean that only participants’ devices have the technical ability to read it. Recipients can keep their own copies.",
+          "You can change who may message you, call or invite you to groups, and whether to show activity or read receipts. If you join a call, participating devices and any configured call or relay service handle the connection; audio, video or screen content is shared when you turn that feature on."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Why the feed shows you a post",
+        "paragraphs": [
+          "Recommended uses information such as the authors and tags you follow, interests you select, the age of a post and its likes and reposts. It orders posts that pass visibility and safety checks. Private message text and private bookmarks are not ranking inputs in this feed. Choose Latest for chronological order."
+        ],
+        "links": [
+          {
+            "label": "How the feed works",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Safety, reports and service operation",
+        "paragraphs": [
+          "When someone reports content or appeals a decision, Incommon records the relevant account or content, the reason and the review outcome. Staff with the appropriate permission can review reports; administrative actions can create audit records. Sign-in limits and technical logs help operate the service and investigate errors and abuse. The admin dashboard can derive activity totals from posts, messages and sign-ins. Turning off optional browser performance reports does not disable these server functions."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "What goes to other services",
+        "paragraphs": [
+          "Providing the service involves hosting, a database and, for uploads, file storage. Depending on the installation, a mail delivery provider receives the address and contents of an account email, and a browser push service delivers notifications if you enable them. Optional integrations can be absent or self-hosted; their presence in the software does not establish which providers this site uses or in which countries they process data.",
+          "For example, searching for a GIF can send the search terms to the configured GIF service. Asking for a translation can send the post text and target language to a translation service, even when the post is not public. If the compromised-password check is enabled, the server sends a short hash prefix to Have I Been Pwned, not the password or its complete hash.",
+          "If you authorize a bot app, review the permissions on its consent screen. Revoking access stops future authorized use; it does not remove data the app already received. Opening an externally hosted game takes you to another operator’s website, where that operator’s privacy information applies."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies and your device",
+        "paragraphs": [
+          "Incommon uses cookies to keep you signed in and uses browser storage for features such as preferences, drafts and offline files. Use Cookie settings to review optional performance reporting separately from essential functions. Refusing optional reporting does not stop you from using your account. Changing the setting later cannot recall reports already sent."
+        ],
+        "links": [
+          {
+            "label": "Cookie settings",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Export, deactivation and deletion",
+        "paragraphs": [
+          "From Account settings you can request a JSON export. The archive describes which categories were included, unavailable or limited in size. It does not contain passwords or secret tokens. Deactivation is reversible and does not erase the account. Request deletion instead if you want to close it permanently.",
+          "When you request deletion, the app shows the scheduled date. You can cancel during the 30-day grace period. After that period a background task can delete the account. This is not a promise that every database record, file, log, backup or third-party copy disappears on day 30. A download from settings is not a substitute for your legal right to request access."
+        ],
+        "links": [
+          {
+            "label": "Account settings",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Your data protection rights",
+        "paragraphs": [
+          "If the GDPR applies, you can ask for access to your personal data and a copy, correction of inaccurate data and, in the circumstances set out in law, erasure, restriction or portability. You can object to processing based on legitimate interests for reasons relating to your situation. If processing is based on consent, you can withdraw it without affecting the lawfulness of processing before withdrawal.",
+          "You may lodge a complaint with a data protection authority, particularly where you usually live or work or where the alleged infringement occurred. In Poland the authority is the President of the Personal Data Protection Office (UODO). Do not post passwords, identity documents or the contents of private messages to a public issue or post to make a privacy request."
+        ],
+        "links": [
+          {
+            "label": "How to lodge a complaint with UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "pl": {
+    "title": "Polityka prywatności",
+    "lead": "Ten projekt wyjaśnia, co dzieje się z Twoimi danymi podczas korzystania z Incommon. Nie jest jeszcze obowiązującą informacją administratora. Potwierdzenia wymagają jego tożsamość i prywatny kanał kontaktu, podstawy prawne, rzeczywiści odbiorcy, transfery danych i okresy przechowywania.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Dane potrzebne do założenia konta",
+        "paragraphs": [
+          "Rejestracja e-mailem wymaga nazwy wyświetlanej, unikalnej nazwy użytkownika, adresu e-mail i hasła. Bez nich formularz nie utworzy konta. Biogram, awatar, numer telefonu, data urodzenia, płeć i lokalizacja są opcjonalne. Podanie tych danych może ułatwić innym rozpoznanie Cię.",
+          "Gdy się logujesz, Incommon tworzy sesję. Zapis logowania może zawierać czas, adres IP oraz informacje o przeglądarce lub urządzeniu. Pomaga to wykryć nietypowe logowanie i pozwala Ci sprawdzić swoje sesje. Jeśli wybierzesz zewnętrzną usługę logowania, Incommon otrzyma też identyfikator konta u jej dostawcy oraz przekazane przez niego dane konta."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Kto widzi Twoje wpisy i profil",
+        "paragraphs": [
+          "Incommon przechowuje publikowane przez Ciebie wpisy, odpowiedzi, zdjęcia i filmy oraz wybraną grupę odbiorców. Dane dotyczące Ciebie powstają również wtedy, gdy ktoś Cię obserwuje, oznacza, odpowiada, wysyła zaproszenie lub zgłasza treść. Nazwa użytkownika, profil i publiczne wpisy mogą pojawiać się w wynikach wyszukiwania, w podglądach linków lub na stronach, na których ktoś udostępni link.",
+          "Przed publikacją sprawdź odbiorców. W ustawieniach możesz ograniczyć widoczność wybranych danych profilu, ustawić konto jako prywatne oraz zarządzać blokadami i wyciszeniami. Zmiana widoczności lub usunięcie wpisu nie cofnie zrzutu ekranu, pobranej kopii ani podglądu zapisanego przez inny serwis. Udostępniony wcześniej publiczny adres pliku może nadal działać niezależnie od wpisu."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Wiadomości, grupy i połączenia",
+        "paragraphs": [
+          "Wiadomości prywatne i grupowe nie są szyfrowane metodą end-to-end. Serwer przetwarza treść wiadomości, załączniki oraz informacje o uczestnikach, żeby dostarczyć i wyświetlić rozmowę. Prywatność rozmowy oznacza ograniczony krąg odbiorców, a nie to, że techniczną możliwość odczytu mają wyłącznie ich urządzenia. Odbiorcy mogą zachować własne kopie.",
+          "Możesz ustawić, kto może do Ciebie pisać, dzwonić lub zapraszać Cię do grup. Możesz też zmienić widoczność aktywności i potwierdzeń odczytu. Podczas rozmowy połączenie obsługują urządzenia uczestników oraz ewentualna usługa połączeń lub serwer pośredniczący. Dźwięk, obraz z kamery lub zawartość ekranu udostępniasz po włączeniu odpowiedniej funkcji."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Dlaczego widzisz dany wpis",
+        "paragraphs": [
+          "W widoku polecanych wpisów liczą się m.in. obserwowani autorzy i tagi, wybrane przez Ciebie zainteresowania, czas publikacji oraz liczba polubień i udostępnień. System porządkuje wpisy, które już przeszły sprawdzenie widoczności i bezpieczeństwa. Treść prywatnych wiadomości i prywatne zakładki nie służą do ustalania kolejności tego kanału. Aby zobaczyć wpisy chronologicznie, wybierz „Najnowsze”."
+        ],
+        "links": [
+          {
+            "label": "Jak działa kanał wpisów",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Bezpieczeństwo, zgłoszenia i działanie serwisu",
+        "paragraphs": [
+          "Gdy ktoś zgłasza treść lub odwołuje się od decyzji, Incommon zapisuje, jakiego konta lub treści dotyczy sprawa, jej powód i wynik rozpatrzenia. Zgłoszenia mogą sprawdzać osoby z odpowiednimi uprawnieniami. Działania administracyjne mogą trafiać do rejestru. Limity logowania i dzienniki techniczne wspomagają działanie serwisu oraz analizę błędów i nadużyć. Panel administracyjny może obliczać zbiorcze statystyki aktywności na podstawie wpisów, wiadomości i logowań. Wyłączenie opcjonalnych raportów wydajności przeglądarki nie wyłącza tych funkcji serwera."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Co trafia do innych usług",
+        "paragraphs": [
+          "Do działania serwisu potrzebne są hosting i baza danych, a do przesyłania plików również miejsce na ich przechowywanie. Zależnie od instalacji dostawca poczty otrzymuje adres i treść wiadomości dotyczącej konta, a usługa powiadomień przeglądarki dostarcza powiadomienia, jeśli je włączysz. Opcjonalne integracje mogą być wyłączone albo działać na własnym serwerze. Sam kod nie wskazuje, z których dostawców korzysta ta witryna ani w jakich krajach przetwarzają oni dane.",
+          "Na przykład podczas wyszukiwania GIF-a szukane słowa mogą trafić do dostawcy GIF-ów. Gdy ktoś wybierze tłumaczenie, tekst wpisu i język docelowy mogą trafić do usługi tłumaczeń, także gdy wpis nie jest publiczny. Jeśli włączono sprawdzanie haseł znanych z wycieków, serwer wysyła do Have I Been Pwned krótki początek skrótu hasła, a nie samo hasło ani jego pełny skrót.",
+          "Przed przyznaniem aplikacji bota dostępu przeczytaj listę uprawnień na ekranie zgody. Cofnięcie dostępu uniemożliwia dalsze korzystanie z uprawnień, ale nie usuwa danych, które aplikacja już otrzymała. Uruchomienie gry hostowanej poza Incommon przenosi Cię na stronę innego operatora, który przedstawia własne informacje o prywatności."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Pliki cookie i dane na urządzeniu",
+        "paragraphs": [
+          "Incommon używa plików cookie do utrzymania sesji, a pamięci przeglądarki m.in. do zapisywania ustawień, szkiców i plików dostępnych offline. W ustawieniach plików cookie możesz sprawdzić opcjonalne raportowanie wydajności niezależnie od funkcji niezbędnych do działania serwisu. Odmowa raportowania nie blokuje konta. Późniejsza zmiana ustawienia nie cofnie raportów już wysłanych."
+        ],
+        "links": [
+          {
+            "label": "Ustawienia plików cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Eksport, dezaktywacja i usunięcie konta",
+        "paragraphs": [
+          "W ustawieniach konta możesz zamówić eksport w formacie JSON. W archiwum znajdziesz informację, które kategorie uwzględniono, dla których dane były niedostępne i gdzie zastosowano limit. Archiwum nie zawiera haseł ani tajnych tokenów. Dezaktywacja jest odwracalna i nie usuwa konta. Jeśli chcesz zamknąć konto na stałe, wybierz usunięcie.",
+          "Po złożeniu wniosku aplikacja pokazuje planowaną datę usunięcia. Przez 30 dni możesz wycofać wniosek. Po tym okresie zadanie działające w tle może usunąć konto. Nie oznacza to, że w 30. dniu znikną wszystkie zapisy w bazie, pliki, logi, kopie zapasowe ani kopie u osób trzecich. Eksport z ustawień nie zastępuje ustawowego prawa do uzyskania dostępu do danych."
+        ],
+        "links": [
+          {
+            "label": "Ustawienia konta",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Twoje prawa dotyczące danych",
+        "paragraphs": [
+          "Jeżeli ma zastosowanie RODO, możesz uzyskać dostęp do danych osobowych i ich kopię, sprostować nieprawidłowe dane, a w sytuacjach przewidzianych prawem żądać usunięcia lub ograniczenia przetwarzania albo przeniesienia danych. Możesz wnieść sprzeciw wobec przetwarzania opartego na prawnie uzasadnionym interesie z przyczyn związanych z Twoją sytuacją. Możesz też wycofać zgodę; nie wpływa to na zgodność z prawem przetwarzania sprzed jej wycofania.",
+          "Możesz złożyć skargę do organu nadzorczego, w szczególności w miejscu zwykłego pobytu lub pracy albo tam, gdzie miało dojść do naruszenia. W Polsce jest to Prezes Urzędu Ochrony Danych Osobowych (UODO). Nie umieszczaj haseł, dokumentów tożsamości ani treści prywatnych rozmów w publicznym wpisie lub zgłoszeniu, żeby skorzystać ze swoich praw."
+        ],
+        "links": [
+          {
+            "label": "Jak złożyć skargę do Prezesa UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { PublicPolicyLinks } from "@/components/public-policy-links";
 import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
 import { useMediaQuery } from "@blabber/ui/components/overlay";
@@ -692,7 +693,10 @@ function SettingsPage() {
           aria-labelledby={phone ? undefined : "settings-tab-safety"}
           hidden={section !== "safety"}
         >
-          {hasOpened("safety") && <SafetySection viewerId={user.id} />}
+          {hasOpened("safety") && <>
+            <SafetySection viewerId={user.id} />
+            <PublicPolicyLinks className="mt-4 rounded-2xl border border-border bg-card p-4" />
+          </>}
         </div>
         <div
           role={phone ? "group" : "tabpanel"}

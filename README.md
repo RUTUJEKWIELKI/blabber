@@ -234,6 +234,8 @@ inviting real users.
 
 ## Documentation
 
+- [Platform comparison](https://www.incommon.rocks/compare) — dated, linked feature evidence and limitations
+- [Terms (review draft)](https://www.incommon.rocks/terms) · [Privacy (review draft)](https://www.incommon.rocks/privacy) · [Community guidelines (review draft)](https://www.incommon.rocks/community-guidelines) · [Cookie settings](https://www.incommon.rocks/cookies)
 - [Changelog](https://www.incommon.rocks/changelog) · [JSON feed](https://www.incommon.rocks/changelog.json) · [source file](apps/web/public/changelog.json)
 - [Hosted documentation](https://www.incommon.rocks/docs) — user guide, self-hosting, API and operator guides
 - [Using incommon](https://www.incommon.rocks/docs/using-incommon) — Home, profiles, posting, messages and settings

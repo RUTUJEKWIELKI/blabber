@@ -171,3 +171,14 @@ it("offline page has no inline script/style for script-src 'self' to block", () 
   expect(worker).toContain('"/offline.js"');
   expect(worker).toContain('"/offline.css"');
 });
+
+it("exposes public legal and comparison routes without losing document security", () => {
+  const publicPaths = ["/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"];
+  const cspEntry = vercel.headers.find((entry) => entry.source.includes("community-guidelines") && entry.headers.some((header) => header.key === "Content-Security-Policy"))!;
+  const rule = new RegExp("^" + cspEntry.source + "$");
+  expect(publicPaths.every((path) => rule.test(path) && rule.test(path + "/"))).toBe(true);
+  expect(cspEntry).not.toHaveProperty("missing");
+  const noindex = vercel.headers.find((entry) => entry.headers.some((header) => header.key === "X-Robots-Tag" && header.value.includes("noindex")))!;
+  const draftRule = new RegExp("^" + noindex.source + "$");
+  expect(publicPaths.map((path) => draftRule.test(path))).toEqual([true, true, true, false, false]);
+});

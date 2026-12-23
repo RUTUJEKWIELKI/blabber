@@ -30,6 +30,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# Review drafts are not effective policies or search-indexable pages.
+	@legalDraft path /terms /terms/ /privacy /privacy/ /community-guidelines /community-guidelines/
+	header @legalDraft X-Robots-Tag "noindex, nofollow"
 	import access_log
 	# /events is also an SPA route; the web client uses /api/events for SSE.
 	handle /api/events {

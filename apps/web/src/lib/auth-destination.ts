@@ -29,6 +29,6 @@ export function getAuthDestination(returnTo?: string): string {
     } catch { /* malformed tags fall back to Home */ }
     return "/home";
   }
-  if (["/onboarding", "/help", "/changelog"].includes(path)) return path;
+  if (["/onboarding", "/help", "/changelog", "/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"].includes(path)) return path;
   return /^\/[a-z-]+$/.test(path) && typeof navPageForPath(path) === "string" ? path : "/home";
 }

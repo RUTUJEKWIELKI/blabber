@@ -1,0 +1,194 @@
+{
+  "reviewedOn": "2026-12-23",
+  "effectiveOn": null,
+  "en": {
+    "title": "Terms of use",
+    "lead": "This is a draft for incommon.rocks, not terms currently in force. It explains what happens when you post something, connect an app or close your account.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Using incommon",
+        "paragraphs": [
+          "On incommon.rocks you can read public posts, publish your own, follow people and take part in Spaces and conversations. An account is needed to post and to open private conversations. Use a current browser with JavaScript enabled; signing in also requires the browser to accept the session cookie.",
+          "This draft concerns incommon.rocks. Other people can run the open-source software on their own domains, subject to the repository licence. Their operators decide which features to enable and are responsible for their own terms."
+        ],
+        "links": [
+          {
+            "label": "Product help",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Your account",
+        "paragraphs": [
+          "Choose a username you are entitled to use and keep access to your sign-in method. A display name does not prove that someone represents a person or organisation. Never give a password, recovery code or API token to someone who asks for it in a message."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "What happens to things you share",
+        "paragraphs": [
+          "You keep the rights you hold in your work. By sharing something, you give the operator a non-exclusive permission to store it, adapt its format or size, and deliver it to the audience you select so the feature can work. For example, posting a photo allows the service to make a smaller preview. This permission does not transfer ownership.",
+          "Share only material you are entitled to use. Check the audience before you publish or distribute an invite link. If someone has already copied a public post, deleting the original cannot recall their copy."
+        ],
+        "links": [
+          {
+            "label": "Privacy policy",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Using shared spaces",
+        "paragraphs": [
+          "Do not post unlawful material or use incommon to harass, impersonate, defraud or endanger others. Do not collect credentials, bypass access controls or use bots to send unsolicited messages. Rules set by a Space can be more specific; they do not make prohibited conduct permissible."
+        ],
+        "links": [
+          {
+            "label": "Community guidelines",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "When you open a game or connect a bot",
+        "paragraphs": [
+          "An external game opens on another operator’s website. Read its terms before sharing information there. When connecting a bot integration, check the permissions it asks for. Grant only the access it needs. Disconnect access you no longer want; this cannot recall information the other service has already received."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Reports, restrictions and appeals",
+        "paragraphs": [
+          "Signed-in users can report a post from its menu. Say what happened and identify the original; do not repost the material. Some text and links are checked automatically. A report is not proof of wrongdoing. Moderators can review context, dismiss a report, hide or remove a post, issue a warning or suspend an account.",
+          "If you believe a moderation decision was wrong, sign in and open the appeals form. Identify the decision and explain which context was missed. The same page shows your appeals and any review note. It is not a general service complaints form."
+        ],
+        "links": [
+          {
+            "label": "Open the appeals form (sign-in required)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Leaving incommon",
+        "paragraphs": [
+          "In account settings you can deactivate your account or request deletion. Deactivation hides your profile; signing in again reactivates it. A deletion request has a 30-day cancellation period. This is a period for changing your mind, not a promise that every backup or external copy disappears on day 30."
+        ],
+        "links": [
+          {
+            "label": "Open account settings (sign-in required)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Before these terms take effect",
+        "paragraphs": [
+          "The operator’s legal details, public contact for service complaints, account eligibility rules and effective date have not yet been confirmed for this draft. Reading it does not mean you accept a contract. It does not limit rights or remedies you have under applicable law, including mandatory consumer protections."
+        ]
+      }
+    ]
+  },
+  "pl": {
+    "title": "Regulamin",
+    "lead": "To projekt regulaminu incommon.rocks, który jeszcze nie obowiązuje. Wyjaśnia, co dzieje się po opublikowaniu wpisu, połączeniu aplikacji lub zamknięciu konta.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Korzystanie z incommon",
+        "paragraphs": [
+          "W incommon.rocks możesz czytać publiczne wpisy, publikować własne, obserwować ludzi i dołączać do przestrzeni i rozmów. Do publikowania lub otwarcia prywatnej rozmowy potrzebujesz konta. Użyj aktualnej przeglądarki z włączonym JavaScriptem. Logowanie wymaga także zezwolenia na plik cookie sesji.",
+          "Ten projekt regulaminu dotyczy incommon.rocks. Inne osoby mogą uruchamiać otwarte oprogramowanie na własnych domenach, na warunkach licencji repozytorium. Ich operatorzy wybierają dostępne funkcje i odpowiadają za własne regulaminy."
+        ],
+        "links": [
+          {
+            "label": "Pomoc w korzystaniu z serwisu",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Twoje konto",
+        "paragraphs": [
+          "Wybierz nazwę użytkownika, do której masz prawo, i zadbaj o dostęp do swojej metody logowania. Sama nazwa wyświetlana nie dowodzi, że konto reprezentuje konkretną osobę lub organizację. Nie podawaj hasła, kodu odzyskiwania ani tokenu API komuś, kto prosi o nie w wiadomości."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Co dzieje się z Twoimi treściami",
+        "paragraphs": [
+          "Zachowujesz prawa, które przysługują Ci do Twojej twórczości. Udostępniając materiał, udzielasz operatorowi niewyłącznej zgody na jego przechowywanie, dostosowanie formatu lub rozmiaru i wyświetlanie wybranym przez Ciebie odbiorcom w zakresie potrzebnym do działania danej funkcji. Na przykład po dodaniu zdjęcia serwis może przygotować jego miniaturę. Nie przenosisz własności ani praw autorskich.",
+          "Udostępniaj jedynie materiały, z których masz prawo korzystać. Sprawdź grono odbiorców przed publikacją lub przekazaniem zaproszenia. Usunięcie publicznego wpisu nie usunie kopii zapisanej wcześniej przez inną osobę."
+        ],
+        "links": [
+          {
+            "label": "Polityka prywatności",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Wspólne przestrzenie",
+        "paragraphs": [
+          "Nie publikuj bezprawnych treści ani nie wykorzystuj incommon do nękania, podszywania się, oszustw czy narażania innych na niebezpieczeństwo. Nie wyłudzaj danych do logowania, nie obchodź ograniczeń dostępu i nie rozsyłaj przez boty niechcianych wiadomości. Przestrzeń może mieć dodatkowe zasady, ale nie może zezwalać na zachowania zabronione w serwisie."
+        ],
+        "links": [
+          {
+            "label": "Zasady społeczności",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Gdy otwierasz grę lub łączysz bota",
+        "paragraphs": [
+          "Zewnętrzna gra otwiera się w witrynie innego operatora. Zanim podasz tam dane, zapoznaj się z jego zasadami. Przy łączeniu bota sprawdź, o jakie uprawnienia prosi. Nadaj tylko te niezbędne. Dostęp można cofnąć, ale nie usunie to danych, które zewnętrzna usługa już otrzymała."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Zgłoszenia, ograniczenia i odwołania",
+        "paragraphs": [
+          "Po zalogowaniu możesz zgłosić wpis z jego menu. Opisz problem i wskaż oryginał zamiast ponownie publikować materiał. Niektóre teksty i odnośniki są sprawdzane automatycznie. Samo zgłoszenie nie przesądza o naruszeniu. Moderacja może sprawdzić kontekst, oddalić zgłoszenie, ukryć lub usunąć wpis, udzielić ostrzeżenia albo zawiesić konto.",
+          "Jeśli decyzja moderacji jest Twoim zdaniem niesłuszna, zaloguj się i otwórz formularz odwołania. Wskaż decyzję i wyjaśnij, jaki kontekst pominięto. W tym samym miejscu znajdziesz swoje odwołania oraz ewentualne uwagi osoby rozpatrującej sprawę. Formularz nie służy do składania ogólnych reklamacji usługi."
+        ],
+        "links": [
+          {
+            "label": "Otwórz odwołania (wymaga zalogowania)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Rezygnacja z incommon",
+        "paragraphs": [
+          "W ustawieniach konta możesz je dezaktywować lub zlecić usunięcie. Dezaktywacja ukrywa profil; ponowne zalogowanie go przywraca. Na anulowanie zlecenia usunięcia konta masz 30 dni. To czas na zmianę decyzji, a nie gwarancja, że po 30 dniach każda kopia zapasowa lub zewnętrzna przestaje istnieć."
+        ],
+        "links": [
+          {
+            "label": "Otwórz ustawienia konta (wymaga zalogowania)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Zanim regulamin wejdzie w życie",
+        "paragraphs": [
+          "Nie potwierdzono jeszcze danych usługodawcy, publicznego kontaktu do składania reklamacji, warunków zakładania kont ani daty wejścia tego projektu w życie. Samo przeczytanie go nie oznacza zawarcia umowy. Projekt nie ogranicza praw i środków ochrony przysługujących Ci na mocy prawa, w tym obowiązkowych praw konsumenta."
+        ]
+      }
+    ]
+  }
+}

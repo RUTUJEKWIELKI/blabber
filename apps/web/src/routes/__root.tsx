@@ -1,3 +1,4 @@
+import { CookieNotice } from "@/components/cookie-preferences";
 import { ExternalLinks } from "@/components/external-link";
 import { Theme } from "@astryxdesign/core/theme";
 import { Toaster } from "@blabber/ui/components/sonner";
@@ -86,6 +87,7 @@ function RootComponent() {
           <I18nProvider>
             <MaintenanceGate>
               <AnnouncementBanner />
+              <CookieNotice />
               <Outlet />
               <Beta7Chrome />
               <ExternalLinks />

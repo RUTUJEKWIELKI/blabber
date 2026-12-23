@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 
 import { RoomMark } from "@/components/common-room-masthead";
 import { BrandWordmark } from "@/components/brand-wordmark";
+import { PublicPolicyLinks } from "@/components/public-policy-links";
 import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
@@ -40,6 +41,9 @@ export default function AuthPageShell({ children, registration = false }: { chil
           </ul>
         </div>
       </section>
+      <footer className="mx-auto w-full max-w-6xl px-5 pb-5 sm:px-8">
+        <PublicPolicyLinks className="justify-center" />
+      </footer>
     </main>
   );
 }

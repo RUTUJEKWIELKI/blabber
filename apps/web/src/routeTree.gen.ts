@@ -12,12 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as ChangelogRouteImport } from './routes/changelog'
+import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
+import { Route as CompareRouteImport } from './routes/compare'
+import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NeonSignupRouteImport } from './routes/neon-signup'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAdminRouteImport } from './routes/_auth/admin'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthAskRouteImport } from './routes/_auth/ask'
@@ -71,6 +76,21 @@ const ChangelogRoute = ChangelogRouteImport.update({
   path: '/changelog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
+  id: '/community-guidelines',
+  path: '/community-guidelines',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -91,6 +111,11 @@ const NeonSignupRoute = NeonSignupRouteImport.update({
   path: '/neon-signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -99,6 +124,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthAdminRoute = AuthAdminRouteImport.update({
@@ -297,12 +327,17 @@ const AuthUsersByUsernameUsernameRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin': typeof AuthAdminRoute
   '/apps': typeof AuthAppsRoute
   '/ask': typeof AuthAskRoute
@@ -345,12 +380,17 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin': typeof AuthAdminRoute
   '/apps': typeof AuthAppsRoute
   '/ask': typeof AuthAskRoute
@@ -395,12 +435,17 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteRouteWithChildren
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/_auth/admin': typeof AuthAdminRoute
   '/_auth/apps': typeof AuthAppsRoute
   '/_auth/ask': typeof AuthAskRoute
@@ -445,12 +490,17 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/admin'
     | '/apps'
     | '/ask'
@@ -493,12 +543,17 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/admin'
     | '/apps'
     | '/ask'
@@ -542,12 +597,17 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/_auth/admin'
     | '/_auth/apps'
     | '/_auth/ask'
@@ -592,12 +652,17 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   ChangelogRoute: typeof ChangelogRoute
+  CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
+  CompareRoute: typeof CompareRoute
+  CookiesRoute: typeof CookiesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   NeonSignupRoute: typeof NeonSignupRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsRoute: typeof TermsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -621,6 +686,27 @@ declare module '@tanstack/react-router' {
       path: '/changelog'
       fullPath: '/changelog'
       preLoaderRoute: typeof ChangelogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community-guidelines': {
+      id: '/community-guidelines'
+      path: '/community-guidelines'
+      fullPath: '/community-guidelines'
+      preLoaderRoute: typeof CommunityGuidelinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -651,6 +737,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NeonSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -663,6 +756,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/admin': {
@@ -1024,12 +1124,17 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRouteRoute: AuthRouteRouteWithChildren,
   ChangelogRoute: ChangelogRoute,
+  CommunityGuidelinesRoute: CommunityGuidelinesRoute,
+  CompareRoute: CompareRoute,
+  CookiesRoute: CookiesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   NeonSignupRoute: NeonSignupRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsRoute: TermsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

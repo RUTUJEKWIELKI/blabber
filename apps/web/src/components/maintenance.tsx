@@ -32,7 +32,7 @@ function StaffAccess() {
 export function MaintenanceGate({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const path = useLocation({ select: location => location.pathname });
-  const exempt = ["/admin", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"].includes(path);
+  const exempt = ["/admin", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"].includes(path.replace(/\/$/, "") || "/");
   const status = useQuery({
     queryKey: maintenanceKey,
     // Public, read-only and unlike /health subject to the maintenance hook.

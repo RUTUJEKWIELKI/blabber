@@ -86,14 +86,29 @@ messages; no new pagination was added (see audit doc for
 
 ## Core Web Vitals
 
-`apps/web/src/lib/web-vitals.ts`: dependency-free LCP/CLS/INP via
-`PerformanceObserver` (session-window CLS), started in production
-from `main.tsx`. Samples land on `window.__incommonVitals`; set
-`VITE_WEB_VITALS_ENDPOINT` to also `sendBeacon` them as JSON
-(`{ samples: [{ name, value, rating, path }] }`). The `path` field is an allowlisted route group (for example `/messages`); unknown routes use `/other`. Dynamic IDs, handles, and URL parameters are not included in the payload. Nothing is sent by
-default. Note: the varlock env schema (`apps/web/.env.schema`) does
-not declare the variable yet — add it there (optional, public) when
-enabling reporting so typed `ENV` picks it up.
+Field measurement is **off by default**. The production web build must have a valid public
+`VITE_WEB_VITALS_ENDPOINT` (HTTPS, or HTTP loopback for local testing, no credentials,
+query, or fragment), and the visitor must allow performance reports. With no configured
+collector there is no banner, no performance observer, and no network report.
+
+The public `/cookies` page works without an account. It distinguishes session cookies
+and browser storage for features the visitor uses (e.g. appearance, drafts and offline
+files) from optional measurements. Allow and refuse are separate, equally available choices.
+A choice is stored in this origin's localStorage as `incommon:privacy-choice:v1` for up
+to 180 days of validity, bound to the exact collector URL. There is no account identifier.
+Clearing site data resets the choice. A changed collector requires fresh consent. Revoking on
+`/cookies` stops observers and future reports; it cannot recall data already received.
+It does not sign the visitor out or erase drafts. Storage failures fail closed.
+
+The dependency-free observer measures supported LCP/CLS/interaction timings only after
+opt-in; it does not replay buffered pre-consent entries. On page hide, the collector
+receives a credentialless, referrerless JSON POST with no redirects or retries:
+`{ samples: [{ name, value, rating, path }] }`. The path is an allowlisted route group,
+never a raw URL, search query, handle or invitation. Auth/identity flows and the preference
+page are excluded. Your endpoint must accept POST and, if cross-origin, the relevant CORS
+preflight. Choose a trusted collector, document its operator/retention, and avoid identifying
+individual visitors in server logs. This browser control does not manage hosting, CDN logs
+or independently deployed monitoring scripts.
 
 ## Benchmarks & Lighthouse (run on a real setup)
 

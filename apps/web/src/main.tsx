@@ -40,11 +40,10 @@ if (!rootElement.innerHTML) {
   root.render(<RouterProvider router={router} />);
 }
 
-// Core Web Vitals (LCP/CLS/INP). Reporting endpoint is opt-in via
-// VITE_WEB_VITALS_ENDPOINT; without it samples stay on
-// window.__incommonVitals. See docs/performance.md.
+// A configured collector and a current choice on this browser are both required.
 if (import.meta.env.PROD) {
-  initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined);
+  initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined,
+    (sync) => router.subscribe("onResolved", sync));
 }
 
 // PWA: cache the app shell for offline use. Production only, so the dev
