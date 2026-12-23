@@ -1,30 +1,36 @@
 import {
   createClient, EventType, MatrixEventEvent, RoomEvent, RoomMemberEvent, ClientEvent, MemoryStore,
-  Preset, Visibility, MatrixScheduler, type MatrixClient, type Room,
+  MatrixScheduler, type MatrixClient, type Room,
 } from "matrix-js-sdk";
 import { VerificationMethod } from "matrix-js-sdk/lib/types.js";
 import { MemoryCryptoStore } from "matrix-js-sdk/lib/crypto/store/memory-crypto-store.js";
 import { CryptoEvent } from "matrix-js-sdk/lib/crypto-api/CryptoEvent.js";
-import { OnlySignedDevicesIsolationMode, EventShieldColour } from "matrix-js-sdk/lib/crypto-api/index.js";
+import { OnlySignedDevicesIsolationMode, EventShieldColour, EventShieldReason } from "matrix-js-sdk/lib/crypto-api/index.js";
 import type { Logger } from "matrix-js-sdk/lib/logger.js";
 import { VerificationFlow, type VerificationView, type VerificationAction } from "./verification";
-import { ciphertextOnly, deliveryScope, type SendPermit, fail, normalizedHomeserver, peerOf, validatedPair, MEGOLM, PAIR_KEY, MXID, type Failure, type StateRecord } from "./policy";
+import { ciphertextOnly, deliveryScope, type SendPermit, fail, normalizedHomeserver, peerOf, validatedRoster, immutableRoster, makeGroupRoom, sealedGroupPowers, validDevicePermit, MEGOLM, MXID, type Failure, type StateRecord } from "./policy";
+import {makeRecovery} from "./recovery";
+import {connectBound,checkBound,checkBoundPeers,resetBound,resolveBoundPeer,type BoundSession} from "./bound-session";
+import {uploadEncryptedAttachment,readEncryptedAttachment,downloadEncryptedAttachment} from "./attachments";
 export type { VerificationView, VerificationAction };
-export interface SecureRoom { id:string; name:string; membership:"join"|"invite"; peerUserId?:string }
-export interface SecureMessage { id:string; sender:string; body:string }
+export interface SecureRoom { id:string; name:string; membership:"join"|"invite"; peerUserId?:string; peerUserIds:string[] }
+export interface SecureMessage { id:string; sender:string; body:string; recovered?:true; attachment?:{name:string;size:number;mime:string} }
 export interface SecureChat {
   userId:string; close():Promise<void>; rooms():SecureRoom[]; createRoom(peerUserId:string):Promise<string>;
   acceptInvite(roomId:string):Promise<void>; preflight(roomId:string):Promise<void>; sendText(roomId:string,body:string):Promise<void>;
-  messages(roomId:string):Promise<SecureMessage[]>; startVerification(roomId:string,peerUserId:string):Promise<void>;
+  messages(roomId:string,includeRecovered?:boolean):Promise<SecureMessage[]>; startVerification(roomId:string,peerUserId:string):Promise<void>;
   verifyOwnDevice():Promise<void>; verificationAction(action:VerificationAction,expectedTransaction?:string):Promise<void>;
+  recoveryStatus():Promise<{hasKey:boolean;hasBackup:boolean;ready:boolean;confirmed:boolean}>;
+  setupRecovery():Promise<string>; acknowledgeRecoverySaved():Promise<void>; restoreRecovery(key:string):Promise<{imported:number,total:number}>;
+  resetAccount?(confirmed:boolean):Promise<void>; lookupPeer?(username:string):Promise<string>;
+  createGroup(peerIds:string[]):Promise<string>; sendAttachment(roomId:string,file:File):Promise<void>; downloadAttachment(roomId:string,eventId:string):Promise<Blob>;
 }
-export interface OpenSecureChatOptions {
-  homeserverUrl:string; incommonUserId:string; username:string; password:string;
-  onChange?:()=>void; onVerification?:(view:VerificationView)=>void; signal?:AbortSignal;
-}
+export type OpenSecureChatOptions = {homeserverUrl:string; incommonUserId:string;
+  onChange?:()=>void; onVerification?:(view:VerificationView)=>void; onClosed?:()=>void; signal?:AbortSignal;
+} & ({bound:true; newDevice?:boolean; username?:never; password?:never}|{bound?:false;username:string;password:string});
 const silent:Logger = { trace(){},debug(){},info(){},warn(){},error(){},getChild:()=>silent };
-const errors:Failure[]=["unavailable","invalid","unverified","device-busy","network","verification","unsupported-room","signin-failed"];
-const sanitized=(e:unknown,otherwise:Failure):Error => new Error(e instanceof Error && errors.includes(e.message as Failure) ? e.message : otherwise);
+const errors:string[]=["unavailable","invalid","unverified","device-busy","network","verification","unsupported-room","signin-failed","device-binding-invalid","recovery-exists","recovery-unavailable","invalid-recovery-key","reset-blocked"];
+const sanitized=(e:unknown,otherwise:Failure):Error => new Error(e instanceof Error && errors.includes(e.message) ? e.message : otherwise);
 async function hold(name:string) {
   let release!:()=>void;
   const wait = new Promise<void>(r=>{release=r});
@@ -41,11 +47,11 @@ async function namespace(origin:string,owner:string,mxid:string) {
 }
 function descriptor(r:Room, self:string) {
   const create=r.currentState.getStateEvents(EventType.RoomCreate,"")?.getContent() as Record<string,unknown>|undefined;
-  return create?.["m.federate"] === false ? peerOf(self,create[PAIR_KEY]) : undefined;
+  return immutableRoster(self,create);
 }
 function stateOf(r:Room):StateRecord[] {
   return r.currentState.getStateEvents(EventType.RoomMember).concat(
-    [EventType.RoomCreate,EventType.RoomEncryption,EventType.RoomHistoryVisibility,EventType.RoomJoinRules,EventType.RoomGuestAccess,EventType.RoomTombstone].flatMap(t=>r.currentState.getStateEvents(t))
+    [EventType.RoomCreate,EventType.RoomEncryption,EventType.RoomHistoryVisibility,EventType.RoomJoinRules,EventType.RoomGuestAccess,EventType.RoomTombstone,EventType.RoomPowerLevels,"m.room.third_party_invite"].flatMap(t=>r.currentState.getStateEvents(t))
   ).map(e=>({type:e.getType(),state_key:e.getStateKey(),content:e.getContent()}));
 }
 function freshSync(c:MatrixClient) {
@@ -61,66 +67,100 @@ async function initialSync(c:MatrixClient) {
 }
 /** A separate private Matrix account is intentional. No Incommon cookie/session is sent to Matrix. */
 export async function openSecureChat(options:OpenSecureChatOptions):Promise<SecureChat> {
-  const {username:self,incommonUserId,signal,onChange,onVerification}=options;
-  let password=options.password;
+  const {incommonUserId,signal,onChange,onVerification,onClosed}=options;
+  let self=options.username??"", password=options.password??"";
   const origin=normalizedHomeserver(options.homeserverUrl);
-  if(!MXID.test(self) || self.length>255 || !incommonUserId || !password)fail("invalid");
+  if(!incommonUserId || (!options.bound && (!MXID.test(self) || self.length>255 || !password)))fail("invalid");
   if(!globalThis.isSecureContext || !globalThis.indexedDB || !navigator.locks || !crypto.subtle || signal?.aborted)fail("unavailable");
-  const ns=await namespace(origin,incommonUserId,self);
-  const release=await hold(ns);
-  let client:MatrixClient|undefined,closed=false, sending=false, permit:SendPermit|undefined;
+  const accountNs=await namespace(origin,incommonUserId,options.bound?"managed":self);
+  const release=await hold(accountNs);
+  let client:MatrixClient|undefined,closed=false,opened=false,sending=false,permit:SendPermit|undefined;
+  let ns=accountNs, bound:BoundSession|undefined, recovery:ReturnType<typeof makeRecovery>|undefined;
+  let attachmentUpload=false, leaseTimer:ReturnType<typeof setInterval>|undefined, leaseUntil=0, leaseCheck:Promise<void>|undefined;
   const life=new AbortController();
-  const flow=new VerificationFlow(v=>{if(!closed)onVerification?.(v)});
-  const change=()=>{if(!closed)onChange?.()};
+  let changeTimer:ReturnType<typeof setTimeout>|undefined;
+  const change=()=>{if(!closed && !changeTimer)changeTimer=setTimeout(()=>{changeTimer=undefined;if(!closed)onChange?.();},100);};
+  const flow=new VerificationFlow(v=>{if(!closed){onVerification?.(v);if(v.phase==="done"||v.phase==="cancelled")change();}});
   const close=async()=>{
     if(closed)return;
-    closed=true;life.abort();signal?.removeEventListener("abort",onAbort);window.removeEventListener("pagehide",onAbort);
-    try {flow.clear();client?.stopClient();client?.removeAllListeners();client?.http.abort();client?.setAccessToken("");}
-    finally {release();}
+    closed=true;life.abort();clearInterval(leaseTimer);clearTimeout(changeTimer);signal?.removeEventListener("abort",onAbort);window.removeEventListener("pagehide",onAbort);
+    try {flow.clear();recovery?.close();client?.stopClient();client?.removeAllListeners();client?.http.abort();client?.setAccessToken("");if(bound)bound.accessToken="";}
+    finally {release();if(opened)onClosed?.();}
   };
   const onAbort=()=>{void close()};
   signal?.addEventListener("abort",onAbort,{once:true});window.addEventListener("pagehide",onAbort,{once:true});
-  // Login access tokens and decrypted messages live only in this page. Cookies, redirects and third-party fetches are disabled.
+  const ensureLease=async(force=false)=>{
+    if(!bound)return;
+    if(closed)fail("unavailable");
+    if(!force && Date.now()<leaseUntil)return;
+    if(!leaseCheck)leaseCheck=checkBound(bound.deviceBinding,life.signal).then(()=>{leaseUntil=Date.now()+30_000;}).catch(async()=>{await close();fail("signin-failed");}).finally(()=>{leaseCheck=undefined;});
+    await leaseCheck;
+  };
+  // Matrix token and plaintext remain in this page; no cookies, redirects or third-party fetches.
   const fixedFetch:typeof fetch=async(input,init)=>{
     if(closed)fail("unavailable");
     const u=new URL(input instanceof Request ? input.url : input.toString(),origin);
     if(u.origin!==origin || !u.pathname.startsWith("/_matrix/") || u.username || u.password)fail("invalid");
-    ciphertextOnly(u,init);deliveryScope(u,init,self,permit);
+    ciphertextOnly(u,init);deliveryScope(u,init,self,permit);recovery?.guard(u,init);
+    if(u.pathname==="/_matrix/media/v3/upload" && (!attachmentUpload || init?.method!=="POST" || u.search || new Headers(init.headers).get("Content-Type")!=="application/octet-stream" || !(init.body instanceof Uint8Array)))fail("invalid");
     if(permit && init?.method?.toUpperCase()==="PUT" && /\/(?:send|sendToDevice)\//.test(u.pathname)){
-      const r=client?.getRoom(permit.roomId);if(!r)fail("unsupported-room");validatedPair(stateOf(r),self,permit.peer);
+      const r=client?.getRoom(permit.roomId);if(!r)fail("unsupported-room");validatedRoster(stateOf(r),self,permit.roster);
     }
     const signals=[life.signal,...(init?.signal?[init.signal]:[])];
     return fetch(u,{...init,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.any(signals)});
   };
   try {
     if(signal?.aborted)fail("unavailable");
+    const bindingKey=accountNs+"-binding";
+    if(options.bound){
+      bound=await connectBound(incommonUserId,origin,options.newDevice?null:localStorage.getItem(bindingKey),life.signal);
+      if(closed||signal?.aborted)fail("unavailable");
+      self=bound.userId; ns=await namespace(origin,incommonUserId,self);
+      localStorage.setItem(bindingKey,bound.deviceBinding);
+      leaseUntil=Date.now()+30_000;
+      leaseTimer=setInterval(()=>{void ensureLease(true).catch(()=>undefined)},45_000);
+    }
+    recovery=makeRecovery(ns);
+    const rc=recovery;
     const pointer=ns+"-device";
-    let device=localStorage.getItem(pointer);
-    if(!device){device="INC_"+crypto.randomUUID();localStorage.setItem(pointer,device);}
+    let device=bound?.deviceId??localStorage.getItem(pointer);
+    if(!device){device="INC_"+crypto.randomUUID();}
     if(!/^INC_[0-9a-f-]{36}$/.test(device))fail("unavailable");
-    const res=await fixedFetch(origin+"/_matrix/client/v3/login",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({type:"m.login.password",identifier:{type:"m.id.user",user:self},password,device_id:device,initial_device_display_name:"incommon"}),
-    });
-    if(!res.ok)fail("signin-failed");
-    const auth=await res.json() as {user_id?:string;device_id?:string;access_token?:string};
-    if(auth.user_id!==self||auth.device_id!==device||!auth.access_token)fail("signin-failed");
-    const c=client=createClient({baseUrl:origin,userId:self,deviceId:device,accessToken:auth.access_token,
-      fetchFn:fixedFetch,logger:silent,store:new MemoryStore(),cryptoStore:new MemoryCryptoStore(),scheduler:new MatrixScheduler(()=>-1),disableVoip:true,verificationMethods:[VerificationMethod.Sas]});
+    const existingDevice=localStorage.getItem(pointer);
+    const fingerprintKey=pointer+"-identity-"+device;
+    const legacyFingerprint=existingDevice===device?localStorage.getItem(pointer+"-identity"):null;
+    if(!bound && existingDevice && existingDevice!==device)fail("unverified");
+    let accessToken=bound?.accessToken;
+    if(!accessToken){
+      const res=await fixedFetch(origin+"/_matrix/client/v3/login",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({type:"m.login.password",identifier:{type:"m.id.user",user:self},password,device_id:device,initial_device_display_name:"incommon"}),
+      });
+      if(!res.ok)fail("signin-failed");
+      const auth=await res.json() as {user_id?:string;device_id?:string;access_token?:string};
+      if(auth.user_id!==self||auth.device_id!==device||!auth.access_token)fail("signin-failed"); accessToken=auth.access_token;
+    }
+    const c=client=createClient({baseUrl:origin,userId:self,deviceId:device,accessToken,
+      fetchFn:fixedFetch,logger:silent,store:new MemoryStore(),cryptoStore:new MemoryCryptoStore(),scheduler:new MatrixScheduler(()=>-1),disableVoip:true,verificationMethods:[VerificationMethod.Sas],cryptoCallbacks:rc.cryptoCallbacks});
     await c.initRustCrypto({useIndexedDB:true,cryptoDatabasePrefix:ns+"-"+device});
     const cryptoApi=c.getCrypto();if(!cryptoApi)fail("unavailable");
     const api=cryptoApi;
     api.setDeviceIsolationMode(new OnlySignedDevicesIsolationMode());
     // Don't retain the credentials supplied by the form for callbacks after initialization.
     const {ed25519}=await api.getOwnDeviceKeys();
-    const previous=localStorage.getItem(pointer+"-identity");
+    const previous=localStorage.getItem(fingerprintKey)??legacyFingerprint;
     if(previous&&previous!==ed25519)fail("unverified");
-    localStorage.setItem(pointer+"-identity",ed25519);
+    localStorage.setItem(pointer,device);localStorage.setItem(fingerprintKey,ed25519);
     c.on(RoomEvent.Timeline,change);c.on(RoomMemberEvent.Membership,change);c.on(ClientEvent.Room,change);
-    c.on(MatrixEventEvent.Decrypted,change);c.on(ClientEvent.Sync,change);
+    c.on(CryptoEvent.UserTrustStatusChanged,change);
+    c.on(MatrixEventEvent.Decrypted,change);c.on(ClientEvent.Sync,(state,_previous,data)=>{
+      const err=data?.error as {errcode?:string;httpStatus?:number}|undefined;
+      if(bound && (err?.errcode==="M_UNKNOWN_TOKEN" || err?.httpStatus===401)){void close();return;}
+      if(state!=="STOPPED" && state!==_previous)change();
+    });
     // Peer verification is to-device (the SDK's in-room helper sends a plaintext verification prompt).
     c.on(CryptoEvent.VerificationRequestReceived,r=>{
-      const known=r.otherUserId===self || c.getRooms().some(room=>room.getMyMembership()==="join" && descriptor(room,self)===r.otherUserId);
+      const known=r.otherUserId===self || c.getRooms().some(room=>room.getMyMembership()==="join" && descriptor(room,self)?.includes(r.otherUserId));
       if(!r.roomId && known)flow.track(r);
     });
     await c.startClient({initialSyncLimit:30,lazyLoadMembers:false});await initialSync(c);
@@ -130,7 +170,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     if(!remote.master_keys?.[self] && Object.keys(remote.device_keys[self]??{}).every(d=>d===device)) {
       await api.bootstrapCrossSigning({authUploadDeviceSigningKeys:async send=>{
         try {await send(null);}catch(e){const err=e as {httpStatus?:number;data?:{session?:string;flows?:{stages?:string[]}[]}};
-          if(err.httpStatus!==401 || !err.data?.session || !err.data.flows?.some(f=>f.stages?.includes("m.login.password")))throw e;
+          if(options.bound || err.httpStatus!==401 || !err.data?.session || !err.data.flows?.some(f=>f.stages?.includes("m.login.password")))throw e;
           await send({type:"m.login.password",identifier:{type:"m.id.user",user:self},password,session:err.data.session});
         }
       }});
@@ -140,14 +180,23 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     const roomFor=(id:string)=>{active();const r=c.getRoom(id);if(!r || r.getMyMembership()!=="join" || !descriptor(r,self))fail("unsupported-room");return r};
     async function checkRoom(id:string) {
       const room=roomFor(id);
-      const peer=validatedPair(stateOf(room),self);
+      const roster=validatedRoster(stateOf(room),self);
       if(!await api.isEncryptionEnabledInRoom(id))fail("unsupported-room");
-      validatedPair(await c.roomState(id),self,peer);active();
-      if(validatedPair(stateOf(room),self)!==peer)fail("unsupported-room");
-      return peer;
+      validatedRoster(await c.roomState(id),self,roster);active();
+      validatedRoster(stateOf(room),self,roster);
+      return roster;
     }
+    let recoveryReadUntil=0;
+    async function requireRecovery(fresh=false){
+      if(!fresh && Date.now()<recoveryReadUntil)return;
+      const state=await rc.status(c);if(!state.ready||!state.confirmed)throw new Error("recovery-unavailable");
+      recoveryReadUntil=Date.now()+2_000;
+    }
+    async function eligible(peers:readonly string[],group:boolean){if(bound)await checkBoundPeers(peers,group,life.signal);}
     async function trusted(id:string) {
-      const peer=await checkRoom(id), ids=[self,peer];
+      await requireRecovery(true);
+      const ids=await checkRoom(id);
+      await eligible(ids.filter(uid=>uid!==self),ids.length>2);
       const allowed=new Map<string,Set<string>>();
       const [live,cached]=await Promise.all([c.downloadKeysForUsers(ids),api.getUserDeviceInfo(ids,true)]);
       if(Object.keys(live.failures??{}).length)fail("network");
@@ -163,51 +212,110 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
               entry.keys["ed25519:"+did]!==local.getFingerprint() || entry.keys["curve25519:"+did]!==local.getIdentityKey())fail("unverified");
         }
       }
-      active();validatedPair(stateOf(roomFor(id)),self,peer);return {roomId:id,peer,allowed};
+      active();validatedRoster(stateOf(roomFor(id)),self,ids);return validDevicePermit(id,self,ids,allowed);
+    }
+    // Coalesce UI-only status checks. Writes never use this cache and refresh room/device/peer policy independently.
+    const previews=new Map<string,{until:number;pending:Promise<void>}>();
+    function previewTrust(id:string){
+      const existing=previews.get(id);if(existing && Date.now()<existing.until)return existing.pending;
+      if(previews.size>=20)previews.delete(previews.keys().next().value!);
+      const entry={until:Date.now()+3_000,pending:trusted(id).then(()=>undefined)};
+      previews.set(id,entry);return entry.pending;
     }
     const operation=<T,A extends unknown[]>(fn:(...args:A)=>Promise<T>,fallback:Failure="network")=>async(...args:A)=>{
-      try{active();return await fn(...args);}catch(e){throw sanitized(e,fallback);}
+      try{active();await ensureLease();return await fn(...args);}catch(e){throw sanitized(e,fallback);}
     };
+    opened=true;
     return {
       userId:self,close,
       rooms:()=>closed?[]:c.getRooms().flatMap(r=>{
-        const membership=r.getMyMembership(),peer=descriptor(r,self);
-        if(!peer || (membership!=="join"&&membership!=="invite"))return [];
-        return [{id:r.roomId,name:peer,peerUserId:peer,membership}];
+        const membership=r.getMyMembership(),roster=descriptor(r,self);
+        if(!roster || (membership!=="join"&&membership!=="invite"))return [];
+        const peers=roster.filter(id=>id!==self);
+        return [{id:r.roomId,name:peers.join(", "),peerUserId:peers.length===1?peers[0]:undefined,peerUserIds:peers,membership}];
       }),
+      recoveryStatus:operation(()=>rc.status(c)), setupRecovery:operation(()=>rc.setup(c)),
+      acknowledgeRecoverySaved:operation(async()=>{await rc.acknowledgeSaved(c);change();}),
+      restoreRecovery:operation(async(key:string)=>{const restored=await rc.restore(c,key);change();return restored;}),
+      ...(bound?{lookupPeer:operation((username:string)=>resolveBoundPeer(username,life.signal)),resetAccount:operation(async(confirmed:boolean)=>{
+        if(!confirmed)throw new Error("reset-blocked");
+        // Rotation replaces the account generation, never resets or exports old device keys.
+        const next=await resetBound(self,origin,life.signal);
+        if(next.userId===self)throw new Error("reset-blocked");
+        localStorage.setItem(bindingKey,next.deviceBinding);next.accessToken="";
+        await close();
+      })}:{}),
       createRoom:operation(async(peer:string)=>{
+        await requireRecovery();
         if(!peerOf(self,[self,peer]))fail("invalid");
-        const r=await c.createRoom({visibility:Visibility.Private,preset:Preset.PrivateChat,is_direct:true,invite:[peer],
-          creation_content:{"m.federate":false,[PAIR_KEY]:[self,peer]},
-          power_level_content_override:{invite:100,kick:100,ban:100,users_default:0,state_default:100},
-          initial_state:[{type:EventType.RoomEncryption,state_key:"",content:{algorithm:MEGOLM}},
-            {type:EventType.RoomHistoryVisibility,state_key:"",content:{history_visibility:"joined"}},
-            {type:EventType.RoomGuestAccess,state_key:"",content:{guest_access:"forbidden"}}]});
+        await eligible([peer],false);
+        const r=await c.createRoom(makeGroupRoom(self,[peer]));
+        await c.sendStateEvent(r.room_id,EventType.RoomPowerLevels,sealedGroupPowers(),"");
         return r.room_id;
       }),
-      acceptInvite:operation(async(id:string)=>{const r=c.getRoom(id);if(r?.getMyMembership()!=="invite"||!descriptor(r,self))fail("unsupported-room");await c.joinRoom(id);}),
-      preflight:operation(async(id:string)=>{await trusted(id);}),
+      createGroup:operation(async(peers:string[])=>{
+        await requireRecovery();
+        const opts=makeGroupRoom(self,peers);await eligible(peers,peers.length>1);
+        const r=await c.createRoom(opts);
+        await c.sendStateEvent(r.room_id,EventType.RoomPowerLevels,sealedGroupPowers(),"");
+        return r.room_id;
+      }),
+      acceptInvite:operation(async(id:string)=>{await requireRecovery(true);const r=c.getRoom(id);const roster=r&&descriptor(r,self);if(r?.getMyMembership()!=="invite"||!roster)fail("unsupported-room");await eligible(roster.filter(uid=>uid!==self),roster.length>2);await c.joinRoom(id);}),
+      preflight:operation((id:string)=>previewTrust(id)),
       sendText:operation(async(id:string,body:string)=>{
         if(!body.trim() || body.length>4000)fail("invalid");
         if(sending)fail("device-busy");sending=true;
         try{permit=await trusted(id);await c.sendTextMessage(id,body);}
         finally{permit=undefined;sending=false;}
       }),
-      messages:operation(async(id:string)=>{
-        const room=roomFor(id),who=validatedPair(stateOf(room),self);
+      sendAttachment:operation(async(id:string,file:File)=>{
+        if(sending)fail("device-busy");sending=true;
+        try{
+          permit=await trusted(id);
+          attachmentUpload=true;
+          const content=await uploadEncryptedAttachment(file,{origin,serverName:self.slice(self.indexOf(":")+1),accessToken:c.getAccessToken()??"",signal:life.signal,fetchFn:fixedFetch});
+          attachmentUpload=false;
+          permit=await trusted(id); await c.sendMessage(id,content);
+        }finally{attachmentUpload=false;permit=undefined;sending=false;}
+      }),
+      downloadAttachment:operation(async(id:string,eventId:string)=>{
+        await requireRecovery(); const room=roomFor(id),roster=await checkRoom(id);
+        const event=room.getLiveTimeline().getEvents().find(e=>e.getId()===eventId);
+        if(!event||!roster.includes(event.getSender()??"")||event.getWireType()!==EventType.RoomMessageEncrypted||event.getWireContent().algorithm!==MEGOLM||event.getRoomId()!==id)fail("invalid");
+        await c.decryptEventIfNeeded(event);
+        const sender=event.getSender();if(!sender||event.isDecryptionFailure()||event.getType()!==EventType.RoomMessage)fail("unverified");
+        const senderTrust=await api.getUserVerificationStatus(sender);
+        if(!senderTrust.isCrossSigningVerified()||senderTrust.needsUserApproval||(await api.getEncryptionInfoForEvent(event))?.shieldColour!==EventShieldColour.NONE)fail("unverified");
+        const attachment=readEncryptedAttachment(event.getClearContent(),self.slice(self.indexOf(":")+1));if(!attachment)fail("invalid");
+        const blob=await downloadEncryptedAttachment(attachment,{origin,serverName:self.slice(self.indexOf(":")+1),accessToken:c.getAccessToken()??"",signal:life.signal,fetchFn:fixedFetch});
+        active();return blob;
+      }),
+      messages:operation(async(id:string,includeRecovered=false)=>{
+        await requireRecovery();
+        const room=roomFor(id),roster=validatedRoster(stateOf(room),self);
+        // The SDK marks some recovered/forwarded keys as having uncertain origin. Never
+        // call these verified, never render active content or attachments from them.
+        const showGrey=includeRecovered && await rc.hasRestored(c);
         const result:SecureMessage[]=[];
         for(const e of room.getLiveTimeline().getEvents().slice(-100)) {
-          if(e.getWireType()!==EventType.RoomMessageEncrypted || e.getWireContent().algorithm!==MEGOLM || e.getRoomId()!==id || ![self,who].includes(e.getSender()??""))continue;
+          if(e.getWireType()!==EventType.RoomMessageEncrypted || e.getWireContent().algorithm!==MEGOLM || e.getRoomId()!==id || !roster.includes(e.getSender()??""))continue;
           await c.decryptEventIfNeeded(e);
           const sender=e.getSender(),eventId=e.getId(),content=e.getClearContent();
-          if(!sender||!eventId||e.isDecryptionFailure()||e.getType()!==EventType.RoomMessage||content?.msgtype!=="m.text"||typeof content.body!=="string")continue;
-          if(!(await api.getUserVerificationStatus(sender)).isCrossSigningVerified() || (await api.getEncryptionInfoForEvent(e))?.shieldColour!==EventShieldColour.NONE)continue;
-          result.push({id:eventId,sender,body:content.body});
+          if(!sender||!eventId||e.isDecryptionFailure()||e.getType()!==EventType.RoomMessage)continue;
+          const senderTrust=await api.getUserVerificationStatus(sender),info=await api.getEncryptionInfoForEvent(e);
+          if(!senderTrust.isCrossSigningVerified()||senderTrust.needsUserApproval)continue;
+          const grey=showGrey && info?.shieldColour===EventShieldColour.GREY && info.shieldReason===EventShieldReason.AUTHENTICITY_NOT_GUARANTEED;
+          if(grey){if(content?.msgtype==="m.text" && typeof content.body==="string")result.push({id:eventId,sender,body:content.body,recovered:true});continue;}
+          if(info?.shieldColour!==EventShieldColour.NONE)continue;
+          if(content?.msgtype==="m.text" && typeof content.body==="string") result.push({id:eventId,sender,body:content.body});
+          else {const file=readEncryptedAttachment(content,self.slice(self.indexOf(":")+1));if(file)result.push({id:eventId,sender,body:"",attachment:{name:file.name,size:file.size,mime:file.mime}});}
         }
         active();return result;
       }),
       startVerification:operation(async(id:string,peer:string)=>{
-        if(flow.busy||await checkRoom(id)!==peer)fail("verification");
+        await requireRecovery(true);const roster=await checkRoom(id);
+        if(flow.busy||peer===self||!roster.includes(peer))fail("verification");
+        await eligible(roster.filter(uid=>uid!==self),roster.length>2);
         const devices=(await api.getUserDeviceInfo([peer],true)).get(peer);
         if(!devices?.size)fail("unverified");
         for(const did of [...devices.keys()].sort()){

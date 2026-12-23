@@ -21,7 +21,52 @@
 		@registration path /_matrix/client/*/register /_matrix/client/*/register/*
 		respond @registration 404
 
-		@client path /_matrix/client/*
+		# Serve exactly the two media actions used by the encrypted-attachment pilot.
+		# The homeserver authenticates the bearer. No federation, public media, filename queries or previews.
+		@otherMedia {
+			path_regexp classifyMedia ^/_matrix/(media(/|$)|client/([^/]+/)+media(/|$))
+			not path /_matrix/media/v3/upload
+			not path_regexp localDownload ^/_matrix/client/v1/media/download/pilot[.]invalid/[A-Za-z0-9_-]{1,255}$
+		}
+		respond @otherMedia 404
+		@mediaQuery {
+			path_regexp queryOnMedia ^/_matrix/(media(/|$)|client/([^/]+/)+media(/|$))
+			expression `{http.request.uri.query} != ""`
+		}
+		respond @mediaQuery 400
+		@badUploadMethod {
+			path /_matrix/media/v3/upload
+			not method POST OPTIONS
+		}
+		respond @badUploadMethod 405
+		@badDownloadMethod {
+			path /_matrix/client/v1/media/download/*
+			not method GET OPTIONS
+		}
+		respond @badDownloadMethod 405
+		@missingMediaAuth {
+			path_regexp authenticateMedia ^/_matrix/(media(/|$)|client/([^/]+/)+media(/|$))
+			not method OPTIONS
+			not header_regexp Authorization "^Bearer [^[:space:]]+$"
+		}
+		respond @missingMediaAuth 401
+		@badUploadType {
+			path /_matrix/media/v3/upload
+			method POST
+			not header Content-Type application/octet-stream
+		}
+		respond @badUploadType 415
+		@namedUpload {
+			path /_matrix/media/v3/upload
+			header Content-Disposition *
+		}
+		respond @namedUpload 400
+		@encryptedUpload path /_matrix/media/v3/upload
+		request_body @encryptedUpload {
+			max_size 8388608
+		}
+
+		@client path /_matrix/client/* /_matrix/media/v3/upload
 		handle @client {
 			header {
 				Access-Control-Allow-Origin "http://localhost:3001"

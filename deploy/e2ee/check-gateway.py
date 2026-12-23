@@ -21,7 +21,7 @@ def check(path, expected, *, method="GET", origin=None, preflight=False):
             if allow != [LOCAL] or "no-store" not in response.headers.get("Cache-Control", ""):
                 raise SystemExit("Gateway must return one exact allowed origin and no-store.")
         elif allow:
-            raise SystemExit("Gateway returned CORS headers on a denied path or origin.")
+            raise SystemExit(f"{method} {path}: gateway returned CORS headers on a denied path or origin.")
         if preflight:
             methods = response.headers.get("Access-Control-Allow-Methods", "").upper()
             fields = response.headers.get("Access-Control-Allow-Headers", "").lower()
@@ -40,4 +40,17 @@ if __name__ == "__main__":
     for route in ("/_matrix/federation/v1/version", "/_matrix/key/v2/server",
                   "/_synapse/admin/v1/register", "/_matrix/client/v3/register"):
         check(route, 404)
-    print("Pilot gateway: versions, origin/preflight, registration, admin and federation checks passed.")
+    upload = "/_matrix/media/v3/upload"
+    check(upload, 204, method="OPTIONS", origin=LOCAL, preflight=True)
+    check(upload, 405)
+    check(upload, 401, method="POST")
+    check(upload + "?filename=private.jpg", 400, method="POST")
+    check("/_matrix/client/v1/media/download/pilot.invalid/testMedia", 401)
+    check("/_matrix/client/v1/media/download/pilot.invalid/testMedia", 405, method="POST")
+    for route in ("/_matrix/client/v1/media/download/remote.invalid/testMedia",
+                  "/_matrix/client/v1/media/thumbnail/pilot.invalid/testMedia",
+                  "/_matrix/client/unstable/org.matrix.msc3916/media/download/remote.invalid/testMedia",
+                  "/_matrix/media/v3/download/pilot.invalid/testMedia",
+                  "/_matrix/media/v3/preview_url"):
+        check(route, 404)
+    print("Pilot gateway: versions, origin/preflight, registration, admin, federation and media checks passed.")

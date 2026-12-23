@@ -18,6 +18,8 @@ import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 
 import { registerBotRoutes } from "./bots";
+import { createInboxRelay, inboxWebOrigin } from "./secure-inbox-relay";
+import { registerSecureInbox } from "./secure-inbox";
 import { registerBotInbox } from "./bot-inbox";
 import { registerBotOAuthRoutes } from "./bot-oauth";
 import { registerBotTokenExposureRoute } from "./bot-token-exposure";
@@ -89,6 +91,15 @@ registerPrivateNotFoundHandler(fastify);
 registerMaintenance(fastify, db as never);
 
 const botOAuthEnabled = process.env.BOT_OAUTH_ENABLED === "true";
+
+const secureInboxRelay = createInboxRelay(process.env);
+if (secureInboxRelay) registerSecureInbox(fastify, {
+  db, relay: secureInboxRelay, origins: [inboxWebOrigin(configuredOrigins, process.env)],
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id, sessionCreatedAt: current.session.createdAt } : null;
+  },
+});
 
 registerBotInbox(fastify, db);
 registerBotTokenExposureRoute(fastify, { db, secret: process.env.BOT_TOKEN_EXPOSURE_RELAY_SECRET });

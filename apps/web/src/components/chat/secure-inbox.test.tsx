@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import type { OpenSecureChatOptions, SecureChat, VerificationView } from "@/lib/e2ee/matrix";
 import { SecureInbox } from "./secure-inbox";
 
@@ -9,16 +10,18 @@ const open = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/e2ee/matrix", () => ({openSecureChat: open}));
 const server = "https://matrix.example.test";
 const alice = "@alice:example.test", bob = "@bob:example.test";
-const copy = secureInboxCopy("en");
-const room = { id: "!pair", name: "Private conversation", membership: "join" as const, peerUserId: bob };
+const copy = {...secureRecoveryCopy("en"),...secureInboxCopy("en")};
+const room = { id: "!pair", name: "Private conversation", membership: "join" as const, peerUserId: bob, peerUserIds: [bob] };
 const session = () => ({userId: alice, close: vi.fn().mockResolvedValue(undefined), rooms: vi.fn<SecureChat["rooms"]>(() => [room]),
   createRoom: vi.fn().mockResolvedValue(room.id), acceptInvite: vi.fn().mockResolvedValue(undefined), preflight: vi.fn().mockResolvedValue(undefined),
   sendText: vi.fn().mockResolvedValue(undefined), messages: vi.fn().mockResolvedValue([{id:"m1",body:"Private text",sender:bob}]),
+  recoveryStatus: vi.fn().mockResolvedValue({hasKey:true,hasBackup:true,ready:true,confirmed:true}),setupRecovery:vi.fn(),acknowledgeRecoverySaved:vi.fn(),restoreRecovery:vi.fn(),resetAccount:vi.fn(),lookupPeer:vi.fn(),
+  createGroup:vi.fn().mockResolvedValue(room.id),sendAttachment:vi.fn().mockResolvedValue(undefined),downloadAttachment:vi.fn(),
   startVerification: vi.fn().mockResolvedValue(undefined), verifyOwnDevice: vi.fn().mockResolvedValue(undefined), verificationAction: vi.fn().mockResolvedValue(undefined),
 } satisfies SecureChat);
 let chat = session(); let options: OpenSecureChatOptions;
-function mount(owner = "first") {
-  const node = (id: string) => <I18nProvider><SecureInbox incommonUserId={id} homeserverUrl={server}/></I18nProvider>;
+function mount(owner = "first", boundAccount = false) {
+  const node = (id: string) => <I18nProvider><SecureInbox incommonUserId={id} homeserverUrl={server} boundAccount={boundAccount}/></I18nProvider>;
   const view = render(node(owner)); return { ...view, switchAccount: (id: string) => view.rerender(node(id)) };
 }
 function begin() {
@@ -34,7 +37,7 @@ beforeEach(() => {
 afterEach(() => {vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear();});
 describe("separate encrypted inbox", () => {
   it("makes the limit of encryption visible before collecting any credentials, and never starts automatically", () => {
-    mount(); expect(screen.getByText(copy.boundary)).toBeVisible(); expect(screen.getByText(server)).toBeVisible();
+    mount(); expect(screen.getByText(copy.contentBoundary)).toBeVisible(); expect(screen.getByText(server)).toBeVisible();
     expect(open).not.toHaveBeenCalled(); expect(screen.queryByRole("textbox",{name:/homeserver/i})).not.toBeInTheDocument();
   });
   it("uses an explicit separate Matrix login and never stores passwords or drafts in web storage", async () => {
@@ -46,16 +49,17 @@ describe("separate encrypted inbox", () => {
     expect(screen.queryByText("Private text")).not.toBeInTheDocument(); expect(options.signal?.aborted).toBe(true);
     expect(chat.close).toHaveBeenCalledOnce();
   });
-  it("rejects an untrusted room before reading or sending, then rechecks before sending", async () => {
+  it("blocks outgoing messages in an untrusted room without hiding independently authenticated history", async () => {
     chat.preflight.mockRejectedValueOnce(new Error("unverified")); mount(); await selectRoom();
-    expect(await screen.findByText(copy.blocked)).toBeVisible(); expect(chat.messages).not.toHaveBeenCalled();
+    expect(await screen.findByText(copy.blocked)).toBeVisible(); expect(chat.messages).toHaveBeenCalled();expect(screen.getByText("Private text")).toBeVisible();
     expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
     fireEvent.click(screen.getByRole("button",{name:"Try again"})); await screen.findByText(copy.ready);
     fireEvent.change(screen.getByRole("textbox",{name:"Write a message…"}),{target:{value:"must not leave"}});
-    chat.preflight.mockRejectedValueOnce(new Error("unsupported-room"));
+    chat.sendText.mockRejectedValueOnce(new Error("unsupported-room"));
     fireEvent.click(screen.getByRole("button",{name:"Send"})); expect(await screen.findByRole("alert")).toHaveTextContent(copy.blocked);
-    expect(chat.sendText).not.toHaveBeenCalled();
+    expect(chat.sendText).toHaveBeenCalledOnce();expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
   });
+  it("coalesces a burst of sync hints without repeatedly requesting device keys",async()=>{mount();await selectRoom();await screen.findByText(copy.ready);const count=chat.preflight.mock.calls.length;act(()=>{for(let i=0;i<50;i++)options.onChange?.();});expect(chat.preflight).toHaveBeenCalledTimes(count);expect(chat.messages).toHaveBeenCalledTimes(1);});
   it("clears the draft after confirmed send and never mirrors the text to legacy chat", async () => {
     mount(); await selectRoom(); await screen.findByText(copy.ready);
     const input=screen.getByRole("textbox",{name:"Write a message…"}); fireEvent.change(input,{target:{value:"new secret"}});
@@ -90,9 +94,42 @@ describe("separate encrypted inbox", () => {
     act(()=>window.dispatchEvent(new Event("pagehide"))); expect(screen.queryByText("Private text")).not.toBeInTheDocument();
     expect(options.signal?.aborted).toBe(true); expect(chat.close).toHaveBeenCalledOnce();
   });
+  it("only connects a new bound device after an explicit retry and never submits Matrix credentials", async () => {
+    open.mockRejectedValueOnce(new Error("device-binding-invalid"));mount("first",true);
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:copy.signIn}));
+    const retry=await screen.findByRole("button",{name:copy.newDevice});expect(open).toHaveBeenCalledTimes(1);expect(open.mock.calls[0]?.[0]).not.toHaveProperty("newDevice");
+    fireEvent.click(retry);await screen.findByRole("button",{name:room.name});expect(options).toMatchObject({bound:true,newDevice:true});
+    expect(options).not.toHaveProperty("password");expect(options).not.toHaveProperty("username");
+  });
+  it("resolves bound group members by handle, never by arbitrary Matrix ID", async () => {
+    mount("first",true);fireEvent.click(screen.getByRole("button",{name:copy.signIn}));const names=await screen.findByLabelText(copy.handles);
+    fireEvent.change(names,{target:{value:"@bob:other.test"}});fireEvent.click(screen.getByRole("button",{name:copy.newRoom}));
+    expect(await screen.findByRole("alert")).toHaveTextContent(copy.recipientsError);expect(chat.lookupPeer).not.toHaveBeenCalled();
+    chat.lookupPeer.mockImplementation(async (name:string)=>"@"+name+":example.test");fireEvent.change(names,{target:{value:"@bob, @cora"}});
+    fireEvent.click(screen.getByRole("button",{name:copy.newRoom}));await waitFor(()=>expect(chat.createGroup).toHaveBeenCalledWith([bob,"@cora:example.test"]));expect(chat.createRoom).not.toHaveBeenCalled();
+  });
+  it("never fetches attachment data automatically; clears room UI on account revocation", async () => {
+    chat.messages.mockResolvedValue([{id:"e",sender:bob,body:"",attachment:{name:"diagram.png",size:12,mime:"image/png"}}]);
+    mount();await selectRoom();expect(await screen.findByRole("button",{name:/Download file.*diagram/})).toBeVisible();
+    expect(chat.downloadAttachment).not.toHaveBeenCalled();expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    act(()=>options.onClosed?.());expect(screen.queryByRole("button",{name:/diagram/})).not.toBeInTheDocument();expect(screen.getByLabelText("Password")).toHaveValue("");
+  });
+  it("only sends a selected file on explicit send and never posts its filename as plain text", async () => {
+    mount();await selectRoom();await screen.findByText(copy.ready);
+    const picker=screen.getByLabelText(copy.attachment);fireEvent.change(picker,{target:{files:[new File([],"empty.bin")]}});expect(screen.getByRole("alert")).toHaveTextContent(copy.sizeError);
+    const file=new File(["abc"],"diagram.txt",{type:"text/plain"});fireEvent.change(picker,{target:{files:[file]}});expect(chat.sendAttachment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:copy.send}));await waitFor(()=>expect(chat.sendAttachment).toHaveBeenCalledWith(room.id,file));expect(chat.sendText).not.toHaveBeenCalled();
+  });
+  it("displays recovered text only after opt-in, with a provenance warning and no attachment action",async()=>{
+    const recovered={id:"restored",body:"from backup",sender:bob,recovered:true,attachment:{name:"never-open.png",size:1,mime:"image/png"}};
+    chat.messages.mockResolvedValue([recovered]);mount();await selectRoom();await screen.findByText(copy.ready);
+    expect(screen.queryByText("from backup")).not.toBeInTheDocument();const toggle=screen.getByLabelText(copy.showRecovered);expect(toggle).not.toBeChecked();fireEvent.click(toggle);
+    expect(await screen.findByText("from backup")).toBeVisible();expect(screen.getByText(copy.unverifiedSender)).toBeVisible();expect(screen.queryByRole("button",{name:/never-open/})).not.toBeInTheDocument();
+    expect(chat.messages).toHaveBeenCalledWith(room.id,true);fireEvent.click(toggle);await waitFor(()=>expect(screen.queryByText("from backup")).not.toBeInTheDocument());
+  });
   it("keeps all privacy boundaries and confirmation actions translated for every supported language", () => {
     for (const language of SUPPORTED_LANGUAGES) {
-      const labels=secureInboxCopy(language); expect(Object.keys(labels)).toEqual(Object.keys(copy));
+      const labels=secureInboxCopy(language); expect(Object.keys(labels)).toEqual(Object.keys(secureInboxCopy("en")));
       expect(Object.values(labels).every(value=>value.trim().length>0)).toBe(true);
       if(language!=="en") expect(labels.compare).not.toBe(copy.compare);
     }

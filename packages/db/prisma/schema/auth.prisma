@@ -47,6 +47,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   invitationsSent CommunityInvite[] @relation("CommunityInviteIssuer")
   invitationAccepted CommunityInvite? @relation("CommunityInviteRecipient")
+  secureInboxIdentities SecureInboxIdentity[]
   sessions      Session[]
   accounts      Account[]
   posts         Post[]   @relation("PostAuthor")

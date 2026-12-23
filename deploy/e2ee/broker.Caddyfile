@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	log {
+		level ERROR
+		output discard
+	}
+}
+
+# Optional private backend gateway; never publish this to the internet.
+:18009 {
+	route {
+		@browser header Origin *
+		respond @browser 403
+		@broker {
+			method POST
+			path /_matrix/client/v3/register /_matrix/client/v3/login /_matrix/client/v3/logout/all
+			header Authorization "Bearer *"
+		}
+		reverse_proxy @broker {$PILOT_UPSTREAM:synapse:8008} {
+			header_up -Cookie
+			header_up -Referer
+			header_down -Access-Control-*
+			header_down -Set-Cookie
+		}
+		respond 404
+	}
+}

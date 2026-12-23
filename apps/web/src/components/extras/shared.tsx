@@ -1,3 +1,4 @@
+import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -103,7 +104,7 @@ export function MessageButton({ userId }: { userId: string }) {
       variant="outline"
       className="min-h-11 shrink-0 rounded-full font-semibold"
       disabled={createDm.isPending}
-      onClick={() => createDm.mutate({ userId })}
+      onClick={() => beginPrivateConversation(() => createDm.mutate({ userId }))}
     >
       <MessageCircle className="size-4" aria-hidden="true" /> {t("extras.cgMessage")}
     </Button>

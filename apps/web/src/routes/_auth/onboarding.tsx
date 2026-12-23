@@ -36,6 +36,9 @@ import {
   type AccentPreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
+import { managedSecurePilot, pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
+import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 
 export const Route = createFileRoute("/_auth/onboarding")({
   component: OnboardingPage,
@@ -116,7 +119,7 @@ function OnboardingPage() {
     setOnboardingState(user.id, { status: "pending", step: clamped });
   }
 
-  function finish(status: "done" | "dismissed") {
+  function finish(status: "done" | "dismissed", secure = false) {
     if (cachedViewer(queryClient) !== user.id) return;
     if (remoteQuiet && policy.data) {
       syncAccountScope(user.id);
@@ -132,7 +135,9 @@ function OnboardingPage() {
     }
     setOnboardingState(user.id, { status, step });
     if (status === "done") toast.success(t("design.onboardingSaved"));
-    void navigate({ to: "/home" });
+    // A real navigation is required for the scoped crypto/WASM CSP.
+    if (secure && managedSecurePilot && pilotHomeserver()) window.location.assign(SECURE_INBOX_PATH);
+    else void navigate({ to: "/home" });
   }
 
   async function continueFromStep() {
@@ -392,6 +397,13 @@ function OnboardingPage() {
                   }}
                 />
               </section>
+              {managedSecurePilot && pilotHomeserver() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
+                <h3 className="font-semibold">{secureInboxCopy(language).title}</h3>
+                <p className="text-sm leading-5 text-muted-foreground">{secureRecoveryCopy(language).contentBoundary}</p>
+                <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => finish("done", true)}>
+                  {secureRecoveryCopy(language).setup}
+                </Button>
+              </section>}
             </section>
           )}
         </div>

@@ -413,6 +413,9 @@ importers:
       '@emoji-components/twemoji-font':
         specifier: 1.0.0-alpha.4
         version: 1.0.0-alpha.4
+      '@matrix-org/matrix-sdk-crypto-wasm':
+        specifier: 19.3.1
+        version: 19.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))

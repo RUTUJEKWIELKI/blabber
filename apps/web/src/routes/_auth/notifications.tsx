@@ -1,3 +1,4 @@
+import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
 import { useMediaQuery } from "@blabber/ui/components/overlay";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { Select } from "@blabber/ui/components/select";
@@ -89,6 +90,7 @@ function NotificationActions({ actor, showFollowBack, compact, markRead, marking
       onError: (error: unknown) => toast.error(tError(error)),
     }),
   );
+  const messageActor = () => beginPrivateConversation(() => createDm.mutate({ userId: actor.id }));
   const canFollow = showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing;
   if (compact) return (
     <DropdownMenu>
@@ -97,7 +99,7 @@ function NotificationActions({ actor, showFollowBack, compact, markRead, marking
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {canFollow && <DropdownMenuItem disabled={follow.isPending} onClick={() => follow.mutate({ userId: actor.id })}>{t("design.followBack")}</DropdownMenuItem>}
-        <DropdownMenuItem disabled={createDm.isPending} onClick={() => createDm.mutate({ userId: actor.id })}>{t("design.messagePerson", { name: actor.name })}</DropdownMenuItem>
+        <DropdownMenuItem disabled={createDm.isPending} onClick={messageActor}>{t("design.messagePerson", { name: actor.name })}</DropdownMenuItem>
         {markRead && <DropdownMenuItem disabled={marking} onClick={markRead}>{t("notifications.markAsRead")}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -120,7 +122,7 @@ function NotificationActions({ actor, showFollowBack, compact, markRead, marking
         className="min-h-11 text-muted-foreground rounded-full font-semibold"
         disabled={createDm.isPending}
         aria-label={t("design.messagePerson", { name: actor.name })}
-        onClick={() => createDm.mutate({ userId: actor.id })}
+        onClick={messageActor}
       >
         {t("chat.messageAction")}
       </Button>

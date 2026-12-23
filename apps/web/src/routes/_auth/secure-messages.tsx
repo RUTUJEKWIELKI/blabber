@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { getLanguage } from "@/lib/preferences";
-import { pilotHomeserver, pilotRuntimeAvailable, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
+import { pilotHomeserver, pilotRuntimeAvailable, SECURE_INBOX_PATH, managedSecurePilot } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { useI18n } from "@/lib/i18n";
 
@@ -47,7 +47,7 @@ function SecureMessagesPage() {
       <h1 className="text-xl font-semibold">{copy.title}</h1><p className="text-sm leading-relaxed text-muted-foreground">{copy.runtimeBlocked}</p>
       <a href={SECURE_INBOX_PATH} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{copy.retry}</a>
     </section> : available === true ? <Suspense fallback={<p role="status" className="mt-3 text-sm">{t("common.loading")}</p>}>
-      <SecureInbox key={ownerId + "|" + homeserver} homeserverUrl={homeserver} incommonUserId={ownerId}/>
+      <SecureInbox key={ownerId + "|" + homeserver} homeserverUrl={homeserver} incommonUserId={ownerId} boundAccount={managedSecurePilot}/>
     </Suspense> : <p role="status" className="mt-3 text-sm">{t("common.loading")}</p>}
   </main>;
 }

@@ -35,6 +35,17 @@
   .secure-inbox .si-timeline [data-own=true] { justify-self: end; border-radius: .8rem .15rem .8rem .8rem; }
   .secure-inbox .si-timeline p { white-space: pre-wrap; }
   .secure-inbox .si-alert { padding: .75rem; background: var(--muted); border-inline-start: .2rem solid var(--destructive); }
+  .secure-inbox .si-recovery { max-inline-size: 41rem; }
+  .secure-inbox .si-recovery h2, .secure-inbox .si-recovery button { display: inline-flex; align-items: center; gap: .5rem; }
+  .secure-inbox .si-recovery svg { inline-size: 1.1rem; block-size: 1.1rem; }
+  .secure-inbox .si-danger { border-inline-start: .2rem solid var(--destructive); padding-inline-start: .75rem; }
+  .secure-inbox .si-file { display: inline-flex; justify-self: start; align-items: center; min-block-size: 44px; cursor: pointer; border: 1px solid var(--border); border-radius: .65rem; padding: .5rem .85rem; }
+  .secure-inbox .si-file:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .secure-inbox .si-file:has(:disabled) { opacity: .6; cursor: not-allowed; }
+  .secure-inbox .si-file input { position: absolute; clip-path: inset(50%); inline-size: 1px; min-block-size: 0; block-size: 1px; overflow: hidden; white-space: nowrap; padding: 0; border: 0; }
+  .secure-inbox .si-recovered-toggle { display: flex; align-items: center; gap: .65rem; min-block-size: 44px; cursor: pointer; }
+  .secure-inbox .si-recovered-toggle input { inline-size: 1.15rem; min-block-size: 1.15rem; block-size: 1.15rem; flex: none; }
+  .secure-inbox .si-recovered-label { display: block; font-size: .8rem; border-inline-start: .2rem solid var(--warning); padding-inline-start: .4rem; }
   .secure-inbox .si-detail { min-inline-size: 0; display: grid; align-content: start; gap: .6rem; }
   .secure-inbox .si-back { display: inline-flex; gap: .5rem; align-items: center; }
   .secure-inbox .si-back svg { inline-size: 1.1rem; }

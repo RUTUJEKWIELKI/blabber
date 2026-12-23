@@ -1,3 +1,4 @@
+import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
 import { Button } from "@blabber/ui/components/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
@@ -446,7 +447,7 @@ export function ConversationList({
             <Plus className="size-5" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={6} className="max-w-[calc(100vw-2rem)]">
-            <DropdownMenuItem className="min-h-11" onClick={() => setCreateKind("group")}><Users aria-hidden="true" />{t("chat.newGroup")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onClick={() => beginPrivateConversation(() => setCreateKind("group"))}><Users aria-hidden="true" />{t("chat.newGroup")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onClick={() => setCreateKind("channel")}><Radio aria-hidden="true" />{t("chat.newChannel")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onClick={() => setShowInvite(v => !v)}><MessageSquarePlus aria-hidden="true" />{t("chat.joinByInvite")}</DropdownMenuItem>
           </DropdownMenuContent>
