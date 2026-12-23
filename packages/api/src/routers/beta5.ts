@@ -672,9 +672,11 @@ export const beta5Router = router({
   /* ---------------- Personalization ---------------- */
   personalization: protectedProcedure.query(async ({ ctx }) => {
     const c = ctx as Ctx;
+    // A real first-time user has no row. A failed read is not permission
+    // to seed a writable form with defaults over existing preferences.
     const row = await db(c).userPersonalization.findUnique({
       where: { userId: me(c) },
-    }).catch(() => null);
+    });
     return {
       theme: (row?.theme ?? {}) as { primary?: string; background?: string; radius?: number },
       autoTheme: Boolean(row?.autoTheme),

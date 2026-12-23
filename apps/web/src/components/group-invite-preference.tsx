@@ -34,7 +34,7 @@ export function GroupInvitePreference({ viewerId }: { viewerId: string }) {
   }));
   const data = query.data;
   return (
-    <section className="min-w-0 pb-3">
+    <section id="settings-group-invite-preference" tabIndex={-1} aria-label={labels.title} className="min-w-0 pb-3">
       {query.isPending || query.isError || !data ? <>
         <p className="pt-3 text-sm font-medium">{labels.title}</p>
         {query.isPending ? <p role="status">{t("common.loading")}</p> : (

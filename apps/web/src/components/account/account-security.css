@@ -1,0 +1,57 @@
+@layer components {
+  .account-security-card {
+    container: account-settings / inline-size;
+    margin-block-start: 1rem;
+    min-inline-size: 0;
+    padding: clamp(1rem, 3vw, 1.65rem);
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .account-security-card > h2 {
+    display: flex; align-items: center; gap: .65rem;
+    font-size: 1.125rem; line-height: 1.35; font-weight: 650;
+    letter-spacing: -.015em;
+  }
+  .account-security-card > h2 svg, .account-security-row > h3 svg { flex: none; color: var(--primary-text); }
+  .account-security-card :is(h2,h3)[id] { scroll-margin-block: 5rem; }
+  .account-security-row {
+    border-block-start: 1px solid var(--border);
+    padding-block: 1.25rem;
+    display: grid;
+    gap: .45rem;
+    min-inline-size: 0;
+  }
+  .account-security-row:last-child { padding-block-end: 0; }
+  .account-security-row > h3 { display: flex; align-items: center; gap: .55rem; font-size: .94rem; font-weight: 650; }
+  .account-security-row > p { font-size: .875rem; line-height: 1.55; color: var(--muted-foreground); }
+  .account-security-row > .account-security-controls { min-inline-size: 0; margin-block-start: .22rem; }
+  .account-security-choice { display: grid; align-items: center; gap: .3rem .6rem; padding-block: .5rem; font-size: .875rem; }
+  .account-security-choice + .account-security-choice { border-block-start: 1px solid var(--border); }
+  .account-security-choice select {
+    inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; min-block-size: 44px;
+    background: var(--background); color: var(--foreground); border: 1px solid var(--border);
+    border-radius: .55rem; padding-inline: .55rem;
+  }
+  .account-security-choice select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .account-security-choice select:disabled { opacity: .6; }
+  .account-security-card button { max-inline-size: 100%; white-space: normal; height: auto; }
+  .account-current-device { display: inline-block; margin-inline-start: .4rem; border: 1px solid var(--border); padding: .07rem .4rem; border-radius: .35rem; font-size: .75rem; }
+  .account-confirmation { padding: .65rem .8rem; border-inline-start: 2px solid var(--destructive); font-size: .875rem; }
+  .account-confirmation > p { font-weight: 600; margin-block-end: .4rem; }
+  .account-confirmation > div { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .account-security-row[data-danger] > h3, .account-security-row[data-danger] > h3 svg { color: var(--destructive); }
+  .account-passkey-add { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block-start: 1rem; }
+  .account-passkey-add label { min-width: 0; flex: 1 1 14rem; }
+  @container account-settings (min-width: 25rem) {
+    .account-security-choice { grid-template-columns: minmax(0, 1fr) minmax(7rem, 43%); }
+  }
+  @container account-settings (min-width: 38rem) {
+    .account-security-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-template-rows: auto 1fr; column-gap: 1.5rem; }
+    .account-security-row > h3 { grid-column: 1; grid-row: 1; align-self: start; }
+    .account-security-row > p { grid-column: 1; grid-row: 2; }
+    .account-security-row > .account-security-controls { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  }
+}

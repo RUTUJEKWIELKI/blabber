@@ -1,12 +1,14 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download, KeyRound, MailCheck, MonitorSmartphone, ShieldAlert, Users } from "lucide-react";
+import { Download, Eye, KeyRound, LockKeyhole, MailCheck, MonitorSmartphone, Shield, ShieldAlert, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { GroupInvitePreference } from "@/components/group-invite-preference";
-import { SettingsChoiceRow } from "@/components/settings-choice-row";
+import { securityConfirmation } from "@/lib/i18n/security-confirmation";
+import { ConfirmAccountAction } from "./confirm-account-action";
+import "./account-security.css";
 import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -37,17 +39,28 @@ function readSavedAccounts(): SavedAccount[] {
   }
 }
 
-function Block({ title, body, icon, children }: { title: string; body?: string; icon?: React.ReactNode; children: React.ReactNode }) {
+function Block({ id, title, body, icon, danger, children }: {
+  id: string; title: string; body?: string; icon: React.ReactNode; danger?: boolean; children: React.ReactNode;
+}) {
   return (
-    <div className="border-t border-border py-5 first:border-t-0 first:pt-0 last:pb-0">
-      <h3 className="flex items-center gap-2 text-sm font-semibold">
-        {icon}
-        {title}
-      </h3>
-      {body && <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>}
-      <div className="mt-3">{children}</div>
+    <div className="account-security-row" data-danger={danger || undefined}>
+      <h3 id={id} tabIndex={-1}>{icon}{title}</h3>
+      {body && <p>{body}</p>}
+      <div className="account-security-controls">{children}</div>
     </div>
   );
+}
+
+function AccountChoice<T extends string>({ label, value, options, disabled, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; disabled?: boolean; onChange: (choice: T) => void;
+}) {
+  return <label className="account-security-choice">
+    <span>{label}</span>
+    <select value={value} disabled={disabled} onChange={(event) => {
+      const match = options.find(option => option.value === event.target.value);
+      if (match) onChange(match.value);
+    }}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+  </label>;
 }
 
 export function AccountSecuritySection({ user }: { user: any }) {
@@ -67,6 +80,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
 
   const invalidate = () => queryClient.invalidateQueries();
   const data = status.data;
+  const emailVerified = status.isError ? undefined : data?.emailVerified;
   const enrollment = status.isError ? undefined : data?.twoFactorEnabled;
 
   // Remember this account locally (no credentials) for the switcher.
@@ -156,8 +170,8 @@ export function AccountSecuritySection({ user }: { user: any }) {
   ];
 
   return (
-    <section aria-label={t("account.title")} className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6">
-      <h2 id="settings-account-security" tabIndex={-1} className="text-xl font-semibold">{t("account.title")}</h2>
+    <section aria-label={t("account.title")} className="account-security-card">
+      <h2 id="settings-account-security" tabIndex={-1}><Shield className="size-5" aria-hidden="true" />{t("account.title")}</h2>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("account.body")}</p>
       <div className="mt-4">
         {data?.migrationPending && (
@@ -177,14 +191,15 @@ export function AccountSecuritySection({ user }: { user: any }) {
           </div>
         )}
 
-        <Block title={t("account.emailTitle")} icon={<MailCheck className="size-4 text-primary-text" aria-hidden="true" />}>
+        <Block id="settings-security-email" title={t("account.emailTitle")} icon={<MailCheck className="size-4 text-primary-text" aria-hidden="true" />}>
           <p className="text-sm">
             <span className="font-medium">{data?.email ?? user?.email}</span>{" "}
-            <span className="text-muted-foreground">
-              {data?.emailVerified ? t("account.emailVerified") : t("account.emailUnverified")}
+            <span role="status" className="text-muted-foreground">
+              {typeof emailVerified === "boolean" ? t(emailVerified ? "account.emailVerified" : "account.emailUnverified")
+                : t(status.isPending ? "common.loading" : "settings.couldNotLoadSafety")}
             </span>
           </p>
-          {data && !data.emailVerified && (
+          {data && emailVerified === false && (
             <>
               <p className="mt-1 text-sm text-muted-foreground">{t("account.emailUnverifiedBody")}</p>
               <Button
@@ -192,7 +207,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                 size="sm"
                 variant="outline"
                 className="mt-2 min-h-11 rounded-full font-semibold"
-                disabled={busy}
+                disabled={busy || providers.data?.smtpConfigured === false}
                 onClick={() =>
                   void run(async () => {
                     const result: any = await (authClient as any).sendVerificationEmail({
@@ -208,12 +223,12 @@ export function AccountSecuritySection({ user }: { user: any }) {
               </Button>
             </>
           )}
-          {providers.data && !providers.data.smtpConfigured && (
+          {emailVerified === false && providers.data && !providers.data.smtpConfigured && (
             <p className="mt-2 text-sm text-muted-foreground">{t("account.smtpOff")}</p>
           )}
         </Block>
 
-        <Block title={t("account.twoFactorTitle")} body={t("account.twoFactorBody")} icon={<KeyRound className="size-4 text-primary-text" aria-hidden="true" />}>
+        <Block id="settings-security-two-factor" title={t("account.twoFactorTitle")} body={t("account.twoFactorBody")} icon={<KeyRound className="size-4 text-primary-text" aria-hidden="true" />}>
           <p className="text-sm text-muted-foreground">
             {typeof enrollment === "boolean" ? t(enrollment ? "common.on" : "common.off")
               : status.isPending ? t("common.loading") : t("settings.couldNotLoadSafety")}
@@ -310,6 +325,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
                   // Clipboard can reject (permission, insecure
                   // context); backup codes are shown only once, so
                   // a silent failure here loses them.
+                  if (!navigator.clipboard?.writeText) { toast.error(t("account.copyFailed")); return; }
                   void navigator.clipboard
                     .writeText(backupCodes.join("\n"))
                     .then(() => toast.success(t("account.copied")))
@@ -347,16 +363,25 @@ export function AccountSecuritySection({ user }: { user: any }) {
             a stale "not available on this server" block used to sit
             here next to a working Add form. */}
 
-        <Block title={t("account.sessionsTitle")} body={t("account.sessionsBody")} icon={<MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" />}>
+        <Block id="settings-account-sessions" title={t("account.sessionsTitle")} body={t("account.sessionsBody")} icon={<MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" />}>
+          {sessions.isPending && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
+          {sessions.isError && <div role="alert" className="text-sm">
+            <p>{t("settings.couldNotLoadSessions")}</p>
+            <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11" onClick={() => void sessions.refetch()}>{t("common.tryAgain")}</Button>
+          </div>}
+          {sessions.isSuccess && sessions.data.length === 0 && <p className="text-sm text-muted-foreground">{t("settings.noSessions")}</p>}
           <ul className="divide-y divide-border">
-            {((sessions.data ?? []) as any[]).map((session: any) => (
+            {[...(sessions.isSuccess ? sessions.data : [])].sort((a, b) => Number(b.current) - Number(a.current)).map((session) => (
               <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <span>
                   <span className="font-medium">{formatDeviceName(session.userAgent, language)}</span>
-                  {session.current && <span className="ml-2 text-muted-foreground">{t("account.currentSession")}</span>}
+                  {session.current && <span className="account-current-device">{t("account.currentSession")}</span>}
                   <span className="block text-muted-foreground">
                     {formatDateTime(session.createdAt, language)}
                   </span>
+                  {session.expiresAt && <span className="block text-xs text-muted-foreground">
+                    {t("settings.expires", { date: formatDateTime(session.expiresAt, language) })}
+                  </span>}
                 </span>
                 {!session.current && (
                   <Button
@@ -373,6 +398,15 @@ export function AccountSecuritySection({ user }: { user: any }) {
               </li>
             ))}
           </ul>
+          {sessions.isSuccess && sessions.data.some(session => !session.current) && (
+            <ConfirmAccountAction label={t("settings.signOutOthers")} question={securityConfirmation(language, "signOut")}
+              disabled={busy || revokeSession.isPending} onConfirm={() => void run(async () => {
+                const result = await authClient.revokeOtherSessions();
+                if (result?.error) throw new Error(result.error.message ?? t("settings.couldNotSignOutOthers"));
+                toast.success(t("settings.otherSessionsOut"));
+                await sessions.refetch();
+              })} />
+          )}
           {data && data.loginEvents.length > 0 && (
             <>
               <h4 className="mt-4 text-sm font-semibold">{t("account.loginEventsTitle")}</h4>
@@ -391,7 +425,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("account.multiTitle")} body={t("account.multiBody")} icon={<Users className="size-4 text-primary-text" aria-hidden="true" />}>
+        <Block id="settings-security-switcher" title={t("account.multiTitle")} body={t("account.multiBody")} icon={<Users className="size-4 text-primary-text" aria-hidden="true" />}>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -447,17 +481,17 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("account.privacyTitle")} body={t("account.privacyBody")}>
-          {!data && (
+        <Block id="settings-security-privacy" icon={<Eye className="size-4" aria-hidden="true" />} title={t("account.privacyTitle")} body={t("account.privacyBody")}>
+          {(!data || status.isError) && (
             <p role="status" className="text-sm text-muted-foreground">
-              {t("common.loading")}
+              {t(status.isError ? "settings.couldNotLoadSafety" : "common.loading")}
             </p>
           )}
-          {data && (
+          {data && !status.isError && (
             <>
           {user?.id && <GroupInvitePreference key={user.id} viewerId={user.id} />}
           {fields.map(({ field, labelKey, fallback }) => (
-            <SettingsChoiceRow
+            <AccountChoice
               key={field}
               label={t(labelKey)}
               value={(data?.fieldVisibility[field] ?? fallback) as "everyone" | "followers" | "onlyMe"}
@@ -466,7 +500,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
               onChange={(visibility) => setVisibility.mutate({ field, visibility })}
             />
           ))}
-          <SettingsChoiceRow
+          <AccountChoice
             label={t("account.privateAccount")}
             value={data?.privacy.isPrivate ? "on" : "off"}
             options={[
@@ -476,21 +510,21 @@ export function AccountSecuritySection({ user }: { user: any }) {
             disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ isPrivate: value === "on" })}
           />
-          <SettingsChoiceRow
+          <AccountChoice
             label={t("account.chatWhoCanMessage")}
             value={(data?.privacy.chatWhoCanMessage ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
             disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanMessage) => updatePrivacy.mutate({ chatWhoCanMessage })}
           />
-          <SettingsChoiceRow
+          <AccountChoice
             label={t("account.chatWhoCanCall")}
             value={(data?.privacy.chatWhoCanCall ?? "everyone") as "everyone" | "following" | "nobody"}
             options={audienceOptions}
             disabled={!data || updatePrivacy.isPending}
             onChange={(chatWhoCanCall) => updatePrivacy.mutate({ chatWhoCanCall })}
           />
-          <SettingsChoiceRow
+          <AccountChoice
             label={t("account.chatReadReceipts")}
             value={data?.privacy.chatReadReceipts === false ? "off" : "on"}
             options={[
@@ -500,7 +534,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
             disabled={!data || updatePrivacy.isPending}
             onChange={(value) => updatePrivacy.mutate({ chatReadReceipts: value === "on" })}
           />
-          <SettingsChoiceRow
+          <AccountChoice
             label={t("account.chatShowActivity")}
             value={data?.privacy.chatShowActivity === false ? "off" : "on"}
             options={[
@@ -514,16 +548,16 @@ export function AccountSecuritySection({ user }: { user: any }) {
           )}
         </Block>
 
-        <Block title={t("stepUp.confirmIdentity")} body={t("stepUp.sectionBody")}>
+        <Block id="settings-security-step-up" icon={<LockKeyhole className="size-4" aria-hidden="true" />} title={t("stepUp.confirmIdentity")} body={t("stepUp.sectionBody")}>
           <StepUpButton />
         </Block>
 
-        <Block title={t("settings.exportTitle")} body={t("account.exportBody")}>
+        <Block id="settings-account-export" icon={<Download className="size-4" aria-hidden="true" />} title={t("settings.exportTitle")} body={t("account.exportBody")}>
           <p className="mb-3 text-sm text-muted-foreground">{t("account.exportManifestNote")}</p>
           <ExportButton />
         </Block>
 
-        <Block title={t("account.dangerTitle")}>
+        <Block id="settings-security-danger" danger icon={<ShieldAlert className="size-4" aria-hidden="true" />} title={t("account.dangerTitle")}>
           <h4 className="text-sm font-semibold">{t("account.deactivate")}</h4>
           <p className="mt-1 text-sm text-muted-foreground">{t("account.deactivateBody")}</p>
           <DeactivateButton navigate={navigate} />
@@ -552,13 +586,14 @@ export function AccountSecuritySection({ user }: { user: any }) {
               <label className="block text-sm font-medium">
                 {t("account.deleteConfirmLabel")}
                 <input
+                  disabled={!data || status.isError}
                   value={deleteConfirm}
                   onChange={(event) => setDeleteConfirm(event.target.value)}
                   className={inputCls}
                   autoComplete="off"
                 />
               </label>
-              <RequestDeletionButton confirm={deleteConfirm} />
+              <RequestDeletionButton confirm={data && !status.isError ? deleteConfirm : ""} />
             </div>
           )}
         </Block>
@@ -579,7 +614,7 @@ function ExportButton() {
       disabled={exportQuery.isFetching}
       onClick={() =>
         void exportQuery.refetch().then((result) => {
-          if (!result.data) {
+          if (result.isError || !result.data) {
             toast.error(t("settings.couldNotExport"));
             return;
           }
@@ -642,7 +677,7 @@ function StepUpButton() {
 }
 
 function DeactivateButton({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const deactivate = useMutation(
     trpc.account.deactivate.mutationOptions({
       onSuccess: async () => {
@@ -653,18 +688,9 @@ function DeactivateButton({ navigate }: { navigate: ReturnType<typeof useNavigat
       onError: (error) => toast.error(tError(error)),
     }),
   );
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      className="mt-3 min-h-11 rounded-full font-semibold"
-      disabled={deactivate.isPending}
-      onClick={() => deactivate.mutate()}
-    >
-      {t("account.deactivate")}
-    </Button>
-  );
+  return <div className="mt-3"><ConfirmAccountAction
+    label={t("account.deactivate")} question={securityConfirmation(language, "deactivate")}
+    disabled={deactivate.isPending} onConfirm={() => deactivate.mutate()} /></div>;
 }
 
 function RequestDeletionButton({ confirm }: { confirm: string }) {

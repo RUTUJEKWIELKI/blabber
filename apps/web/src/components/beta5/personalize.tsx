@@ -1,6 +1,6 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Undo2, Upload } from "lucide-react";
+import { Download, Keyboard, Palette, PanelLeft, Undo2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -151,6 +151,11 @@ export function Personalize() {
         event.preventDefault();
         if (!busy && !invalid && dirty) save.mutate(payload(prefs));
       }}>
+      <nav className="personalize-section-index" aria-label={t("beta5.persTitle")}>
+        {([[Palette, "color-title", "beta5.persTheme"], [PanelLeft, "more-title", "beta5.persSidebar"], [Keyboard, "keys-title", "beta5.persShortcuts"]] as const).map(([Icon, id, label]) => (
+          <a href={`#${id}`} key={id}><Icon aria-hidden="true" />{t(label)}</a>
+        ))}
+      </nav>
       {/* Reserve the mobile header, bottom navigation and sticky actions when tabbing. */}
       <fieldset disabled={busy}
         className="min-w-0 space-y-4 disabled:opacity-70 [&_:is(input,select,summary,button)]:scroll-mt-16 [&_:is(input,select,summary,button)]:scroll-mb-[calc(12rem+var(--safe-bottom))] md:[&_:is(input,select,summary,button)]:scroll-mb-24">

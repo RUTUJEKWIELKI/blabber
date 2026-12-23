@@ -15,7 +15,7 @@ vi.mock("@/lib/auth-client", () => ({
 vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./beta7/chrome", () => ({ Beta7Chrome: () => null }));
 vi.mock("./account/account-section", () => ({ AccountSecuritySection: () => <div data-testid="account-security" /> }));
-vi.mock("./account/passkey-section", () => ({ PasskeySection: () => <div data-testid="account-passkeys" /> }));
+vi.mock("./account/passkey-section", () => ({ PasskeySection: () => <h2 id="settings-account-passkeys" tabIndex={-1} data-testid="account-passkeys">Passkeys</h2> }));
 vi.mock("./account/trash-section", () => ({ TrashSection: () => null }));
 vi.mock("./settings-sections", async (importOriginal) => {
   const { AuthorStatsSection } = await importOriginal<typeof import("./settings-sections")>();
@@ -26,11 +26,13 @@ vi.mock("./settings-sections", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  // The memory router calls native fragment scrolling; JSDOM has no layout implementation.
+  Object.defineProperty(HTMLElement.prototype,"scrollIntoView",{configurable:true,value:vi.fn()});
   localStorage.clear();
   localStorage.setItem("incommon:language", "en");
   vi.stubGlobal("fetch", async () => Response.json([{ result: { data: null } }]));
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView; });
 
 function openSettings(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -70,6 +72,23 @@ describe("Settings navigation", () => {
     expect(name).toHaveValue("Reader draft");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(name).toHaveValue("Reader");
+  });
+
+
+  it("finds controls across sections and restores focus on repeated Enter without losing edits", async () => {
+    const { user, router } = openSettings("/settings?section=profile");
+    const name=await screen.findByLabelText("Name"); await user.clear(name);await user.type(name,"Edited locally");
+    const find=screen.getByRole("searchbox",{name:"Search settings"});
+    await user.type(find,"Passkeys");
+    await user.click(await screen.findByRole("link",{name:/Passkeys Account/}));
+    const passkeys=await screen.findByRole("heading",{name:"Passkeys"});
+    expect(router.state.location.hash).toBe("settings-account-passkeys");
+    await vi.waitFor(()=>expect(passkeys).toHaveFocus());
+    await user.type(find,"Passkeys"); await user.keyboard("{Enter}");
+    await vi.waitFor(()=>expect(passkeys).toHaveFocus());
+    await user.click(screen.getByRole("tab",{name:"Profile"}));expect(name).toHaveValue("Edited locally");
+    await user.type(find,"unknown-777");expect(screen.getByText("No matching settings. Try another word.")).toBeVisible();
+    await user.keyboard("{Escape}");expect(find).toHaveValue("");
   });
 
   it("renders real activity totals and scales bars without inventing zero-day activity", async () => {

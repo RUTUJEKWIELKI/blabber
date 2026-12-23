@@ -466,16 +466,24 @@ the feed's **Quiet Mode**.
 
 ### Choose the right settings section
 
-Open `/settings` and choose a section, or append its query string.
+Open `/settings` and choose one of the six sections. On a phone, the
+settings directory opens first; on a wide screen, the section rail remains
+beside your controls. **Search settings** finds a category or a specific
+control (try `passkeys`, `2FA`, `accent`, `group invite` or `blocked`). It
+searches the labels, not account data. Select a result or press Enter to
+jump to the best match; Escape clears the search. Deep links retain the
+section and target, for example `/settings?section=account#settings-account-passkeys`.
+Switching sections keeps unsaved profile edits during the visit; leaving
+Account unmounts sensitive account tools.
 
 | Section | What to change |
 | --- | --- |
 | **Profile** (`?section=profile`) | Set your display name, username, bio and website. Usernames take 3–20 letters, digits or underscores. Save the main form, **Profile extras** and **Profile details** separately. Extras include the photo, banner and links; details cover layout, featured media and guestbook. To verify a domain you own, start verification, add the displayed DNS record or home-page metatag and choose **Check now**. |
-| **Appearance** (`?section=appearance`) | Change feed density, language, contrast, text size, accent, post time format, animation and sound. |
+| **Appearance** (`?section=appearance`) | Preview and change theme, accent, wallpaper, feed density, language, contrast, text size, post time format, motion and sound on this device. Open **Personalize** for account-synced options. |
 | **Discovery** (`?section=discovery`) | Update interests, region and music status. Set **Quiet Mode**, question permissions and interest visibility. |
 | **Safety & privacy** (`?section=safety`) | Accept or reject follow requests, save comma-separated muted words, unmute people or unblock accounts. To mute or block someone, start on their profile. |
-| **Account** (`?section=account`) | Review sessions, security, **Privacy center**, passkeys, **Developer settings**, **Bot API**, data export and **Trash**. |
-| **Your last 14 days** (`?section=activity`) | Compare posts written, likes received and new followers by day. |
+| **Account** (`?section=account`) | Change your password; manage passkeys, two-factor authentication, devices, privacy, group invitations, bot access, data export and trash. Sessions and exports have one home. Bulk sign-out, passkey removal and deactivation require explicit confirmation. |
+| **Activity** (`?section=activity`) | Compare posts written, likes received and new followers by day. Expand History for the daily figures; an empty or unavailable result is not shown as fabricated activity. |
 
 ### Developer settings
 
@@ -501,7 +509,9 @@ infinite scrolling with a button. Set a local-time schedule if needed.
 **Daily limit** is a reminder, not a lockout.
 
 **Personalize** (`/personalize`) syncs a custom theme, automatic theme
-times, start page, **More** menu layout and selected `g` shortcuts.
+times, start page, **More** menu layout and selected `g` shortcuts. Its
+section shortcuts keep your current draft, and an unavailable account
+read prevents the editor from overwriting saved settings with defaults.
 Use **Export settings (JSON)** to save a copy. Importing loads a preview
 into the form; press **Save** to apply and sync it.
 
