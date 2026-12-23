@@ -15,7 +15,10 @@ test("public trust pages are reachable, refreshable and readable on phone and de
       await test.step(`${path} at ${width}px`, async () => {
         const response = await page.goto(path);
         expect(response?.ok()).toBe(true);
-        await expect(page).toHaveURL(new RegExp(`${path.replace(/\//g, "\\/")}/?$`));
+        await expect.poll(() => {
+          const pathname = new URL(page.url()).pathname;
+          return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+        }).toBe(path);
         const main = page.getByRole("main");
         await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
