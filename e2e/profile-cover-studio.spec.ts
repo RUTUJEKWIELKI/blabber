@@ -65,13 +65,11 @@ test("A banner can be canceled, cropped with the keyboard, and saved as previewe
   expect(expected.phone.result).not.toEqual(expected.desktop.result);
 
   const [put] = await Promise.all([
-    page.waitForRequest(req => req.method() === "PUT"),
+    page.waitForResponse(response => response.request().method() === "PUT" && new URL(response.url()).pathname.includes("/uploads/")),
     dialog.getByRole("button", { name: "Apply crop", exact: true }).click(),
   ]);
-  const bytes = put.postDataBuffer();
-  expect(bytes?.byteLength).toBeGreaterThan(0);
+  expect(put.ok()).toBe(true);
   expect(presigns).toBeGreaterThan(0);
-  const exported = `data:${put.headers()["content-type"]};base64,${bytes!.toString("base64")}`;
   await expect(editor.getByRole("button", { name: "Remove banner image" })).toBeVisible();
   await editor.getByRole("button", { name: "Save profile images and extras" }).click();
   await expect(page.getByText("Profile extras saved", { exact: true })).toBeVisible();
@@ -79,6 +77,17 @@ test("A banner can be canceled, cropped with the keyboard, and saved as previewe
   const region = page.getByRole("region", { name: `${account.name}'s profile` });
   const cover = region.locator(".profile-cover img");
   await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(1);
+  // Some browser engines omit Blob PUT bodies from postDataBuffer.
+  // Read the actual saved object from storage instead of the in-flight
+  // request, so verification also proves persistence and the profile URL.
+  const assetUrl = await cover.evaluate((img: HTMLImageElement) => img.currentSrc || img.src);
+  const asset = await page.request.get(assetUrl);
+  expect(asset.ok()).toBe(true);
+  const bytes = await asset.body();
+  expect(bytes.byteLength).toBeGreaterThan(0);
+  const contentType = asset.headers()["content-type"]?.split(";")[0] ?? put.request().headers()["content-type"];
+  expect(contentType).toMatch(/^image\/(?:webp|png)$/);
+  const exported = `data:${contentType};base64,${bytes.toString("base64")}`;
   for (const width of [320, 390, 768, 1440, 1920]) {
     await test.step(`The saved ${width}px profile shows the crop promised by the editor`, async () => {
       await page.setViewportSize({ width, height: 900 });
