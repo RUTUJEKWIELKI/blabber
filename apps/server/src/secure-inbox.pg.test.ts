@@ -24,7 +24,9 @@ test("account-bound inbox: real Synapse plus PostgreSQL enrollment, peer policie
 }, async t=>{
   assert.equal(process.env.CI,"true"); assert.equal(process.env.NODE_ENV,"test");
   const url=new URL(process.env.DATABASE_URL!);
-  assert.equal(url.hostname,"127.0.0.1"); assert.equal(url.pathname,"/blabber_test");
+  // Match the test-only local PostgreSQL transport and CI service hostname.
+  assert.ok(["localhost","127.0.0.1"].includes(url.hostname));
+  assert.equal(url.pathname,"/blabber_test"); assert.equal(url.username,"blabber");
   assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
   const simulated=fixtureRelay();
   let relay:InboxRelay=simulated.relay;
