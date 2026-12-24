@@ -2,6 +2,10 @@
 
 **This is not an E2EE feature, a production service, or a switch to enable.** It is a runnable transport experiment for MLS clients. It has no production route, Prisma migration, Vercel integration, credentials or effect on ordinary/Matrix conversations. The fixture never accepts an external DB URL. No Synapse, Caddy, additional host, key server or custom cryptography is required to run it.
 
+## Additional gated integration stages
+
+The experiment now has separate, development-only account/device registration in the actual Incommon backend ([candidate API and additive schema](../../docs/native-mls-device-candidate.md)), [browser device proof and durable local state](browser/NATIVE-DEVICE.md), and a [protocol-neutral encrypted attachment layer](../../docs/native-encrypted-attachments-stage.md). These are tested prerequisites, not production MLS admission or ordinary-message encryption. The candidate API is hard-disabled in production; the 41st migration is not authorized or applied on production by this PR. Existing Matrix and ordinary chat paths are unaffected.
+
 ## Reproduce
 
 From this directory, with Node 24, run `npm ci --ignore-scripts` and `npm test`. This uses Fastify injection with PGlite's embedded PostgreSQL engine. For actual independent connections and row-lock contention on Unix, run `MLS_TEST_PG_BIN=/absolute/path/to/your/postgresql/bin npm test` as a non-root user with local loopback access. The harness creates a fresh temporary cluster with a generated SCRAM credential, binds **only** to 127.0.0.1, then stops and deletes that cluster. An occupied random port causes startup failure rather than connection to another service. The ordinary PGlite run opens no network listener. Neither run needs a production account or modifies a running database.

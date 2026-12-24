@@ -1,0 +1,588 @@
+/** Native MLS device prerequisites. Experiment only: never mounted in the application. */
+import * as Wire from "/wire/corecrypto.js";
+
+const encoder = new TextEncoder();
+const dbName = "incommon-native-mls-device-v1";
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const hexDevice = /^[0-9a-f]{16}$/;
+const suite = Wire.CipherSuite.Mls128Dhkemx25519Aes128gcmSha256Ed25519;
+const ecdsa = { name: "ECDSA", hash: "SHA-256" };
+const historyDisabled = {
+  async sendCommitBundle() {
+    throw Error("Commit transport not configured");
+  },
+  async prepareForTransport() {
+    throw Error("History sharing not configured");
+  },
+};
+const requireThat = (ok, message) => {
+  if (!ok) throw Error(message);
+};
+const encode = (value) => encoder.encode(JSON.stringify(value));
+export const base64url = (bytes) =>
+  btoa(Array.from(bytes, (octet) => String.fromCharCode(octet)).join(""))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+export function decodeBytes(value, length, max = 65536) {
+  requireThat(
+    typeof value === "string" &&
+      value.length <= Math.ceil((max * 4) / 3) &&
+      /^[A-Za-z0-9_-]+$/.test(value),
+    "Invalid base64url",
+  );
+  const bytes = Uint8Array.from(
+    atob(value.replace(/-/g, "+").replace(/_/g, "/")),
+    (c) => c.charCodeAt(0),
+  );
+  requireThat(
+    bytes.length <= max &&
+      (length === undefined || bytes.length === length) &&
+      base64url(bytes) === value,
+    "Invalid base64url",
+  );
+  return bytes;
+}
+const digest = async (bytes) =>
+  base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+async function mlsThumbprint(mlsPublicKey) {
+  decodeBytes(mlsPublicKey, 32);
+  // RFC 7638 canonical members and RFC 8037 Ed25519 public key representation.
+  const jwk = { crv: "Ed25519", kty: "OKP", x: mlsPublicKey };
+  return digest(encoder.encode(JSON.stringify(jwk)));
+}
+const validateOwner = (value) =>
+  requireThat(
+    typeof value === "string" && value.length > 0 && value.length <= 255,
+    "Invalid owner",
+  );
+function validateBinding(record) {
+  validateOwner(record.expectedOwnerId);
+  requireThat(
+    record.origin === location.origin &&
+      uuidPattern.test(record.accountUuid) &&
+      hexDevice.test(record.deviceId),
+    "Device identity mismatch",
+  );
+  const binding = decodeBytes(record.bindingPublicKey, 65);
+  requireThat(binding[0] === 4, "Invalid P-256 public key");
+  decodeBytes(record.mlsPublicKey, 32);
+}
+const identityFields = [
+  "origin",
+  "expectedOwnerId",
+  "accountUuid",
+  "deviceId",
+  "bindingPublicKey",
+  "mlsPublicKey",
+];
+function plainIdentity(record) {
+  return Object.fromEntries(
+    identityFields.map((field) => [field, record[field]]),
+  );
+}
+function identityEquals(a, b) {
+  return identityFields.every((field) => a[field] === b[field]);
+}
+const storageId = (record) => [
+  record.origin,
+  record.expectedOwnerId,
+  record.accountUuid,
+  record.deviceId,
+];
+const aad = (record) =>
+  encode(["incommon:native-mls-local-keystore:v1", ...storageId(record)]);
+const pinId = (record) => JSON.stringify(storageId(record));
+function validateChallenge(
+  challenge,
+  ownerId,
+  operation,
+  bindingPublicKey,
+  local,
+) {
+  requireThat(
+    challenge &&
+      challenge.operation === operation &&
+      challenge.expectedOwnerId === ownerId &&
+      challenge.origin === location.origin &&
+      challenge.bindingPublicKey === bindingPublicKey,
+    "Challenge scope mismatch",
+  );
+  requireThat(
+    uuidPattern.test(challenge.accountUuid) &&
+      hexDevice.test(challenge.deviceId),
+    "Invalid device challenge",
+  );
+  decodeBytes(challenge.challengeId, 32);
+  const expires = new Date(challenge.expiresAt);
+  requireThat(
+    Number.isFinite(expires.getTime()) &&
+      expires.toISOString() === challenge.expiresAt &&
+      expires.getTime() > Date.now() &&
+      expires.getTime() - Date.now() <= 3 * 60 * 1000,
+    "Challenge expired or invalid",
+  );
+  if (local)
+    requireThat(
+      challenge.accountUuid === local.accountUuid &&
+        challenge.deviceId === local.deviceId,
+      "Challenge device mismatch",
+    );
+}
+function challengeTranscript(challenge, mlsPublicKey) {
+  return encode([
+    "incommon:native-mls-device:v1",
+    challenge.operation,
+    challenge.origin,
+    challenge.expectedOwnerId,
+    challenge.challengeId,
+    challenge.deviceId,
+    challenge.accountUuid,
+    challenge.expiresAt,
+    challenge.bindingPublicKey,
+    mlsPublicKey,
+  ]);
+}
+async function sign(privateKey, bytes) {
+  return base64url(
+    new Uint8Array(await crypto.subtle.sign(ecdsa, privateKey, bytes)),
+  );
+}
+function openVault() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(dbName, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("devices");
+      request.result.createObjectStore("pins");
+    };
+    request.onerror = () => reject(Error("Local device vault unavailable"));
+    request.onblocked = () => reject(Error("Local device vault busy"));
+    request.onsuccess = () => resolve(request.result);
+  });
+}
+function vaultOp(db, store, operation, key, value) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+      store,
+      operation === "get" ? "readonly" : "readwrite",
+    );
+    const objectStore = tx.objectStore(store);
+    const request =
+      operation === "get"
+        ? objectStore.get(key)
+        : objectStore[operation](value, key);
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = tx.onabort = () =>
+      reject(Error("Local vault transaction failed"));
+  });
+}
+async function newLocalKeys(record) {
+  const wrapKey = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+  const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  try {
+    const wrapped = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: aad(record) },
+      wrapKey,
+      keyBytes,
+    );
+    return { wrapKey, wrapped, iv };
+  } finally {
+    keyBytes.fill(0);
+  }
+}
+async function unwrapLocalKey(record) {
+  requireThat(
+    record.wrapKey instanceof CryptoKey && !record.wrapKey.extractable,
+    "Invalid local wrapping key",
+  );
+  const key = new Uint8Array(
+    await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: record.iv, additionalData: aad(record) },
+      record.wrapKey,
+      record.wrapped,
+    ),
+  );
+  requireThat(key.length === 32, "Invalid local key");
+  return key;
+}
+const wireId = async (record) =>
+  Wire.ClientId.create(
+    await Wire.Uuid.create(record.accountUuid),
+    await Wire.DeviceId.fromHexString(record.deviceId),
+    new URL(record.origin).hostname,
+  );
+const wireLeaf = async (id) => {
+  const part = await id.deserialize();
+  return {
+    accountUuid: await part.userId.asyncToString(),
+    deviceId: await part.deviceId.toHexString(),
+    domain: part.domain,
+  };
+};
+const wireLeafKey = (leaf) =>
+  `${leaf.accountUuid}/${leaf.deviceId}@${leaf.domain}`;
+const leafKey = (record) =>
+  wireLeafKey({
+    accountUuid: record.accountUuid,
+    deviceId: record.deviceId,
+    domain: new URL(record.origin).hostname,
+  });
+let wasm;
+async function openEngine(record, initial, transport) {
+  wasm ??= Wire.initWasmModule({ onFatal: async () => {} });
+  await wasm;
+  const raw = await unwrapLocalKey(record);
+  let db, engine;
+  try {
+    const name = "incommon-native-" + (await digest(aad(record)));
+    const key = await Wire.DatabaseKey.create(raw);
+    try {
+      db = await Wire.Database.open(name, key);
+    } finally {
+      key.uniffiDestroy();
+    }
+    engine = await Wire.CoreCrypto.new(db);
+    const id = await wireId(record);
+    await engine.transaction((ctx) => ctx.mlsInit(id, transport));
+    const existing = await engine.getCredentials();
+    const credential = await engine.transaction(async (ctx) => {
+      if (initial) {
+        requireThat(existing.length === 0, "Device keystore already exists");
+        return ctx.addCredential(await Wire.Credential.basic(suite, id));
+      }
+      requireThat(
+        existing.length === 1,
+        "Local credential missing or ambiguous; recovery required",
+      );
+      const found = existing[0];
+      requireThat(
+        (await found.type()) === Wire.CredentialType.Basic &&
+          (await found.cipherSuite()) === suite &&
+          (await found.signatureScheme()) === Wire.SignatureScheme.Ed25519 &&
+          wireLeafKey(await wireLeaf(await found.clientId())) ===
+            leafKey(record),
+        "Local credential identity mismatch",
+      );
+      return found;
+    });
+    const mlsPublicKey = base64url(await engine.publicKey(credential));
+    decodeBytes(mlsPublicKey, 32);
+    if (!initial)
+      requireThat(
+        mlsPublicKey === record.mlsPublicKey,
+        "Local MLS signing key changed",
+      );
+    return { db, engine, credential, mlsPublicKey };
+  } catch (error) {
+    engine?.uniffiDestroy();
+    db?.uniffiDestroy();
+    throw error;
+  } finally {
+    raw.fill(0);
+  }
+}
+function completionMatches(result, record) {
+  requireThat(
+    result?.bindingAuthenticated === true &&
+      result.credentialState === "candidate" &&
+      result.accountUuid === record.accountUuid &&
+      result.deviceId === record.deviceId &&
+      result.mlsPublicKey === record.mlsPublicKey,
+    "Enrollment not acknowledged",
+  );
+}
+/**
+ * The callbacks must use the authenticated application's same-origin/session-bound API.
+ * `enroll` needs explicit user intent. `check` never silently provisions or resets a lost device.
+ * The lock covers the entire callback; do not retain/use the engine or callbacks afterwards.
+ */
+export async function withNativeDevice(
+  { mode, ownerId, challenge, complete, transport = historyDisabled },
+  use,
+) {
+  validateOwner(ownerId);
+  requireThat(
+    mode === "enroll" || mode === "check",
+    "Invalid device operation",
+  );
+  requireThat(
+    globalThis.isSecureContext &&
+      navigator.locks?.request &&
+      globalThis.indexedDB,
+    "Secure local storage and single-writer locks required",
+  );
+  // Wire's worker may retain its OPFS handle until the tab exits. A new tab can fail closed opening storage even after this logical lock is released; never recreate a key to work around an OPFS lock.
+  const noHistoryTransport = {
+    sendCommitBundle: (bundle) => transport.sendCommitBundle(bundle),
+    prepareForTransport: historyDisabled.prepareForTransport,
+  };
+  return navigator.locks.request(
+    dbName + ":" + ownerId,
+    { ifAvailable: true },
+    async (lock) => {
+      requireThat(lock, "Device is open in another tab");
+      const vault = await openVault();
+      let handle;
+      try {
+        let record = await vaultOp(vault, "devices", "get", ownerId);
+        if (mode === "enroll") {
+          requireThat(
+            !record,
+            "Existing or pending local device; explicit recovery required",
+          );
+          const binding = await crypto.subtle.generateKey(
+            { name: "ECDSA", namedCurve: "P-256" },
+            false,
+            ["sign", "verify"],
+          );
+          const bindingPublicKey = base64url(
+            new Uint8Array(
+              await crypto.subtle.exportKey("raw", binding.publicKey),
+            ),
+          );
+          const offer = await challenge({
+            expectedOwnerId: ownerId,
+            operation: "enroll",
+            bindingPublicKey,
+          });
+          validateChallenge(offer, ownerId, mode, bindingPublicKey);
+          record = {
+            origin: offer.origin,
+            expectedOwnerId: ownerId,
+            accountUuid: offer.accountUuid,
+            deviceId: offer.deviceId,
+            bindingPublicKey,
+            bindingKey: binding.privateKey,
+            state: "pending",
+          };
+          Object.assign(record, await newLocalKeys(record));
+          // Persist pending before creating credentials; interrupted enrollment cannot be retried with a fresh signing key under the same id.
+          await vaultOp(vault, "devices", "add", ownerId, record);
+          handle = await openEngine(record, true, noHistoryTransport);
+          record.mlsPublicKey = handle.mlsPublicKey;
+          validateBinding(record);
+          await vaultOp(vault, "devices", "put", ownerId, record);
+          validateChallenge(offer, ownerId, mode, bindingPublicKey, record);
+          const response = await complete({
+            expectedOwnerId: ownerId,
+            challengeId: offer.challengeId,
+            signature: await sign(
+              record.bindingKey,
+              challengeTranscript(offer, record.mlsPublicKey),
+            ),
+            mlsPublicKey: record.mlsPublicKey,
+          });
+          completionMatches(response, record);
+          record.state = "ready";
+          await vaultOp(vault, "devices", "put", ownerId, record);
+        } else {
+          requireThat(
+            record?.state === "ready",
+            "Local device missing or incomplete; explicit recovery required",
+          );
+          validateBinding(record);
+          requireThat(
+            record.expectedOwnerId === ownerId &&
+              record.bindingKey instanceof CryptoKey &&
+              !record.bindingKey.extractable,
+            "Local device owner mismatch",
+          );
+          const offer = await challenge({
+            expectedOwnerId: ownerId,
+            operation: "check",
+            deviceId: record.deviceId,
+          });
+          validateChallenge(
+            offer,
+            ownerId,
+            mode,
+            record.bindingPublicKey,
+            record,
+          );
+          const response = await complete({
+            expectedOwnerId: ownerId,
+            challengeId: offer.challengeId,
+            signature: await sign(
+              record.bindingKey,
+              challengeTranscript(offer, record.mlsPublicKey),
+            ),
+          });
+          completionMatches(response, record);
+          handle = await openEngine(record, false, noHistoryTransport);
+        }
+        let open = true;
+        const ensureOpen = () => requireThat(open, "Device closed");
+        try {
+          return await use({
+            identity: plainIdentity(record),
+            // Only the isolated experiment should use the engine directly. App content paths need verified roster checks in the same transaction.
+            engine: handle.engine,
+            credential: handle.credential,
+            async signKeyPackage() {
+              ensureOpen();
+              // bounded package lifetime; no history-shared clients.
+              const kp = await handle.engine.transaction((ctx) =>
+                ctx.generateKeyPackage(handle.credential, 3600),
+              );
+              const ref = await kp.ref();
+              requireThat(
+                (await ref.isValid()) &&
+                  (await ref.credentialType()) === Wire.CredentialType.Basic &&
+                  (await ref.cipherSuite()) === suite &&
+                  (await ref.signatureScheme()) ===
+                    Wire.SignatureScheme.Ed25519,
+                "Unsupported local MLS KeyPackage",
+              );
+              const bytes = base64url(await kp.serialize());
+              const signature = await sign(
+                record.bindingKey,
+                packageTranscript(record, bytes),
+              );
+              ensureOpen();
+              return { bytes, signature };
+            },
+            async pinPeer(peer, comparedFingerprint) {
+              ensureOpen();
+              await pinPeer(vault, ownerId, peer, comparedFingerprint);
+            },
+            async verifiedPackages(entries) {
+              ensureOpen();
+              return Promise.all(
+                entries.map((entry) =>
+                  verifiedPackage(vault, ownerId, entry.peer, entry.signed),
+                ),
+              );
+            },
+            async assertRoster(context, conversationId, peers) {
+              ensureOpen();
+              return assertRoster(
+                vault,
+                ownerId,
+                record,
+                context,
+                conversationId,
+                peers,
+              );
+            },
+          });
+        } finally {
+          open = false;
+        }
+      } finally {
+        handle?.credential.uniffiDestroy();
+        handle?.engine.uniffiDestroy();
+        handle?.db.uniffiDestroy();
+        vault.close();
+      }
+    },
+  );
+}
+function packageTranscript(record, bytes) {
+  validateBinding(record);
+  decodeBytes(bytes);
+  return encode([
+    "incommon:native-mls-keypackage:v1",
+    ...identityFields.map((field) => record[field]),
+    bytes,
+  ]);
+}
+/** Fingerprint to compare over an independent channel, not the same server directory. */
+export async function peerFingerprint(record) {
+  validateBinding(record);
+  return digest(
+    encode([
+      "incommon:native-mls-peer-pin:v1",
+      ...identityFields.map((field) => record[field]),
+    ]),
+  );
+}
+async function pinPeer(vault, ownerId, record, comparedFingerprint) {
+  validateBinding(record);
+  const fingerprint = await peerFingerprint(record);
+  requireThat(
+    comparedFingerprint === fingerprint,
+    "Independent peer fingerprint comparison required",
+  );
+  const key = [ownerId, pinId(record)];
+  const existing = await vaultOp(vault, "pins", "get", key);
+  requireThat(
+    !existing || identityEquals(existing, record),
+    "Peer key changed; explicit re-verification required",
+  );
+  if (!existing)
+    await vaultOp(vault, "pins", "add", key, plainIdentity(record));
+}
+async function requirePin(vault, ownerId, record) {
+  validateBinding(record);
+  const pin = await vaultOp(vault, "pins", "get", [ownerId, pinId(record)]);
+  requireThat(
+    pin && identityEquals(pin, record),
+    "Unverified or changed peer key",
+  );
+  return pin;
+}
+async function verifiedPackage(vault, ownerId, peer, signed) {
+  const pin = await requirePin(vault, ownerId, peer);
+  const pub = await crypto.subtle.importKey(
+    "raw",
+    decodeBytes(pin.bindingPublicKey, 65),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["verify"],
+  );
+  requireThat(
+    await crypto.subtle.verify(
+      ecdsa,
+      pub,
+      decodeBytes(signed.signature, 64),
+      packageTranscript(pin, signed.bytes),
+    ),
+    "KeyPackage binding signature invalid",
+  );
+  // Wire refuses ref() for externally deserialized packages. The signed binding proves approved source bytes, not internal MLS fields. Wire's normal add processing validates protocol key packages; independently inspect the actual resulting identities before any application content. This remains a release gate.
+  return Wire.KeyPackage.create(decodeBytes(signed.bytes));
+}
+async function assertRoster(vault, ownerId, self, context, id, peers) {
+  requireThat(Array.isArray(peers) && peers.length <= 7, "Invalid roster");
+  const expected = [
+    plainIdentity(self),
+    ...(await Promise.all(
+      peers.map((peer) => requirePin(vault, ownerId, peer)),
+    )),
+  ];
+  const known = new Map();
+  for (const record of expected) {
+    const key = leafKey(record);
+    requireThat(!known.has(key), "Duplicate MLS leaf");
+    known.set(key, await mlsThumbprint(record.mlsPublicKey));
+  }
+  requireThat(
+    (await context.conversationCipherSuite(id)) === suite,
+    "Unexpected MLS ciphersuite",
+  );
+  const ids = await context.getClientIds(id);
+  requireThat(ids.length === known.size, "MLS roster count mismatch");
+  const identities = await context.getDeviceIdentities(id, ids);
+  requireThat(identities.length === known.size, "MLS identity count mismatch");
+  for (const identity of identities) {
+    requireThat(
+      identity.clientId &&
+        identity.credentialType === Wire.CredentialType.Basic &&
+        identity.status === Wire.DeviceStatus.Valid,
+      "Unsupported MLS credential",
+    );
+    const key = wireLeafKey(await wireLeaf(identity.clientId));
+    requireThat(
+      known.get(key) === identity.thumbprint,
+      "MLS signing credential or roster mismatch",
+    );
+    known.delete(key);
+  }
+  requireThat(known.size === 0, "Missing MLS leaf");
+}
