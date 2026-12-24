@@ -63,6 +63,10 @@ test("native storage commands write immutable opaque data, scoped keys; no publi
   await store.put({ ...object, scope: { ...scope, groupId: "replacement-group" } }, value);
   await store.put({ ...object, scope: { ...scope, rosterHash: randomBytes(32).toString("base64url") } }, value);
   assert.equal(new Set([put.input.Key, ...seen.slice(3).map(command => command.input.Key)]).size, 5);
+  await store.put({ ...object, scope: { ...scope, protocol: 2 } }, value);
+  assert.equal(seen.at(-1)!.input.Key,put.input.Key,"V2 storage namespace remains compatible");
+  await store.put({ ...object, scope: { ...scope, protocol: 3 } }, value);
+  assert.notEqual(seen.at(-1)!.input.Key,put.input.Key,"V3 uses a separate storage namespace");
 });
 
 test("unsafe ids and malformed sizes rejected before any S3 command", async () => {

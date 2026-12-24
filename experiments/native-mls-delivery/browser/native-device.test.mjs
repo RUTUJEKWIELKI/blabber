@@ -224,7 +224,7 @@ async function run(client, mode, action, args = {}) {
                           id,
                         ),
                       ),
-                      3600,
+                      m.NATIVE_KEY_PACKAGE_LIFETIME_MS,
                     ),
                   );
                   const bytes = m.base64url(await kp.serialize());
@@ -406,6 +406,9 @@ try {
       });
   const signed = await run(bob, "check", "package"),
     signedC = await run(carol, "check", "package");
+  // Wire UniFFI Duration is milliseconds. The old 3600 literal expired after
+  // ~3.6 seconds; wait beyond it before exercising real add/roster checks.
+  await new Promise((resolve) => setTimeout(resolve, 5000));
   assert.equal(
     await run(alice, "check", "validate", {
       entries: [{ peer: B.record, signed }],

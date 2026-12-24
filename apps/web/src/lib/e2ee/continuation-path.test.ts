@@ -28,3 +28,15 @@ describe("secure inbox login continuation", () => {
     expect(secureReturnPath("")).toBe("/secure-messages");
   });
 });
+
+describe("native secure management and group return paths", () => {
+  it("retains only the exact explicit device or group target through sign-in", () => {
+    expect(secureReturnPath("?native=true&devices=true")).toBe("/secure-messages?native=true&devices=true");
+    expect(secureReturnPath("?native=true&group=true&conversation=private_123")).toBe("/secure-messages?conversation=private_123&native=true&group=true");
+  });
+  it("never falls back to another transport on malformed or conflicting native targets", () => {
+    for (const search of ["?devices=true", "?native=true&devices=false", "?native=true&devices=true&devices=true", "?native=true&devices=true&conversation=x", "?native=true&devices=true&group=true", "?native=true&group=true", "?native=true&group=true&conversation=a&conversation=b", "?native=false&group=true&conversation=x"]) {
+      expect(secureReturnPath(search), search).toBe("/secure-messages?native=invalid");
+    }
+  });
+});

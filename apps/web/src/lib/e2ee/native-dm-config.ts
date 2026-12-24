@@ -21,3 +21,37 @@ export function nativeDmRestartEnabled() {
     import.meta.env.VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT === "true"
   );
 }
+
+/** Group-only native MLS candidate, layered on the existing local pilots. */
+export function nativeGroupEnabled() {
+  return (
+    nativeDmRestartEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_PILOT === "true"
+  );
+}
+
+export const nativeDevicePath = "/secure-messages?native=true&devices=true";
+export function nativeGroupPath(conversationId: string) {
+  return (
+    "/secure-messages?" +
+    new URLSearchParams({
+      conversation: conversationId,
+      native: "true",
+      group: "true",
+    })
+  );
+}
+
+export function nativeHistoryArchiveEnabled() {
+  return nativeDmRestartEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT === "true" &&
+    location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(location.hostname);
+}
+
+/** V2 media stays off unless the local native restart and media pilots are explicitly enabled. */
+export function nativeDmMediaEnabled() {
+  return nativeDmRestartEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_MEDIA_PILOT === "true";
+}
+
+export function nativeGroupMediaEnabled() {
+  return nativeGroupEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT === "true";
+}

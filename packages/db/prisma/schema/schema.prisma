@@ -301,6 +301,9 @@ model Conversation {
   nativeMlsDmV2Head NativeMlsDmV2Head?
   nativeMlsDmV2Generations NativeMlsDmV2Generation[]
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Head NativeMlsV3Head?
+  nativeMlsV3Generations NativeMlsV3Generation[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
   legacyChatUploadUntil DateTime?
   id                  String    @id @default(cuid())
   // dm | group | channel

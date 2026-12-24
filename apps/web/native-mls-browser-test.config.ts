@@ -13,6 +13,9 @@ export default defineConfig(({ command, mode }) => {
     throw new Error("Expected a loopback-only browser test origin");
   }
   return mergeConfig(base, defineConfig({
+    // Separate alternate-port disposable fixtures cannot overwrite each other's
+    // Vite dependency optimization cache.
+    cacheDir: resolve(process.cwd(), "node_modules/.vite-native-mls-browser-" + origin.port),
     optimizeDeps: { exclude: ["@wireapp/core-crypto"] },
     server: {
       host: "127.0.0.1",

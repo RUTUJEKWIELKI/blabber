@@ -1,0 +1,52 @@
+/// Native media candidate. Deliberately retain scoped storage tombstones on
+/// account, device, session or conversation deletion until private GC succeeds.
+/// No plaintext descriptor, filename, MIME, key, IV or storage URL is recorded.
+model NativeMlsMediaObject {
+  id String @id
+  protocol Int @default(2)
+  conversationId String
+  generation Int
+  groupId String
+  rosterHash String
+  epoch Int
+  ownerId String
+  deviceId String
+  sessionId String
+  reservationReceipt String
+  cipherDigest String
+  size Int
+  state String @default("reserved")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  putStartedAt DateTime?
+  completedAt DateTime?
+  eventSeq Int?
+  eventReceipt String?
+  retiredAt DateTime?
+  purgeAfter DateTime?
+  deletedAt DateTime?
+  @@unique([ownerId, deviceId, reservationReceipt], map: "native_media_reservation_receipt_key")
+  @@index([ownerId, state], map: "native_media_owner_state_idx")
+  @@index([conversationId, generation, state], map: "native_media_conversation_state_idx")
+  @@index([state, purgeAfter], map: "native_media_purge_idx")
+  @@map("native_mls_media_object")
+}
+
+/// Separate media action nonces. The same binding key must prove each exact
+/// canonical media action; possession of a reservation ID is not a capability.
+model NativeMlsMediaChallenge {
+  id String @id
+  protocol Int @default(2)
+  ownerId String
+  deviceId String
+  sessionId String
+  conversationId String
+  action String
+  origin String
+  payloadDigest String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([ownerId, expiresAt], map: "native_media_challenge_owner_idx")
+  @@index([expiresAt], map: "native_media_challenge_expiry_idx")
+  @@map("native_mls_media_challenge")
+}

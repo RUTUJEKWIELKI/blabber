@@ -82,6 +82,7 @@ model NativeMlsDmV2Envelope {
   kind String
   bytes String
   welcome String?
+  attachmentIds String[] @default([])
   createdAt DateTime @default(now())
   @@id([conversationId, generation, seq])
   // Prevent a queued receipt being accidentally reused under a different group generation.

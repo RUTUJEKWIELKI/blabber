@@ -8,6 +8,13 @@ import { trpcClient } from "@/utils/trpc";
 import { PwaUpdatePrompt } from "./pwa-update";
 import { BetaTour } from "./tour";
 
+export function isCriticalFlowPath(pathname: string) {
+  const path = pathname.replace(/\/$/, "");
+  return ["/login", "/register", "/onboarding", "/forgot-password", "/reset-password", "/identity", "/secure-messages"].some(
+    prefix => path === prefix || path.startsWith(prefix + "/"),
+  );
+}
+
 /**
  * Beta launch chrome mounted once in the root route (Etap Beta 7):
  * client error capture into ErrorLog, PWA update prompt, and — for
@@ -21,6 +28,8 @@ export function Beta7Chrome() {
   useEffect(() => {
     const report = (message: string, stack?: string) => {
       const path = window.location.pathname;
+      // Encrypted message and recovery flows must not send error details to the server.
+      if (path === "/secure-messages" || path.startsWith("/secure-messages/")) return;
       if (!deduper.current.shouldReport(message, path)) return;
       void trpcClient.beta.reportClientError
         .mutate({ message: message.slice(0, 2000), stack: stack?.slice(0, 12000), path })
@@ -44,7 +53,9 @@ export function Beta7Chrome() {
     };
   }, []);
 
+  const criticalFlow = isCriticalFlowPath(pathname);
   const quietPath =
+    criticalFlow ||
     pathname === "/" ||
     ["/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"].includes(pathname.replace(/\/$/, "")) ||
     pathname.startsWith("/login") ||
@@ -54,7 +65,7 @@ export function Beta7Chrome() {
 
   return (
     <>
-      <PwaUpdatePrompt />
+      <PwaUpdatePrompt deferred={criticalFlow} />
       {session && !quietPath ? (
         <BetaTour />
       ) : null}

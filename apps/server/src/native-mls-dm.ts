@@ -109,6 +109,8 @@ async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:stri
   // Lock the generation with respect to the one-way revocation/invalidation triggers.
   await tx.$queryRaw`SELECT "conversationId" FROM "native_mls_dm_generation" WHERE "conversationId"=${conversationId} FOR UPDATE`;
   const current=await tx.nativeMlsDmGeneration.findUnique({where:{conversationId}});
+  // Both prior candidate routes share this lock. V3 allocated head is irreversible.
+  require(!await tx.nativeMlsV3Head.findUnique({where:{conversationId}}),404,"not_found");
   const head=await tx.nativeMlsDmV2Head.findUnique({where:{conversationId}});
   const v1Predecessor=await tx.nativeMlsDmV1Predecessor.findUnique({where:{conversationId}});
   require(!current||v1Predecessor?.groupId===current.groupId&&v1Predecessor.rosterHash===current.rosterHash,409,"invalidated");

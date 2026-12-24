@@ -6,8 +6,9 @@ import type {
   GenerationState,
   GenerationStore,
 } from "./native-dm-generation";
+import type { GroupGenerationState, GroupGenerationStore } from "./native-group-generation";
 export type Scope = {
-  protocol?: 2;
+  protocol?: 2 | 3;
   ownerId: string;
   deviceId: string;
   conversationId: string;
@@ -22,6 +23,8 @@ export type Cached = {
   deviceId: string;
   iv: Uint8Array<ArrayBuffer>;
   ciphertext: ArrayBuffer;
+  /** Authenticated opaque attachment reference only; descriptor is encrypted by cacheKey. */
+  attachmentId?: string;
 };
 export type Sent = {
   seq: number;
@@ -29,6 +32,7 @@ export type Sent = {
   deviceId: string;
   bytes: string;
   kind: "commit" | "application";
+  attachmentIds?: string[];
 };
 export type Outbox = {
   action: OutboundAction;
@@ -62,7 +66,7 @@ function fail(
 }
 export function journalScope(scope: Scope): string {
   return JSON.stringify([
-    scope.protocol === 2
+    scope.protocol === 3 ? "incommon:native-dm-journal:v3" : scope.protocol === 2
       ? "incommon:native-dm-journal:v2"
       : "incommon:native-dm-journal:v1",
     scope.ownerId,
@@ -75,7 +79,7 @@ export function journalScope(scope: Scope): string {
 }
 export function openBrowserJournalStore(): Promise<
   JournalStore &
-    GenerationStore & {
+    GenerationStore & GroupGenerationStore & {
       legacyHead(
         ownerId: string,
         deviceId: string,
@@ -86,6 +90,7 @@ export function openBrowserJournalStore(): Promise<
         deviceId: string,
         conversationId: string,
       ): Promise<boolean>;
+      hasV3Journal(ownerId: string, deviceId: string, conversationId: string): Promise<boolean>;
       close(): void;
     }
 > {
@@ -121,6 +126,8 @@ export function openBrowserJournalStore(): Promise<
         loadGeneration: (key) => op("generation", false, (s) => s.get(key)),
         saveGeneration: (state: GenerationState) =>
           op("generation", true, (s) => s.put(state)),
+        loadGroupGeneration: (key) => op("generation", false, (s) => s.get(key)),
+        saveGroupGeneration: (state: GroupGenerationState) => op("generation", true, (s) => s.put(state)),
         async legacyHead(
           ownerId: string,
           deviceId: string,
@@ -175,6 +182,11 @@ export function openBrowserJournalStore(): Promise<
           );
           return keys.length !== 0;
         },
+        async hasV3Journal(ownerId, deviceId, conversationId) {
+          const prefix = JSON.stringify(["incommon:native-dm-journal:v3", ownerId, deviceId, conversationId]).slice(0, -1) + ",";
+          const keys: IDBValidKey[] = await op("journal", false, (s) => s.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uffff"), 1));
+          return keys.length !== 0;
+        },
         close: () => db.close(),
       });
     };
@@ -214,7 +226,7 @@ function checkedPayload(
   payload: string,
   receipt: string,
   scope: Scope,
-): { bytes: string } {
+): { bytes: string; attachmentIds?: string[] } {
   fail(typeof payload === "string" && payload.length <= 200_000);
   const data: unknown = JSON.parse(payload);
   fail(data && typeof data === "object" && !Array.isArray(data));
@@ -227,7 +239,12 @@ function checkedPayload(
         ? ["generation", "receipt", "bytes", "welcome"]
         : ["generation", "receipt", "bytes"];
   const keys =
-    scope.protocol === 2 ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
+    scope.protocol ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
+  const attachmentIds = fields.attachmentIds;
+  if (Object.hasOwn(fields, "attachmentIds")) {
+    fail((scope.protocol === 2 || scope.protocol === 3) && action === "send" && Array.isArray(attachmentIds) && attachmentIds.length === 1 && canonicalBase64url(attachmentIds[0],32,32), "NATIVE_OUTBOX_ATTACHMENT_INVALID");
+    keys.push("attachmentIds");
+  }
   // Strict action-specific, canonical JSON prevents extra plaintext fields or
   // duplicate names from entering the durable outbox and the transport.
   fail(
@@ -239,7 +256,7 @@ function checkedPayload(
   fail(
     fields.generation === scope.generation &&
       canonicalBase64url(fields.bytes) &&
-      (scope.protocol !== 2 ||
+      (!scope.protocol ||
         (fields.groupId === scope.groupId &&
           fields.rosterHash === scope.rosterHash)),
   );
@@ -254,7 +271,7 @@ function checkedPayload(
       "NATIVE_OUTBOX_RECEIPT_MISMATCH",
     );
   if (action === "commit") fail(canonicalBase64url(fields.welcome));
-  return { bytes: fields.bytes };
+  return { bytes: fields.bytes, ...(Array.isArray(attachmentIds) ? { attachmentIds: [attachmentIds[0] as string] } : {}) };
 }
 function validCachedCiphertext(value: unknown) {
   try {
@@ -271,7 +288,8 @@ function validCachedCiphertext(value: unknown) {
 }
 function checkedCache(cached: Cached, receipt: string, deviceId?: string) {
   fail(
-    Object.keys(cached).length === 4 &&
+    Object.keys(cached).length === (cached.attachmentId === undefined ? 4 : 5) &&
+      (cached.attachmentId === undefined || (Object.hasOwn(cached,"attachmentId") && canonicalBase64url(cached.attachmentId,32,32))) &&
       ["receipt", "deviceId", "iv", "ciphertext"].every((key) =>
         Object.hasOwn(cached, key),
       ) &&
@@ -291,6 +309,7 @@ function cleanCached(cached: Cached): Cached {
     deviceId: cached.deviceId,
     iv: Uint8Array.from(cached.iv),
     ciphertext: cached.ciphertext.slice(0),
+    ...(cached.attachmentId === undefined ? {} : {attachmentId: cached.attachmentId}),
   };
 }
 
@@ -342,7 +361,8 @@ export class DurableDmJournal {
       try {
         const pending = state.outbox;
         fail(pending && !state.intent && validReceipt(pending.receipt));
-        checkedPayload(pending.action, pending.payload, pending.receipt, scope);
+        const envelope=checkedPayload(pending.action, pending.payload, pending.receipt, scope);
+        fail(envelope.attachmentIds?.[0]===pending.cached?.attachmentId,"NATIVE_OUTBOX_ATTACHMENT_INVALID");
         if (pending.cached) {
           fail(pending.action === "send");
           checkedCache(pending.cached, pending.receipt, scope.deviceId);
@@ -424,13 +444,15 @@ export class DurableDmJournal {
     text: string,
     receipt: string,
     deviceId: string,
+    attachmentId?: string,
   ): Promise<Cached> {
     fail(
       this.state.phase === "preparing" &&
         this.state.intent?.receipt === receipt,
     );
     fail(
-      typeof text === "string" && text.length <= 2000 && validDevice(deviceId),
+      typeof text === "string" && validDevice(deviceId) &&
+        (attachmentId === undefined ? text.length <= 2000 : (this.scope.protocol === 2 || this.scope.protocol === 3) && canonicalBase64url(attachmentId,32,32) && encoder.encode(text).byteLength <= 2048),
     );
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await crypto.subtle.encrypt(
@@ -438,13 +460,13 @@ export class DurableDmJournal {
         name: "AES-GCM",
         iv,
         additionalData: encoder.encode(
-          JSON.stringify([this.state.scope, receipt, deviceId]),
+          JSON.stringify([this.state.scope, receipt, deviceId, ...(attachmentId === undefined ? [] : ["attachment",attachmentId])]),
         ),
       },
       this.state.cacheKey,
       encoder.encode(text),
     );
-    return { receipt, deviceId, iv, ciphertext };
+    return { receipt, deviceId, iv, ciphertext, ...(attachmentId === undefined ? {} : {attachmentId}) };
   }
   async ready(
     action: OutboundAction,
@@ -457,7 +479,8 @@ export class DurableDmJournal {
         this.state.intent?.kind === action &&
         this.state.intent.receipt === receipt,
     );
-    checkedPayload(action, payload, receipt, this.scope);
+    const envelope=checkedPayload(action, payload, receipt, this.scope);
+    fail(envelope.attachmentIds?.[0]===cached?.attachmentId,"NATIVE_OUTBOX_ATTACHMENT_INVALID");
     if (cached) {
       fail(action === "send");
       checkedCache(cached, receipt, this.scope.deviceId);
@@ -496,6 +519,7 @@ export class DurableDmJournal {
           sent.seq === seq &&
           sent.deviceId === this.scope.deviceId &&
           sent.bytes === payload.bytes &&
+          JSON.stringify(sent.attachmentIds??[])===JSON.stringify(payload.attachmentIds??[]) &&
           sent.kind ===
             (operation.action === "commit" ? "commit" : "application") &&
           (operation.action !== "commit" || seq === 1),
@@ -512,6 +536,7 @@ export class DurableDmJournal {
         deviceId: this.scope.deviceId,
         bytes: payload.bytes,
         kind: operation.action === "commit" ? "commit" : "application",
+        ...(payload.attachmentIds ? {attachmentIds: [...payload.attachmentIds]} : {}),
       });
       if (operation.cached) {
         next.timeline.push({ ...operation.cached, seq: seq! });
@@ -529,7 +554,8 @@ export class DurableDmJournal {
         previous.receipt === event.receipt &&
         previous.deviceId === event.deviceId &&
         previous.bytes === event.bytes &&
-        previous.kind === event.kind,
+        previous.kind === event.kind &&
+        JSON.stringify(previous.attachmentIds??[])===JSON.stringify(event.attachmentIds??[]),
       "OWN_ENCRYPTED_EVENT_RECEIPT_MISMATCH",
     );
     await this.commit({
@@ -564,7 +590,7 @@ export class DurableDmJournal {
     }
     await this.commit(next);
   }
-  async messages() {
+  async messageRecords() {
     fail(this.phase !== "quarantine", "NATIVE_GENERATION_QUARANTINED");
     const output = [];
     for (const entry of this.state.timeline) {
@@ -573,7 +599,7 @@ export class DurableDmJournal {
           name: "AES-GCM",
           iv: entry.iv,
           additionalData: encoder.encode(
-            JSON.stringify([this.state.scope, entry.receipt, entry.deviceId]),
+            JSON.stringify([this.state.scope, entry.receipt, entry.deviceId, ...(entry.attachmentId === undefined ? [] : ["attachment",entry.attachmentId])]),
           ),
         },
         this.state.cacheKey,
@@ -582,9 +608,14 @@ export class DurableDmJournal {
       output.push({
         seq: entry.seq,
         deviceId: entry.deviceId,
+        receipt: entry.receipt,
+        attachmentId: entry.attachmentId,
         text: decoder.decode(raw),
       });
     }
     return output;
+  }
+  async messages() {
+    return (await this.messageRecords()).filter(entry=>entry.attachmentId===undefined).map(({seq,deviceId,text})=>({seq,deviceId,text}));
   }
 }

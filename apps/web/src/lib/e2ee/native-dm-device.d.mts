@@ -32,7 +32,7 @@ export interface DeviceHandle {
     action: string,
     conversationId: string,
     payloadDigest: string,
-    protocol?: 1 | 2,
+    protocol?: 1 | 2 | 3,
   ): Promise<string>;
   signKeyPackage(scope: Scope): Promise<SignedPackage>;
   verifiedPackages(
@@ -67,3 +67,13 @@ export function withNativeDevice<T>(
   },
   action: (device: DeviceHandle) => Promise<T>,
 ): Promise<T>;
+
+export type NativeLocalDevice = { deviceId: string; state: "pending" | "ready" };
+export function readNativeLocalDevice(ownerId: string): Promise<NativeLocalDevice | null>;
+export function forgetRetiredNativeLocalDevice(
+  ownerId: string,
+  expectedDeviceId: string,
+  verifyRetired: (deviceId: string) => Promise<boolean>,
+): Promise<true>;
+
+export const NATIVE_KEY_PACKAGE_LIFETIME_MS: number;

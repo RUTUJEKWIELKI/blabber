@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
+import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
 import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
 import { sameGeneration } from "@/lib/e2ee/native-dm-generation";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
+import { nativeDmMediaEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeAttachmentObjectUrl } from "@/lib/e2ee/native-attachments";
+import { NATIVE_DM_MEDIA_MAX_BYTES } from "@/lib/e2ee/native-dm-media";
 import {
   nativeDm,
   type NativeDmAction,
@@ -20,6 +25,11 @@ export function NativeDmPanel({
   const copy = nativeDmCopy(language);
   const restartCopy = nativeDmRestartCopy(language);
   const inbox = secureInboxCopy(language);
+  const mediaCopy=secureRecoveryCopy(language);
+  const mediaEnabled=nativeDmMediaEnabled();
+  const fileInput=useRef<HTMLInputElement>(null);
+  const operationAbort=useRef<AbortController|null>(null);
+  const objectLeases=useRef(new Set<{revoke:()=>void}>());
   const [snapshot, setSnapshot] = useState<NativeDmSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -33,11 +43,15 @@ export function NativeDmPanel({
     active.current = true;
     return () => {
       active.current = false;
+      operationAbort.current?.abort();
+      for(const lease of objectLeases.current)lease.revoke();
+      objectLeases.current.clear();
     };
-  }, []);
+  }, [ownerId,conversationId]);
   async function run(action: NativeDmAction) {
     if (working.current) return;
     working.current = true;
+    const controller=new AbortController();operationAbort.current=controller;
     setBusy(true);
     setFailed(false);
     if (action.kind === "request") setText("");
@@ -45,8 +59,17 @@ export function NativeDmPanel({
       prev ? { ...prev, canSend: false, messages: [] } : prev,
     );
     try {
-      const next = await nativeDm(ownerId, conversationId, action);
-      if (!active.current) return;
+      const result = await nativeDm(ownerId,conversationId,action.kind==="sendAttachment"||action.kind==="downloadAttachment"?{...action,signal:controller.signal}:action);
+      if (!active.current||controller.signal.aborted) return;
+      const {download,...next}=result;
+      if(download){
+        // Explicit download only. Never sniff the original MIME or navigate
+        // to an active file. Release the object URL on timer or unmount.
+        const lease=nativeAttachmentObjectUrl(download.blob);objectLeases.current.add(lease);
+        const anchor=document.createElement("a");anchor.href=lease.url;anchor.download=download.name;anchor.rel="noopener noreferrer";
+        document.body.appendChild(anchor);anchor.click();anchor.remove();
+        setTimeout(()=>{lease.revoke();objectLeases.current.delete(lease);},1000);
+      }
       setSnapshot(next);
       const changed = !sameGeneration(
         snapshot?.status.restartFrom ?? null,
@@ -62,7 +85,7 @@ export function NativeDmPanel({
       if (action.kind === "request" || action.kind === "consent")
         setCompare("");
     } catch (error) {
-      if (active.current) {
+      if (active.current&&!controller.signal.aborted) {
         setFailed(true);
         if (
           error instanceof Error &&
@@ -91,7 +114,8 @@ export function NativeDmPanel({
       }
     } finally {
       working.current = false;
-      if (active.current) setBusy(false);
+      if(operationAbort.current===controller)operationAbort.current=null;
+      if (active.current&&!controller.signal.aborted) setBusy(false);
     }
   }
   const status = snapshot?.status;
@@ -298,9 +322,13 @@ export function NativeDmPanel({
                         : "justify-start")
                     }
                   >
-                    <span className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">
+                    {message.attachment ? <div className="max-w-[85%] rounded-xl bg-muted p-3 text-sm space-y-2">
+                      <div className="font-medium break-all">{message.attachment.name}</div>
+                      <Button type="button" variant="outline" disabled={busy||!mediaEnabled}
+                        onClick={()=>void run({kind:"downloadAttachment",seq:message.seq,expectedHead:head})}>{mediaCopy.downloadFile}</Button>
+                    </div> : <span className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">
                       {message.text}
-                    </span>
+                    </span>}
                   </li>
                 ))}
               </ol>
@@ -309,6 +337,11 @@ export function NativeDmPanel({
                   {inbox.noMessages}
                 </p>
               )}
+              {snapshot.locallyVerified && snapshot.messages.some(message=>!message.attachment) && head && <NativeHistoryArchiveEntry key={head.groupId} ownerId={ownerId} loadCurrentThreads={async()=>{
+                const current=await nativeDm(ownerId,conversationId,{kind:"refresh"});
+                if(!current.canSend||!current.locallyVerified||current.status.state!=="active"||!sameGeneration(current.status.restartFrom??null,head)||!current.messages.some(message=>!message.attachment)) throw Error("NATIVE_ARCHIVE_SNAPSHOT_CHANGED");
+                return [{conversationId,generation:head.generation,groupId:head.groupId,rosterHash:head.rosterHash,messages:current.messages.filter(message=>!message.attachment).map(({seq,deviceId,text})=>({seq,deviceId,text}))}];
+              }}/>}
               <form
                 className="flex items-end gap-2"
                 onSubmit={(event) => {
@@ -326,10 +359,20 @@ export function NativeDmPanel({
                   maxLength={2000}
                   className="min-w-0 flex-1 resize-none rounded-lg border border-border bg-background p-3 text-sm"
                 />
+                {mediaEnabled&&<>
+                  <input ref={fileInput} type="file" hidden onChange={event=>{
+                    const file=event.target.files?.[0];event.target.value="";
+                    if(!file||busy)return;
+                    if(file.size<1||file.size>NATIVE_DM_MEDIA_MAX_BYTES){setFailed(true);return;}
+                    void run({kind:"sendAttachment",file,expectedHead:head});
+                  }}/>
+                  <Button type="button" variant="outline" disabled={busy} onClick={()=>fileInput.current?.click()}>{t("chat.attach")}</Button>
+                </>}
                 <Button type="submit" disabled={busy || !text.trim()}>
                   {inbox.send}
                 </Button>
               </form>
+              {mediaEnabled&&<p className="text-xs text-muted-foreground">{new Intl.NumberFormat(language,{style:"unit",unit:"megabyte",unitDisplay:"short"}).format(3)}</p>}
             </section>
           )}
         </>

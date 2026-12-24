@@ -1,6 +1,9 @@
 import * as Wire from "@wireapp/core-crypto";
 import { z } from "zod";
-import { nativeDmEnabled, nativeDmRestartEnabled } from "./native-dm-config";
+import { nativeDmEnabled, nativeDmRestartEnabled, nativeDmMediaEnabled } from "./native-dm-config";
+import { groupGenerationLedgerKey } from "./native-group-generation";
+import { nativeDmMediaPort, NATIVE_DM_MEDIA_MAX_BYTES } from "./native-dm-media";
+import { uploadNativeAttachment, readAuthenticatedNativeAttachment, downloadNativeAttachment } from "./native-attachments";
 import { pilotRuntimeAvailable } from "./pilot-config";
 import { getServerOrigin } from "@/lib/server-url";
 import {
@@ -91,6 +94,7 @@ const eventSchema = z.object({
   deviceId: z.string().regex(/^[a-f0-9]{16}$/),
   bytes: b64,
   welcome: b64.nullable(),
+  attachmentIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)).length(1).optional(),
 });
 const readSchema = z.object({ events: z.array(eventSchema).max(16) });
 const packageSchema = z.object({ bytes: b64, signature: b64 });
@@ -130,7 +134,9 @@ export type NativeDmAction =
       fingerprint: string;
       expectedHead?: GenerationHead | null;
     }
-  | { kind: "send"; text: string; expectedHead?: GenerationHead | null };
+  | { kind: "send"; text: string; expectedHead?: GenerationHead | null }
+  | { kind: "sendAttachment"; file: File; expectedHead: GenerationHead | null; signal?: AbortSignal }
+  | { kind: "downloadAttachment"; seq: number; expectedHead: GenerationHead | null; signal?: AbortSignal };
 export type NativeDmSnapshot = {
   self: DeviceRecord;
   fingerprint: string;
@@ -142,7 +148,8 @@ export type NativeDmSnapshot = {
   transitionPending: boolean;
   transitionBlocked: boolean;
   locallyBlocked: boolean;
-  messages: Array<{ seq: number; deviceId: string; text: string }>;
+  messages: Array<{ seq: number; deviceId: string; text: string; attachment?: { name:string; size:number } }>;
+  download?: { name:string; blob:Blob };
   locallyVerified: boolean;
   canSend: boolean;
   recoveredPending: boolean;
@@ -300,6 +307,15 @@ function scoped<T extends object>(scope: Scope, extra: T) {
         }
       : { generation: scope.generation };
   return { ...fields, ...extra };
+}
+function mediaScope(scope:Scope){
+  insist(scope.protocol===2,"NATIVE_MLS_MEDIA_UNAVAILABLE");
+  return {conversationId:scope.conversationId,generation:scope.generation,groupId:scope.groupId,rosterHash:scope.rosterHash,epoch:1 as const};
+}
+function mediaDescriptor(raw:Uint8Array,id:string){
+  const parsed=readAuthenticatedNativeAttachment(raw);
+  insist(parsed&&parsed.attachment.id===id&&parsed.attachment.size<=NATIVE_DM_MEDIA_MAX_BYTES,"NATIVE_MLS_MEDIA_DESCRIPTOR_MISMATCH");
+  return parsed;
 }
 function assertCurrent(value: Status, scope: Scope) {
   insist(
@@ -577,7 +593,7 @@ async function flush(
   if (!pending) return;
   insist(journal.phase === "outbox");
   const parsed = z
-    .object({ generation: z.number(), bytes: b64 })
+    .object({ generation: z.number(), bytes: b64, attachmentIds:z.array(z.string()).length(1).optional() })
     .passthrough()
     .parse(JSON.parse(pending.payload));
   insist(parsed.generation === scope.generation);
@@ -602,6 +618,7 @@ async function flush(
     bytes: parsed.bytes,
     deviceId: device.identity.deviceId,
     kind: pending.action === "commit" ? "commit" : "application",
+    ...(parsed.attachmentIds?{attachmentIds:parsed.attachmentIds}:{}),
   });
 }
 async function receive(
@@ -638,7 +655,7 @@ async function receive(
         insist(
           !initiator &&
             event.seq === 1 &&
-            event.welcome &&
+            event.welcome && !event.attachmentIds &&
             !(await device.engine.conversationExists(id)),
           "UNEXPECTED_MLS_COMMIT",
         );
@@ -669,10 +686,17 @@ async function receive(
             decrypted.inner.identity,
             peer,
           );
-          const text = messageSchema.parse(
-            JSON.parse(decode.decode(decrypted.inner.plaintext)),
-          ).text;
-          return journal.protect(text, event.receipt, peer.deviceId);
+          const plaintext=decrypted.inner.plaintext;
+          try {
+            if(event.attachmentIds){
+              insist(scope.protocol===2,"NATIVE_MLS_MEDIA_DESCRIPTOR_MISMATCH");
+              const attachmentId=event.attachmentIds[0]!;
+              mediaDescriptor(plaintext,attachmentId);
+              return await journal.protect(decode.decode(plaintext),event.receipt,peer.deviceId,attachmentId);
+            }
+            const text = messageSchema.parse(JSON.parse(decode.decode(plaintext))).text;
+            return await journal.protect(text,event.receipt,peer.deviceId);
+          } finally {plaintext.fill(0);}
         });
         await journal.received(event.seq, event.receipt, cached);
       }
@@ -728,6 +752,7 @@ export async function nativeDm(
     async (device) => {
       const store = await openBrowserJournalStore();
       try {
+        insist(!(await store.loadGroupGeneration(groupGenerationLedgerKey(ownerId,device.identity.deviceId,conversationId))) && !(await store.hasV3Journal(ownerId,device.identity.deviceId,conversationId)), "NATIVE_GENERATION_NO_V2_FALLBACK");
         if (!nativeDmRestartEnabled())
           insist(
             !(await store.loadGeneration(
@@ -769,6 +794,8 @@ export async function nativeDm(
           return next;
         };
         let recoveredPending = false;
+        const contentAction=action.kind==="send"||action.kind==="sendAttachment"||action.kind==="downloadAttachment";
+        if(action.kind==="sendAttachment"||action.kind==="downloadAttachment") insist(nativeDmMediaEnabled()&&!action.signal?.aborted,"NATIVE_MLS_MEDIA_UNAVAILABLE");
         async function snapshot(
           locallyVerified = false,
           messages: NativeDmSnapshot["messages"] = [],
@@ -844,7 +871,7 @@ export async function nativeDm(
           ledger &&
           (action.kind === "request" ||
             action.kind === "consent" ||
-            action.kind === "send")
+            contentAction)
         ) {
           insist(
             action.expectedHead !== undefined &&
@@ -885,7 +912,7 @@ export async function nativeDm(
           }
           return snapshot();
         }
-        if (action.kind === "send")
+        if (contentAction)
           insist(value.state === "active", "ENCRYPTED_DM_NOT_ACTIVE");
         if (value.state === "unrequested" || value.state === "invalidated")
           return snapshot();
@@ -910,7 +937,7 @@ export async function nativeDm(
           try {
             await device.assertPinned(peer);
           } catch {
-            insist(action.kind !== "send", "VERIFY_PEER_BEFORE_SENDING");
+            insist(!contentAction, "VERIFY_PEER_BEFORE_SENDING");
             return snapshot();
           }
           const consented = await checkApprovals(
@@ -920,7 +947,7 @@ export async function nativeDm(
             value.state === "active",
           );
           if (!consented) {
-            insist(action.kind !== "send");
+            insist(!contentAction);
             return snapshot(true);
           }
           const gid = await Wire.ConversationId.create(
@@ -1057,48 +1084,57 @@ export async function nativeDm(
             insist(await checkApprovals(device, value, scope, true));
             await verifiedRoster(device, gid, peer, 1);
             insist(journal.cursor >= 1);
-            if (action.kind === "send" && !recoveredPending) {
-              const content = messageSchema.parse({
-                v: 1,
-                type: "text",
-                text: action.text.trim(),
-              });
-              const receipt = await journal.begin("send");
-              try {
-                const encrypted = await device.engine.transaction(
-                  async (ctx) => {
-                    await verifiedRoster(device, gid, peer, 1, ctx);
-                    return ctx.encryptMessage(
-                      gid,
-                      encode.encode(JSON.stringify(content)),
-                    );
-                  },
-                );
-                const cached = await journal.protect(
-                  content.text,
-                  receipt,
-                  device.identity.deviceId,
-                );
-                await journal.ready(
-                  "send",
-                  JSON.stringify(
-                    scoped(scope, { receipt, bytes: base64url(encrypted) }),
-                  ),
-                  receipt,
-                  cached,
-                );
-              } catch (error) {
-                await journal.quarantine();
-                throw error;
+            if ((action.kind === "send" || action.kind === "sendAttachment") && !recoveredPending) {
+              let plaintext:Uint8Array<ArrayBuffer>;
+              let cacheText:string;
+              let attachmentId:string|undefined;
+              if(action.kind==="sendAttachment"){
+                insist(nativeDmMediaEnabled()&&action.file.size>0&&action.file.size<=NATIVE_DM_MEDIA_MAX_BYTES&&!action.signal?.aborted,"NATIVE_MLS_MEDIA_UNAVAILABLE");
+                // Upload before touching the MLS ratchet. An uncertain upload
+                // can expire, but cannot leave an ambiguous encrypted send.
+                plaintext=await uploadNativeAttachment(action.file,nativeDmMediaPort({device,scope:mediaScope(scope),apiOrigin:localApi}),action.signal);
+                try{
+                  const parsed=readAuthenticatedNativeAttachment(plaintext);insist(parsed&&parsed.attachment.size<=NATIVE_DM_MEDIA_MAX_BYTES);
+                  attachmentId=parsed.attachment.id;cacheText=decode.decode(plaintext);
+                  value=await refreshStatus(scope);insist(value.state==="active"&&await checkApprovals(device,value,scope,true)&&!action.signal?.aborted);
+                }catch(error){plaintext.fill(0);throw error;}
+              }else{
+                const content=messageSchema.parse({v:1,type:"text",text:action.text.trim()});cacheText=content.text;
+                plaintext=encode.encode(JSON.stringify(content));
               }
-              await flush(device, journal, scope, gid, peer);
-              value = await refreshStatus(scope);
-              insist(
-                value.state === "active" &&
-                  (await checkApprovals(device, value, scope, true)),
-              );
+              try {
+                const receipt = await journal.begin("send");
+                try {
+                  const encrypted=await device.engine.transaction(async(ctx)=>{
+                    await verifiedRoster(device,gid,peer,1,ctx);return ctx.encryptMessage(gid,plaintext);
+                  });
+                  const cached=await journal.protect(cacheText,receipt,device.identity.deviceId,attachmentId);
+                  await journal.ready("send",JSON.stringify(scoped(scope,{receipt,bytes:base64url(encrypted),...(attachmentId?{attachmentIds:[attachmentId]}:{})})),receipt,cached);
+                } catch(error){await journal.quarantine();throw error;}
+                await flush(device,journal,scope,gid,peer);
+                value=await refreshStatus(scope);insist(value.state==="active"&&await checkApprovals(device,value,scope,true));
+              } finally {plaintext.fill(0);}
             }
-            const messages = await journal.messages();
+            const records=await journal.messageRecords();
+            // Never project a decryption key, IV, digest or descriptor to React or the message timeline.
+            const messages:NativeDmSnapshot["messages"]=records.map(entry=>{
+              if(!entry.attachmentId)return {seq:entry.seq,deviceId:entry.deviceId,text:entry.text};
+              const raw=encode.encode(entry.text);
+              try{const parsed=mediaDescriptor(raw,entry.attachmentId).attachment;return {seq:entry.seq,deviceId:entry.deviceId,text:parsed.name,attachment:{name:parsed.name,size:parsed.size}};}
+              finally{raw.fill(0);}
+            });
+            let download:NativeDmSnapshot["download"];
+            if(action.kind==="downloadAttachment"){
+              insist(nativeDmMediaEnabled()&&!action.signal?.aborted&&Number.isSafeInteger(action.seq)&&!recoveredPending,"NATIVE_MLS_MEDIA_UNAVAILABLE");
+              const entry=records.find(item=>item.seq===action.seq);insist(entry?.attachmentId,"NATIVE_MLS_MEDIA_UNAVAILABLE");
+              const raw=encode.encode(entry.text);
+              try{
+                mediaDescriptor(raw,entry.attachmentId);
+                download=await downloadNativeAttachment(raw,nativeDmMediaPort({device,scope:mediaScope(scope),apiOrigin:localApi,
+                  delivery:{id:entry.attachmentId,receipt:entry.receipt,seq:entry.seq}}),action.signal);
+              }finally{raw.fill(0);}
+              insist(!action.signal?.aborted);
+            }
             if (ledger) {
               value = await refreshStatus(scope);
               insist(
@@ -1106,9 +1142,10 @@ export async function nativeDm(
                   (await checkApprovals(device, value, scope, true)),
               );
             }
-            return snapshot(true, messages, journal.phase === "idle");
+            const result=await snapshot(true,messages,journal.phase==="idle");
+            return download?{...result,download}:result;
           }
-          insist(action.kind !== "send", "ENCRYPTED_DM_NOT_ACTIVE");
+          insist(!contentAction, "ENCRYPTED_DM_NOT_ACTIVE");
           return snapshot(true);
         } catch (error) {
           if (

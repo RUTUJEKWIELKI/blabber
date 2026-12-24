@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { isUniqueViolation } from "@blabber/api/lib/prisma-errors";
 import { stepUpState } from "@blabber/api/lib/step-up";
+import { bindNativeMlsV2Media } from "./native-mls-media-binding";
 import { lockNativeMlsPair, verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
   NativeMlsFault as Fault, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
   type NativeMlsOptions as Options, type NativeMlsDeviceRecord as Device } from "./native-mls-dm";
@@ -29,7 +30,7 @@ const bodies={
   status:z.strictObject({}),request:z.strictObject({peerDeviceId:deviceId,receipt,previous:groupScope.nullable()}),
   consent:groupScope,publishPackage:groupScope.extend({bytes:opaque,signature:token(64)}),claimPackage:groupScope,
   commit:groupScope.extend({receipt,bytes:opaque,welcome:opaque}),read:groupScope.extend({after:z.number().int().min(0).max(512)}),
-  confirm:groupScope.extend({epoch:z.literal(1)}),send:groupScope.extend({receipt,bytes:opaque}),
+  confirm:groupScope.extend({epoch:z.literal(1)}),send:groupScope.extend({receipt,bytes:opaque,attachmentIds:z.array(token(32)).length(1).optional()}),
 };
 const tuple=(v:NativeMlsV2GroupScope|null)=>v===null?null:[v.generation,v.groupId,v.rosterHash];
 const scopeOf=(row:NativeMlsV2GroupScope|null|undefined):NativeMlsV2GroupScope|null=>row?{generation:row.generation,groupId:row.groupId,rosterHash:row.rosterHash}:null;
@@ -125,7 +126,7 @@ export async function requireCurrentNativeMlsV2Media(tx:Tx,s:Scope,wanted:Native
     ownerId:s.caller.ownerId,deviceId:s.caller.id};
 }
 
-async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcript:string,origin:string,actor:Actor){
+async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcript:string,origin:string,actor:Actor,mediaEnabled:boolean){
   const {conversationId,action,payload,signature}=input;
   let raw:unknown;
   try {raw=JSON.parse(payload);} catch {throw new Fault(400,"invalid_request");}
@@ -209,15 +210,17 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     const q=bodies.read.parse(raw);
     require(g.state!=="active"||await both(tx,s,"confirm"));
     const events=await tx.nativeMlsDmV2Envelope.findMany({where:{conversationId,generation,seq:{gt:q.after}},orderBy:{seq:"asc"},take:16,
-      select:{seq:true,kind:true,receipt:true,deviceId:true,bytes:true,welcome:true}});
-    return {events:events.map(event=>({...event,welcome:coordinator?null:event.welcome}))};
+      select:{seq:true,kind:true,receipt:true,deviceId:true,bytes:true,welcome:true,attachmentIds:true}});
+    return {events:events.map(({attachmentIds,...event})=>({...event,welcome:coordinator?null:event.welcome,...(attachmentIds.length?{attachmentIds}:{})}))};
   }
   const q=action==="commit"?bodies.commit.parse(raw):bodies.send.parse(raw);
   const receiptKey={conversationId_deviceId_receipt:{conversationId,deviceId:s.caller.id,receipt:q.receipt}};
   const prior=await tx.nativeMlsDmV2Envelope.findUnique({where:receiptKey});
   const kind=action==="commit"?"commit":"application",welcome=action==="commit"?bodies.commit.parse(raw).welcome:null;
+  const attachmentIds=action==="send"?(bodies.send.parse(raw).attachmentIds??[]):[];
+  if(attachmentIds.length){require(mediaEnabled,409,"invalid_state");await requireCurrentNativeMlsV2Media(tx,s,{...scopeOf(g)!,epoch:1});}
   if(prior){
-    require(prior.generation===generation&&prior.kind===kind&&prior.bytes===q.bytes&&prior.welcome===welcome);
+    require(prior.generation===generation&&prior.kind===kind&&prior.bytes===q.bytes&&prior.welcome===welcome&&JSON.stringify(prior.attachmentIds)===JSON.stringify(attachmentIds));
     return {seq:prior.seq};
   }
   require(!await tx.nativeMlsDmEnvelope.findUnique({where:receiptKey,select:{seq:true}}));
@@ -231,7 +234,8 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     await tx.nativeMlsDmV2Generation.update({where:groupKey,data:{seq:g.seq+1}});
   }
   const seq=g.seq+1;
-  await tx.nativeMlsDmV2Envelope.create({data:{conversationId,generation,seq,deviceId:s.caller.id,receipt:q.receipt,kind,bytes:q.bytes,welcome,createdAt:s.now}});
+  await tx.nativeMlsDmV2Envelope.create({data:{conversationId,generation,seq,deviceId:s.caller.id,receipt:q.receipt,kind,bytes:q.bytes,welcome,attachmentIds,createdAt:s.now}});
+  await bindNativeMlsV2Media(tx,{conversationId,generation,groupId:g.groupId,rosterHash:g.rosterHash,ownerId:actor.userId,deviceId:s.caller.id,sessionId:actor.sessionId,receipt:q.receipt,seq,attachmentIds});
   return {seq};
 }
 
@@ -245,7 +249,7 @@ export function nativeMlsDmV2PilotEnabled(env:NodeJS.ProcessEnv,origin:string|un
 
 /** Development/test only; production gate lives in the same validated device
  * origin resolver as v1. This route never enables the ordinary plaintext fence. */
-export function registerNativeMlsDmV2Pilot(app:FastifyInstance,{db,origin,session,redis}:Options){
+export function registerNativeMlsDmV2Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false}:Options&{mediaEnabled?:boolean}){
   const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v2-"+name,limit,windowMs:60_000,redis});
   const ip=limiter("ip",360),owner=limiter("owner",220);
   for(const route of ["challenge","execute"] as const)app.post(PREFIX+route,{bodyLimit:185_000},async(req,reply)=>{
@@ -273,7 +277,7 @@ export function registerNativeMlsDmV2Pilot(app:FastifyInstance,{db,origin,sessio
         require(verifyNativeMlsBinding(s.caller.bindingPublicKey,transcript,data.signature),409,"binding_invalid");
         const consumed=await tx.$executeRaw`DELETE FROM "native_mls_dm_v2_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`;
         require(consumed===1,409,"binding_invalid");
-        return apply(tx,s,data,transcript,origin,actor);
+        return apply(tx,s,data,transcript,origin,actor,mediaEnabled);
       },{maxWait:3000,timeout:5000});
       return reply.send(result);
     }catch(error){

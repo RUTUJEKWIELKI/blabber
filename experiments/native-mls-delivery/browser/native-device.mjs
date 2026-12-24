@@ -8,6 +8,9 @@ const uuidPattern =
 const hexDevice = /^[0-9a-f]{16}$/;
 const suite = Wire.CipherSuite.Mls128Dhkemx25519Aes128gcmSha256Ed25519;
 const ecdsa = { name: "ECDSA", hash: "SHA-256" };
+// Wire 12's UniFFI Duration FFI accepts milliseconds, not seconds.
+// The relay has its own shorter admission TTL; the SDK still enforces the signed lifetime.
+export const NATIVE_KEY_PACKAGE_LIFETIME_MS = 60 * 60 * 1000;
 const historyDisabled = {
   async sendCommitBundle() {
     throw Error("Commit transport not configured");
@@ -428,7 +431,7 @@ export async function withNativeDevice(
               ensureOpen();
               // bounded package lifetime; no history-shared clients.
               const kp = await handle.engine.transaction((ctx) =>
-                ctx.generateKeyPackage(handle.credential, 3600),
+                ctx.generateKeyPackage(handle.credential, NATIVE_KEY_PACKAGE_LIFETIME_MS),
               );
               const ref = await kp.ref();
               requireThat(

@@ -280,6 +280,14 @@ jobs:
           RUN_NATIVE_MLS_DM_RESTART_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v2.test.ts src/native-mls-dm-restart.pg.test.ts src/native-mls-media-authority.pg.test.ts
 
+      - name: Native MLS group rosters, mounted encrypted media and optional history archive against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DM_PG: "1"
+          RUN_NATIVE_MLS_DM_V3_PG: "1"
+          RUN_NATIVE_MLS_HISTORY_ARCHIVE_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v3.test.ts src/native-mls-dm-v3.pg.test.ts src/native-mls-media.pg.test.ts src/native-mls-media-v3.pg.test.ts src/native-mls-history-archive.test.ts
+
       - name: Native MLS candidate device proof using real Better Auth cookies and HTTP
         working-directory: apps/server
         env:

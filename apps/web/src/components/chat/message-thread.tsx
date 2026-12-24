@@ -14,7 +14,8 @@ import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
-import { nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
@@ -574,10 +575,16 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
-      {nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
+      {!nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
           <a href={nativeDmPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeCopy.title}</a>
           <p className="text-xs leading-relaxed text-muted-foreground">{nativeCopy.boundary}</p>
+        </aside>
+      )}
+      {nativeGroupEnabled() && (conversation.type === "dm" || conversation.type === "group") && conversation.isPublic !== true && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && (
+        <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
+          <a href={nativeGroupPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeGroupCopy(language).title}</a>
+          <p className="text-xs leading-relaxed text-muted-foreground">{nativeGroupCopy(language).boundary}</p>
         </aside>
       )}
       {pinned.length > 0 && (

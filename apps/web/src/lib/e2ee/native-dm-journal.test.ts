@@ -409,3 +409,35 @@ describe("native DM successor journal isolation", () => {
     expect(journal.pendingOutbox?.payload).toBe(JSON.stringify(current));
   });
 });
+
+describe("v2 native attachment journal boundary",()=>{
+  const v2:Scope={...scope,protocol:2,generation:2};
+  const attachmentId=Buffer.alloc(32,9).toString("base64url"),otherId=Buffer.alloc(32,10).toString("base64url");
+  it("binds the opaque reference to encrypted local cache, exact persisted send and own event receipt",async()=>{
+    const store=new MemoryStore(),journal=await DurableDmJournal.open(store,v2,true);
+    const receipt=await journal.begin("send"),descriptor="local descriptor private key and name";
+    const cached=await journal.protect(descriptor,receipt,v2.deviceId,attachmentId);
+    const payload={generation:v2.generation,groupId:v2.groupId,rosterHash:v2.rosterHash,receipt,bytes:"YQ",attachmentIds:[attachmentId]};
+    await expect(journal.ready("send",JSON.stringify({...payload,attachmentIds:[otherId]}),receipt,cached)).rejects.toThrow();
+    await expect(journal.ready("send",JSON.stringify({...payload,attachmentIds:[attachmentId,otherId]}),receipt,cached)).rejects.toThrow();
+    await journal.ready("send",JSON.stringify(payload),receipt,cached);
+    expect(JSON.stringify(await store.load(journalScope(v2)))).not.toContain(descriptor);
+    const reopened=await DurableDmJournal.open(store,v2,false);
+    const event:Sent={seq:1,deviceId:v2.deviceId,receipt,bytes:payload.bytes,kind:"application",attachmentIds:[attachmentId]};
+    await expect(reopened.acknowledge(1,{...event,attachmentIds:[otherId]})).rejects.toThrow();
+    await reopened.acknowledge(1,event);
+    await expect(reopened.advanceOwn({...event,attachmentIds:[otherId]})).rejects.toThrow();
+    await reopened.advanceOwn(event);
+    expect(await reopened.messages()).toEqual([]); // Legacy text view never emits a descriptor.
+    expect(await reopened.messageRecords()).toEqual([{seq:1,deviceId:v2.deviceId,receipt,attachmentId,text:descriptor}]);
+    const row=(await store.load(journalScope(v2)))!;row.timeline[0]!.attachmentId=otherId;await store.save(row);
+    await expect((await DurableDmJournal.open(store,v2,false)).messageRecords()).rejects.toThrow();
+  });
+  it("rejects attachment refs in V1 and unbound attachment refs in V2/V3 outboxes",async()=>{
+    for(const s of [scope,{...v2,protocol:3 as const},v2]){
+      const journal=await DurableDmJournal.open(new MemoryStore(),s,true),receipt=await journal.begin("send");
+      const payload={generation:s.generation,...(s.protocol?{groupId:s.groupId,rosterHash:s.rosterHash}:{}),receipt,bytes:"YQ",attachmentIds:[attachmentId]};
+      await expect(journal.ready("send",JSON.stringify(payload),receipt)).rejects.toThrow();
+    }
+  });
+});

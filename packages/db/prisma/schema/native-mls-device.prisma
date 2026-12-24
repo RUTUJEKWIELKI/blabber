@@ -22,6 +22,7 @@ model NativeMlsDevice {
   revokedAt DateTime?
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
   nativeMlsPackages NativeMlsDmPackage[]
   nativeMlsCoordinated NativeMlsDmGeneration[] @relation("NativeMlsCoordinator")
   nativeMlsJoined NativeMlsDmGeneration[] @relation("NativeMlsPeer")

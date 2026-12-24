@@ -53,6 +53,7 @@ model User {
   invitationAccepted CommunityInvite? @relation("CommunityInviteRecipient")
   secureInboxIdentities SecureInboxIdentity[]
   nativeMlsIdentity NativeMlsIdentity?
+  nativeMlsHistoryArchive NativeMlsHistoryArchive?
   sessions      Session[]
   accounts      Account[]
   posts         Post[]   @relation("PostAuthor")
@@ -125,6 +126,7 @@ model Session {
   nativeMlsChallenges NativeMlsDeviceChallenge[]
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
   oauthRefreshTokens OauthRefreshToken[]
   oauthAccessTokens OauthAccessToken[]
   id        String   @id
