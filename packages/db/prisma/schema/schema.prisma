@@ -297,6 +297,10 @@ model Conversation {
   secureConversation SecureConversation?
   nativeMlsDmGeneration NativeMlsDmGeneration?
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsDmV1Predecessor NativeMlsDmV1Predecessor?
+  nativeMlsDmV2Head NativeMlsDmV2Head?
+  nativeMlsDmV2Generations NativeMlsDmV2Generation[]
+  nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
   legacyChatUploadUntil DateTime?
   id                  String    @id @default(cuid())
   // dm | group | channel

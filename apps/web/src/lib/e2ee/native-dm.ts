@@ -1,6 +1,6 @@
 import * as Wire from "@wireapp/core-crypto";
 import { z } from "zod";
-import { nativeDmEnabled } from "./native-dm-config";
+import { nativeDmEnabled, nativeDmRestartEnabled } from "./native-dm-config";
 import { pilotRuntimeAvailable } from "./pilot-config";
 import { getServerOrigin } from "@/lib/server-url";
 import {
@@ -17,6 +17,13 @@ import {
   openBrowserJournalStore,
   type Scope,
 } from "./native-dm-journal";
+import {
+  GenerationLedger,
+  MAX_NATIVE_DM_GENERATIONS,
+  generationLedgerKey,
+  sameGeneration,
+  type GenerationHead,
+} from "./native-dm-generation";
 const encode = new TextEncoder();
 const decode = new TextDecoder("utf-8", { fatal: true });
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
@@ -38,6 +45,9 @@ const approvalSchema = z.object({
   payload: z.string().max(2048),
   transcript: z.string().max(4096),
   signature: b64,
+});
+const requestApprovalSchema = approvalSchema.extend({
+  action: z.literal("request"),
 });
 const statusSchema = z.object({
   state: z.enum([
@@ -62,6 +72,17 @@ const statusSchema = z.object({
   confirmedDeviceIds: z.array(z.string()).max(2),
   hasPackage: z.boolean(),
   approvals: z.array(approvalSchema).max(4),
+});
+const headSchema = z.strictObject({
+  generation: z.number().int().positive().max(MAX_NATIVE_DM_GENERATIONS),
+  groupId: z.string().regex(/^icmls_[a-f0-9]{32}$/),
+  rosterHash: z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/),
+});
+const successorStatusSchema = statusSchema.extend({
+  restartFrom: headSchema.nullable(),
+  previous: headSchema.nullable(),
+  transitionReceipt: z.string().uuid().nullable(),
+  requestApproval: requestApprovalSchema.nullable(),
 });
 const eventSchema = z.object({
   seq: z.number().int().positive(),
@@ -94,16 +115,33 @@ function insist(ok: unknown, message = "NATIVE_MLS_STATE_INVALID"): asserts ok {
 }
 const same = (a: DeviceRecord, b: DeviceRecord) =>
   idFields.every((k) => a[k] === b[k]);
-export type Status = z.infer<typeof statusSchema>;
+export type Status = z.infer<typeof statusSchema> &
+  Partial<
+    Pick<
+      z.infer<typeof successorStatusSchema>,
+      "restartFrom" | "previous" | "transitionReceipt" | "requestApproval"
+    >
+  >;
 export type NativeDmAction =
   | { kind: "enroll" | "refresh" }
-  | { kind: "request" | "consent"; peerDeviceId: string; fingerprint: string }
-  | { kind: "send"; text: string };
+  | {
+      kind: "request" | "consent";
+      peerDeviceId: string;
+      fingerprint: string;
+      expectedHead?: GenerationHead | null;
+    }
+  | { kind: "send"; text: string; expectedHead?: GenerationHead | null };
 export type NativeDmSnapshot = {
   self: DeviceRecord;
   fingerprint: string;
   status: Status;
   peers: Array<{ record: DeviceRecord; fingerprint: string }>;
+  restartCandidates: Array<{ record: DeviceRecord; fingerprint: string }>;
+  restartAvailable: boolean;
+  restartAllowed: boolean;
+  transitionPending: boolean;
+  transitionBlocked: boolean;
+  locallyBlocked: boolean;
   messages: Array<{ seq: number; deviceId: string; text: string }>;
   locallyVerified: boolean;
   canSend: boolean;
@@ -168,13 +206,18 @@ async function operation(
     action,
     payloadDigest,
   };
-  const prefix = "/api/secure-messages/mls/conversation/";
+  const protocol = nativeDmRestartEnabled() ? 2 : 1;
+  const prefix =
+    protocol === 2
+      ? "/api/secure-messages/mls/conversation-v2/"
+      : "/api/secure-messages/mls/conversation/";
   const offer = await callApi(prefix + "challenge", selectors);
   const signature = await device.signOperation(
     offer,
     action,
     conversationId,
     payloadDigest,
+    protocol,
   );
   return callApi(prefix + "execute", {
     ...selectors,
@@ -183,16 +226,95 @@ async function operation(
     payload: raw,
   });
 }
-async function status(device: DeviceHandle, conversationId: string) {
-  const result = statusSchema.parse(
-    await operation(device, conversationId, "status", {}),
-  );
+async function parseStatus(
+  raw: unknown,
+  conversationId: string,
+  ledger?: GenerationLedger,
+) {
+  const result: Status = ledger
+    ? successorStatusSchema.parse(raw)
+    : statusSchema.parse(raw);
   insist(result.conversationId === conversationId);
+  if (ledger) {
+    const value = successorStatusSchema.parse(result);
+    if (["pending", "quarantined", "active"].includes(value.state)) {
+      insist(
+        value.restartFrom &&
+          value.generation &&
+          value.groupId &&
+          value.rosterHash &&
+          sameGeneration(value.restartFrom, {
+            generation: value.generation,
+            groupId: value.groupId,
+            rosterHash: value.rosterHash,
+          }) &&
+          value.transitionReceipt &&
+          value.roster.length === 2,
+      );
+      const coordinator = value.roster.find(
+        (record) => record.deviceId === value.coordinatorDeviceId,
+      );
+      insist(coordinator && value.requestApproval);
+      const scope: Scope = {
+        ...value.restartFrom,
+        protocol: 2,
+        ownerId: coordinator.expectedOwnerId,
+        deviceId: coordinator.deviceId,
+        conversationId,
+      };
+      await checkPairHash(value, scope);
+      await checkRequestApproval(value, scope, coordinator);
+    } else
+      insist(
+        value.generation === null &&
+          value.groupId === null &&
+          value.rosterHash === null &&
+          value.transitionReceipt === null &&
+          value.requestApproval === null &&
+          value.roster.length === 0 &&
+          value.coordinatorDeviceId === null &&
+          value.approvals.length === 0,
+      );
+    await ledger.observe(value);
+  }
   return result;
+}
+async function status(
+  device: DeviceHandle,
+  conversationId: string,
+  ledger?: GenerationLedger,
+) {
+  return parseStatus(
+    await operation(device, conversationId, "status", {}),
+    conversationId,
+    ledger,
+  );
+}
+function scoped<T extends object>(scope: Scope, extra: T) {
+  const fields =
+    scope.protocol === 2
+      ? {
+          generation: scope.generation,
+          groupId: scope.groupId,
+          rosterHash: scope.rosterHash,
+        }
+      : { generation: scope.generation };
+  return { ...fields, ...extra };
+}
+function assertCurrent(value: Status, scope: Scope) {
+  insist(
+    value.generation === scope.generation &&
+      value.groupId === scope.groupId &&
+      value.rosterHash === scope.rosterHash,
+    "NATIVE_GENERATION_CHANGED_DURING_OPERATION",
+  );
 }
 function pair(device: DeviceHandle, value: Status) {
   insist(
-    value.generation === 1 &&
+    value.generation !== null &&
+      Number.isSafeInteger(value.generation) &&
+      value.generation > 0 &&
+      (nativeDmRestartEnabled() || value.generation === 1) &&
       value.rosterHash &&
       value.groupId &&
       value.coordinatorDeviceId &&
@@ -213,7 +335,8 @@ function pair(device: DeviceHandle, value: Status) {
       value.roster.some((r) => r.deviceId === value.coordinatorDeviceId),
     "MLS_DEVICE_ROSTER_CHANGED",
   );
-  const scope = {
+  const scope: Scope = {
+    ...(nativeDmRestartEnabled() ? { protocol: 2 as const } : {}),
     ownerId: local.expectedOwnerId,
     deviceId: local.deviceId,
     conversationId: value.conversationId,
@@ -236,25 +359,48 @@ async function checkPairHash(value: Status, scope: Scope) {
         ? 1
         : 0,
   );
+  const rows = sorted.map((record) => idFields.map((field) => record[field]));
+  const predecessor = value.previous;
   const actual = await digest(
-    JSON.stringify([
-      scope.conversationId,
-      scope.generation,
-      scope.groupId,
-      sorted.map((record) => idFields.map((field) => record[field])),
-    ]),
+    JSON.stringify(
+      scope.protocol === 2
+        ? [
+            "incommon:native-mls-dm-roster:v2",
+            scope.conversationId,
+            scope.generation,
+            scope.groupId,
+            predecessor
+              ? [
+                  predecessor.generation,
+                  predecessor.groupId,
+                  predecessor.rosterHash,
+                ]
+              : null,
+            value.coordinatorDeviceId,
+            rows,
+          ]
+        : [scope.conversationId, scope.generation, scope.groupId, rows],
+    ),
   );
   insist(actual === scope.rosterHash, "MLS_ROSTER_DIGEST_MISMATCH");
 }
-async function checkApproval(
-  approval: z.infer<typeof approvalSchema>,
+/** Verify the exact operation transcript retained by the relay. The selected
+ * device record is only a candidate until its fingerprint was compared over
+ * an independent channel; these signatures cannot replace peer verification. */
+async function verifyOperationProof(
+  approval:
+    z.infer<typeof approvalSchema> | z.infer<typeof requestApprovalSchema>,
   record: DeviceRecord,
   scope: Scope,
 ) {
+  const domain =
+    scope.protocol === 2
+      ? "incommon:native-mls-operation:v2"
+      : "incommon:native-mls-operation:v1";
   const raw = z
     .tuple([
-      z.literal("incommon:native-mls-operation:v1"),
-      z.enum(["consent", "confirm"]),
+      z.literal(domain),
+      z.enum(["request", "consent", "confirm"]),
       z.string(),
       identifier,
       b64,
@@ -265,7 +411,7 @@ async function checkApproval(
     ])
     .parse(JSON.parse(approval.transcript));
   const [
-    domain,
+    ,
     action,
     origin,
     owner,
@@ -276,8 +422,7 @@ async function checkApproval(
     payloadDigest,
   ] = raw;
   insist(
-    domain === "incommon:native-mls-operation:v1" &&
-      action === approval.action &&
+    action === approval.action &&
       origin === record.origin &&
       owner === record.expectedOwnerId &&
       deviceId === record.deviceId &&
@@ -290,21 +435,10 @@ async function checkApproval(
     new Date(expiresAt).toISOString() === expiresAt &&
       (await digest(approval.payload)) === payloadDigest,
   );
-  const payload = (
-    action === "consent"
-      ? z.object({ generation: z.number(), rosterHash: z.string() }).strict()
-      : z
-          .object({
-            generation: z.number(),
-            rosterHash: z.string(),
-            epoch: z.literal(1),
-          })
-          .strict()
-  ).parse(JSON.parse(approval.payload));
+  const parsed: unknown = JSON.parse(approval.payload);
   insist(
-    payload.generation === scope.generation &&
-      payload.rosterHash === scope.rosterHash,
-    "SIGNED_APPROVAL_BINDS_A_DIFFERENT_ROSTER",
+    JSON.stringify(parsed) === approval.payload,
+    "NONCANONICAL_SIGNED_MLS_PAYLOAD",
   );
   const key = await crypto.subtle.importKey(
     "raw",
@@ -321,6 +455,62 @@ async function checkApproval(
       encode.encode(approval.transcript),
     ),
     "SIGNED_PEER_APPROVAL_INVALID",
+  );
+  return parsed;
+}
+async function checkRequestApproval(
+  value: Status,
+  scope: Scope,
+  coordinator: DeviceRecord,
+) {
+  insist(
+    value.requestApproval &&
+      value.previous !== undefined &&
+      value.transitionReceipt,
+  );
+  const payload = z
+    .strictObject({
+      peerDeviceId: z.string().regex(/^[a-f0-9]{16}$/),
+      receipt: z.string().uuid(),
+      previous: headSchema.nullable(),
+    })
+    .parse(
+      await verifyOperationProof(value.requestApproval, coordinator, scope),
+    );
+  insist(
+    payload.receipt === value.transitionReceipt &&
+      sameGeneration(payload.previous, value.previous) &&
+      value.roster.some(
+        (r) =>
+          r.deviceId !== coordinator.deviceId &&
+          r.deviceId === payload.peerDeviceId &&
+          r.expectedOwnerId !== coordinator.expectedOwnerId,
+      ),
+    "SIGNED_REQUEST_BINDS_A_DIFFERENT_TRANSITION",
+  );
+}
+async function checkApproval(
+  approval: z.infer<typeof approvalSchema>,
+  record: DeviceRecord,
+  scope: Scope,
+) {
+  const payloadShape =
+    scope.protocol === 2
+      ? {
+          generation: z.number(),
+          groupId: z.literal(scope.groupId),
+          rosterHash: z.string(),
+        }
+      : { generation: z.number(), rosterHash: z.string() };
+  const payload = (
+    approval.action === "consent"
+      ? z.strictObject(payloadShape)
+      : z.strictObject({ ...payloadShape, epoch: z.literal(1) })
+  ).parse(await verifyOperationProof(approval, record, scope));
+  insist(
+    payload.generation === scope.generation &&
+      payload.rosterHash === scope.rosterHash,
+    "SIGNED_APPROVAL_BINDS_A_DIFFERENT_ROSTER",
   );
 }
 async function checkApprovals(
@@ -424,10 +614,12 @@ async function receive(
   applicationReady: boolean,
 ) {
   const list = readSchema.parse(
-    await operation(device, scope.conversationId, "read", {
-      generation: scope.generation,
-      after: journal.cursor,
-    }),
+    await operation(
+      device,
+      scope.conversationId,
+      "read",
+      scoped(scope, { after: journal.cursor }),
+    ),
   );
   for (const event of list.events) {
     try {
@@ -534,270 +726,402 @@ export async function nativeDm(
       transport,
     },
     async (device) => {
-      let value = await status(device, conversationId);
-      let recoveredPending = false;
-      async function snapshot(
-        locallyVerified = false,
-        messages: NativeDmSnapshot["messages"] = [],
-        canSend = false,
-      ): Promise<NativeDmSnapshot> {
-        localApi();
-        const peers = await Promise.all(
-          (value.roster.length
-            ? value.roster.filter(
-                (r) => r.deviceId !== device.identity.deviceId,
-              )
-            : value.peerDevices
-          ).map(async (record) => ({
-            record,
-            fingerprint: await peerFingerprint(record),
-          })),
-        );
-        const fingerprint = await peerFingerprint(device.identity);
-        localApi();
-        return {
-          self: device.identity,
-          fingerprint,
-          status: value,
-          peers,
-          messages,
-          locallyVerified,
-          canSend,
-          recoveredPending,
-        };
-      }
-      if (action.kind === "request") {
-        insist(value.state === "unrequested");
-        const peer = value.peerDevices.find(
-          (r) => r.deviceId === action.peerDeviceId,
-        );
-        insist(peer);
-        await device.pinPeer(peer, action.fingerprint);
-        await operation(device, conversationId, "request", {
-          peerDeviceId: peer.deviceId,
-        });
-        value = await status(device, conversationId);
-        return snapshot();
-      }
-      if (action.kind === "send")
-        insist(value.state === "active", "ENCRYPTED_DM_NOT_ACTIVE");
-      if (value.state === "unrequested" || value.state === "invalidated")
-        return snapshot();
-      const { scope, peer, initiator } = pair(device, value);
-      await checkPairHash(value, scope);
-      if (action.kind === "consent") {
-        insist(
-          value.state === "pending" && peer.deviceId === action.peerDeviceId,
-        );
-        await device.pinPeer(peer, action.fingerprint);
-        await operation(device, conversationId, "consent", {
-          generation: scope.generation,
-          rosterHash: scope.rosterHash,
-        });
-        value = await status(device, conversationId);
-        return snapshot(true);
-      }
-      try {
-        await device.assertPinned(peer);
-      } catch {
-        insist(action.kind !== "send", "VERIFY_PEER_BEFORE_SENDING");
-        return snapshot();
-      }
-      const consented = await checkApprovals(
-        device,
-        value,
-        scope,
-        value.state === "active",
-      );
-      if (!consented) {
-        insist(action.kind !== "send");
-        return snapshot(true);
-      }
-      const gid = await Wire.ConversationId.create(
-        encode.encode(scope.groupId),
-      );
       const store = await openBrowserJournalStore();
       try {
-        const existingGroup = await device.engine.conversationExists(gid);
-        const journal = await DurableDmJournal.open(
-          store,
-          scope,
-          !existingGroup &&
-            (value.state === "pending" ||
-              (!initiator && value.state === "quarantined")),
-        );
-        insist(
-          journal.phase !== "quarantine",
-          "NATIVE_GENERATION_IS_LOCALLY_QUARANTINED",
-        );
-        if (journal.phase === "outbox") {
-          recoveredPending = journal.pendingOutbox?.action === "send";
-          if (recoveredPending)
-            insist(
-              value.state === "active" &&
-                (await checkApprovals(device, value, scope, true)),
-            );
-          await flush(device, journal, scope, gid, peer);
-          value = await status(device, conversationId);
+        if (!nativeDmRestartEnabled())
+          insist(
+            !(await store.loadGeneration(
+              generationLedgerKey(
+                ownerId,
+                device.identity.deviceId,
+                conversationId,
+              ),
+            )) &&
+              !(await store.hasV2Journal(
+                ownerId,
+                device.identity.deviceId,
+                conversationId,
+              )),
+            "NATIVE_GENERATION_NO_V1_FALLBACK",
+          );
+        const ledger = nativeDmRestartEnabled()
+          ? await GenerationLedger.open(
+              store,
+              ownerId,
+              device.identity.deviceId,
+              conversationId,
+              await store.legacyHead(
+                ownerId,
+                device.identity.deviceId,
+                conversationId,
+              ),
+              await store.hasV2Journal(
+                ownerId,
+                device.identity.deviceId,
+                conversationId,
+              ),
+            )
+          : undefined;
+        let value = await status(device, conversationId, ledger);
+        const refreshStatus = async (scope?: Scope) => {
+          const next = await status(device, conversationId, ledger);
+          if (scope) assertCurrent(next, scope);
+          return next;
+        };
+        let recoveredPending = false;
+        async function snapshot(
+          locallyVerified = false,
+          messages: NativeDmSnapshot["messages"] = [],
+          canSend = false,
+          locallyBlocked = false,
+        ): Promise<NativeDmSnapshot> {
+          localApi();
+          insist(!canSend || !ledger || (!ledger.blocked && !ledger.pending));
+          const peers = await Promise.all(
+            (value.roster.length
+              ? value.roster.filter(
+                  (r) => r.deviceId !== device.identity.deviceId,
+                )
+              : value.peerDevices
+            ).map(async (record) => ({
+              record,
+              fingerprint: await peerFingerprint(record),
+            })),
+          );
+          const restartCandidates = ledger
+            ? await Promise.all(
+                value.peerDevices.map(async (record) => ({
+                  record,
+                  fingerprint: await peerFingerprint(record),
+                })),
+              )
+            : [];
+          const fingerprint = await peerFingerprint(device.identity);
+          localApi();
+          return {
+            self: device.identity,
+            fingerprint,
+            status: value,
+            peers,
+            restartCandidates,
+            restartAvailable: ledger !== undefined,
+            restartAllowed: Boolean(
+              ledger &&
+              (ledger.head?.generation ?? 0) < MAX_NATIVE_DM_GENERATIONS,
+            ),
+            transitionPending: Boolean(ledger?.pending && !ledger.blocked),
+            transitionBlocked: Boolean(ledger?.blocked),
+            locallyBlocked: locallyBlocked || Boolean(ledger?.blocked),
+            messages,
+            locallyVerified,
+            canSend,
+            recoveredPending,
+          };
         }
-        if (value.state === "pending") {
-          if (!initiator && !value.hasPackage) {
-            const receipt = await journal.begin("publishPackage");
-            try {
-              const kp = await device.signKeyPackage(scope);
-              await journal.ready(
-                "publishPackage",
-                JSON.stringify({ generation: scope.generation, ...kp }),
-                receipt,
-              );
-            } catch (error) {
-              await journal.quarantine();
-              throw error;
-            }
-            await flush(device, journal, scope, gid, peer);
-            value = await status(device, conversationId);
-          } else if (initiator && value.hasPackage) {
-            const signed = packageSchema.parse(
-              await operation(device, conversationId, "claimPackage", {
-                generation: scope.generation,
-              }),
+        if (ledger?.pending) {
+          // Retry only on explicit Refresh, with the exact persisted prior intent.
+          insist(
+            action.kind === "refresh",
+            "NATIVE_GENERATION_REQUEST_PENDING",
+          );
+          const pending = ledger.pending;
+          try {
+            value = await parseStatus(
+              await operation(device, conversationId, "request", pending),
+              conversationId,
+              ledger,
             );
-            const packages = await device.verifiedPackages(
-              [{ peer, signed }],
-              scope,
+            insist(
+              value.transitionReceipt === pending.receipt && !ledger.pending,
+              "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
             );
-            const receipt = await journal.begin("commit");
-            try {
-              insist(
-                !(await device.engine.conversationExists(gid)),
-                "MLS_GROUP_ALREADY_EXISTS",
-              );
-              stagingCommit = true;
-              await device.engine.transaction(async (ctx) => {
-                await ctx.createConversation(gid, device.credential);
-                await ctx.addClientsToConversation(gid, packages);
-                await verifiedRoster(device, gid, peer, 1, ctx);
-              });
-              stagingCommit = false;
-              const staged = captured as {
-                bytes: string;
-                welcome: string;
-              } | null;
-              insist(staged, "MLS_COMMIT_NOT_STAGED");
-              await journal.ready(
-                "commit",
-                JSON.stringify({
-                  generation: scope.generation,
-                  receipt,
-                  ...staged,
-                }),
-                receipt,
-              );
-            } catch (error) {
-              stagingCommit = false;
-              await journal.quarantine();
-              throw error;
-            }
-            await flush(device, journal, scope, gid, peer);
-            value = await status(device, conversationId);
+            return snapshot();
+          } catch {
+            return snapshot(false, [], false, true);
           }
         }
-        if (value.state === "quarantined" || value.state === "active") {
-          const current = pair(device, value);
+        if (
+          ledger &&
+          (action.kind === "request" ||
+            action.kind === "consent" ||
+            action.kind === "send")
+        ) {
           insist(
-            current.scope.rosterHash === scope.rosterHash &&
-              current.scope.groupId === scope.groupId,
+            action.expectedHead !== undefined &&
+              sameGeneration(action.expectedHead, ledger.head),
+            "NATIVE_GENERATION_CHANGED_DURING_OPERATION",
           );
-          insist(
-            await checkApprovals(
+        }
+        if (action.kind === "request") {
+          insist(ledger || value.state === "unrequested");
+          const peer = value.peerDevices.find(
+            (r) => r.deviceId === action.peerDeviceId,
+          );
+          insist(peer);
+          await device.pinPeer(peer, action.fingerprint);
+          if (ledger) {
+            const pending = await ledger.begin(
+              peer.deviceId,
+              action.expectedHead!,
+            );
+            try {
+              value = await parseStatus(
+                await operation(device, conversationId, "request", pending),
+                conversationId,
+                ledger,
+              );
+              insist(
+                value.transitionReceipt === pending.receipt && !ledger.pending,
+                "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
+              );
+            } catch {
+              return snapshot(false, [], false, true);
+            }
+          } else {
+            await operation(device, conversationId, "request", {
+              peerDeviceId: peer.deviceId,
+            });
+            value = await refreshStatus();
+          }
+          return snapshot();
+        }
+        if (action.kind === "send")
+          insist(value.state === "active", "ENCRYPTED_DM_NOT_ACTIVE");
+        if (value.state === "unrequested" || value.state === "invalidated")
+          return snapshot();
+        try {
+          const { scope, peer, initiator } = pair(device, value);
+          await checkPairHash(value, scope);
+          if (action.kind === "consent") {
+            insist(
+              value.state === "pending" &&
+                peer.deviceId === action.peerDeviceId,
+            );
+            await device.pinPeer(peer, action.fingerprint);
+            await operation(
               device,
-              value,
-              scope,
-              value.state === "active",
-            ),
-          );
-          await receive(
+              conversationId,
+              "consent",
+              scoped(scope, { rosterHash: scope.rosterHash }),
+            );
+            value = await refreshStatus(scope);
+            return snapshot(true);
+          }
+          try {
+            await device.assertPinned(peer);
+          } catch {
+            insist(action.kind !== "send", "VERIFY_PEER_BEFORE_SENDING");
+            return snapshot();
+          }
+          const consented = await checkApprovals(
             device,
-            journal,
+            value,
             scope,
-            gid,
-            peer,
-            initiator,
             value.state === "active",
           );
-          if (journal.cursor >= 1) {
-            await verifiedRoster(device, gid, peer, 1);
-            if (
-              value.state === "quarantined" &&
-              !value.confirmedDeviceIds.includes(device.identity.deviceId)
-            ) {
-              await operation(device, conversationId, "confirm", {
-                generation: scope.generation,
-                rosterHash: scope.rosterHash,
-                epoch: 1,
-              });
-              value = await status(device, conversationId);
-            }
+          if (!consented) {
+            insist(action.kind !== "send");
+            return snapshot(true);
           }
-        }
-        if (value.state === "active") {
-          const current = pair(device, value);
+          const gid = await Wire.ConversationId.create(
+            encode.encode(scope.groupId),
+          );
+          const existingGroup = await device.engine.conversationExists(gid);
+          const journal = await DurableDmJournal.open(
+            store,
+            scope,
+            !existingGroup &&
+              (value.state === "pending" ||
+                (!initiator && value.state === "quarantined")),
+          );
           insist(
-            current.scope.rosterHash === scope.rosterHash &&
-              current.scope.groupId === scope.groupId,
+            journal.phase !== "quarantine",
+            "NATIVE_GENERATION_IS_LOCALLY_QUARANTINED",
           );
-          insist(await checkApprovals(device, value, scope, true));
-          await verifiedRoster(device, gid, peer, 1);
-          insist(journal.cursor >= 1);
-          if (action.kind === "send" && !recoveredPending) {
-            const content = messageSchema.parse({
-              v: 1,
-              type: "text",
-              text: action.text.trim(),
-            });
-            const receipt = await journal.begin("send");
-            try {
-              const encrypted = await device.engine.transaction(async (ctx) => {
-                await verifiedRoster(device, gid, peer, 1, ctx);
-                return ctx.encryptMessage(
-                  gid,
-                  encode.encode(JSON.stringify(content)),
-                );
-              });
-              const cached = await journal.protect(
-                content.text,
-                receipt,
-                device.identity.deviceId,
+          if (journal.phase === "outbox") {
+            recoveredPending = journal.pendingOutbox?.action === "send";
+            if (recoveredPending)
+              insist(
+                value.state === "active" &&
+                  (await checkApprovals(device, value, scope, true)),
               );
-              await journal.ready(
-                "send",
-                JSON.stringify({
-                  generation: scope.generation,
-                  receipt,
-                  bytes: base64url(encrypted),
-                }),
-                receipt,
-                cached,
-              );
-            } catch (error) {
-              await journal.quarantine();
-              throw error;
-            }
             await flush(device, journal, scope, gid, peer);
-            value = await status(device, conversationId);
-            insist(
-              value.state === "active" &&
-                (await checkApprovals(device, value, scope, true)),
-            );
+            value = await refreshStatus(scope);
           }
-          return snapshot(
-            true,
-            await journal.messages(),
-            journal.phase === "idle",
-          );
+          if (value.state === "pending") {
+            if (!initiator && !value.hasPackage) {
+              const receipt = await journal.begin("publishPackage");
+              try {
+                const kp = await device.signKeyPackage(scope);
+                await journal.ready(
+                  "publishPackage",
+                  JSON.stringify(scoped(scope, kp)),
+                  receipt,
+                );
+              } catch (error) {
+                await journal.quarantine();
+                throw error;
+              }
+              await flush(device, journal, scope, gid, peer);
+              value = await refreshStatus(scope);
+            } else if (initiator && value.hasPackage) {
+              const signed = packageSchema.parse(
+                await operation(
+                  device,
+                  conversationId,
+                  "claimPackage",
+                  scoped(scope, {}),
+                ),
+              );
+              const packages = await device.verifiedPackages(
+                [{ peer, signed }],
+                scope,
+              );
+              const receipt = await journal.begin("commit");
+              try {
+                insist(
+                  !(await device.engine.conversationExists(gid)),
+                  "MLS_GROUP_ALREADY_EXISTS",
+                );
+                stagingCommit = true;
+                await device.engine.transaction(async (ctx) => {
+                  await ctx.createConversation(gid, device.credential);
+                  await ctx.addClientsToConversation(gid, packages);
+                  await verifiedRoster(device, gid, peer, 1, ctx);
+                });
+                stagingCommit = false;
+                const staged = captured as {
+                  bytes: string;
+                  welcome: string;
+                } | null;
+                insist(staged, "MLS_COMMIT_NOT_STAGED");
+                await journal.ready(
+                  "commit",
+                  JSON.stringify(scoped(scope, { receipt, ...staged })),
+                  receipt,
+                );
+              } catch (error) {
+                stagingCommit = false;
+                await journal.quarantine();
+                throw error;
+              }
+              await flush(device, journal, scope, gid, peer);
+              value = await refreshStatus(scope);
+            }
+          }
+          if (value.state === "quarantined" || value.state === "active") {
+            const current = pair(device, value);
+            insist(
+              current.scope.rosterHash === scope.rosterHash &&
+                current.scope.groupId === scope.groupId,
+            );
+            insist(
+              await checkApprovals(
+                device,
+                value,
+                scope,
+                value.state === "active",
+              ),
+            );
+            await receive(
+              device,
+              journal,
+              scope,
+              gid,
+              peer,
+              initiator,
+              value.state === "active",
+            );
+            if (journal.cursor >= 1) {
+              await verifiedRoster(device, gid, peer, 1);
+              if (
+                value.state === "quarantined" &&
+                !value.confirmedDeviceIds.includes(device.identity.deviceId)
+              ) {
+                await operation(
+                  device,
+                  conversationId,
+                  "confirm",
+                  scoped(scope, { rosterHash: scope.rosterHash, epoch: 1 }),
+                );
+                value = await refreshStatus(scope);
+              }
+            }
+          }
+          if (value.state === "active") {
+            const current = pair(device, value);
+            insist(
+              current.scope.rosterHash === scope.rosterHash &&
+                current.scope.groupId === scope.groupId,
+            );
+            insist(await checkApprovals(device, value, scope, true));
+            await verifiedRoster(device, gid, peer, 1);
+            insist(journal.cursor >= 1);
+            if (action.kind === "send" && !recoveredPending) {
+              const content = messageSchema.parse({
+                v: 1,
+                type: "text",
+                text: action.text.trim(),
+              });
+              const receipt = await journal.begin("send");
+              try {
+                const encrypted = await device.engine.transaction(
+                  async (ctx) => {
+                    await verifiedRoster(device, gid, peer, 1, ctx);
+                    return ctx.encryptMessage(
+                      gid,
+                      encode.encode(JSON.stringify(content)),
+                    );
+                  },
+                );
+                const cached = await journal.protect(
+                  content.text,
+                  receipt,
+                  device.identity.deviceId,
+                );
+                await journal.ready(
+                  "send",
+                  JSON.stringify(
+                    scoped(scope, { receipt, bytes: base64url(encrypted) }),
+                  ),
+                  receipt,
+                  cached,
+                );
+              } catch (error) {
+                await journal.quarantine();
+                throw error;
+              }
+              await flush(device, journal, scope, gid, peer);
+              value = await refreshStatus(scope);
+              insist(
+                value.state === "active" &&
+                  (await checkApprovals(device, value, scope, true)),
+              );
+            }
+            const messages = await journal.messages();
+            if (ledger) {
+              value = await refreshStatus(scope);
+              insist(
+                value.state === "active" &&
+                  (await checkApprovals(device, value, scope, true)),
+              );
+            }
+            return snapshot(true, messages, journal.phase === "idle");
+          }
+          insist(action.kind !== "send", "ENCRYPTED_DM_NOT_ACTIVE");
+          return snapshot(true);
+        } catch (error) {
+          if (
+            !ledger ||
+            (action.kind !== "refresh" && action.kind !== "enroll")
+          )
+            throw error;
+          // Metadata may allow an explicit new generation, but never render or
+          // send from the ambiguous predecessor. Re-observe the current head
+          // before exposing controls; a conflicting ledger stays quarantined.
+          value = await refreshStatus();
+          return snapshot(false, [], false, true);
         }
-        insist(action.kind !== "send", "ENCRYPTED_DM_NOT_ACTIVE");
-        return snapshot(true);
       } finally {
         store.close();
       }

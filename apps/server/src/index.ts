@@ -6,6 +6,7 @@ import "dotenv/config";
 
 import { nativeMlsDevicePilotOrigin, registerNativeMlsDevicePilot } from "./native-mls-device";
 import { registerNativeMlsDmPilot } from "./native-mls-dm";
+import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -124,6 +125,14 @@ if (nativeDeviceOrigin) registerNativeMlsDevicePilot(fastify, {
 });
 
 if (nativeDeviceOrigin && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") registerNativeMlsDmPilot(fastify, {
+  db, origin: nativeDeviceOrigin,
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+  },
+});
+
+if (nativeDeviceOrigin && nativeMlsDmV2PilotEnabled(process.env, nativeDeviceOrigin)) registerNativeMlsDmV2Pilot(fastify, {
   db, origin: nativeDeviceOrigin,
   session: async req => {
     const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });

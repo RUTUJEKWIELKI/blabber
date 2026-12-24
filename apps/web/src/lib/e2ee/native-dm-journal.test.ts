@@ -323,3 +323,89 @@ describe("native DM durable journal security invariants", () => {
     await expect(reopened.messages()).rejects.toThrow();
   });
 });
+
+describe("native DM successor journal isolation", () => {
+  const first: Scope = {
+    ...scope,
+    protocol: 2,
+    groupId: "icmls_" + "1".repeat(32),
+    rosterHash: "A".repeat(43),
+  };
+  const next: Scope = {
+    ...first,
+    generation: 2,
+    groupId: "icmls_" + "2".repeat(32),
+    rosterHash: "B".repeat(42) + "A",
+  };
+  it("never reuses a predecessor outbox, cursor, journal key or local cache", async () => {
+    const store = new MemoryStore();
+    const old = await DurableDmJournal.open(store, first, true);
+    const receipt = await old.begin("send");
+    const cached = await old.protect(
+      "old generation secret",
+      receipt,
+      scope.deviceId,
+    );
+    const payload = JSON.stringify({
+      generation: first.generation,
+      groupId: first.groupId,
+      rosterHash: first.rosterHash,
+      receipt,
+      bytes: "Y2lwaGVydGV4dA",
+    });
+    await old.ready("send", payload, receipt, cached);
+    const successor = await DurableDmJournal.open(store, next, true);
+    expect(journalScope(next)).not.toBe(journalScope(first));
+    expect(journalScope(first)).not.toBe(
+      journalScope({ ...first, protocol: undefined }),
+    );
+    expect(successor.pendingOutbox).toBeUndefined();
+    expect(successor.cursor).toBe(0);
+    expect(await successor.messages()).toEqual([]);
+    expect((await store.load(journalScope(first)))?.outbox?.payload).toBe(
+      payload,
+    );
+    expect((await store.load(journalScope(first)))?.cacheKey).not.toBe(
+      (await store.load(journalScope(next)))?.cacheKey,
+    );
+  });
+  it("rejects an old-generation, wrong-group, or wrong-roster envelope before it enters the new outbox", async () => {
+    const store = new MemoryStore();
+    const journal = await DurableDmJournal.open(store, next, true);
+    const receipt = await journal.begin("send");
+    const current = {
+      generation: next.generation,
+      groupId: next.groupId,
+      rosterHash: next.rosterHash,
+      receipt,
+      bytes: "Y2lwaGVydGV4dA",
+    };
+    for (const stale of [
+      { generation: first.generation },
+      { groupId: first.groupId },
+      { rosterHash: first.rosterHash },
+    ]) {
+      await expect(
+        journal.ready(
+          "send",
+          JSON.stringify({ ...current, ...stale }),
+          receipt,
+        ),
+      ).rejects.toThrow();
+      expect(journal.pendingOutbox).toBeUndefined();
+    }
+    await expect(
+      journal.ready(
+        "send",
+        JSON.stringify({
+          generation: next.generation,
+          receipt,
+          bytes: current.bytes,
+        }),
+        receipt,
+      ),
+    ).rejects.toThrow();
+    await journal.ready("send", JSON.stringify(current), receipt);
+    expect(journal.pendingOutbox?.payload).toBe(JSON.stringify(current));
+  });
+});

@@ -124,6 +124,7 @@ model User {
 model Session {
   nativeMlsChallenges NativeMlsDeviceChallenge[]
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
   oauthRefreshTokens OauthRefreshToken[]
   oauthAccessTokens OauthAccessToken[]
   id        String   @id

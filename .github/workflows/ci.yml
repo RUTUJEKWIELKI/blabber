@@ -273,6 +273,13 @@ jobs:
           RUN_NATIVE_MLS_DM_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-device.adversarial.pg.test.ts src/native-mls-dm.pg.test.ts
 
+      - name: Native MLS paired restart and media admission against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DM_PG: "1"
+          RUN_NATIVE_MLS_DM_RESTART_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v2.test.ts src/native-mls-dm-restart.pg.test.ts src/native-mls-media-authority.pg.test.ts
+
       - name: Native MLS candidate device proof using real Better Auth cookies and HTTP
         working-directory: apps/server
         env:

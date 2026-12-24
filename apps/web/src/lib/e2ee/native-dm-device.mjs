@@ -428,7 +428,13 @@ export async function withNativeDevice(
               ensureOpen();
               await requirePin(vault, ownerId, peer);
             },
-            async signOperation(offer, action, conversationId, payloadDigest) {
+            async signOperation(
+              offer,
+              action,
+              conversationId,
+              payloadDigest,
+              protocol = 1,
+            ) {
               ensureOpen();
               requireThat(
                 offer &&
@@ -451,7 +457,9 @@ export async function withNativeDevice(
                 "Native operation challenge expired",
               );
               const transcript = encode([
-                "incommon:native-mls-operation:v1",
+                protocol === 2
+                  ? "incommon:native-mls-operation:v2"
+                  : "incommon:native-mls-operation:v1",
                 action,
                 record.origin,
                 ownerId,
@@ -532,7 +540,9 @@ function packageTranscript(record, bytes, scope) {
   validateBinding(record);
   decodeBytes(bytes);
   return encode([
-    "incommon:native-mls-dm-keypackage:v1",
+    scope.protocol === 2
+      ? "incommon:native-mls-dm-keypackage:v2"
+      : "incommon:native-mls-dm-keypackage:v1",
     ...identityFields.map((field) => record[field]),
     scope.conversationId,
     scope.groupId,

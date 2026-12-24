@@ -340,3 +340,170 @@ export function nativeDmCopy(language: LanguagePreference) {
   ] = labels[language];
   return { title, boundary, setup, fingerprint, compare, refresh, blocked, request, agree, invalidated };
 }
+
+// A fresh-generation request closes the previous test group and requires new
+// independent verification. Never imply key recovery or history migration.
+type RestartWords = readonly [restart: string, restartBoundary: string, restartPending: string, restartLimit: string];
+const restartLabels = {
+  en: [
+    "Start a new encrypted test conversation",
+    "This starts a new group with a fresh verification and consent. The old encrypted conversation cannot send or receive new messages; old history is not copied. Ordinary messages are unchanged.",
+    "A new-group request is pending. Refresh to check that same request; no other group will be created automatically.",
+    "This conversation has reached the eight-generation test limit. A new encrypted test group cannot be created here.",
+  ],
+  pl: [
+    "Rozpocznij nową szyfrowaną rozmowę testową",
+    "Powstanie nowa grupa wymagająca ponownej weryfikacji i zgody. W poprzedniej szyfrowanej rozmowie nie będzie można wysyłać ani odbierać nowych wiadomości; stara historia nie zostanie skopiowana. Zwykłe wiadomości pozostają bez zmian.",
+    "Trwa żądanie utworzenia nowej grupy. Odśwież, aby sprawdzić to samo żądanie; żadna dodatkowa grupa nie zostanie utworzona automatycznie.",
+    "Ta rozmowa osiągnęła testowy limit ośmiu generacji. Nie można tutaj utworzyć kolejnej szyfrowanej grupy testowej.",
+  ],
+  de: [
+    "Neue verschlüsselte Testunterhaltung starten",
+    "Dadurch entsteht eine neue Gruppe mit erneuter Überprüfung und Zustimmung. In der alten verschlüsselten Unterhaltung können keine neuen Nachrichten mehr gesendet oder empfangen werden; ihr Verlauf wird nicht kopiert. Normale Nachrichten bleiben unverändert.",
+    "Die Anfrage für eine neue Gruppe steht noch aus. Aktualisiere, um dieselbe Anfrage zu prüfen; keine weitere Gruppe wird automatisch erstellt.",
+    "Diese Unterhaltung hat das Testlimit von acht Generationen erreicht. Hier kann keine weitere verschlüsselte Testgruppe erstellt werden.",
+  ],
+  es: [
+    "Iniciar una nueva conversación de prueba cifrada",
+    "Se inicia un nuevo grupo con una nueva verificación y consentimiento. La conversación cifrada anterior ya no puede enviar ni recibir mensajes nuevos; su historial no se copia. Los mensajes normales no cambian.",
+    "Hay una solicitud pendiente de un nuevo grupo. Actualiza para comprobar esa misma solicitud; no se creará otro grupo automáticamente.",
+    "Esta conversación ha alcanzado el límite de ocho generaciones de la prueba. No se puede crear otro grupo cifrado de prueba aquí.",
+  ],
+  fr: [
+    "Démarrer une nouvelle discussion de test chiffrée",
+    "Un nouveau groupe est créé avec une nouvelle vérification et un nouveau consentement. L’ancienne discussion chiffrée ne peut plus envoyer ni recevoir de nouveaux messages ; son historique n’est pas copié. Les messages ordinaires restent inchangés.",
+    "Une demande de nouveau groupe est en attente. Actualisez pour vérifier cette même demande ; aucun autre groupe ne sera créé automatiquement.",
+    "Cette discussion a atteint la limite de huit générations du test. Aucun nouveau groupe de test chiffré ne peut être créé ici.",
+  ],
+  uk: [
+    "Почати нову зашифровану тестову розмову",
+    "Буде створено нову групу з повторною перевіркою та згодою. У попередній зашифрованій розмові більше не можна надсилати або отримувати нові повідомлення; її історія не копіюється. Звичайні повідомлення залишаються без змін.",
+    "Запит на створення нової групи ще обробляється. Оновіть, щоб перевірити цей самий запит; іншу групу не буде створено автоматично.",
+    "Ця розмова досягла тестового ліміту у вісім поколінь. Тут більше не можна створити нову зашифровану тестову групу.",
+  ],
+  cs: [
+    "Zahájit novou šifrovanou testovací konverzaci",
+    "Vznikne nová skupina s novým ověřením a souhlasem. Ve staré šifrované konverzaci už nelze posílat ani přijímat nové zprávy; její historie se nekopíruje. Běžné zprávy se nemění.",
+    "Požadavek na novou skupinu čeká na zpracování. Obnovte stránku a zkontrolujte stejný požadavek; žádná další skupina se nevytvoří automaticky.",
+    "Tato konverzace dosáhla testovacího limitu osmi generací. Nelze zde vytvořit další šifrovanou testovací skupinu.",
+  ],
+  da: [
+    "Start en ny krypteret testsamtale",
+    "Dette starter en ny gruppe med ny bekræftelse og nyt samtykke. Den gamle krypterede samtale kan ikke sende eller modtage nye beskeder; den gamle historik kopieres ikke. Almindelige beskeder ændres ikke.",
+    "En anmodning om en ny gruppe afventer. Opdater for at kontrollere den samme anmodning; ingen anden gruppe oprettes automatisk.",
+    "Denne samtale har nået testgrænsen på otte generationer. Der kan ikke oprettes en ny krypteret testgruppe her.",
+  ],
+  el: [
+    "Έναρξη νέας κρυπτογραφημένης δοκιμαστικής συνομιλίας",
+    "Δημιουργείται νέα ομάδα με νέα επαλήθευση και συναίνεση. Η παλιά κρυπτογραφημένη συνομιλία δεν μπορεί πλέον να στέλνει ή να λαμβάνει νέα μηνύματα· το παλιό ιστορικό δεν αντιγράφεται. Τα συνηθισμένα μηνύματα δεν αλλάζουν.",
+    "Εκκρεμεί αίτημα για νέα ομάδα. Ανανεώστε για να ελέγξετε το ίδιο αίτημα· δεν θα δημιουργηθεί αυτόματα άλλη ομάδα.",
+    "Αυτή η συνομιλία έφτασε το δοκιμαστικό όριο των οκτώ γενεών. Δεν μπορεί να δημιουργηθεί άλλη κρυπτογραφημένη δοκιμαστική ομάδα εδώ.",
+  ],
+  fi: [
+    "Aloita uusi salattu testikeskustelu",
+    "Tämä luo uuden ryhmän, joka tarvitsee uuden vahvistuksen ja suostumuksen. Vanhassa salatussa keskustelussa ei voi enää lähettää tai vastaanottaa uusia viestejä; vanhaa historiaa ei kopioida. Tavalliset viestit eivät muutu.",
+    "Uuden ryhmän pyyntö on kesken. Päivitä tarkistaaksesi sama pyyntö; toista ryhmää ei luoda automaattisesti.",
+    "Tämä keskustelu on saavuttanut kahdeksan sukupolven testirajan. Uutta salattua testiryhmää ei voi luoda täällä.",
+  ],
+  hi: [
+    "नई एन्क्रिप्टेड परीक्षण चैट शुरू करें",
+    "इससे नए सत्यापन और सहमति के साथ एक नया समूह शुरू होगा। पुरानी एन्क्रिप्टेड चैट में नए संदेश भेजे या प्राप्त नहीं किए जा सकेंगे; पुराना इतिहास कॉपी नहीं होगा। सामान्य संदेश नहीं बदलेंगे।",
+    "नए समूह का अनुरोध लंबित है। उसी अनुरोध की स्थिति देखने के लिए रीफ़्रेश करें; कोई दूसरा समूह अपने आप नहीं बनेगा।",
+    "यह चैट परीक्षण की आठ पीढ़ियों की सीमा तक पहुँच गई है। यहाँ नया एन्क्रिप्टेड परीक्षण समूह नहीं बनाया जा सकता।",
+  ],
+  hu: [
+    "Új titkosított tesztbeszélgetés indítása",
+    "Ezzel új csoport jön létre új ellenőrzéssel és hozzájárulással. A régi titkosított beszélgetésben már nem küldhetők és nem fogadhatók új üzenetek; a régi előzmények nem kerülnek át. A szokásos üzenetek változatlanok maradnak.",
+    "Az új csoport létrehozására vonatkozó kérés függőben van. Frissítsd az oldalt ugyanezen kérés ellenőrzéséhez; másik csoport nem jön létre automatikusan.",
+    "Ez a beszélgetés elérte a nyolc generációs tesztkorlátot. Itt nem hozható létre új titkosított tesztcsoport.",
+  ],
+  id: [
+    "Mulai percakapan uji terenkripsi baru",
+    "Ini memulai grup baru dengan verifikasi dan persetujuan baru. Percakapan terenkripsi lama tidak dapat mengirim atau menerima pesan baru; riwayat lama tidak disalin. Pesan biasa tidak berubah.",
+    "Permintaan grup baru masih tertunda. Muat ulang untuk memeriksa permintaan yang sama; tidak ada grup lain yang dibuat otomatis.",
+    "Percakapan ini telah mencapai batas pengujian delapan generasi. Grup uji terenkripsi baru tidak dapat dibuat di sini.",
+  ],
+  it: [
+    "Avvia una nuova conversazione di prova crittografata",
+    "Viene creato un nuovo gruppo con una nuova verifica e un nuovo consenso. La vecchia conversazione crittografata non può più inviare o ricevere nuovi messaggi; la cronologia precedente non viene copiata. I messaggi normali restano invariati.",
+    "La richiesta di un nuovo gruppo è in sospeso. Aggiorna per controllare la stessa richiesta; non verrà creato automaticamente un altro gruppo.",
+    "Questa conversazione ha raggiunto il limite di prova di otto generazioni. Non è possibile creare qui un nuovo gruppo di prova crittografato.",
+  ],
+  ja: [
+    "新しい暗号化テスト会話を開始する",
+    "新たな確認と同意を行い、新しいグループを開始します。以前の暗号化会話では新しいメッセージを送受信できなくなり、過去の履歴はコピーされません。通常のメッセージは変更されません。",
+    "新しいグループのリクエストは処理待ちです。更新して同じリクエストを確認してください。別のグループが自動作成されることはありません。",
+    "この会話はテスト上限の8世代に達しました。ここでは新しい暗号化テストグループを作成できません。",
+  ],
+  ko: [
+    "새 암호화 테스트 대화 시작",
+    "새로운 확인과 동의를 거쳐 새 그룹을 시작합니다. 이전 암호화 대화는 새 메시지를 보내거나 받을 수 없으며 이전 기록은 복사되지 않습니다. 일반 메시지는 변경되지 않습니다.",
+    "새 그룹 요청이 대기 중입니다. 새로고침하여 같은 요청의 상태를 확인하세요. 다른 그룹은 자동으로 생성되지 않습니다.",
+    "이 대화는 테스트 제한인 8세대에 도달했습니다. 여기에서 새 암호화 테스트 그룹을 만들 수 없습니다.",
+  ],
+  nb: [
+    "Start en ny kryptert testsamtale",
+    "Dette starter en ny gruppe med ny bekreftelse og nytt samtykke. Den gamle krypterte samtalen kan ikke sende eller motta nye meldinger; den gamle historikken kopieres ikke. Vanlige meldinger er uendret.",
+    "En forespørsel om en ny gruppe venter. Oppdater for å kontrollere den samme forespørselen; ingen annen gruppe opprettes automatisk.",
+    "Denne samtalen har nådd testgrensen på åtte generasjoner. En ny kryptert testgruppe kan ikke opprettes her.",
+  ],
+  nl: [
+    "Een nieuw versleuteld testgesprek starten",
+    "Hiermee start je een nieuwe groep met nieuwe verificatie en instemming. In het oude versleutelde gesprek kun je geen nieuwe berichten meer verzenden of ontvangen; de oude geschiedenis wordt niet gekopieerd. Gewone berichten blijven onveranderd.",
+    "Een verzoek om een nieuwe groep is in behandeling. Vernieuw om hetzelfde verzoek te controleren; er wordt niet automatisch een andere groep aangemaakt.",
+    "Dit gesprek heeft de testlimiet van acht generaties bereikt. Je kunt hier geen nieuwe versleutelde testgroep maken.",
+  ],
+  "pt-BR": [
+    "Iniciar uma nova conversa de teste criptografada",
+    "Isso inicia um novo grupo com uma nova verificação e um novo consentimento. A conversa criptografada anterior não pode mais enviar nem receber novas mensagens; o histórico antigo não é copiado. As mensagens comuns permanecem inalteradas.",
+    "Uma solicitação de novo grupo está pendente. Atualize para verificar a mesma solicitação; nenhum outro grupo será criado automaticamente.",
+    "Esta conversa atingiu o limite de oito gerações do teste. Não é possível criar outro grupo de teste criptografado aqui.",
+  ],
+  ro: [
+    "Începe o nouă conversație de test criptată",
+    "Se creează un grup nou, cu o nouă verificare și un nou acord. Conversația criptată veche nu mai poate trimite sau primi mesaje noi; istoricul vechi nu este copiat. Mesajele obișnuite rămân neschimbate.",
+    "O solicitare pentru un grup nou este în așteptare. Reîmprospătează pagina pentru a verifica aceeași solicitare; nu se va crea automat alt grup.",
+    "Această conversație a atins limita de test de opt generații. Nu se poate crea aici un nou grup de test criptat.",
+  ],
+  sv: [
+    "Starta en ny krypterad testkonversation",
+    "Detta startar en ny grupp med ny verifiering och nytt samtycke. Den gamla krypterade konversationen kan inte skicka eller ta emot nya meddelanden; den gamla historiken kopieras inte. Vanliga meddelanden förändras inte.",
+    "En begäran om en ny grupp väntar. Uppdatera för att kontrollera samma begäran; ingen annan grupp skapas automatiskt.",
+    "Den här konversationen har nått testgränsen på åtta generationer. En ny krypterad testgrupp kan inte skapas här.",
+  ],
+  th: [
+    "เริ่มการสนทนาทดสอบแบบเข้ารหัสใหม่",
+    "ระบบจะเริ่มกลุ่มใหม่โดยต้องยืนยันและให้ความยินยอมอีกครั้ง การสนทนาแบบเข้ารหัสเดิมจะไม่สามารถส่งหรือรับข้อความใหม่ได้ และจะไม่คัดลอกประวัติเดิม ข้อความปกติจะไม่เปลี่ยนแปลง",
+    "คำขอสร้างกลุ่มใหม่กำลังรอดำเนินการ รีเฟรชเพื่อตรวจสอบคำขอเดิม ระบบจะไม่สร้างกลุ่มอื่นโดยอัตโนมัติ",
+    "การสนทนานี้ถึงขีดจำกัดการทดสอบแปดรุ่นแล้ว ไม่สามารถสร้างกลุ่มทดสอบแบบเข้ารหัสใหม่ที่นี่ได้",
+  ],
+  tr: [
+    "Yeni bir şifreli test sohbeti başlat",
+    "Bu işlem yeni bir doğrulama ve onay ile yeni bir grup başlatır. Eski şifreli sohbet artık yeni mesaj gönderemez veya alamaz; eski geçmiş kopyalanmaz. Normal mesajlar değişmeden kalır.",
+    "Yeni grup isteği beklemede. Aynı isteği kontrol etmek için yenile; başka bir grup otomatik olarak oluşturulmaz.",
+    "Bu sohbet sekiz nesillik test sınırına ulaştı. Burada yeni bir şifreli test grubu oluşturulamaz.",
+  ],
+  vi: [
+    "Bắt đầu cuộc trò chuyện thử nghiệm được mã hóa mới",
+    "Thao tác này tạo một nhóm mới với việc xác minh và đồng ý lại. Cuộc trò chuyện mã hóa cũ không thể gửi hoặc nhận tin nhắn mới; lịch sử cũ không được sao chép. Tin nhắn thông thường không thay đổi.",
+    "Yêu cầu tạo nhóm mới đang chờ xử lý. Làm mới để kiểm tra cùng yêu cầu đó; không có nhóm khác được tạo tự động.",
+    "Cuộc trò chuyện này đã đạt giới hạn thử nghiệm tám thế hệ. Không thể tạo thêm nhóm thử nghiệm được mã hóa tại đây.",
+  ],
+  "zh-Hans": [
+    "开始新的加密测试会话",
+    "此操作将创建新群组，并需要重新验证和同意。旧加密会话无法再发送或接收新消息；旧历史记录不会被复制。普通消息不受影响。",
+    "新群组请求正在等待处理。刷新以检查同一个请求；不会自动创建其他群组。",
+    "此会话已达到测试的八代上限。无法在此创建新的加密测试群组。",
+  ],
+  "zh-Hant": [
+    "開始新的加密測試對話",
+    "此操作將建立新群組，並需要重新驗證及同意。舊加密對話無法再傳送或接收新訊息；舊歷史記錄不會被複製。一般訊息不受影響。",
+    "新群組請求正在等待處理。重新整理以檢查同一個請求；不會自動建立其他群組。",
+    "此對話已達到測試的八代上限。無法在此建立新的加密測試群組。",
+  ],
+} satisfies Record<LanguagePreference, RestartWords>;
+
+export function nativeDmRestartCopy(language: LanguagePreference) {
+  const [restart, restartBoundary, restartPending, restartLimit] = restartLabels[language];
+  return { restart, restartBoundary, restartPending, restartLimit };
+}

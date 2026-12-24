@@ -14,3 +14,10 @@ export function nativeDmPath(conversationId: string) {
     new URLSearchParams({ conversation: conversationId, native: "true" })
   );
 }
+
+export function nativeDmRestartEnabled() {
+  return (
+    nativeDmEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT === "true"
+  );
+}

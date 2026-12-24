@@ -7,14 +7,14 @@ set -euo pipefail
 script="$(realpath "$0")"
 # Strip inherited cloud credentials, then also guard the internal re-entry argument.
 if [[ "${1:-}" != --fixture-clean-environment ]]; then
-  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 \
+  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" \
     NATIVE_MLS_PG_BIN_DIR="${NATIVE_MLS_PG_BIN_DIR:-}" NATIVE_MLS_PG_LIB_DIR="${NATIVE_MLS_PG_LIB_DIR:-}" \
     NATIVE_MLS_POSTGRES_MODULE="${NATIVE_MLS_POSTGRES_MODULE:-}" NATIVE_MLS_CHROMIUM_PATH="${NATIVE_MLS_CHROMIUM_PATH:-}" \
     NATIVE_MLS_SCREENSHOT_DIR="${NATIVE_MLS_SCREENSHOT_DIR:-}" bash "$script" --fixture-clean-environment
 fi
 shift
 while IFS= read -r name; do
-  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
+  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
     *) unset "$name" ;;
   esac
 done < <(compgen -e)
@@ -66,6 +66,11 @@ export VARLOCK_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1 DO_NOT_TRACK=1 PH_OPT_O
 export BETTER_AUTH_URL=http://localhost:3000 CORS_ORIGIN=http://localhost:3001 POLAR_SUCCESS_URL=http://localhost:3001 VITE_SERVER_URL=http://localhost:3000
 export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" POLAR_ACCESS_TOKEN=fixture-absent
 export E2EE_NATIVE_MLS_DEVICE_PILOT=true E2EE_NATIVE_MLS_DM_PILOT=true E2EE_NATIVE_MLS_WEB_ORIGIN=http://localhost:3001 VITE_E2EE_NATIVE_MLS_DM_PILOT=true
+if [[ "$NATIVE_MLS_LOCAL_RESTART_SMOKE" == 1 ]]; then
+  export E2EE_NATIVE_MLS_DM_RESTART_PILOT=true VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT=true
+else
+  export E2EE_NATIVE_MLS_DM_RESTART_PILOT=false VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT=false
+fi
 export E2EE_MATRIX_BOUND_ENABLED=false E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED=false VITE_E2EE_EXPERIMENTAL=false VITE_E2EE_ACCOUNT_ENABLED=false VITE_E2EE_CONVERSATION_CUTOVER_ENABLED=false
 pw="$(openssl rand -hex 16)"
 printf '%s\n' "$pw" > "$tmp/pw"
@@ -110,6 +115,11 @@ for i in $(seq 1 60); do
   sleep 1
 done
 curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
-(cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
-  NATIVE_MLS_LOCAL_DROP_PACKAGE_ACK=1 node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
-  node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)
+if [[ "$NATIVE_MLS_LOCAL_RESTART_SMOKE" == 1 ]]; then
+  (cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-restart-browser.mjs
+    node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)
+else
+  (cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
+    NATIVE_MLS_LOCAL_DROP_PACKAGE_ACK=1 node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
+    node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)
+fi

@@ -32,6 +32,7 @@ export interface DeviceHandle {
     action: string,
     conversationId: string,
     payloadDigest: string,
+    protocol?: 1 | 2,
   ): Promise<string>;
   signKeyPackage(scope: Scope): Promise<SignedPackage>;
   verifiedPackages(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUPPORTED_LANGUAGES } from "../preferences";
-import { nativeDmCopy } from "./native-dm";
+import { nativeDmCopy, nativeDmRestartCopy } from "./native-dm";
 
 describe("native encrypted DM pilot translations", () => {
   it("defines every distinct pilot label in all supported languages without fallback", () => {
@@ -39,5 +39,32 @@ describe("native encrypted DM pilot translations", () => {
     const polish = nativeDmCopy("pl");
     expect(polish.boundary).toContain("Nadal możesz wysyłać zwykłe wiadomości osobno.");
     expect(polish.invalidated).toContain("nie można jej tutaj wznowić");
+  });
+
+  it("localizes explicit fresh-generation confirmation and pending retry across all 26 languages", () => {
+    const tuples = SUPPORTED_LANGUAGES.map((language) => {
+      const copy = nativeDmRestartCopy(language);
+      expect(Object.keys(copy).sort(), language).toEqual([
+        "restart", "restartBoundary", "restartLimit", "restartPending",
+      ]);
+      for (const [label, value] of Object.entries(copy)) {
+        expect(value.trim().length, language + ":" + label).toBeGreaterThan(0);
+      }
+      return JSON.stringify(copy);
+    });
+    expect(tuples).toHaveLength(26);
+    expect(new Set(tuples).size).toBe(26);
+  });
+
+  it("explains new consent, closed old group, no copied history, and unchanged ordinary messages", () => {
+    const copy = nativeDmRestartCopy("en");
+    expect(copy.restartBoundary).toContain("fresh verification and consent");
+    expect(copy.restartBoundary).toContain("cannot send or receive new messages");
+    expect(copy.restartBoundary).toContain("old history is not copied");
+    expect(copy.restartBoundary).toContain("Ordinary messages are unchanged.");
+    expect(copy.restartPending).toContain("same request");
+    expect(copy.restartPending).toContain("no other group will be created automatically");
+    expect(copy.restartLimit).toContain("eight-generation test limit");
+    expect(nativeDmRestartCopy("pl").restartBoundary).toContain("stara historia nie zostanie skopiowana");
   });
 });

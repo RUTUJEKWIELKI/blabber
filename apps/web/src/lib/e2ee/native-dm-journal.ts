@@ -1,7 +1,13 @@
 /** Test-only native MLS single-writer journal. Wire's OPFS and this IDB
  * cannot be atomically committed together. Ambiguous operations quarantine
  * the generation instead of re-encrypting with uncertain ratchet state. */
+import type {
+  GenerationHead,
+  GenerationState,
+  GenerationStore,
+} from "./native-dm-generation";
 export type Scope = {
+  protocol?: 2;
   ownerId: string;
   deviceId: string;
   conversationId: string;
@@ -56,7 +62,9 @@ function fail(
 }
 export function journalScope(scope: Scope): string {
   return JSON.stringify([
-    "incommon:native-dm-journal:v1",
+    scope.protocol === 2
+      ? "incommon:native-dm-journal:v2"
+      : "incommon:native-dm-journal:v1",
     scope.ownerId,
     scope.deviceId,
     scope.conversationId,
@@ -66,34 +74,107 @@ export function journalScope(scope: Scope): string {
   ]);
 }
 export function openBrowserJournalStore(): Promise<
-  JournalStore & { close(): void }
+  JournalStore &
+    GenerationStore & {
+      legacyHead(
+        ownerId: string,
+        deviceId: string,
+        conversationId: string,
+      ): Promise<GenerationHead | null>;
+      hasV2Journal(
+        ownerId: string,
+        deviceId: string,
+        conversationId: string,
+      ): Promise<boolean>;
+      close(): void;
+    }
 > {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("incommon-native-dm-journal-v1", 1);
-    request.onupgradeneeded = () =>
-      request.result.createObjectStore("journal", { keyPath: "scope" });
+    const request = indexedDB.open("incommon-native-dm-journal-v1", 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("journal"))
+        db.createObjectStore("journal", { keyPath: "scope" });
+      if (!db.objectStoreNames.contains("generation"))
+        db.createObjectStore("generation", { keyPath: "key" });
+    };
     request.onerror = request.onblocked = () =>
       reject(Error("NATIVE_JOURNAL_UNAVAILABLE"));
     request.onsuccess = () => {
       const db = request.result;
       function op(
+        table: "journal" | "generation",
         writable: boolean,
         action: (store: IDBObjectStore) => IDBRequest,
       ): Promise<any> {
         return new Promise((ok, bad) => {
-          const tx = db.transaction(
-            "journal",
-            writable ? "readwrite" : "readonly",
-          );
-          const req = action(tx.objectStore("journal"));
+          const tx = db.transaction(table, writable ? "readwrite" : "readonly");
+          const req = action(tx.objectStore(table));
           tx.oncomplete = () => ok(req.result);
           tx.onerror = tx.onabort = () =>
             bad(Error("NATIVE_JOURNAL_STORAGE_FAILED"));
         });
       }
       resolve({
-        load: (key) => op(false, (s) => s.get(key)),
-        save: (state) => op(true, (s) => s.put(state)),
+        load: (key) => op("journal", false, (s) => s.get(key)),
+        save: (state) => op("journal", true, (s) => s.put(state)),
+        loadGeneration: (key) => op("generation", false, (s) => s.get(key)),
+        saveGeneration: (state: GenerationState) =>
+          op("generation", true, (s) => s.put(state)),
+        async legacyHead(
+          ownerId: string,
+          deviceId: string,
+          conversationId: string,
+        ) {
+          // Read scope metadata only. Never open or copy predecessor ciphertext,
+          // cached plaintext, Wire state or an old outbox into a v2 journal.
+          const prefix =
+            JSON.stringify([
+              "incommon:native-dm-journal:v1",
+              ownerId,
+              deviceId,
+              conversationId,
+            ]).slice(0, -1) + ",";
+          const keys: IDBValidKey[] = await op("journal", false, (s) =>
+            s.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uffff"), 2),
+          );
+          fail(keys.length <= 1, "NATIVE_LEGACY_GENERATION_AMBIGUOUS");
+          if (!keys.length) return null;
+          fail(typeof keys[0] === "string");
+          const [
+            domain,
+            owner,
+            device,
+            conversation,
+            generation,
+            groupId,
+            rosterHash,
+          ] = JSON.parse(keys[0]);
+          fail(
+            domain === "incommon:native-dm-journal:v1" &&
+              owner === ownerId &&
+              device === deviceId &&
+              conversation === conversationId &&
+              generation === 1 &&
+              /^icmls_[a-f0-9]{32}$/.test(groupId) &&
+              canonicalBase64url(rosterHash, 32, 32),
+            "NATIVE_LEGACY_GENERATION_INVALID",
+          );
+          return { generation, groupId, rosterHash };
+        },
+        async hasV2Journal(ownerId, deviceId, conversationId) {
+          const prefix =
+            JSON.stringify([
+              "incommon:native-dm-journal:v2",
+              ownerId,
+              deviceId,
+              conversationId,
+            ]).slice(0, -1) + ",";
+          const keys: IDBValidKey[] = await op("journal", false, (s) =>
+            s.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uffff"), 1),
+          );
+          return keys.length !== 0;
+        },
         close: () => db.close(),
       });
     };
@@ -139,12 +220,14 @@ function checkedPayload(
   fail(data && typeof data === "object" && !Array.isArray(data));
   const fields = data as Record<string, unknown>;
   fail(action === "publishPackage" || action === "commit" || action === "send");
-  const keys =
+  const baseKeys =
     action === "publishPackage"
       ? ["generation", "bytes", "signature"]
       : action === "commit"
         ? ["generation", "receipt", "bytes", "welcome"]
         : ["generation", "receipt", "bytes"];
+  const keys =
+    scope.protocol === 2 ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
   // Strict action-specific, canonical JSON prevents extra plaintext fields or
   // duplicate names from entering the durable outbox and the transport.
   fail(
@@ -154,7 +237,11 @@ function checkedPayload(
     "NATIVE_OUTBOX_ENVELOPE_INVALID",
   );
   fail(
-    fields.generation === scope.generation && canonicalBase64url(fields.bytes),
+    fields.generation === scope.generation &&
+      canonicalBase64url(fields.bytes) &&
+      (scope.protocol !== 2 ||
+        (fields.groupId === scope.groupId &&
+          fields.rosterHash === scope.rosterHash)),
   );
   if (action === "publishPackage")
     fail(canonicalBase64url(fields.signature, 64, 64));

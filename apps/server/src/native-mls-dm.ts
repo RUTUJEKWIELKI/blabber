@@ -60,7 +60,7 @@ const packageTranscript=(d:Device,conversationId:string,groupId:string,rosterHas
   conversationId,groupId,1,rosterHash,bytes]);
 
 /** Lock the same ordinary conversation as its existing membership mutation guards. */
-async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:string,origin:string) {
+async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:string,origin:string,version:1|2=1) {
   // Avoid locking arbitrary conversations for outsiders.
   const allowed=await tx.$queryRaw<{id:string}[]>`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId}
     AND EXISTS (SELECT 1 FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p."userId"=${actor.userId} AND p.status='active')
@@ -100,7 +100,7 @@ async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:stri
   // keys in this small pair before lookup so revoke cannot race proof admission.
   for(const owner of owners)await tx.$queryRaw`SELECT id FROM "native_mls_device"
     WHERE "ownerId"=${owner} AND "revokedAt" IS NULL ORDER BY id FOR SHARE`;
-  const live=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "session" WHERE id=${actor.sessionId}
+  const live=await tx.$queryRaw<{id:string;createdAt:Date}[]>`SELECT id,"createdAt" FROM "session" WHERE id=${actor.sessionId}
     AND "userId"=${actor.userId} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC') FOR SHARE`;
   require(live.length===1,401,"session_required");
   const rows=await tx.nativeMlsDevice.findMany({where:{ownerId:{in:owners},revokedAt:null},include:{identity:{select:{accountUuid:true}}},orderBy:{id:"asc"}});
@@ -109,12 +109,19 @@ async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:stri
   // Lock the generation with respect to the one-way revocation/invalidation triggers.
   await tx.$queryRaw`SELECT "conversationId" FROM "native_mls_dm_generation" WHERE "conversationId"=${conversationId} FOR UPDATE`;
   const current=await tx.nativeMlsDmGeneration.findUnique({where:{conversationId}});
+  const head=await tx.nativeMlsDmV2Head.findUnique({where:{conversationId}});
+  const v1Predecessor=await tx.nativeMlsDmV1Predecessor.findUnique({where:{conversationId}});
+  require(!current||v1Predecessor?.groupId===current.groupId&&v1Predecessor.rosterHash===current.rosterHash,409,"invalidated");
+  require(version===2||current||!v1Predecessor,404,"not_found");
+  // The conversation parent lock serializes v1 operations against v2 allocation.
+  require(version===2||!head,404,"not_found");
+  require(!head||!current||current.state==="invalidated",409,"invalidated");
   if(current&&current.state!=="invalidated"){
     const roster=rows.filter(d=>d.id===current.coordinatorDeviceId||d.id===current.peerDeviceId).sort((a,b)=>a.ownerId<b.ownerId?-1:1);
     require(roster.length===2&&owners.every(o=>roster.some(d=>d.ownerId===o)),409,"invalidated");
     require(rosterDigest(conversationId,current.groupId,roster.map(d=>deviceRecord(d,origin)))===current.rosterHash,409,"invalidated");
   }
-  return {caller,rows,owners,current,peer:owners.find(o=>o!==actor.userId)!};
+  return {caller,rows,owners,current,v1Predecessor,sessionCreatedAt:live[0]!.createdAt,peer:owners.find(o=>o!==actor.userId)!};
 }
 
 type Scope=Awaited<ReturnType<typeof scope>>;
@@ -280,3 +287,8 @@ export function registerNativeMlsDmPilot(app:FastifyInstance,{db,origin,session,
     }
   });
 }
+
+// Shared control plane. The v2 route has separate proofs/storage and a permanent v1 fence.
+export { scope as lockNativeMlsPair, proof as verifyNativeMlsBinding, deviceRecord as nativeMlsDeviceRecord,
+  require as requireNativeMls, Fault as NativeMlsFault };
+export type { Tx as NativeMlsTx, Actor as NativeMlsActor, Options as NativeMlsOptions, Device as NativeMlsDeviceRecord };
