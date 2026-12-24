@@ -55,16 +55,20 @@ The image endpoint checks the same live public audience as the HTML preview
 and returns `404` if access changes. Post and profile cards are sent with
 `Cache-Control: no-store`; third-party services can keep their own copies.
 The post, profile, discovery and site cards share the same first-party
-ink-and-cyan raster design. A public profile or post author uses a
-name-derived monogram rather than fetching an avatar URL. Their renderer
-never fetches remote media. If it cannot produce a card, it serves the
-bundled site PNG. Existing Open Graph `.svg` links redirect to PNG equivalents.
+ink-and-cyan raster design. A post card displays the author name and handle,
+its actual text excerpt, and verified public like, direct reply and repost
+counts. A supported first-party avatar or attached image can be included
+when its exact public upload key belongs to the author; unavailable, external,
+unsupported or oversized images fall back to initials or text. The server
+reads only the configured public storage bucket, never the submitted URL,
+and decodes bounded, static raster images. Existing Open Graph `.svg` links
+redirect to PNG equivalents. A renderer failure serves the bundled site PNG.
 
-Metadata advertises a fixed design revision (`v=2`) in the public PNG
+Metadata advertises a fixed design revision (`v=3`) in the public PNG
 URL, so a client that fetches the new metadata does not reuse the previous
 image URL. Canonical share URLs and live visibility checks are unchanged.
 Some services cache the whole preview page, not just its image; adding
-`?preview=2` to a public share URL (or `&preview=2` if it already has a
+`?preview=3` to a public share URL (or `&preview=3` if it already has a
 query) may prompt a fresh fetch, but Incommon cannot force a third party
 to invalidate a card it has already cached.
 
@@ -147,8 +151,10 @@ Use a limited audience or a private profile when needed.
   can be shown here. Quoted content must pass independently.
 - Private, suspended, deactivated and pending-deletion accounts are excluded.
   Website, location and follower counts respect their signed-out settings.
-  No email, date of birth, gender or phone number is selected. Post and
-  direct reply counts exclude restricted entries.
+  No email, date of birth, gender or phone number is selected. Post embed
+  engagement counts include visible public accounts and eligible direct replies
+  only. A count is omitted when it exceeds the verification budget or cannot
+  remain current during rendering, rather than inventing a value.
 - Reads use a fresh database snapshot. Unavailable entries return 404 or are
   omitted from lists. A failed policy lookup aborts the request. Responses
   carrying account or post data use `Cache-Control: no-store`. Purge old

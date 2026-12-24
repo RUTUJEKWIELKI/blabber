@@ -4,7 +4,7 @@
  * These routes are intentionally unauthenticated so link crawlers
  * (Discord, Facebook, X, Telegram, ...) and third-party pages can render
  * previews. They expose only explicitly public top-level posts and public profiles:
- * post content, author name/username/avatar, like/reply counts, and
+ * post content, author name/username/avatar, public like/reply/repost counts, and
  * profile bio/website/location/counts. Never email, date of birth,
  * gender or phone number. See docs/embeds.md.
  */
@@ -31,8 +31,10 @@ export type PublicPost = {
   createdAt: Date;
   editedAt: Date | null;
   author: PublicAuthor;
-  likeCount: number;
-  replyCount: number;
+  imageUrl?: string | null;
+  likeCount: number | null;
+  replyCount: number | null;
+  repostCount: number | null;
   /** Present only when the quoted post itself is public. */
   quotedPost?: PublicQuotedPost | null;
   poll?: PublicPoll | null;
@@ -60,9 +62,14 @@ export type EmbedOptions = {
   webOrigin: string;
   /** Public origin of this server, e.g. https://api.incommon.example */
   serverOrigin: string;
+  /** Optional bounded raster port for disposable tests. Production uses the configured public S3 bucket. */
+  loadRaster?: typeof loadPublicEmbedRaster;
+  /** Optional shared per-IP budget for all dynamic anonymous preview reads. */
+  allow?: (ip: string) => Promise<boolean>;
 };
 
 import { createHash } from "node:crypto";
+import { loadPublicEmbedRaster } from "@blabber/api/lib/public-embed-raster";
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
 import {
   formatServerDate,
@@ -76,6 +83,7 @@ import { defaultOgPng, OG_HEIGHT, OG_IMAGE_REVISION, OG_MIME, OG_WIDTH, renderOg
 import {
   publicAccounts,
   publicPostCount,
+  publicPostEngagement,
   publicPostIds,
   publicationSelect,
   readPublic,
@@ -133,11 +141,20 @@ function profileCounts(profile: PublicProfile, language: SupportedLanguage) {
     ...(profile.followingCount === null ? [] : [translateServer(language, "following", { count: profile.followingCount })]),
   ];
 }
-function postCounts(post: PublicPost, language: SupportedLanguage) {
+function postCounts(post: { likeCount?: number | null; replyCount?: number | null; repostCount?: number | null }, language: SupportedLanguage) {
   return [
-    translateServer(language, "likes", { count: post.likeCount }),
-    translateServer(language, "replies", { count: post.replyCount }),
+    ...(typeof post.likeCount === "number" ? [translateServer(language, "likes", { count: post.likeCount })] : []),
+    ...(typeof post.replyCount === "number" ? [translateServer(language, "replies", { count: post.replyCount })] : []),
+    ...(typeof post.repostCount === "number" ? [translateServer(language, "reposts", { count: post.repostCount })] : []),
   ];
+}
+
+function postMetrics(post: PublicPost, language: SupportedLanguage) {
+  return {
+    ...(post.likeCount === null ? {} : { likes: formatServerNumber(language, post.likeCount) }),
+    ...(post.replyCount === null ? {} : { replies: formatServerNumber(language, post.replyCount) }),
+    ...(post.repostCount === null ? {} : { reposts: formatServerNumber(language, post.repostCount) }),
+  };
 }
 
 function isHttpUrl(value: string | null | undefined): value is string {
@@ -232,7 +249,7 @@ const PAGE_CSS = `
   .share-page nav .secondary{color:var(--accent);background:var(--card);border:1px solid var(--line)}
 `;
 
-type DiscussionPreview = { signupUrl: string; createdAt: Date; replyCount: number; author?: PublicAuthor; likeCount?: number };
+type DiscussionPreview = { signupUrl: string; createdAt: Date; replyCount: number | null; author?: PublicAuthor; avatar?: Buffer; likeCount?: number | null; repostCount?: number | null };
 type SharePreview = DiscussionPreview | { profile: PublicProfile };
 
 function brandHtml() {
@@ -248,8 +265,8 @@ function statsHtml(labels: string[]) {
 function monogramHtml(name: string) {
   return `<span class="avatar" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
 }
-function identityHeading(person: {name: string; username: string | null}, heading = "h1") {
-  return `<div class="identity">${monogramHtml(person.name)}<div class="identity-text"><${heading} dir="auto">${escapeHtml(person.name)}</${heading}>${person.username ? `<p class="handle" dir="ltr">${escapeHtml(handle(person.username))}</p>` : ""}</div></div>`;
+function identityHeading(person: {name: string; username: string | null}, heading = "h1", avatar?: Buffer) {
+  return `<div class="identity">${avatarHtml(person.name, avatar)}<div class="identity-text"><${heading} dir="auto">${escapeHtml(person.name)}</${heading}>${person.username ? `<p class="handle" dir="ltr">${escapeHtml(handle(person.username))}</p>` : ""}</div></div>`;
 }
 
 export function renderSharePage(
@@ -268,10 +285,10 @@ export function renderSharePage(
   // the app. Signed-in access is checked again on the discussion route.
   const body = discussion ? `
       <article>
-        ${identity ? identityHeading(identity) : `<h1 dir="auto">${e(meta.title)}</h1>`}
+        ${identity ? identityHeading(identity, "h1", discussion.avatar) : `<h1 dir="auto">${e(meta.title)}</h1>`}
         ${bodyText ? `<p dir="auto" class="content">${e(bodyText)}</p>` : ""}
         <div class="details"><time datetime="${discussion.createdAt.toISOString()}">${e(formatServerDate(language, discussion.createdAt))}</time>
-        ${statsHtml([...(discussion.likeCount === undefined ? [] : [translateServer(language, "likes", { count: discussion.likeCount })]), translateServer(language, "replies", { count: discussion.replyCount })])}</div>
+        ${statsHtml(postCounts(discussion, language))}</div>
       </article>
       <nav>
         <a class="button" href="${e(redirectTo)}">${e(translateServer(language, "openPost"))}</a>
@@ -396,8 +413,12 @@ addEventListener("load",send);addEventListener("resize",send);if(typeof ResizeOb
 const RESIZE_SCRIPT = `<script>${RESIZE_SOURCE}</script>`;
 const RESIZE_SCRIPT_HASH = createHash("sha256").update(RESIZE_SOURCE).digest("base64");
 
-function avatarHtml(name: string, image: string | null): string {
-  if (isHttpUrl(image)) return `<span class="avatar"><img src="${escapeHtml(image)}" alt="" referrerpolicy="no-referrer" width="52" height="52" /></span>`;
+/** Inline only verified raster bytes produced by our first-party loader;
+ * never pass a stored external avatar URL into a visitor's browser. */
+function avatarHtml(name: string, image?: Buffer) {
+  if (image && image.length <= 512 * 1024 && image.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") {
+    return `<span class="avatar"><img src="data:image/png;base64,${image.toString("base64")}" alt="" width="52" height="52" /></span>`;
+  }
   return monogramHtml(name);
 }
 
@@ -453,7 +474,7 @@ function pollHtml(poll: PublicPoll, language: SupportedLanguage): string {
       </div>`;
 }
 
-export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage }): string {
+export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage; avatar?: Buffer }): string {
   const language = opts.language ?? "en";
   const web = trimOrigin(opts.webOrigin);
   const postUrl = `${web}/posts/${encodeURIComponent(post.id)}`;
@@ -462,7 +483,7 @@ export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; the
   const inner = `<article class="card">
       ${embedMasthead()}
       <a class="identity" href="${escapeHtml(profileUrl)}" target="_blank" rel="noreferrer noopener">
-        ${avatarHtml(post.author.name, post.author.image)}
+        ${avatarHtml(post.author.name, opts.avatar)}
         <div class="identity-text"><h1 dir="auto">${escapeHtml(post.author.name)}</h1>${post.author.username ? `<p class="handle" dir="ltr">${escapeHtml(handle(post.author.username))}</p>` : ""}</div>
       </a>
       <p class="meta"><time datetime="${post.createdAt.toISOString()}">${escapeHtml(date)}</time>${post.editedAt ? ` · ${escapeHtml(translateServer(language, "edited"))}` : ""}</p>
@@ -477,7 +498,7 @@ export function renderPostEmbed(post: PublicPost, opts: { webOrigin: string; the
   return embedShell(postTitle(post, language), opts.theme, inner, language, "post");
 }
 
-export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage }): string {
+export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: string; theme: EmbedTheme; language?: SupportedLanguage; avatar?: Buffer }): string {
   const language = opts.language ?? "en";
   const web = trimOrigin(opts.webOrigin);
   const profileUrl = `${web}/profile/${encodeURIComponent(profile.id)}`;
@@ -487,7 +508,7 @@ export function renderUserEmbed(profile: PublicProfile, opts: { webOrigin: strin
   const inner = `<section class="card" aria-label="${escapeHtml(translateServer(language, "profileOf", { name: profile.name }))}">
       ${embedMasthead()}
       <div class="identity">
-        ${avatarHtml(profile.name, profile.image)}
+        ${avatarHtml(profile.name, opts.avatar)}
         <div class="identity-text"><h1 dir="auto">${escapeHtml(profile.name)}</h1>${profile.username ? `<p class="handle" dir="ltr">${escapeHtml(handle(profile.username))}</p>` : ""}</div>
       </div>
       ${profile.bio ? `<p class="bio" dir="auto">${richTextHtml(richTextToPlainText(profile.bio), web)}</p>` : ""}
@@ -658,9 +679,8 @@ async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | n
       pollEndsAt: true,
       pollOptions: {
         orderBy: { position: "asc" },
-        select: { id: true, label: true, position: true, _count: { select: { votes: true } } },
+        select: { id: true, label: true, position: true },
       },
-      _count: { select: { likes: true } },
     },
   });
   if (!post) return null;
@@ -682,11 +702,12 @@ async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | n
         }
       : null;
 
-  const options = post.pollOptions.map((option) => ({
+  const engagement = await publicPostEngagement(db, post.id, post.pollOptions.map(option => option.id));
+  const options = engagement.pollVotes ? post.pollOptions.map((option) => ({
     id: option.id,
     label: option.label,
-    votes: option._count.votes,
-  }));
+    votes: engagement.pollVotes!.get(option.id) ?? 0,
+  })) : [];
   const poll: PublicPoll | null =
     options.length > 0 ? { endsAt: toDateOrNull(post.pollEndsAt), options } : null;
 
@@ -697,8 +718,10 @@ async function fetchPost(db: PublicSnapshot, id: string): Promise<PublicPost | n
     createdAt: post.createdAt,
     editedAt: post.editedAt,
     author,
-    likeCount: post._count.likes,
-    replyCount: await publicPostCount(db, "replies", post.id),
+    imageUrl: post.imageUrl,
+    likeCount: engagement.likeCount,
+    replyCount: engagement.replyCount,
+    repostCount: engagement.repostCount,
     quotedPost,
     poll,
   };
@@ -745,6 +768,7 @@ export type Reply = {
   raw?: { headersSent?: boolean; writableEnded?: boolean };
 };
 export type Request = {
+  ip?: string;
   params: Record<string, string>;
   query: Record<string, string | undefined>;
   headers?: Record<string, string | string[] | undefined>;
@@ -763,7 +787,7 @@ function html(reply: Reply, body: string, status = 200) {
 function embedHeaders(reply: Reply) {
   if (replyAlreadySent(reply)) return reply;
   return reply
-    .header("content-security-policy", `default-src 'none'; script-src 'sha256-${RESIZE_SCRIPT_HASH}'; style-src 'unsafe-inline'; img-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors *`)
+    .header("content-security-policy", `default-src 'none'; script-src 'sha256-${RESIZE_SCRIPT_HASH}'; style-src 'unsafe-inline'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors *`)
     .header("referrer-policy", "no-referrer")
     .header("x-content-type-options", "nosniff");
 }
@@ -793,6 +817,37 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   const { db } = options;
   const postById = (id: string) => readPublic(db, (tx) => fetchPost(tx, id));
   const profileBy = (key: ProfileKey) => readPublic(db, (tx) => fetchProfile(tx, key));
+  const raster = options.loadRaster ?? loadPublicEmbedRaster;
+  const readAvatar = (author: { id: string; image: string | null }) => author.image
+    ? raster({ url: author.image, ownerId: author.id, kind: "avatar" }).catch(() => null) : Promise.resolve(null);
+  const sameAvatar = (a: { id: string; image: string | null }, b: { id: string; image: string | null }) => a.id === b.id && a.image === b.image;
+  const withPostAvatar = async (id: string) => {
+    const initial = await postById(id);
+    if (!initial) return null;
+    if (!initial.author.image) return { post: initial, avatar: undefined };
+    const avatar = await readAvatar(initial.author);
+    const current = await postById(id);
+    if (!current) return null;
+    return { post: current, avatar: sameAvatar(initial.author, current.author) ? avatar ?? undefined : undefined };
+  };
+  const samePostSource = (a: PublicPost, b: PublicPost) =>
+    JSON.stringify([a.id, a.content, a.author, a.imageUrl ?? null]) ===
+    JSON.stringify([b.id, b.content, b.author, b.imageUrl ?? null]);
+  const samePostCard = (a: PublicPost, b: PublicPost) => samePostSource(a, b) &&
+    a.likeCount === b.likeCount && a.replyCount === b.replyCount && a.repostCount === b.repostCount;
+  let activePreviews = 0;
+  const getDynamic = (path: string, handler: (req: Request, reply: Reply) => Promise<unknown>) => {
+    fastify.get(path, async (req, reply) => {
+      if (activePreviews >= 16) return reply.status(429).header("cache-control", "no-store").header("retry-after", "5").send("");
+      activePreviews++;
+      try {
+        if (options.allow && (!req.ip || !await options.allow(req.ip).catch(() => false))) {
+          return reply.status(429).header("cache-control", "no-store").header("retry-after", "60").send("");
+        }
+        return await handler(req, reply);
+      } finally { activePreviews--; }
+    });
+  };
 
   const homeShare = async (req: Request, reply: Reply) => {
     const language = requestLanguage(req);
@@ -817,9 +872,12 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
 
   const postShare = async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
+    reply.header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    reply.header("referrer-policy", "no-referrer");
     const language = requestLanguage(req);
-    const post = await postById(req.params.id ?? "");
-    if (!post) return html(reply, renderNotFoundPage("post", server, language), 404);
+    const result = await withPostAvatar(req.params.id ?? "");
+    if (!result) return html(reply, renderNotFoundPage("post", server, language), 404);
+    const { post, avatar } = result;
     const destination = `/posts/${encodeURIComponent(post.id)}`;
     const shareUrl = `${server}/s${destination}`;
     const image = ogImageUrl(server, "posts", post.id, language);
@@ -847,13 +905,15 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
         createdAt: post.createdAt,
         replyCount: post.replyCount,
         likeCount: post.likeCount,
+        repostCount: post.repostCount,
         author: post.author,
+        avatar,
       },
     ));
   };
-  fastify.get("/s/posts/:id", postShare);
-  fastify.get("/posts/:id", postShare);
-  fastify.get("/posts/:id/", postShare);
+  getDynamic("/s/posts/:id", postShare);
+  getDynamic("/posts/:id", postShare);
+  getDynamic("/posts/:id/", postShare);
 
   const profileShare = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
     reply.header("cache-control", "no-store");
@@ -888,21 +948,21 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
       { profile },
     ));
   };
-  fastify.get("/s/users/:username", profileShare("users"));
-  fastify.get("/users/by-username/:username", profileShare("users"));
-  fastify.get("/users/by-username/:username/", profileShare("users"));
-  fastify.get("/s/profiles/:id", profileShare("profiles"));
-  fastify.get("/profile/:id", profileShare("profiles"));
-  fastify.get("/profile/:id/", profileShare("profiles"));
+  getDynamic("/s/users/:username", profileShare("users"));
+  getDynamic("/users/by-username/:username", profileShare("users"));
+  getDynamic("/users/by-username/:username/", profileShare("users"));
+  getDynamic("/s/profiles/:id", profileShare("profiles"));
+  getDynamic("/profile/:id", profileShare("profiles"));
+  getDynamic("/profile/:id/", profileShare("profiles"));
 
-  fastify.get("/embed/posts/:id", async (req, reply) => {
+  getDynamic("/embed/posts/:id", async (req, reply) => {
     reply.header("cache-control", "no-store");
     const theme = normalizeTheme(req.query.theme);
     const language = requestLanguage(req);
-    const post = await postById(req.params.id ?? "");
+    const result = await withPostAvatar(req.params.id ?? "");
     embedHeaders(reply);
-    if (!post) return html(reply, renderEmbedNotFound("post", theme, language), 404);
-    return html(reply, renderPostEmbed(post, { webOrigin: web, theme, language }));
+    if (!result) return html(reply, renderEmbedNotFound("post", theme, language), 404);
+    return html(reply, renderPostEmbed(result.post, { webOrigin: web, theme, language, avatar: result.avatar }));
   });
 
   const profileEmbed = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
@@ -914,12 +974,16 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     if (!value || !/^[@A-Za-z0-9_-]{1,128}$/.test(value)) {
       return html(reply, renderEmbedNotFound("profile", theme, language), 404);
     }
-    const profile = await profileBy(kind === "profiles" ? { id: value } : { username: value });
+    const key = kind === "profiles" ? { id: value } : { username: value };
+    const profile = await profileBy(key);
     if (!profile || (kind === "users" && !profile.username)) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
-    return html(reply, renderUserEmbed(profile, { webOrigin: web, theme, language }));
+    const avatar = await readAvatar(profile);
+    const current = profile.image ? await profileBy(key) : profile;
+    if (!current || (kind === "users" && !current.username)) return html(reply, renderEmbedNotFound("profile", theme, language), 404);
+    return html(reply, renderUserEmbed(current, { webOrigin: web, theme, language, avatar: sameAvatar(profile, current) ? avatar ?? undefined : undefined }));
   };
-  fastify.get("/embed/users/:username", profileEmbed("users"));
-  fastify.get("/embed/profiles/:id", profileEmbed("profiles"));
+  getDynamic("/embed/users/:username", profileEmbed("users"));
+  getDynamic("/embed/profiles/:id", profileEmbed("profiles"));
 
   fastify.get("/og/default.png", async (_req, reply) => {
     return png(reply, await defaultOgPng(), "public, max-age=86400");
@@ -927,7 +991,7 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
   fastify.get("/og/default.svg", async (_req, reply) =>
     redirectOg(reply, `${server}/og/default.png?v=${OG_IMAGE_REVISION}`));
 
-  fastify.get("/og/posts/:file", async (req, reply) => {
+  getDynamic("/og/posts/:file", async (req, reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     const file = parseOgFile(req.params.file);
@@ -935,14 +999,43 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     const post = await postById(file.id);
     if (!post) return ogNotFound(reply, language);
     if (file.legacy) return redirectOg(reply, ogImageUrl(server, "posts", post.id, language));
-    return png(reply, await renderOgPng({
+    const [avatar, media] = await Promise.all([
+      readAvatar(post.author),
+      post.imageUrl ? raster({ url: post.imageUrl, ownerId: post.author.id, kind: "post" }).catch(() => null) : Promise.resolve(null),
+    ]);
+    const draw = (value: PublicPost, showMetrics = true) => renderOgPng({
       kind: "post",
-      heading: post.author.name,
-      subheading: handle(post.author.username),
-      body: plainTextSnippet(post.content, 320),
-      caption: postCounts(post, language).join(" · "),
+      heading: value.author.name,
+      subheading: handle(value.author.username),
+      body: plainTextSnippet(value.content, 320),
+      metrics: showMetrics ? postMetrics(value, language) : undefined,
+      avatar: sameAvatar(post.author, value.author) ? avatar ?? undefined : undefined,
+      media: post.author.id === value.author.id && post.imageUrl === value.imageUrl ? media ?? undefined : undefined,
       tagline: translateServer(language, "tagline"),
-    }));
+    });
+    let candidate = post;
+    let bytes = await draw(candidate);
+    let current = await postById(file.id);
+    if (!current) return ogNotFound(reply, language);
+    if (!samePostCard(candidate, current)) {
+      // Retry at most once if content, identity or public actor/reply count
+      // changed while loading/rendering; never return stale raster bytes.
+      candidate = current;
+      bytes = await draw(candidate);
+      current = await postById(file.id);
+      if (!current) return ogNotFound(reply, language);
+      if (!samePostCard(candidate, current)) {
+        // A busy public post may receive interactions while the card renders.
+        // If only counts changed again, fall back to a freshly verified card
+        // without counters. Never repeat stale or now-restricted counts.
+        if (!samePostSource(candidate, current)) return ogNotFound(reply, language);
+        candidate = current;
+        bytes = await draw(candidate, false);
+        current = await postById(file.id);
+        if (!current || !samePostSource(candidate, current)) return ogNotFound(reply, language);
+      }
+    }
+    return png(reply, bytes);
   });
 
   const profileImage = (kind: "users" | "profiles") => async (req: Request, reply: Reply) => {
@@ -963,10 +1056,10 @@ export function registerEmbedRoutes(fastify: FastifyLike, options: EmbedOptions)
     }));
   };
 
-  fastify.get("/og/users/:file", profileImage("users"));
-  fastify.get("/og/profiles/:file", profileImage("profiles"));
+  getDynamic("/og/users/:file", profileImage("users"));
+  getDynamic("/og/profiles/:file", profileImage("profiles"));
 
-  fastify.get("/oembed", async (req, reply) => {
+  getDynamic("/oembed", async (req, reply) => {
     reply.header("cache-control", "no-store");
     const language = requestLanguage(req);
     reply.header("access-control-allow-origin", "*");

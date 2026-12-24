@@ -330,7 +330,9 @@ registerInvitePreviewRoutes(fastify, configuredOrigins[0]!, {
 
 // Public share/embed surfaces (Discord/Facebook/X crawlers, oEmbed, iframes).
 // CORS_ORIGIN is the web origin, BETTER_AUTH_URL is this server's public origin.
+const publicEmbedBudget = createSharedRateLimiter({ name: "public-rich-embed", limit: 120, windowMs: 60_000 });
 registerEmbedRoutes(fastify as never, {
+  allow: publicEmbedBudget.allow,
   db: db as never,
   webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
   serverOrigin: authOrigin,

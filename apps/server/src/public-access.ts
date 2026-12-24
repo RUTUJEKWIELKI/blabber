@@ -3,7 +3,7 @@ import type { Database } from "@blabber/db";
 
 export type PublicReader = Pick<Database, "$transaction">;
 export type PublicAccessDb = Pick<Database, "accountState" | "accountDeletion" | "postMetaSocial">;
-export type PublicSnapshot = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user">;
+export type PublicSnapshot = PublicAccessDb & Pick<Database, "$queryRaw" | "post" | "user" | "like" | "repost" | "pollVote">;
 
 /**
  * Account state and post audiences live in side tables. Never mix private
@@ -71,6 +71,9 @@ export const publicationSelect = {
   imageUrl: true,
   imageAlt: true,
   linkUrl: true,
+  linkTitle: true,
+  linkDescription: true,
+  linkImage: true,
   scheduledAt: true,
   deletedAt: true,
   moderation: { select: { postId: true } },
@@ -85,6 +88,9 @@ export type Publication = {
   imageUrl: string | null;
   imageAlt: string | null;
   linkUrl: string | null;
+  linkTitle?: string | null;
+  linkDescription?: string | null;
+  linkImage?: string | null;
   scheduledAt: Date | null;
   deletedAt: Date | null;
   moderation: { postId: string } | null;
@@ -93,11 +99,11 @@ export type Publication = {
 };
 
 /** No preview may bypass a restricted audience, spoiler or content warning. */
-export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now = new Date()) {
+export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now = new Date(), parentId: string | null = null) {
   const candidates = rows.filter((row) =>
-    row.parentId === null && row.deletedAt === null && row.moderation === null &&
+    row.parentId === parentId && row.deletedAt === null && row.moderation === null &&
     row.scheduledAt === null && !isRestrictedPostLabel(row) &&
-    !violatesContentPolicy(row.content, row.imageUrl, row.imageAlt, row.linkUrl) &&
+    !violatesContentPolicy(row.content, row.imageUrl, row.imageAlt, row.linkUrl, row.linkTitle, row.linkDescription, row.linkImage) &&
     !row.pollOptions?.some(({ label }) => violatesContentPolicy(label)),
   );
   if (!candidates.length) return new Set<string>();
@@ -112,7 +118,7 @@ export async function publicPostIds(db: PublicAccessDb, rows: Publication[], now
     }),
   ]);
   const allowed = new Map(metadata
-    .filter((meta) => meta.visibility === "public" && meta.spoiler === false && meta.contentWarning === null && !isRestrictedPostLabel(meta))
+    .filter((meta) => meta.visibility === "public" && meta.spoiler === false && meta.contentWarning === null && !isRestrictedPostLabel(meta) && !violatesContentPolicy(meta.title))
     // Thread parts are stored as top-level posts. Only the root can be
     // exported anonymously; later parts require the signed-in root gate.
     .filter((meta) => (meta.threadId === null && meta.threadPosition === null) ||
@@ -146,4 +152,52 @@ export async function publicPostCount(db: Pick<Database, "$queryRaw">, scope: "p
             OR (m."threadId" = p."id" AND m."threadPosition" = 1))
   `;
   return Number(row?.count ?? 0);
+}
+
+/** Bound anonymous card work instead of falling back to an unsafe raw total.
+ * A count beyond this verification budget is unknown and omitted. */
+export const PUBLIC_ENGAGEMENT_LIMIT = 1000;
+
+const publicActorSelect = {
+  id: true, name: true, username: true, image: true, isPrivate: true, suspendedUntil: true,
+} as const;
+
+/** Anonymous interactions include only accounts an anonymous reader may see.
+ * Side-table account state, restricted identity fields and reply audiences
+ * are evaluated under the same repeatable-read snapshot as the parent. */
+export async function publicPostEngagement(db: PublicSnapshot, postId: string, pollOptionIds: string[], now = new Date()) {
+  const countLimit = PUBLIC_ENGAGEMENT_LIMIT;
+  const eligibleUser = { isPrivate: false, OR: [{ suspendedUntil: null }, { suspendedUntil: { lte: now } }] };
+  const [likes, reposts, replies, votes] = await Promise.all([
+    db.like.findMany({ where: { postId, user: eligibleUser }, select: { user: { select: publicActorSelect } }, take: countLimit + 1 }),
+    db.repost.findMany({ where: { postId, user: eligibleUser }, select: { user: { select: publicActorSelect } }, take: countLimit + 1 }),
+    db.post.findMany({ where: { parentId: postId, deletedAt: null, scheduledAt: null, moderation: { is: null }, author: eligibleUser },
+      select: publicationSelect, take: countLimit + 1 }),
+    pollOptionIds.length ? db.pollVote.findMany({
+      where: { postId, optionId: { in: pollOptionIds }, user: eligibleUser },
+      select: { optionId: true, user: { select: publicActorSelect } }, take: countLimit + 1,
+    }) : Promise.resolve([]),
+  ]);
+  const [actors, visibleReplies] = await Promise.all([
+    publicAccounts(db, [
+      ...(likes.length <= countLimit ? likes : []),
+      ...(reposts.length <= countLimit ? reposts : []),
+      ...(votes.length <= countLimit ? votes : []),
+    ].map(row => row.user), now),
+    replies.length <= countLimit ? publicPostIds(db, replies, now, postId) : Promise.resolve(null),
+  ]);
+  const countActors = (rows: typeof likes) => rows.length > countLimit
+    ? null : rows.reduce((count, row) => count + Number(actors.has(row.user.id)), 0);
+  const pollVotes = votes.length > countLimit ? null : new Map(pollOptionIds.map(id => [id, 0]));
+  if (pollVotes) for (const vote of votes) {
+    if (actors.has(vote.user.id) && pollVotes.has(vote.optionId)) {
+      pollVotes.set(vote.optionId, pollVotes.get(vote.optionId)! + 1);
+    }
+  }
+  return {
+    likeCount: countActors(likes),
+    repostCount: countActors(reposts),
+    replyCount: visibleReplies === null ? null : visibleReplies.size,
+    pollVotes,
+  };
 }

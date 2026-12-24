@@ -6,7 +6,7 @@ export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 export const OG_MIME = "image/png";
 // Public image URLs carry a fixed design revision, never user or request data.
-export const OG_IMAGE_REVISION = "2";
+export const OG_IMAGE_REVISION = "3";
 
 const fontfile = fileURLToPath(new URL("../assets/social-card/DejaVuSans.ttf", import.meta.url));
 const fallback = new URL("../assets/social-card/default.png", import.meta.url);
@@ -39,7 +39,15 @@ function markup(value: string) {
 }
 
 type Kind = "post" | "profile" | "discover";
-type Card = { kind?: Kind; heading: string; subheading?: string; body?: string; tagline: string; caption?: string };
+type PostMetrics = { likes?: string; replies?: string; reposts?: string };
+type Card = {
+  kind?: Kind; heading: string; subheading?: string; body?: string; tagline: string; caption?: string;
+  // Only owned, previously authorized first-party raster bytes. Never URLs,
+  // filesystem paths, SVG, remote markup or unverified aggregate counts.
+  avatar?: Buffer;
+  media?: Buffer;
+  metrics?: PostMetrics;
+};
 const color = {
   ground: "#0B1725",
   frame: "#2B4358",
@@ -126,9 +134,138 @@ const discoveryDecor = [
 ];
 
 const postAvatar = [
-  box(64, 140, 87, 87, color.tileEdge, 19),
-  box(66, 142, 83, 83, color.tile, 17),
+  box(64, 128, 96, 96, color.tileEdge, 48),
+  box(66, 130, 92, 92, color.tile, 46),
 ];
+
+const pngSignature=Buffer.from("89504e470d0a1a0a","hex");
+function rasterFormat(bytes: Buffer) {
+  if(bytes.length>=8&&bytes.subarray(0,8).equals(pngSignature))return "png";
+  if(bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpeg";
+  if(bytes.length>=12&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP")return "webp";
+  return null;
+}
+
+/** Decode only bounded static, recognized raster formats. A bad or absent
+ * image simply leaves the author's monogram / text layout; no remote image
+ * request, SVG input or generic-card loss of content. */
+async function localRaster(bytes: Buffer | undefined, width: number, height: number, radius: number, cover: boolean) {
+  const maxBytes=cover?1024*1024:2*1024*1024;
+  if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>maxBytes)return null;
+  const format=rasterFormat(bytes);
+  if(!format)return null;
+  try {
+    const source=sharp(bytes,{limitInputPixels:8_000_000,failOn:"error",animated:false});
+    const info=await source.metadata();
+    if(info.format!==format||!info.width||!info.height||(info.pages??1)!==1)return null;
+    const {data,info:out}=await source.rotate().resize(width,height,{
+      fit:cover?"cover":"contain",position:"centre",background:color.tile,
+    }).toColourspace("srgb").ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    if(out.width!==width||out.height!==height||out.channels!==4)return null;
+    // Clip antialiased rounded raster bounds without an SVG mask.
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const dx=x+0.5-Math.max(radius,Math.min(x+0.5,width-radius));
+      const dy=y+0.5-Math.max(radius,Math.min(y+0.5,height-radius));
+      const alpha=Math.max(0,Math.min(1,radius+0.5-Math.hypot(dx,dy)));
+      const k=(y*width+x)*4+3;
+      data[k]=Math.round(data[k]!*alpha);
+    }
+    return {input:data,raw:{width,height,channels:4 as const}};
+  }catch{return null;}
+}
+
+type MetricIcon = "likes" | "replies" | "reposts";
+type Point = readonly [number, number];
+type Segment = readonly [Point, Point];
+
+// These are the exact 24-unit centerline shapes used by the web post action
+// rail: Lucide Heart/Repeat2 (lucide-react 1.94.0, ISC; notice in
+// assets/social-card/Lucide.LICENSE), and the native custom conversation
+// outline in apps/web/src/components/post-card.tsx. Do not generate or parse
+// SVG here; sample the fixed numeric strokes directly into RGBA pixels.
+function arc(from:Point,to:Point,radius:number,sweep:boolean):Point[] {
+  const dx=to[0]-from[0],dy=to[1]-from[1],distance=Math.hypot(dx,dy);
+  const midX=(from[0]+to[0])/2,midY=(from[1]+to[1])/2;
+  const offset=Math.sqrt(Math.max(0,radius*radius-distance*distance/4));
+  for(const sign of [-1,1]){
+    const cx=midX-sign*dy/distance*offset,cy=midY+sign*dx/distance*offset;
+    const start=Math.atan2(from[1]-cy,from[0]-cx),end=Math.atan2(to[1]-cy,to[0]-cx);
+    let delta=end-start;
+    if(sweep&&delta<0)delta+=Math.PI*2;
+    if(!sweep&&delta>0)delta-=Math.PI*2;
+    if(Math.abs(delta)>Math.PI+1e-6)continue; // all source arcs are small arcs
+    const steps=Math.max(2,Math.ceil(Math.abs(delta)*16));
+    return Array.from({length:steps},(_,i):Point=>{
+      if(i===steps-1)return to;
+      const angle=start+delta*(i+1)/steps;
+      return [cx+radius*Math.cos(angle),cy+radius*Math.sin(angle)];
+    });
+  }
+  return [to];
+}
+function cubic(from:Point,a:Point,b:Point,to:Point):Point[]{
+  return Array.from({length:32},(_,i):Point=>{
+    const t=(i+1)/32,q=1-t;
+    const value=(n:0|1)=>q*q*q*from[n]+3*q*q*t*a[n]+3*q*t*t*b[n]+t*t*t*to[n];
+    return [value(0),value(1)];
+  });
+}
+function lines(...paths:Point[][]):Segment[]{
+  return paths.flatMap(path=>path.slice(1).map((point,i):Segment=>[path[i]!,point]));
+}
+const metricGeometry:Record<MetricIcon,{segments:Segment[];stroke:number}>={
+  likes:{stroke:1.8,segments:lines([
+    [2,9.5],
+    ...arc([2,9.5],[11.591,5.824],5.5,true),
+    ...arc([11.591,5.824],[12.409,5.824],.56,false),
+    ...arc([12.409,5.824],[22,9.5],5.49,true),
+    ...cubic([22,9.5],[22,11.79],[20.5,13.5],[19,15]),
+    [13.508,20.313],
+    ...arc([13.508,20.313],[10.508,20.332],2,true),
+    [5,15],
+    ...cubic([5,15],[3.5,13.5],[2,11.8],[2,9.5]),
+  ])},
+  replies:{stroke:1.7,segments:lines([
+    [5.5,4.5],[17.5,4.5],
+    ...arc([17.5,4.5],[21,8],3.5,true),
+    [21,14],...arc([21,14],[17.5,17.5],3.5,true),
+    [10,17.5],[4,21],[4,16.9],
+    ...arc([4,16.9],[2,13.7],3.5,true),
+    [2,8],...arc([2,8],[5.5,4.5],3.5,true),
+  ],[[7,9],[16,9]],[[7,13],[12,13]])},
+  reposts:{stroke:1.8,segments:lines(
+    [[2,9],[5,6],[8,9]],
+    [[13,18],[7,18],...arc([7,18],[5,16],2,true),[5,6]],
+    [[22,15],[19,18],[16,15]],
+    [[11,6],[17,6],...arc([17,6],[19,8],2,true),[19,18]],
+  )},
+};
+function distanceToLineSquared(x:number,y:number,from:Point,to:Point) {
+  const dx=to[0]-from[0],dy=to[1]-from[1],length=dx*dx+dy*dy;
+  const t=length?Math.max(0,Math.min(1,((x-from[0])*dx+(y-from[1])*dy)/length)):0;
+  return (x-from[0]-t*dx)**2+(y-from[1]-t*dy)**2;
+}
+function makeMetricIcon(kind:MetricIcon):Buffer {
+  const width=32,height=32,ink=rgb(color.soft);
+  const {segments,stroke}=metricGeometry[kind],threshold=(stroke/2)**2;
+  const input=Buffer.alloc(width*height*4);
+  // Four-by-four subpixel coverage of the original round caps and joins.
+  // Cache the fixed bitmap once; public crawler inputs cannot change geometry.
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    let hits=0;
+    for(const sy of [.125,.375,.625,.875])for(const sx of [.125,.375,.625,.875]){
+      const px=(x+sx)*24/32,py=(y+sy)*24/32;
+      if(segments.some(([from,to])=>distanceToLineSquared(px,py,from,to)<=threshold))hits++;
+    }
+    const k=(y*width+x)*4;
+    input[k]=ink[0]!;input[k+1]=ink[1]!;input[k+2]=ink[2]!;input[k+3]=Math.round(hits*255/16);
+  }
+  return input;
+}
+const metricBitmaps={likes:makeMetricIcon("likes"),replies:makeMetricIcon("replies"),reposts:makeMetricIcon("reposts")};
+function metricIcon(kind:MetricIcon,left:number,top:number):OverlayOptions {
+  return {left,top,input:metricBitmaps[kind],raw:{width:32,height:32,channels:4}};
+}
 
 type RasterLabel = { input: Buffer; height: number; width: number };
 async function renderText(value: string, width: number, height: number, size: number, foreground: string,
@@ -209,50 +346,88 @@ async function editorial(kind: "profile" | "discover", heading: string, subtitle
   ];
 }
 
-async function post(heading: string, subtitle: string, body: string, caption: string): Promise<OverlayOptions[]> {
-  // Text posts lead with the actual excerpt rather than the profile layout.
-  // Media-only posts still show the public author's identity, never substitute
-  // fabricated content or turn attachment URLs into rendered images.
-  if (!body) return editorial("discover", heading, subtitle, "", caption);
-  const [author, handle, excerpt, meta, monogram] = await Promise.all([
-    renderText(heading, 950, 66, 44, color.ink, true),
-    renderText(subtitle, 950, 40, 30, color.accent),
-    renderText(body, 1026, caption ? 207 : 251, 48, color.ink),
-    renderText(caption, 1026, 35, 25, color.accent, true),
-    renderText(initials(heading), 71, 66, 37, color.ink, true, "centre"),
+async function post(heading: string, subtitle: string, body: string, caption: string, input: Card): Promise<OverlayOptions[]> {
+  const hasBody=body.length>0;
+  // A text-only card gives content the entire width. An authorized first-party
+  // image earns a separate bounded well; use containment rather than cropping
+  // away text or faces. A broken image does not affect the rest of the card.
+  const mediaWidth=hasBody?410:682,mediaHeight=hasBody?232:342;
+  const [avatar,media]=await Promise.all([
+    localRaster(input.avatar,92,92,46,true),
+    localRaster(input.media,mediaWidth,mediaHeight,16,false),
   ]);
-  const authorHeight = (author?.height ?? 0) + (handle ? 9 + handle.height : 0);
-  const authorTop = 137 + Math.max(0, Math.floor((92 - authorHeight) / 2));
-  const contentHeight = (excerpt?.height ?? 0) + (meta ? 18 + meta.height : 0);
-  const contentTop = 258 + Math.max(0, Math.floor((251 - contentHeight) / 2));
-  return [
+  const photoOnly=!!media&&!hasBody;
+  const bodyWidth=media&&hasBody?628:1072;
+  const bodyCopy=media&&hasBody?cropText(body,164):body;
+  const words=[...segmenter.segment(bodyCopy)].length;
+  const bodySize=media&&hasBody?(words>95?38:44):words>160?42:words>80?48:54;
+  const [author,handle,excerpt,monogram]=await Promise.all([
+    renderText(heading,photoOnly?358:950,photoOnly?100:58,photoOnly?49:43,color.ink,true),
+    renderText(subtitle,photoOnly?358:950,35,29,color.accent),
+    renderText(bodyCopy,bodyWidth,216,bodySize,color.ink),
+    avatar?Promise.resolve(null):renderText(initials(heading),76,70,42,color.ink,true,"centre"),
+  ]);
+  const authorHeight=(author?.height??0)+(handle?5+handle.height:0);
+  const authorTop=photoOnly?258:128+Math.max(0,Math.floor((96-authorHeight)/2));
+  const contentTop=238+Math.max(0,Math.floor((232-(excerpt?.height??0))/2));
+  const imageX=hasBody?726:454, imageY=hasBody?238:128, authorX=photoOnly?64:178;
+  const layers:OverlayOptions[]=[
     ...postAvatar,
-    ...centered(monogram, 66, 142, 83, 83),
-    ...at(author, 169, authorTop),
-    ...at(handle, 169, authorTop + (author?.height ?? 0) + 9),
-    box(64, contentTop, 5, Math.max(5, excerpt?.height ?? 0), color.accent, 2),
-    ...at(excerpt, 90, contentTop),
-    ...at(meta, 90, contentTop + (excerpt?.height ?? 0) + 18),
+    ...(avatar?[{...avatar,left:66,top:130}]:centered(monogram,66,130,92,92)),
+    ...at(author,authorX,authorTop),
+    ...at(handle,authorX,authorTop+(author?.height??0)+5),
+    box(64,231,photoOnly?358:1072,1,color.frame),
+    ...at(excerpt,64,contentTop),
+    ...(media?[box(imageX,imageY,mediaWidth,mediaHeight,color.tile,16),{...media,left:imageX,top:imageY}]:[]),
   ];
+  // Metrics are independent real public counts, including a real zero. Omit
+  // unavailable fields rather than displaying fictional reactions/reposts.
+  const metrics=(["likes","replies","reposts"] as const).flatMap(kind=>{
+    const value=input.metrics?.[kind];
+    if(typeof value!=="string"||value.length>60)return [];
+    const count=value.replace(/[\p{Bidi_Control}]/gu,"").trim();
+    // Public endpoint supplies localized decimal integers. Do not convert an
+    // invalid/absent value to a fabricated zero or render arbitrary labels.
+    return /\p{Nd}/u.test(count)&&/^[\p{Nd}\s.,\u066b\u066c'’]+$/u.test(count)?[{kind,value:cropText(count,18)}]:[];
+  });
+  const metricLabels=await Promise.all(metrics.map(({value})=>renderText(value,126,37,29,color.ink,true)));
+  let metricX=64;
+  for(let i=0;i<metrics.length;i++){
+    const label=metricLabels[i];
+    if(!label)continue;
+    layers.push(metricIcon(metrics[i]!.kind,metricX,478),...at(label,metricX+42,476+Math.floor((37-label.height)/2)));
+    metricX+=42+Math.max(34,label.width)+44;
+  }
+  const captionWidth=metrics.length?Math.max(0,1136-metricX-12):1072;
+  const meta=captionWidth>=100?await renderText(caption,captionWidth,32,25,color.soft,false,metrics.length?"right":"left"):null;
+  if(meta)layers.push(...at(meta,metrics.length?1136-meta.width:64,476+Math.floor((37-meta.height)/2)));
+  return layers;
 }
 
-function encode(layers: OverlayOptions[]) {
-  return sharp({ create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 3, background: color.ground } })
+async function encode(layers: OverlayOptions[]) {
+  let png=await sharp({ create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 3, background: color.ground } })
     .composite(layers)
     .png({ compressionLevel: 6, palette: true })
     .toBuffer();
+  // Busy photo pixels can defeat compression. Preserve geometry and legible
+  // text, reducing photo color depth only when the crawler budget needs it.
+  for(const colours of [128,64,32,16]) {
+    if(png.length<200_000)break;
+    png=await sharp(png).png({compressionLevel:9,palette:true,colours,dither:0}).toBuffer();
+  }
+  return png;
 }
 
 export async function drawOgPng(input: Card): Promise<Buffer> {
   const kind = input.kind ?? "discover";
   const heading = cropText(input.heading, 72) || "incommon.";
   const subtitle = cropText(input.subheading ?? "", 48);
-  const excerpt = cropText(input.body ?? "", 207);
+  const excerpt = cropText(input.body ?? "", kind === "post" ? 280 : 207);
   const tagline = cropText(input.tagline, 100);
   const caption = cropText(input.caption ?? "", 96);
   const [frame, content] = await Promise.all([
     chrome(tagline),
-    kind === "post" ? post(heading, subtitle, excerpt, caption) : editorial(kind, heading, subtitle, excerpt, caption),
+    kind === "post" ? post(heading, subtitle, excerpt, caption, input) : editorial(kind, heading, subtitle, excerpt, caption),
   ]);
   return encode([...frame, ...content]);
 }
