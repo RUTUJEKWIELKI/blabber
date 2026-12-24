@@ -72,11 +72,19 @@ test("A phone keeps the message composer next to navigation when viewport height
     // results still come from the real API, including conversation access.
     await page.addInitScript(({ procedure, notice }) => {
       const originalFetch = window.fetch.bind(window);
+      // Hold the real send at the page boundary so the test observes the
+      // optimistic row before the server replaces its local ID. Release it
+      // explicitly below; the real API still authorizes and commits the send.
+      let releaseSend!: () => void;
+      const sendGate = new Promise<void>(resolve => { releaseSend = resolve; });
+      (window as Window & { releaseThreadReadingSend?: () => void }).releaseThreadReadingSend = releaseSend;
       window.fetch = async (input, init) => {
         const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, window.location.href);
-        const slot = url.pathname.startsWith("/trpc/")
-          ? decodeURIComponent(url.pathname.slice(6)).split(",").indexOf(procedure) : -1;
+        const procedures = url.pathname.startsWith("/trpc/")
+          ? decodeURIComponent(url.pathname.slice(6)).split(",") : [];
+        const slot = procedures.indexOf(procedure);
+        if (procedures.includes("chat.sendMessage")) await sendGate;
         const response = await originalFetch(input, init);
         if (slot < 0 || !response.ok) return response;
         const entry = { result: { data: [notice] } };
@@ -125,14 +133,42 @@ test("A phone keeps the message composer next to navigation when viewport height
 
     // Keep actions reachable beside a short bubble, not on their own row.
     const options = row.getByRole("button", { name: "More options", exact: true });
-    const bubble = row.locator(".thread-entry-bubble");
-    await expect(options).toBeInViewport();
-    const [optionBox, bubbleBox] = await Promise.all([options.boundingBox(), bubble.boundingBox()]);
-    // Firefox can report 43.999996 for a computed 44px target.
-    expect(optionBox!.width + 0.001).toBeGreaterThanOrEqual(44);
-    expect(optionBox!.height + 0.001).toBeGreaterThanOrEqual(44);
-    expect(optionBox!.y).toBeLessThan(bubbleBox!.y + bubbleBox!.height);
-    expect(bubbleBox!.y).toBeLessThan(optionBox!.y + optionBox!.height);
+    const expectBubbleGeometry = async () => {
+      await expect(async () => {
+        await expect(options).toBeVisible();
+        await expect(options).toBeInViewport({ ratio: 0.99 });
+        // Measure the button and its own bubble in one DOM read. Separate
+        // boundingBox() calls can straddle optimistic reconciliation (the
+        // old local-ID row is detached while the server-ID row is mounted).
+        const layout = await row.evaluate(node => {
+          const option = node.querySelector('button[aria-label="More options"]');
+          const bubble = node.querySelector(".thread-entry-bubble");
+          if (!node.isConnected || !option || !bubble) return null;
+          const o = option.getBoundingClientRect(), b = bubble.getBoundingClientRect();
+          return { option: { width: o.width, height: o.height, top: o.top, bottom: o.bottom },
+            bubble: { width: b.width, height: b.height, top: b.top, bottom: b.bottom } };
+        });
+        expect(layout, "The same message row must contain its visible action and bubble").not.toBeNull();
+        if (!layout) throw new Error("Message action or bubble was detached");
+        // Firefox can report 43.999996 for a computed 44px target.
+        expect(layout.option.width + 0.001).toBeGreaterThanOrEqual(44);
+        expect(layout.option.height + 0.001).toBeGreaterThanOrEqual(44);
+        expect(layout.bubble.width).toBeGreaterThan(0);
+        expect(layout.bubble.height).toBeGreaterThan(0);
+        expect(layout.option.top).toBeLessThan(layout.bubble.bottom);
+        expect(layout.bubble.top).toBeLessThan(layout.option.bottom);
+      }).toPass({ timeout: 5000 });
+    };
+
+    // An optimistic message cannot yet perform a server-ID action. The
+    // button retains its geometry and becomes usable only on confirmation.
+    await expect(row.getByRole("status")).toHaveText("Sending…");
+    await expect(options).toBeDisabled();
+    await expectBubbleGeometry();
+    await page.evaluate(() => (window as Window & { releaseThreadReadingSend?: () => void }).releaseThreadReadingSend?.());
+    await expect(row.getByRole("status")).toHaveText(/^(Sent|Delivered|Read)$/, { timeout: 15_000 });
+    await expect(options).toBeEnabled();
+    await expectBubbleGeometry();
 
     // Mobile hides shortcuts, but all actions stay available without gestures.
     await expect(row.getByRole("button", { name: "React", exact: true })).toBeHidden();
@@ -151,6 +187,7 @@ test("A phone keeps the message composer next to navigation when viewport height
     await messageMenuAction(page, text, "Reply");
     await expect(composer.getByText(/^Replying to/)).toBeVisible();
   } finally {
+    await page.evaluate(() => (window as Window & { releaseThreadReadingSend?: () => void }).releaseThreadReadingSend?.()).catch(() => undefined);
     await closeAccounts(peer);
   }
 });

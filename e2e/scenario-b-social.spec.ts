@@ -59,15 +59,20 @@ test("B: follow, private account, like, reply, quote, notifications", async ({ b
     });
 
     await test.step("author accepts the follow request in settings", async () => {
-      await author.page.goto("/settings?section=safety");
-      await expect(author.page.getByRole("heading", { name: "Follow requests" })).toBeVisible({
+      await author.page.goto("/settings?section=safety#settings-safety-requests");
+      const requests = author.page.getByRole("region", { name: /Follow requests/ });
+      await expect(requests.getByRole("heading", { name: /Follow requests/ })).toBeVisible({
         timeout: 15_000,
       });
-      const row = author.page.locator("li").filter({ hasText: fan.user.name }).first();
-      await row.getByRole("button", { name: "Accept", exact: true }).click();
+      const row = requests.getByRole("listitem").filter({ hasText: fan.user.name });
+      await expect(row).toHaveCount(1);
+      const accept = row.getByRole("button", { name: `Accept: ${fan.user.name}`, exact: true });
+      await expect(accept).toBeEnabled();
+      await accept.click();
       await expect(author.page.getByText("Follow request accepted")).toBeVisible({
         timeout: 15_000,
       });
+      await expect(row).toHaveCount(0);
     });
 
     const postText = uniqueText("B author post");
