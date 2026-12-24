@@ -1,0 +1,22 @@
+.support { padding:clamp(1.05rem,3vw,2rem); border:1px solid var(--border); border-radius:1.15rem; background:var(--card); }
+.helpHeading { display:flex; align-items:flex-start; gap:1rem; }
+.icon { flex:none; display:grid; place-items:center; inline-size:2.7rem; block-size:2.7rem; color:var(--primary-text); background:var(--accent); border:1px solid color-mix(in srgb,var(--primary) 22%,var(--border)); border-radius:.8rem; }
+.helpHeading h1,.notice h1,.notice h2 { font-size:clamp(1.7rem,3.8vw,2.4rem); line-height:1.1; letter-spacing:-.043em; font-weight:700; overflow-wrap:anywhere; }
+.intro { color:var(--muted-foreground); margin-top:.55rem; line-height:1.62; }
+.search { display:flex; align-items:center; min-height:2.9rem; margin-block:1.25rem .7rem; gap:.6rem; padding:.3rem .85rem; background:var(--background); border:1px solid var(--border); border-radius:.72rem; color:var(--muted-foreground); }
+.search:focus-within { outline:2px solid var(--ring); outline-offset:1px; }
+.search input { flex:1; min-inline-size:0; color:var(--foreground); font-size:1rem; background:transparent; outline:0; }
+.faq { border-top:1px solid var(--border); }
+.faq details { border-bottom:1px solid var(--border); }
+.faq summary { display:flex; gap:.8rem; align-items:center; justify-content:space-between; min-height:3.4rem; cursor:pointer; padding:.65rem .25rem; font-weight:600; line-height:1.4; list-style:none; overflow-wrap:anywhere; }
+.faq summary::-webkit-details-marker { display:none; }
+.faq summary svg { color:var(--muted-foreground); flex:none; }
+.faq details[open] summary svg { transform:rotate(180deg); }
+.faq details p { line-height:1.65; color:var(--muted-foreground); max-width:66ch; padding:.1rem .25rem 1.1rem; }
+.links { display:flex; flex-wrap:wrap; gap:.5rem; margin-block-start:1.1rem; }
+.links a,.links button { display:inline-flex; gap:.5rem; align-items:center; min-height:2.75rem; border:1px solid var(--border); border-radius:.7rem; padding:.45rem .8rem; font-size:.87rem; font-weight:600; color:var(--primary-text); background:var(--card); }
+.links a:hover,.links button:hover { background:var(--accent); }
+.noticePage { min-height:100svh; width:min(100%,34rem); margin-inline:auto; padding:clamp(2rem,14svh,8rem) max(1rem,env(safe-area-inset-left)); }
+.notice { padding:clamp(1.15rem,4vw,2.2rem); background:var(--card); border:1px solid var(--border); border-radius:1rem; overflow-wrap:anywhere; }
+.notice > .icon { margin-block-end:1rem; }
+@media(max-width:27rem) { .helpHeading { display:grid; gap:.7rem; } .support { padding:1rem; } }

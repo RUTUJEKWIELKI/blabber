@@ -12,6 +12,7 @@ import {
   ErrorLine,
   LoadingLine,
   Pager,
+  RecordCell,
   TableWrap,
   inputCls,
   labelCls,
@@ -93,21 +94,21 @@ export function PostsTab() {
         <EmptyLine />
       ) : (
         <>
-          <TableWrap>
-            <thead>
-              <tr className="border-b border-border">
-                <th className={thCls}>{t("admin.colContent")}</th>
-                <th className={thCls}>{t("admin.colAuthor")}</th>
-                <th className={thCls}>{t("admin.colReports")}</th>
-                <th className={thCls}>{t("admin.colViews")}</th>
-                <th className={thCls}>{t("admin.colCreated")}</th>
-                <th className={thCls}>{t("admin.colActions")}</th>
+          <TableWrap records>
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-border">
+                <th scope="col" className={thCls}>{t("admin.colContent")}</th>
+                <th scope="col" className={thCls}>{t("admin.colAuthor")}</th>
+                <th scope="col" className={thCls}>{t("admin.colReports")}</th>
+                <th scope="col" className={thCls}>{t("admin.colViews")}</th>
+                <th scope="col" className={thCls}>{t("admin.colCreated")}</th>
+                <th scope="col" className={thCls}>{t("admin.colActions")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {list.data.items.map((post: any) => (
-                <tr key={post.id} className="border-b border-border last:border-0">
-                  <td className={`${tdCls} max-w-md`}>
+                <tr role="row" key={post.id} className="border-b border-border last:border-0">
+                  <RecordCell label={t("admin.colContent")} className={`${tdCls} max-w-md`}>
                     <span className="line-clamp-3">{post.content}</span>
                     {post.isReply && (
                       <span className="mt-1 block text-xs text-muted-foreground">{t("admin.postReply")}</span>
@@ -118,17 +119,17 @@ export function PostsTab() {
                         {post.hiddenReason ? `: ${post.hiddenReason}` : ""}
                       </span>
                     )}
-                  </td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colAuthor")} className={tdCls}>
                     {post.author.name}
                     {post.author.username && (
                       <span className="block text-xs text-muted-foreground">@{post.author.username}</span>
                     )}
-                  </td>
-                  <td className={`${tdCls} tabular-nums`}>{formatNumber(post.reportCount)}</td>
-                  <td className={`${tdCls} tabular-nums`}>{formatNumber(post.viewCount)}</td>
-                  <td className={`${tdCls} tabular-nums`}>{formatDate(post.createdAt, language)}</td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colReports")} className={`${tdCls} tabular-nums`}>{formatNumber(post.reportCount)}</RecordCell>
+                  <RecordCell label={t("admin.colViews")} className={`${tdCls} tabular-nums`}>{formatNumber(post.viewCount)}</RecordCell>
+                  <RecordCell label={t("admin.colCreated")} className={`${tdCls} tabular-nums`}>{formatDate(post.createdAt, language)}</RecordCell>
+                  <RecordCell label={t("admin.colActions")} className={tdCls}>
                     <span className="flex flex-wrap gap-2">
                       <ConfirmButton
                         label={post.hidden ? t("admin.actionUnhide") : t("admin.actionHide")}
@@ -142,7 +143,7 @@ export function PostsTab() {
                         onConfirm={() => deletePost.mutate({ postId: post.id })}
                       />
                     </span>
-                  </td>
+                  </RecordCell>
                 </tr>
               ))}
             </tbody>
@@ -185,40 +186,40 @@ export function CommunitiesTab() {
       ) : list.data.items.length === 0 ? (
         <EmptyLine />
       ) : (
-        <TableWrap>
-          <thead>
-            <tr className="border-b border-border">
-              <th className={thCls}>{t("common.name")}</th>
-              <th className={thCls}>{t("admin.colKind")}</th>
-              <th className={thCls}>{t("admin.colOwner")}</th>
-              <th className={thCls}>{t("admin.colMembers")}</th>
-              <th className={thCls}>{t("admin.colMessages")}</th>
-              <th className={thCls}>{t("admin.colVisibility")}</th>
-              <th className={thCls}>{t("admin.colCreated")}</th>
-              <th className={thCls}>{t("admin.colActions")}</th>
+        <TableWrap records>
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border">
+              <th scope="col" className={thCls}>{t("common.name")}</th>
+              <th scope="col" className={thCls}>{t("admin.colKind")}</th>
+              <th scope="col" className={thCls}>{t("admin.colOwner")}</th>
+              <th scope="col" className={thCls}>{t("admin.colMembers")}</th>
+              <th scope="col" className={thCls}>{t("admin.colMessages")}</th>
+              <th scope="col" className={thCls}>{t("admin.colVisibility")}</th>
+              <th scope="col" className={thCls}>{t("admin.colCreated")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActions")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {list.data.items.map((item) => (
-              <tr key={`${item.kind}-${item.id}`} className="border-b border-border last:border-0">
-                <td className={tdCls}>
+              <tr role="row" key={`${item.kind}-${item.id}`} className="border-b border-border last:border-0">
+                <RecordCell label={t("common.name")} className={tdCls}>
                   <span className="font-semibold">{item.name ?? "—"}</span>
                   {item.description && (
                     <span className="block max-w-sm truncate text-xs text-muted-foreground">{item.description}</span>
                   )}
-                </td>
-                <td className={tdCls}>{t(communityKindKey(item.kind))}</td>
-                <td className={tdCls}>
+                </RecordCell>
+                <RecordCell label={t("admin.colKind")} className={tdCls}>{t(communityKindKey(item.kind))}</RecordCell>
+                <RecordCell label={t("admin.colOwner")} className={tdCls}>
                   {item.owner.name}
                   {item.owner.username && (
                     <span className="block text-xs text-muted-foreground">@{item.owner.username}</span>
                   )}
-                </td>
-                <td className={`${tdCls} tabular-nums`}>{formatNumber(item.memberCount)}</td>
-                <td className={`${tdCls} tabular-nums`}>{formatNumber(item.messageCount)}</td>
-                <td className={tdCls}>{item.isPublic ? t("admin.statusPublic") : t("admin.statusPrivate")}</td>
-                <td className={`${tdCls} tabular-nums`}>{formatDate(item.createdAt, language)}</td>
-                <td className={tdCls}>
+                </RecordCell>
+                <RecordCell label={t("admin.colMembers")} className={`${tdCls} tabular-nums`}>{formatNumber(item.memberCount)}</RecordCell>
+                <RecordCell label={t("admin.colMessages")} className={`${tdCls} tabular-nums`}>{formatNumber(item.messageCount)}</RecordCell>
+                <RecordCell label={t("admin.colVisibility")} className={tdCls}>{item.isPublic ? t("admin.statusPublic") : t("admin.statusPrivate")}</RecordCell>
+                <RecordCell label={t("admin.colCreated")} className={`${tdCls} tabular-nums`}>{formatDate(item.createdAt, language)}</RecordCell>
+                <RecordCell label={t("admin.colActions")} className={tdCls}>
                   <ConfirmButton
                     label={t("common.delete")}
                     variant="destructive"
@@ -227,7 +228,7 @@ export function CommunitiesTab() {
                       remove.mutate({ id: item.id, kind: item.kind as "group" | "channel" | "space" })
                     }
                   />
-                </td>
+                </RecordCell>
               </tr>
             ))}
           </tbody>
@@ -278,27 +279,27 @@ export function ReportsTab() {
         <EmptyLine />
       ) : (
         <>
-          <TableWrap>
-            <thead>
-              <tr className="border-b border-border">
-                <th className={thCls}>{t("admin.colReason")}</th>
-                <th className={thCls}>{t("admin.colContent")}</th>
-                <th className={thCls}>{t("admin.colReporter")}</th>
-                <th className={thCls}>{t("admin.colStatus")}</th>
-                <th className={thCls}>{t("admin.colActions")}</th>
+          <TableWrap records>
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-border">
+                <th scope="col" className={thCls}>{t("admin.colReason")}</th>
+                <th scope="col" className={thCls}>{t("admin.colContent")}</th>
+                <th scope="col" className={thCls}>{t("admin.colReporter")}</th>
+                <th scope="col" className={thCls}>{t("admin.colStatus")}</th>
+                <th scope="col" className={thCls}>{t("admin.colActions")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {list.data.items.map((report: any) => (
-                <tr key={report.id} className="border-b border-border last:border-0">
-                  <td className={tdCls}>
+                <tr role="row" key={report.id} className="border-b border-border last:border-0">
+                  <RecordCell label={t("admin.colReason")} className={tdCls}>
                     <span className="font-semibold">{REPORT_REASON_KEYS[report.reason] ? t(REPORT_REASON_KEYS[report.reason]!) : report.reason}</span>
                     {report.details && <span className="block max-w-xs text-xs text-muted-foreground">{report.details}</span>}
                     <span className="block text-xs text-muted-foreground tabular-nums">
                       {formatDate(report.createdAt, language)}
                     </span>
-                  </td>
-                  <td className={`${tdCls} max-w-md`}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colContent")} className={`${tdCls} max-w-md`}>
                     <span className="line-clamp-3">{report.post.content}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {report.post.author.name}
@@ -306,14 +307,14 @@ export function ReportsTab() {
                       {" · "}
                       {t("admin.colReports")}: {formatNumber(report.post.reportCount)}
                     </span>
-                  </td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colReporter")} className={tdCls}>
                     {report.reporter.name}
                     {report.reporter.username && (
                       <span className="block text-xs text-muted-foreground">@{report.reporter.username}</span>
                     )}
-                  </td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colStatus")} className={tdCls}>
                     {t(statusKey(report.status))}
                     {report.action !== "none" && (
                       <span className="block text-xs text-muted-foreground">{REPORT_ACTION_KEYS[report.action] ? t(REPORT_ACTION_KEYS[report.action]!) : report.action}</span>
@@ -321,9 +322,9 @@ export function ReportsTab() {
                     {report.reviewNote && (
                       <span className="block max-w-xs text-xs text-muted-foreground">{report.reviewNote}</span>
                     )}
-                  </td>
-                  <td className={tdCls}>
-                    <span className="flex min-w-56 flex-col gap-2">
+                  </RecordCell>
+                  <RecordCell label={t("admin.colActions")} className={tdCls}>
+                    <span className="flex min-w-0 flex-col gap-2">
                       <label className="text-xs font-medium">
                         {t("admin.enforcement")}
                         <Select
@@ -374,7 +375,7 @@ export function ReportsTab() {
                         />
                       </span>
                     </span>
-                  </td>
+                  </RecordCell>
                 </tr>
               ))}
             </tbody>
@@ -439,42 +440,42 @@ export function AppealsTab({ permissions }: { permissions: AdminPermissions }) {
         <EmptyLine />
       ) : (
         <>
-          <TableWrap>
-            <thead>
-              <tr className="border-b border-border">
-                <th className={thCls}>{t("common.name")}</th>
-                <th className={thCls}>{t("admin.colKind")}</th>
-                <th className={thCls}>{t("admin.colSubject")}</th>
-                <th className={thCls}>{t("admin.colStatus")}</th>
-                <th className={thCls}>{t("admin.colActions")}</th>
+          <TableWrap records>
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-border">
+                <th scope="col" className={thCls}>{t("common.name")}</th>
+                <th scope="col" className={thCls}>{t("admin.colKind")}</th>
+                <th scope="col" className={thCls}>{t("admin.colSubject")}</th>
+                <th scope="col" className={thCls}>{t("admin.colStatus")}</th>
+                <th scope="col" className={thCls}>{t("admin.colActions")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {list.data.items.map((appeal: any) => (
-                <tr key={appeal.id} className="border-b border-border last:border-0">
-                  <td className={tdCls}>
+                <tr role="row" key={appeal.id} className="border-b border-border last:border-0">
+                  <RecordCell label={t("common.name")} className={tdCls}>
                     {appeal.user.name}
                     <span className="block text-xs text-muted-foreground">{appeal.user.email}</span>
                     {appeal.user.suspended && (
                       <span className="block text-xs font-medium text-destructive">{t("admin.statusSuspended")}</span>
                     )}
-                  </td>
-                  <td className={tdCls}>{t(appealKindKey(appeal.kind))}</td>
-                  <td className={`${tdCls} max-w-md`}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colKind")} className={tdCls}>{t(appealKindKey(appeal.kind))}</RecordCell>
+                  <RecordCell label={t("admin.colSubject")} className={`${tdCls} max-w-md`}>
                     <span className="font-semibold">{appeal.subject}</span>
                     <span className="mt-1 line-clamp-4 block text-muted-foreground">{appeal.body}</span>
                     <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
                       {formatDate(appeal.createdAt, language)}
                     </span>
-                  </td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colStatus")} className={tdCls}>
                     {t(statusKey(appeal.status))}
                     {appeal.reviewNote && (
                       <span className="block max-w-xs text-xs text-muted-foreground">{appeal.reviewNote}</span>
                     )}
-                  </td>
-                  <td className={tdCls}>
-                    <span className="flex min-w-48 flex-col gap-2">
+                  </RecordCell>
+                  <RecordCell label={t("admin.colActions")} className={tdCls}>
+                    <span className="flex min-w-0 flex-col gap-2">
                       <input
                         value={notes[appeal.id] ?? ""}
                         onChange={(e) => setNotes((prev) => ({ ...prev, [appeal.id]: e.target.value }))}
@@ -511,7 +512,7 @@ export function AppealsTab({ permissions }: { permissions: AdminPermissions }) {
                         />
                       </span>
                     </span>
-                  </td>
+                  </RecordCell>
                 </tr>
               ))}
             </tbody>

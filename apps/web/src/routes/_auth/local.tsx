@@ -9,13 +9,13 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
+import { DiscoveryHeading } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -31,6 +31,7 @@ function LocalPage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const invalidate = useInvalidate();
+  const [editing, setEditing] = useState(false);
   const [region, setRegion] = useState("");
   const feed = useInfiniteQuery(
     trpc.extras.localFeed.infiniteQueryOptions(
@@ -40,14 +41,15 @@ function LocalPage() {
   );
   const currentRegion = feed.data?.pages[0]?.region ?? null;
   useEffect(() => {
-    if (currentRegion) setRegion(currentRegion);
-  }, [currentRegion]);
+    if (!editing) setRegion(currentRegion ?? "");
+  }, [currentRegion, editing]);
 
   const save = useMutation(
     trpc.extras.setRegion.mutationOptions({
       onSuccess: async () => {
         toast.success(t("extras.localRegionSaved"));
         await invalidate();
+        setEditing(false);
       },
       onError: (error) => toast.error(tError(error)),
     }),
@@ -58,16 +60,19 @@ function LocalPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.localTitle")} subtitle={t("extras.localSubtitle")} />
-        {currentRegion && (
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={MapPin} title={t("extras.localTitle")} subtitle={t("extras.localSubtitle")}>
+        {currentRegion && (<div className="discovery-region">
           <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1 text-sm font-medium text-primary-text [overflow-wrap:anywhere]">
             <MapPin className="size-4 shrink-0" aria-hidden="true" />
             {t("extras.localRegionIs", { region: currentRegion })}
           </p>
+          {!editing && <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing(true)}>{t("common.edit")}</Button>}
+          </div>
         )}
+        </DiscoveryHeading>
 
-        <form
+        {(editing || (!currentRegion && feed.isSuccess)) && <form
           className={`${panelCls} mt-5 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]`}
           onSubmit={(event) => {
             event.preventDefault();
@@ -84,10 +89,13 @@ function LocalPage() {
               className={inputCls}
             />
           </label>
+          <div className="flex flex-wrap gap-2">
+          {currentRegion && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => setEditing(false)}>{t("common.cancel")}</Button>}
           <Button type="submit" className="min-h-11 rounded-xl font-semibold" disabled={save.isPending}>
             {t("extras.localRegionSave")}
           </Button>
-        </form>
+          </div>
+        </form>}
 
         <div className="mt-6">
           {feed.isPending ? (

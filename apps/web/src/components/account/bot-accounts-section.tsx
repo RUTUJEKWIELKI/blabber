@@ -21,7 +21,7 @@ export function BotAccountsSection({ ownerId }: { ownerId: string }) {
   const session = authClient.useSession();
   return (
     <section aria-label={t("botAccounts.title")} className="mt-5 min-w-0 rounded-2xl border border-border bg-card p-4 text-sm shadow-(--shadow-card) sm:p-6 lg:col-span-full">
-      <h2 className="v3-section-title flex items-center gap-2 font-semibold">
+      <h2 id="developer-bot-accounts" tabIndex={-1} className="v3-section-title flex items-center gap-2 font-semibold">
         <BotMessageSquare aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
         {t("botAccounts.title")}
       </h2>

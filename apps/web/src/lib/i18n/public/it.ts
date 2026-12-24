@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Sei offline | incommon",
+  "offline.heading": "Sei offline",
+  "offline.body": "Controlla la connessione a Internet e riprova.",
   "feedPrefs.languages": "Lingue di lettura",
   "feedPrefs.topic": "Argomento",
   "feedPrefs.pick": "Scegli un argomento",

@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "คุณออฟไลน์อยู่ | incommon",
+  "offline.heading": "คุณออฟไลน์อยู่",
+  "offline.body": "ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
   "feedPrefs.languages": "ภาษาที่อ่าน",
   "feedPrefs.topic": "หัวข้อ",
   "feedPrefs.pick": "เลือกหัวข้อ",

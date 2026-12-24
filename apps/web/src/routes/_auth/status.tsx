@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity, AlertTriangle, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Activity, AlertTriangle, CheckCircle2, Clock3, ExternalLink, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
+import { liveWorkspaceCopy } from "@/lib/i18n/live-workspace";
 import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
 
@@ -57,8 +58,8 @@ async function fetchHealth(signal: AbortSignal): Promise<HealthReport> {
     response = await fetch(`${origin}/`, { signal, credentials: "include" });
     endpoint = "/";
   }
-  const latencyMs = Math.round(performance.now() - started);
   const text = await response.text();
+  const latencyMs = Math.round(performance.now() - started);
 
   let fields: Record<string, unknown> = {};
   try {
@@ -99,6 +100,8 @@ function StatusPage() {
   const { t, language, formatNumber } = useI18n();
   const publicStatus = publicStatusUrl(import.meta.env.VITE_PUBLIC_STATUS_URL);
   const [state, setState] = useState<HealthState>({ phase: "loading" });
+  // Session-local samples only: never extrapolate uptime or backfill missing observations.
+  const [checks, setChecks] = useState<Array<{ checkedAt: Date; http: number | null; latency: number | null }>>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
@@ -110,13 +113,15 @@ function StatusPage() {
     );
     try {
       const report = await fetchHealth(controller.signal);
-      if (!controller.signal.aborted) setState({ phase: "ready", report, refreshing: false });
+      if (!controller.signal.aborted) {
+        setState({ phase: "ready", report, refreshing: false });
+        setChecks((items) => [...items.slice(-7), { checkedAt: report.checkedAt, http: report.httpStatus, latency: report.latencyMs }]);
+      }
     } catch {
       if (controller.signal.aborted) return;
-      setState({
-        phase: "error",
-        checkedAt: new Date(),
-      });
+      const checkedAt = new Date();
+      setState({ phase: "error", checkedAt });
+      setChecks((items) => [...items.slice(-7), { checkedAt, http: null, latency: null }]);
     }
   }, []);
 
@@ -194,15 +199,18 @@ function StatusPage() {
           </section>
         ) : report && (
           <>
-            <section role="status" aria-busy={checking} className="rounded-2xl border border-border bg-card p-5">
-              <h2 className="v3-section-title flex items-center gap-2">
-                <SummaryIcon aria-hidden="true" className={unhealthy ? "size-5 shrink-0 text-destructive" : "size-5 shrink-0 text-primary-text"} />
-                {summary}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground tabular-nums">
-                {t("status.checkedAt", { time: formatTime(report.checkedAt, language) })}{" "}
-                {t("status.responseTime")}: {t("monitoring.ms", { count: report.latencyMs })}
-              </p>
+            <section role="status" aria-busy={checking} className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5">
+              <header className="flex min-w-0 items-center gap-3">
+                <SummaryIcon aria-hidden="true" className={unhealthy ? "size-8 shrink-0 text-destructive" : "size-8 shrink-0 text-primary-text"} />
+                <div className="min-w-0">
+                  <h2 className="v3-section-title">{summary}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground tabular-nums">{t("status.checkedAt", { time: formatTime(report.checkedAt, language) })}</p>
+                </div>
+              </header>
+              <dl className="min-w-0 rounded-xl bg-muted/50 px-4 py-2">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 size={14} aria-hidden="true"/>{t("status.responseTime")}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{t("monitoring.ms", { count: report.latencyMs })}</dd>
+              </dl>
             </section>
             {serviceRows.length > 0 && (
               <section>
@@ -225,6 +233,24 @@ function StatusPage() {
           </>
         )}
 
+        {checks.length > 0 && (
+          <details className="rounded-2xl border border-border bg-card px-4">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold focus-visible:outline-ring">
+              {liveWorkspaceCopy(language).checks} ({formatNumber(checks.length)})
+            </summary>
+            <ol className="divide-y divide-border pb-2" aria-label={liveWorkspaceCopy(language).checks}>
+              {[...checks].reverse().map((sample, index) => (
+                <li key={sample.checkedAt.getTime() + "-" + index} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
+                  <time dateTime={sample.checkedAt.toISOString()}>{formatTime(sample.checkedAt, language)}</time>
+                  {sample.http === null ? <span>{t("status.unreachable")}</span> : <>
+                    <span>{t("status.http")} {sample.http}</span>
+                    <span>{t("monitoring.ms", { count: sample.latency! })}</span>
+                  </>}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         <nav className="flex flex-wrap items-center gap-5 border-t border-border pt-3 text-sm font-semibold text-primary-text">
           {publicStatus && (
             <a className="inline-flex min-h-11 items-center gap-2 hover:underline" href={publicStatus}>
@@ -245,15 +271,15 @@ function StatusRows({ rows }: {
   rows: Array<{ label: string; value: string; error?: boolean; detail?: string }>;
 }) {
   return (
-    <dl className="mt-2 grid min-w-0 gap-x-4 text-sm sm:grid-cols-2 sm:gap-x-0">
+    <dl className="mt-2 divide-y divide-border rounded-xl border border-border bg-card px-4 text-sm">
       {rows.map((row) => (
-        <Fragment key={row.label}>
-          <dt className="border-t border-border pt-3 text-muted-foreground sm:py-3 sm:pe-3">{row.label}</dt>
-          <dd className="min-w-0 pt-1 pb-3 font-medium tabular-nums wrap-anywhere sm:border-t sm:border-border sm:py-3 sm:text-end">
+        <div key={row.label} className="grid min-w-0 gap-1 py-3 sm:grid-cols-2 sm:items-baseline sm:gap-3">
+          <dt className="text-muted-foreground">{row.label}</dt>
+          <dd className="min-w-0 font-medium tabular-nums wrap-anywhere sm:text-end">
             <bdi className={row.error ? "text-destructive" : undefined}>{row.value}</bdi>
             {row.detail && <small className="block text-xs text-muted-foreground">{row.detail}</small>}
           </dd>
-        </Fragment>
+        </div>
       ))}
     </dl>
   );

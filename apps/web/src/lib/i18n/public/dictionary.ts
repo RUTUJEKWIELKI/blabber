@@ -5,6 +5,7 @@ import type { MessageKey } from "../en";
 type EntryKey =
   | Exclude<Extract<MessageKey, `feedPrefs.${string}`>, "feedPrefs.title" | "feedPrefs.body">
   | Extract<MessageKey,
+      | `offline.${string}`
       | `botOAuth.${string}` | `nav.${string}` | `title.${string}`
       | `room.${string}` | `landing.${string}` | `auth.${string}` | `kind.${string}`
       | `validation.${string}` | `meta.${string}` | `account.oauth${string}`

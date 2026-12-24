@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate, useRouteContext } from "@tanstack/react
 import { Bell, Bookmark, ChevronDown, CircleEllipsis, CircleHelp, Command, Compass, FileText, Hash, Home, MessageCircle, PenLine, Plus, Search, Shield, UserRound, UsersRound, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { OfflineConnectionBanner } from "@/components/offline-connection-banner";
 import { FeedbackDialog } from "@/components/beta7/feedback-dialog";
 import { BrandWordmark } from "@/components/brand-wordmark";
 // Loaded on first open (Ctrl/Cmd+K), not with every authenticated page.
@@ -553,7 +554,7 @@ export default function SocialAppShell({
   // Task views (messages/settings) drop the right rail (A17).
   const hideRail = isTaskViewPath(location.pathname);
   const wideShelf = useMediaQuery("(width >= 80rem)");
-  const wideMain = activePage === "developers" || location.pathname === "/messages" || location.pathname.startsWith("/messages/");
+  const wideMain = ["/admin", "/studio", "/media", "/live", "/projects", "/boards", "/events", "/play"].includes(location.pathname) || activePage === "developers" || location.pathname === "/messages" || location.pathname.startsWith("/messages/");
 
   return (
     <>
@@ -663,7 +664,7 @@ export default function SocialAppShell({
         </div>
       </div>
 
-      <div className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
+      <div data-overlay-scroll-lock className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
         <header className="workspace-mobile-header sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <button
             type="button"
@@ -703,6 +704,7 @@ export default function SocialAppShell({
           </div>
         </header>
         <main id="main-content" lang={lang} className={cn("mx-auto w-full min-w-0", wideMain ? "max-w-none" : "max-w-[51.25rem]")} tabIndex={-1}>
+          <OfflineConnectionBanner />
           {children}
         </main>
       </div>

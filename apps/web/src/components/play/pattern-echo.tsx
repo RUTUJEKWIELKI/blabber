@@ -54,7 +54,7 @@ export function PatternEcho() {
         <p className="mt-1 text-sm text-muted-foreground">{intro}</p>
       </header>
       <div className="space-y-4 p-4 sm:p-5">
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <dl className="cd-metrics text-sm">
           <div className="rounded-lg border border-border px-3 py-2"><dt className="text-muted-foreground">{copy.attempt}</dt><dd className="font-bold tabular-nums">{number.format(game.attempt)}</dd></div>
           <div className="rounded-lg border border-border px-3 py-2"><dt className="text-muted-foreground">{copy.best}</dt><dd className="font-bold tabular-nums">{number.format(game.best)}/{number.format(ECHO_ROUNDS)}</dd></div>
           <div className="col-span-2 grid place-content-center rounded-lg border border-border px-3 py-2 text-center font-bold tabular-nums sm:col-span-1">

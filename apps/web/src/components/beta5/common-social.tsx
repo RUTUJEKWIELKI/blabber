@@ -1,3 +1,4 @@
+import { CreateDisclosure } from "@/components/create-disclosure";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -168,6 +169,7 @@ export function CommonPolls() {
 
   return (
     <div className="space-y-6">
+      <CreateDisclosure label={t("beta5.pollCreate")} panelClassName="mt-3">
       <form className={panelCls}
         onSubmit={(e) => {
           e.preventDefault();
@@ -211,6 +213,7 @@ export function CommonPolls() {
           {t("beta5.create")}
         </Button>
       </form>
+      </CreateDisclosure>
 
       {polls.isPending ? <LoadingLine /> : polls.isError ? <ErrorLine />
         : !polls.data?.length ? <EmptyBox>{t("beta5.pollEmpty")}</EmptyBox>
@@ -333,7 +336,7 @@ export function CommonMap() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("beta5.mapPrivacy")}</p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <label className={`${labelCls} min-w-56 flex-1`}>{t("beta5.mapRegion")}
+          <label className={`${labelCls} min-w-0 flex-[1_1_14rem]`}>{t("beta5.mapRegion")}
             <input value={region} onChange={(e) => setRegion(e.target.value)}
               placeholder={t("beta5.mapRegionPlaceholder")} maxLength={80} className={inputCls} />
           </label>
@@ -435,6 +438,7 @@ export function CommonChallenges() {
 
   return (
     <div className="space-y-6">
+      <CreateDisclosure label={t("beta5.challengeCreate")} panelClassName="mt-3">
       <form className={panelCls}
         onSubmit={(e) => {
           e.preventDefault();
@@ -475,6 +479,7 @@ export function CommonChallenges() {
           {t("beta5.create")}
         </Button>
       </form>
+      </CreateDisclosure>
 
       {challenges.isPending ? <LoadingLine /> : challenges.isError ? <ErrorLine />
         : !challenges.data?.length ? <EmptyBox>{t("beta5.challengeEmpty")}</EmptyBox>

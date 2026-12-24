@@ -584,7 +584,7 @@ export const beta5Router = router({
   /* ---------------- Media Center ---------------- */
   mediaPrefs: protectedProcedure.query(async ({ ctx }) => {
     const c = ctx as Ctx;
-    const row = await db(c).mediaPref.findUnique({ where: { userId: me(c) } }).catch(() => null);
+    const row = await db(c).mediaPref.findUnique({ where: { userId: me(c) } });
     return {
       autoplay: (row?.autoplay ?? "muted") as "never" | "muted" | "always",
       dataSaver: Boolean(row?.dataSaver),

@@ -85,3 +85,8 @@
     .social-shell .workspace-mobile-header { border-color: var(--border); }
   }
 }
+
+@layer components {
+  .workspace-offline-banner { display:flex; align-items:center; gap:.625rem; min-block-size:2.75rem; margin-block:.6rem; padding:.7rem 1rem; border:1px solid var(--border); border-radius:.85rem; background:var(--card); color:var(--muted-foreground); font-size:.875rem; overflow-wrap:anywhere; }
+  .workspace-offline-banner svg { flex:none; }
+}

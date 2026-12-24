@@ -1,3 +1,4 @@
+import "./workspace-dialog.css";
 import { isRestrictedPostLabel } from "@blabber/auth/content-policy";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
@@ -24,6 +25,7 @@ export function useFocusTrap(open: boolean, onClose: () => void) {
 export function SimpleDialog({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const { t } = useI18n();
   const ref = useFocusTrap(open, onClose);
+  const backdropPress = useRef(false);
   if (!open) return null;
   // Portal: dialogs opened from a post card must escape its
   // content-visibility paint containment (see overlay system docs).
@@ -34,14 +36,14 @@ export function SimpleDialog({ open, title, onClose, children, footer }: { open:
   // bottom actions were cut off below the fold with a scrollbar.
   return (
     <OverlayPortal>
-    <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-[14px] border border-border bg-card text-card-foreground shadow-(--shadow-dialog) sm:max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3">
+    <div className="workspace-dialog-backdrop" role="presentation" onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }} onClick={(event) => { if (event.target === event.currentTarget && (backdropPress.current || event.detail === 0)) onClose(); backdropPress.current = false; }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className="workspace-dialog-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="workspace-dialog-header">
           <h2 className="min-w-0 text-[17px] leading-6 font-semibold tracking-[-0.01em] wrap-anywhere">{title}</h2>
           <Button type="button" variant="ghost" size="icon-sm" className="-mt-2 -mr-2 min-h-11 min-w-11 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("common.closeDialog")} onClick={onClose}><X className="size-4" aria-hidden="true" /></Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-border px-5 py-3">{footer}</div> : null}
+        <div className="workspace-dialog-body">{children}</div>
+        {footer ? <div className="workspace-dialog-footer">{footer}</div> : null}
       </div>
     </div>
     </OverlayPortal>

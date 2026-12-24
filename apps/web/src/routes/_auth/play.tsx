@@ -1,3 +1,4 @@
+import { DeskLead } from "@/components/community-desk/desk";
 import { Button } from "@blabber/ui/components/button";
 import { Input } from "@blabber/ui/components/input";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -16,9 +17,9 @@ import { PLAY_GAMES, isPlayGame, playFavoritesKey, readPlayFavorites, type PlayG
 import { getLanguage } from "@/lib/preferences";
 
 const GAMES = {
-  "pattern-echo": { name: PLAY_GAME_NAMES["pattern-echo"], icon: Sparkles, color: "bg-accent text-primary-text" },
-  "merge-blocks": { name: PLAY_GAME_NAMES["merge-blocks"], icon: Grid2X2, color: "bg-muted text-foreground" },
-  "light-grid": { name: PLAY_GAME_NAMES["light-grid"], icon: Gamepad2, color: "bg-accent text-primary-text" },
+  "pattern-echo": { name: PLAY_GAME_NAMES["pattern-echo"], icon: Sparkles },
+  "merge-blocks": { name: PLAY_GAME_NAMES["merge-blocks"], icon: Grid2X2 },
+  "light-grid": { name: PLAY_GAME_NAMES["light-grid"], icon: Gamepad2 },
 } as const;
 
 export const Route = createFileRoute("/_auth/play")({
@@ -50,29 +51,26 @@ function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {
   }
 
   return (
-    <main className="mx-auto grid min-w-0 max-w-3xl gap-5 py-5 sm:py-8">
+    <section className="cd-page grid gap-5">
       {game ? (
         <GameDetail key={game} game={game} />
       ) : (
         <>
-          <header className="grid gap-3 rounded-2xl border border-border bg-card p-5 sm:p-8">
-            <div className="flex items-center gap-2 text-sm font-semibold text-primary-text"><Gamepad2 aria-hidden="true" className="size-5" />{copy.kicker}</div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("nav.play")}</h1>
-            <p className="max-w-prose leading-relaxed text-muted-foreground">{copy.description}</p>
-            <a href="#community-games" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-primary-text hover:underline" onClick={() => setOnlySaved(false)}>{communityGamesCopy(language).title}<ArrowDownRight aria-hidden="true" className="size-4" /></a>
-          </header>
-          <div className="flex flex-wrap gap-2">
+          <DeskLead area="play" title={t("nav.play")} description={copy.description}>
+            <a href="#community-games" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-text hover:underline" onClick={() => setOnlySaved(false)}>{communityGamesCopy(language).title}<ArrowDownRight aria-hidden="true" className="size-4" /></a>
+          </DeskLead>
+          <div className="cd-filters" role="group" aria-label={copy.kicker}>
             <Button type="button" variant={onlySaved ? "outline" : "default"} aria-pressed={!onlySaved} className="min-h-11" onClick={() => setOnlySaved(false)}>{copy.all}</Button>
             <Button type="button" variant={onlySaved ? "default" : "outline"} aria-pressed={onlySaved} className="min-h-11" onClick={() => setOnlySaved(true)}>{copy.saved}</Button>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="cd-games">
             {cards.map((candidate) => {
-              const { icon: Icon, name, color } = GAMES[candidate];
+              const { icon: Icon, name } = GAMES[candidate];
               const saved = favorites.includes(candidate);
               return (
-                <li key={candidate} className="grid min-w-0 gap-4 rounded-2xl border border-border bg-card p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className={`grid size-12 place-items-center rounded-xl ${color}`}><Icon aria-hidden="true" className="size-6" /></div>
+                <li key={candidate} className="cd-game">
+                  <div className="cd-game-art" data-game={candidate}>
+                    <span className="cd-art-shapes" aria-hidden="true"><Icon strokeWidth={1.6} /><i/><i/></span>
                     <Button type="button" variant="ghost" className="min-h-11 min-w-11" aria-pressed={saved}
                       aria-label={`${saved ? copy.unsave : copy.save}: ${name}`} onClick={() => toggleFavorite(candidate)}>
                       <Bookmark aria-hidden="true" className={`size-5 ${saved ? "fill-current" : ""}`} />
@@ -82,7 +80,7 @@ function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {
                     <h2 className="mt-1 text-xl font-semibold">{name}</h2>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">{copy.descriptions[candidate]}</p></div>
                   <Link to="/play" search={{ game: candidate }} aria-label={`${copy.open}: ${name}`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                    className="cd-game-action inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                     {copy.open}<ArrowDownRight aria-hidden="true" className="size-4" />
                   </Link>
                 </li>
@@ -94,7 +92,7 @@ function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {
           <Link to="/apps" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text hover:underline">{copy.developer}</Link>
         </>
       )}
-    </main>
+    </section>
   );
 }
 
@@ -121,10 +119,7 @@ function GameDetail({ game }: { game: PlayGame }) {
       <Link to="/play" search={{}} className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
         <ArrowLeft aria-hidden="true" className="size-4" />{copy.back}
       </Link>
-      <header className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h1 className="text-2xl font-semibold sm:text-3xl">{GAMES[game].name}</h1>
-        <p className="text-sm leading-6 text-muted-foreground">{copy.descriptions[game]}</p>
-      </header>
+      <DeskLead area="play" title={GAMES[game].name} description={copy.descriptions[game]} />
       {game === "pattern-echo" ? <PatternEcho /> : game === "merge-blocks" ? <MergeBlocks /> : <LightGrid />}
       <section className="grid min-w-0 gap-2 rounded-2xl border border-border bg-card p-4">
         <p className="text-sm text-muted-foreground">{copy.local}</p>

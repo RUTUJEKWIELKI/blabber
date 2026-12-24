@@ -54,7 +54,7 @@ export function MergeBlocks() {
         <p className="mt-1 text-sm text-muted-foreground">{intro}</p>
       </header>
       <div className="space-y-4 p-4 sm:p-5">
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <dl className="cd-metrics text-sm">
           {controls.map(([label, value]) => (
             <div key={label} className="min-w-0 rounded-lg border border-border px-3 py-2">
               <dt className="wrap-anywhere text-muted-foreground">{label}</dt>

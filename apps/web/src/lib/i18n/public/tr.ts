@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Çevrimdışısın | incommon",
+  "offline.heading": "Çevrimdışısın",
+  "offline.body": "İnternet bağlantını kontrol edip tekrar dene.",
   "feedPrefs.languages": "Okuma dilleri",
   "feedPrefs.topic": "Konu",
   "feedPrefs.pick": "Bir konu seç",

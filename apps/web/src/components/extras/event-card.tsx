@@ -34,10 +34,12 @@ export function EventCard({
   event,
   currentUserId,
   shared,
+  agenda = false,
 }: {
   event: EventItem;
   currentUserId: string;
   shared?: string[];
+  agenda?: boolean;
 }) {
   const { t, tError, language, formatNumber } = useI18n();
   const invalidate = useInvalidate();
@@ -72,7 +74,11 @@ export function EventCard({
         />
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-[17px] leading-6 font-semibold break-words">{event.title}</h3>
+        {agenda && Number.isFinite(Date.parse(event.startsAt)) && <time className="cd-date" dateTime={event.startsAt} aria-hidden="true">
+          <small>{new Date(event.startsAt).toLocaleDateString(language, {weekday:"short"})}</small>
+          <b>{new Date(event.startsAt).toLocaleDateString(language, {day:"numeric"})}</b>
+        </time>}
+        <h3 className="min-w-0 flex-1 self-center text-[17px] leading-6 font-semibold break-words">{event.title}</h3>
         {mine && (
           <Button
             type="button"

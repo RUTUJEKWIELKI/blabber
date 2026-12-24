@@ -1,45 +1,46 @@
-import type { ReactNode } from "react";
-import styles from "./auth-page-shell.module.css";
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Bookmark, Hash, KeyRound, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { RoomMark } from "@/components/common-room-masthead";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { PublicPreferences } from "@/components/public-preferences";
-import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import styles from "./auth-page-shell.module.css";
 
-const PANEL_POINTS = ["auth.shellFeature1", "auth.shellFeature2", "auth.shellFeature3"] as const;
+const entryFeatures = [
+  ["auth.shellFeature1", UserRound],
+  ["auth.shellFeature2", Bookmark],
+  ["auth.shellFeature3", Hash],
+] as const;
 
-export default function AuthPageShell({ children, registration = false }: { children: ReactNode; registration?: boolean }) {
+/** Keep every auth form first in reading order. Recovery is deliberately quieter. */
+export default function AuthPageShell({ children, registration = false, recovery = false }: {
+  children: ReactNode;
+  registration?: boolean;
+  recovery?: boolean;
+}) {
   const { t, language } = useI18n();
   return (
-    <main lang={language} className="flex min-h-dvh w-full flex-col bg-background text-foreground">
-      <header className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between px-5 pt-[env(safe-area-inset-top)] sm:px-8">
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center rounded-full px-1 text-[22px] font-semibold tracking-[-0.01em] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <BrandWordmark />
-        </Link>
+    <main lang={language} className={styles.page}>
+      <a href="#account-form" className={styles.skip}>{t("nav.skipToContent")}</a>
+      <header className={styles.top}>
+        <Link to="/" className={`${styles.brand} inline-flex min-h-11`}><BrandWordmark /></Link>
         <PublicPreferences />
       </header>
-
-      <section className={registration ? `room-entry ${styles.registration}` : "room-entry"}>
-        <div className="room-entry-form @container/auth">{children}</div>
-        <div className="room-entry-note">
-          <RoomMark className="room-entry-stamp" />
-          <p className="room-display">{t("auth.shellTitle")}</p>
-          <p className="room-entry-description">{t("auth.shellBody")}</p>
-          <ul className="room-entry-points">
-            {PANEL_POINTS.map((point) => (
-              <li key={point}>
-                <Check className="size-4 shrink-0 text-primary-text" strokeWidth={2.2} aria-hidden="true" />
-                <span>{t(point as MessageKey)}</span>
-              </li>
-            ))}
-          </ul>
+      <div className={styles.workspace} data-register={registration || undefined} data-recovery={recovery || undefined}>
+        <div id="account-form" tabIndex={-1} className={`${styles.form} @container/auth`}>
+          {recovery && <span className={styles.recoveryMark} aria-hidden="true"><KeyRound size={20} /></span>}
+          {children}
         </div>
-      </section>
+        {!recovery && <aside className={styles.index} aria-labelledby="entry-heading">
+          <div className={styles.leaf} aria-hidden="true"><i /><i /><i /><i /></div>
+          <div>
+            <h2 id="entry-heading">{t("auth.shellTitle")}</h2>
+            <p>{t("auth.shellBody")}</p>
+          </div>
+          <ul>{entryFeatures.map(([key, Icon]) => <li key={key}><Icon size={18} aria-hidden="true" />{t(key)}</li>)}</ul>
+        </aside>}
+      </div>
     </main>
   );
 }

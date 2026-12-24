@@ -1,3 +1,6 @@
+import { ChevronDown, LifeBuoy, Search } from "lucide-react";
+import { useState } from "react";
+import styles from "@/components/public-support.module.css";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
@@ -16,31 +19,38 @@ export const Route = createFileRoute("/help")({
 function HelpPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLocaleLowerCase();
+  const items = HELP_FAQ.filter(({ qKey, aKey }) => !term || [t(qKey), t(aKey)].some(value => value.toLocaleLowerCase().includes(term)));
   const { data: session } = authClient.useSession();
   const resetTour = useMutation(trpc.beta.setTourState.mutationOptions());
 
   return (
     <PublicShell>
-      <h1 className="text-[22px] font-semibold tracking-[-0.01em] sm:text-[26px]">
-        {t("beta7.helpTitle")}
-      </h1>
-      <p className="mt-3 max-w-prose leading-7 text-muted-foreground">{t("beta7.helpBody")}</p>
-
-      <div className="mt-10 divide-y divide-border border-y border-border">
-        {HELP_FAQ.map((item) => (
-          <details key={item.qKey} className="group py-2">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-              {t(item.qKey)}
-              <span aria-hidden="true" className="text-muted-foreground transition-transform group-open:rotate-45">
-                +
-              </span>
-            </summary>
-            <p className="max-w-prose pb-4 leading-7 text-muted-foreground">{t(item.aKey)}</p>
-          </details>
-        ))}
-      </div>
-
-      <nav aria-label={t("beta7.navHelp")} className="mt-8 flex flex-wrap gap-1">
+      <section className={styles.support} aria-labelledby="help-title">
+        <header className={styles.helpHeading}>
+          <div className={styles.icon} aria-hidden="true"><LifeBuoy size={22} /></div>
+          <div>
+            <h1 id="help-title">{t("beta7.helpTitle")}</h1>
+            <p className={styles.intro}>{t("beta7.helpBody")}</p>
+          </div>
+        </header>
+        <label className={styles.search}>
+          <Search size={18} aria-hidden="true" />
+          <span className="sr-only">{t("nav.search")}</span>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("nav.search")} />
+        </label>
+        <div className={styles.faq}>
+          {items.map(item => (
+            <details key={item.qKey}>
+              <summary>{t(item.qKey)}<ChevronDown size={18} aria-hidden="true" /></summary>
+              <p>{t(item.aKey)}</p>
+            </details>
+          ))}
+          {!items.length && <p role="status" className={styles.intro}>{t("chat.noResults")}</p>}
+        </div>
+      </section>
+      <nav aria-label={t("beta7.navHelp")} className={styles.links}>
         <Link
           to="/changelog"
           className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

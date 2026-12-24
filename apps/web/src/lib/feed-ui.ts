@@ -41,6 +41,7 @@ export function isTaskViewPath(pathname: string): boolean {
     /^\/apps\/?$/.test(pathname) ||
     pathname === "/developers" ||
     pathname.startsWith("/developers/") ||
+    ["/admin", "/studio", "/media", "/live", "/projects", "/boards", "/events", "/play"].some((route) => pathname === route || pathname.startsWith(route + "/")) ||
     pathname === "/personalize" ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/")

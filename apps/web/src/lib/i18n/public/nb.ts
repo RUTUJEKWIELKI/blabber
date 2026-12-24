@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Du er frakoblet | incommon",
+  "offline.heading": "Du er frakoblet",
+  "offline.body": "Sjekk internettilkoblingen og prøv igjen.",
   "feedPrefs.languages": "Lesespråk",
   "feedPrefs.topic": "Emne",
   "feedPrefs.pick": "Velg et emne",

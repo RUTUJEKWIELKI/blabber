@@ -900,7 +900,7 @@ export const en = {
   "users.noUsernameBody": "There is no account with the username @{username}",
   "offline.title": "Offline — incommon",
   "offline.heading": "You are offline",
-  "offline.body": "incommon could not reach the network. Check your connection, then try again — your drafts and settings are stored on this device.",
+  "offline.body": "Check your internet connection, then try again.",
   "nav.messages": "Messages",
   "title.messages": "Messages | incommon",
   "chat.title": "Messages",

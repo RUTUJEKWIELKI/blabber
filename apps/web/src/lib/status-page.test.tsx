@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,11 +76,32 @@ describe("server status", () => {
     expect(screen.getByText(formatDateTime(timestamp, "uk"))).toBeVisible();
     available = false;
     await user.click(screen.getByRole("button", { name: translate("uk", "status.refresh") }));
-    expect(await screen.findByText(translate("uk", "status.unreachable"))).toBeVisible();
+    expect(await screen.findByRole("heading", { name: translate("uk", "status.unreachable") })).toBeVisible();
     expect(screen.queryByText("network details")).toBeNull();
     available = true;
     await user.click(screen.getByRole("button", { name: translate("uk", "status.refresh") }));
     expect(await screen.findByText(translate("uk", "beta7.statusDegraded"))).toBeVisible();
+  });
+
+  it("records only checks made during this visit and does not invent a latency for a failure", async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    openStatus(() => {
+      attempts += 1;
+      if (attempts === 2) throw new Error("offline");
+      return Response.json({ status: "ok" });
+    });
+    await screen.findByRole("heading", { name: translate("pl", "beta7.statusOk") });
+    await user.click(screen.getByText("Pomiary z tej wizyty (1)"));
+    const log = screen.getByRole("list", { name: "Pomiary z tej wizyty" });
+    expect(within(log).getAllByRole("listitem")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: translate("pl", "status.refresh") }));
+    await screen.findByRole("heading", { name: translate("pl", "status.unreachable") });
+    const items = within(log).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(translate("pl", "status.unreachable"));
+    expect(items[0]).not.toHaveTextContent(/ms|HTTP/);
+    expect(items[1]).toHaveTextContent("HTTP 200");
   });
 
   it("keeps the legacy root fallback and leaves unreported services out", async () => {

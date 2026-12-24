@@ -1,3 +1,4 @@
+import { CreateDisclosure } from "@/components/create-disclosure";
 import { motionScrollBehavior, pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
@@ -27,6 +28,7 @@ export function CommonJournal() {
   const [scope, setScope] = useState<Scope>("mine");
   const [year, setYear] = useState(now.getUTCFullYear());
   const [month, setMonth] = useState(now.getUTCMonth() + 1);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -51,7 +53,7 @@ export function CommonJournal() {
   });
 
   const counts = journalDayCounts(entries.data ?? [], year, month);
-  const monthName = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" })
+  const monthName = new Intl.DateTimeFormat(language, { month: "long", year: "numeric", timeZone:"UTC" })
     .format(new Date(Date.UTC(year, month - 1, 1)));
   const shiftMonth = (delta: number) => {
     const next = new Date(Date.UTC(year, month - 1 + delta, 1));
@@ -59,11 +61,12 @@ export function CommonJournal() {
     setMonth(next.getUTCMonth() + 1);
   };
   const weekdayNames = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(language, { weekday: "short" })
+    new Intl.DateTimeFormat(language, { weekday: "short", timeZone:"UTC" })
       .format(new Date(Date.UTC(2026, 11, 14 + i))));
 
   return (
     <div className="space-y-6">
+      <CreateDisclosure open={editorOpen} onOpenChange={setEditorOpen} label={editingId ? t("common.edit") : t("beta5.journalNew")} panelClassName="mt-3">
       <form className={panelCls}
         onSubmit={(e) => {
           e.preventDefault();
@@ -118,15 +121,10 @@ export function CommonJournal() {
               {t("common.cancel")}
             </Button>
           )}
-          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
-            disabled={exportQuery.isFetching}
-            onClick={() => void exportQuery.refetch().then((result) => {
-              if (result.data) downloadJson("incommon-journal.json", result.data);
-            })}>
-            <Download className="size-4" aria-hidden="true" /> {t("beta5.journalExport")}
-          </Button>
+
         </div>
       </form>
+      </CreateDisclosure>
 
       <section className={panelCls} aria-label={t("beta5.journalCalendar")}>
         <div className="flex items-center justify-between gap-2">
@@ -144,7 +142,7 @@ export function CommonJournal() {
             </Button>
           </div>
         </div>
-        <table className="mt-3 w-full text-center text-sm">
+        <table className="cd-calendar mt-3 w-full table-fixed text-center text-sm">
           <thead>
             <tr>{weekdayNames.map((name) => (
               <th key={name} scope="col" className="py-1 font-medium text-muted-foreground">{name}</th>
@@ -156,7 +154,7 @@ export function CommonJournal() {
                 {week.map((day, di) => (
                   <td key={di} className="py-1">
                     {day > 0 && (
-                      <span className={`inline-flex size-9 items-center justify-center rounded-full tabular-nums ${counts.has(day) ? "bg-accent font-semibold" : "text-muted-foreground"}`}
+                      <span className={`inline-flex max-w-full size-9 items-center justify-center rounded-full tabular-nums ${counts.has(day) ? "bg-accent font-semibold" : "text-muted-foreground"}`}
                         aria-label={counts.has(day) ? `${day}: ${counts.get(day)}` : String(day)}>
                         {day}
                       </span>
@@ -167,6 +165,15 @@ export function CommonJournal() {
             ))}
           </tbody>
         </table>
+        <div className="mt-3 border-t border-border pt-3">
+          <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
+            disabled={exportQuery.isFetching}
+            onClick={() => void exportQuery.refetch().then((result) => {
+              if (result.data) downloadJson("incommon-journal.json", result.data);
+            })}>
+            <Download className="size-4" aria-hidden="true" /> {t("beta5.journalExport")}
+          </Button>
+        </div>
       </section>
 
       <div>
@@ -214,6 +221,7 @@ export function CommonJournal() {
                     <div className="mt-3 flex gap-2">
                       <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold"
                         onClick={() => {
+                          setEditorOpen(true);
                           setEditingId(entry.id);
                           setTitle(entry.title);
                           setBody(entry.body);

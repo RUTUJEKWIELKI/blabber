@@ -903,7 +903,7 @@ export const es: Record<MessageKey, string> = {
   "users.noUsernameBody": "No hay ninguna cuenta con el nombre de usuario @{username}",
   "offline.title": "Sin conexión — incommon",
   "offline.heading": "Estás sin conexión",
-  "offline.body": "incommon no pudo conectarse a la red. Comprueba tu conexión e inténtalo de nuevo: tus borradores y ajustes están guardados en este dispositivo.",
+  "offline.body": "Comprueba tu conexión a Internet y vuelve a intentarlo.",
   "nav.messages": "Mensajes",
   "title.messages": "Mensajes | incommon",
   "chat.title": "Mensajes",

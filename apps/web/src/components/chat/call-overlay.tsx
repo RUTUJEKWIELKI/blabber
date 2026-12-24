@@ -1,5 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
-import { Mic, MicOff, MonitorUp, Phone, PhoneOff, PictureInPicture2, Video, VideoOff } from "lucide-react";
+import { Ellipsis, Mic, MicOff, MonitorUp, Phone, PhoneOff, PictureInPicture2, Video, VideoOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -42,6 +42,9 @@ export function CallHost({ myId }: { myId?: string }) {
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const generation = useRef(0);
+  const accepting = useRef(false);
+  const [answering, setAnswering] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -62,6 +65,9 @@ export function CallHost({ myId }: { myId?: string }) {
   }, [call, fullscreenActive, exitFullscreen]);
 
   const cleanup = useCallback(() => {
+    generation.current += 1;
+    accepting.current = false;
+    setAnswering(false);
     pcRef.current?.close();
     pcRef.current = null;
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -78,6 +84,8 @@ export function CallHost({ myId }: { myId?: string }) {
     setSeconds(0);
     setCall(null);
   }, []);
+
+  useEffect(() => cleanup, [cleanup]);
 
   const sendSignal = useCallback(async (type: string, payload: unknown) => {
     const callId = callRef.current?.callId;
@@ -140,11 +148,15 @@ export function CallHost({ myId }: { myId?: string }) {
   );
 
   const setupPeer = useCallback(
-    async (kind: "audio" | "video") => {
+    async (kind: "audio" | "video", attempt: number) => {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: kind === "video",
       });
+      if (attempt !== generation.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return null;
+      }
       localStreamRef.current = stream;
       let iceServers: RTCIceServer[] = [];
       try {
@@ -153,6 +165,7 @@ export function CallHost({ myId }: { myId?: string }) {
       } catch {
         iceServers = [];
       }
+      if (attempt !== generation.current) return null;
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
       for (const track of stream.getTracks()) pc.addTrack(track, stream);
@@ -181,16 +194,25 @@ export function CallHost({ myId }: { myId?: string }) {
   const startOutgoing = useCallback(
     async (conversationId: string, kind: "audio" | "video", name: string) => {
       if (callRef.current) return;
-      setCall({ phase: "outgoing", callId: null, conversationId, kind, name });
+      const attempt = ++generation.current;
+      callRef.current = { phase: "outgoing", callId: null, conversationId, kind, name };
+      setCall(callRef.current);
       try {
-        const pc = await setupPeer(kind);
+        const pc = await setupPeer(kind, attempt);
+        if (!pc || attempt !== generation.current) return;
         const { callId } = await chatClient.startCall.mutate({ conversationId, kind });
+        if (attempt !== generation.current) {
+          // The local call ended while its server ID was being allocated.
+          void chatClient.signal.mutate({ callId, type: "hangup", payload: {} }).catch(() => undefined);
+          return;
+        }
         callRef.current = { phase: "outgoing", callId, conversationId, kind, name };
         setCall(callRef.current);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        await sendSignal("offer", { sdp: offer.sdp });
+        if (attempt === generation.current) await sendSignal("offer", { sdp: offer.sdp });
       } catch {
+        if (attempt !== generation.current) return;
         toast.error(t("chat.cameraDenied"));
         cleanup();
       }
@@ -288,21 +310,32 @@ export function CallHost({ myId }: { myId?: string }) {
   if (!call) return null;
 
   async function accept() {
-    if (!call) return;
+    if (!call || call.phase !== "incoming" || accepting.current) return;
+    const attempt = ++generation.current;
+    accepting.current = true;
+    setAnswering(true);
     try {
-      await setupPeer(call.kind);
+      const pc = await setupPeer(call.kind, attempt);
+      if (!pc || attempt !== generation.current) return;
       setCall({ ...call, phase: "connecting" });
       callRef.current = { ...call, phase: "connecting" };
       // The poll effect immediately replays the persisted offer.
     } catch {
+      if (attempt !== generation.current) return;
       toast.error(t("chat.cameraDenied"));
       cleanup();
+    } finally {
+      if (attempt === generation.current) {
+        accepting.current = false;
+        setAnswering(false);
+      }
     }
   }
 
   async function hangup() {
-    await sendSignal(call?.phase === "incoming" ? "reject" : "hangup", {});
+    const sent = sendSignal(call?.phase === "incoming" ? "reject" : "hangup", {});
     cleanup();
+    await sent;
   }
 
   function toggleMute() {
@@ -331,6 +364,7 @@ export function CallHost({ myId }: { myId?: string }) {
         setSharing(false);
       } else {
         const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        if (pcRef.current !== pc) { screen.getTracks().forEach((item) => item.stop()); return; }
         screenStreamRef.current = screen;
         const [track] = screen.getVideoTracks();
         if (sender && track) {
@@ -340,7 +374,13 @@ export function CallHost({ myId }: { myId?: string }) {
         }
         if (localVideoRef.current) localVideoRef.current.srcObject = screen;
         track?.addEventListener("ended", () => {
-          if (sharing) void toggleShare();
+          if (pcRef.current !== pc || screenStreamRef.current !== screen) return;
+          screenStreamRef.current = null;
+          const camera = localStreamRef.current?.getVideoTracks()[0] ?? null;
+          const currentSender = pc.getSenders().find((item) => item.track === track);
+          if (currentSender) void currentSender.replaceTrack(camera).catch(() => undefined);
+          if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
+          setSharing(false);
         });
         setSharing(true);
       }
@@ -366,7 +406,7 @@ export function CallHost({ myId }: { myId?: string }) {
         ? t("chat.calling", { name: callerName })
         : call.phase === "connecting"
           ? t("chat.callConnecting")
-          : `${t("chat.callInProgress")} · ${formatDuration(seconds)}`;
+          : t("chat.callInProgress");
 
   const controlButton =
     "flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
@@ -398,14 +438,17 @@ export function CallHost({ myId }: { myId?: string }) {
             />
           )}
         </div>
-        <h2 className="mt-4 text-center text-xl font-semibold break-words">{callerName}</h2>
+        <header className="mt-4 flex flex-wrap items-baseline justify-center gap-2">
+          <h2 className="text-center text-xl font-semibold wrap-anywhere">{callerName}</h2>
+          {call.phase === "active" && <time role="timer" aria-live="off" className="rounded-full bg-muted px-2 py-1 text-xs tabular-nums text-muted-foreground">{formatDuration(seconds)}</time>}
+        </header>
         <p className="mt-1 text-center text-sm text-muted-foreground" role="status">
           {statusText}
         </p>
         <div className="sticky bottom-0 mt-5 flex flex-wrap items-center justify-center gap-2 bg-card py-2">
           {call.phase === "incoming" ? (
             <>
-              <Button type="button" className="min-h-12 rounded-full px-5" onClick={() => void accept()}>
+              <Button type="button" className="min-h-12 rounded-full px-5" disabled={answering} onClick={() => void accept()}>
                 <Phone className="size-5" aria-hidden="true" /> {t("chat.acceptCall")}
               </Button>
               <Button type="button" variant="destructive" className="min-h-12 rounded-full px-5" aria-label={t("chat.rejectCall")} onClick={() => void hangup()}>
@@ -425,18 +468,28 @@ export function CallHost({ myId }: { myId?: string }) {
                   <button type="button" aria-label={sharing ? t("chat.stopSharing") : t("chat.shareScreen")} aria-pressed={sharing} className={controlButton} onClick={() => void toggleShare()}>
                     <MonitorUp className="size-5" aria-hidden="true" />
                   </button>
+
+                </>
+              )}
+              <details className="relative">
+                <summary aria-label={t("nav.more")} className={controlButton + " list-none [&::-webkit-details-marker]:hidden"}>
+                  <Ellipsis className="size-5" aria-hidden="true" />
+                </summary>
+                <div className="absolute bottom-full end-0 z-10 mb-2 flex gap-1 rounded-xl border border-border bg-card p-1 shadow-(--shadow-popover)">
+                {call.kind === "video" && document.pictureInPictureEnabled && (
                   <button type="button" aria-label={t("chat.pip")} className={controlButton} onClick={() => void togglePip()}>
                     <PictureInPicture2 className="size-5" aria-hidden="true" />
                   </button>
-                </>
-              )}
-              <FullscreenToggleButton
+                )}
+                <FullscreenToggleButton
                 isFullscreen={fullscreen.isFullscreen}
                 onToggle={() => void fullscreen.toggle()}
                 enterLabel={t("chat.fullscreen")}
                 exitLabel={t("chat.exitFullscreen")}
                 className={controlButton}
               />
+                </div>
+              </details>
               <Button type="button" variant="destructive" className="min-h-12 rounded-full px-5" aria-label={t("chat.hangup")} onClick={() => void hangup()}>
                 <PhoneOff className="size-5" aria-hidden="true" /> {t("chat.hangup")}
               </Button>

@@ -1,3 +1,4 @@
+import "@/components/portal-workspace.css";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen } from "lucide-react";
 
@@ -16,8 +17,8 @@ function AppsPage() {
   const { session } = Route.useRouteContext();
   return (
     <SocialAppShell>
-      <article className="mx-auto max-w-2xl min-w-0 py-4 sm:py-6">
-        <Link to="/developers" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+      <article className="portal-desk">
+        <Link to="/developers" className="portal-utility">
           <ArrowLeft aria-hidden="true" className="size-4" />{t("nav.developers")}
         </Link>
         <BotOAuthAppsSection ownerId={session.data!.user.id} standalone />

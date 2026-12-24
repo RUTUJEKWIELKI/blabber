@@ -245,6 +245,15 @@ export async function adminAccount(browser: Browser): Promise<Account> {
   return { context, page, user };
 }
 
+/** Route navigation is grouped links on desktop and a native section chooser on mobile. */
+export async function selectAdminSection(page: Page, name: string) {
+  const nav = page.getByRole("navigation", { name: "Admin panel", exact: true });
+  await expect(nav).toBeVisible();
+  const chooser = nav.getByRole("combobox");
+  if (await chooser.isVisible()) await chooser.selectOption({ label: name });
+  else await nav.getByRole("link", { name, exact: true }).click();
+}
+
 /**
  * A fresh beta invite code: E2E_INVITE_CODE if provided (must have a use
  * left), otherwise created through the admin panel Beta tab.
@@ -255,7 +264,7 @@ export async function obtainInviteCode(browser: Browser): Promise<string> {
   try {
     const { page } = admin;
     await page.goto("/admin");
-    await page.getByRole("button", { name: "Beta", exact: true }).click();
+    await selectAdminSection(page, "Beta");
     const label = uniqueText("e2e-invite");
     await page.getByLabel(/Label \(optional\)/).fill(label);
     await page.getByLabel(/Max uses/).fill("5");

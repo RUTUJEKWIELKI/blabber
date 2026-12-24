@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Anda sedang offline | incommon",
+  "offline.heading": "Anda sedang offline",
+  "offline.body": "Periksa koneksi internet Anda, lalu coba lagi.",
   "feedPrefs.languages": "Bahasa bacaan",
   "feedPrefs.topic": "Topik",
   "feedPrefs.pick": "Pilih topik",

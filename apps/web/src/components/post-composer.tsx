@@ -1,4 +1,5 @@
 import "./drafting-desk.css";
+import { DraftOutline } from "./draft-outline";
 import { UserAvatar } from "@/components/user-avatar";
 import { Button } from "@blabber/ui/components/button";
 import { AnchoredOverlay } from "@blabber/ui/components/overlay";
@@ -828,6 +829,7 @@ export function PostComposer({
             ))}
           </AnchoredOverlay>
 
+          {standalone && (mode === "article" || mode === "thread") && <DraftOutline mode={mode} source={content} parts={threadParts} field={textareaRef} />}
           {standalone && mode === "article" && (
             <p className="text-xs leading-relaxed text-muted-foreground">{t("format.hint")}</p>
           )}

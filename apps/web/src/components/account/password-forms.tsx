@@ -1,6 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -20,7 +21,7 @@ function Shell({ title, body, children }: { title: string; body: string; childre
       {children}
       <p className="mt-5 border-t border-border pt-2 text-sm">
         <Link to="/login" search={{ returnTo: undefined }} className="inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-          {t("account.backToLogin")}
+          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />{t("account.backToLogin")}
         </Link>
       </p>
     </section>

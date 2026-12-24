@@ -1,4 +1,4 @@
-import { Select } from "@blabber/ui/components/select";
+import "@/components/admin/console.css";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, ArrowLeft, Award, ChartColumn, CircleHelp, FileText, Flag, Gamepad2, History, LayoutDashboard, Megaphone, MessagesSquare, Scale, Search, ShieldCheck, Siren, Users, Wrench } from "lucide-react";
@@ -86,7 +86,8 @@ function AdminPage() {
     return (
       <Link key={item.id} to="/admin" search={{ tab: item.id }}
         onClick={() => setFilter("")}
-        className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium hover:bg-muted ${tab === item.id ? "bg-accent text-primary-text font-semibold" : "text-muted-foreground"}`}
+        className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium hover:bg-muted ${tab === item.id ? "console-destination-active bg-accent text-primary-text font-semibold" : "text-muted-foreground"}`}
+        aria-current={tab === item.id ? "page" : undefined}
         activeOptions={{ exact: true, includeSearch: true }}>
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         {t(item.label)}
@@ -95,8 +96,8 @@ function AdminPage() {
   }
 
   return (
-    <main className="admin-console">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2.5 sm:px-6 sm:py-3">
+    <main className="admin-console console-station">
+      <header className="console-mast flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2.5 sm:px-6 sm:py-3">
         <h1 className="flex min-w-0 items-center gap-2.5 text-lg leading-tight font-bold tracking-tight">
           <ShieldCheck className="size-9 shrink-0 rounded-control bg-accent p-2 text-primary-text" aria-hidden="true" />
           <span className="min-w-0 wrap-anywhere">{t("admin.title")}</span>
@@ -141,10 +142,16 @@ function AdminPage() {
         ) : (
           <>
             <nav aria-label={t("admin.title")} className="min-w-0 border-border bg-card p-3 lg:border-r">
-              <Select className="w-full lg:hidden" aria-label={t("admin.title")} value={tab}
+              <select className="min-h-11 w-full min-w-0 rounded-control border border-input bg-card px-3 text-base focus-visible:outline-2 focus-visible:outline-ring lg:hidden" aria-label={t("admin.title")} value={tab}
                 onChange={event => void navigate({ search: { tab: event.target.value } })}>
-                {allowed.map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
-              </Select>
+                {allowed.filter(item => item.id === "dashboard").map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
+                {groups.map(group => {
+                  const entries = allowed.filter(item => group.tabs.includes(item.id));
+                  return entries.length ? <optgroup key={group.label} label={t(group.label)}>
+                    {entries.map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
+                  </optgroup> : null;
+                })}
+              </select>
               <section className="hidden lg:block">
                 <label className="mb-3 flex min-h-11 items-center gap-2 rounded-control bg-muted px-3 focus-within:ring-2 focus-within:ring-ring">
                   <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -166,7 +173,10 @@ function AdminPage() {
               </section>
             </nav>
             <section key={tab} className="admin-body min-w-0 p-4 sm:p-6">
-              <h2 className="mb-4 text-xl font-semibold">{active && t(active.label)}</h2>
+              {active && <header className="console-page-title">
+                <p>{t(groups.find(group => group.tabs.includes(active.id))?.label ?? "admin.title")}</p>
+                <h2>{t(active.label)}</h2>
+              </header>}
               {tab === "dashboard" && <DashboardTab permissions={me.data.permissions} />}
               {tab === "users" && <UsersTab permissions={me.data.permissions} />}
               {tab === "posts" && <PostsTab />}

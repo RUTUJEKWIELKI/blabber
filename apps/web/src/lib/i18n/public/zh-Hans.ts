@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "当前处于离线状态 | incommon",
+  "offline.heading": "当前处于离线状态",
+  "offline.body": "请检查网络连接，然后重试。",
   "feedPrefs.languages": "阅读语言",
   "feedPrefs.topic": "主题",
   "feedPrefs.pick": "选择主题",

@@ -1,3 +1,4 @@
+import { DeskLead } from "@/components/community-desk/desk";
 import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -12,7 +13,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
@@ -152,13 +152,13 @@ function ProjectList() {
           <EmptyBox>{t("unique.projectEmpty")}</EmptyBox>
         </div>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
           {projects.data.map((project) => (
             <li key={project.id} className={panelCls}>
               <button
                 type="button"
                 onClick={() => void navigate({ search: { project: project.id } })}
-                className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="block w-full min-h-11 cursor-pointer text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <FolderKanban className="size-5 text-primary-text" aria-hidden="true" />
@@ -245,7 +245,7 @@ function ProjectList() {
 }
 
 function ProjectDetail({ projectId }: { projectId: string }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
   const routeNavigate = Route.useNavigate();
   const onError = useOnError();
@@ -543,9 +543,15 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         )}
       </div>
 
+      <nav className="cd-jump" aria-label={t("unique.projectsTitle")}>
+        <a href="#project-members">{t("unique.projectMembersTitle")}</a>
+        {project.isMember && <><a href="#project-board">{t("unique.projectBoard")}</a><a href="#project-files">{t("unique.projectFiles")}</a></>}
+        <a href="#project-updates">{t("unique.projectUpdates")}</a>
+        {project.canManage && project.applications.length > 0 && <a href="#project-applications">{t("unique.projectApplications")}</a>}
+      </nav>
       {project.canManage && project.applications.length > 0 && (
         <>
-          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectApplications")}</h3>
+          <h3 tabIndex={-1} id="project-applications" className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectApplications")}</h3>
           <ul className="mt-3 space-y-3">
             {project.applications.map((application) => (
               <li key={application.id} className={panelCls}>
@@ -576,7 +582,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectMembersTitle")}</h3>
+      <h3 tabIndex={-1} id="project-members" className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectMembersTitle")}</h3>
       <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
         {project.members.map((member) => (
           <li key={member.user?.id ?? member.role} className="flex flex-wrap items-center gap-3 px-4 py-2">
@@ -622,11 +628,11 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
       {project.isMember && (
         <>
-          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectBoard")}</h3>
+          <h3 tabIndex={-1} id="project-board" className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectBoard")}</h3>
           <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
             {COLUMNS.map((column) => (
-              <div key={column.id} className="rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
-                <h4 className="text-sm font-semibold">{t(column.label)}</h4>
+              <div key={column.id} className="cd-lane" data-column={column.id}>
+                <h4>{t(column.label)} <span>{project.tasks.filter((task) => task.column === column.id).length.toLocaleString(language)}</span></h4>
                 <ul className="mt-2 space-y-2">
                   {project.tasks
                     .filter((task) => task.column === column.id)
@@ -714,7 +720,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             </Button>
           </form>
 
-          <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectFiles")}</h3>
+          <h3 tabIndex={-1} id="project-files" className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectFiles")}</h3>
           {!project.files.length ? (
             <div className="mt-3">
               <EmptyBox>{t("unique.projectFilesEmpty")}</EmptyBox>
@@ -780,7 +786,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectUpdates")}</h3>
+      <h3 tabIndex={-1} id="project-updates" className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.projectUpdates")}</h3>
       {!project.updates.length ? (
         <div className="mt-3">
           <EmptyBox>{t("unique.projectUpdatesEmpty")}</EmptyBox>
@@ -849,8 +855,8 @@ function ProjectsPage() {
   const { project } = Route.useSearch();
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("unique.projectsTitle")} subtitle={t("unique.projectsSubtitle")} />
+      <section className="cd-page">
+        <DeskLead area="projects" title={t("unique.projectsTitle")} description={t("unique.projectsSubtitle")} />
         <UniqueNotifications />
         {project ? <ProjectDetail projectId={project} /> : <ProjectList />}
       </section>

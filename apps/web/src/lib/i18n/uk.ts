@@ -903,7 +903,7 @@ export const uk: Record<MessageKey, string> = {
   "users.noUsernameBody": "Немає облікового запису з іменем користувача @{username}",
   "offline.title": "Офлайн — incommon",
   "offline.heading": "Ви офлайн",
-  "offline.body": "incommon не зміг підключитися до мережі. Перевірте з'єднання й спробуйте ще раз — чернетки та налаштування збережено на цьому пристрої.",
+  "offline.body": "Перевірте з’єднання з інтернетом і спробуйте ще раз.",
   "nav.messages": "Повідомлення",
   "title.messages": "Повідомлення | incommon",
   "chat.title": "Повідомлення",

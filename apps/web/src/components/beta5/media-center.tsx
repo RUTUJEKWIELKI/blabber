@@ -4,7 +4,7 @@ import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  ChevronLeft, ChevronRight, Download, PictureInPicture2, RotateCw,
+  ChevronLeft, ChevronRight, Download, Pencil, PictureInPicture2, RotateCw,
   X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +14,8 @@ import { EmptyBox, ErrorLine, inputCls, labelCls, LoadingLine, panelCls } from "
 import {
   canvasFilter, cropRect, DEFAULT_FILTERS, type CropRatio, type PhotoFilters,
 } from "@/lib/beta5";
+import { LocalFilePreview } from "./local-file-preview";
+import { creatorDeskCopy } from "@/lib/i18n/creator-desk";
 import { useI18n } from "@/lib/i18n";
 import { useModal } from "@/lib/use-modal";
 import { trpc } from "@/utils/trpc";
@@ -29,12 +31,14 @@ function Lightbox({ items, index, onClose, onIndex }: {
   items: MediaItem[]; index: number;
   onClose: () => void; onIndex: (index: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const [zoom, setZoom] = useState(1);
   const item = items[index];
   useEffect(() => { setZoom(1); }, [index]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (["ArrowRight", "ArrowLeft"].includes(e.key)) e.preventDefault();
       if (e.key === "ArrowRight") onIndex(Math.min(items.length - 1, index + 1));
       if (e.key === "ArrowLeft") onIndex(Math.max(0, index - 1));
     };
@@ -45,17 +49,17 @@ function Lightbox({ items, index, onClose, onIndex }: {
   if (!item) return null;
   return (
     <OverlayPortal>
-    <div ref={dialogRef} className="fixed inset-0 z-(--layer-overlay) flex flex-col bg-black/90 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
+    <div ref={dialogRef} className="creator-lightbox fixed inset-0 z-(--layer-overlay) bg-black/95 p-3 text-white pb-[max(.75rem,env(safe-area-inset-bottom))]" role="dialog" aria-modal="true"
       aria-label={item.imageAlt ?? t("beta5.mediaTitle")}>
       <div className="flex items-center justify-between gap-2 text-white">
-        <p className="min-w-0 truncate text-sm">{item.author.name} · {index + 1} / {items.length}</p>
+        <p className="min-w-0 truncate text-sm">{item.author.name} · {formatNumber(index + 1)} / {formatNumber(items.length)}</p>
         <div className="flex gap-1">
           <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
-            aria-label={t("beta5.mediaZoomOut")} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>
+            aria-label={t("beta5.mediaZoomOut")} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>
             <ZoomOut className="size-5" aria-hidden="true" />
           </Button>
           <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
-            aria-label={t("beta5.mediaZoomIn")} onClick={() => setZoom((z) => Math.min(4, z + 0.25))}>
+            aria-label={t("beta5.mediaZoomIn")} disabled={zoom >= 4} onClick={() => setZoom((z) => Math.min(4, z + 0.25))}>
             <ZoomIn className="size-5" aria-hidden="true" />
           </Button>
           <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
@@ -64,25 +68,27 @@ function Lightbox({ items, index, onClose, onIndex }: {
           </Button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center gap-2 overflow-auto">
+      <div className="creator-lightbox-stage">
+        <img
+          src={item.imageUrl} alt={item.imageAlt ?? ""}
+          className="max-h-full max-w-full rounded-xl object-contain"
+          style={{ transform: `scale(${zoom})` }}
+          onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
+        />
+      </div>
+      <div className="creator-lightbox-footer">
         <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
           aria-label={t("beta5.mediaPrev")} disabled={index === 0}
           onClick={() => onIndex(index - 1)}>
           <ChevronLeft className="size-6" aria-hidden="true" />
         </Button>
-        <img
-          src={item.imageUrl} alt={item.imageAlt ?? ""}
-          className="max-h-full max-w-full rounded-2xl object-contain transition-transform"
-          style={{ transform: `scale(${zoom})` }}
-          onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
-        />
+        <p className="line-clamp-2 text-center text-sm break-words">{item.content || item.author.name}</p>
         <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 shrink-0 text-white rounded-full font-semibold hover:bg-white/10 hover:text-white"
           aria-label={t("beta5.mediaNext")} disabled={index >= items.length - 1}
           onClick={() => onIndex(index + 1)}>
           <ChevronRight className="size-6" aria-hidden="true" />
         </Button>
       </div>
-      <p className="mx-auto line-clamp-2 max-w-2xl text-center text-sm break-words text-white">{item.content}</p>
     </div>
     </OverlayPortal>
   );
@@ -95,12 +101,14 @@ function PhotoEditor({ item }: { item: MediaItem }) {
   const [crop, setCrop] = useState<CropRatio>("free");
   const [filters, setFilters] = useState<PhotoFilters>(DEFAULT_FILTERS);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const image = new Image();
     image.crossOrigin = "anonymous";
+    setReady(false);
     image.onload = () => {
       setFailed(false);
       const rect = cropRect(image.naturalWidth, image.naturalHeight, crop);
@@ -108,15 +116,17 @@ function PhotoEditor({ item }: { item: MediaItem }) {
       canvas.width = swapped ? rect.height : rect.width;
       canvas.height = swapped ? rect.width : rect.height;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) { setFailed(true); return; }
       ctx.filter = canvasFilter(filters);
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate((rotation * Math.PI) / 180);
       ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height,
         -rect.width / 2, -rect.height / 2, rect.width, rect.height);
+      setReady(true);
     };
     image.onerror = () => setFailed(true);
     image.src = item.imageUrl;
+    return () => { image.onload = null; image.onerror = null; };
   }, [item.imageUrl, rotation, crop, filters]);
 
   const slider = (key: keyof PhotoFilters, label: string, max: number) => (
@@ -129,9 +139,8 @@ function PhotoEditor({ item }: { item: MediaItem }) {
 
   return (
     <div className="mt-3">
-      {failed
-        ? <p className="text-sm text-destructive" role="alert">{t("beta5.mediaEditorError")}</p>
-        : <canvas ref={canvasRef} className="max-h-96 w-full rounded-2xl border border-border object-contain" />}
+      {failed && <p className="text-sm text-destructive" role="alert">{t("beta5.mediaEditorError")}</p>}
+      <canvas hidden={failed} ref={canvasRef} className="max-h-96 w-full rounded-2xl border border-border object-contain" />
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold"
           onClick={() => setRotation((r) => (r + 90) % 360)}>
@@ -145,7 +154,7 @@ function PhotoEditor({ item }: { item: MediaItem }) {
             <option value="4:5">{t("beta5.mediaCropPortrait")}</option>
           </Select>
         </label>
-        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={failed}
+        <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={failed || !ready}
           onClick={() => {
             const canvas = canvasRef.current;
             if (!canvas) return;
@@ -219,14 +228,16 @@ function GalleryOrder({ item }: { item: MediaItem }) {
 }
 
 export function MediaCenter() {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
+  const copy = creatorDeskCopy(language);
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<"mine" | "all">("all");
-  const [lightbox, setLightbox] = useState<number | null>(null);
-  const [selected, setSelected] = useState<MediaItem | null>(null);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [loadedVideo, setLoadedVideo] = useState("");
   const [captionsUrl, setCaptionsUrl] = useState("");
+  const [loadedCaptions, setLoadedCaptions] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const library = useQuery(trpc.beta5.mediaLibrary.queryOptions({ scope }));
@@ -254,15 +265,20 @@ export function MediaCenter() {
     onError: (error) => toast.error(tError(error as never)),
   }));
 
-  const items = (library.data ?? []) as MediaItem[];
+  const items = (library.isSuccess ? library.data : []) as MediaItem[];
+  const slides = items.flatMap(item => Array.from(new Set([item.imageUrl, ...item.gallery])).map(url =>
+    ({...item, imageUrl: url, imageAlt: url === item.imageUrl ? item.imageAlt : null, key: JSON.stringify([item.id, url])})));
+  const index = slides.findIndex(slide => slide.key === previewKey);
+  const selected = items.find(item => item.id === editId);
+  const preferencesReady = prefs.isSuccess && !!prefs.data;
 
   return (
     <div className="space-y-6">
       <section className={panelCls} aria-label={t("beta5.mediaTitle")}>
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("beta5.mediaTitle")}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("beta5.mediaTitle")}>
           {([["all", t("beta5.mediaAll")], ["mine", t("beta5.mediaMine")]] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={scope === id}
-              onClick={() => setScope(id)}
+            <button key={id} type="button" aria-pressed={scope === id}
+              onClick={() => {setScope(id);setPreviewKey(null);setEditId(null);}}
               className={`min-h-11 cursor-pointer rounded-full border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${scope === id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground"}`}>
               {label}
             </button>
@@ -271,19 +287,23 @@ export function MediaCenter() {
         {library.isPending ? <LoadingLine /> : library.isError ? <div className="mt-3"><ErrorLine /></div>
           : items.length === 0 ? <div className="mt-3"><EmptyBox>{t("beta5.mediaEmpty")}</EmptyBox></div>
           : (
-            <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {items.map((item, index) => (
+            <ul className="creator-contact-sheet mt-4">
+              {items.map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => { setLightbox(index); setSelected(item); }}
+                  <button type="button" onClick={() => setPreviewKey(JSON.stringify([item.id,item.imageUrl]))}
                     className="block w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-                    aria-label={item.imageAlt ?? item.content}>
+                    aria-label={item.imageAlt || item.content || `${t("chat.previewPhoto")} · ${item.author.name}`}>
                     <img src={item.imageUrl} alt={item.imageAlt ?? ""} loading="lazy"
-                      className="aspect-square w-full rounded-2xl object-cover" />
+                      className="block" />
                   </button>
-                  <p className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <p className="creator-photo-caption flex min-w-0 flex-wrap items-center justify-between text-xs text-muted-foreground">
                     <span className="truncate">{item.author.name}</span>
+                    <button type="button" className="inline-grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-pressed={editId === item.id}
+                      aria-label={`${t("beta5.mediaEditor")} · ${item.author.name}`} onClick={() => setEditId(current => current === item.id ? null : item.id)}>
+                      <Pencil aria-hidden="true" size={16}/>
+                    </button>
                     <Link to="/posts/$postId" params={{ postId: item.id }}
-                      className="inline-flex min-h-11 shrink-0 items-center font-medium text-primary-text underline-offset-4 hover:underline">
+                      className="inline-flex min-h-11 min-w-0 items-center font-medium break-words text-primary-text underline-offset-4 hover:underline">
                       {t("beta5.mediaOpenPost")}
                     </Link>
                   </p>
@@ -294,20 +314,22 @@ export function MediaCenter() {
         {selected && (
           <div className="mt-6 border-t border-border pt-4">
             <h2 className="text-[17px] leading-6 font-semibold">{t("beta5.mediaEditor")}</h2>
-            <PhotoEditor item={selected} />
+            <PhotoEditor key={selected.id} item={selected} />
             <GalleryOrder item={selected} />
           </div>
         )}
       </section>
 
-      <section className={panelCls} aria-label={t("beta5.mediaVideoUrl")}>
-        <form className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => { e.preventDefault(); setLoadedVideo(videoUrl.trim()); }}>
-          <label className={`${labelCls} min-w-56 flex-1`}>{t("beta5.mediaVideoUrl")}
+      <LocalFilePreview />
+
+      <details className={`creator-player ${panelCls}`}><summary>{copy.player}</summary>
+        <form className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); setLoadedCaptions(captionsUrl.trim()); setLoadedVideo(videoUrl.trim()); }}>
+          <label className={`${labelCls} min-w-0 basis-56 grow`}>{t("beta5.mediaVideoUrl")}
             <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)}
               placeholder="https://…" className={inputCls} />
           </label>
-          <label className={`${labelCls} min-w-56 flex-1`}>{t("beta5.mediaCaptionsUrl")}
+          <label className={`${labelCls} min-w-0 basis-56 grow`}>{t("beta5.mediaCaptionsUrl")}
             <input type="url" value={captionsUrl} onChange={(e) => setCaptionsUrl(e.target.value)}
               placeholder="https://…/captions.vtt" className={inputCls} />
           </label>
@@ -322,14 +344,14 @@ export function MediaCenter() {
               src={loadedVideo}
               controls
               playsInline
-              autoPlay={autoplay !== "never" && !dataSaver}
+              autoPlay={preferencesReady && autoplay !== "never" && !dataSaver}
               muted={autoplay === "muted"}
-              preload={dataSaver ? "none" : "metadata"}
+              preload={!preferencesReady || dataSaver ? "none" : "metadata"}
               className="w-full rounded-2xl bg-black"
               onLoadedMetadata={(e) => { e.currentTarget.playbackRate = videoSpeed; }}
             >
-              {captionsUrl.trim() && (
-                <track kind="captions" src={captionsUrl.trim()} default={captions} />
+              {loadedCaptions && (
+                <track kind="captions" src={loadedCaptions} default={captions} />
               )}
             </video>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -355,9 +377,10 @@ export function MediaCenter() {
             </div>
           </div>
         )}
-      </section>
+      </details>
 
-      <form className={panelCls}
+      <details className={`creator-player ${panelCls}`}><summary>{copy.playback}</summary>
+      {prefs.isPending ? <LoadingLine/> : !preferencesReady ? <ErrorLine/> : <form className="mt-3"
         onSubmit={(e) => {
           e.preventDefault();
           savePrefs.mutate({ autoplay, dataSaver, videoSpeed, captions });
@@ -390,11 +413,12 @@ export function MediaCenter() {
         <Button type="submit" className="mt-3 min-h-11 rounded-full font-semibold" disabled={savePrefs.isPending}>
           {savePrefs.isPending ? t("common.saving") : t("common.save")}
         </Button>
-      </form>
+      </form>}
+      </details>
 
-      {lightbox !== null && (
-        <Lightbox items={items} index={lightbox}
-          onClose={() => setLightbox(null)} onIndex={setLightbox} />
+      {index >= 0 && (
+        <Lightbox items={slides} index={index}
+          onClose={() => setPreviewKey(null)} onIndex={next => setPreviewKey(slides[next]?.key ?? null)} />
       )}
     </div>
   );

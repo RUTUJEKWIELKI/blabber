@@ -1,12 +1,13 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cake, Check, History, ListPlus, Pencil, Star, Trash2, UserMinus, Users, X } from "lucide-react";
+import { Cake, Check, Ellipsis, History, ListPlus, Pencil, Star, Trash2, UserMinus, Users, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyBox, ErrorLine, LoadingLine, PageHeader, UserSearchPicker, inputCls, labelCls } from "@/components/extras/shared";
+import { EmptyBox, ErrorLine, LoadingLine, UserSearchPicker, inputCls, labelCls } from "@/components/extras/shared";
 import { SimpleDialog } from "@/components/post-extras";
+import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -35,8 +36,10 @@ function FriendsPage() {
   const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const overview = useQuery(trpc.social.friendsOverview.queryOptions());
+  const [view, setView] = useState<"people" | "dates" | "lists">("people");
   const [newListName, setNewListName] = useState("");
   const [editingList, setEditingList] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<FriendRow | null>(null);
   const [memoriesFor, setMemoriesFor] = useState<FriendRow | null>(null);
 
   const invalidate = async () => {
@@ -76,9 +79,16 @@ function FriendsPage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("social.friendsTitle")} subtitle={t("social.friendsSubtitle")} />
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={Users} title={t("social.friendsTitle")} subtitle={t("social.friendsSubtitle")}>
+          <DeskModes label={t("social.friendsTitle")} value={view} onChange={setView} options={[
+            {key: "people", label: "social.friendsTitle", count: data?.friends.length},
+            {key: "dates", label: "social.birthdays"},
+            {key: "lists", label: "social.friendLists", count: data?.lists.length},
+          ]} />
+        </DiscoveryHeading>
 
+        {view === "people" && <>
         <div className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-4 sm:p-5">
           <UserSearchPicker
             label={t("social.addFriendTitle")}
@@ -88,6 +98,7 @@ function FriendsPage() {
           />
         </div>
 
+        </>}
         {overview.isPending ? (
           <div className="mt-6">
             <LoadingLine />
@@ -98,6 +109,7 @@ function FriendsPage() {
           </div>
         ) : (
           <>
+            {view === "people" && <>
             {data.incoming.length > 0 && (
               <section aria-label={t("social.incomingRequests")} className="mt-8">
                 <h2 className="text-[17px] leading-6 font-semibold">{t("social.incomingRequests")}</h2>
@@ -150,7 +162,11 @@ function FriendsPage() {
                     <li key={row.user.id} className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-3">
                         <PersonLink row={row} />
-                        <span className="flex max-w-full flex-wrap gap-2">
+                        <details className="discovery-person-actions">
+                          <summary aria-label={`${t("common.more")} · ${row.user.name}`}>
+                            <Ellipsis className="size-5" aria-hidden="true" />
+                          </summary>
+                          <div className="mt-1 flex flex-wrap gap-1">
                           <Button
                             type="button"
                             size="sm"
@@ -172,11 +188,12 @@ function FriendsPage() {
                             variant="ghost"
                             className="min-h-11 text-muted-foreground rounded-full font-semibold"
                             disabled={remove.isPending}
-                            onClick={() => remove.mutate({ userId: row.user.id })}
+                            onClick={() => setRemoving(row)}
                           >
                             <UserMinus className="size-4" aria-hidden="true" /> {t("social.removeFriend")}
                           </Button>
-                        </span>
+                        </div>
+                        </details>
                       </div>
                       {row.since && (
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -191,6 +208,8 @@ function FriendsPage() {
               )}
             </section>
 
+            </>}
+            {view === "dates" && <>
             {anniversaries.length > 0 && (
               <section aria-label={t("social.anniversaries")} className="mt-8">
                 <h2 className="text-[17px] leading-6 font-semibold">{t("social.anniversaries")}</h2>
@@ -251,6 +270,8 @@ function FriendsPage() {
                 ))}
             </section>
 
+            </>}
+            {view === "lists" && <>
             <section aria-label={t("social.friendLists")} className="mt-8">
               <h2 className="text-[17px] leading-6 font-semibold">{t("social.friendLists")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{t("social.friendListsHint")}</p>
@@ -327,10 +348,20 @@ function FriendsPage() {
                 </ul>
               )}
             </section>
+            </>}
           </>
         )}
       </section>
 
+      <SimpleDialog open={Boolean(removing)} title={t("social.removeFriend")} onClose={() => setRemoving(null)}>
+        <p dir="auto" className="wrap-anywhere font-semibold">{removing?.user.name}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={remove.isPending} onClick={() => setRemoving(null)}>{t("common.cancel")}</Button>
+          <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => {
+            if (removing) remove.mutate({ userId: removing.user.id }, { onSuccess: () => setRemoving(null) });
+          }}>{t("social.removeFriend")}</Button>
+        </div>
+      </SimpleDialog>
       <MemoriesDialog friend={memoriesFor} onClose={() => setMemoriesFor(null)} />
     </SocialAppShell>
   );

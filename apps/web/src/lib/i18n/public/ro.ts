@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Nu ai conexiune la internet | incommon",
+  "offline.heading": "Nu ai conexiune la internet",
+  "offline.body": "Verifică-ți conexiunea la internet și încearcă din nou.",
   "feedPrefs.languages": "Limbi de lectură",
   "feedPrefs.topic": "Subiect",
   "feedPrefs.pick": "Alege un subiect",

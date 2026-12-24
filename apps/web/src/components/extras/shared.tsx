@@ -1,14 +1,16 @@
+import "@/components/workspace-states.css";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MessageCircle, Search } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AlertCircle, Inbox, MessageCircle, Search, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { FollowButton } from "@/components/follow-button";
 import { RichText } from "@/components/rich-text";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { usePickerSearch } from "@/lib/picker-search";
 import { trpc } from "@/utils/trpc";
 
 export const inputCls =
@@ -39,29 +41,17 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle: strin
 }
 
 export function EmptyBox({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-2xl border border-border bg-card shadow-(--shadow-card) px-4 py-8 text-center text-sm text-muted-foreground">
-      {children}
-    </p>
-  );
+  return <div className="workspace-list-state"><span className="workspace-state-symbol"><Inbox aria-hidden="true"/></span><span>{children}</span></div>;
 }
 
 export function LoadingLine() {
   const { t } = useI18n();
-  return (
-    <p className="px-4 py-8 text-sm text-muted-foreground" role="status">
-      {t("common.loading")}
-    </p>
-  );
+  return <div className="workspace-list-loading" role="status" aria-busy="true"><span className="workspace-load-status">{t("common.loading")}</span>{[0,1].map(row=><div key={row} className="workspace-load-row" aria-hidden="true"><i/><span><b/><b/></span></div>)}</div>;
 }
 
 export function ErrorLine() {
   const { t } = useI18n();
-  return (
-    <p className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
-      {t("extras.loadError")}
-    </p>
-  );
+  return <div className="workspace-list-error" role="alert"><AlertCircle aria-hidden="true"/><span>{t("extras.loadError")}</span></div>;
 }
 
 /** Translated interest name; unknown slugs fall back to the slug itself. */
@@ -168,60 +158,30 @@ export function UserSearchPicker({
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const results = useQuery({
-    ...trpc.user.search.queryOptions({ query: query.trim() }),
-    enabled: query.trim().length >= 2,
-  });
-  const people = ((results.data ?? []) as PersonUser[]).filter((person) => !excludeIds.includes(person.id));
-  return (
-    <div>
-      <label className={labelCls}>
-        {label}
-        <span className="relative block">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input
-            value={query}
-            maxLength={60}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={placeholder}
-            className={`${inputCls} pl-10`}
-          />
-        </span>
-      </label>
-      {query.trim().length >= 2 && (
-        <div className="mt-2 overflow-hidden rounded-2xl border border-border">
-          {results.isPending ? (
-            <LoadingLine />
-          ) : !people.length ? (
-            <p className="px-4 py-4 text-sm text-muted-foreground">{t("extras.discoverEmpty")}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {people.map((person) => (
-                <li key={person.id}>
-                  <button
-                    type="button"
-                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                    onClick={() => {
-                      onPick(person);
-                      setQuery("");
-                    }}
-                  >
-                    <UserAvatar name={person.name} image={person.image} size="sm" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{person.name}</span>
-                      {person.username && (
-                        <span className="block truncate text-sm text-muted-foreground">@{person.username}</span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const settled = usePickerSearch(query);
+  const results = useQuery({ ...trpc.user.search.queryOptions({ query: settled.query }), enabled: settled.enabled });
+  const people = settled.enabled && results.isSuccess ? ((results.data ?? []) as PersonUser[]).filter(person => !excludeIds.includes(person.id)) : [];
+  const visible = query.trim().length >= 2;
+  const pick = (person: PersonUser) => {
+    if (!settled.enabled || !results.isSuccess) return;
+    onPick(person); setQuery(""); inputRef.current?.focus();
+  };
+  return <div className="min-w-0">
+    <label htmlFor={id} className={labelCls}>{label}</label>
+    <div className="workspace-picker-search"><Search className="size-4" aria-hidden="true"/>
+      <input id={id} ref={inputRef} value={query} maxLength={60} autoComplete="off" onChange={event => setQuery(event.target.value)} placeholder={placeholder} className={inputCls.replace("px-3", "ps-10 pe-11")} aria-controls={visible ? id+"-results" : undefined} onKeyDown={event => {
+        if (event.key === "ArrowDown" && people.length) { event.preventDefault(); listRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); }
+        if (event.key === "Enter" && visible) { event.preventDefault(); if (people.length === 1) pick(people[0]!); }
+      }}/>
+      {query && <button type="button" className="workspace-picker-clear" aria-label={t("common.clear")} onClick={() => {setQuery(""); inputRef.current?.focus();}}><X size={17} aria-hidden="true"/></button>}
     </div>
-  );
+    {visible && <div id={id+"-results"} ref={listRef} className="workspace-picker-results" aria-busy={settled.waiting || results.isPending}>
+      {settled.waiting || results.isPending ? <LoadingLine/> : results.isError ? <><ErrorLine/><Button type="button" variant="ghost" className="min-h-11 m-2" onClick={()=>void results.refetch()}>{t("common.tryAgain")}</Button></> : !people.length ? <EmptyBox>{t("extras.discoverEmpty")}</EmptyBox> : <ul>{people.map(person => <li key={person.id}><button type="button" className="workspace-picker-result" onClick={() => pick(person)}><UserAvatar name={person.name} image={person.image} size="sm"/><span><span className="block truncate text-sm font-semibold">{person.name}</span>{person.username && <span className="block truncate text-sm text-muted-foreground">@{person.username}</span>}</span></button></li>)}</ul>}
+    </div>}
+  </div>;
 }
 
 /** Copy a link and toast the result; clipboard failures stay honest. */

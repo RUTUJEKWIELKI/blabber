@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Bạn đang ngoại tuyến | incommon",
+  "offline.heading": "Bạn đang ngoại tuyến",
+  "offline.body": "Hãy kiểm tra kết nối Internet rồi thử lại.",
   "feedPrefs.languages": "Ngôn ngữ đọc",
   "feedPrefs.topic": "Chủ đề",
   "feedPrefs.pick": "Chọn chủ đề",

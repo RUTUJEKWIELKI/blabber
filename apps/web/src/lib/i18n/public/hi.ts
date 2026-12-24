@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "आप ऑफ़लाइन हैं | incommon",
+  "offline.heading": "आप ऑफ़लाइन हैं",
+  "offline.body": "अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।",
   "feedPrefs.languages": "पढ़ने की भाषाएँ",
   "feedPrefs.topic": "विषय",
   "feedPrefs.pick": "विषय चुनें",

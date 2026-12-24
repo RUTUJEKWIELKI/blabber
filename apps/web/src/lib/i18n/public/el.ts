@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Είσαι εκτός σύνδεσης | incommon",
+  "offline.heading": "Είσαι εκτός σύνδεσης",
+  "offline.body": "Έλεγξε τη σύνδεσή σου στο διαδίκτυο και δοκίμασε ξανά.",
   "feedPrefs.languages": "Γλώσσες ανάγνωσης",
   "feedPrefs.topic": "Θέμα",
   "feedPrefs.pick": "Επιλέξτε θέμα",

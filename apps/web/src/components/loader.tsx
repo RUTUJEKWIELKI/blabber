@@ -10,7 +10,7 @@ export default function Loader({ sessionCheck = false, embedded = false }: { ses
         <RoomMark className="size-12 shrink-0" />
         <span className="room-loader-line" />
       </div>
-      <p className="sr-only">{status}</p>
+      <p aria-hidden="true" className="text-center text-sm font-medium text-muted-foreground">{status}</p>
       <div aria-hidden="true" className="room-loader-sheet">
         {[0, 1, 2].map((row) => (
           <div className="room-loader-row" key={row}>

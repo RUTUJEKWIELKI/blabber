@@ -5,6 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, MessagesSquare } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { CreatorDeskHeader } from "@/components/creator-desk";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
 import { ThreadMuteButton } from "@/components/thread-mute-button";
@@ -35,7 +36,7 @@ function PostPage() {
 
   return (
     <SocialAppShell activePage="home">
-      <section className="py-4 sm:py-6">
+      <section className="creator-desk">
         <Link
           to="/home"
           className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -43,9 +44,8 @@ function PostPage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("common.backHome")}
         </Link>
-        {postQuery.isSuccess && postQuery.isFetchedAfterMount && (
-          <ThreadMuteButton key={"mute:" + postId} postId={postId} />
-        )}
+        {postQuery.isSuccess && postQuery.isFetchedAfterMount && <CreatorDeskHeader icon={MessagesSquare}
+          title={t("postPage.discussion")} actions={<ThreadMuteButton key={"mute:" + postId} postId={postId} />} />}
 
         {postQuery.isPaused && !postQuery.isFetchedAfterMount ? (
           <p role="status" className="mt-4 text-sm text-muted-foreground">{t("offline.heading")}</p>
@@ -96,7 +96,6 @@ function PostPage() {
                 parentId={postQuery.data.post.id}
                 placeholder={t("postPage.replyTo", { name: postQuery.data.post.author.name })}
                 className="mt-3"
-                autoFocus
               />
             </div>
 
@@ -106,7 +105,7 @@ function PostPage() {
                   {t("postPage.noReplies")}
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="creator-replies">
                   {(postQuery.data.replies as FeedPost[]).map((reply) => (
                     <PostCard
                       key={reply.id}

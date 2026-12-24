@@ -1,6 +1,7 @@
 /* incommon service worker: app-shell cache only.
    Navigations are network-first with an offline fallback; API, tRPC and
    auth traffic is never cached. Bump CACHE_VERSION to invalidate. */
+// Re-install the updated offline kit without evicting valid hashed bundles.
 const CACHE_VERSION = "v4";
 const CACHE_NAME = `incommon-shell-${CACHE_VERSION}`;
 const SHELL_URLS = [

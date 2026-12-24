@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Nincs internetkapcsolat | incommon",
+  "offline.heading": "Nincs internetkapcsolat",
+  "offline.body": "Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
   "feedPrefs.languages": "Olvasási nyelvek",
   "feedPrefs.topic": "Téma",
   "feedPrefs.pick": "Válassz témát",

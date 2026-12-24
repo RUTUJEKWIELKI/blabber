@@ -150,7 +150,7 @@ function ParticipantTile({ tile, speakerId }: { tile: Tile; speakerId: string | 
   return (
     <figure
       className={cn(
-        "relative overflow-hidden rounded-2xl border bg-card",
+        "relative min-w-0 overflow-hidden rounded-2xl border bg-card",
         tile.isSpeaking ? "border-primary" : "border-border",
       )}
     >
@@ -161,12 +161,12 @@ function ParticipantTile({ tile, speakerId }: { tile: Tile; speakerId: string | 
             autoPlay
             playsInline
             muted={tile.isLocal}
-            className="h-full w-full object-cover"
+            className={tile.isScreen ? "h-full w-full object-contain" : "h-full w-full object-cover"}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center px-4 text-center">
-            <span className="text-[17px] leading-6 font-semibold text-muted-foreground">
-              {tile.name}
+            <span aria-hidden="true" className="grid size-16 place-content-center rounded-2xl bg-card text-2xl font-semibold text-primary-text">
+              {Array.from(tile.name.trim())[0]}
             </span>
           </div>
         )}
@@ -292,12 +292,10 @@ export function RoomStage({
     ] as const;
     for (const event of events) room.on(event, refresh);
     room.on(RoomEvent.Connected, () => {
-      setConnection("connected");
-      refresh();
+      if (!cancelled) { setConnection("connected"); refresh(); }
     });
     room.on(RoomEvent.Disconnected, () => {
-      setConnection("disconnected");
-      refresh();
+      if (!cancelled) { setConnection("disconnected"); refresh(); }
     });
 
     void (async () => {
@@ -305,21 +303,23 @@ export function RoomStage({
         await room.connect(url, token, {
           rtcConfig: iceServers.length ? { iceServers } : undefined,
         });
-        if (cancelled) return;
+        if (cancelled) { await room.disconnect(); return; }
         setConnection("connected");
         if (canPublish) {
           // Mic first, then camera; a denied camera must not kill audio.
           await room.localParticipant
             .setMicrophoneEnabled(true, audioOptions(prefsRef.current))
             .catch(() => undefined);
+          if (cancelled) { await room.disconnect(); return; }
           await room.localParticipant
             .setCameraEnabled(true, {
               deviceId: prefsRef.current.cameraId ?? undefined,
             })
             .catch(() => undefined);
         }
-        setDevices(await listDevices());
-        refresh();
+        if (cancelled) { await room.disconnect(); return; }
+        const available = await listDevices();
+        if (!cancelled) { setDevices(available); refresh(); }
       } catch (error) {
         if (!cancelled) {
           setConnection("disconnected");
@@ -437,7 +437,7 @@ export function RoomStage({
       ref={fullscreen.ref}
       className={fullscreen.isFullscreen ? `${fullscreen.className} overflow-y-auto overscroll-contain bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]` : undefined}
     >
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground" role="status">
         <Signal className="size-4" aria-hidden="true" />
         <span>
           {connection === "connected"
@@ -464,24 +464,24 @@ export function RoomStage({
         )}
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={tiles.length < 2 ? "mt-3 grid" : "mt-3 grid gap-3 sm:grid-cols-2"}>
         {tiles.map((tile) => (
           <ParticipantTile key={tile.key} tile={tile} speakerId={prefs.speakerId} />
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2" role="group" aria-label={t("live.devices")}>
         {canPublish && (
           <>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleMic()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={connection !== "connected"} onClick={() => void toggleMic()}>
               {micOn ? <MicOff className="size-4" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
               {micOn ? t("live.mute") : t("live.unmute")}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleCamera()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={connection !== "connected"} onClick={() => void toggleCamera()}>
               {cameraOn ? <VideoOff className="size-4" aria-hidden="true" /> : <Video className="size-4" aria-hidden="true" />}
               {cameraOn ? t("live.cameraOff") : t("live.cameraOn")}
             </Button>
-            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => void toggleShare()}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={connection !== "connected"} onClick={() => void toggleShare()}>
               <MonitorUp className="size-4" aria-hidden="true" />
               {sharing ? t("live.stopSharing") : t("live.shareScreen")}
             </Button>

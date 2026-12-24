@@ -1,3 +1,5 @@
+import { Compass, CircleAlert } from "lucide-react";
+import support from "@/components/public-support.module.css";
 import { ExternalLinks } from "@/components/external-link";
 import { Theme } from "@astryxdesign/core/theme";
 import { Toaster } from "@blabber/ui/components/sonner";
@@ -116,8 +118,10 @@ function AppNotifications() {
 function NotFoundComponent() {
   const { t } = useI18n();
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-16 sm:py-24">
-      <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">404</p>
+    <main className={support.noticePage}>
+    <section className={support.notice}>
+      <span className={support.icon} aria-hidden="true"><Compass size={22}/></span>
+      <p className="text-sm font-semibold text-muted-foreground">404</p>
       <h1 className="v3-title mt-2">
         {t("root.notFoundTitle")}
       </h1>
@@ -138,6 +142,7 @@ function NotFoundComponent() {
           {t("nav.explore")}
         </Link>
       </div>
+    </section>
     </main>
   );
 }
@@ -147,8 +152,10 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-16 sm:py-24">
-      <p className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+    <main className={support.noticePage}>
+    <section className={support.notice}>
+      <span className={support.icon} aria-hidden="true"><CircleAlert size={22}/></span>
+      <p className="text-sm font-semibold text-muted-foreground">
         {t("root.errorEyebrow")}
       </p>
       <h1 className="v3-title mt-2">
@@ -174,6 +181,7 @@ function RootErrorComponent({ error, reset }: ErrorComponentProps) {
           {t("nav.homeShort")}
         </Link>
       </div>
+    </section>
     </main>
   );
 }

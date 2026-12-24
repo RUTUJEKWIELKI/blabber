@@ -12,7 +12,7 @@ export const Route = createFileRoute("/forgot-password")({
 
 function RouteComponent() {
   return (
-    <AuthPageShell>
+    <AuthPageShell recovery>
       <ForgotPasswordForm />
     </AuthPageShell>
   );

@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "Du är offline | incommon",
+  "offline.heading": "Du är offline",
+  "offline.body": "Kontrollera din internetanslutning och försök igen.",
   "feedPrefs.languages": "Lässpråk",
   "feedPrefs.topic": "Ämne",
   "feedPrefs.pick": "Välj ett ämne",

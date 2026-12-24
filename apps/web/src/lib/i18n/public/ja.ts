@@ -1,6 +1,9 @@
 import type { EntryDictionary } from "./dictionary";
 
 export default {
+  "offline.title": "オフラインです | incommon",
+  "offline.heading": "オフラインです",
+  "offline.body": "インターネット接続を確認して、もう一度お試しください。",
   "feedPrefs.languages": "閲覧する言語",
   "feedPrefs.topic": "トピック",
   "feedPrefs.pick": "トピックを選択",
