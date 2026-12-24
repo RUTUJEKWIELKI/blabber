@@ -28,7 +28,7 @@ model SecureConversation {
   epoch Int @default(1)
   archiveMemberIds String[] @default([])
   archiveClosedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)"))
   generations SecureConversationGeneration[]
   @@map("secure_conversation")
 }
@@ -43,7 +43,7 @@ model SecureConversationGeneration {
   mxids String[]
   status String @default("pending")
   roomId String? @unique
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)"))
   activatedAt DateTime?
   invalidatedAt DateTime?
   pendingSendId String?
@@ -59,7 +59,7 @@ model SecureConversationConsent {
   userId String
   mxid String
   generation SecureConversationGeneration @relation(fields: [conversationId, epoch], references: [conversationId, epoch], onDelete: Cascade, onUpdate: Restrict)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)"))
   @@id([conversationId, epoch, userId])
   @@map("secure_conversation_consent")
 }

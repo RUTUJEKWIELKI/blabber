@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 
-import { bindIdentityVerificationGrant, identityAuthorizeParams, localIdentityCallbacks, identityAuthorization, identityConsentTicket, signedIdentityRequest, validIdentityCallback, validIdentityTicket } from "@blabber/auth/identity-provider";
+import { bindIdentityVerificationGrant, identityAuthorizeParams, localIdentityCallbacks, identityAuthorization, signedIdentityRequest, validIdentityCallback } from "@blabber/auth/identity-provider";
 import type { Database } from "@blabber/db";
 import Fastify from "fastify";
 
@@ -46,17 +46,8 @@ test("redirects are byte-exact HTTPS URLs, with exact loopback HTTP only in expl
   for (const uri of ["http://localhost.reader.test/","http://127.0.0.2/","http://0.0.0.0/"]) assert.equal(validIdentityCallback(uri,true),false);
 });
 
-test("consent approval is bound to the reviewed session and exact signed parameters", async () => {
-  const q = authorization().toString();
-  const ticket = identityConsentTicket(secret,"session-a",q);
-  assert.equal(validIdentityTicket(secret,"session-a",q,ticket),true);
-  assert.equal(validIdentityTicket(secret,"session-b",q,ticket),false);
-  assert.equal(validIdentityTicket(secret,"session-a",q+"&prompt=consent",ticket),false);
-  assert.equal(validIdentityTicket(secret+"-different","session-a",q,ticket),false);
-  const forged = (ticket[0] === "A" ? "B" : "A") + ticket.slice(1);
-  assert.equal(validIdentityTicket(secret,"session-a",q,forged),false);
-  for (const bad of [null, "", "a", "🌿".repeat(43), "a".repeat(44)]) assert.equal(validIdentityTicket(secret,"session-a",q,bad),false);
-  assert.equal(await signedIdentityRequest({} as Database,q,secret),null);
+test("unsigned requests never produce a consent preview", async () => {
+  assert.equal(await signedIdentityRequest({} as Database,authorization().toString(),secret),null);
 });
 
 type Client = {clientId:string;userId:string;name:string;redirectUris:string[];requirePKCE:boolean;skipConsent:boolean;tokenEndpointAuthMethod:string};

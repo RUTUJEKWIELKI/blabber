@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { consumeIdentityConsentTicket } from "./identity-consent";
 import { oauthProvider, verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import type { Database } from "@blabber/db";
 import { APIError, getAuthoritativeSessionFromCtx } from "better-auth/api";
@@ -79,21 +79,6 @@ export async function signedIdentityRequest(db: Database, query: unknown, secret
   return app && parsed.redirectUri === app.redirectUri ? {...app,scopes:parsed.scopes} : null;
 }
 
-/** Never expose a session ID. Approval is valid only for the account and exact signed request reviewed.
- * This is a domain-separated message authentication code with the server secret,
- * not a password hash: the signed authorization query contains public OIDC
- * transaction parameters, not a password. Do not substitute a password KDF for
- * the MAC. The provider separately verifies the signed request and expiration.
- */
-export function identityConsentTicket(secret: string, sessionId: string, query: string) {
-  return createHmac("sha256", secret).update(JSON.stringify(["incommon:identity-consent:v1",sessionId,query])).digest("base64url");
-}
-
-export function validIdentityTicket(secret: string, sessionId: string, query: string, candidate: unknown) {
-  if (typeof candidate !== "string" || !/^[\w-]{43}$/.test(candidate)) return false;
-  return timingSafeEqual(Buffer.from(identityConsentTicket(secret,sessionId,query)),Buffer.from(candidate));
-}
-
 type EndpointCtx = Parameters<typeof getAuthoritativeSessionFromCtx>[0];
 
 /** Defense in depth: no native provider admin surface, arbitrary claims, external metadata, or session JWT minting. */
@@ -123,7 +108,7 @@ export async function checkIdentityRequest(ctx: EndpointCtx, db: Database, env: 
         ctx.body?.scope !== undefined) return identityError("BAD_REQUEST","invalid_request");
     const s = await getAuthoritativeSessionFromCtx(ctx);
     if (!s || !await activeIdentityAccount(db,s.user.id)) return identityError("FORBIDDEN","access_denied");
-    if (path === "/oauth2/consent" && !validIdentityTicket(env.BETTER_AUTH_SECRET,s.session.id,signed,
+    if (path === "/oauth2/consent" && !await consumeIdentityConsentTicket(db,s.session.id,signed,
       ctx.headers?.get("x-identity-consent"))) return identityError("FORBIDDEN","consent_changed");
   }
   if (path === "/oauth2/token") {

@@ -67,6 +67,8 @@ Implement `pending.save` and `pending.take` using a short-lived, per-browser ses
 
 `finish` verifies the authorization response, ID token signature, issuer, audience, expiry and nonce through the library. Only after it succeeds, look up your local account by the **pair `(issuer, subject)`**, rotate the local session ID and redirect to a clean URL. Never auto-link accounts by display name, handle or an email supplied by the browser. Log neither full callbacks nor tokens. If consent is denied, the session is lost, or validation fails, do not create a local session; let the visitor try again.
 
+Incommon issues a fresh, single-use consent ticket only after the signed request has been reviewed in the signed-in session. Its five-minute limit does not extend the provider request's expiry. An accepted or declined ticket cannot be submitted again. After an expired review or lost response, start a fresh review; never automatically resend the old decision.
+
 For optional profile data, request `openid profile` and, **after validating the ID token**, call `oidc.fetchUserInfo(config, tokens.access_token, claims.sub)` in `finish`. The client checks that UserInfo describes the same subject. Treat missing profile fields as normal. An ID token is an assertion for **your** client, not a Bot API bearer. Discard tokens when you no longer need them.
 
 ## End access
