@@ -20,6 +20,13 @@ permissions:
 
 jobs:
   disposable-browser:
+    name: Native MLS browser (${{ matrix.mode }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each mode needs its own fresh runner/network namespace. A just-closed
+        # fixture can otherwise leave port 3001 in use until TCP teardown.
+        mode: [cutover, required]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -68,6 +75,7 @@ jobs:
           } >> "$GITHUB_ENV"
           pnpm exec playwright install --with-deps chromium
       - name: Verify native cutover from ordinary Messages across real browsers
+        if: matrix.mode == 'cutover'
         run: |
           chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
           test -x "$chromium_path"
@@ -79,6 +87,7 @@ jobs:
           NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
           bash scripts/native-mls-local-browser.sh
       - name: Verify native-required private creation and legacy continuity
+        if: matrix.mode == 'required'
         run: |
           chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
           test -x "$chromium_path"
