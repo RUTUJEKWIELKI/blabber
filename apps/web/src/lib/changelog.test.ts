@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CHANGELOG_URL, fetchChangelog, localizeEntry } from "./changelog";
+import { CHANGELOG_URL, SOURCE_LABEL, changelogSources, fetchChangelog, localizeEntry } from "./changelog";
 import { SUPPORTED_LANGUAGES } from "./preferences";
 
 const source = readFileSync(resolve(import.meta.dirname, "../../public/changelog.json"), "utf8");
@@ -30,6 +30,37 @@ describe("public changelog feed", () => {
         expect(notes.items.every((item) => item.trim().length > 0)).toBe(true);
       }
     }
+  });
+
+  it("preserves historical permalinks, sources all eight archive days and distinguishes the first release", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(source)));
+    const entries = await fetchChangelog();
+    const archived = entries.filter((entry) => entry.date <= "2026-12-22");
+    expect(Object.keys(SOURCE_LABEL).sort()).toEqual([...SUPPORTED_LANGUAGES].sort());
+    expect(archived.map((entry) => entry.date)).toEqual([
+      "2026-12-22", "2026-12-21", "2026-12-18", "2026-12-17",
+      "2026-12-16", "2026-12-15", "2026-12-14", "2026-12-13",
+    ]);
+    for (const entry of archived) {
+      const urls = changelogSources(entry).map((s) => s.href);
+      expect(urls.length).toBeGreaterThan(0);
+      expect(new Set(urls).size).toBe(urls.length);
+      expect(urls.every((url) => /^https:\/\/github\.com\/RUTUJEKWIELKI\/blabber\/(?:pull\/[1-9]\d*|commit\/[a-f0-9]{40})$/.test(url))).toBe(true);
+    }
+    const first = archived.find((entry) => entry.id === "0.1.0")!;
+    expect(changelogSources(first)[0].href).toContain("/commit/317ba3b");
+    expect(first.translations.en.items.join(" ")).not.toMatch(/polls|six interface languages/i);
+    const second = archived.find((entry) => entry.id === "0.2.0")!;
+    expect(second.translations.en.items.join(" ")).toMatch(/polls/);
+    const invitations = archived.find((entry) => entry.id === "2026-12-21")!;
+    expect(changelogSources(invitations)).toContainEqual({ label: "#53", href: "https://github.com/RUTUJEKWIELKI/blabber/pull/53" });
+  });
+
+  it("rejects arbitrary URLs or abbreviated hashes in commit evidence", async () => {
+    const data = JSON.parse(source);
+    data.entries[0].commits = ["not-a-commit"];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
+    await expect(fetchChangelog()).rejects.toThrow();
   });
 
   it("uses English and the matching language tag when notes are not translated", async () => {

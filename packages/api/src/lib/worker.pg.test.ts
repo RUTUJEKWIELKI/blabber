@@ -168,7 +168,8 @@ test("worker sweeps against local PostgreSQL", {
     const counts = await Promise.all([publishDueMessages(db, now, quiet), publishDueMessages(db, now, quiet)]);
     assert.equal(counts[0]! + counts[1]!, 1);
     assert.equal(await publishDueMessages(db, now, quiet), 0);
-    assert.equal(await db.job.count({ where: { dedupeKey: "push-message:" + scheduled } }), 1);
+    const pushed = await db.job.findUniqueOrThrow({ where: { dedupeKey: "push-message:" + scheduled } });
+    assert.deepEqual(pushed.payload, { userIds: [recipientId], messageId: scheduled });
     assert.equal(await db.job.count({ where: { dedupeKey: "push-message:" + expired } }), 0);
     assert.equal((await db.messageMeta.findUniqueOrThrow({ where: { messageId: scheduled } })).publishedAt?.getTime(), now.getTime());
 

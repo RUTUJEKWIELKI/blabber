@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_auth/live")({
 function LiveRoute() {
   const { session } = Route.useRouteContext();
   return (
-    <SocialAppShell activePage="messages">
+    <SocialAppShell activePage="live">
       <LivePage myId={session.data?.user.id} />
     </SocialAppShell>
   );

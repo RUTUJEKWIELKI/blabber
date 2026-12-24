@@ -30,3 +30,15 @@ export const officialInboxCopy = {
   "zh-Hans": ["incommon 官方公告", "欢迎来到 incommon！这是发布服务消息的只读频道。我们绝不会在此索要你的密码或登录验证码。"],
   "zh-Hant": ["incommon 官方公告", "歡迎來到 incommon！這是發布服務消息的唯讀頻道。我們絕不會在這裡索取你的密碼或登入驗證碼。"],
 } satisfies Record<LanguagePreference, readonly [title: string, welcome: string]>;
+
+export const officialReadOnly = {
+  en: "Read-only conversation", pl: "Rozmowa tylko do odczytu", de: "Unterhaltung mit Lesezugriff",
+  es: "Conversación de solo lectura", fr: "Conversation en lecture seule", uk: "Розмова лише для читання",
+  cs: "Konverzace pouze pro čtení", da: "Samtale med skrivebeskyttelse", el: "Συνομιλία μόνο για ανάγνωση",
+  fi: "Vain luku -keskustelu", hi: "यह बातचीत केवल पढ़ने के लिए है", hu: "Csak olvasható beszélgetés",
+  id: "Percakapan hanya baca", it: "Conversazione di sola lettura", ja: "読み取り専用の会話",
+  ko: "읽기 전용 대화", nb: "Skrivebeskyttet samtale", nl: "Gesprek alleen-lezen",
+  "pt-BR": "Conversa somente leitura", ro: "Conversație doar pentru citire", sv: "Skrivskyddad konversation",
+  th: "การสนทนาแบบอ่านอย่างเดียว", tr: "Salt okunur sohbet", vi: "Cuộc trò chuyện chỉ đọc",
+  "zh-Hans": "只读对话", "zh-Hant": "唯讀對話",
+} satisfies Record<LanguagePreference, string>;

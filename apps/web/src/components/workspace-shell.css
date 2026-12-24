@@ -1,0 +1,92 @@
+/* The social workspace uses the user's existing palette and density. No
+   fixed brand colors, new dependencies or layout shifts on interaction. */
+@layer utilities {
+  .social-shell .workspace-nav-link {
+    isolation: isolate;
+    border: 1px solid transparent;
+    color: var(--muted-foreground);
+  }
+  .social-shell .workspace-nav-link:hover { color: var(--foreground); }
+  .social-shell .workspace-nav-link[aria-current="page"] {
+    color: var(--primary-text);
+    background: var(--accent);
+    box-shadow: none;
+    border-color: color-mix(in srgb, var(--primary) 23%, var(--border));
+  }
+  .social-shell .workspace-nav-marker {
+    position: absolute;
+    inset-inline-start: .25rem;
+    inset-block: .7rem;
+    width: .2rem;
+    background: var(--primary);
+    border-radius: 100px;
+  }
+  .social-shell .workspace-nav-link:not([aria-current="page"]) .workspace-nav-marker { display: none; }
+  .social-shell .workspace-compose {
+    border-radius: .8rem;
+    background: var(--primary-text);
+    color: var(--card);
+  }
+  .social-shell .workspace-compose:hover { background: var(--foreground); }
+  .social-shell .workspace-compose:active { background: var(--foreground); }
+  .social-shell .workspace-rail-card {
+    min-width: 0;
+    border-radius: var(--radius-panel);
+    padding-inline: .9rem;
+    background: var(--card);
+  }
+  .social-shell .workspace-rail-card > summary {
+    display: flex;
+    list-style: none;
+    align-items: center;
+    min-width: 0;
+    gap: .55rem;
+  }
+  .social-shell .workspace-rail-card > summary::-webkit-details-marker { display: none; }
+  .social-shell .workspace-rail-card > summary svg { flex: none; }
+  .social-shell .workspace-rail-card > summary .workspace-rail-chevron { margin-inline-start: auto; }
+  .social-shell .workspace-rail-card[open] > summary .workspace-rail-chevron { transform: rotate(180deg); }
+  .social-shell .workspace-rail-card[open] > summary { border-bottom: 1px solid var(--border); }
+  .social-shell .workspace-rail-person + .workspace-rail-person { border-top: 1px solid var(--border); }
+  .social-shell .workspace-rail-person button {
+    min-block-size: 2.75rem;
+    max-inline-size: 8rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: .75rem;
+  }
+  .social-shell .workspace-rail-card [role="option"][aria-selected="true"] { background: var(--accent); color: var(--foreground); }
+  @media (width >= 48rem) {
+    .social-shell .workspace-nav-link { border-radius: .8rem; }
+    .social-shell .workspace-nav-link[aria-current="page"]:before { content: none; }
+    .social-shell .workspace-account-card {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: .85rem;
+    }
+  }
+  @media (48rem <= width < 64rem) {
+    .social-shell .workspace-nav-marker { inset-inline-start: .15rem; width: .16rem; }
+  }
+  @media (width >= 64rem) {
+    .social-shell .workspace-nav-group {
+      width: 100%;
+      padding-block-start: .65rem;
+      margin-block-start: .45rem;
+      border-block-start: 1px solid var(--border);
+    }
+  }
+  @media (width < 48rem) {
+    .social-shell .workspace-nav-link[aria-current="page"] {
+      border-color: transparent;
+      background: transparent;
+    }
+    .social-shell .workspace-nav-marker { display: none; }
+    .social-shell .workspace-mobile-header { border-color: var(--border); }
+  }
+}
+
+@layer components {
+  .workspace-offline-banner { display:flex; align-items:center; gap:.625rem; min-block-size:2.75rem; margin-block:.6rem; padding:.7rem 1rem; border:1px solid var(--border); border-radius:.85rem; background:var(--card); color:var(--muted-foreground); font-size:.875rem; overflow-wrap:anywhere; }
+  .workspace-offline-banner svg { flex:none; }
+}

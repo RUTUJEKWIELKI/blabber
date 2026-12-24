@@ -1,3 +1,4 @@
+import { liveFeedPreferences } from "@/lib/feed-preview";
 import { pageScroller } from "@/lib/page-scroll";
 import { Button } from "@blabber/ui/components/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { PostCard } from "./post-card";
 import { FeedSkeleton } from "./skeletons";
 import { useQuiet, useQuietUsageTracker, useQuietUsedMinutes } from "./unique/quiet";
 
-export type FeedSort = "latest" | "top" | "recommended";
+export type FeedSort = "latest" | "top" | "recommended" | "discovery";
 
 export function PostFeed({
   currentUserId,
@@ -143,11 +144,13 @@ export function PostFeed({
   // no matching newSince count; never show that badge for them.
   const newestAt = pages?.[0]?.items.reduce<string>((latest, post) =>
     post.createdAt > latest ? post.createdAt : latest, "");
-  const allowNew = Boolean(homeStream) && effectiveSort !== "top" && mediaFilter === "all";
+  const preferenceFiltered = !following && effectiveSort === "recommended" && liveFeedPreferences();
+  const allowNew = Boolean(homeStream) && !preferenceFiltered && effectiveSort !== "top" &&
+    effectiveSort !== "discovery" && mediaFilter === "all";
   const canKeepPosts = verified && Boolean(feedQuery.data) && shouldRetryQuery(0, feedQuery.error);
   const reading = useFeedReading({
     stream: homeStream, viewer: currentUserId, fresh, newest: newestAt ?? "",
-    ranked: effectiveSort === "recommended" && !following,
+    ranked: (effectiveSort === "recommended" || effectiveSort === "discovery") && !following,
     deferNew: allowNew, verified: verified && (!isError || canKeepPosts),
   });
   const { posts, since } = reading;

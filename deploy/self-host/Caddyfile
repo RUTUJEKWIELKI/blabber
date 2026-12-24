@@ -30,6 +30,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# Review drafts are not effective policies or search-indexable pages.
+	@legalDraft path /terms /terms/ /privacy /privacy/ /community-guidelines /community-guidelines/
+	header @legalDraft X-Robots-Tag "noindex, nofollow"
 	import access_log
 	# /events is also an SPA route; the web client uses /api/events for SSE.
 	handle /api/events {
@@ -65,7 +68,13 @@
 	handle @communityInvite {
 		reverse_proxy server:3000
 	}
-	@api path /api/* /trpc /trpc/* /health /link-preview /s /s/* /embed/* /embed.js /og/* /oembed /sitemap.xml /robots.txt /rss/* /feed/*
+	@identityInteraction path /identity/login /identity/login/ /identity/consent /identity/consent/
+	header @identityInteraction {
+		>Referrer-Policy no-referrer
+		>Cache-Control "private, no-store"
+		>X-Robots-Tag "noindex, nofollow"
+	}
+	@api path /.well-known/oauth-authorization-server/api/auth /api/* /trpc /trpc/* /health /link-preview /s /s/* /embed/* /embed.js /og/* /oembed /sitemap.xml /robots.txt /rss/* /feed/*
 	handle @api {
 		reverse_proxy server:3000
 	}

@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import type { Context } from "../context";
 import { protectedProcedure, router } from "../index";
+import { acceptsDiscoveryLanguage, discoveryPlan, publicSmallCreators, surfaceSmallCreators } from "../lib/for-you-discovery";
+import { readFeedPreferences } from "../lib/feed-preferences";
 import { prepareRecommendations, rankFeed, rankTrendingTags } from "../lib/feed-ranking";
 import { isAskQuestion } from "../lib/ask-feedback";
 import { notify, notifyPostPublished } from "../lib/notifications";
@@ -229,7 +231,7 @@ export const postRouter = router({
         likedById: z.string().nullish(),
         bookmarkedOnly: z.boolean().default(false),
         repliesByAuthorId: z.string().nullish(),
-        sort: z.enum(["latest", "top", "recommended"]).default("latest"),
+        sort: z.enum(["latest", "top", "recommended", "discovery"]).default("latest"),
         pinnedOnly: z.boolean().default(false),
         mediaFilter: z.enum(["all", "image", "poll", "hashtag"]).default("all"),
         collectionId: z.string().nullish(),
@@ -357,10 +359,18 @@ export const postRouter = router({
         ...(anchor ? { cursor: { id: anchor }, skip: 1 } : {}),
       });
 
-      const recommended = input.sort === "recommended" && !input.following && !input.authorId &&
+      const recommended = (input.sort === "recommended" || input.sort === "discovery") && !input.following && !input.authorId &&
         !input.likedById && !input.bookmarkedOnly && !input.repliesByAuthorId && !input.pinnedOnly &&
         !input.repostedById && !input.scheduledOnly;
-      const visible = await visiblePostCards(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, input.scheduledOnly, recommended);
+      const livePrefs = recommended && process.env.FOR_YOU_PREFERENCES_ENABLED === "true";
+      const [cards, prefs] = await Promise.all([
+        visiblePostCards(ctx.db, posts.filter(matchesFilters), currentUserId, exclusions, input.scheduledOnly, recommended, livePrefs),
+        livePrefs ? readFeedPreferences(ctx.db, currentUserId).catch(() => {
+          // Preference rows/revisions are private; fail closed rather than returning an unfiltered feed.
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        }) : undefined,
+      ]);
+      const visible = prefs ? cards.filter(row => acceptsDiscoveryLanguage(row, prefs)) : cards;
       const hasMore = posts.length > input.limit;
       // Do not rank the lookahead or compute the cursor from display order:
       // each chronological slice is consumed once, even if likes change.
@@ -380,12 +390,20 @@ export const postRouter = router({
             where: { userId: currentUserId, slug: { in: extra } }, select: { slug: true },
           }).catch(missingCatalog) : [],
         ]);
+        const followingIds = new Set<string>(exclusions.followingIds);
+        const followedTags = new Set(followed.map(({ tag }) => tag));
+        const matched = new Set([...selectedBase, ...selectedExtra].map(({ slug }) => slug));
+        const plan = input.sort === "discovery" || prefs?.less.length || prefs?.more.length
+          ? discoveryPlan(page, { now, viewer: currentUserId, following: followingIds, tags: followedTags,
+              interests: matched, signals, prefs }) : null;
         page = rankFeed(page, {
-          mode: "recommended", now, followingIds: new Set(exclusions.followingIds),
-          followedTags: new Set(followed.map(({ tag }) => tag)),
-          interests: new Set([...selectedBase, ...selectedExtra].map(({ slug }) => slug)),
-          signals,
+          mode: "recommended", now, followingIds, followedTags, interests: matched, signals,
+          preferenceDeltas: plan?.choices,
         });
+        if (input.sort === "discovery" && plan?.candidates.size && page.length >= 5) {
+          const small = await publicSmallCreators(ctx.db, [...plan.candidates.values()], now, currentUserId);
+          page = surfaceSmallCreators(page, plan.candidates, small);
+        }
       }
 
       return {
@@ -578,8 +596,15 @@ export const postRouter = router({
             pollEndsAt: input.pollOptions?.length ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
             ...(input.pollOptions?.length ? { pollOptions: { create: input.pollOptions.map((label, position) => ({ label, position })) } } : {}),
           },
-          // Quote previews go through the full read path, including warnings.
-          include: { ...postInclude(authorId), quotedPost: false },
+          // No other transaction can interact with this uncommitted row. Read
+          // only data that can already exist (the author and any nested poll).
+          // Receipt replays and all subsequent reads still run live visibility.
+          include: {
+            author: { select: authorSelect },
+            ...(input.pollOptions?.length ? {
+              pollOptions: { orderBy: { position: "asc" as const }, select: { id: true, label: true } },
+            } : {}),
+          },
         });
         const social = await tx.postMetaSocial.create({
           data: { postId: created.id, authorId, ...publication },
@@ -592,7 +617,11 @@ export const postRouter = router({
         if (receipt) {
           await tx.postPublishReceipt.create({ data: { ...receipt, postId: created.id } });
         }
-        return { ...created, _social: serializePostMeta(social), privateReplyMedia: media ? { postId: created.id } : null };
+        return {
+          ...created, _count: { likes: 0, replies: 0, reposts: 0, quotes: 0 },
+          likes: [], bookmarks: [], reposts: [],
+          _social: serializePostMeta(social), privateReplyMedia: media ? { postId: created.id } : null,
+        };
       }, { isolationLevel: "RepeatableRead" });
       let post;
       try {
@@ -741,14 +770,17 @@ export const postRouter = router({
     }),
 
   toggleLike: protectedProcedure
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: z.string().min(1), liked: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user.id;
       const post = await requireVisiblePost(ctx, input.id, { id: true, authorId: true });
 
-      const existing = await ctx.db.like.findUnique({
+      // Updated clients submit the intended state. A duplicate request or lost
+      // acknowledgement cannot invert it. Old clients retain toggle semantics.
+      const remove = input.liked !== undefined ? !input.liked : Boolean(await ctx.db.like.findUnique({
         where: { userId_postId: { userId: currentUserId, postId: post.id } },
-      });
+        select: { userId: true },
+      }));
 
       // Race-safe toggle: a concurrent request may flip the row between
       // the read above and the write. deleteMany reports whether *we*
@@ -758,7 +790,7 @@ export const postRouter = router({
       const countLikes = async () => ctx.db.like.count({
         where: { postId: post.id, ...interactionWhere(currentUserId) },
       });
-      if (existing) {
+      if (remove) {
         await ctx.db.like.deleteMany({
           where: { userId: currentUserId, postId: post.id },
         });

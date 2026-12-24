@@ -62,7 +62,7 @@ export function NavigationEditor({ prefs, update }: EditorProps) {
     <section className="settings-panel @container" aria-labelledby="more-title">
       <header className="flex items-center gap-2">
         <PanelLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h2 className="v3-section-title" id="more-title">{t("beta5.persSidebar")}</h2>
+        <h2 className="v3-section-title" id="more-title" tabIndex={-1}>{t("beta5.persSidebar")}</h2>
       </header>
       <p className="v3-subtitle">{t("beta5.persSidebarBody")}</p>
       <section className="mt-4 divide-y divide-border">
@@ -122,7 +122,7 @@ export function ShortcutEditor({ prefs, update, errors }: EditorProps & { errors
     <section className="settings-panel @container" aria-labelledby="keys-title">
       <header className="flex items-center gap-2">
         <Keyboard className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h2 className="v3-section-title" id="keys-title">{t("beta5.persShortcuts")}</h2>
+        <h2 className="v3-section-title" id="keys-title" tabIndex={-1}>{t("beta5.persShortcuts")}</h2>
       </header>
       <p className="v3-subtitle" id="keys-hint">{t("beta5.persShortcutHint")}</p>
       <ul className="mt-4 grid gap-x-8 gap-y-2 @xl:grid-cols-2">

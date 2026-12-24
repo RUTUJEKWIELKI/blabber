@@ -3,6 +3,7 @@ import { Input } from "@blabber/ui/components/input";
 import { useEffect, useState } from "react";
 import z from "zod";
 
+import { registryLabels } from "@/lib/i18n/dev-console";
 import { useI18n } from "@/lib/i18n";
 import { getServerOrigin } from "@/lib/server-url";
 import { requestStepUp } from "@/lib/step-up";
@@ -31,7 +32,8 @@ export function BotOAuthAppsSection({ ownerId, standalone = false }: { ownerId: 
 }
 
 function AppPanel({ standalone }: { standalone: boolean }) {
-  const { t } = useI18n();
+  const { t, language, formatNumber } = useI18n();
+  const [registered, empty] = registryLabels(language);
   const [apps, setApps] = useState<App[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(false);
@@ -112,9 +114,11 @@ function AppPanel({ standalone }: { standalone: boolean }) {
   if (!standalone && apps === null && !error) return null;
   const Heading = standalone ? "h1" : "h2";
   return (
-    <section className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="bot-oauth-apps-title">
-      <Heading className={standalone ? "room-display" : "font-semibold"} id="bot-oauth-apps-title">{t("botOAuth.title")}</Heading>
+    <section className={standalone ? "portal-registry mt-2" : "mt-4 min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"} aria-labelledby="bot-oauth-apps-title">
+      <header className={standalone ? "rounded-2xl border border-border border-t-2 border-t-primary bg-card p-4 sm:p-6" : undefined}>
+      <Heading className={standalone ? "text-2xl leading-tight font-bold tracking-tight sm:text-3xl" : "font-semibold"} id="bot-oauth-apps-title">{t("botOAuth.title")}</Heading>
       <p className="mt-1 text-sm text-muted-foreground">{t("botOAuth.body")}</p>
+      </header>
       {standalone && apps === null && !error && <p role="status" className="mt-4 text-sm">{t(unavailable ? "botOAuth.unavailable" : "common.loading")}</p>}
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -125,18 +129,22 @@ function AppPanel({ standalone }: { standalone: boolean }) {
         </div>
       )}
       {apps && (
-        <>
+        <div className={standalone ? "portal-registry-grid" : undefined}>
           <form className="mt-3 grid gap-2" onSubmit={(event) => {
             event.preventDefault();
             if (!busy && name.trim() && redirectUri.trim()) void create();
           }}>
+            {standalone && <h2 className="portal-registry-title">{t("botOAuth.create")}</h2>}
             <label className="text-sm" htmlFor="bot-oauth-name">{t("botOAuth.name")}</label>
             <Input required id="bot-oauth-name" maxLength={64} value={name} onChange={(event) => setName(event.target.value)} />
             <label className="text-sm" htmlFor="bot-oauth-redirect">{t("botOAuth.redirect")}</label>
             <Input required id="bot-oauth-redirect" type="url" maxLength={2048} value={redirectUri} onChange={(event) => setRedirectUri(event.target.value)} />
             <Button className="justify-self-start" type="submit" disabled={busy}>{t("botOAuth.create")}</Button>
           </form>
-          <ul className="mt-4 grid gap-3">
+          <section className={standalone ? "portal-app-list mt-3" : "mt-4"}>
+          <h2 className="portal-registry-title">{registered} <span>{formatNumber(apps.length)}</span></h2>
+          {!apps.length && <p className="mt-3 text-sm text-muted-foreground">{empty}</p>}
+          <ul className="mt-3 grid gap-3">
             {apps.map((app) => (
               <li key={app.id} className="min-w-0 rounded-lg bg-muted p-3">
                 <p className="break-all font-medium">{app.name}</p>
@@ -156,7 +164,8 @@ function AppPanel({ standalone }: { standalone: boolean }) {
               </li>
             ))}
           </ul>
-        </>
+          </section>
+        </div>
       )}
     </section>
   );

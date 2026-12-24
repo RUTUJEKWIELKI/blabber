@@ -1,4 +1,5 @@
 import { trpcClient } from "../utils/trpc";
+import { keepAnimatedOriginal } from "./artwork-crop";
 import type { MessageKey } from "./i18n";
 
 export type UploadPurpose = "post" | "publicPost" | "avatar" | "banner" | "story";
@@ -66,10 +67,12 @@ export type UploadDeps = {
   presign?: (input: {
     contentType: string;
     size: number;
-    purpose: UploadPurpose | "chat" | "sticker";
+    purpose: UploadPurpose | "chat" | "sticker" | "privateCapsuleAudio";
     sha256?: string;
+    conversationId?: string;
   }) => Promise<PresignedUpload>;
   fetchFn?: typeof fetch;
+  conversationId?: string;
   /** Override client-side compression (tests); defaults to compressImage. */
   compress?: (file: File, purpose: UploadPurpose) => Promise<File>;
 };
@@ -123,6 +126,7 @@ export async function compressImage(file: File, purpose: UploadPurpose): Promise
     return file;
   }
   try {
+    if ((purpose === "avatar" || purpose === "banner") && await keepAnimatedOriginal(file)) return file;
     const bitmap = await createImageBitmap(file);
     const { width, height } = targetDimensions(
       bitmap.width,
@@ -172,12 +176,12 @@ export async function uploadImage(
  */
 export async function uploadToStorage(
   file: Blob,
-  purpose: UploadPurpose | "chat" | "sticker",
+  purpose: UploadPurpose | "chat" | "sticker" | "privateCapsuleAudio",
   contentType: string,
-  deps: Pick<UploadDeps, "presign" | "fetchFn"> = {},
+  deps: Pick<UploadDeps, "presign" | "fetchFn" | "conversationId"> = {},
 ): Promise<PresignedUpload> {
   const presign = deps.presign ?? ((input) => trpcClient.upload.createPresignedUpload.mutate(input));
-  const input = { contentType, size: file.size, purpose };
+  const input = { contentType, size: file.size, purpose, ...(purpose === "chat" && deps.conversationId ? {conversationId:deps.conversationId} : {}) };
   const headers: Record<string, string> = {
     "Content-Type": contentType,
   };
@@ -192,7 +196,8 @@ export async function uploadToStorage(
     target = await presign({ ...input, sha256 });
     headers["x-amz-checksum-sha256"] = btoa(String.fromCharCode(...digest));
   }
-  if (!target.uploadUrl || (purpose === "chat" ? !target.key : !target.publicUrl)) {
+  const privateUpload = purpose === "chat" || purpose === "privateCapsuleAudio";
+  if (!target.uploadUrl || (privateUpload ? !target.key : !target.publicUrl)) {
     throw new UploadError("upload.failed");
   }
   // The Cache-Control is part of the signature: private (chat) objects
@@ -200,7 +205,7 @@ export async function uploadToStorage(
   // value; fall back to the purpose for older API responses.
   headers["Cache-Control"] =
     target.cacheControl ??
-    (purpose === "chat" ? "private, no-store" : "public, max-age=31536000, immutable");
+    (privateUpload ? "private, no-store" : "public, max-age=31536000, immutable");
   try {
     const response = await (deps.fetchFn ?? fetch)(target.uploadUrl, { method: "PUT", headers, body: file });
     if (!response.ok) throw new UploadError("upload.failed");

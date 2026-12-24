@@ -338,6 +338,9 @@ test("feeds, sitemap and previews share the same explicit-public gate", async (t
     for (const { id } of rows.slice(1)) assert.ok(!res.body.includes("/posts/" + id), url + " " + id);
     if (url === "/sitemap.xml") {
       assert.ok(res.body.includes("/users/ada"));
+      assert.ok(res.body.includes("/compare</loc>"));
+      assert.ok(res.body.includes("/changelog</loc>"));
+      for (const draft of ["/terms", "/privacy", "/community-guidelines"]) assert.ok(!res.body.includes(draft + "</loc>"));
       for (const id of ["paused", "closing", "suspended", "locked"]) assert.ok(!res.body.includes("/users/" + id));
     }
   }

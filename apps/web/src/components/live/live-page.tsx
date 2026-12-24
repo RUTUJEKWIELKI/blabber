@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Hand, Radio, Video } from "lucide-react";
+import { CalendarClock, Globe2, Hand, LockKeyhole, Radio, UsersRound, Video } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,15 +9,17 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
 } from "@/components/extras/shared";
+import { RoomHeading } from "@/components/room-heading";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { trpc, trpcClient } from "@/utils/trpc";
+
+import { liveWorkspaceCopy } from "@/lib/i18n/live-workspace";
 
 import type { DevicePrefs, IceServer, LiveRole } from "./room-stage";
 
@@ -88,17 +90,22 @@ export function LivePage({ myId }: { myId?: string }) {
   const { t, tError, language } = useI18n();
   const queryClient = useQueryClient();
   const [active, setActive] = useState<ActiveSession | null>(null);
+  const [kindFilter, setKindFilter] = useState<"all" | "live" | "broadcast">("all");
   const [title, setTitle] = useState("");
   const [waitingRoom, setWaitingRoom] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
   const [conversationId, setConversationId] = useState("");
   const [joining, setJoining] = useState(false);
+  const joinVersion = useRef(0);
+  const pollInFlight = useRef(false);
+  useEffect(() => () => { joinVersion.current += 1; }, []);
   const activeRef = useRef<ActiveSession | null>(null);
   activeRef.current = active;
 
   const status = useQuery(trpc.live.status.queryOptions());
   const rooms = useQuery({
     ...trpc.live.listRooms.queryOptions(),
+    enabled: !active && status.isSuccess && status.data.configured,
     refetchInterval: active ? false : 10_000,
   });
   const prefs = useQuery(trpc.live.getDevicePrefs.queryOptions());
@@ -139,9 +146,12 @@ export function LivePage({ myId }: { myId?: string }) {
         | { kind: "group_call"; conversationId: string },
       roomTitle: string,
     ) => {
+      const version = ++joinVersion.current;
       setJoining(true);
       try {
         const result = await trpcClient.live.createJoinToken.mutate(target);
+        // An approval obtained after leaving must never mount a media stage.
+        if (version !== joinVersion.current) return;
         setActive({
           kind: result.kind,
           sessionId: result.sessionId,
@@ -156,9 +166,9 @@ export function LivePage({ myId }: { myId?: string }) {
         });
         await invalidate();
       } catch (error) {
-        toast.error(tError(error, "live.joinFailed"));
+        if (version === joinVersion.current) toast.error(tError(error, "live.joinFailed"));
       } finally {
-        setJoining(false);
+        if (version === joinVersion.current) setJoining(false);
       }
     },
     [invalidate, tError],
@@ -170,11 +180,13 @@ export function LivePage({ myId }: { myId?: string }) {
     if (!active || active.status !== "waiting") return;
     const timer = setInterval(() => {
       const current = activeRef.current;
-      if (!current || current.status !== "waiting") return;
+      if (!current || current.status !== "waiting" || pollInFlight.current) return;
       if (current.kind === "live" && current.roomId) {
-        void join({ kind: "live", roomId: current.roomId }, current.title);
+        pollInFlight.current = true;
+        void join({ kind: "live", roomId: current.roomId }, current.title).finally(() => { pollInFlight.current = false; });
       } else if (current.kind === "broadcast") {
-        void join({ kind: "broadcast", sessionId: current.sessionId }, current.title);
+        pollInFlight.current = true;
+        void join({ kind: "broadcast", sessionId: current.sessionId }, current.title).finally(() => { pollInFlight.current = false; });
       }
     }, 4000);
     return () => clearInterval(timer);
@@ -182,6 +194,9 @@ export function LivePage({ myId }: { myId?: string }) {
 
   const leave = useCallback(async () => {
     const current = activeRef.current;
+    joinVersion.current += 1;
+    activeRef.current = null;
+    setJoining(false);
     setActive(null);
     if (current?.sessionId) {
       await trpcClient.live.leaveSession
@@ -272,6 +287,7 @@ export function LivePage({ myId }: { myId?: string }) {
   const liveUnavailable = !active && status.isSuccess && !configured;
   const liveStatusFailed = !active && status.isError;
   const items = (rooms.data?.items ?? []) as RoomItem[];
+  const shownRooms = items.filter((item) => kindFilter === "all" || item.kind === kindFilter);
   const isHost =
     active !== null &&
     (active.role === "host" || active.role === "broadcaster") &&
@@ -281,8 +297,8 @@ export function LivePage({ myId }: { myId?: string }) {
   const approvedRows = participantRows.filter((row) => row.status === "approved");
 
   return (
-    <section className="py-6 sm:py-8">
-      <PageHeader title={t("live.title")} subtitle={t("live.subtitle")} />
+    <section className="v3-page min-w-0">
+      <RoomHeading title={t("live.title")} subtitle={t("live.subtitle")} icon={Radio} />
 
       {!active && status.isPending && (
         <div className="mt-6">
@@ -299,7 +315,7 @@ export function LivePage({ myId }: { myId?: string }) {
             {liveStatusFailed ? t("live.loadFailed") : t("live.notConfiguredTitle")}
           </h2>
           <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">
-            {t("live.notConfiguredBody")}
+            {liveStatusFailed ? t("extras.loadError") : t("live.notConfiguredBody")}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
@@ -329,9 +345,9 @@ export function LivePage({ myId }: { myId?: string }) {
               <Radio className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-semibold">{active.title}</h2>
+              <h2 className="wrap-anywhere text-xl font-semibold">{active.title}</h2>
               <p className="text-sm text-muted-foreground">
-                {t(active.kind === "broadcast" ? "live.kindBroadcast" : "live.kindLive")}
+                {t(active.kind === "broadcast" ? "live.kindBroadcast" : active.kind === "group_call" ? "live.groupCallTitle" : "live.kindLive")}
                 {" · "}
                 {t(ROLE_KEYS[active.role] ?? "live.listener")}
               </p>
@@ -395,7 +411,7 @@ export function LivePage({ myId }: { myId?: string }) {
             </div>
           )}
 
-          {active.status === "approved" && !active.token && (
+          {active.status === "approved" && (!active.token || !active.url) && (
             <div className={`${panelCls} mt-4`} role="status">
               <h3 className="text-base font-semibold">
                 {t("live.notConfiguredTitle")}
@@ -449,7 +465,7 @@ export function LivePage({ myId }: { myId?: string }) {
               <h3 className="text-base font-semibold">{t("live.participants")}</h3>
               {participants.isPending ? (
                 <LoadingLine />
-              ) : approvedRows.length === 0 ? (
+              ) : participants.isError ? <ErrorLine /> : approvedRows.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">{t("live.roomsEmpty")}</p>
               ) : (
                 <ul className="mt-2 divide-y divide-border">
@@ -497,7 +513,7 @@ export function LivePage({ myId }: { myId?: string }) {
             {isHost && (
               <section className={panelCls} aria-label={t("live.waitingTitle")}>
                 <h3 className="text-base font-semibold">{t("live.waitingRoom")}</h3>
-                {waitingRows.length === 0 ? (
+                {participants.isPending ? <LoadingLine /> : participants.isError ? <ErrorLine /> : waitingRows.length === 0 ? (
                   <p className="mt-2 text-sm text-muted-foreground">{t("live.waitingEmpty")}</p>
                 ) : (
                   <ul className="mt-2 divide-y divide-border">
@@ -565,60 +581,66 @@ export function LivePage({ myId }: { myId?: string }) {
             ) : items.length === 0 ? (
               <EmptyBox>{t("live.roomsEmpty")}</EmptyBox>
             ) : (
-              <ul className="grid gap-3">
-                {items.map((item) => (
-                  <li key={`${item.kind}-${item.id}`} className={panelCls}>
-                    <div className="flex flex-wrap items-start gap-3">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-avatar bg-accent text-primary-text">
-                        {item.kind === "broadcast" ? (
-                          <Radio className="size-5" aria-hidden="true" />
-                        ) : (
-                          <Video className="size-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <h2 className="truncate text-base font-semibold">
-                          {item.title}
-                        </h2>
-                        <p className="text-xs text-muted-foreground">
-                          {t(item.kind === "broadcast" ? "live.kindBroadcast" : "live.kindLive")}
-                          {" · "}
-                          {item.scheduledAt && new Date(item.scheduledAt) > new Date()
-                            ? t("live.scheduledFor", {
-                                date: formatDateTime(item.scheduledAt, language),
-                              })
-                            : t("live.liveNow")}
-                          {" · "}
-                          {t("live.participantCount", { count: item.participantCount })}
-                          {item.host ? ` · ${t("live.host")}: ${item.host.name}` : ""}
-                          {" · "}
-                          {item.isPublic ? t("live.public") : t("live.private")}
-                          {item.waitingRoom ? ` · ${t("live.waitingRoom")}` : ""}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        className="min-h-11 shrink-0 rounded-full font-semibold"
-                        disabled={joining}
-                        onClick={() =>
-                          void join(
-                            item.kind === "broadcast"
-                              ? { kind: "broadcast", sessionId: item.id }
-                              : { kind: "live", roomId: item.id },
-                            item.title,
-                          )
-                        }
-                      >
-                        {item.kind === "broadcast" && !item.mine ? t("live.watch") : t("live.join")}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <section aria-label={t("live.title")} className="space-y-3">
+                <div role="group" aria-label={liveWorkspaceCopy(language).rooms} className="flex flex-wrap gap-1">
+                  {(["all", "live", "broadcast"] as const).map((kind) => (
+                    <Button type="button" key={kind} aria-pressed={kindFilter === kind}
+                      variant={kindFilter === kind ? "secondary" : "ghost"}
+                      className="min-h-11 rounded-full px-3" onClick={() => setKindFilter(kind)}>
+                      {t(kind === "all" ? "common.all" : kind === "live" ? "live.kindLive" : "live.kindBroadcast")}
+                    </Button>
+                  ))}
+                </div>
+                {!shownRooms.length ? <EmptyBox>{t("beta5.searchNoResults")}</EmptyBox> : (
+                  <ul className="grid min-w-0 gap-3 lg:grid-cols-2">
+                    {shownRooms.map((item) => {
+                      const Icon = item.kind === "broadcast" ? Radio : Video;
+                      const scheduled = item.scheduledAt && new Date(item.scheduledAt) > new Date();
+                      return (
+                        <li key={item.kind + item.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+                          <header className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                            <Icon className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+                            <span>{t(item.kind === "broadcast" ? "live.kindBroadcast" : "live.kindLive")}</span>
+                            <span className="ms-auto flex items-center gap-1 text-xs">
+                              {item.isPublic ? <Globe2 size={14} aria-hidden="true"/> : <LockKeyhole size={14} aria-hidden="true"/>}
+                              {t(item.isPublic ? "live.public" : "live.private")}
+                            </span>
+                          </header>
+                          <div>
+                            <h2 className="text-xl font-semibold leading-tight wrap-anywhere">{item.title}</h2>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                              {scheduled ? <CalendarClock className="size-4" aria-hidden="true"/> : null}
+                              {scheduled ? t("live.scheduledFor", { date: formatDateTime(item.scheduledAt!, language) })
+                                : item.startedAt ? t("live.liveNow") : null}
+                              {item.waitingRoom && <span className="font-medium">{t("live.waitingRoom")}</span>}
+                            </p>
+                          </div>
+                          {item.host && <p className="flex min-w-0 items-center gap-2 text-sm">
+                            <UserAvatar name={item.host.name} image={item.host.image} size="sm"/>
+                            <span className="min-w-0"><span className="block text-xs text-muted-foreground">{t("live.host")}</span>
+                            <span className="block truncate font-medium">{item.host.name}</span></span>
+                          </p>}
+                          <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                              <UsersRound size={15} aria-hidden="true"/>{t("live.participantCount", { count: item.participantCount })}
+                            </span>
+                            <Button type="button" className="min-h-11 rounded-full px-4 font-semibold" disabled={joining}
+                              onClick={() => void join(item.kind === "broadcast"
+                                ? { kind: "broadcast", sessionId: item.id }
+                                : { kind: "live", roomId: item.id }, item.title)}>
+                              {item.kind === "broadcast" && !item.mine ? t("live.watch") : t("live.join")}
+                            </Button>
+                          </footer>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             )}
           </div>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="mt-6 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section className={panelCls} aria-label={t("live.createTitle")}>
               <h2 className="text-base font-semibold">{t("live.createTitle")}</h2>
               <label className={`${labelCls} mt-3`}>
@@ -673,8 +695,8 @@ export function LivePage({ myId }: { myId?: string }) {
               </div>
             </section>
 
-            <section className={panelCls} aria-label={t("live.groupCallTitle")}>
-              <h2 className="text-base font-semibold">{t("live.groupCallTitle")}</h2>
+            <details className={panelCls + " self-start"}>
+              <summary className="cursor-pointer rounded-control py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring">{t("live.groupCallTitle")}</summary>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
                 {t("live.groupCallBody")}
               </p>
@@ -700,7 +722,7 @@ export function LivePage({ myId }: { myId?: string }) {
               >
                 {t("live.joinGroupCall")}
               </Button>
-            </section>
+            </details>
           </div>
         </>
       ) : null}

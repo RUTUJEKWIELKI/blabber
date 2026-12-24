@@ -21,14 +21,14 @@ export function StickerPicker({ onPick }: { onPick: (sticker: string) => void })
   return (
     <div className="@container rounded-2xl border border-border bg-card shadow-(--shadow-card) p-3">
       <p className="text-xs font-medium text-muted-foreground">{t("chat.stickerHint")}</p>
-      <div className="mt-2 grid grid-cols-4 gap-1 @md:grid-cols-8" role="group" aria-label={t("chat.stickers")}>
+      <div className="mt-3 grid grid-cols-4 gap-1.5 @md:grid-cols-8" role="group" aria-label={t("chat.stickers")}>
         {STICKERS.map((sticker) => (
           <button
             key={sticker}
             type="button"
             aria-label={t("contentUi.sendSticker", { sticker })}
             onClick={() => onPick(sticker)}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-base transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-muted/40 text-xl transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           >
             {sticker}
           </button>
@@ -64,7 +64,7 @@ export function ReactionPicker({ onPick, focusOnMount = false }: {
           ref={emoji === REACTION_EMOJIS[0] ? firstReaction : undefined}
           data-overlay-item=""
           onClick={() => onPick(emoji)}
-          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-lg transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-xl transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {emoji}
         </button>

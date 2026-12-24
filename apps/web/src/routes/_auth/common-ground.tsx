@@ -13,7 +13,6 @@ import {
   ErrorLine,
   LoadingLine,
   MessageButton,
-  PageHeader,
   PersonRow,
   SharedLine,
   panelCls,
@@ -21,6 +20,7 @@ import {
   useInvalidate,
   type PersonUser,
 } from "@/components/extras/shared";
+import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -156,10 +156,12 @@ function CommonGroundPage() {
   const { t } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
+  const [view, setView] = useState<"people" | "groups" | "events" | "discussions" | "goals">("people");
+  const [visitedGoals, setVisitedGoals] = useState(false);
   const [interestEditorOpen, setInterestEditorOpen] = useState<boolean | null>(null);
   const ground = useQuery(trpc.extras.commonGround.queryOptions());
-  const discover = useQuery(trpc.extras.discoverPeople.queryOptions({ limit: 12 }));
-  const ground2 = useQuery(trpc.unique.commonGround2.queryOptions());
+  const discover = useQuery({ ...trpc.extras.discoverPeople.queryOptions({ limit: 12 }), enabled: view === "people" });
+  const ground2 = useQuery({ ...trpc.unique.commonGround2.queryOptions(), enabled: view === "people" });
   const data = ground.data as
     | {
         people: Array<{ user: PersonUser; shared: string[]; score: number }>;
@@ -173,8 +175,19 @@ function CommonGroundPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")} />
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={Users} title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")}>
+          <DeskModes label={t("extras.commonGroundTitle")} value={view} onChange={(next) => {
+            if (next === "goals") setVisitedGoals(true);
+            setView(next);
+          }} options={[
+            {key:"people", label:"extras.cgPeople"},
+            {key:"groups", label:"extras.cgGroups"},
+            {key:"events", label:"extras.cgEvents"},
+            {key:"discussions", label:"extras.cgDiscussions"},
+            {key:"goals", label:"unique.goalsTitle"},
+          ]} />
+        </DiscoveryHeading>
 
         <section className={`${panelCls} mt-5`}>
           <h2>
@@ -188,11 +201,11 @@ function CommonGroundPage() {
           </h2>
           <div id="ground-interest-editor" hidden={!showInterestEditor}>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
-            <div className="mt-4"><InterestPicker2 /></div>
+            {(showInterestEditor || interestEditorOpen !== null) && <div className="mt-4"><InterestPicker2 /></div>}
           </div>
         </section>
 
-        {ground.isPending ? (
+        {view !== "goals" && (ground.isPending ? (
           <LoadingLine />
         ) : ground.isError ? (
           <div className="mt-6">
@@ -205,6 +218,7 @@ function CommonGroundPage() {
         ) : (
           data && (
             <>
+              {view === "people" && <>
               <SectionTitle>{t("extras.cgPeople")}</SectionTitle>
               {data.people.length ? (
                 <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
@@ -218,6 +232,8 @@ function CommonGroundPage() {
                 </div>
               )}
 
+              </>}
+              {view === "groups" && <>
               <SectionTitle>{t("extras.cgGroups")}</SectionTitle>
               {data.groups.length ? (
                 <>
@@ -236,6 +252,8 @@ function CommonGroundPage() {
                 </div>
               )}
 
+              </>}
+              {view === "events" && <>
               <SectionTitle>{t("extras.cgEvents")}</SectionTitle>
               {data.events.length ? (
                 <div className="mt-3 space-y-3">
@@ -249,6 +267,8 @@ function CommonGroundPage() {
                 </div>
               )}
 
+              </>}
+              {view === "discussions" && <>
               <SectionTitle>{t("extras.cgDiscussions")}</SectionTitle>
               {data.discussions.length ? (
                 <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)">
@@ -273,10 +293,12 @@ function CommonGroundPage() {
                   <EmptyBox>{t("extras.cgNoDiscussions")}</EmptyBox>
                 </div>
               )}
+              </>}
             </>
           )
-        )}
+        ))}
 
+        {view === "people" && <>
         <SectionTitle>{t("unique.cg2People")}</SectionTitle>
         {ground2.data?.hiddenFromMatches && (
           <p className="mt-1 text-sm text-muted-foreground">{t("unique.cg2HiddenNote")}</p>
@@ -299,8 +321,10 @@ function CommonGroundPage() {
           </ul>
         )}
 
-        <GoalsSection />
+        </>}
+        {visitedGoals && <div hidden={view !== "goals"}><GoalsSection /></div>}
 
+        {view === "people" && <>
         <SectionTitle>{t("extras.discoverTitle")}</SectionTitle>
         <p className="mt-1 text-sm text-muted-foreground">{t("extras.discoverSubtitle")}</p>
         {discover.isPending ? (
@@ -322,6 +346,7 @@ function CommonGroundPage() {
             <EmptyBox>{t("extras.discoverEmpty")}</EmptyBox>
           </div>
         )}
+        </>}
       </section>
     </SocialAppShell>
   );

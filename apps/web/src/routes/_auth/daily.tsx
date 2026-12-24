@@ -11,12 +11,12 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
+import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { LightGrid } from "@/components/unique/light-grid";
 import { PersonLine, UniqueNotifications } from "@/components/unique/shared";
@@ -55,18 +55,19 @@ function DailyPage() {
   const navigate = Route.useNavigate();
   const { question: archiveId } = Route.useSearch();
   const invalidate = useInvalidate();
+  const [view, setView] = useState<"today" | "archive" | "propose">("today");
   const today = useQuery(trpc.unique.dailyToday.queryOptions());
   const similar = useQuery(trpc.unique.dailySimilar.queryOptions());
-  const archive = useQuery(trpc.unique.dailyArchive.queryOptions({ limit: 30 }));
+  const archive = useQuery({ ...trpc.unique.dailyArchive.queryOptions({ limit: 30 }), enabled: !archiveId && view === "archive" });
   const archiveQuestion = useQuery({
     ...trpc.unique.dailyArchiveQuestion.queryOptions({ questionId: archiveId ?? "" }),
     enabled: Boolean(archiveId),
   });
-  const myProposals = useQuery(trpc.unique.myProposals.queryOptions());
+  const myProposals = useQuery({ ...trpc.unique.myProposals.queryOptions(), enabled: !archiveId && view === "propose" });
   const adminMe = useQuery(trpc.admin.me.queryOptions());
   const moderation = useQuery({
     ...trpc.unique.moderateProposals.queryOptions(),
-    enabled: Boolean((adminMe.data as { isStaff?: boolean } | undefined)?.isStaff),
+    enabled: !archiveId && view === "propose" && Boolean((adminMe.data as { isStaff?: boolean } | undefined)?.isStaff),
   });
 
   const [answer, setAnswer] = useState("");
@@ -119,8 +120,14 @@ function DailyPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("unique.dailyTitle")} subtitle={t("unique.dailySubtitle")} />
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={CalendarHeart} title={t("unique.dailyTitle")} subtitle={t("unique.dailySubtitle")}>
+          {!archiveId && <DeskModes label={t("unique.dailyTitle")} value={view} onChange={setView} options={[
+            {key:"today", label:"chat.today"},
+            {key:"archive", label:"unique.dailyArchive"},
+            {key:"propose", label:"unique.dailyPropose"},
+          ]} />}
+        </DiscoveryHeading>
         <UniqueNotifications />
 
         {archiveId ? (
@@ -130,7 +137,7 @@ function DailyPage() {
               size="sm"
               variant="outline"
               className="min-h-11 rounded-full font-semibold"
-              onClick={() => void navigate({ search: {} })}
+              onClick={() => {setView("today"); void navigate({ search: {} });}}
             >
               {t("unique.dailyBackToToday")}
             </Button>
@@ -168,6 +175,7 @@ function DailyPage() {
           </div>
         ) : (
           <>
+            <div hidden={view !== "today"}>
             {today.isPending ? (
               <LoadingLine />
             ) : today.isError ? (
@@ -183,6 +191,7 @@ function DailyPage() {
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                   {t("unique.dailyNoQuestionBody")}
                 </p>
+                <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => setView("propose")}>{t("unique.dailyPropose")}</Button>
               </div>
             ) : (
               <>
@@ -243,7 +252,7 @@ function DailyPage() {
                 <p className="mt-1 text-sm text-muted-foreground">{t("unique.dailySimilarBody")}</p>
                 {similar.isPending ? (
                   <LoadingLine />
-                ) : similar.data?.needsAnswer ? (
+                ) : similar.isError ? <ErrorLine /> : similar.data?.needsAnswer ? (
                   <div className="mt-3">
                     <EmptyBox>{t("unique.dailyNeedsAnswer")}</EmptyBox>
                   </div>
@@ -283,10 +292,12 @@ function DailyPage() {
             <LightGrid />
             <Link to="/play" search={{}} className="mt-4 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">{t("nav.play")}</Link>
 
+            </div>
+            {view === "archive" && <>
             <h3 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.dailyArchive")}</h3>
             {archive.isPending ? (
               <LoadingLine />
-            ) : !archive.data?.items.length ? (
+            ) : archive.isError ? <ErrorLine /> : !archive.data?.items.length ? (
               <div className="mt-3">
                 <EmptyBox>{t("unique.dailyArchiveEmpty")}</EmptyBox>
               </div>
@@ -317,6 +328,8 @@ function DailyPage() {
               </ul>
             )}
 
+            </>}
+            {view === "propose" && <>
             <div className={`${panelCls} mt-8`}>
               <h3 className="text-[17px] leading-6 font-semibold">{t("unique.dailyPropose")}</h3>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -409,6 +422,7 @@ function DailyPage() {
                 </ul>
               </div>
             )}
+            </>}
           </>
         )}
       </section>

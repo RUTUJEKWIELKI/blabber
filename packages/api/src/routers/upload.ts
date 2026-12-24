@@ -4,6 +4,7 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../index";
 import { assertPublicMediaOwner } from "../lib/publish-post-meta";
 import { enqueueObjectDeletion } from "../lib/jobs";
+import { canWriteInConversation } from "../lib/chat";
 import { createImageUpload, isOwnUploadKey, uploadDeleteRateLimiter, UploadError } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
@@ -31,7 +32,8 @@ export const uploadRouter = router({
         contentType: z.string().min(1).max(100),
         size: z.number().int().positive(),
         sha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
-        purpose: z.enum(["post", "publicPost", "avatar", "banner", "chat", "story", "sticker"]),
+        purpose: z.enum(["post", "publicPost", "avatar", "banner", "chat", "story", "sticker", "privateCapsuleAudio"]),
+        conversationId: z.string().min(1).max(255).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -40,8 +42,32 @@ export const uploadRouter = router({
       const userId = ctx.session.user.id;
       if (input.purpose === "publicPost") await assertPublicMediaOwner(ctx.db, userId);
       try {
+        if (input.purpose === "chat") {
+          // A legacy URL is explicitly scoped to a current writable thread.
+          // Stale clients without the ID cannot upload plaintext before a fenced send fails.
+          if (!input.conversationId) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+          const conversationId = input.conversationId;
+          return await ctx.db.$transaction(async tx => {
+            await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversationId} FOR UPDATE`;
+            const thread = await tx.conversation.findUnique({ where: { id: conversationId }, select: { type: true, plaintextWritesClosed: true, legacyChatUploadUntil: true } });
+            const participant = await tx.conversationParticipant.findUnique({ where: { conversationId_userId: { conversationId, userId } }, select: { role: true, status: true } });
+            if (!thread || thread.plaintextWritesClosed || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
+              throw new TRPCError({ code: "PRECONDITION_FAILED" });
+            }
+            const result = await createImageUpload({ userId, contentType: input.contentType, size: input.size, sha256: input.sha256, purpose: "chat" });
+            // The lock is also the cutover lock. Keep the legacy thread open
+            // until the issued URL has expired (allow clock skew).
+            const until = new Date(Date.now() + (result.expiresIn + 60) * 1_000);
+            if (!thread.legacyChatUploadUntil || thread.legacyChatUploadUntil < until) {
+              await tx.conversation.update({ where: { id: conversationId }, data: { legacyChatUploadUntil: until } });
+            }
+            return result;
+          });
+        }
+        if (input.conversationId) throw new TRPCError({ code: "BAD_REQUEST" });
+        if (input.purpose === "privateCapsuleAudio" && !input.contentType.toLowerCase().startsWith("audio/")) throw new TRPCError({code:"BAD_REQUEST"});
         return await createImageUpload({
-          userId, ...input, purpose: input.purpose === "publicPost" ? "post" : input.purpose,
+          userId, contentType: input.contentType, size: input.size, sha256: input.sha256, purpose: input.purpose === "publicPost" ? "post" : input.purpose==="privateCapsuleAudio" ? "chat" : input.purpose,
         });
       } catch (error) {
         if (error instanceof UploadError) {

@@ -1,12 +1,13 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bell } from "lucide-react";
-import { useState } from "react";
+import { Bell, Search, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 
-import { inputCls, labelCls, useInvalidate, type PersonUser } from "@/components/extras/shared";
+import { EmptyBox, ErrorLine, LoadingLine, inputCls, labelCls, useInvalidate, type PersonUser } from "@/components/extras/shared";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { usePickerSearch } from "@/lib/picker-search";
 import { trpc } from "@/utils/trpc";
 
 export type UniquePerson = PersonUser & { bio?: string | null };
@@ -137,27 +138,38 @@ export function UserPicker({
   max?: number;
   excludeIds?: string[];
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const search = usePickerSearch(query);
   const results = useQuery({
-    ...trpc.user.search.queryOptions({ query: query.trim(), sort: "popular" }),
-    enabled: query.trim().length >= 2,
+    ...trpc.user.search.queryOptions({ query: search.query, sort: "popular" }),
+    enabled: search.enabled && selected.length < max,
   });
   const selectedIds = new Set(selected.map((p) => p.id));
-  const candidates = ((results.data ?? []) as UniquePerson[]).filter(
+  const candidates = ((search.enabled && results.isSuccess ? results.data ?? [] : []) as UniquePerson[]).filter(
     (p) => !selectedIds.has(p.id) && !excludeIds.includes(p.id),
   );
   return (
     <div>
-      <label className={labelCls}>
+      <label htmlFor={inputId} className={labelCls}>
         <span className={hideVisibleLabel ? "sr-only" : undefined}>{label}</span>
+      </label>
+      <div className="workspace-picker-search">
+        <Search className="size-4" aria-hidden="true"/>
         <input
+          id={inputId}
+          ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={placeholder}
-          className={inputCls}
+          className={inputCls.replace("px-3", "ps-10 pe-11")}
           maxLength={60}
+          disabled={selected.length >= max}
         />
-      </label>
+        {query && <button type="button" className="workspace-picker-clear" aria-label={t("common.clear")} onClick={() => {setQuery(""); inputRef.current?.focus();}}><X className="size-4" aria-hidden="true"/></button>}
+      </div>
       {selected.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
           {selected.map((person) => (
@@ -176,8 +188,9 @@ export function UserPicker({
           ))}
         </ul>
       )}
-      {query.trim().length >= 2 && candidates.length > 0 && (
-        <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card shadow-(--shadow-card)">
+      {query.trim().length >= 2 && selected.length < max && (
+        <div className="workspace-picker-results">
+        {search.waiting || results.isPending ? <LoadingLine/> : results.isError ? <><ErrorLine/><Button type="button" variant="ghost" onClick={() => void results.refetch()}>{t("common.tryAgain")}</Button></> : !candidates.length ? <EmptyBox>{t("extras.discoverEmpty")}</EmptyBox> : <ul>
           {candidates.slice(0, 8).map((person) => (
             <li key={person.id}>
               <button
@@ -186,8 +199,9 @@ export function UserPicker({
                 onClick={() => {
                   onChange([...selected, person].slice(0, max));
                   setQuery("");
+                  inputRef.current?.focus();
                 }}
-                className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                className="workspace-picker-result text-sm"
               >
                 <UserAvatar name={person.name} image={person.image} />
                 <span className="min-w-0">
@@ -199,7 +213,8 @@ export function UserPicker({
               </button>
             </li>
           ))}
-        </ul>
+        </ul>}
+        </div>
       )}
     </div>
   );

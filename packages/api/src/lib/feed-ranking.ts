@@ -107,6 +107,7 @@ type RankingOptions =
       followedTags: ReadonlySet<string>;
       interests?: ReadonlySet<string>;
       signals?: ReadonlyMap<string, Topics>;
+      preferenceDeltas?: ReadonlyMap<string, number>;
     };
 
 function score(post: Rankable, options: RankingOptions) {
@@ -125,7 +126,8 @@ function score(post: Rankable, options: RankingOptions) {
     post, options.followedTags, options.interests, options.signals?.get(post.id),
   );
   return {
-    base: Math.min(3, engagement / 2) + (followedAuthor ? 2 : 0) + affinity - ageHours / 6,
+    base: Math.min(3, engagement / 2) + (followedAuthor ? 2 : 0) + affinity - ageHours / 6 +
+      (options.preferenceDeltas?.get(post.id) ?? 0),
     topic,
     fingerprint,
   };

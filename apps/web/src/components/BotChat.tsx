@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Bot, RefreshCw, ShieldAlert } from "lucide-react";
+import { Bot, MessageCircle, RefreshCw, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { formatShortDateTime } from "@/lib/format";
@@ -25,7 +25,7 @@ function Panel({ botId, viewerId, owner }: Props) {
     ...privateQuery, enabled: listing, refetchInterval: listing && !before ? 30_000 : false,
   });
   return (
-    <section className="min-w-0 rounded-3xl border border-border bg-card p-4 shadow-(--shadow-card) sm:p-6">
+    <section className="bot-mail">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Bot aria-hidden="true" size={20} className="text-primary-text" />
@@ -39,7 +39,7 @@ function Panel({ botId, viewerId, owner }: Props) {
           <button type="button" className={button} onClick={() => select(undefined)}>{t("chat.backToList")}</button>
         )}
       </header>
-      <p className="my-3 text-sm leading-6 text-muted-foreground">{t(owner ? "botChat.ownerNote" : "botChat.note")}</p>
+      <p className="bot-mail-note"><ShieldCheck size={16} aria-hidden="true" />{t(owner ? "botChat.ownerNote" : "botChat.note")}</p>
       {!listing ? (
         <Thread key={threadId} botId={botId} viewerId={viewerId} threadId={threadId} owner={owner} />
       ) : inbox.isPending ? (
@@ -53,8 +53,8 @@ function Panel({ botId, viewerId, owner }: Props) {
             {inbox.data.threads.map((row) => (
               <li key={row.threadId}>
                 <button type="button" onClick={() => select(row.threadId)}
-                  className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-                  <span className="font-mono text-sm">#{row.threadId.slice(0, 8)}</span>
+                  className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="inline-flex min-w-0 items-center gap-2 font-mono text-sm"><MessageCircle size={16} aria-hidden="true"/>#{row.threadId.slice(0, 8)}</span>
                   {row.canReply && <span className="text-sm font-semibold text-primary-text">{t("chat.reply")}</span>}
                   <time className="text-xs text-muted-foreground" dateTime={row.updatedAt}>{formatShortDateTime(row.updatedAt, language)}</time>
                 </button>
@@ -132,7 +132,7 @@ function Thread({ botId, viewerId, owner, threadId }: Props & { threadId?: strin
         )}
       </div>
       <Paging before={before} next={data.next} page={(cursor) => { confirmReport(undefined); page(cursor); }} />
-      <ol ref={list} aria-label={t("chat.title")} className="my-3 grid max-h-[45dvh] min-w-0 gap-3 overflow-auto overscroll-contain px-1">
+      <ol ref={list} aria-label={t("chat.title")} className="bot-mail-stream">
         {[...data.messages].reverse().map((message) => {
           const mine = owner === message.fromBot;
           return (
@@ -166,7 +166,7 @@ function Thread({ botId, viewerId, owner, threadId }: Props & { threadId?: strin
       </ol>
       {notice && <p role="status" className="my-2 text-sm">{t(notice)}</p>}
       {!before && (data.canSend ? (
-        <form className="grid gap-2" onSubmit={(event) => {
+        <form className="bot-mail-compose" onSubmit={(event) => {
           event.preventDefault();
           if (!busy && draft.trim()) { setNotice(undefined); send.mutate({ ...target, content: draft.trim() }); }
         }}>
@@ -175,7 +175,7 @@ function Thread({ botId, viewerId, owner, threadId }: Props & { threadId?: strin
             className="w-full min-w-0 resize-y rounded-xl border border-border bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-ring"
             onChange={(event) => setDraft(event.target.value)} />
           <button type="submit" className={button + " justify-self-end bg-primary text-primary-foreground hover:bg-primary/90"}
-            disabled={busy || !draft.trim()}>{t(owner ? "botChat.reply" : "chat.send")}</button>
+            disabled={busy || !draft.trim()}><Send size={15} aria-hidden="true"/>{t(owner ? "botChat.reply" : "chat.send")}</button>
         </form>
       ) : <p role="status" className="text-sm text-muted-foreground">{t("botChat.paused")}</p>)}
     </>

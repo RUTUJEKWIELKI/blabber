@@ -238,11 +238,33 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec -i -e CI_RESTORE_DRILL=ephemeral "$POSTGRES_CONTAINER" bash -se < scripts/ci-restore-drill.sh
+      - name: Generate the server environment module
+        run: pnpm --filter server env:generate
+      - name: Sign in with Incommon against real HTTP and PostgreSQL
+        working-directory: apps/server
+        env:
+          INCOMMON_IDENTITY_ENABLED: "true"
+          BETTER_AUTH_URL: http://127.0.0.1:38317
+          CORS_ORIGIN: http://127.0.0.1:38318
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs test/identity-provider-http.mjs
+
       - name: Public surface authorization against real PostgreSQL
         working-directory: apps/server
         env:
           RUN_PUBLIC_ACCESS_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/public-access.pg.test.ts
+
+      - name: Passwordless inbox account bindings, privacy and reset against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_BOUND_INBOX_PG: "fixture"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/secure-inbox.pg.test.ts
+
+      - name: Consent, archive, cutover generation and encrypted admission against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_CUTOVER_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/secure-conversation-cutover.pg.test.ts src/secure-conversation-archive.pg.test.ts src/secure-conversation-restart.pg.test.ts
 
       - name: Publication retries and first helpful reply against real PostgreSQL
         working-directory: packages/api
@@ -261,7 +283,7 @@ jobs:
         env:
           RUN_ACCOUNT_PG: "1"
           RUN_CHAT_PG: "1"
-        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts src/routers/story-access.pg.test.ts
+        run: node --import tsx --import ../db/test/local-postgres.mjs --test --test-concurrency=1 src/routers/account.pg.test.ts src/routers/chat-writes.pg.test.ts src/lib/plaintext-fence.pg.test.ts src/routers/project-chat-consent.pg.test.ts src/routers/group-invitations.pg.test.ts src/routers/space-delete.pg.test.ts src/routers/space-hub.pg.test.ts src/lib/chat-push.pg.test.ts src/routers/story-access.pg.test.ts
 
       - name: Scheduled jobs and account lifecycle against real PostgreSQL
         working-directory: packages/api
@@ -312,6 +334,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BOT_OAUTH_ENABLED: "true"
+      INCOMMON_IDENTITY_ENABLED: ${{ matrix.suite == 'full' && 'true' || 'false' }}
       # Only these jobs start authenticated Redis and a disposable SMTP sink.
       REDIS_URL: redis://:blabber-ci-redis@localhost:6379
       SMTP_HOST: 127.0.0.1

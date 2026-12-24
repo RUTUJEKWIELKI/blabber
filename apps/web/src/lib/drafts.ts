@@ -10,9 +10,9 @@
  *
  * New records are one JSON value per draft under a user-scoped key
  * (`incommon:draft:v2:<userId>:<context>`) carrying content, composer
- * options and `updatedAt`. Legacy records are still read (never deleted
- * or rewritten by listing) and keep their original key as their stable
- * identity until the user edits or deletes them.
+ * options and `updatedAt`. Unowned pre-account records stay untouched on
+ * the device. Never surface them in a signed-in composer or archive: there
+ * is no safe way to infer who wrote them on a shared browser.
  */
 
 export type DraftOptions = {
@@ -67,10 +67,6 @@ export function draftContext(parentId?: string | null, quotedPostId?: string | n
 
 export function draftStorageKey(userId: string, parentId?: string | null, quotedPostId?: string | null): string {
   return `${PREFIX}v2:${userId}:${draftContext(parentId, quotedPostId)}`;
-}
-
-function legacyKey(parentId?: string | null): string {
-  return parentId ? `${PREFIX}reply:${parentId}` : `${PREFIX}post`;
 }
 
 function isMetaKey(key: string): boolean {
@@ -167,28 +163,15 @@ export function readDraft(storage: DraftStorage, key: string): StoredDraft | nul
   }
 }
 
-/**
- * The key a composer instance owns: its v2 key, unless only a legacy
- * draft exists for this context — then that key, so the existing draft
- * is edited in place instead of duplicated under a second identity.
- */
+/** Always scope the editor to the signed-in account. Never auto-claim an
+ * unowned legacy record, even on a browser with just one current session. */
 export function resolveDraftKey(
-  storage: DraftStorage,
+  _storage: DraftStorage,
   userId: string,
   parentId?: string | null,
   quotedPostId?: string | null,
 ): string {
-  const scoped = draftStorageKey(userId, parentId, quotedPostId);
-  try {
-    if (storage.getItem(scoped) !== null) return scoped;
-    if (!quotedPostId) {
-      const legacy = legacyKey(parentId);
-      if (storage.getItem(legacy) !== null) return legacy;
-    }
-  } catch {
-    // Storage unavailable; the scoped key is still the right identity.
-  }
-  return scoped;
+  return draftStorageKey(userId, parentId, quotedPostId);
 }
 
 export type SaveDraftResult = {
@@ -252,22 +235,17 @@ export function deleteLocalDraft(storage: DraftStorage, key: string): void {
   }
 }
 
-/**
- * List drafts for one account: its v2 records plus legacy (unscoped)
- * ones, which predate account separation and must not vanish. Other
- * accounts' v2 drafts are never shown. Pure read — opening /drafts
- * modifies nothing. Identical copies are grouped behind the newest
- * entry with a count; the copies stay in storage untouched.
- */
+/** List only drafts attributable to the active viewer. Do not read,
+ * rewrite, group, delete or publish records of unknown provenance. */
 export function listLocalDrafts(storage: DraftStorage, userId?: string): LocalDraft[] {
+  if (!userId) return [];
   const rows: LocalDraft[] = [];
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (!key) continue;
       const parsed = parseDraftKey(key);
-      if (!parsed) continue;
-      if (!parsed.legacy && userId && parsed.userId !== userId) continue;
+      if (!parsed || parsed.legacy || parsed.userId !== userId) continue;
       const stored = readDraft(storage, key);
       if (!stored || isEmptyDraft(stored)) continue;
       rows.push({
@@ -304,7 +282,7 @@ export function listLocalDrafts(storage: DraftStorage, userId?: string): LocalDr
  * submitted separately while the network request was pending. */
 export function deletePublishedCopies(storage: DraftStorage, draft: LocalDraft) {
   for (const key of draft.duplicateKeys) {
-    if (key === draft.key) continue;
+    if (key === draft.key || !draft.userId || parseDraftKey(key)?.userId !== draft.userId) continue;
     const copy = readDraft(storage, key);
     if (copy && !copy.attempt && matchesDraft(draft, copy)) deleteLocalDraft(storage, key);
   }

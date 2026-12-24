@@ -36,10 +36,11 @@ export async function visiblePostCards<T extends Card>(
   exclusions?: Exclusions,
   scheduledOnly = false,
   recommended = false,
+  includeLanguage = false,
 ) {
   if (!posts.length) return [];
   const visible = await filterPostsByVisibility(db, posts, viewerId, {
-    exclusions, recommended,
+    exclusions, recommended, includeLanguage,
     scheduledOwnerIds: scheduledOnly ? new Set(posts.map(({ id }) => id)) : undefined,
   });
   const targets = visible.flatMap(({ quotedPost }) => quotedPost ? [quotedPost] : []);

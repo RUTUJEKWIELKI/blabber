@@ -14,7 +14,7 @@ const writes = createSharedRateLimiter({ name: "conversation-image-write", limit
 const reads = createSharedRateLimiter({ name: "conversation-image-read", limit: 90, windowMs: 60_000 });
 const id = z.string().min(1).max(256);
 const kind = z.enum(["avatar", "banner"]);
-const imageSchema = z.strictObject({
+export const imageSchema = z.strictObject({
   mime: z.enum(["image/png", "image/jpeg", "image/webp"]),
   base64: z.string().min(4).max(4 * Math.ceil(maxInput / 3)),
 });
@@ -90,7 +90,7 @@ function enforceDenylist(...buffers: Buffer[]) {
   }
 }
 
-async function normalizeImage(image: z.infer<typeof imageSchema>, purpose: Write["kind"]) {
+export async function normalizeImage(image: z.infer<typeof imageSchema>, purpose: Write["kind"]) {
   const data = Buffer.from(image.base64, "base64");
   if (data.length > maxInput || data.toString("base64") !== image.base64 || signature(data) !== image.mime) invalid();
   // Exact-file denylist, not a safety classification. Raw inputs are never stored.

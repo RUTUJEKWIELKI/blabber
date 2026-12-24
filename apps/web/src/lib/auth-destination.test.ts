@@ -30,6 +30,14 @@ describe("getAuthDestination", () => {
     expect(getAuthDestination("//other.example/play?game=merge-blocks")).toBe("/home");
   });
 
+  it("preserves only a canonical secure conversation across sign-in, never a Matrix room ID or other parameters",()=>{
+    expect(getAuthDestination("/secure-messages?conversation=canonical-123&roomId=!foreign&next=https://example.test")).toBe("/secure-messages?conversation=canonical-123");
+    expect(getAuthDestination("/secure-messages?conversation=one&conversation=two")).toBe("/secure-messages?conversation=");
+    expect(getAuthDestination("/secure-messages?conversation=%2Fetc")).toBe("/secure-messages?conversation=");
+    expect(getAuthDestination("/secure-messages")).toBe("/secure-messages");
+    expect(getAuthDestination("//example.test/secure-messages?conversation=canonical")).toBe("/home");
+  });
+
   it("rejects anything that could leave the origin", () => {
     expect(getAuthDestination(undefined)).toBe("/home");
     expect(getAuthDestination("https://evil.example")).toBe("/home");

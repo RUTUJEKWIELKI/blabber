@@ -1,0 +1,60 @@
+@layer components {
+  .cd-page { width:100%; min-width:0; max-width:67rem; margin-inline:auto; padding-block:clamp(1rem,3vw,2rem); overflow-wrap:anywhere; }
+  .cd-lead { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.3rem 1rem; padding:.75rem 0 1.15rem; border-bottom:2px solid var(--foreground); }
+  .cd-mark { width:clamp(2.75rem,5vw,3.8rem); aspect-ratio:1; display:grid; place-items:center; background:var(--accent); color:var(--primary-text); border:1px solid var(--border); border-radius:1.15rem .65rem 1.15rem .65rem; }
+  .cd-mark svg { width:55%; height:55%; }
+  .cd-lead-copy { min-inline-size:0; }
+  .cd-lead h1 { margin:0; font-size:clamp(1.65rem,3vw,2.4rem); line-height:1.1; font-weight:710; letter-spacing:-.037em; }
+  .cd-lead p { max-width:62ch; font-size:.9rem; line-height:1.55; margin:.4rem 0 0; color:var(--muted-foreground); }
+  .cd-lead-action { grid-column:2; justify-self:start; }
+  .cd-filters { display:flex; flex-wrap:wrap; gap:.25rem; padding:.25rem; width:fit-content; max-width:100%; border:1px solid var(--border); border-radius:.9rem; background:var(--muted); }
+  .cd-filter { min-height:2.75rem; min-width:0; color:var(--muted-foreground); padding:.3rem .85rem; border-radius:.65rem; font-size:.85rem; font-weight:560; text-align:center; cursor:pointer; }
+  .cd-filter[aria-pressed=true] { color:var(--foreground); background:var(--card); box-shadow:0 1px 3px color-mix(in srgb,var(--foreground) 15%,transparent); }
+  .cd-filter:focus-visible,.cd-shelf-open:focus-visible,.cd-jump a:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+  .cd-shelves { display:grid; gap:.65rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr)); }
+  .cd-shelf { background:var(--card); border:1px solid var(--border); border-radius:1rem; display:flex; align-items:center; gap:.2rem; padding:.4rem; }
+  .cd-shelf-open { flex:1; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:.8rem; padding:.6rem; text-align:start; border-radius:.65rem; cursor:pointer; }
+  .cd-shelf-open:hover,.cd-jump a:hover { background:var(--muted); }
+  .cd-spine { align-self:stretch; display:grid; place-items:center; width:2.75rem; min-height:3.3rem; background:var(--accent); color:var(--primary-text); border-inline-start:3px solid currentColor; border-radius:.15rem .55rem .55rem .15rem; }
+  .cd-spine[data-kind=moment] { background:var(--muted); color:var(--foreground); border-style:dashed; }
+  .cd-agenda { display:grid; gap:1.4rem; }
+  .cd-month-label,.cd-lane h4 { display:flex; gap:.65rem; align-items:center; font-size:.92rem; font-weight:650; }
+  .cd-month-label { margin-bottom:.55rem; }
+  .cd-month-label::after { content:""; height:1px; flex:1; background:var(--border); }
+  .cd-date { display:grid; align-content:center; flex:0 0 auto; justify-items:center; padding:.35rem .5rem; min-width:2.8rem; color:var(--primary-text); background:var(--accent); border-radius:.65rem; }
+  .cd-date b { font-size:1.28rem; line-height:1.1; font-variant-numeric:tabular-nums; } .cd-date small { font-size:.69rem; }
+  .cd-jump { display:flex; flex-wrap:wrap; gap:.25rem; padding:.3rem; margin-top:.75rem; border-block:1px solid var(--border); }
+  .cd-jump a { min-height:2.75rem; display:inline-flex; align-items:center; padding:.3rem .75rem; border-radius:.55rem; font-size:.85rem; font-weight:580; color:var(--primary-text); }
+  .cd-page h3[id] { scroll-margin-block-start:5rem; }
+  .cd-lane { min-width:0; padding:.8rem; border:1px solid var(--border); border-radius:.95rem; background:var(--muted); }
+  .cd-lane h4::before { content:""; flex:none; width:.6rem; height:.6rem; border-radius:50%; border:2px solid var(--muted-foreground); }
+  .cd-lane[data-column=doing] h4::before { border-color:var(--primary-text); background:var(--accent); }
+  .cd-lane[data-column=done] h4::before { border-color:var(--foreground); background:var(--foreground); }
+  .cd-lane h4 span { margin-inline-start:auto; font-variant-numeric:tabular-nums; font-size:.77rem; }
+  .cd-common-tab-body { padding-block-start:.4rem; }
+  .cd-games { display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+  .cd-game { display:flex; flex-direction:column; gap:.8rem; min-width:0; border-radius:1rem; border:1px solid var(--border); background:var(--card); padding:1rem; }
+  .cd-game-action { margin-top:auto; border-top:1px solid var(--border); padding-block-start:.5rem; }
+  .cd-game-art { display:flex; align-items:center; justify-content:space-between; gap:.3rem; border-radius:.55rem; color:var(--primary-text); background:var(--accent); padding:.35rem .45rem .35rem .8rem; }
+  .cd-game-art[data-game=merge-blocks] { background:var(--muted); color:var(--foreground); }
+  .cd-game-art[data-game=light-grid] { background:var(--secondary); color:var(--secondary-foreground); }
+  .cd-page .cd-metrics { display:flex; flex-wrap:wrap; gap:0; padding:.25rem; border-radius:.75rem; background:var(--muted); }
+  .cd-page .cd-metrics>div { flex:1 1 5.25rem; border:0; padding:.4rem .65rem; min-width:0; }
+  .cd-page .cd-metrics dd { font-size:1.2rem; letter-spacing:-.03em; }
+}
+@layer components { .cd-shelf { flex-wrap:wrap; } .cd-shelf-open { flex-basis:65%; } }
+@layer components {
+  .cd-art-shapes { display:inline-flex; align-items:center; gap:.3rem; }
+  .cd-art-shapes svg { width:2rem; height:2rem; }
+  .cd-art-shapes i { width:.85rem; height:.85rem; background:currentColor; opacity:.2; transform:rotate(45deg); }
+  .cd-art-shapes i+i { width:.5rem; height:.5rem; opacity:.1; }
+  .cd-game-art[data-game=merge-blocks] i { transform:none; border-radius:.17rem; }
+  .cd-game-art[data-game=light-grid] i { transform:none; border-radius:50%; }
+  .cd-catalog { overflow-wrap:anywhere; }
+  .cd-catalog-tools button { min-height:2.75rem; white-space:normal; }
+}
+@layer components {
+  .cd-calendar thead th { font-size:.72rem; white-space:normal; overflow-wrap:anywhere; }
+  .cd-calendar tbody tr + tr td { border-top:1px solid var(--border); }
+  .cd-calendar td { vertical-align:middle; }
+}

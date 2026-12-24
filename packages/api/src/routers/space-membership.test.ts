@@ -21,6 +21,7 @@ function directory() {
     ],
   };
   const db = {
+    $queryRaw: async (sql: TemplateStringsArray) => sql.join("").includes("AS role") ? [{ role: "owner" }] : [space],
     space: { findMany: async () => [space], findUnique: async () => ({ ...space, rules: "Be helpful.", pinnedConversationId: "club" }) },
     user: {
       findMany: async () => [{ id: "reader", name: "Reader" }],

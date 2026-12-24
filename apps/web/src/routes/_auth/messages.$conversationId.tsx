@@ -22,18 +22,19 @@ function ConversationPage() {
 
   useEffect(() => {
     const shell = layout.current?.closest<HTMLElement>(".social-shell");
+    const frame = shell?.closest<HTMLElement>(".app-route-frame");
     const viewport = window.visualViewport;
-    if (!shell || !viewport) return;
+    if (!shell || !frame || !viewport) return;
     const narrow = window.matchMedia("(width < 48rem)");
     function updateAvailableHeight() {
-      if (!shell || !viewport) return;
+      if (!shell || !frame || !viewport) return;
       // Some mobile browsers overlay the keyboard without resizing dvh.
       // Do not mistake zoom for the keyboard or override the desktop frame.
       const keyboard = narrow.matches && viewport.scale === 1 &&
         window.innerHeight - viewport.height > 100;
       shell.toggleAttribute("data-thread-keyboard", keyboard);
-      if (keyboard) shell.style.setProperty("--room-thread-viewport", `${viewport.height}px`);
-      else shell.style.removeProperty("--room-thread-viewport");
+      if (keyboard) frame.style.setProperty("--room-thread-viewport", `${viewport.height}px`);
+      else frame.style.removeProperty("--room-thread-viewport");
     }
     updateAvailableHeight();
     viewport.addEventListener("resize", updateAvailableHeight);
@@ -42,7 +43,7 @@ function ConversationPage() {
       viewport.removeEventListener("resize", updateAvailableHeight);
       window.removeEventListener("resize", updateAvailableHeight);
       shell.removeAttribute("data-thread-keyboard");
-      shell.style.removeProperty("--room-thread-viewport");
+      frame.style.removeProperty("--room-thread-viewport");
     };
   }, []);
 

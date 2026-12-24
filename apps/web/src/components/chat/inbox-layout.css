@@ -1,6 +1,33 @@
 @layer utilities {
   /* The thread owns its history scroll; the shell, header, and editor do not.
      Scope this viewport contract to full threads, not inbox tabs or MiniChat. */
+  /* Allocate the viewport once. The announcement and chat share it; any
+     wrapping, rotation, dismissal or on-screen keyboard reflows naturally. */
+  .app-route-frame:has(.room-thread-layout) {
+    display: flex;
+    flex-direction: column;
+    block-size: var(--room-thread-viewport, 100dvh);
+    min-block-size: 0;
+  }
+  .app-route-frame:has(.room-thread-layout) > [data-site-announcements] {
+    flex: none;
+    max-block-size: 25%;
+    overflow-y: auto;
+  }
+  .social-shell:has(.room-thread-layout) {
+    flex: 1 1 0%;
+    min-block-size: 0;
+  }
+  @media (width >= 48rem) {
+    .social-shell:has(.room-thread-layout) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .social-shell:has(.room-thread-layout) > :is(.social-navigation, .social-content) {
+      block-size: auto;
+      min-block-size: 0;
+      align-self: stretch;
+    }
+  }
   .social-content:has(.room-thread-layout) {
     display: flex;
     flex-direction: column;
@@ -19,7 +46,6 @@
       display: grid;
       grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
       min-block-size: 0;
-      block-size: var(--room-thread-viewport, 100dvh);
     }
     /* Use the actual navigation height including its safe-area padding. */
     .social-shell:has(.room-thread-layout) > .social-navigation {

@@ -41,11 +41,16 @@ export type ApiMetricsSnapshot = {
   p99Ms: number | null;
   /** ISO timestamp of the oldest sample in the window, null when empty. */
   since: string | null;
+  interactionPaths: Array<{
+    path: string; count: number; errors: number;
+    avgMs: number | null; p50Ms: number | null; p95Ms: number | null;
+  }>;
   topPaths: Array<{
     path: string;
     count: number;
     errors: number;
     avgMs: number;
+    p50Ms: number | null;
     p95Ms: number | null;
   }>;
 };
@@ -82,7 +87,7 @@ export class ApiMetricsRegistry {
       if (list) list.push(sample);
       else byPath.set(sample.path, [sample]);
     }
-    const topPaths = [...byPath.entries()]
+    const rankedPaths = [...byPath.entries()]
       .map(([path, list]) => {
         const sorted = list.map((s) => s.ms).sort((a, b) => a - b);
         return {
@@ -90,11 +95,16 @@ export class ApiMetricsRegistry {
           count: list.length,
           errors: list.filter((s) => !s.ok).length,
           avgMs: Math.round(list.reduce((sum, s) => sum + s.ms, 0) / list.length),
+          p50Ms: percentile(sorted, 50),
           p95Ms: percentile(sorted, 95),
         };
       })
-      .sort((a, b) => b.count - a.count || b.avgMs - a.avgMs)
-      .slice(0, topLimit);
+      .sort((a, b) => b.count - a.count || b.avgMs - a.avgMs);
+    // Always surface these three operations, even when reads dominate the
+    // window. No samples means unknown, not zero milliseconds.
+    const interactionPaths = ["post.create", "post.toggleLike", "chat.sendMessage"].map(path =>
+      rankedPaths.find(row => row.path === path) ?? { path, count: 0, errors: 0, avgMs: null, p50Ms: null, p95Ms: null });
+    const topPaths = rankedPaths.slice(0, topLimit);
     return {
       windowSize: samples.length,
       totalRecorded: this.total,
@@ -107,7 +117,7 @@ export class ApiMetricsRegistry {
       p95Ms: percentile(durations, 95),
       p99Ms: percentile(durations, 99),
       since: samples.length ? new Date(samples[0]!.at).toISOString() : null,
-      topPaths,
+      interactionPaths, topPaths,
     };
   }
 
@@ -128,13 +138,15 @@ export const apiMetrics = new ApiMetricsRegistry(500);
  */
 export function metricsMiddleware() {
   return async <T>(opts: { path: string; next: () => Promise<T> }): Promise<T> => {
-    const started = Date.now();
+    const started = performance.now();
     try {
       const result = await opts.next();
-      apiMetrics.record(opts.path, Date.now() - started, true);
+      // tRPC commonly returns an error result rather than throwing.
+      const ok = !(result && typeof result === "object" && "ok" in result && result.ok === false);
+      apiMetrics.record(opts.path, performance.now() - started, ok);
       return result;
     } catch (error) {
-      apiMetrics.record(opts.path, Date.now() - started, false);
+      apiMetrics.record(opts.path, performance.now() - started, false);
       throw error;
     }
   };

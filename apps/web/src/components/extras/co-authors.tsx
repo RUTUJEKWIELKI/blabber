@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { postReferenceId } from "@/lib/creator-desk";
+import { creatorDeskCopy } from "@/lib/i18n/creator-desk";
 import { SimpleDialog } from "@/components/post-extras";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -109,9 +111,10 @@ export function CoAuthorsDialog({
  * invites, so this takes the post ID from the invitation itself.
  */
 export function CoAuthorRespondSection() {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const invalidate = useInvalidate();
   const [postId, setPostId] = useState("");
+  const id = postReferenceId(postId, window.location.origin);
   const respond = useMutation(
     trpc.extras.respondCoAuthor.mutationOptions({
       onSuccess: async () => {
@@ -128,15 +131,15 @@ export function CoAuthorRespondSection() {
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.coAuthorRespondBody")}</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className={`${labelCls} min-w-48 flex-1`}>
-          {t("extras.coAuthorPostId")}
+          {creatorDeskCopy(language).postReference}
           <input value={postId} onChange={(event) => setPostId(event.target.value)} className={inputCls} />
         </label>
         <Button
           type="button"
           size="sm"
           className="min-h-11 rounded-full font-semibold"
-          disabled={!postId.trim() || respond.isPending}
-          onClick={() => respond.mutate({ postId: postId.trim(), accept: true })}
+          disabled={!id || respond.isPending}
+          onClick={() => id && respond.mutate({ postId: id, accept: true })}
         >
           {t("extras.coAuthorAccept")}
         </Button>
@@ -145,8 +148,8 @@ export function CoAuthorRespondSection() {
           size="sm"
           variant="outline"
           className="min-h-11 rounded-full font-semibold"
-          disabled={!postId.trim() || respond.isPending}
-          onClick={() => respond.mutate({ postId: postId.trim(), accept: false })}
+          disabled={!id || respond.isPending}
+          onClick={() => id && respond.mutate({ postId: id, accept: false })}
         >
           {t("extras.coAuthorDecline")}
         </Button>

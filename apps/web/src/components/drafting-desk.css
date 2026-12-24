@@ -69,3 +69,61 @@
   .drafting-desk-title { font-size: 1.05rem; }
   .drafting-desk-mode[data-slot="button"] { padding-inline: .2rem; }
 }
+
+/* The Home entry uses the same mounted textarea as the full editor, including
+   its keyboard shortcut, paste/drop handling and draft identity. */
+.drafting-desk[data-home-entry] {
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.drafting-desk[data-home-entry] .drafting-desk-title {
+  font-size: 1rem;
+  line-height: 1.3;
+  letter-spacing: -.012em;
+}
+.drafting-desk[data-home-entry] .drafting-desk-sheet { border-radius: .75rem; overflow-wrap: anywhere; }
+.drafting-desk[data-home-entry] .drafting-desk-modes { gap: .15rem; }
+.drafting-desk[data-home-entry] .drafting-desk-mode[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--border); }
+.drafting-desk[data-home-entry] .desk-actions { row-gap: .35rem; }
+.drafting-desk[data-home-entry] .desk-actions button[type="submit"] { border-radius: .7rem; }
+.drafting-desk[data-entry-idle] .drafting-desk-mast { margin-block-end: .4rem; }
+.drafting-desk[data-entry-idle] .drafting-desk-sheet {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding-inline-start: .6rem;
+  background: var(--muted);
+  border-color: transparent;
+}
+.drafting-desk[data-entry-idle] .drafting-desk-sheet textarea {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: max(44px, 2.75rem);
+  padding: .72rem .55rem .72rem 0;
+  line-height: 1.3;
+}
+.drafting-desk[data-entry-idle] .desk-actions { border: 0; padding-block-start: 0; margin: 0; }
+@container (min-width: 39rem) {
+  .drafting-desk[data-entry-idle] .desk-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .55rem;
+  }
+  .drafting-desk[data-entry-idle] .drafting-desk-sheet { margin-block-end: 0; }
+  .drafting-desk[data-entry-idle] .desk-actions .composer-tool small { display: none; }
+}
+@container (max-width: 24rem) {
+  /* German and other long publish labels should not force an otherwise empty
+     action row at 320px. If necessary, let the label wrap, not the hit areas. */
+  .drafting-desk[data-entry-idle] .desk-actions,
+  .drafting-desk[data-entry-idle] .desk-actions > section { column-gap: 0; }
+  .drafting-desk[data-entry-idle] .desk-actions button[type="submit"] {
+    min-inline-size: 44px;
+    max-inline-size: calc(100% - 132px);
+    block-size: auto;
+    padding-inline: .5rem;
+    overflow-wrap: anywhere;
+  }
+}

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { syncAccountScope } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
+import type { FeedPost } from "./post-card";
 import { routeTree } from "../routeTree.gen";
 
 vi.mock("@/lib/auth-client", () => ({
@@ -31,6 +32,8 @@ function card(id: string, name: string, parentId: string | null) {
 // Keep the real route, card, menu, composer, cache and tRPC serializer.
 function openReply(deny = false, askOwner?: string, challenge?: {
   content: string; linkUrl?: string; linkTitle?: string; imageUrl?: string; imageAlt?: string;
+  social?: { kind: string; title: string; gallery?: string[] };
+  quotedPost?: (NonNullable<FeedPost["quotedPost"]> & { imageUrl: string | null; imageAlt: string | null }) | null;
 }) {
   const parent = card("root", "Alex", null);
   const post = {
@@ -107,6 +110,89 @@ beforeEach(() => {
   syncAccountScope("reader");
 });
 afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("post action rail", () => {
+  it("keeps five named actions together and moves non-action views and More outside the rail", async () => {
+    openReply();
+    const post = await screen.findByRole("article", { name: "Sam" });
+    const rail = post.querySelector<HTMLElement>("[data-post-actions]")!;
+    const actions = within(rail);
+    expect(actions.getByRole("link", { name: "Reply in the discussion" })).toHaveAccessibleDescription("0 replies");
+    expect(actions.getByRole("button", { name: "Like post by Sam" })).toHaveAccessibleDescription("0 likes");
+    expect(actions.getByRole("button", { name: "Undo repost" })).toHaveAttribute("aria-pressed", "true");
+    expect(actions.getByRole("button", { name: "Bookmark post" })).toBeVisible();
+    expect(actions.getByRole("button", { name: "Share post" })).toBeVisible();
+    expect(rail).not.toContainElement(within(post).getByRole("button", { name: "More post actions" }));
+    expect(rail).not.toContainElement(within(post).getByTitle("1 view"));
+  });
+
+  it("keeps views and count descriptions out of Quiet mode without hiding actions", async () => {
+    localStorage.setItem("incommon:quiet-prefs", JSON.stringify({ ownerId: "reader", prefs: { quietEnabled: true, quietHideStats: true } }));
+    openReply();
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.queryByTitle("1 view")).toBeNull();
+    expect(post.getByRole("button", { name: "Like post by Sam" })).not.toHaveAttribute("aria-description");
+    expect(post.getByRole("link", { name: "Reply in the discussion" })).not.toHaveAttribute("aria-description");
+    expect(post.getByRole("button", { name: "Undo repost" })).not.toHaveTextContent("1");
+  });
+});
+
+describe("post reading layout", () => {
+  it("gives two visible copies of the same post distinct, local accessible labels", async () => {
+    openReply();
+    openReply();
+    await waitFor(() => expect(screen.getAllByRole("article", { name: "Sam" })).toHaveLength(2));
+    const cards = screen.getAllByRole("article", { name: "Sam" });
+    const labelIds = cards.map(card => card.getAttribute("aria-labelledby"));
+    expect(new Set(labelIds).size).toBe(2);
+    cards.forEach((card, index) => {
+      expect(card).toContainElement(document.getElementById(labelIds[index]!));
+    });
+  });
+
+  it("keeps the author, permalink and moderation menu inside the byline, separate from the body", async () => {
+    openReply();
+    const card = await screen.findByRole("article", { name: "Alex" });
+    const byline = card.querySelector("header")!;
+    expect(within(byline).getByRole("link", { name: "Alex" })).toHaveAttribute("href", "/users/Alex");
+    expect(within(byline).getByRole("link", { name: "View post by Alex" })).toHaveAttribute("href", "/posts/root");
+    expect(within(byline).getByRole("button", { name: "More post actions" })).toBeVisible();
+    expect(byline).not.toContainElement(within(card).getByText("Published by Alex"));
+  });
+
+  it("keeps a quote a single navigable link without revealing embedded spoilers", async () => {
+    openReply(false, undefined, { content: "Commentary", quotedPost: {
+      id: "quoted", imageUrl: null, imageAlt: null, createdAt: new Date().toISOString(), content: "Thoughts ||hidden detail|| https://example.test/inside",
+      author: { id: "casey", name: "Casey", username: "casey", image: null },
+    } });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    const quote = post.getByRole("link", { name: /Casey.*Thoughts/ });
+    expect(quote).toHaveAttribute("href", "/posts/quoted");
+    expect(quote.querySelector("a, button, [role=button], [tabindex]")).toBeNull();
+    expect(within(quote).getByRole("img", { name: "Spoiler hidden" })).toBeVisible();
+    expect(quote).not.toHaveTextContent("hidden detail");
+  });
+
+  it("keeps short, multiline articles fully readable and their links keyboard accessible", async () => {
+    openReply(false, undefined, { social: { kind: "article", title: "From the workshop" }, content: "A short line.\n".repeat(18) + "https://example.test/notes" });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    expect(post.getByRole("heading", { name: "From the workshop" })).toBeVisible();
+    expect(post.getByRole("link", { name: "https://example.test/notes" })).toHaveAttribute("href", "https://example.test/notes");
+    expect(post.queryByRole("button", { name: "Read the whole article" })).toBeNull();
+  });
+
+  it("exposes a long article's links only when the reader expands the preview", async () => {
+    const { user } = openReply(false, undefined, { social: { kind: "article", title: "Field notes" }, content: "A longer observation. ".repeat(45) + "https://example.test/notes" });
+    const post = within(await screen.findByRole("article", { name: "Sam" }));
+    const expand = post.getByRole("button", { name: "Read the whole article" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(post.queryByRole("link", { name: "https://example.test/notes" })).toBeNull();
+    await user.click(expand);
+    expect(post.getByRole("link", { name: "https://example.test/notes" })).toHaveAttribute("href", "https://example.test/notes");
+    await user.click(post.getByRole("button", { name: "Show less" }));
+    expect(post.queryByRole("link", { name: "https://example.test/notes" })).toBeNull();
+  });
+});
 
 describe("reply deep links", () => {
   it("focuses the selected reply, links back to the full thread, and never offers a nested reply", async () => {

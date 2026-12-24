@@ -1,0 +1,79 @@
+---
+title: Sign in with Incommon
+description: Let people sign in to your website with their Incommon account using OpenID Connect. No bot token or Incommon password is shared.
+---
+
+Use this flow for a **Continue with Incommon** button on another website. The visitor signs in on the Incommon host, sees which app is asking for access and can decline. After verifying the response, **your website** creates its own session. This does not let the app publish posts, read messages or use the visitor's Incommon session.
+
+If you need to publish on someone's behalf, use [OAuth for bots](./bot-oauth.mdx) instead. Bot and sign-in clients are separate registrations; an existing bot client ID is not a sign-in client ID. A community game's listing also does not grant access to an account.
+
+## Register a sign-in app
+
+1. Sign in on the Incommon instance you want to use. Open **More → Creation → OAuth apps** (`/apps`). Choose **Sign in with Incommon**, not the Bot OAuth form.
+2. Enter the name your users should recognize and the exact HTTPS callback handled by your site, for example `https://garden.example/auth/incommon/callback`. Use separate registrations for production and staging. Do not copy the example callback unchanged.
+3. Copy the sign-in **client ID**. The registration is a public client using S256 PKCE; there is no client secret to paste into a browser or mobile app.
+
+Use the canonical issuer given by the instance operator. For instance, if the auth service runs at `https://social.example`, configure the issuer as `https://social.example/api/auth`. Read `/.well-known/openid-configuration` **relative to that issuer** to find authorization, token, UserInfo, JWKS and revocation endpoints. Verify that `issuer` exactly matches the configured issuer, including its path. Never select an issuer from a URL parameter, token, email address or request header.
+
+## Connect your server
+
+The example uses [openid-client v6](https://github.com/panva/openid-client), a server-side OIDC client, not the bot SDK. Install `openid-client@6` in **your app**. Put the issuer, client ID and callback in trusted server configuration. Request `openid` to log in. Add `profile` only if you actually display profile information. `email` and `offline_access` are not supported. Do not fetch the token endpoint from a third-party browser origin; run the callback and exchange on your own backend.
+
+```js
+import * as oidc from "openid-client";
+
+const issuer = new URL(process.env.INCOMMON_ISSUER);
+const redirect = new URL(process.env.INCOMMON_REDIRECT_URI);
+const config = await oidc.discovery(
+  issuer, process.env.INCOMMON_CLIENT_ID,
+  { token_endpoint_auth_method: "none", id_token_signed_response_alg: "RS256" }, oidc.None(),
+);
+oidc.enableNonRepudiationChecks(config);
+
+// pending is your SHORT-LIVED server-side store for this browser session.
+export async function begin(pending) {
+  const state = oidc.randomState();
+  const nonce = oidc.randomNonce();
+  const verifier = oidc.randomPKCECodeVerifier();
+  const challenge = await oidc.calculatePKCECodeChallenge(verifier);
+  await pending.save(state, { state, nonce, verifier });
+  return oidc.buildAuthorizationUrl(config, {
+    response_type: "code", redirect_uri: redirect.href,
+    scope: "openid", state, nonce,
+    code_challenge_method: "S256", code_challenge: challenge,
+  });
+}
+
+// Call only on your registered callback route. rawQuery is that request's
+// query string, NOT an arbitrary return URL supplied by the browser.
+export async function finish(rawQuery, pending) {
+  const callback = new URL(redirect);
+  callback.search = rawQuery;
+  const states = callback.searchParams.getAll("state");
+  if (states.length !== 1 || !states[0]) throw new Error("Restart sign-in");
+  const attempt = await pending.take(states[0]); // atomic, same session only
+  if (!attempt) throw new Error("Restart sign-in");
+  const tokens = await oidc.authorizationCodeGrant(config, callback, {
+    expectedState: attempt.state, expectedNonce: attempt.nonce,
+    pkceCodeVerifier: attempt.verifier, idTokenExpected: true,
+  });
+  const claims = tokens.claims();
+  if (!claims?.sub) throw new Error("Missing identity");
+  return { issuer: claims.iss, subject: claims.sub };
+}
+```
+
+Implement `pending.save` and `pending.take` using a short-lived, per-browser session on your server. Redirect the browser to the URL returned by `begin`; do not fetch it in the background. Bind attempts to the initiating browser with a secure, HTTP-only session cookie that is available on the top-level callback. Keep the verifier on your server. Once an attempt is consumed or expires, start a new one instead of retrying a code exchange.
+
+`finish` verifies the authorization response, ID token signature, issuer, audience, expiry and nonce through the library. Only after it succeeds, look up your local account by the **pair `(issuer, subject)`**, rotate the local session ID and redirect to a clean URL. Never auto-link accounts by display name, handle or an email supplied by the browser. Log neither full callbacks nor tokens. If consent is denied, the session is lost, or validation fails, do not create a local session; let the visitor try again.
+
+For optional profile data, request `openid profile` and, **after validating the ID token**, call `oidc.fetchUserInfo(config, tokens.access_token, claims.sub)` in `finish`. The client checks that UserInfo describes the same subject. Treat missing profile fields as normal. An ID token is an assertion for **your** client, not a Bot API bearer. Discard tokens when you no longer need them.
+
+## End access
+
+- **Sign out of your app:** invalidate your local session. This does not sign the visitor out of Incommon or disconnect other apps.
+- **Disconnect an app:** in Incommon, open **OAuth apps → Sign in with Incommon → Connected apps** and choose **Disconnect**. To retire an app you registered, choose **Remove app** under its client ID. Neither action ends sessions already created on external sites.
+- **Release a token:** if your backend retained an access token, use `oidc.tokenRevocation(config, token)` at the provider's revocation endpoint and remove your local copy. Don't send a bot token or an Incommon session cookie. Revocation does not erase profile data you already saved or end a session your app created.
+- **Test before launch:** try approval and denial with a disposable registration and account. A callback opened in another browser must not start a session. Check what happens when the same callback is refreshed or the registered URI and actual callback differ. Avoid testing against real people's accounts.
+
+If discovery or registration is unavailable, confirm the operator has enabled the [identity provider](./configuration.mdx#sign-in-with-incommon). Don't change a bot app's callback or turn on bot permissions as a workaround.

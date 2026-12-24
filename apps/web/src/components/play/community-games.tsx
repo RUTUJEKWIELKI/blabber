@@ -70,11 +70,11 @@ function GamesPanel({ ownerId }: { ownerId: string }) {
   const query = panel === "mine" ? mine : catalog;
 
   return (
-    <section id="community-games" aria-labelledby={titleId} className="min-w-0 scroll-m-4 rounded-2xl border border-border bg-card">
+    <section id="community-games" aria-labelledby={titleId} className="cd-catalog min-w-0 scroll-m-4 rounded-2xl border border-border bg-card">
       <header className="grid gap-2 border-b border-border p-4 sm:p-6">
         <h2 id={titleId} className="flex items-center gap-2 text-xl font-semibold"><Gamepad2 aria-hidden="true" className="size-5 text-primary-text" />{copy.title}</h2>
         <p className="max-w-prose text-sm leading-6 text-muted-foreground">{copy.intro}</p>
-        <nav className="mt-1 flex flex-wrap gap-2" aria-labelledby={titleId}>
+        <nav className="cd-catalog-tools mt-1 flex flex-wrap gap-2" aria-labelledby={titleId}>
           <Button type="button" size="sm" variant={panel === "catalog" ? "default" : "outline"} aria-pressed={panel === "catalog"} onClick={() => changePanel("catalog")}>{copy.directory}</Button>
           <Button type="button" size="sm" variant={panel === "mine" ? "default" : "outline"} aria-pressed={panel === "mine"} onClick={() => changePanel("mine")}>{copy.manage}</Button>
           <Button type="button" size="sm" variant={panel === "form" ? "default" : "outline"} aria-pressed={panel === "form"} onClick={() => changePanel("form")}><Plus aria-hidden="true" />{copy.submit}</Button>
@@ -93,7 +93,7 @@ function GamesPanel({ ownerId }: { ownerId: string }) {
             {panel === "catalog" && catalog.data && !catalog.isRefetchError && (
               catalog.data.pages.some(page => page.items.length) ?
               <ul className="grid min-w-0 gap-4 sm:grid-cols-2">{catalog.data.pages.flatMap(page => page.items).map(game => (
-                <li key={game.id} className="grid min-w-0 content-between gap-4 rounded-control border border-border p-4">
+                <li key={game.id} className="grid min-w-0 content-between gap-4 rounded-xl border border-border bg-background p-4">
                   <header className="grid min-w-0 gap-1">
                     <h3 dir="auto" className="break-words text-base font-semibold">{game.title}</h3>
                     <p dir="auto" className="whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">{game.description}</p>

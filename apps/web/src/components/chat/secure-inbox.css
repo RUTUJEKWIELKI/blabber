@@ -1,0 +1,57 @@
+@layer components {
+  .secure-inbox { margin-inline: auto; inline-size: min(100%, 74rem); padding: clamp(.85rem, 3vw, 2rem); display: grid; align-content: start; gap: 1rem; color: var(--foreground); min-inline-size: 0; overflow-wrap: anywhere; }
+  .secure-inbox .si-intro { display: flex; align-items: flex-start; gap: .8rem; }
+  .secure-inbox .si-mark { padding: .65rem; border-radius: .8rem; background: var(--muted); color: var(--primary-text); flex: none; }
+  .secure-inbox h1 { font-size: clamp(1.35rem,3vw,2rem); line-height: 1.15; font-weight: 720; }
+  .secure-inbox h2 { font-size: 1.125rem; line-height: 1.35; font-weight: 660; }
+  .secure-inbox .si-intro p, .secure-inbox .si-card > p, .secure-inbox small { font-size: .875rem; line-height: 1.55; color: var(--muted-foreground); }
+  .secure-inbox .si-intro p { margin-block-start: .4rem; max-inline-size: 65ch; }
+  .secure-inbox .si-card { min-inline-size: 0; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); padding: clamp(.8rem,2vw,1.3rem); }
+  .secure-inbox > form { max-inline-size: 32rem; }
+  .secure-inbox .si-stack { display: grid; align-content: start; gap: .85rem; }
+  .secure-inbox .si-workspace { display: grid; align-items: start; gap: .8rem; min-inline-size: 0; }
+  .secure-inbox label { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
+  .secure-inbox :is(input,textarea) { min-inline-size: 0; inline-size: 100%; min-block-size: 44px; padding: .6rem .75rem; border-radius: .6rem; border: 1px solid var(--border); color: var(--foreground); background: var(--background); font: inherit; font-size: 1rem; font-weight: 400; }
+  .secure-inbox textarea { resize: vertical; }
+  .secure-inbox button { justify-self: start; min-block-size: 44px; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: .65rem; font-size: .875rem; font-weight: 600; color: var(--foreground); cursor: pointer; }
+  .secure-inbox button:hover:not(:disabled) { background: var(--muted); }
+  .secure-inbox button.si-primary { background: var(--foreground); color: var(--background); }
+  .secure-inbox button.si-primary:hover:not(:disabled) { background: var(--primary-text); color: var(--background); }
+  .secure-inbox :is(button,input,textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .secure-inbox :disabled { opacity: .6; cursor: not-allowed; }
+  .secure-inbox .si-account, .secure-inbox .si-actions, .secure-inbox .si-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .secure-inbox .si-account { justify-content: space-between; padding-block: .5rem; border-block: 1px solid var(--border); }
+  .secure-inbox .si-status svg, .secure-inbox .si-roomlist svg { inline-size: 1.1rem; block-size: 1.1rem; flex-shrink: 0; }
+  .secure-inbox :is(.si-roomlist,.si-emoji,.si-timeline) { list-style: none; padding: 0; margin: 0; }
+  .secure-inbox .si-roomlist { display: grid; gap: .25rem; }
+  .secure-inbox .si-roomlist button { inline-size: 100%; display: flex; align-items: center; gap: .5rem; text-align: start; border-color: transparent; }
+  .secure-inbox .si-roomlist button[aria-pressed=true] { border-color: var(--border); background: var(--muted); }
+  .secure-inbox :is(.si-roomlist small,.si-emoji small) { display: block; }
+  .secure-inbox .si-emoji { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .secure-inbox .si-emoji li { padding: .45rem; border-radius: .5rem; background: var(--muted); text-align: center; }
+  .secure-inbox .si-emoji span { font-size: 1.5rem; }
+  .secure-inbox .si-timeline { display: grid; gap: .55rem; }
+  .secure-inbox .si-timeline li { max-inline-size: 88%; justify-self: start; padding: .55rem .8rem; background: var(--muted); border-radius: .15rem .8rem .8rem; }
+  .secure-inbox .si-timeline [data-own=true] { justify-self: end; border-radius: .8rem .15rem .8rem .8rem; }
+  .secure-inbox .si-timeline p { white-space: pre-wrap; }
+  .secure-inbox .si-alert { padding: .75rem; background: var(--muted); border-inline-start: .2rem solid var(--destructive); }
+  .secure-inbox .si-recovery { max-inline-size: 41rem; }
+  .secure-inbox .si-recovery h2, .secure-inbox .si-recovery button { display: inline-flex; align-items: center; gap: .5rem; }
+  .secure-inbox .si-recovery svg { inline-size: 1.1rem; block-size: 1.1rem; }
+  .secure-inbox .si-danger { border-inline-start: .2rem solid var(--destructive); padding-inline-start: .75rem; }
+  .secure-inbox .si-file { display: inline-flex; justify-self: start; align-items: center; min-block-size: 44px; cursor: pointer; border: 1px solid var(--border); border-radius: .65rem; padding: .5rem .85rem; }
+  .secure-inbox .si-file:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .secure-inbox .si-file:has(:disabled) { opacity: .6; cursor: not-allowed; }
+  .secure-inbox .si-file input { position: absolute; clip-path: inset(50%); inline-size: 1px; min-block-size: 0; block-size: 1px; overflow: hidden; white-space: nowrap; padding: 0; border: 0; }
+  .secure-inbox .si-recovered-toggle { display: flex; align-items: center; gap: .65rem; min-block-size: 44px; cursor: pointer; }
+  .secure-inbox .si-recovered-toggle input { inline-size: 1.15rem; min-block-size: 1.15rem; block-size: 1.15rem; flex: none; }
+  .secure-inbox .si-recovered-label { display: block; font-size: .8rem; border-inline-start: .2rem solid var(--warning); padding-inline-start: .4rem; }
+  .secure-inbox .si-detail { min-inline-size: 0; display: grid; align-content: start; gap: .6rem; }
+  .secure-inbox .si-back { display: inline-flex; gap: .5rem; align-items: center; }
+  .secure-inbox .si-back svg { inline-size: 1.1rem; }
+  .secure-inbox .si-room-heading { outline: none; }
+  .secure-inbox .si-room-heading:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+  @media (max-width: 61.999rem) { .secure-inbox .si-workspace[data-selected=true] > .si-directory { display: none; } }
+  @media (min-width: 62rem) { .secure-inbox .si-back { display: none; } }
+  @media (min-width: 62rem) { .secure-inbox .si-workspace { grid-template-columns: minmax(14rem,1fr) minmax(0,2fr); } }
+}

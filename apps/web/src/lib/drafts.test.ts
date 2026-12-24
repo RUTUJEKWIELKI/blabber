@@ -27,19 +27,18 @@ const t1 = new Date("2026-12-14T10:00:00.000Z");
 const t2 = new Date("2026-12-14T11:00:00.000Z");
 
 describe("draft lifecycle (A04)", () => {
-  it("legacy :updated sidecar never becomes a timestamp draft", () => {
-    const storage = fakeStorage({
-      "incommon:draft:post": "mój szkic",
-      "incommon:draft:post:updated": "2026-12-14T10:00:00.000Z",
-      "incommon:draft:reply:p1": "odpowiedź",
-      "incommon:draft:reply:p1:updated": "2026-12-14T09:00:00.000Z",
-    });
-    const drafts = listLocalDrafts(storage, "user-a");
-    expect(drafts).toHaveLength(2);
-    expect(drafts.map((d) => d.content)).toEqual(["mój szkic", "odpowiedź"]);
-    expect(drafts[0]?.updatedAt).toBe("2026-12-14T10:00:00.000Z");
-    expect(drafts[0]?.legacy).toBe(true);
-    expect(drafts[1]?.parentId).toBe("p1");
+  it("quarantines ownerless text, replies and metadata without discarding them", () => {
+    const records = {
+      "incommon:draft:post": "Unknown author's draft",
+      "incommon:draft:post:updated": t1.toISOString(),
+      "incommon:draft:reply:p1": "Private reply draft",
+      "incommon:draft:reply:p1:updated": t1.toISOString(),
+    };
+    const storage = fakeStorage(records);
+    for (const viewer of ["user-a", "user-b", "", undefined]) {
+      expect(listLocalDrafts(storage, viewer)).toEqual([]);
+    }
+    expect(storage.dump()).toEqual(records);
   });
 
   it("does not claim to save a new edit when storage is full", () => {
@@ -106,19 +105,19 @@ describe("draft lifecycle (A04)", () => {
     expect(readDraft(storage, key)?.options.schedule).toBe("2026-12-15T10:00");
   });
 
-  it("accounts and contexts are separated; legacy drafts stay visible", () => {
+  it("accounts and contexts are separated; unattributable drafts remain hidden", () => {
     const storage = fakeStorage({ "incommon:draft:post": "stary szkic" });
     saveDraft(storage, draftStorageKey("user-a"), { content: "A post", options: {} }, t1);
     saveDraft(storage, draftStorageKey("user-b"), { content: "B post", options: {} }, t1);
     saveDraft(storage, draftStorageKey("user-a", "p9"), { content: "A reply", options: {} }, t1);
     saveDraft(storage, draftStorageKey("user-a", null, "q9"), { content: "A quote", options: {} }, t1);
     const forA = listLocalDrafts(storage, "user-a").map((d) => d.content).sort();
-    expect(forA).toEqual(["A post", "A quote", "A reply", "stary szkic"]);
+    expect(forA).toEqual(["A post", "A quote", "A reply"]);
     const forB = listLocalDrafts(storage, "user-b").map((d) => d.content).sort();
-    expect(forB).toEqual(["B post", "stary szkic"]);
+    expect(forB).toEqual(["B post"]);
   });
 
-  it("existing duplicates are grouped, not deleted", () => {
+  it("identical unowned content is never grouped with an owned draft", () => {
     const storage = fakeStorage({
       "incommon:draft:post": "ten sam szkic",
       "incommon:draft:post:updated": "2026-12-14T09:00:00.000Z",
@@ -126,14 +125,14 @@ describe("draft lifecycle (A04)", () => {
     saveDraft(storage, draftStorageKey("user-a"), { content: "ten sam szkic", options: {} }, t1);
     const drafts = listLocalDrafts(storage, "user-a");
     expect(drafts).toHaveLength(1);
-    expect(drafts[0]?.duplicateCount).toBe(2);
-    expect(drafts[0]?.duplicateKeys).toHaveLength(2);
+    expect(drafts[0]?.duplicateCount).toBe(1);
+    expect(drafts[0]?.duplicateKeys).toEqual([draftStorageKey("user-a")]);
     // Both records still exist in storage.
     expect(storage.getItem("incommon:draft:post")).toBe("ten sam szkic");
     expect(storage.getItem(draftStorageKey("user-a"))).not.toBeNull();
   });
 
-  it("only removes unchanged copies after publishing a grouped draft", () => {
+  it("publishing never deletes an unattributable copy, including stale archive entries", () => {
     const key = draftStorageKey("user-a");
     const legacy = "incommon:draft:post";
     const original = { content: "First", options: {} };
@@ -141,6 +140,7 @@ describe("draft lifecycle (A04)", () => {
     saveDraft(storage, key, original, t1);
     const draft = listLocalDrafts(storage, "user-a")[0]!;
     expect(draft.key).toBe(key);
+    draft.duplicateKeys.push(legacy); // Stale list from an older client.
     saveDraft(storage, key, { content: "Second", options: {} }, t2);
     saveDraft(storage, legacy, { content: "Other tab", options: {} }, t2);
     deletePublishedCopies(storage, draft);
@@ -149,21 +149,24 @@ describe("draft lifecycle (A04)", () => {
 
     saveDraft(storage, legacy, original, t2);
     deletePublishedCopies(storage, draft);
-    expect(readDraft(storage, legacy)).toBeNull();
+    expect(readDraft(storage, legacy)?.content).toBe("First");
     expect(readDraft(storage, key)?.content).toBe("Second");
   });
 
-  it("composer adopts the legacy key instead of duplicating it", () => {
+  it("fresh post and reply composers never adopt unowned keys", () => {
     const storage = fakeStorage({
       "incommon:draft:post": "stary szkic",
       "incommon:draft:post:updated": "2026-12-14T09:00:00.000Z",
     });
     const key = resolveDraftKey(storage, "user-a");
-    expect(key).toBe("incommon:draft:post");
+    expect(key).toBe(draftStorageKey("user-a"));
+    expect(resolveDraftKey(storage, "user-a", "p1")).toBe(draftStorageKey("user-a", "p1"));
+    expect(readDraft(storage, key)).toBeNull();
     saveDraft(storage, key, { content: "stary szkic+", options: {} }, t2);
     const drafts = listLocalDrafts(storage, "user-a");
     expect(drafts).toHaveLength(1);
     expect(drafts[0]?.content).toBe("stary szkic+");
+    expect(storage.getItem("incommon:draft:post")).toBe("stary szkic");
     expect(drafts[0]?.updatedAt).toBe(t2.toISOString());
   });
 

@@ -50,6 +50,27 @@ afterEach(() => {
 
 describe("post composer", () => {
 
+  it("opens the Home writing desk on the same textarea and keeps it open while focus moves", async () => {
+    const { user } = renderComposer({ compactEntry: true });
+    const text = screen.getByRole("textbox", { name: "Write a post" });
+    expect(screen.queryByRole("group", { name: "Post type" })).toBeNull();
+    expect(button("Options")).toBeEnabled();
+    expect(button("Post")).toBeDisabled();
+    await user.click(text);
+    expect(screen.getByRole("textbox", { name: "Write a post" })).toBe(text);
+    await user.click(button("Article"));
+    expect(screen.getByRole("textbox", { name: "Article title" })).toBeVisible();
+    await user.click(button("Single post"));
+    expect(screen.getByRole("group", { name: "Post type" })).toBeVisible();
+  });
+
+  it("opens a restored private Home draft directly in the full desk", () => {
+    saveDraft(localStorage, draftStorageKey(author.id), { content: "", options: { visibility: "onlyMe" } });
+    renderComposer({ compactEntry: true });
+    expect(button("Who can see this: Only me")).toBeVisible();
+    expect(screen.getByRole("group", { name: "Post type" })).toBeVisible();
+  });
+
   it("opens audience settings from the byline, focuses the selector and returns to the opener", async () => {
     const { user } = renderComposer({ initialContent: "An unfinished note" });
     const desk = screen.getByRole("form", { name: "New post" });

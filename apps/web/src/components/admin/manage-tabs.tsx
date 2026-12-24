@@ -14,6 +14,7 @@ import {
   ErrorLine,
   LoadingLine,
   SectionTitle,
+  RecordCell,
   TableWrap,
   inputCls,
   labelCls,
@@ -110,30 +111,30 @@ export function BadgesTab() {
       ) : list.data.length === 0 ? (
         <EmptyLine />
       ) : (
-        <TableWrap>
-          <thead>
-            <tr className="border-b border-border">
-              <th className={thCls}>{t("common.name")}</th>
-              <th className={thCls}>{t("admin.colSlug")}</th>
-              <th className={thCls}>{t("admin.badgeDescription")}</th>
-              <th className={thCls}>{t("admin.colHolders")}</th>
-              <th className={thCls}>{t("admin.colActions")}</th>
+        <TableWrap records>
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border">
+              <th scope="col" className={thCls}>{t("common.name")}</th>
+              <th scope="col" className={thCls}>{t("admin.colSlug")}</th>
+              <th scope="col" className={thCls}>{t("admin.badgeDescription")}</th>
+              <th scope="col" className={thCls}>{t("admin.colHolders")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActions")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {(list.data as unknown as any[]).map((badge: any) => (
-              <tr key={badge.id} className="border-b border-border last:border-0">
-                <td className={tdCls}>
+              <tr role="row" key={badge.id} className="border-b border-border last:border-0">
+                <RecordCell label={t("common.name")} className={tdCls}>
                   <span className="font-semibold">
                     {badge.icon ? `${badge.icon} ` : ""}
                     {badge.name}
                   </span>
-                </td>
-                <td className={tdCls}>{badge.slug}</td>
-                <td className={tdCls}>{badge.description ?? "—"}</td>
-                <td className={`${tdCls} tabular-nums`}>{formatNumber(badge.holderCount)}</td>
-                <td className={tdCls}>
-                  <span className="flex min-w-64 flex-col gap-2">
+                </RecordCell>
+                <RecordCell label={t("admin.colSlug")} className={tdCls}>{badge.slug}</RecordCell>
+                <RecordCell label={t("admin.badgeDescription")} className={tdCls}>{badge.description ?? "—"}</RecordCell>
+                <RecordCell label={t("admin.colHolders")} className={`${tdCls} tabular-nums`}>{formatNumber(badge.holderCount)}</RecordCell>
+                <RecordCell label={t("admin.colActions")} className={tdCls}>
+                  <span className="flex min-w-0 flex-col gap-2">
                     <input
                       value={awardUserId[badge.id] ?? ""}
                       onChange={(e) => setAwardUserId((prev) => ({ ...prev, [badge.id]: e.target.value }))}
@@ -180,7 +181,7 @@ export function BadgesTab() {
                       />
                     </span>
                   </span>
-                </td>
+                </RecordCell>
               </tr>
             ))}
           </tbody>
@@ -291,27 +292,27 @@ export function AnnouncementsTab() {
       ) : list.data.length === 0 ? (
         <EmptyLine />
       ) : (
-        <TableWrap>
-          <thead>
-            <tr className="border-b border-border">
-              <th className={thCls}>{t("admin.announcementTitle")}</th>
-              <th className={thCls}>{t("admin.colLevel")}</th>
-              <th className={thCls}>{t("admin.colActive")}</th>
-              <th className={thCls}>{t("admin.colCreated")}</th>
-              <th className={thCls}>{t("admin.colActions")}</th>
+        <TableWrap records>
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border">
+              <th scope="col" className={thCls}>{t("admin.announcementTitle")}</th>
+              <th scope="col" className={thCls}>{t("admin.colLevel")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActive")}</th>
+              <th scope="col" className={thCls}>{t("admin.colCreated")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActions")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {(list.data as unknown as any[]).map((item: any) => (
-              <tr key={item.id} className="border-b border-border last:border-0">
-                <td className={`${tdCls} max-w-md`}>
+              <tr role="row" key={item.id} className="border-b border-border last:border-0">
+                <RecordCell label={t("admin.announcementTitle")} className={`${tdCls} max-w-md`}>
                   <span className="font-semibold">{item.title}</span>
                   <span className="mt-1 line-clamp-2 block text-muted-foreground">{item.body}</span>
-                </td>
-                <td className={tdCls}>{t(levelKey(item.level))}</td>
-                <td className={tdCls}>{item.isActive ? t("admin.yes") : t("admin.no")}</td>
-                <td className={`${tdCls} tabular-nums`}>{formatDate(item.createdAt, language)}</td>
-                <td className={tdCls}>
+                </RecordCell>
+                <RecordCell label={t("admin.colLevel")} className={tdCls}>{t(levelKey(item.level))}</RecordCell>
+                <RecordCell label={t("admin.colActive")} className={tdCls}>{item.isActive ? t("admin.yes") : t("admin.no")}</RecordCell>
+                <RecordCell label={t("admin.colCreated")} className={`${tdCls} tabular-nums`}>{formatDate(item.createdAt, language)}</RecordCell>
+                <RecordCell label={t("admin.colActions")} className={tdCls}>
                   <span className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -337,7 +338,7 @@ export function AnnouncementsTab() {
                       onConfirm={() => remove.mutate({ id: item.id })}
                     />
                   </span>
-                </td>
+                </RecordCell>
               </tr>
             ))}
           </tbody>
@@ -412,22 +413,22 @@ export function QuestionsTab() {
       ) : list.data.length === 0 ? (
         <EmptyLine />
       ) : (
-        <TableWrap>
-          <thead>
-            <tr className="border-b border-border">
-              <th className={thCls}>{t("admin.questionDate")}</th>
-              <th className={thCls}>{t("admin.questionText")}</th>
-              <th className={thCls}>{t("admin.colActive")}</th>
-              <th className={thCls}>{t("admin.colActions")}</th>
+        <TableWrap records>
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border">
+              <th scope="col" className={thCls}>{t("admin.questionDate")}</th>
+              <th scope="col" className={thCls}>{t("admin.questionText")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActive")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActions")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {(list.data as unknown as any[]).map((item: any) => (
-              <tr key={item.id} className="border-b border-border last:border-0">
-                <td className={`${tdCls} tabular-nums`}>{formatDateOnly(item.scheduledFor.slice(0, 10), language)}</td>
-                <td className={`${tdCls} max-w-md`}>{item.text}</td>
-                <td className={tdCls}>{item.isActive ? t("admin.yes") : t("admin.no")}</td>
-                <td className={tdCls}>
+              <tr role="row" key={item.id} className="border-b border-border last:border-0">
+                <RecordCell label={t("admin.questionDate")} className={`${tdCls} tabular-nums`}>{formatDateOnly(item.scheduledFor.slice(0, 10), language)}</RecordCell>
+                <RecordCell label={t("admin.questionText")} className={`${tdCls} max-w-md`}>{item.text}</RecordCell>
+                <RecordCell label={t("admin.colActive")} className={tdCls}>{item.isActive ? t("admin.yes") : t("admin.no")}</RecordCell>
+                <RecordCell label={t("admin.colActions")} className={tdCls}>
                   <span className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -450,7 +451,7 @@ export function QuestionsTab() {
                       onConfirm={() => remove.mutate({ id: item.id })}
                     />
                   </span>
-                </td>
+                </RecordCell>
               </tr>
             ))}
           </tbody>
@@ -559,30 +560,30 @@ export function FlagsTab() {
       ) : otherFlags.length === 0 ? (
         <EmptyLine />
       ) : (
-        <TableWrap>
-          <thead>
-            <tr className="border-b border-border">
-              <th className={thCls}>{t("admin.colKey")}</th>
-              <th className={thCls}>{t("admin.flagDescription")}</th>
-              <th className={thCls}>{t("admin.colEnabled")}</th>
-              <th className={thCls}>{t("admin.colCreated")}</th>
-              <th className={thCls}>{t("admin.colActions")}</th>
+        <TableWrap records>
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border">
+              <th scope="col" className={thCls}>{t("admin.colKey")}</th>
+              <th scope="col" className={thCls}>{t("admin.flagDescription")}</th>
+              <th scope="col" className={thCls}>{t("admin.colEnabled")}</th>
+              <th scope="col" className={thCls}>{t("admin.colCreated")}</th>
+              <th scope="col" className={thCls}>{t("admin.colActions")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {otherFlags.map((flag: any) => (
-              <tr key={flag.key} className="border-b border-border last:border-0">
-                <td className={`${tdCls} font-mono`}>{flag.key}</td>
-                <td className={tdCls}>{flag.description ?? "—"}</td>
-                <td className={tdCls}>{flag.enabled ? t("admin.yes") : t("admin.no")}</td>
-                <td className={`${tdCls} tabular-nums`}>{formatDate(flag.updatedAt, language)}</td>
-                <td className={tdCls}>
+              <tr role="row" key={flag.key} className="border-b border-border last:border-0">
+                <RecordCell label={t("admin.colKey")} className={`${tdCls} font-mono`}>{flag.key}</RecordCell>
+                <RecordCell label={t("admin.flagDescription")} className={tdCls}>{flag.description ?? "—"}</RecordCell>
+                <RecordCell label={t("admin.colEnabled")} className={tdCls}>{flag.enabled ? t("admin.yes") : t("admin.no")}</RecordCell>
+                <RecordCell label={t("admin.colCreated")} className={`${tdCls} tabular-nums`}>{formatDate(flag.updatedAt, language)}</RecordCell>
+                <RecordCell label={t("admin.colActions")} className={tdCls}>
                   <ConfirmButton
                     label={flag.enabled ? t("common.off") : t("common.on")}
                     disabled={setFlag.isPending}
                     onConfirm={() => setFlag.mutate({ key: flag.key, enabled: !flag.enabled })}
                   />
-                </td>
+                </RecordCell>
               </tr>
             ))}
           </tbody>

@@ -1,0 +1,49 @@
+# Separate project; never included by the normal Incommon stack.
+name: incommon-secure-inbox-pilot
+services:
+  synapse:
+    image: matrixdotorg/synapse:v1.167.1@sha256:7349ce7195d8154b9aa1ba683cbae695d94b8eae172819bd3b372b94f2eb0550
+    user: "${PILOT_UID:?use pilot.sh}:${PILOT_GID:?use pilot.sh}"
+    working_dir: /data
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["umask 077; exec python -m synapse.app.homeserver -c /etc/incommon-pilot/homeserver.yaml"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./.state:/data
+      - ./homeserver.yaml:/etc/incommon-pilot/homeserver.yaml:ro
+      - ./logging.yaml:/etc/incommon-pilot/logging.yaml:ro
+    tmpfs: ["/tmp"]
+    networks: [isolated]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  gateway:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    entrypoint: ["caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    depends_on:
+      synapse:
+        condition: service_healthy
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    tmpfs: ["/tmp", "/config:uid=1000,gid=1000", "/data:uid=1000,gid=1000"]
+    ports: ["127.0.0.1:18008:18008"]
+    networks: [edge, isolated]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:18008/_matrix/client/versions"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+networks:
+  isolated:
+    internal: true
+  edge: {}

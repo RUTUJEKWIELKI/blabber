@@ -46,6 +46,7 @@ export function Beta7Chrome() {
 
   const quietPath =
     pathname === "/" ||
+    ["/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"].includes(pathname.replace(/\/$/, "")) ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/onboarding") ||

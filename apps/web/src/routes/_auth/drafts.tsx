@@ -26,7 +26,7 @@ function DraftsPage() {
   const user = session.data!.user;
   const labels = archiveLabels(language);
   // Listing is a pure read: opening /drafts never rewrites a draft or
-  // its updatedAt (A04). Scoped to this account plus legacy drafts.
+  // its updatedAt (A04). Only show drafts attributable to this account.
   const [drafts, setDrafts] = useState<LocalDraft[]>(() => listLocalDrafts(window.localStorage, user.id));
   const refresh = () => setDrafts(listLocalDrafts(window.localStorage, user.id));
   const [editing, setEditing] = useState<LocalDraft | null>(null);

@@ -123,6 +123,9 @@ function ScopedComposer({
   const chunksRef = useRef<Blob[]>([]);
   const discardRef = useRef(false);
   const lastTypingRef = useRef(0);
+  const sendingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  const editSequence = useRef(0);
 
   const invalidate = async () => {
     // Chat scope only: the previous second, unscoped invalidation
@@ -146,8 +149,17 @@ function ScopedComposer({
     payload: Record<string, unknown>,
     preview: Partial<OptimisticSend>,
     onSubmitConfirmed?: () => void,
+    plainDraft?: Draft,
   ) {
-    const clientMessageId = localId();
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    // The local revision is a receipt only for exactly this plain-text
+    // payload. An edit, attachment, scheduled send or reply gets a fresh ID.
+    // Reopening a draft after a lost response must not send it twice.
+    const clientMessageId = plainDraft && plainDraft.revision.length <= 100 && plainDraft.revision
+      ? plainDraft.revision : localId();
+    const submittedAtEdit = editSequence.current;
+    if (plainDraft && onOptimistic) setDraft(null);
     let confirmed = false;
     const onConfirmed = () => {
       if (confirmed) return;
@@ -175,8 +187,14 @@ function ScopedComposer({
         onConfirmed();
         void invalidate();
       },
-      () => { if (mounted.current) onOptimisticError?.(clientMessageId); },
-    );
+      () => {
+        if (!mounted.current) return;
+        onOptimisticError?.(clientMessageId);
+        if (!confirmed && plainDraft && editSequence.current === submittedAtEdit) {
+          setDraft(current => current ?? plainDraft);
+        }
+      },
+    ).finally(() => { sendingRef.current = false; });
   }
 
   useEffect(() => {
@@ -199,6 +217,7 @@ function ScopedComposer({
   const richEditor = useRichTextEditor({ value: text, onChange: onTextChange, textareaRef });
 
   function onTextChange(value: string) {
+    editSequence.current++;
     const next = value ? { revision: localId(), text: value } : null;
     setDraft(next);
     // Persist only explicit input, never a mount, a stale render or a File.
@@ -218,22 +237,25 @@ function ScopedComposer({
 
   async function submit() {
     const content = text.trim();
-    if ((!content && !attachment) || send.isPending || uploading) return;
+    if ((!content && !attachment) || sendingRef.current || uploadingRef.current || send.isPending || uploading) return;
     if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
       toast.error(t("error.scheduledFuture"));
       return;
     }
     let media: Awaited<ReturnType<typeof uploadChatFile>> | null = null;
     if (attachment) {
+      uploadingRef.current = true;
       setUploading(true);
       try {
-        media = await uploadChatFile(attachment);
+        media = await uploadChatFile(attachment, conversationId);
         if (!mounted.current) return;
       } catch {
         if (!mounted.current) return;
         toast.error(t("chat.uploadFailed"));
         setUploading(false);
         return;
+      } finally {
+        uploadingRef.current = false;
       }
       setUploading(false);
     }
@@ -263,6 +285,7 @@ function ScopedComposer({
         setAttachment((current) => current === attachment ? null : current);
         setScheduledAt((current) => current === scheduledAt ? "" : current);
       },
+      !attachment && !replyTo && !scheduledAt && !disappearing && draft ? draft : undefined,
     );
   }
 
@@ -298,7 +321,7 @@ function ScopedComposer({
         const file = new File(chunksRef.current, `voice.${extension}`, { type });
         setUploading(true);
         try {
-          const media = await uploadChatFile(file);
+          const media = await uploadChatFile(file, conversationId);
           if (!mounted.current) return;
           sendWithOptimistic(
             {
@@ -344,7 +367,7 @@ function ScopedComposer({
   }
 
   const toolButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
+    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-card-foreground disabled:opacity-50";
 
   if (disabled) {
     return (
@@ -552,8 +575,8 @@ function ScopedComposer({
             fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
           />
         )}
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end">
-          <div className="flex min-w-0 flex-[1_1_auto] items-end gap-1">
+        <div className="thread-compose-desk">
+          <div className="thread-compose-field">
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<button type="button" className={`${toolButton} shrink-0 sm:hidden`} aria-label={t("composer.options")} />}
@@ -614,13 +637,13 @@ function ScopedComposer({
               placeholder={t("chat.messagePlaceholder")}
               aria-label={t("chat.messagePlaceholder")}
               maxLength={4000}
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-base outline-none transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+              className="text-card-foreground"
             />
             {text.trim() || attachment ? (
               <Button
                 type="button"
                 size="icon"
-                className="rounded-xl"
+                className="size-11 shrink-0 rounded-xl bg-foreground text-background hover:bg-foreground hover:text-background"
                 aria-label={t("chat.send")}
                 disabled={send.isPending || uploading}
                 onClick={() => void submit()}
@@ -633,7 +656,7 @@ function ScopedComposer({
               </button>
             )}
           </div>
-          <div className="hidden flex-wrap items-center sm:flex">
+          <div className="thread-compose-accessories hidden sm:flex">
             <input
               ref={fileRef}
               type="file"

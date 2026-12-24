@@ -1,3 +1,5 @@
+import { ContentTabs } from "@/components/content-tabs";
+import { DeskLead } from "@/components/community-desk/desk";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -9,7 +11,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_auth/time-capsule")({
  */
 async function uploadAudio(blob: Blob): Promise<{ key: string; previewUrl: string }> {
   const contentType = blob.type.split(";")[0] || "audio/webm";
-  const { key } = await uploadToStorage(blob, "chat", contentType);
+  const { key } = await uploadToStorage(blob, "privateCapsuleAudio", contentType);
   return { key, previewUrl: URL.createObjectURL(blob) };
 }
 
@@ -160,6 +161,7 @@ function TimeCapsulePage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const invalidate = useInvalidate();
+  const [mailbox, setMailbox] = useState<"received" | "sent">("received");
   const capsules = useQuery(trpc.unique.myCapsules.queryOptions());
 
   const [title, setTitle] = useState("");
@@ -254,8 +256,8 @@ function TimeCapsulePage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("unique.capsuleTitle")} subtitle={t("unique.capsuleSubtitle")} />
+      <section className="cd-page">
+        <DeskLead area="capsule" title={t("unique.capsuleTitle")} description={t("unique.capsuleSubtitle")} />
         <UniqueNotifications />
 
         <CreateDisclosure label={t("unique.capsuleCreate")} className="mt-6" panelClassName="mt-4">
@@ -415,32 +417,14 @@ function TimeCapsulePage() {
           </div>
         ) : (
           <>
-            <h2 className="mt-8 text-[17px] leading-6 font-semibold">
-              {t("unique.capsuleReceived")}
-            </h2>
-            {!capsules.data?.received.length ? (
-              <div className="mt-3">
-                <EmptyBox>{t("unique.capsuleEmpty")}</EmptyBox>
-              </div>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {(capsules.data.received as CapsuleItem[]).map((capsule) => (
-                  <CapsuleCard key={capsule.id} capsule={capsule} />
-                ))}
-              </ul>
-            )}
-            <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.capsuleSent")}</h2>
-            {!capsules.data?.sent.length ? (
-              <div className="mt-3">
-                <EmptyBox>{t("unique.capsuleEmpty")}</EmptyBox>
-              </div>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {(capsules.data.sent as CapsuleItem[]).map((capsule) => (
-                  <CapsuleCard key={capsule.id} capsule={capsule} />
-                ))}
-              </ul>
-            )}
+            <ContentTabs label={t("unique.capsuleTitle")} active={mailbox} onChange={setMailbox}
+              className="mt-5 grid grid-cols-2 [&>button]:min-w-0 [&>button]:px-2 [&>button]:whitespace-normal [&>button]:wrap-anywhere" panelId="capsule-mailbox"
+              tabs={[{ id: "received", label: t("unique.capsuleReceived") }, { id: "sent", label: t("unique.capsuleSent") }]} />
+            <section id="capsule-mailbox" role="tabpanel" aria-labelledby={`capsule-mailbox-${mailbox}`} tabIndex={0} className="mt-3 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+              {capsules.data?.[mailbox].length ? <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
+                {(capsules.data[mailbox] as CapsuleItem[]).map(capsule => <CapsuleCard key={capsule.id} capsule={capsule} />)}
+              </ul> : <EmptyBox>{t("unique.capsuleEmpty")}</EmptyBox>}
+            </section>
           </>
         )}
       </section>

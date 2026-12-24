@@ -1,3 +1,5 @@
+import { WorkspaceHeading } from "@/components/workspace-heading";
+import { PublicPolicyLinks } from "@/components/public-policy-links";
 import { AccountKind } from "@/components/account-kind";
 import { Button } from "@blabber/ui/components/button";
 import { useMediaQuery } from "@blabber/ui/components/overlay";
@@ -7,8 +9,8 @@ import { Label } from "@blabber/ui/components/label";
 import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, ShieldCheck, UserRound, Settings2 } from "lucide-react";
+import { createFileRoute, Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, Search, ShieldCheck, UserRound, Settings2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -33,40 +35,19 @@ import { optionalEnumParam } from "@/lib/search-params";
 import { pageScroller } from "@/lib/page-scroll";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
-
-const SETTINGS_SECTIONS = [
-  "profile",
-  "appearance",
-  "discovery",
-  "safety",
-  "account",
-  "activity",
-] as const;
-type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+import { SETTINGS_SECTIONS, SETTINGS_SECTION_LABELS, type SettingsSection, searchSettings, isSettingsAnchor } from "@/lib/settings-directory";
+import { settingsWorkspaceCopy } from "@/lib/i18n/settings-workspace";
+import "./settings-workspace.css";
 
 const SETTINGS_ICONS = {
   profile: UserRound, appearance: Palette, discovery: Compass,
   safety: ShieldCheck, account: Settings2, activity: ChartNoAxesColumn,
 };
 
-const SETTINGS_SECTION_LABELS: Record<SettingsSection, MessageKey> = {
-  profile: "nav.profile",
-  appearance: "settingsPage.appearance",
-  discovery: "extras.discoverSettingsTitle",
-  safety: "settings.safetyTitle",
-  account: "settings.accountTitle",
-  activity: "service.activity",
-};
-
-// Short, already-translated landmarks keep the phone directory scannable.
-const SECTION_LANDMARKS = {
-  profile: ["common.name", "common.username"],
-  appearance: ["settings.accent", "settings.language"],
-  discovery: ["social.interestsSection", "extras.localRegionLabel"],
-  safety: ["settings.blockedPeople", "settings.followRequests"],
-  account: ["beta1.passkeyTitle", "settings.activeSessions"],
-  activity: ["profile.tabsPosts", "settings.statsNewFollowers"],
-} as const satisfies Record<SettingsSection, readonly MessageKey[]>;
+const SETTINGS_GROUPS = [
+  ["beta5.navPersonalize", ["profile", "appearance", "discovery"]],
+  ["nav.groupAccount", ["safety", "account", "activity"]],
+] as const satisfies readonly (readonly [MessageKey, readonly SettingsSection[]])[];
 
 const ACCOUNT_DESTINATIONS = [
   ["settings-account-security", "account.title"],
@@ -168,6 +149,7 @@ function BioEditor({
     >
       <RichTextToolbar
         editor={editor}
+        variant="composer"
         disabled={disabled}
         className="border-b border-border p-1"
         fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
@@ -198,12 +180,18 @@ function BioEditor({
 }
 
 function SettingsPage() {
-  const { t, tMessage, tError, formatNumber } = useI18n();
+  const { t, tMessage, tError, formatNumber, language } = useI18n();
+  const copy = settingsWorkspaceCopy(language);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = Route.useRouteContext();
   const { section: sectionParam } = Route.useSearch();
+  const hash = useLocation({select:location=>location.hash});
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const [jumpSerial, setJumpSerial] = useState(0);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const matches = searchSettings(settingsSearch,language);
   const phone = useMediaQuery("(width < 48rem)");
   const section = sectionParam ?? (phone ? undefined : "profile");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -233,7 +221,7 @@ function SettingsPage() {
   }, [section]);
   const hasOpened = (id: SettingsSection) => id === section || visited.has(id);
   // Mirrors the two/three-column switcher and desktop rail in index.css.
-  const rail = useMediaQuery("(min-width: 64rem)");
+  const rail = useMediaQuery("(min-width: 80rem)");
   const wideGrid = useMediaQuery("(min-width: 36rem)");
   const columns = rail ? 1 : wideGrid ? 3 : 2;
   const selectSection = (id: SettingsSection) => {
@@ -243,9 +231,34 @@ function SettingsPage() {
     if (section !== id) {
       const scroller = pageScroller();
       if (scroller instanceof HTMLElement) scroller.scrollTop = 0;
+      else window.scrollTo({top:0,behavior:"instant"});
     }
-    void sectionNavigate({ search: { section: id }, replace: true });
+    void sectionNavigate({ search: { section: id }, hash:"", replace: true });
   };
+  // Cross-category search results can land before their query-backed heading
+  // has rendered. Only ever focus allowlisted controls, cancel when the user
+  // chooses another target, and do not leave a perpetual observer behind.
+  useEffect(()=>{
+    if(!section || !hash || !isSettingsAnchor(section,hash))return;
+    const panel=document.getElementById(`settings-panel-${section}`); if(!panel)return;
+    let completed=false; let observer:MutationObserver|undefined;
+    let frame=0; let timeout=0;
+    const stop=()=>{completed=true;observer?.disconnect();cancelAnimationFrame(frame);clearTimeout(timeout);document.removeEventListener("pointerdown",stop);document.removeEventListener("keydown",stop);};
+    const focusTarget=()=>{
+      if(completed)return;
+      const target=document.getElementById(hash);
+      if(!target||!panel.contains(target)||target.closest("[hidden]")||target.matches(":disabled"))return;
+      if(target.tabIndex<0 && !target.hasAttribute("tabindex"))target.setAttribute("tabindex","-1");
+      target.focus({preventScroll:true});
+      if(document.activeElement!==target)return;
+      target.scrollIntoView?.({block:"start",behavior:"instant"});stop();
+    };
+    frame=requestAnimationFrame(focusTarget);
+    observer=new MutationObserver(focusTarget); observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","disabled"]});
+    document.addEventListener("pointerdown",stop,{once:true});document.addEventListener("keydown",stop,{once:true});
+    timeout=window.setTimeout(stop,6000);
+    return stop;
+  },[section,hash,jumpSerial]);
   const user = session.data!.user;
 
   const updateProfile = useMutation(
@@ -372,7 +385,7 @@ function SettingsPage() {
   return (
     <SocialAppShell activePage="profile">
       <section
-        className="settings-layout"
+        className="settings-layout settings-workbench"
         onFocusCapture={({ target }) => {
           if (!(target instanceof HTMLElement) || !window.matchMedia("(width < 48rem)").matches) return;
           // WebKit can leave the focused control behind the fixed mobile rail.
@@ -385,8 +398,13 @@ function SettingsPage() {
           });
         }}
       >
-        <header className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border pb-3">
-            {phone && section && (
+        <WorkspaceHeading
+          className="settings-workbench-heading col-span-full"
+          subtitle={phone && section ? copy.description[section] : copy.intro}
+          icon={phone && section ? SETTINGS_ICONS[section] : Settings2}
+          headingRef={heading}
+          title={t(phone && section ? SETTINGS_SECTION_LABELS[section] : "nav.settings")}
+          before={phone && section && (
               <Link
                 to="/settings"
                 search={{}}
@@ -406,47 +424,87 @@ function SettingsPage() {
                 <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
                 {t("nav.settings")}
               </Link>
-            )}
-            <h1 ref={heading} tabIndex={-1} className="min-w-0 wrap-anywhere text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
-              {t(phone && section ? SETTINGS_SECTION_LABELS[section] : "nav.settings")}
-            </h1>
-          {(!phone || !section) && <Link
+          )}
+          actions={(!phone || !section) && (
+            <Link
             to="/profile/$profileId"
             params={{ profileId: user.id }}
-            className="settings-profile-link rounded-full border border-border bg-card ps-1.5 pe-2.5"
+            aria-label={t("settingsPage.backToProfile")}
+            className="settings-profile-link settings-workbench-profile"
           >
             <UserAvatar name={profileQuery.data?.name ?? user.name} image={profileQuery.data?.image ?? user.image} size="sm" />
-            <span className="sr-only sm:not-sr-only">{t("settingsPage.backToProfile")}</span>
-            <ArrowUpRight aria-hidden="true" className="size-4" />
-          </Link>}
-        </header>
+            <span className="settings-account-identity min-w-0"><strong className="block truncate">{profileQuery.data?.name ?? user.name}</strong><small className="block truncate text-muted-foreground">{t("settingsPage.backToProfile")}</small></span>
+            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+          </Link>)}
+        />
+        {(!phone || !section) && <section className="settings-search-workbench col-span-full" aria-label={copy.search}>
+          <form className="settings-search-field" role="search" onSubmit={event=>{
+            event.preventDefault();const result=matches[0];if(!result)return;
+            if(phone && !section)directoryHistoryIndex.current=router.state.location.state.__TSR_index;
+            setSettingsSearch("");
+            if(section===result.section && hash===(result.anchor??"")){
+              if(result.anchor)setJumpSerial(value=>value+1);
+              else requestAnimationFrame(()=>heading.current?.focus());
+            }
+            void sectionNavigate({search:{section:result.section},hash:result.anchor??"",replace:!phone});
+          }}>
+            <Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <label htmlFor="settings-directory-search" className="sr-only">{copy.search}</label>
+            <input id="settings-directory-search" ref={searchInput} type="search" autoComplete="off" value={settingsSearch} onChange={event=>setSettingsSearch(event.target.value)} placeholder={copy.search} onKeyDown={event=>{if(event.key==="Escape"&&settingsSearch){event.preventDefault();setSettingsSearch("");}}} />
+            {settingsSearch && <button type="button" className="settings-search-clear" aria-label={t("common.cancel")} onClick={()=>{setSettingsSearch("");searchInput.current?.focus();}}><X aria-hidden="true" className="size-4" /></button>}
+          </form>
+          {settingsSearch.trim() && <section aria-label={copy.results} className="settings-search-results">
+            <p className="settings-search-caption" role="status">{matches.length ? `${copy.results} · ${formatNumber(matches.length)}` : copy.empty}</p>
+            {matches.length>0 && <ul aria-label={copy.results}>
+              {matches.map(result=>{const Icon=SETTINGS_ICONS[result.section];return <li key={`${result.section}:${result.anchor??""}:${result.label}`}>
+                <Link to="/settings" search={{section:result.section}} hash={result.anchor??""} replace={!phone} className="settings-search-result" onClick={event=>{
+                  if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+                  if(phone && !section)directoryHistoryIndex.current=router.state.location.state.__TSR_index;
+                  setSettingsSearch("");
+                  // When already on this exact URL the route won't rerun its focus effect.
+                  if(section===result.section && hash===(result.anchor??"")){
+                    if(result.anchor)setJumpSerial(value=>value+1);
+                    else requestAnimationFrame(()=>heading.current?.focus());
+                  }
+                }}><Icon className="size-4 shrink-0 text-primary-text" aria-hidden="true"/><span><strong>{result.label}</strong>{result.anchor&&<small>{t(SETTINGS_SECTION_LABELS[result.section])}</small>}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180 text-muted-foreground" /></Link>
+              </li>;})}
+            </ul>}
+          </section>}
+        </section>}
         {phone && !section && (
-          <nav className="settings-mobile-index" aria-label={t("settingsPage.sectionsLabel")}>
-            {SETTINGS_SECTIONS.map((id) => {
-              const Icon = SETTINGS_ICONS[id];
-              return (
-                <Link
-                  key={id}
-                  id={`settings-link-${id}`}
-                  to="/settings"
-                  search={{ section: id }}
-                  aria-labelledby={`settings-label-${id}`}
-                  aria-describedby={`settings-hint-${id}`}
-                  onClick={() => { directoryHistoryIndex.current = router.state.location.state.__TSR_index; }}
-                >
-                  <Icon className="settings-category-icon" aria-hidden="true" />
-                  <span className="min-w-0">
-                    <strong id={`settings-label-${id}`}>{t(SETTINGS_SECTION_LABELS[id])}</strong>
-                    <small id={`settings-hint-${id}`}>{SECTION_LANDMARKS[id].map((key) => t(key)).join(" · ")}</small>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
-                </Link>
-              );
-            })}
+          <nav className="grid min-w-0 gap-4" aria-label={t("settingsPage.sectionsLabel")}>
+            {SETTINGS_GROUPS.map(([label, ids]) => (
+              <section key={label} aria-labelledby={`settings-group-${ids[0]}`} className="min-w-0">
+                <h2 id={`settings-group-${ids[0]}`} className="px-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground">{t(label)}</h2>
+                <div className="settings-mobile-index">
+                {ids.map((id) => {
+                  const Icon = SETTINGS_ICONS[id];
+                  return (
+                    <Link
+                      key={id}
+                      id={`settings-link-${id}`}
+                      to="/settings"
+                      search={{ section: id }}
+                      aria-labelledby={`settings-label-${id}`}
+                      aria-describedby={`settings-hint-${id}`}
+                      onClick={() => { directoryHistoryIndex.current = router.state.location.state.__TSR_index; }}
+                    >
+                      <Icon className="settings-category-icon" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <strong id={`settings-label-${id}`}>{t(SETTINGS_SECTION_LABELS[id])}</strong>
+                        <small id={`settings-hint-${id}`}>{copy.description[id]}</small>
+                      </span>
+                      <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+                    </Link>
+                  );
+                })}
+                </div>
+              </section>
+            ))}
           </nav>
         )}
         {!phone && <nav
-          className="settings-tabs min-w-0 overflow-hidden rounded-xl border border-border lg:gap-1! lg:bg-card! lg:p-1!"
+          className="settings-tabs settings-workbench-tabs min-w-0"
           role="tablist"
           aria-orientation={rail ? "vertical" : "horizontal"}
           aria-label={t("settingsPage.sectionsLabel")}
@@ -471,7 +529,9 @@ function SettingsPage() {
             document.getElementById(`settings-tab-${next}`)?.focus();
           }}
         >
-          {SETTINGS_SECTIONS.map((id) => {
+          {SETTINGS_GROUPS.map(([label,ids])=><div className="settings-tab-cluster" role="presentation" key={label}>
+            <p className="settings-tab-cluster-label" aria-hidden="true">{t(label)}</p>
+            {ids.map((id) => {
             const Icon = SETTINGS_ICONS[id];
             return (
               <button
@@ -483,13 +543,14 @@ function SettingsPage() {
                 aria-controls={`settings-panel-${id}`}
                 onClick={() => selectSection(id)}
                 tabIndex={section === id ? 0 : -1}
-                className="settings-tab lg:grid-cols-[auto_minmax(0,1fr)]! lg:rounded-lg lg:border-0!"
+                className="settings-tab settings-workbench-tab"
               >
                 <Icon className="settings-tab-icon" aria-hidden="true" />
-                <span>{t(SETTINGS_SECTION_LABELS[id])}</span>
+                <span className="min-w-0"><strong className="block font-semibold">{t(SETTINGS_SECTION_LABELS[id])}</strong>
+                  <small aria-hidden="true" className="settings-tab-description text-xs leading-snug text-muted-foreground">{copy.description[id]}</small></span>
               </button>
             );
-          })}
+          })}</div>)}
         </nav>}
 
         <div
@@ -509,10 +570,16 @@ function SettingsPage() {
             void form.handleSubmit();
           }}
         >
-          <header className="border-b border-border pb-4">
-            <h2 className="v3-section-title">{t("settingsPage.title")}</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("settingsPage.subtitle")}</p>
+          <header className="settings-panel-heading">
+            <div className="min-w-0"><h2 className="v3-section-title">{t("settingsPage.title")}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("settingsPage.subtitle")}</p></div>
+            <form.Subscribe selector={state=>state.isDirty}>{dirty=>dirty ? <span className="settings-draft-mark" role="status">{copy.unsaved}</span>:null}</form.Subscribe>
           </header>
+          <form.Subscribe selector={state=>[state.values.name,state.values.username] as const}>{([name,username])=>(
+            <div className="settings-profile-preview"><UserAvatar name={name||user.name} image={profileQuery.data?.image??user.image} size="lg" />
+              <div className="min-w-0"><strong className="block wrap-anywhere text-lg">{name||user.name}</strong>{username&&<small className="block wrap-anywhere text-muted-foreground" dir="ltr">@{username}</small>}</div>
+            </div>
+          )}</form.Subscribe>
           {!profileLoaded && !profileQuery.isError && (
             <p role="status" className="text-sm text-muted-foreground">
               {t("design.loadingProfile")}
@@ -634,7 +701,7 @@ function SettingsPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
+          <div className="settings-save-bar flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
             <form.Subscribe selector={(state) => [state.isSubmitting, state.isDirty] as const}>
               {([isSubmitting, isDirty]) => (
                 <>
@@ -692,7 +759,10 @@ function SettingsPage() {
           aria-labelledby={phone ? undefined : "settings-tab-safety"}
           hidden={section !== "safety"}
         >
-          {hasOpened("safety") && <SafetySection viewerId={user.id} />}
+          {hasOpened("safety") && <>
+            <SafetySection viewerId={user.id} />
+            <PublicPolicyLinks className="mt-4 rounded-2xl border border-border bg-card p-4" />
+          </>}
         </div>
         <div
           role={phone ? "group" : "tabpanel"}
@@ -716,6 +786,7 @@ function SettingsPage() {
               </details>
               <Link
                 to="/developers"
+                id="settings-account-developers"
                 className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 font-semibold shadow-(--shadow-card) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <Settings2 aria-hidden="true" className="size-5 shrink-0 text-primary-text" />

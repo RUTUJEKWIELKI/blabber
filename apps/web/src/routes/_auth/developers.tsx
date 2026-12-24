@@ -1,12 +1,12 @@
+import "@/components/portal-workspace.css";
 import { IconButton } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, BookOpen, CodeXml, Copy } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BookOpen, Bot, CodeXml, Copy, KeyRound, LayoutGrid } from "lucide-react";
 import { Fragment, useState } from "react";
 
 import { BotAccountsSection } from "@/components/account/bot-accounts-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
-import { RoomHeading } from "@/components/room-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { getBotApiBaseUrl } from "@/lib/bot-api-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
@@ -39,8 +39,8 @@ function ApiReference() {
   }
 
   return (
-    <aside aria-labelledby="bot-api-reference" className="min-w-0 rounded-2xl border border-border bg-card p-4 text-sm shadow-(--shadow-card) sm:p-5 lg:col-span-3">
-      <h2 id="bot-api-reference" className="v3-section-title flex items-center gap-2 font-semibold">
+    <aside aria-labelledby="bot-api-reference" className="min-w-0 rounded-2xl border border-border bg-card p-4 text-sm shadow-(--shadow-card) sm:p-5">
+      <h2 id="bot-api-reference" tabIndex={-1} className="v3-section-title flex items-center gap-2 font-semibold">
         <CodeXml aria-hidden="true" className="size-5 shrink-0 text-primary-text" />
         {t("developers.reference")}
       </h2>
@@ -78,6 +78,7 @@ function ApiReference() {
         {[
           { path: "/docs/first-bot", label: t("developers.guide") },
           { path: "/docs/bot-oauth", label: `${t("developers.reference")} · ${t("botOAuth.title")}` },
+          { path: "/apps#identity-apps", label: t("botOAuth.identityTitle") },
         ].map(({ path, label }) => (
           <a key={path} href={path} className="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 py-2 font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             <BookOpen aria-hidden="true" className="size-4 shrink-0" />
@@ -98,27 +99,25 @@ function DeveloperSettings() {
 
   return (
     <SocialAppShell>
-      <article className="mx-auto grid max-w-5xl min-w-0 gap-4 wrap-anywhere py-4 sm:py-6 lg:grid-cols-8 lg:items-start lg:gap-5">
-        <header className="lg:col-span-full">
-          <Link
-            to="/settings"
-            search={{ section: "account" }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-            {t("settings.accountTitle")}
-          </Link>
-          <RoomHeading title={t("nav.developers")} subtitle={t("developers.intro")} icon={CodeXml}
-            actions={<Link to="/apps" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-              {t("botOAuth.title")}<ArrowUpRight aria-hidden="true" className="size-4" />
-            </Link>}
-          />
+      <article className="portal-desk">
+        <Link to="/settings" search={{ section: "account" }} className="portal-utility"><ArrowLeft size={16} aria-hidden="true" />{t("settings.accountTitle")}</Link>
+        <header className="portal-heading">
+          <h1>{t("nav.developers")}</h1>
+          <p>{t("developers.intro")}</p>
+          <nav className="portal-jumps" aria-label={t("nav.developers")}>
+            <a href="#developer-bot-accounts"><Bot size={16} aria-hidden="true"/>{t("botAccounts.title")}</a>
+            <a href="#settings-account-bots"><KeyRound size={16} aria-hidden="true"/>{t("botTokens.title")}</a>
+            <a href="#bot-api-reference"><CodeXml size={16} aria-hidden="true"/>{t("developers.reference")}</a>
+            <Link to="/apps"><LayoutGrid size={16} aria-hidden="true"/>{t("botOAuth.title")}<ArrowUpRight size={14} aria-hidden="true"/></Link>
+          </nav>
         </header>
-        <section className="grid min-w-0 gap-4 [&>section]:mt-0 lg:col-span-5 lg:gap-5">
-          <BotAccountsSection ownerId={user.id} />
-          <BotTokensSection ownerId={user.id} isPrivate={profile.data?.isPrivate} />
-        </section>
-        <ApiReference />
+        <div className="portal-columns">
+          <div className="portal-panels">
+            <BotAccountsSection ownerId={user.id} />
+            <BotTokensSection ownerId={user.id} isPrivate={profile.data?.isPrivate} />
+          </div>
+          <ApiReference />
+        </div>
       </article>
     </SocialAppShell>
   );

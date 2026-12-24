@@ -1,0 +1,64 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	log {
+		level ERROR
+		output discard
+	}
+}
+
+# Optional private backend gateway; never publish this to the internet.
+:18009 {
+	route {
+		@browser header Origin *
+		respond @browser 403
+		@query expression `{http.request.uri.query} != ""`
+		respond @query 400
+		header {
+			Cache-Control "private, no-store"
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+		}
+		request_body {
+			max_size 262144
+		}
+		@brokerPost {
+			method POST
+			path /_matrix/client/v3/register /_matrix/client/v3/login /_matrix/client/v3/logout/all /_matrix/client/v3/logout /_matrix/client/v3/createRoom
+			header Authorization "Bearer *"
+		}
+		@brokerRead {
+			method GET
+			path_regexp stateOrWhoami ^/_matrix/client/v3/(account/whoami|rooms/[^/]+/state)$
+			header Authorization "Bearer *"
+		}
+		@brokerPut {
+			method PUT
+			path_regexp encryptedOrSeal ^/_matrix/client/v3/rooms/[^/]+/(state/m[.]room[.]power_levels|send/m[.]room[.]encrypted/[A-Za-z0-9._~-]+)$
+			header Authorization "Bearer *"
+		}
+		reverse_proxy @brokerPost {$PILOT_UPSTREAM:synapse:8008} {
+			header_up -Cookie
+			header_up -Referer
+			header_down -Access-Control-*
+			header_down -Set-Cookie
+			header_down -Cache-Control
+		}
+		reverse_proxy @brokerRead {$PILOT_UPSTREAM:synapse:8008} {
+			header_up -Cookie
+			header_up -Referer
+			header_down -Access-Control-*
+			header_down -Set-Cookie
+			header_down -Cache-Control
+		}
+		reverse_proxy @brokerPut {$PILOT_UPSTREAM:synapse:8008} {
+			header_up -Cookie
+			header_up -Referer
+			header_down -Access-Control-*
+			header_down -Set-Cookie
+			header_down -Cache-Control
+		}
+		respond 404
+	}
+}

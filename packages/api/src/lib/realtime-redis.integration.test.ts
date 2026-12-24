@@ -90,3 +90,38 @@ test("local delivery survives unavailable Redis; a recovered bridge routes and d
   await closeRealtimeRedis();
   await eventually(async () => await subscribers() === initial, "bridge left a subscription behind");
 });
+
+test("Redis carries only routing hints and legacy remote message bodies never reach SSE subscribers", {
+  skip: process.env.RUN_REALTIME_REDIS !== "1", timeout: 15_000,
+}, async t => {
+  const target = new URL(process.env.REDIS_URL!);
+  assert.equal(process.env.CI, "true"); assert.equal(process.env.NODE_ENV, "test");
+  assert.equal(target.protocol, "redis:"); assert.equal(target.hostname, "127.0.0.1");
+  const publisher = new Redis(target.toString(), { lazyConnect: true, retryStrategy: () => null });
+  const monitor = publisher.duplicate({ lazyConnect: true });
+  t.after(() => { monitor.disconnect(); publisher.disconnect(); });
+  await Promise.all([publisher.connect(), monitor.connect()]);
+  const recipient = randomUUID(), outgoing = randomUUID(), incoming = randomUUID();
+  const marker = "synthetic-private-caption";
+  let captured: string | undefined, browser: unknown;
+  monitor.on("message", (_channel, frame: string) => {
+    if (JSON.parse(frame).id === outgoing) captured = frame;
+  });
+  await monitor.subscribe(REALTIME_CHANNEL);
+  const before = Number((await publisher.pubsub("NUMSUB", REALTIME_CHANNEL))[1]);
+  initRealtimeRedis({ REDIS_URL: target.toString() });
+  t.after(closeRealtimeRedis);
+  t.after(subscribe(recipient, event => { if (event.id === incoming) browser = event; }));
+  await eventually(async () => Number((await publisher.pubsub("NUMSUB", REALTIME_CHANNEL))[1]) === before+1, "bridge not subscribed");
+  const message = { id: "msg", content: marker, mediaName: marker, replyTo: { content: marker } };
+  publish([recipient], { id: outgoing, type: "message", conversationId: "thread", message });
+  await eventually(() => captured !== undefined, "outgoing hint not observed");
+  assert.ok(!captured!.includes(marker));
+  assert.deepEqual(JSON.parse(captured!).event.payload, { messageId: "msg" });
+  await publisher.publish(REALTIME_CHANNEL, encodeEnvelope({
+    id: incoming, origin: "synthetic-legacy-worker", userIds: [recipient],
+    event: { id: incoming, type: "message", conversationId: "thread", message },
+  }));
+  await eventually(() => browser !== undefined, "upgraded subscriber did not see legacy hint");
+  assert.deepEqual(browser, { id: incoming, type: "message", conversationId: "thread", payload: { messageId:"msg" } });
+});

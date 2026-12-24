@@ -8,6 +8,9 @@ import { getAuthDestination } from "@/lib/auth-destination";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 
+import { ConfirmAccountAction } from "./confirm-account-action";
+import { securityConfirmation } from "@/lib/i18n/security-confirmation";
+import "./account-security.css";
 import { passkeySectionState } from "./passkey-state";
 
 /**
@@ -104,7 +107,7 @@ export function PasskeySection() {
   return (
     <section
       aria-label={t("beta1.passkeyTitle")}
-      className="mt-6 rounded-2xl border border-border bg-card shadow-(--shadow-card) p-5 sm:p-6"
+      className="account-security-card"
     >
       <h2 id="settings-account-passkeys" tabIndex={-1} className="flex items-center gap-2 text-[17px] leading-6 font-semibold">
         <Fingerprint className="size-5 text-primary-text" aria-hidden="true" />
@@ -156,22 +159,15 @@ export function PasskeySection() {
                       </span>
                     )}
                   </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="min-h-11 rounded-full font-semibold"
-                    disabled={busy}
-                    onClick={() => void remove(passkey.id)}
-                  >
-                    {t("beta1.passkeyDelete")}
-                  </Button>
+                  <ConfirmAccountAction label={t("beta1.passkeyDelete")}
+                    question={securityConfirmation(language, "removeKey")} disabled={busy}
+                    onConfirm={() => void remove(passkey.id)} />
                 </li>
               ))}
             </ul>
           )}
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="min-w-56 flex-1 text-sm font-medium">
+          <form className="account-passkey-add" onSubmit={(event) => { event.preventDefault(); if (!busy) void add(); }}>
+            <label className="text-sm font-medium">
               {t("beta1.passkeyName")}
               <input
                 value={name}
@@ -182,14 +178,13 @@ export function PasskeySection() {
               />
             </label>
             <Button
-              type="button"
+              type="submit"
               className="min-h-11 rounded-full font-semibold"
               disabled={busy}
-              onClick={() => void add()}
             >
               {t("beta1.passkeyAdd")}
             </Button>
-          </div>
+          </form>
         </>
       )}
     </section>
@@ -197,7 +192,7 @@ export function PasskeySection() {
 }
 
 /** Passkey sign-in button for the login page (hidden when unsupported). */
-export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
+export function PasskeySignInButton({ returnTo, identityFlow = false }: { returnTo?: string; identityFlow?: boolean }) {
   const { t, tError } = useI18n();
   const [busy, setBusy] = useState(false);
   if (!passkeysSupported()) return null;
@@ -207,6 +202,13 @@ export function PasskeySignInButton({ returnTo }: { returnTo?: string }) {
     try {
       const result: any = await (authClient as any).signIn.passkey();
       if (result?.error) throw new Error(result.error.message);
+      if (identityFlow) {
+        if (result?.data?.redirect !== true || !result.data.url) {
+          toast.error(t("botOAuth.identityInvalid"));
+          setBusy(false);
+        }
+        return;
+      }
       window.location.assign(getAuthDestination(returnTo));
     } catch (error) {
       toast.error(tError(error));

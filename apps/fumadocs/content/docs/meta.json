@@ -12,6 +12,7 @@
     "bot-api",
     "bot-accounts",
     "sdk",
+    "sign-in-with-incommon",
     "bot-oauth",
     "integration-recipes",
     "ranking",

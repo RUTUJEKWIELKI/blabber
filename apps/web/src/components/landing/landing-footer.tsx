@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { PublicPolicyLinks } from "@/components/public-policy-links";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { useI18n } from "@/lib/i18n";
 import { productLandingCopy } from "@/lib/i18n/product-landing";
@@ -49,6 +50,7 @@ export function LandingFooter({ access, onLanding = false }: { access: LandingAc
           {t("beta7.navHelp")}
         </Link>
       </nav>
+      <PublicPolicyLinks includeCompare className="lg:col-span-2 border-t border-border/70 pt-3 lg:justify-end" />
     </footer>
   );
 }

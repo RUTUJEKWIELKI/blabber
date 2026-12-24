@@ -34,6 +34,8 @@ export type ConversationSummary = {
   name: string | null;
   imageUrl: string | null;
   isPublic?: boolean;
+  plaintextWritesClosed?: boolean;
+  legacyArchiveVisible?: boolean;
   unreadCount: number;
   lastMessage: {
     content: string | null;
@@ -157,8 +159,9 @@ export const MAX_CHAT_FILE_BYTES = 25 * 1024 * 1024;
  */
 export async function uploadChatFile(
   file: File,
+  conversationId: string,
 ): Promise<{ mediaKey: string; mediaType: string; mediaName: string }> {
-  const { key } = await uploadToStorage(file, "chat", file.type || "application/octet-stream");
+  const { key } = await uploadToStorage(file, "chat", file.type || "application/octet-stream", { conversationId });
   return { mediaKey: key, mediaType: mediaKindForType(file.type), mediaName: file.name };
 }
 

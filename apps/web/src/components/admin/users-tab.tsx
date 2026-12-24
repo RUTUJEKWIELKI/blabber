@@ -16,6 +16,7 @@ import {
   LoadingLine,
   Pager,
   SectionTitle,
+  RecordCell,
   TableWrap,
   hasPermission,
   inputCls,
@@ -147,22 +148,22 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
         <EmptyLine />
       ) : (
         <>
-          <TableWrap>
-            <thead>
-              <tr className="border-b border-border">
-                <th className={thCls}>{t("common.name")}</th>
-                <th className={thCls}>{t("common.email")}</th>
-                <th className={thCls}>{t("admin.colRole")}</th>
-                <th className={thCls}>{t("admin.colVerified")}</th>
-                <th className={thCls}>{t("admin.colStatus")}</th>
-                <th className={thCls}>{t("admin.colJoined")}</th>
-                <th className={thCls}>{t("admin.colActions")}</th>
+          <TableWrap records>
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-border">
+                <th scope="col" className={thCls}>{t("common.name")}</th>
+                <th scope="col" className={thCls}>{t("common.email")}</th>
+                <th scope="col" className={thCls}>{t("admin.colRole")}</th>
+                <th scope="col" className={thCls}>{t("admin.colVerified")}</th>
+                <th scope="col" className={thCls}>{t("admin.colStatus")}</th>
+                <th scope="col" className={thCls}>{t("admin.colJoined")}</th>
+                <th scope="col" className={thCls}>{t("admin.colActions")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {list.data.items.map((user: any) => (
-                <tr key={user.id} className="border-b border-border last:border-0">
-                  <td className={tdCls}>
+                <tr role="row" key={user.id} className="border-b border-border last:border-0">
+                  <RecordCell label={t("common.name")} className={tdCls}>
                     <span className="flex items-center gap-2">
                       <UserAvatar name={user.name} image={user.image} size="sm" />
                       <span>
@@ -170,11 +171,11 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                         {user.username && <span className="block text-xs text-muted-foreground">@{user.username}</span>}
                       </span>
                     </span>
-                  </td>
-                  <td className={tdCls}>{user.email}</td>
-                  <td className={tdCls}>{t(roleLabelKey(user.role))}</td>
-                  <td className={tdCls}>{user.verified ? t("admin.yes") : t("admin.no")}</td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("common.email")} className={tdCls}>{user.email}</RecordCell>
+                  <RecordCell label={t("admin.colRole")} className={tdCls}>{t(roleLabelKey(user.role))}</RecordCell>
+                  <RecordCell label={t("admin.colVerified")} className={tdCls}>{user.verified ? t("admin.yes") : t("admin.no")}</RecordCell>
+                  <RecordCell label={t("admin.colStatus")} className={tdCls}>
                     {user.suspended ? (
                       <span className="font-medium text-destructive">
                         {t("admin.statusSuspended")}
@@ -185,9 +186,9 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                     ) : (
                       t("admin.statusActive")
                     )}
-                  </td>
-                  <td className={`${tdCls} tabular-nums`}>{formatDate(user.createdAt, language)}</td>
-                  <td className={tdCls}>
+                  </RecordCell>
+                  <RecordCell label={t("admin.colJoined")} className={`${tdCls} tabular-nums`}>{formatDate(user.createdAt, language)}</RecordCell>
+                  <RecordCell label={t("admin.colActions")} className={tdCls}>
                     <Button
                       type="button"
                       size="sm"
@@ -197,7 +198,7 @@ export function UsersTab({ permissions }: { permissions: AdminPermissions }) {
                     >
                       {t("admin.actionDetails")}
                     </Button>
-                  </td>
+                  </RecordCell>
                 </tr>
               ))}
             </tbody>

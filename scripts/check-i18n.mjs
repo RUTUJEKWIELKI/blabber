@@ -107,6 +107,7 @@ const DISPLAY_VALUES = new Map([
 
 const ALLOWLIST = new Map([
   ...DISPLAY_VALUES,
+  ["select 1 from pg_advisory_xact_lock(hashtext( ), hashtext( ))", "parameterized PostgreSQL transaction lock on one secure inbox owner, not display text"],
   // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],

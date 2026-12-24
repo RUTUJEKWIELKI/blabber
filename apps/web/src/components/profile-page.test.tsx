@@ -18,7 +18,7 @@ vi.mock("./social-app-shell", () => ({ default: ({ children }: { children: React
 
 // Keep the real route, query keys, profile sections and disclosure controls.
 // Only the session, shell and HTTP responses are fixtures.
-function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean; verified?: boolean; pauseProfile?: Promise<void> } = {}) {
+function openProfile(path: string, language = "en", options: { username?: string | null; isPrivate?: boolean; verified?: boolean; pauseProfile?: Promise<void>; pauseMeta?: Promise<void>; profileMeta?: Record<string, unknown> } = {}) {
   window.localStorage.setItem("incommon:language", language);
   const calls: string[] = [];
   let requested = false;
@@ -27,6 +27,7 @@ function openProfile(path: string, language = "en", options: { username?: string
     if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
     const input = JSON.parse(searchParams.get("input") ?? "{}");
     if (pathname.split("/").at(-1)?.split(",").includes("user.profile")) await options.pauseProfile;
+    if (pathname.split("/").at(-1)?.split(",").includes("social.profileMeta")) await options.pauseMeta;
     const results = pathname.split("/").at(-1)!.split(",").map((method, i) => {
       calls.push(input[i]?.previewAsOther ? method + ":preview" : method);
       const isOwner = input[i]?.userId === "me";
@@ -52,7 +53,7 @@ function openProfile(path: string, language = "en", options: { username?: string
         };
       }
       if (method === "social.profileMeta") {
-        data = { badges: [], featuredMedia: [], interests: [], guestbookEnabled: true, guestbook: [] };
+        data = { badges: [], featuredMedia: [], interests: [], guestbookEnabled: true, guestbook: [], ...options.profileMeta };
       }
       if (method === "user.followers") {
         const second = input[i].offset > 0;
@@ -81,6 +82,55 @@ afterEach(() => {
 });
 
 describe("profile pages", () => {
+  it("only shows populated notebook fields and opens a complete, keyboard-dismissable photo", async () => {
+    const { user } = openProfile("/profile/other", "en", { profileMeta: {
+      aboutMe: "I build birdhouses.", interestsSection: false, interests: ["music"],
+      featuredMedia: ["/fixtures/portrait.webp"], guestbookEnabled: false,
+    } });
+    expect(await screen.findByText("I build birdhouses.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Interests" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Guestbook")).not.toBeInTheDocument();
+    const gallery = screen.getByRole("region", { name: "Featured media" });
+    const opener = within(gallery).getByRole("button", { name: "Photo 1" });
+    await user.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Featured media · Photo 1" });
+    expect(within(dialog).getByRole("img", { name: "Photo 1" })).toHaveAttribute("src", "/fixtures/portrait.webp");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("keeps an open Ask draft when slow profile metadata adds its neighbouring Guestbook", async () => {
+    let finish!: () => void;
+    const paused = new Promise<void>(resolve => { finish = resolve; });
+    const { user } = openProfile("/profile/other", "en", { pauseMeta: paused });
+    try {
+      await user.click(await screen.findByText("Ask Me"));
+      const input = screen.getByRole("textbox", { name: "Your question" });
+      await user.type(input, "Where do you sketch outdoors?");
+      finish();
+      await screen.findByText("Guestbook");
+      expect(screen.getByRole("textbox", { name: "Your question" })).toBe(input);
+      expect(input).toHaveValue("Where do you sketch outdoors?");
+    } finally { finish(); }
+  });
+
+  it("ties the activity shortcut to its heading and never offers bookmark tools in visitor preview", async () => {
+    const { user } = openProfile("/profile");
+    const jump = await screen.findByRole("link", { name: "Profile content" });
+    expect(jump).toHaveAttribute("href", "#profile-content");
+    expect(screen.getByRole("heading", { name: "Profile content" })).toHaveAttribute("id", "profile-content");
+    await user.click(screen.getByRole("tab", { name: "Bookmarks" }));
+    expect(await screen.findByRole("link", { name: "Organize bookmarks" })).toHaveAttribute("href", "/bookmarks");
+    await user.click(await screen.findByRole("button", { name: "View as someone else" }));
+    await screen.findByRole("button", { name: "View as someone else", pressed: true });
+    expect(screen.queryByRole("tab", { name: "Bookmarks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Organize bookmarks" })).not.toBeInTheDocument();
+    await user.click(await screen.findByText("Ask Me"));
+    expect(screen.queryByRole("textbox", { name: "Your question" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Inbox" })).not.toBeInTheDocument();
+  });
+
   it.each(["/profile/other", "/users/other"])("uses the same gated viewer profile at %s", async (path) => {
     const { router } = openProfile(path);
     expect(await screen.findByRole("heading", { name: "Sam" })).toBeVisible();

@@ -1,18 +1,19 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { MessageCircleQuestion } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { inputCls, labelCls, useInvalidate } from "@/components/extras/shared";
+import { ProfileDisclosure } from "@/components/profile-folio";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
 
 /**
  * Ask Me section on a profile: answered questions (public) plus, for
- * other people's profiles, the ask form. Rendered from profile-header.
+ * other people's profiles, the ask form. Paired with the profile guestbook.
  */
 export function AskProfileSection({
   userId,
@@ -41,25 +42,22 @@ export function AskProfileSection({
   );
 
   return (
-    <details className="group rounded-2xl border border-border bg-card px-4 text-card-foreground shadow-(--shadow-card) open:pb-4 @md:px-5">
-      <summary className="cursor-pointer list-none rounded-lg focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <h2 className="flex min-h-12 items-center gap-2 text-body font-semibold">
-          <MessageCircleQuestion className="size-4 text-primary-text" aria-hidden="true" />
-          {t("unique.askProfileTitle")}
-          <ChevronDown className="profile-chevron ml-auto size-4 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
-        </h2>
-      </summary>
-
+    <ProfileDisclosure icon={MessageCircleQuestion} label={t("unique.askProfileTitle")}>
       {asks.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           {t("common.loading")}
         </p>
+      ) : asks.isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          {t("extras.loadError")}
+          <Button type="button" variant="outline" size="sm" onClick={() => void asks.refetch()}>{t("common.tryAgain")}</Button>
+        </div>
       ) : !asks.data?.length ? (
         <p className="mt-2 text-sm text-muted-foreground">{t("unique.askProfileEmpty")}</p>
       ) : (
-        <ul className="mt-3 space-y-4">
+        <ul className="mt-2 divide-y divide-border">
           {asks.data.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 wrap-anywhere">
               <p className="text-sm font-medium">{item.question}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {item.isAnonymous ? t("unique.askFromAnonymous") : item.asker?.name}
@@ -110,11 +108,11 @@ export function AskProfileSection({
 
       {isSelf && !previewAsOther && (
         <p className="mt-3 text-sm">
-          <Link to="/ask" className="font-medium text-primary-text underline-offset-4 hover:underline">
+          <Link to="/ask" className="inline-flex min-h-11 items-center rounded-md font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             {t("unique.askInbox")}
           </Link>
         </p>
       )}
-    </details>
+    </ProfileDisclosure>
   );
 }

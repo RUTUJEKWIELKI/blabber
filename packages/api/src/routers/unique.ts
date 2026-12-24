@@ -1641,6 +1641,7 @@ export const uniqueRouter = router({
             type: "group", name: project.title.slice(0, 100),
             description: project.description?.slice(0, 500) ?? null,
             createdById: project.ownerId,
+            ...(process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true" ? {plaintextWritesClosed:true,secureConversation:{create:{}}} : {}),
             participants: { create: [{ userId: viewerId, role: viewerId === project.ownerId ? "owner" : "member", status: "active" }] },
           },
         });

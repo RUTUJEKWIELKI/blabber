@@ -29,10 +29,10 @@ function cspDirectives(policy: string) {
   );
 }
 
-function expectSpaPolicy(policy: string, label: string) {
+function expectSpaPolicy(policy: string, label: string, securePilot = false) {
   const directives = cspDirectives(policy);
   expect(directives.get("default-src"), label).toEqual(["'self'"]);
-  expect(directives.get("script-src"), label).toEqual(["'self'"]);
+  expect(directives.get("script-src"), label).toEqual(securePilot ? ["'self'", "'wasm-unsafe-eval'"] : ["'self'"]);
   expect(directives.get("frame-ancestors"), label).toEqual(["'none'"]);
   expect(directives.get("object-src"), label).toEqual(["'none'"]);
   expect(directives.get("frame-src"), label).toEqual(["'none'"]);
@@ -102,14 +102,18 @@ it("nginx serves the generic policy in both locations", () => {
   const policies = [...nginx.matchAll(/add_header Content-Security-Policy "([^"]+)"/g)].map(
     (m) => m[1]!,
   );
-  // Server level and /assets/ (add_header does not inherit there).
-  expect(policies).toHaveLength(2);
-  for (const policy of policies) {
+  // Server level and /assets/ remain strict; only the dedicated document has WASM.
+  expect(policies).toHaveLength(3);
+  for (const policy of policies.slice(0, 2)) {
     const directives = expectSpaPolicy(policy, "nginx");
     expect(directives.get("connect-src")).toEqual(["'self'", "https:", "wss:"]);
   }
+  const pilot = expectSpaPolicy(policies[2]!, "nginx secure pilot", true);
+  expect(pilot.get("connect-src")).toEqual(["'self'", "https:"]);
+  expect(nginx).toContain("location ~ ^/secure-messages/?$");
+  expect(nginx).toContain('add_header Cache-Control "no-store" always;');
   const permissions = [...nginx.matchAll(/add_header Permissions-Policy "([^"]+)"/g)];
-  expect(permissions).toHaveLength(2);
+  expect(permissions).toHaveLength(3);
   expectPermissionsPolicy(permissions[0]![1]!, "nginx");
   expect(nginx).toContain('add_header X-Frame-Options "DENY" always;');
   expect(nginx).toContain("Strict-Transport-Security");
@@ -135,8 +139,15 @@ it("Vercel applies the SPA policy to documents, not docs/embed/API", () => {
     const policy = entry.headers.find(
       (header) => header.key === "Content-Security-Policy",
     )!.value;
-    const directives = expectSpaPolicy(policy, `vercel ${entry.source}`);
-    expect(directives.get("connect-src")).toEqual(["'self'", "https:", "wss:"]);
+    const secure = entry.source === "/(secure-messages/?)";
+    const directives = expectSpaPolicy(policy, `vercel ${entry.source}`, secure);
+    expect(directives.get("connect-src")).toEqual(secure ? ["'self'", "https:"] : ["'self'", "https:", "wss:"]);
+    if (secure) {
+      expect(entry.headers.find(h => h.key === "Cache-Control")?.value).toBe("no-store");
+      expect(entry.headers.find(h => h.key === "Referrer-Policy")?.value).toBe("no-referrer");
+      expect(entry.headers.find(h => h.key === "Permissions-Policy")?.value).toContain("camera=()");
+      continue;
+    }
     expectPermissionsPolicy(
       entry.headers.find((header) => header.key === "Permissions-Policy")!.value,
       `vercel ${entry.source}`,
@@ -170,4 +181,18 @@ it("offline page has no inline script/style for script-src 'self' to block", () 
   const worker = read("public/sw.js");
   expect(worker).toContain('"/offline.js"');
   expect(worker).toContain('"/offline.css"');
+});
+
+it("exposes public legal and comparison routes without losing document security", () => {
+  const publicPaths = ["/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"];
+  const cspEntry = vercel.headers.find((entry) => entry.source.includes("community-guidelines") && entry.headers.some((header) => header.key === "Content-Security-Policy"))!;
+  const rule = new RegExp("^" + cspEntry.source + "$");
+  expect(publicPaths.every((path) => rule.test(path) && rule.test(path + "/"))).toBe(true);
+  expect(cspEntry).not.toHaveProperty("missing");
+  const noindexRules = vercel.headers
+    .filter((entry) => entry.headers.some((header) => header.key === "X-Robots-Tag" && header.value.includes("noindex")))
+    .map((entry) => new RegExp("^" + entry.source + "$"));
+  const notIndexed = (path: string) => noindexRules.some((rule) => rule.test(path));
+  expect(publicPaths.map(notIndexed)).toEqual([true, true, true, false, false]);
+  expect(["/identity/login", "/identity/consent"].map(notIndexed)).toEqual([true, true]);
 });

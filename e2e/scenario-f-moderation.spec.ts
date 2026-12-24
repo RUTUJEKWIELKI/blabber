@@ -7,6 +7,7 @@ import {
   gotoProfile,
   newAccount,
   reportPost,
+  selectAdminSection,
   publishPost,
   uniqueText,
 } from "./helpers";
@@ -41,11 +42,12 @@ test("F: report, admin hide, appeal, restore", async ({ browser }) => {
       await expect(admin.page.getByRole("heading", { name: "Admin panel" })).toBeVisible({
         timeout: 15_000,
       });
-      await admin.page.getByRole("button", { name: "Reports", exact: true }).click();
+      await selectAdminSection(admin.page, "Reports");
       const row = admin.page.locator("tr").filter({ hasText: details }).first();
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect(row.getByText(postText)).toBeVisible();
-      await row.getByLabel("Enforcement").selectOption("hide_post");
+      await row.getByRole("combobox", { name: /Enforcement/ }).click();
+      await admin.page.getByRole("option", { name: "hide post", exact: true }).click();
       await confirmAdminAction(row, "Uphold");
       await expect(row).toHaveCount(0, { timeout: 15_000 });
     });
@@ -64,7 +66,8 @@ test("F: report, admin hide, appeal, restore", async ({ browser }) => {
     const subject = uniqueText("F appeal");
     await test.step("author files a post-removal appeal", async () => {
       await author.page.goto("/admin");
-      await author.page.getByLabel("Kind").selectOption("post_removal");
+      await author.page.getByRole("combobox", { name: /Kind/ }).click();
+      await author.page.getByRole("option", { name: /post removal/i }).click();
       await author.page.getByLabel("Appeal subject").fill(subject);
       await author.page
         .getByLabel("Your explanation")
@@ -76,7 +79,7 @@ test("F: report, admin hide, appeal, restore", async ({ browser }) => {
 
     await test.step("admin accepts the appeal", async () => {
       await admin.page.goto("/admin");
-      await admin.page.getByRole("button", { name: "Appeals", exact: true }).click();
+      await selectAdminSection(admin.page, "Appeals");
       const row = admin.page.locator("tr").filter({ hasText: subject }).first();
       await expect(row).toBeVisible({ timeout: 15_000 });
       await confirmAdminAction(row, "Accept");
@@ -84,7 +87,7 @@ test("F: report, admin hide, appeal, restore", async ({ browser }) => {
     });
 
     await test.step("admin unhides the post in the Posts tab", async () => {
-      await admin.page.getByRole("button", { name: "Posts", exact: true }).click();
+      await selectAdminSection(admin.page, "Posts");
       await admin.page.getByPlaceholder("Search post content").fill(postText);
       const row = admin.page.locator("tr").filter({ hasText: postText }).first();
       await expect(row).toBeVisible({ timeout: 15_000 });

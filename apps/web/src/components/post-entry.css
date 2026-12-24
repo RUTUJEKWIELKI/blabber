@@ -1,0 +1,54 @@
+/* One entry reads like a page: a compact identity line, full-width content
+   and a separate response rail. No hover-only controls or extra requests. */
+@layer components {
+  .post-entry {
+    padding-inline: clamp(0.75rem, 3%, 1.375rem);
+  }
+  .post-entry-byline {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.65rem;
+  }
+  .post-entry-content { margin-block: 0.55rem 0.75rem; }
+  .post-entry-content:empty { margin: 0; }
+  .post-entry-context:not(:last-child) { margin-block-end: 0.55rem; }
+  .post-entry-article { max-inline-size: 68ch; }
+  .post-entry-gallery {
+    display: grid;
+    margin-block-start: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--muted);
+  }
+  .post-entry-gallery[data-count="1"] { grid-template-columns: 1fr; }
+  .post-entry-photo { display: block; width: 100%; max-height: 28rem; object-fit: contain; }
+  .post-entry-tile { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .post-entry-gallery[data-count="3"] { grid-template-columns: 1.5fr 1fr; }
+  .post-entry-gallery[data-count="3"] > :first-child { grid-row: span 2; }
+  .post-entry .post-action-rail {
+    container: post-actions / inline-size;
+    padding-block-start: 0.4rem;
+  }
+  .post-entry .post-action-layout,
+  .post-entry .post-response-tools,
+  .post-entry .post-library-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    gap: 0.125rem;
+  }
+  .post-entry .post-action-layout { justify-content: space-between; gap: 0.125rem 0.375rem; }
+  .post-entry .post-library-tools { margin-inline-start: auto; }
+  .post-entry .post-conversation-label { display: none; }
+  .post-entry .post-response-count { font-variant-numeric: tabular-nums; }
+  @container post-actions (min-width: 22rem) {
+    .post-entry .post-conversation-label { display: inline; }
+    .post-entry .post-response-tools { gap: 0.375rem; }
+    .post-entry .post-library-tools { border-inline-start: 1px solid var(--border); padding-inline-start: 0.5rem; }
+  }
+  [data-density="compact"] .post-entry-content { margin-block: 0.35rem 0.45rem; }
+}

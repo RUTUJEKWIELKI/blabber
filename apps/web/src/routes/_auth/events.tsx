@@ -1,3 +1,4 @@
+import { DeskLead, agendaMonths } from "@/components/community-desk/desk";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -10,8 +11,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
-  chipCls,
   inputCls,
   labelCls,
   panelCls,
@@ -35,7 +34,7 @@ const SCOPES = [
 ] as const;
 
 function EventsPage() {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const invalidate = useInvalidate();
@@ -66,8 +65,8 @@ function EventsPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.eventsTitle")} subtitle={t("extras.eventsSubtitle")} />
+      <section className="cd-page">
+        <DeskLead area="events" title={t("extras.eventsTitle")} description={t("extras.eventsSubtitle")} />
 
         <CreateDisclosure label={t("extras.eventCreate")} className="mt-6" panelClassName="mt-4">
         <form
@@ -123,14 +122,14 @@ function EventsPage() {
         </form>
         </CreateDisclosure>
 
-        <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={t("extras.eventsTitle")}>
+        <div className="cd-filters mt-5" role="group" aria-label={t("extras.eventsTitle")}>
           {SCOPES.map((item) => (
             <button
               key={item.id}
               type="button"
               aria-pressed={scope === item.id}
               onClick={() => setScope(item.id)}
-              className={`${chipCls} ${scope === item.id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+              className="cd-filter"
             >
               {t(item.label)}
             </button>
@@ -145,10 +144,11 @@ function EventsPage() {
           ) : !events.data.items.length ? (
             <EmptyBox>{t("extras.eventEmpty")}</EmptyBox>
           ) : (
-            <div className="space-y-3">
-              {(events.data.items as EventItem[]).map((event) => (
-                <EventCard key={event.id} event={event} currentUserId={user.id} />
-              ))}
+            <div className="cd-agenda">
+              {agendaMonths(events.data.items as EventItem[], language).map(month => <section key={month.key}>
+                {month.label && <h2 className="cd-month-label">{month.label}</h2>}
+                <div className="space-y-2">{month.items.map(event => <EventCard key={event.id} event={event} currentUserId={user.id} agenda />)}</div>
+              </section>)}
             </div>
           )}
         </div>

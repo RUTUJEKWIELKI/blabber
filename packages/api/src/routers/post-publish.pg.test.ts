@@ -50,6 +50,12 @@ test("concurrent publishes, ack loss, edits and tombstones with real PostgreSQL"
   const [first, ...others] = await Promise.all(Array.from({ length: 4 }, () => api.create(input)));
   assert.ok(first);
   const id = first.id as string;
+  assert.equal(first.likeCount, 0);
+  assert.equal(first.replyCount, 0);
+  assert.equal(first.quoteCount, 0);
+  assert.equal(first.repostCount, 0);
+  assert.deepEqual(first.poll?.options.map((option: { label: string; votes: number }) => [option.label, option.votes]), [["Yes", 0], ["No", 0]]);
+  assert.equal(first.author.id, authorId);
   assert.ok(others.every(post => post.id === id));
   assert.equal(await db.post.count({ where: { authorId } }), 1);
   assert.equal(await db.postMetaSocial.count({ where: { authorId } }), 1);
@@ -205,4 +211,24 @@ test("post mutations preserve newer writes and a single profile pin in PostgreSQ
     assert.deepEqual(await api.togglePin({ id: pins[0]!.id }), { pinned: false });
     assert.equal(await db.post.count({ where: { authorId, pinnedAt: { not: null } } }), 0);
   });
+});
+
+test("explicit like and unlike are safe to replay after a lost response", {
+  skip: process.env.RUN_POST_PUBLISH_PG !== "1",
+}, async t => {
+  const db = localDatabase(), id = randomUUID();
+  t.after(async () => {
+    try {
+      await db.postMetaSocial.deleteMany({ where: { authorId: id } });
+      await db.user.deleteMany({ where: { id } });
+    } finally { await db.$disconnect(); }
+  });
+  const username = "test" + id.slice(0, 8);
+  await db.user.create({ data: { id, username, name: "Synthetic", email: id + "@example.test" } });
+  const api = postRouter.createCaller({ db, session: { user: { username, id } } as never });
+  const post = await api.create({ content: "Ordinary post", meta: { visibility: "public" } });
+  for (const liked of [true, false]) {
+    const states = await Promise.all([0, 1, 2].map(() => api.toggleLike({ id: post.id, liked })));
+    assert.ok(states.every(state => state.liked === liked && state.likeCount === Number(liked)));
+  }
 });

@@ -48,6 +48,18 @@ function open(overrides: Partial<Personalization> = {}) {
 }
 
 describe("Personalize", () => {
+  it("links directly to each editor without submitting the draft", async () => {
+    const { user, write } = open();
+    const index = await screen.findByRole("navigation", { name: "Personalize" });
+    for (const link of within(index).getAllByRole("link")) {
+      const target = document.querySelector(link.getAttribute("href")!);
+      expect(target).toHaveTextContent(link.textContent!);
+      expect(target).toHaveAttribute("tabindex", "-1");
+    }
+    await user.click(within(index).getByRole("link", { name: "Keyboard shortcuts" }));
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("previews edits locally, accepts a full hex typed one character at a time, and applies only after save", async () => {
     const { user, write } = open();
     await screen.findByRole("img", { name: "Live preview" });

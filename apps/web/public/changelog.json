@@ -2,9 +2,284 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "id": "2026-12-22",
+      "date": "2026-12-22",
+      "pullRequests": [
+        66,
+        67,
+        68
+      ],
+      "translations": {
+        "pl": {
+          "title": "Relacje, wygląd i prywatność",
+          "items": [
+            "Przesuwaj naklejki emoji bezpośrednio na relacji. Ikony grup są teraz widoczne na liście rozmów.",
+            "Na telefonie ustawienia otwierają się kategoriami. Dostęp do prywatnych i wyróżnionych relacji jest sprawdzany bardziej konsekwentnie.",
+            "Konta bez nazwy użytkownika muszą wybrać unikalny identyfikator @, żeby przejść dalej.",
+            "Właściciel może usunąć przestrzeń po wpisaniu jej dokładnej nazwy. Powiązane czaty i wiadomości zostają.",
+            "Naprawiono błąd kolejności arkuszy stylów. Pamięć offline nie przechowuje już stron błędów HTML jako stylów ani skryptów."
+          ]
+        },
+        "en": {
+          "title": "Stories, appearance and privacy",
+          "items": [
+            "Move emoji stickers directly on a story. Group icons now appear in the conversation list.",
+            "Mobile settings open one category at a time; access to private stories and highlights is checked more consistently.",
+            "Accounts without a username must choose a unique @handle before continuing.",
+            "Space owners can delete a Space by typing its exact name. Linked chats and their messages are not deleted.",
+            "Fixed a stylesheet-order regression. The offline cache no longer keeps HTML error pages as stylesheets or scripts."
+          ]
+        },
+        "de": {
+          "title": "Storys, Darstellung und Privatsphäre",
+          "items": [
+            "Emoji-Sticker direkt auf der Story verschieben. Gruppensymbole erscheinen jetzt in der Gesprächsliste.",
+            "Auf Mobilgeräten öffnet sich jeweils eine Einstellungskategorie. Zugriffe auf private Storys und Highlights werden konsequenter geprüft.",
+            "Konten ohne Benutzernamen müssen einen eindeutigen @Namen wählen, bevor es weitergeht.",
+            "Eigentümer können einen Space löschen, indem sie seinen exakten Namen eingeben. Verknüpfte Chats und Nachrichten bleiben erhalten.",
+            "Ein Fehler in der Reihenfolge der Stylesheets wurde behoben. Der Offline-Cache speichert HTML-Fehlerseiten nicht mehr als Stylesheets oder Skripte."
+          ]
+        },
+        "es": {
+          "title": "Historias, apariencia y privacidad",
+          "items": [
+            "Mueve los adhesivos de emoji sobre la historia. Los iconos de los grupos ya aparecen en la lista de conversaciones.",
+            "En el móvil se abre una categoría de ajustes a la vez. Se comprueba de forma más uniforme el acceso a historias privadas y destacadas.",
+            "Las cuentas sin nombre de usuario deben elegir un identificador @ único antes de continuar.",
+            "Los propietarios pueden eliminar un espacio escribiendo su nombre exacto. Los chats vinculados y sus mensajes se conservan.",
+            "Se corrigió el orden de las hojas de estilo. La caché sin conexión ya no guarda páginas de error HTML como estilos o scripts."
+          ]
+        },
+        "fr": {
+          "title": "Stories, apparence et confidentialité",
+          "items": [
+            "Déplacez les autocollants emoji directement sur une story. Les icônes de groupe apparaissent dans la liste des discussions.",
+            "Sur mobile, les réglages s’ouvrent par catégorie. L’accès aux stories privées et à la une est contrôlé de manière plus cohérente.",
+            "Les comptes sans nom d’utilisateur doivent choisir un identifiant @ unique pour continuer.",
+            "Le propriétaire peut supprimer un espace en saisissant son nom exact. Les discussions associées et leurs messages sont conservés.",
+            "L’ordre des feuilles de style a été corrigé. Le cache hors ligne n’enregistre plus les pages d’erreur HTML comme feuilles de style ou scripts."
+          ]
+        },
+        "uk": {
+          "title": "Історії, вигляд і приватність",
+          "items": [
+            "Пересувайте наліпки емодзі на історії. Значки груп тепер видно у списку розмов.",
+            "На телефоні налаштування відкриваються за категоріями. Доступ до приватних і вибраних історій перевіряється послідовніше.",
+            "Облікові записи без імені користувача мають вибрати унікальне @ім’я, перш ніж продовжити.",
+            "Власник може видалити простір, ввівши його точну назву. Пов’язані чати й повідомлення залишаться.",
+            "Виправлено порядок таблиць стилів. Автономний кеш більше не зберігає HTML-сторінки помилок як стилі або скрипти."
+          ]
+        },
+        "it": {
+          "title": "Storie, aspetto e privacy",
+          "items": [
+            "Sposta gli adesivi emoji sulla storia. Le icone dei gruppi compaiono nell’elenco delle conversazioni.",
+            "Su mobile le impostazioni si aprono una categoria alla volta. L’accesso alle storie private e in evidenza viene controllato in modo più uniforme.",
+            "Gli account senza nome utente devono scegliere un identificativo @ univoco prima di continuare.",
+            "I proprietari possono eliminare uno spazio digitando il nome esatto. Le chat collegate e i loro messaggi non vengono eliminati.",
+            "Corretto l’ordine dei fogli di stile. La cache offline non salva più le pagine di errore HTML come fogli di stile o script."
+          ]
+        },
+        "pt-BR": {
+          "title": "Stories, aparência e privacidade",
+          "items": [
+            "Arraste os adesivos de emoji no story. Os ícones dos grupos aparecem na lista de conversas.",
+            "No celular, as configurações abrem uma categoria de cada vez. O acesso a stories privados e destaques recebe verificações mais consistentes.",
+            "Contas sem nome de usuário precisam escolher um identificador @ exclusivo para continuar.",
+            "O proprietário pode excluir um espaço digitando o nome exato. As conversas vinculadas e as mensagens são preservadas.",
+            "A ordem das folhas de estilo foi corrigida. O cache offline não salva mais páginas de erro HTML como estilos ou scripts."
+          ]
+        },
+        "nl": {
+          "title": "Verhalen, uiterlijk en privacy",
+          "items": [
+            "Verplaats emoji-stickers rechtstreeks op je verhaal. Groepspictogrammen staan nu in de gesprekslijst.",
+            "Op mobiel open je één instellingencategorie tegelijk. Toegang tot privéverhalen en hoogtepunten wordt consistenter gecontroleerd.",
+            "Accounts zonder gebruikersnaam moeten een unieke @naam kiezen voordat ze verder kunnen.",
+            "Eigenaars kunnen een Space verwijderen door de exacte naam te typen. Gekoppelde chats en hun berichten blijven behouden.",
+            "De volgorde van stylesheets is hersteld. De offlinecache slaat HTML-foutpagina’s niet meer op als stylesheets of scripts."
+          ]
+        },
+        "cs": {
+          "title": "Příběhy, vzhled a soukromí",
+          "items": [
+            "Přesouvejte nálepky emoji přímo v příběhu. Ikony skupin jsou nyní vidět v seznamu konverzací.",
+            "V mobilním nastavení se otevírá vždy jedna kategorie. Přístup k soukromým a zvýrazněným příběhům se ověřuje důsledněji.",
+            "Účty bez uživatelského jména si musí před pokračováním zvolit jedinečné @jméno.",
+            "Vlastník může prostor odstranit zadáním přesného názvu. Propojené chaty a jejich zprávy zůstanou zachovány.",
+            "Opraveno pořadí stylů. Offline mezipaměť již neukládá chybové stránky HTML jako styly nebo skripty."
+          ]
+        },
+        "sv": {
+          "title": "Händelser, utseende och integritet",
+          "items": [
+            "Flytta emoji-klistermärken direkt i en händelse. Gruppikoner visas nu i samtalslistan.",
+            "På mobilen öppnas en inställningskategori i taget. Åtkomst till privata händelser och höjdpunkter kontrolleras mer konsekvent.",
+            "Konton utan användarnamn måste välja ett unikt @namn innan de går vidare.",
+            "Ägare kan radera ett utrymme genom att skriva dess exakta namn. Länkade chattar och deras meddelanden behålls.",
+            "Stilmallarnas ordning har rättats. Offlinecachen sparar inte längre HTML-felsidor som stilmallar eller skript."
+          ]
+        },
+        "tr": {
+          "title": "Hikâyeler, görünüm ve gizlilik",
+          "items": [
+            "Emoji çıkartmalarını doğrudan hikâyede taşıyın. Grup simgeleri artık sohbet listesinde görünüyor.",
+            "Telefonda ayarlar tek tek kategoriler hâlinde açılır. Özel hikâyelere ve öne çıkanlara erişim daha tutarlı biçimde denetlenir.",
+            "Kullanıcı adı olmayan hesapların devam etmek için benzersiz bir @kullanıcıadı seçmesi gerekir.",
+            "Alan sahipleri tam adını yazarak alanı silebilir. Bağlı sohbetler ve iletiler silinmez.",
+            "Stil sayfalarının sırasındaki hata düzeltildi. Çevrimdışı önbellek artık HTML hata sayfalarını stil veya betik olarak saklamıyor."
+          ]
+        },
+        "ja": {
+          "title": "ストーリー・外観・プライバシー",
+          "items": [
+            "ストーリー上で絵文字ステッカーを動かせます。会話一覧にグループのアイコンが表示されます。",
+            "スマートフォンでは設定をカテゴリ別に開けます。非公開ストーリーとハイライトのアクセス確認を統一しました。",
+            "ユーザー名のないアカウントは、続行する前に重複しない @ユーザー名を選ぶ必要があります。",
+            "スペースの所有者は正確な名前を入力して削除できます。関連するチャットとメッセージは残ります。",
+            "スタイルシートの適用順を修正しました。オフラインキャッシュが HTML のエラーページをスタイルやスクリプトとして保存することはなくなりました。"
+          ]
+        },
+        "ko": {
+          "title": "스토리, 모양 및 개인정보 보호",
+          "items": [
+            "스토리 위에서 이모지 스티커를 옮길 수 있습니다. 대화 목록에 그룹 아이콘이 표시됩니다.",
+            "모바일 설정은 한 번에 한 카테고리씩 열립니다. 비공개 스토리와 하이라이트의 접근 권한을 더 일관되게 확인합니다.",
+            "사용자 이름이 없는 계정은 계속하기 전에 고유한 @사용자이름을 선택해야 합니다.",
+            "스페이스 소유자는 정확한 이름을 입력해 스페이스를 삭제할 수 있습니다. 연결된 채팅과 메시지는 남습니다.",
+            "스타일시트 적용 순서를 수정했습니다. 오프라인 캐시에 HTML 오류 페이지가 스타일시트나 스크립트로 저장되지 않습니다."
+          ]
+        },
+        "id": {
+          "title": "Cerita, tampilan, dan privasi",
+          "items": [
+            "Geser stiker emoji langsung pada cerita. Ikon grup kini terlihat di daftar percakapan.",
+            "Di ponsel, pengaturan dibuka per kategori. Akses ke cerita pribadi dan sorotan diperiksa lebih konsisten.",
+            "Akun tanpa nama pengguna harus memilih nama @ yang unik sebelum melanjutkan.",
+            "Pemilik dapat menghapus ruang dengan mengetik nama persisnya. Obrolan tertaut dan pesan di dalamnya tetap ada.",
+            "Urutan lembar gaya diperbaiki. Cache luring tidak lagi menyimpan halaman kesalahan HTML sebagai lembar gaya atau skrip."
+          ]
+        },
+        "vi": {
+          "title": "Tin, giao diện và quyền riêng tư",
+          "items": [
+            "Di chuyển nhãn dán emoji ngay trên tin. Biểu tượng nhóm xuất hiện trong danh sách trò chuyện.",
+            "Trên điện thoại, mỗi lần mở một mục cài đặt. Quyền xem tin riêng tư và tin nổi bật được kiểm tra nhất quán hơn.",
+            "Tài khoản chưa có tên người dùng phải chọn tên @ duy nhất trước khi tiếp tục.",
+            "Chủ sở hữu có thể xóa không gian bằng cách nhập đúng tên. Các cuộc trò chuyện liên kết và tin nhắn vẫn được giữ lại.",
+            "Đã sửa thứ tự bảng kiểu. Bộ nhớ đệm ngoại tuyến không còn lưu trang lỗi HTML dưới dạng bảng kiểu hoặc mã lệnh."
+          ]
+        },
+        "th": {
+          "title": "สตอรี รูปลักษณ์ และความเป็นส่วนตัว",
+          "items": [
+            "ย้ายสติกเกอร์อีโมจิบนสตอรีได้โดยตรง ไอคอนกลุ่มจะแสดงในรายการสนทนา",
+            "บนมือถือจะเปิดการตั้งค่าทีละหมวดหมู่ การตรวจสอบสิทธิ์เข้าถึงสตอรีส่วนตัวและไฮไลต์มีความสม่ำเสมอขึ้น",
+            "บัญชีที่ยังไม่มีชื่อผู้ใช้ต้องเลือกชื่อ @ ที่ไม่ซ้ำก่อนดำเนินการต่อ",
+            "เจ้าของสามารถลบพื้นที่ได้โดยพิมพ์ชื่อให้ตรงทุกตัว แชตที่เชื่อมโยงและข้อความยังคงอยู่",
+            "แก้ไขลำดับการใช้สไตล์ชีตแล้ว แคชออฟไลน์จะไม่เก็บหน้าแจ้งข้อผิดพลาด HTML เป็นสไตล์ชีตหรือสคริปต์อีกต่อไป"
+          ]
+        },
+        "hi": {
+          "title": "स्टोरी, रूप-रंग और गोपनीयता",
+          "items": [
+            "स्टोरी पर इमोजी स्टिकर खिसकाएँ। अब बातचीत की सूची में समूह का आइकन दिखता है।",
+            "मोबाइल पर एक बार में सेटिंग की एक श्रेणी खुलती है। निजी स्टोरी और हाइलाइट देखने की अनुमति की जाँच अधिक सुसंगत ढंग से होती है।",
+            "बिना उपयोगकर्ता नाम वाले खातों को आगे बढ़ने से पहले एक अनोखा @नाम चुनना होगा।",
+            "स्पेस का मालिक उसका नाम ठीक वैसा ही लिखकर उसे हटा सकता है। उससे जुड़ी चैट और संदेश नहीं हटते।",
+            "स्टाइलशीट का क्रम ठीक किया गया। ऑफ़लाइन कैश अब HTML त्रुटि पृष्ठों को स्टाइलशीट या स्क्रिप्ट के रूप में नहीं रखता।"
+          ]
+        },
+        "ro": {
+          "title": "Povești, aspect și confidențialitate",
+          "items": [
+            "Mută autocolantele emoji direct pe poveste. Pictogramele grupurilor apar în lista conversațiilor.",
+            "Pe mobil se deschide câte o categorie de setări. Accesul la poveștile private și evidențiate este verificat mai consecvent.",
+            "Conturile fără nume de utilizator trebuie să aleagă un identificator @ unic înainte de a continua.",
+            "Proprietarii pot șterge un spațiu introducând numele exact. Conversațiile asociate și mesajele lor rămân intacte.",
+            "A fost corectată ordinea foilor de stil. Memoria cache offline nu mai salvează paginile de eroare HTML ca stiluri sau scripturi."
+          ]
+        },
+        "el": {
+          "title": "Ιστορίες, εμφάνιση και απόρρητο",
+          "items": [
+            "Μετακινήστε αυτοκόλλητα emoji απευθείας στην ιστορία. Τα εικονίδια των ομάδων εμφανίζονται στη λίστα συζητήσεων.",
+            "Στο κινητό ανοίγει μία κατηγορία ρυθμίσεων κάθε φορά. Η πρόσβαση στις ιδιωτικές και επισημασμένες ιστορίες ελέγχεται πιο συνεπώς.",
+            "Οι λογαριασμοί χωρίς όνομα χρήστη πρέπει να επιλέξουν μοναδικό όνομα @ για να συνεχίσουν.",
+            "Ο ιδιοκτήτης μπορεί να διαγράψει έναν χώρο πληκτρολογώντας το ακριβές του όνομα. Οι συνδεδεμένες συνομιλίες και τα μηνύματα παραμένουν.",
+            "Διορθώθηκε η σειρά εφαρμογής των φύλλων στυλ. Η κρυφή μνήμη εκτός σύνδεσης δεν αποθηκεύει πλέον σελίδες σφάλματος HTML ως φύλλα στυλ ή σενάρια."
+          ]
+        },
+        "hu": {
+          "title": "Történetek, megjelenés és adatvédelem",
+          "items": [
+            "Mozgasd az emojimatricákat közvetlenül a történeten. A csoportikonok mostantól megjelennek a beszélgetéslistában.",
+            "Mobilon egyszerre egy beállítási kategória nyílik meg. A privát és kiemelt történetekhez való hozzáférés ellenőrzése következetesebb lett.",
+            "A felhasználónév nélküli fiókoknak a folytatás előtt egyedi @nevet kell választaniuk.",
+            "A tulajdonos a pontos név beírásával törölheti a teret. A kapcsolódó beszélgetések és üzeneteik megmaradnak.",
+            "Javítottuk a stíluslapok sorrendjét. Az offline gyorsítótár már nem tárol HTML-hibaoldalakat stíluslapként vagy szkriptként."
+          ]
+        },
+        "da": {
+          "title": "Historier, udseende og privatliv",
+          "items": [
+            "Flyt emoji-klistermærker direkte på en historie. Gruppeikoner vises nu på samtalelisten.",
+            "På mobilen åbnes én indstillingskategori ad gangen. Adgangen til private og fremhævede historier kontrolleres mere konsekvent.",
+            "Konti uden brugernavn skal vælge et unikt @navn for at fortsætte.",
+            "Ejere kan slette et rum ved at indtaste det præcise navn. Tilknyttede chats og deres beskeder bevares.",
+            "Rækkefølgen af typografiark er rettet. Offlinecachen gemmer ikke længere HTML-fejlsider som typografiark eller scripts."
+          ]
+        },
+        "fi": {
+          "title": "Tarinat, ulkoasu ja yksityisyys",
+          "items": [
+            "Siirrä emojitarroja suoraan tarinassa. Ryhmien kuvakkeet näkyvät nyt keskusteluluettelossa.",
+            "Puhelimessa aukeaa yksi asetusluokka kerrallaan. Yksityisten ja korostettujen tarinoiden käyttöoikeudet tarkistetaan aiempaa johdonmukaisemmin.",
+            "Tilien, joilla ei ole käyttäjänimeä, on valittava yksilöllinen @nimi ennen jatkamista.",
+            "Omistaja voi poistaa tilan kirjoittamalla sen nimen täsmälleen oikein. Linkitetyt keskustelut ja niiden viestit säilyvät.",
+            "Tyylitiedostojen järjestys korjattiin. Offline-välimuisti ei enää tallenna HTML-virhesivuja tyyleinä tai komentosarjoina."
+          ]
+        },
+        "nb": {
+          "title": "Historier, utseende og personvern",
+          "items": [
+            "Flytt emojiklistremerker direkte på en historie. Gruppeikoner vises nå i samtalelisten.",
+            "På mobil åpnes én innstillingskategori om gangen. Tilgang til private og fremhevede historier kontrolleres mer konsekvent.",
+            "Kontoer uten brukernavn må velge et unikt @navn før de fortsetter.",
+            "Eiere kan slette et område ved å skrive inn det nøyaktige navnet. Tilknyttede chatter og meldingene deres beholdes.",
+            "Rekkefølgen på stilarkene er rettet. Frakoblet hurtiglager beholder ikke lenger HTML-feilsider som stilark eller skript."
+          ]
+        },
+        "zh-Hans": {
+          "title": "动态、外观与隐私",
+          "items": [
+            "在动态上拖动表情贴纸。会话列表现在会显示群组图标。",
+            "手机端设置每次打开一个类别；查看私密动态和精选动态时的权限检查更加一致。",
+            "没有用户名的账号必须先选定唯一的 @用户名才能继续。",
+            "空间所有者输入完整的空间名称后可以删除空间。关联的聊天和消息不会被删除。",
+            "修复了样式表顺序问题。离线缓存不会再将 HTML 错误页面保存为样式表或脚本。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "限時動態、外觀與隱私",
+          "items": [
+            "在限時動態上拖曳表情貼圖。對話清單現在會顯示群組圖示。",
+            "手機版設定每次開啟一個類別；對私人限時動態和精選動態的存取檢查更一致。",
+            "尚未設定使用者名稱的帳號必須先選擇不重複的 @使用者名稱才能繼續。",
+            "空間擁有者輸入正確的完整名稱即可刪除空間。連結的聊天室與訊息不會被刪除。",
+            "修正了樣式表順序問題。離線快取不再把 HTML 錯誤頁面儲存為樣式表或指令碼。"
+          ]
+        }
+      }
+    },
+    {
       "id": "2026-12-21",
       "date": "2026-12-21",
       "pullRequests": [
+        45,
+        46,
+        51,
+        52,
         53,
         59
       ],
@@ -13,182 +288,670 @@
           "title": "Zaproszenia do grup i wybór motywu",
           "items": [
             "Wybierz, kto może zapraszać Cię do grup i kanałów. Dołączysz dopiero po przyjęciu zaproszenia.",
-            "Na stronie startowej wybierz jasny lub ciemny motyw albo dopasuj go do ustawień urządzenia."
+            "Na stronie startowej wybierz jasny lub ciemny motyw albo dopasuj go do ustawień urządzenia.",
+            "W salonie gier znajdziesz sprawdzone gry społeczności. Otwierają się na zewnętrznej stronie, nie wewnątrz Incommon.",
+            "Nagłówki strony głównej i profilu zajmują mniej miejsca. Zapisane posty można przeszukiwać w jednej kolekcji zakładek albo we wszystkich.",
+            "W szczegółach profilu możesz poprosić o weryfikację. Wnioski ocenia zespół; potwierdzona domena ma osobną odznakę.",
+            "Udostępniane linki publiczne mają podglądy graficzne. Zaproszenie do grupy pokazuje jej grafikę tylko wtedy, gdy grupa włączy publiczny podgląd."
           ]
         },
         "en": {
           "title": "Group invitations and theme choices",
           "items": [
             "Choose who can invite you to groups and channels. Accept or decline the invitation before joining.",
-            "On the public landing page, choose a light or dark theme, or follow your device setting."
+            "On the public landing page, choose a light or dark theme, or follow your device setting.",
+            "The Arcade can list reviewed community games. They open on an external site rather than running inside Incommon.",
+            "Home and profile headers take up less space. Search saved posts within one bookmark collection or across them all.",
+            "Request profile verification from Profile details. Staff review requests; a domain check is a separate badge.",
+            "Public share cards gained image previews. Group invite cards show artwork only when the group enables a public preview."
           ]
         },
         "de": {
           "title": "Gruppeneinladungen und Farbschema",
           "items": [
             "Lege fest, wer dich in Gruppen und Kanäle einladen darf. Du trittst erst bei, wenn du eine Einladung annimmst.",
-            "Wähle auf der öffentlichen Startseite ein helles oder dunkles Design oder übernimm die Einstellung deines Geräts."
+            "Wähle auf der öffentlichen Startseite ein helles oder dunkles Design oder übernimm die Einstellung deines Geräts.",
+            "Die Spielhalle kann geprüfte Spiele aus der Community auflisten. Sie öffnen sich auf einer externen Website, nicht in Incommon.",
+            "Die Kopfzeilen auf Startseite und Profil brauchen weniger Platz. Gespeicherte Beiträge lassen sich in einer oder allen Sammlungen durchsuchen.",
+            "Die Profilprüfung lässt sich in den Profildetails beantragen. Das Team prüft Anträge; verifizierte Domains haben ein eigenes Abzeichen.",
+            "Öffentliche Vorschaukarten zeigen Bilder. Gruppeneinladungen zeigen Gruppenbilder nur bei aktivierter öffentlicher Vorschau."
           ]
         },
         "es": {
           "title": "Invitaciones a grupos y elección del tema",
           "items": [
             "Elige quién puede invitarte a grupos y canales. Solo te unirás si aceptas la invitación.",
-            "En la página de inicio pública puedes elegir el tema claro, el oscuro o el de tu dispositivo."
+            "En la página de inicio pública puedes elegir el tema claro, el oscuro o el de tu dispositivo.",
+            "La zona de juegos puede mostrar juegos de la comunidad revisados. Se abren en sitios externos y no se ejecutan dentro de Incommon.",
+            "Las cabeceras de Inicio y Perfil ocupan menos espacio. Busca publicaciones guardadas en una colección o en todas.",
+            "Solicita la verificación en los detalles del perfil. El equipo revisa las solicitudes; la verificación del dominio tiene su propia insignia.",
+            "Las tarjetas públicas de enlaces tienen vistas previas con imágenes. Las invitaciones solo muestran imágenes del grupo si está activada la vista previa pública."
           ]
         },
         "fr": {
           "title": "Invitations aux groupes et choix du thème",
           "items": [
             "Choisissez qui peut vous inviter dans des groupes et des canaux. Vous ne les rejoignez que si vous acceptez l’invitation.",
-            "Sur la page d’accueil publique, choisissez le thème clair, le thème sombre ou celui de votre appareil."
+            "Sur la page d’accueil publique, choisissez le thème clair, le thème sombre ou celui de votre appareil.",
+            "La salle de jeux peut proposer des jeux vérifiés de la communauté. Ils s’ouvrent sur un site externe et non dans Incommon.",
+            "Les en-têtes de l’accueil et du profil prennent moins de place. Recherchez les publications enregistrées dans une collection ou dans toutes.",
+            "Demandez la vérification depuis les détails du profil. L’équipe examine les demandes ; la vérification du domaine a son propre badge.",
+            "Les cartes de partage publiques affichent des aperçus en image. Une invitation n’affiche les visuels du groupe que si l’aperçu public est activé."
           ]
         },
         "uk": {
           "title": "Запрошення до груп і вибір теми",
           "items": [
             "Вибирайте, хто може запрошувати вас до груп і каналів. Ви приєднаєтеся, лише якщо приймете запрошення.",
-            "На публічній головній сторінці можна вибрати світлу чи темну тему або використовувати налаштування пристрою."
+            "На публічній головній сторінці можна вибрати світлу чи темну тему або використовувати налаштування пристрою.",
+            "В ігротеці можна знайти перевірені ігри спільноти. Вони відкриваються на зовнішньому сайті, а не всередині Incommon.",
+            "Заголовки головної сторінки та профілю займають менше місця. Шукайте збережені дописи в одній добірці закладок або в усіх.",
+            "У деталях профілю можна подати запит на перевірку. Запити розглядає команда; перевірений домен має окрему позначку.",
+            "Публічні картки посилань мають графічний перегляд. Запрошення показує зображення групи лише тоді, коли вона ввімкнула публічний перегляд."
           ]
         },
         "it": {
           "title": "Inviti ai gruppi e scelta del tema",
           "items": [
             "Scegli chi può invitarti nei gruppi e nei canali. Decidi tu se accettare o rifiutare l’invito prima di entrare.",
-            "Nella pagina iniziale pubblica puoi scegliere il tema chiaro o scuro, oppure usare quello del dispositivo."
+            "Nella pagina iniziale pubblica puoi scegliere il tema chiaro o scuro, oppure usare quello del dispositivo.",
+            "La sala giochi può elencare giochi della comunità sottoposti a revisione. Si aprono su un sito esterno, non dentro Incommon.",
+            "Le intestazioni della Home e del profilo occupano meno spazio. Cerca i post salvati in una raccolta di segnalibri o in tutte.",
+            "Richiedi la verifica dai dettagli del profilo. Il team esamina le richieste; il dominio verificato ha un badge separato.",
+            "Le schede pubbliche di condivisione hanno anteprime con immagini. Un invito mostra le immagini del gruppo solo se l’anteprima pubblica è attiva."
           ]
         },
         "pt-BR": {
           "title": "Convites para grupos e escolha de tema",
           "items": [
             "Escolha quem pode convidar você para grupos e canais. Você decide se aceita ou recusa o convite antes de entrar.",
-            "Na página inicial pública, escolha o tema claro ou escuro ou use o tema do dispositivo."
+            "Na página inicial pública, escolha o tema claro ou escuro ou use o tema do dispositivo.",
+            "O fliperama pode listar jogos da comunidade que passaram por análise. Eles abrem em um site externo, não dentro do Incommon.",
+            "Os cabeçalhos da página inicial e do perfil ocupam menos espaço. Pesquise publicações salvas em uma coleção de favoritos ou em todas.",
+            "Peça a verificação nos detalhes do perfil. A equipe analisa os pedidos; a verificação de domínio tem um selo separado.",
+            "Os cartões públicos de compartilhamento têm prévias com imagens. Convites só mostram as imagens do grupo quando a prévia pública está ativada."
           ]
         },
         "nl": {
           "title": "Uitnodigingen en thema’s",
           "items": [
             "Kies wie je mag uitnodigen voor groepen en kanalen. Je bepaalt zelf of je een uitnodiging aanneemt of afslaat.",
-            "Kies op de openbare startpagina een licht of donker thema, of laat de pagina de instelling van je apparaat volgen."
+            "Kies op de openbare startpagina een licht of donker thema, of laat de pagina de instelling van je apparaat volgen.",
+            "De speelhal kan beoordeelde spellen uit de community tonen. Ze openen op een externe website en draaien niet binnen Incommon.",
+            "Kopteksten op Home en op profielen nemen minder ruimte in. Zoek in één of alle verzamelingen met opgeslagen berichten.",
+            "Vraag verificatie aan via de profielgegevens. Het team beoordeelt aanvragen; domeinverificatie heeft een eigen badge.",
+            "Openbare linkkaarten hebben beeldvoorbeelden. Groepsuitnodigingen tonen groepsafbeeldingen alleen als het openbare voorbeeld is ingeschakeld."
           ]
         },
         "cs": {
           "title": "Pozvánky do skupin a výběr vzhledu",
           "items": [
             "Vyber si, kdo tě může zvát do skupin a kanálů. Připojíš se jen tehdy, když pozvánku přijmeš. Můžeš ji také odmítnout.",
-            "Na veřejné úvodní stránce si můžeš vybrat světlý nebo tmavý vzhled nebo použít nastavení zařízení."
+            "Na veřejné úvodní stránce si můžeš vybrat světlý nebo tmavý vzhled nebo použít nastavení zařízení.",
+            "Herní katalog může nabízet prověřené hry od komunity. Otevírají se na externím webu, neběží uvnitř Incommon.",
+            "Záhlaví domovské stránky a profilu zabírají méně místa. Uložené příspěvky můžete prohledat v jedné sbírce záložek nebo ve všech.",
+            "O ověření lze požádat v podrobnostech profilu. Žádosti posuzuje tým; ověření domény má vlastní odznak.",
+            "Veřejné karty sdílených odkazů mají náhledy obrázků. Pozvánky zobrazují obrázek skupiny jen tehdy, když skupina povolí veřejný náhled."
           ]
         },
         "sv": {
           "title": "Gruppinbjudningar och temaval",
           "items": [
             "Välj vem som får bjuda in dig till grupper och kanaler. Du kan tacka ja eller nej innan du går med.",
-            "På den publika startsidan kan du välja ljust eller mörkt tema eller följa enhetens inställning."
+            "På den publika startsidan kan du välja ljust eller mörkt tema eller följa enhetens inställning.",
+            "Spelhallen kan lista granskade spel från gemenskapen. De öppnas på en extern webbplats, inte i Incommon.",
+            "Rubrikerna på startsidan och profilen tar mindre plats. Sök efter sparade inlägg i en eller alla bokmärkessamlingar.",
+            "Begär verifiering i profildetaljerna. Teamet granskar ansökningar; verifierade domäner har ett separat märke.",
+            "Offentliga delningskort fick bildförhandsvisningar. Gruppinbjudningar visar gruppbilder bara om den offentliga förhandsvisningen är aktiverad."
           ]
         },
         "tr": {
           "title": "Grup davetleri ve tema seçimi",
           "items": [
             "Seni gruplara ve kanallara kimlerin davet edebileceğini seç. Daveti reddedebilir veya kabul edip katılabilirsin.",
-            "Herkese açık tanıtım sayfasında açık ya da koyu temayı seçebilir veya cihazının tema ayarını kullanabilirsin."
+            "Herkese açık tanıtım sayfasında açık ya da koyu temayı seçebilir veya cihazının tema ayarını kullanabilirsin.",
+            "Oyun salonu, incelenen topluluk oyunlarını listeleyebilir. Oyunlar Incommon içinde değil, harici bir sitede açılır.",
+            "Ana sayfa ve profil başlıkları daha az yer kaplıyor. Kayıtlı gönderileri tek bir yer işareti koleksiyonunda veya hepsinde arayın.",
+            "Profil ayrıntılarından doğrulama isteyin. İstekleri ekip inceler; alan adı doğrulamasının ayrı bir rozeti vardır.",
+            "Herkese açık paylaşım kartlarına görsel önizleme eklendi. Grup davetleri, yalnızca herkese açık önizleme etkinse grup görselini gösterir."
           ]
         },
         "ja": {
           "title": "グループへの招待とテーマの選択",
           "items": [
             "グループやチャンネルへの招待を誰から受け取るかを設定できます。招待を承諾するまでは参加せず、断ることもできます。",
-            "公開トップページでは、ライトテーマかダークテーマを選ぶか、端末の設定に合わせることができます。"
+            "公開トップページでは、ライトテーマかダークテーマを選ぶか、端末の設定に合わせることができます。",
+            "ゲームコーナーでは審査済みのコミュニティ作品を掲載できます。ゲームは Incommon 内ではなく外部サイトで開きます。",
+            "ホームとプロフィールの見出しをコンパクトにしました。保存した投稿を特定のコレクション内、またはすべてのコレクションから検索できます。",
+            "プロフィールの詳細から認証を申請できます。申請は運営が審査し、ドメイン認証は別のバッジで示します。",
+            "公開リンクの共有カードに画像プレビューが付きました。グループ招待に画像が表示されるのは、公開プレビューを有効にした場合のみです。"
           ]
         },
         "ko": {
           "title": "그룹 초대 및 테마 설정",
           "items": [
             "그룹이나 채널에 나를 초대할 수 있는 사람을 정할 수 있습니다. 초대를 수락해야 참여하게 되며, 원하지 않으면 거절할 수 있습니다.",
-            "공개 첫 화면에서 밝은 테마나 어두운 테마를 선택하거나 기기 설정을 따를 수 있습니다."
+            "공개 첫 화면에서 밝은 테마나 어두운 테마를 선택하거나 기기 설정을 따를 수 있습니다.",
+            "게임 목록에는 검토를 마친 커뮤니티 게임이 표시됩니다. 게임은 Incommon 내부가 아닌 외부 사이트에서 열립니다.",
+            "홈과 프로필의 머리글이 더 작아졌습니다. 저장한 게시물을 한 컬렉션 또는 모든 북마크에서 검색할 수 있습니다.",
+            "프로필 상세 정보에서 인증을 신청할 수 있습니다. 운영팀이 검토하며 도메인 인증은 별도 배지로 표시합니다.",
+            "공개 공유 카드에 이미지 미리보기가 추가됐습니다. 그룹 초대에는 공개 미리보기를 켠 경우에만 그룹 이미지가 표시됩니다."
           ]
         },
         "id": {
           "title": "Undangan grup dan pilihan tema",
           "items": [
             "Pilih siapa yang boleh mengundangmu ke grup dan kanal. Kamu bisa menerima atau menolak undangan sebelum bergabung.",
-            "Di halaman beranda publik, pilih tema terang atau gelap, atau ikuti pengaturan perangkatmu."
+            "Di halaman beranda publik, pilih tema terang atau gelap, atau ikuti pengaturan perangkatmu.",
+            "Arena permainan dapat menampilkan gim komunitas yang telah ditinjau. Gim dibuka di situs eksternal, bukan di dalam Incommon.",
+            "Header Beranda dan profil kini lebih ringkas. Cari postingan tersimpan dalam satu koleksi markah atau semuanya.",
+            "Ajukan verifikasi melalui detail profil. Tim meninjau permintaan; verifikasi domain memiliki lencana tersendiri.",
+            "Kartu tautan publik memiliki pratinjau gambar. Undangan hanya menampilkan gambar grup jika pratinjau publik diaktifkan."
           ]
         },
         "vi": {
           "title": "Lời mời vào nhóm và tùy chọn giao diện",
           "items": [
             "Chọn ai có thể mời bạn vào nhóm và kênh. Bạn có thể chấp nhận hoặc từ chối lời mời trước khi tham gia.",
-            "Trên trang giới thiệu công khai, bạn có thể chọn giao diện sáng, tối hoặc dùng cài đặt của thiết bị."
+            "Trên trang giới thiệu công khai, bạn có thể chọn giao diện sáng, tối hoặc dùng cài đặt của thiết bị.",
+            "Khu trò chơi có thể liệt kê các trò chơi cộng đồng đã được xét duyệt. Trò chơi mở trên trang ngoài, không chạy trong Incommon.",
+            "Phần đầu Trang chủ và hồ sơ gọn hơn. Tìm bài đã lưu trong một bộ sưu tập dấu trang hoặc tất cả các bộ.",
+            "Yêu cầu xác minh trong chi tiết hồ sơ. Đội ngũ phụ trách xét duyệt yêu cầu; xác minh tên miền có huy hiệu riêng.",
+            "Thẻ chia sẻ công khai có ảnh xem trước. Lời mời chỉ hiện ảnh nhóm khi nhóm bật chế độ xem trước công khai."
           ]
         },
         "th": {
           "title": "คำเชิญเข้ากลุ่มและการเลือกธีม",
           "items": [
             "เลือกได้ว่าใครจะส่งคำเชิญให้คุณเข้ากลุ่มหรือช่องได้บ้าง คุณตัดสินใจรับหรือปฏิเสธคำเชิญได้ก่อนเข้าร่วม",
-            "หน้าแรกสาธารณะมีทั้งธีมสว่างและธีมมืดให้เลือก หรือจะใช้ธีมตามการตั้งค่าของอุปกรณ์ก็ได้"
+            "หน้าแรกสาธารณะมีทั้งธีมสว่างและธีมมืดให้เลือก หรือจะใช้ธีมตามการตั้งค่าของอุปกรณ์ก็ได้",
+            "อาร์เคดแสดงเกมจากชุมชนที่ผ่านการตรวจสอบแล้ว เกมจะเปิดในเว็บไซต์ภายนอก ไม่ได้ทำงานภายใน Incommon",
+            "ส่วนหัวของหน้าแรกและโปรไฟล์ใช้พื้นที่น้อยลง ค้นหาโพสต์ที่บันทึกไว้จากคอลเลกชันบุ๊กมาร์กเดียวหรือทั้งหมดได้",
+            "ยื่นคำขอยืนยันโปรไฟล์ได้จากรายละเอียดโปรไฟล์ ทีมงานจะตรวจสอบคำขอ ส่วนการยืนยันโดเมนมีป้ายแยกต่างหาก",
+            "การ์ดแชร์ลิงก์สาธารณะมีภาพตัวอย่าง คำเชิญกลุ่มจะแสดงภาพของกลุ่มเมื่อเปิดใช้ตัวอย่างสาธารณะเท่านั้น"
           ]
         },
         "hi": {
           "title": "ग्रुप के न्योते और थीम की पसंद",
           "items": [
             "चुनें कि आपको ग्रुप और चैनल में कौन आमंत्रित कर सकता है। न्योता स्वीकार करने पर ही आप शामिल होंगे। चाहें तो उसे ठुकरा भी सकते हैं।",
-            "सार्वजनिक होम पेज पर हल्की या गहरी थीम चुनें या थीम को अपने डिवाइस की सेटिंग के अनुसार रखें।"
+            "सार्वजनिक होम पेज पर हल्की या गहरी थीम चुनें या थीम को अपने डिवाइस की सेटिंग के अनुसार रखें।",
+            "आर्केड में समुदाय के जाँचे हुए गेम सूचीबद्ध हो सकते हैं। वे Incommon के अंदर नहीं, बाहरी साइट पर खुलते हैं।",
+            "होम और प्रोफ़ाइल के शीर्षक अब कम जगह लेते हैं। सहेजी गई पोस्ट को एक या सभी बुकमार्क संग्रहों में खोजें।",
+            "प्रोफ़ाइल विवरण से सत्यापन का अनुरोध करें। टीम अनुरोधों की समीक्षा करती है; डोमेन सत्यापन का बैज अलग है।",
+            "सार्वजनिक शेयर कार्ड में चित्र का पूर्वावलोकन जुड़ा। समूह के निमंत्रण में उसकी तस्वीर तभी दिखती है जब सार्वजनिक पूर्वावलोकन चालू हो।"
           ]
         },
         "ro": {
           "title": "Invitații în grupuri și alegerea temei",
           "items": [
             "Alege cine te poate invita în grupuri și pe canale. Poți refuza invitația sau o poți accepta pentru a te alătura.",
-            "Pe pagina publică de prezentare poți alege tema luminoasă, tema întunecată sau tema dispozitivului."
+            "Pe pagina publică de prezentare poți alege tema luminoasă, tema întunecată sau tema dispozitivului.",
+            "Sala de jocuri poate lista jocuri verificate din comunitate. Ele se deschid pe un site extern, nu în Incommon.",
+            "Anteturile paginii principale și profilului ocupă mai puțin spațiu. Caută postări salvate într-o colecție de marcaje sau în toate.",
+            "Cere verificarea din detaliile profilului. Echipa analizează cererile; verificarea domeniului are o insignă separată.",
+            "Cardurile pentru distribuire publică au previzualizări cu imagini. Invitațiile afișează imaginile grupului doar dacă este activată previzualizarea publică."
           ]
         },
         "el": {
           "title": "Προσκλήσεις σε ομάδες και επιλογή θέματος",
           "items": [
             "Διάλεξε ποιος μπορεί να σε προσκαλεί σε ομάδες και κανάλια. Μπορείς να απορρίψεις την πρόσκληση ή να τη δεχτείς για να συμμετάσχεις.",
-            "Στη δημόσια αρχική σελίδα μπορείς να επιλέξεις φωτεινό ή σκούρο θέμα ή να ακολουθήσεις τη ρύθμιση της συσκευής σου."
+            "Στη δημόσια αρχική σελίδα μπορείς να επιλέξεις φωτεινό ή σκούρο θέμα ή να ακολουθήσεις τη ρύθμιση της συσκευής σου.",
+            "Η αίθουσα παιχνιδιών μπορεί να εμφανίζει ελεγμένα παιχνίδια της κοινότητας. Ανοίγουν σε εξωτερικό ιστότοπο, όχι μέσα στο Incommon.",
+            "Οι κεφαλίδες της αρχικής σελίδας και του προφίλ πιάνουν λιγότερο χώρο. Αναζητήστε αποθηκευμένες αναρτήσεις σε μία συλλογή ή σε όλους τους σελιδοδείκτες.",
+            "Ζητήστε επαλήθευση από τις λεπτομέρειες του προφίλ. Η ομάδα εξετάζει τα αιτήματα· ο έλεγχος τομέα έχει ξεχωριστό σήμα.",
+            "Οι δημόσιες κάρτες κοινοποίησης απέκτησαν προεπισκόπηση εικόνων. Οι προσκλήσεις εμφανίζουν εικόνες της ομάδας μόνο αν έχει ενεργοποιηθεί η δημόσια προεπισκόπηση."
           ]
         },
         "hu": {
           "title": "Csoportmeghívók és témaválasztás",
           "items": [
             "Beállíthatod, ki hívhat meg csoportokba és csatornákra. Eldöntheted, hogy elfogadod a meghívót és csatlakozol, vagy elutasítod.",
-            "A nyilvános kezdőlapon választhatsz világos vagy sötét témát, vagy követheted az eszközöd beállítását."
+            "A nyilvános kezdőlapon választhatsz világos vagy sötét témát, vagy követheted az eszközöd beállítását.",
+            "A játéktárban ellenőrzött közösségi játékok jelenhetnek meg. A játékok külső webhelyen nyílnak meg, nem az Incommonon belül.",
+            "A kezdőlap és a profil fejléce kevesebb helyet foglal. A mentett bejegyzések egy vagy az összes könyvjelzőgyűjteményben kereshetők.",
+            "A profiladatoknál kérhetsz ellenőrzést. A kérelmeket a csapat vizsgálja meg; a domain ellenőrzését külön jelvény mutatja.",
+            "A nyilvános megosztási kártyák képes előnézetet kaptak. A csoport képe csak bekapcsolt nyilvános előnézet esetén jelenik meg a meghívón."
           ]
         },
         "da": {
           "title": "Gruppeinvitationer og valg af tema",
           "items": [
             "Vælg, hvem der må invitere dig til grupper og kanaler. Du kan takke ja eller nej, før du bliver medlem.",
-            "På den offentlige forside kan du vælge et lyst eller mørkt tema eller følge din enheds indstilling."
+            "På den offentlige forside kan du vælge et lyst eller mørkt tema eller følge din enheds indstilling.",
+            "Spillehallen kan vise gennemgåede spil fra fællesskabet. De åbner på et eksternt websted, ikke inde i Incommon.",
+            "Sidehovederne på forsiden og profilen fylder mindre. Søg efter gemte opslag i én eller alle bogmærkesamlinger.",
+            "Bed om verificering under profiloplysninger. Teamet gennemgår anmodningerne; domæneverificering har sit eget mærke.",
+            "Offentlige delingskort fik billedvisninger. Gruppeinvitationer viser kun gruppens billeder, når den offentlige forhåndsvisning er slået til."
           ]
         },
         "fi": {
           "title": "Ryhmäkutsut ja teeman valinta",
           "items": [
             "Valitse, kuka saa kutsua sinut ryhmiin ja kanaville. Voit hyväksyä tai hylätä kutsun ennen liittymistä.",
-            "Julkisella etusivulla voit valita vaalean tai tumman teeman tai käyttää laitteen omaa asetusta."
+            "Julkisella etusivulla voit valita vaalean tai tumman teeman tai käyttää laitteen omaa asetusta.",
+            "Pelihalliin voidaan lisätä tarkastettuja yhteisön pelejä. Ne avautuvat ulkoisella sivustolla eivätkä toimi Incommonin sisällä.",
+            "Etusivun ja profiilin otsakkeet vievät vähemmän tilaa. Hae tallennettuja julkaisuja yhdestä tai kaikista kirjanmerkkikokoelmista.",
+            "Pyydä profiilin vahvistusta profiilin tiedoissa. Tiimi arvioi pyynnöt; verkkotunnuksen vahvistuksella on oma merkkinsä.",
+            "Julkisiin jakokortteihin lisättiin kuvaesikatselut. Ryhmän kutsussa näkyy ryhmän kuva vain, jos julkinen esikatselu on käytössä."
           ]
         },
         "nb": {
           "title": "Gruppeinvitasjoner og temavalg",
           "items": [
             "Velg hvem som kan invitere deg til grupper og kanaler. Du kan takke ja eller nei før du blir med.",
-            "På den offentlige forsiden kan du velge lyst eller mørkt tema eller følge innstillingen på enheten din."
+            "På den offentlige forsiden kan du velge lyst eller mørkt tema eller følge innstillingen på enheten din.",
+            "Spillhallen kan vise gjennomgåtte spill fra fellesskapet. De åpnes på et eksternt nettsted, ikke inne i Incommon.",
+            "Toppfeltene på startsiden og profilen tar mindre plass. Søk etter lagrede innlegg i én eller alle bokmerkesamlinger.",
+            "Be om verifisering i profildetaljene. Teamet vurderer forespørslene; domeneverifisering har et eget merke.",
+            "Offentlige delingskort fikk bildeforhåndsvisning. Gruppeinvitasjoner viser bare gruppebilder når offentlig forhåndsvisning er slått på."
           ]
         },
         "zh-Hans": {
           "title": "群组邀请与主题设置",
           "items": [
             "你可以选择谁能邀请你加入群组或频道。收到邀请后，可以接受并加入，也可以拒绝。",
-            "在公开首页上，你可以选择浅色或深色主题，也可以跟随设备设置。"
+            "在公开首页上，你可以选择浅色或深色主题，也可以跟随设备设置。",
+            "游戏厅可以收录经过审核的社区游戏。游戏会在外部网站打开，不在 Incommon 内运行。",
+            "首页和个人资料页的标题区更紧凑。可以在一个或全部书签收藏集中搜索保存的帖子。",
+            "在个人资料详情中申请认证。申请由工作人员审核；域名验证使用单独的徽章。",
+            "公开分享卡片增加了图片预览。只有群组开启公开预览后，邀请卡片才会显示群组图片。"
           ]
         },
         "zh-Hant": {
           "title": "群組邀請與佈景主題",
           "items": [
             "你可以選擇誰能邀請你加入群組或頻道。收到邀請後，可以接受並加入，也可以婉拒。",
-            "在公開首頁上，你可以選擇淺色或深色主題，也可以跟隨裝置設定。"
+            "在公開首頁上，你可以選擇淺色或深色主題，也可以跟隨裝置設定。",
+            "遊戲區可收錄通過審查的社群遊戲。遊戲會在外部網站開啟，不會在 Incommon 內執行。",
+            "首頁與個人檔案的標題區更精簡。可以在一個或所有書籤收藏中搜尋儲存的貼文。",
+            "在個人檔案詳情中申請認證。工作人員會審核申請，網域驗證則有獨立的徽章。",
+            "公開分享卡片新增了圖片預覽。只有群組啟用公開預覽後，邀請卡片才會顯示群組圖片。"
+          ]
+        }
+      }
+    },
+    {
+      "id": "2026-12-18",
+      "date": "2026-12-18",
+      "pullRequests": [
+        42,
+        44
+      ],
+      "translations": {
+        "pl": {
+          "title": "Nowe miejsce na rozmowy",
+          "items": [
+            "Na stronie głównej pojawił się Common Room ze skrótami do społeczności.",
+            "W czacie możesz przeskoczyć do najnowszych wiadomości, a przy publikacji i reakcjach widać postęp bez odświeżania strony."
+          ]
+        },
+        "en": {
+          "title": "A new home for conversations",
+          "items": [
+            "The Common Room brought community shortcuts to Home.",
+            "Chat gained a shortcut to the latest messages; posting and reacting show progress without waiting for a full refresh."
+          ]
+        },
+        "de": {
+          "title": "Ein neuer Ort für Gespräche",
+          "items": [
+            "Der Common Room bündelt Verknüpfungen zu Communitys auf der Startseite.",
+            "Im Chat geht es direkt zu den neuesten Nachrichten. Beiträge und Reaktionen zeigen ihren Status ohne Neuladen an."
+          ]
+        },
+        "es": {
+          "title": "Un nuevo lugar para conversar",
+          "items": [
+            "Common Room reúne accesos a las comunidades en Inicio.",
+            "En el chat puedes saltar a los mensajes más recientes. Las publicaciones y reacciones muestran su progreso sin recargar la página."
+          ]
+        },
+        "fr": {
+          "title": "Un nouvel espace de discussion",
+          "items": [
+            "Le Common Room rassemble des raccourcis vers les communautés sur l’accueil.",
+            "Accédez directement aux derniers messages du chat. La publication et les réactions indiquent leur progression sans recharger la page."
+          ]
+        },
+        "uk": {
+          "title": "Новий простір для розмов",
+          "items": [
+            "У Common Room на головній сторінці зібрано посилання на спільноти.",
+            "У чаті можна перейти до останніх повідомлень. Перебіг публікації й додавання реакцій видно без оновлення сторінки."
+          ]
+        },
+        "it": {
+          "title": "Un nuovo spazio per conversare",
+          "items": [
+            "Il Common Room raccoglie in Home i collegamenti alle comunità.",
+            "In chat puoi passare agli ultimi messaggi. Post e reazioni mostrano l’avanzamento senza ricaricare la pagina."
+          ]
+        },
+        "pt-BR": {
+          "title": "Um novo espaço para conversas",
+          "items": [
+            "O Common Room trouxe atalhos para comunidades na página inicial.",
+            "No chat, pule para as mensagens mais recentes. Publicações e reações mostram o progresso sem recarregar a página."
+          ]
+        },
+        "nl": {
+          "title": "Een nieuwe plek voor gesprekken",
+          "items": [
+            "De Common Room brengt snelkoppelingen naar communities op de startpagina samen.",
+            "Spring in de chat naar de nieuwste berichten. Bij plaatsen en reageren zie je de voortgang zonder te vernieuwen."
+          ]
+        },
+        "cs": {
+          "title": "Nové místo pro konverzace",
+          "items": [
+            "Common Room přidal na domovskou stránku zkratky ke komunitám.",
+            "V chatu přejdete rovnou k nejnovějším zprávám. Při publikování i reakcích uvidíte průběh bez obnovení stránky."
+          ]
+        },
+        "sv": {
+          "title": "En ny plats för samtal",
+          "items": [
+            "Common Room samlar genvägar till gemenskaper på startsidan.",
+            "Hoppa till de senaste meddelandena i chatten. Inlägg och reaktioner visar förloppet utan att sidan laddas om."
+          ]
+        },
+        "tr": {
+          "title": "Sohbetler için yeni bir alan",
+          "items": [
+            "Common Room, topluluk kısayollarını ana sayfaya getirdi.",
+            "Sohbette en yeni iletilere atlayabilirsiniz. Gönderi ve tepkilerde ilerleme, sayfa yenilenmeden gösterilir."
+          ]
+        },
+        "ja": {
+          "title": "会話の新しい入口",
+          "items": [
+            "ホームの Common Room から各コミュニティに移動できます。",
+            "チャットで最新のメッセージにジャンプできます。投稿やリアクションの進行状況が再読み込みなしで分かります。"
+          ]
+        },
+        "ko": {
+          "title": "대화가 시작되는 새로운 공간",
+          "items": [
+            "홈의 Common Room에 커뮤니티 바로가기를 모았습니다.",
+            "채팅에서 최신 메시지로 바로 이동하고 새로고침 없이 게시와 반응의 진행 상태를 확인할 수 있습니다."
+          ]
+        },
+        "id": {
+          "title": "Tempat baru untuk percakapan",
+          "items": [
+            "Common Room menghadirkan pintasan komunitas di Beranda.",
+            "Langsung lompat ke pesan terbaru di obrolan. Proses mengirim postingan dan reaksi terlihat tanpa memuat ulang halaman."
+          ]
+        },
+        "vi": {
+          "title": "Không gian mới cho các cuộc trò chuyện",
+          "items": [
+            "Common Room bổ sung lối tắt đến cộng đồng trên Trang chủ.",
+            "Chuyển thẳng đến tin nhắn mới nhất. Có thể thấy tiến trình đăng bài và gửi cảm xúc mà không cần tải lại trang."
+          ]
+        },
+        "th": {
+          "title": "พื้นที่ใหม่สำหรับการสนทนา",
+          "items": [
+            "Common Room เพิ่มทางลัดไปยังชุมชนในหน้าแรก",
+            "ในแชตสามารถข้ามไปยังข้อความล่าสุด การโพสต์และส่งปฏิกิริยาแสดงความคืบหน้าโดยไม่ต้องโหลดหน้าใหม่"
+          ]
+        },
+        "hi": {
+          "title": "बातचीत की नई जगह",
+          "items": [
+            "होम पर Common Room से सीधे समुदायों तक पहुँचें।",
+            "चैट में सबसे नए संदेशों पर जाएँ। पेज दोबारा लोड किए बिना पोस्ट और प्रतिक्रिया की प्रगति दिखती है।"
+          ]
+        },
+        "ro": {
+          "title": "Un loc nou pentru conversații",
+          "items": [
+            "Common Room aduce pe pagina principală scurtături către comunități.",
+            "Sari la cele mai noi mesaje din chat. Publicarea și reacțiile își arată progresul fără reîncărcarea paginii."
+          ]
+        },
+        "el": {
+          "title": "Ένας νέος χώρος για συζητήσεις",
+          "items": [
+            "Το Common Room έφερε συντομεύσεις προς τις κοινότητες στην αρχική σελίδα.",
+            "Μεταβείτε στα τελευταία μηνύματα της συνομιλίας. Η πρόοδος των αναρτήσεων και των αντιδράσεων εμφανίζεται χωρίς ανανέωση."
+          ]
+        },
+        "hu": {
+          "title": "Új hely a beszélgetésekhez",
+          "items": [
+            "A kezdőlapon a Common Roomból közvetlenül elérhetők a közösségek.",
+            "A csevegésben a legújabb üzenetekhez ugorhatsz. A közzététel és a reakciók állapota oldalfrissítés nélkül látható."
+          ]
+        },
+        "da": {
+          "title": "Et nyt sted til samtaler",
+          "items": [
+            "Common Room samler genveje til fællesskaber på forsiden.",
+            "Hop til de nyeste beskeder i chatten. Når du udgiver eller reagerer, kan du se status uden at genindlæse siden."
+          ]
+        },
+        "fi": {
+          "title": "Uusi paikka keskusteluille",
+          "items": [
+            "Etusivun Common Room kokoaa oikopolut yhteisöihin.",
+            "Keskustelussa voi siirtyä suoraan uusimpiin viesteihin. Julkaisun ja reaktion eteneminen näkyy ilman sivun päivitystä."
+          ]
+        },
+        "nb": {
+          "title": "Et nytt sted for samtaler",
+          "items": [
+            "Common Room samler snarveier til fellesskap på startsiden.",
+            "Hopp til de nyeste meldingene i chatten. Fremdriften for innlegg og reaksjoner vises uten å laste siden på nytt."
+          ]
+        },
+        "zh-Hans": {
+          "title": "新的交流空间",
+          "items": [
+            "首页的 Common Room 汇集了社区快捷入口。",
+            "聊天中可跳到最新消息，无需刷新页面即可查看发帖和回应的进度。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "全新的交流空間",
+          "items": [
+            "首頁的 Common Room 集合了通往社群的捷徑。",
+            "在聊天室可跳到最新訊息，不需重新載入頁面就能看見發文與回應的進度。"
+          ]
+        }
+      }
+    },
+    {
+      "id": "2026-12-17",
+      "date": "2026-12-17",
+      "pullRequests": [
+        39,
+        40
+      ],
+      "translations": {
+        "pl": {
+          "title": "Wygodniejsza nawigacja na małych ekranach",
+          "items": [
+            "Wpisz nazwę języka zamiast przewijać całą listę.",
+            "Uproszczono mobilną nawigację. Polubienia i zakładki reagują teraz animacją."
+          ]
+        },
+        "en": {
+          "title": "Easier navigation on small screens",
+          "items": [
+            "Search the language menu instead of scrolling through every option.",
+            "Mobile navigation was simplified; likes and bookmarks gained visual feedback."
+          ]
+        },
+        "de": {
+          "title": "Leichtere Navigation auf kleinen Displays",
+          "items": [
+            "Sprachen im Menü suchen, statt die ganze Liste zu durchsuchen.",
+            "Die mobile Navigation ist einfacher; Likes und Lesezeichen geben visuelles Feedback."
+          ]
+        },
+        "es": {
+          "title": "Navegación más sencilla en pantallas pequeñas",
+          "items": [
+            "Busca un idioma en el menú sin recorrer toda la lista.",
+            "Se simplificó la navegación móvil; los Me gusta y los marcadores dan una respuesta visual."
+          ]
+        },
+        "fr": {
+          "title": "Naviguer sur petit écran",
+          "items": [
+            "Recherchez une langue dans le menu sans parcourir toute la liste.",
+            "La navigation mobile a été simplifiée. Les mentions J’aime et les favoris réagissent visuellement."
+          ]
+        },
+        "uk": {
+          "title": "Зручніша навігація на малих екранах",
+          "items": [
+            "Шукайте мову в меню без прокручування всього списку.",
+            "Мобільну навігацію спрощено, а вподобання й закладки мають візуальний відгук."
+          ]
+        },
+        "it": {
+          "title": "Navigazione più semplice sui piccoli schermi",
+          "items": [
+            "Cerca una lingua nel menu senza scorrere tutte le opzioni.",
+            "La navigazione mobile è più semplice; Mi piace e segnalibri danno una risposta visiva."
+          ]
+        },
+        "pt-BR": {
+          "title": "Navegação mais fácil em telas pequenas",
+          "items": [
+            "Pesquise o idioma no menu sem percorrer toda a lista.",
+            "A navegação no celular ficou mais simples. Curtidas e favoritos dão uma resposta visual."
+          ]
+        },
+        "nl": {
+          "title": "Makkelijker navigeren op kleine schermen",
+          "items": [
+            "Zoek een taal in het menu zonder door alle opties te scrollen.",
+            "De mobiele navigatie is eenvoudiger; likes en bladwijzers geven visuele feedback."
+          ]
+        },
+        "cs": {
+          "title": "Snazší ovládání na malých obrazovkách",
+          "items": [
+            "Vyhledejte jazyk v nabídce bez procházení celého seznamu.",
+            "Mobilní navigace je jednodušší a lajky i záložky mají vizuální odezvu."
+          ]
+        },
+        "sv": {
+          "title": "Smidigare navigering på små skärmar",
+          "items": [
+            "Sök efter ett språk i menyn i stället för att bläddra igenom hela listan.",
+            "Mobilnavigeringen har förenklats. Gilla-markeringar och bokmärken ger visuell återkoppling."
+          ]
+        },
+        "tr": {
+          "title": "Küçük ekranlarda daha kolay gezinme",
+          "items": [
+            "Tüm listeyi kaydırmadan menüde dil arayın.",
+            "Mobil gezinme basitleştirildi; beğeniler ve yer imleri görsel geri bildirim veriyor."
+          ]
+        },
+        "ja": {
+          "title": "小さな画面でも移動しやすく",
+          "items": [
+            "一覧をスクロールせず、メニュー内で言語を検索できます。",
+            "モバイルのナビゲーションを整理し、いいねやブックマークの操作結果が見た目で分かるようにしました。"
+          ]
+        },
+        "ko": {
+          "title": "작은 화면에서 더 편리한 탐색",
+          "items": [
+            "목록 전체를 스크롤하지 않고 메뉴에서 언어를 검색하세요.",
+            "모바일 탐색을 단순화하고 좋아요와 북마크를 눌렀을 때 시각적으로 표시합니다."
+          ]
+        },
+        "id": {
+          "title": "Navigasi lebih mudah di layar kecil",
+          "items": [
+            "Cari bahasa di menu tanpa menggulir seluruh daftar.",
+            "Navigasi seluler disederhanakan; suka dan markah memberikan umpan balik visual."
+          ]
+        },
+        "vi": {
+          "title": "Dễ điều hướng hơn trên màn hình nhỏ",
+          "items": [
+            "Tìm ngôn ngữ trong trình đơn thay vì cuộn hết danh sách.",
+            "Điều hướng trên di động được đơn giản hóa; lượt thích và dấu trang có phản hồi trực quan."
+          ]
+        },
+        "th": {
+          "title": "ใช้เมนูได้ง่ายขึ้นบนหน้าจอเล็ก",
+          "items": [
+            "ค้นหาภาษาในเมนูได้โดยไม่ต้องเลื่อนดูทั้งรายการ",
+            "ปรับเมนูบนมือถือให้ง่ายขึ้น และแสดงผลตอบสนองเมื่อกดถูกใจหรือบุ๊กมาร์ก"
+          ]
+        },
+        "hi": {
+          "title": "छोटी स्क्रीन पर आसान नेविगेशन",
+          "items": [
+            "पूरी सूची स्क्रॉल किए बिना मेन्यू में भाषा खोजें।",
+            "मोबाइल नेविगेशन सरल हुआ और लाइक या बुकमार्क करने पर उसका असर तुरंत दिखता है।"
+          ]
+        },
+        "ro": {
+          "title": "Navigare mai ușoară pe ecrane mici",
+          "items": [
+            "Caută limba în meniu fără a parcurge toată lista.",
+            "Navigarea pe mobil a fost simplificată, iar aprecierile și marcajele oferă un răspuns vizual."
+          ]
+        },
+        "el": {
+          "title": "Ευκολότερη πλοήγηση σε μικρές οθόνες",
+          "items": [
+            "Αναζητήστε τη γλώσσα στο μενού χωρίς κύλιση σε όλη τη λίστα.",
+            "Απλοποιήθηκε η πλοήγηση στο κινητό και οι επισημάνσεις «Μου αρέσει» και οι σελιδοδείκτες δίνουν οπτική επιβεβαίωση."
+          ]
+        },
+        "hu": {
+          "title": "Könnyebb navigáció kis képernyőn",
+          "items": [
+            "Keress nyelvet a menüben a teljes lista görgetése nélkül.",
+            "Egyszerűsödött a mobilos navigáció, a kedvelés és a könyvjelző vizuális visszajelzést ad."
+          ]
+        },
+        "da": {
+          "title": "Nemmere navigation på små skærme",
+          "items": [
+            "Søg efter et sprog i menuen uden at rulle gennem hele listen.",
+            "Mobilnavigationen er enklere, og likes og bogmærker giver visuel feedback."
+          ]
+        },
+        "fi": {
+          "title": "Helpompaa liikkumista pienellä näytöllä",
+          "items": [
+            "Hae kieli valikosta selaamatta koko luetteloa.",
+            "Mobiilinavigointia yksinkertaistettiin. Tykkäyksistä ja kirjanmerkeistä saa näkyvän palautteen."
+          ]
+        },
+        "nb": {
+          "title": "Enklere navigering på små skjermer",
+          "items": [
+            "Søk etter språk i menyen i stedet for å bla gjennom hele listen.",
+            "Mobilnavigeringen er enklere, og likerklikk og bokmerker gir visuell tilbakemelding."
+          ]
+        },
+        "zh-Hans": {
+          "title": "小屏幕导航更便捷",
+          "items": [
+            "直接在菜单里搜索语言，不必滚动整个列表。",
+            "简化了移动端导航，点赞和添加书签时会显示视觉反馈。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "小螢幕導覽更方便",
+          "items": [
+            "直接在選單搜尋語言，不用捲動整份清單。",
+            "簡化了行動版導覽，按讚和加入書籤時會顯示視覺回饋。"
           ]
         }
       }
@@ -197,13 +960,22 @@
       "id": "0.3.0-beta",
       "date": "2026-12-16",
       "version": "0.3.0-beta",
+      "pullRequests": [
+        23,
+        30,
+        31
+      ],
+      "commits": [
+        "b752e332b82183f1eb9a24ab45ba40bb74264834"
+      ],
       "translations": {
         "pl": {
           "title": "Start zamkniętej bety",
           "items": [
             "Kody zaproszeń i lista oczekujących dla nowych kont, z odznaką Testera bety.",
             "Formularz opinii w aplikacji, centrum pomocy i ta lista zmian.",
-            "Krótki przewodnik po zalogowaniu i czytelniejsza strona statusu usług."
+            "Krótki przewodnik po zalogowaniu i czytelniejsza strona statusu usług.",
+            "Twórcy botów dostali SDK, możliwość udzielania aplikacjom dostępu do API botów i osobne skrzynki dla botów. Stan usług można sprawdzić na osobnej publicznej stronie."
           ]
         },
         "en": {
@@ -211,7 +983,8 @@
           "items": [
             "Invite codes and a waitlist for new accounts, with a Beta Tester badge.",
             "Feedback form in the app, a help centre and this changelog.",
-            "A short guided tour after sign-in and a clearer service status page."
+            "A short guided tour after sign-in and a clearer service status page.",
+            "Developers gained a bot SDK, delegated access to the Bot API and separate bot inboxes. Service health gained its own public dashboard."
           ]
         },
         "de": {
@@ -219,7 +992,8 @@
           "items": [
             "Einladungscodes und Warteliste für neue Konten, mit Beta-Tester-Abzeichen.",
             "Feedback-Formular in der App, Hilfecenter und dieses Änderungsprotokoll.",
-            "Eine kurze Führung nach der Anmeldung und eine klarere Statusseite."
+            "Eine kurze Führung nach der Anmeldung und eine klarere Statusseite.",
+            "Für Bots gibt es ein SDK, delegierten Zugriff auf die Bot-API und eigene Postfächer. Der Dienststatus hat eine eigene öffentliche Seite."
           ]
         },
         "es": {
@@ -227,7 +1001,8 @@
           "items": [
             "Códigos de invitación y lista de espera para cuentas nuevas, con insignia de probador beta.",
             "Formulario de opinión en la app, centro de ayuda y este registro de cambios.",
-            "Una visita guiada breve tras iniciar sesión y una página de estado más clara."
+            "Una visita guiada breve tras iniciar sesión y una página de estado más clara.",
+            "Los desarrolladores cuentan con un SDK para bots, acceso delegado a la API de bots y buzones independientes. El estado de los servicios tiene su propio panel público."
           ]
         },
         "fr": {
@@ -235,7 +1010,8 @@
           "items": [
             "Codes d'invitation et liste d'attente pour les nouveaux comptes, avec badge Testeur bêta.",
             "Formulaire d'avis dans l'app, centre d'aide et ce journal des changements.",
-            "Une courte visite guidée après la connexion et une page de statut plus claire."
+            "Une courte visite guidée après la connexion et une page de statut plus claire.",
+            "Les développeurs disposent d’un SDK pour les bots, d’un accès délégué à leur API et de boîtes de réception distinctes. Les services ont leur propre page d’état publique."
           ]
         },
         "uk": {
@@ -243,7 +1019,8 @@
           "items": [
             "Коди запрошень і список очікування для нових облікових записів, зі значком тестера бети.",
             "Форма відгуку в застосунку, центр допомоги і цей список змін.",
-            "Короткий гід після входу і зрозуміліша сторінка статусу служб."
+            "Короткий гід після входу і зрозуміліша сторінка статусу служб.",
+            "Розробники отримали SDK для ботів, делегований доступ до API ботів та окремі скриньки. Стан сервісів тепер має окрему публічну сторінку."
           ]
         },
         "it": {
@@ -251,7 +1028,8 @@
           "items": [
             "Codici di invito e lista d’attesa per i nuovi account, con il badge Beta Tester.",
             "Un modulo per inviare commenti dall’app, un centro assistenza e questo registro delle novità.",
-            "Una breve visita guidata dopo l’accesso e una pagina più chiara sullo stato del servizio."
+            "Una breve visita guidata dopo l’accesso e una pagina più chiara sullo stato del servizio.",
+            "Gli sviluppatori hanno un SDK per i bot, accesso delegato alle API dei bot e caselle di posta separate. Lo stato dei servizi ha una pagina pubblica dedicata."
           ]
         },
         "pt-BR": {
@@ -259,7 +1037,8 @@
           "items": [
             "Códigos de convite e lista de espera para novas contas, com o selo Beta Tester.",
             "Formulário de feedback no app, central de ajuda e este histórico de novidades.",
-            "Um breve tour guiado após o login e uma página mais clara sobre o status do serviço."
+            "Um breve tour guiado após o login e uma página mais clara sobre o status do serviço.",
+            "Os desenvolvedores ganharam um SDK para bots, acesso delegado à API de bots e caixas de entrada separadas. A disponibilidade dos serviços ganhou um painel público próprio."
           ]
         },
         "nl": {
@@ -267,7 +1046,8 @@
           "items": [
             "Nieuwe accounts kunnen zich aanmelden met een uitnodigingscode of op de wachtlijst komen. Bètatesters krijgen de badge ‘Beta Tester’.",
             "Een feedbackformulier in de app, een helpcentrum en dit overzicht van wijzigingen.",
-            "Na het inloggen krijg je een korte rondleiding. Ook is de statuspagina overzichtelijker."
+            "Na het inloggen krijg je een korte rondleiding. Ook is de statuspagina overzichtelijker.",
+            "Ontwikkelaars kregen een bot-SDK, gedelegeerde toegang tot de bot-API en aparte inboxen voor bots. De dienststatus heeft een eigen openbaar dashboard."
           ]
         },
         "cs": {
@@ -275,7 +1055,8 @@
           "items": [
             "Pro nové účty jsou k dispozici kódy pozvánek, čekací listina a odznak Beta Tester.",
             "V aplikaci najdeš formulář pro zpětnou vazbu, centrum nápovědy a tento přehled změn.",
-            "Po přihlášení tě aplikací krátce provede průvodce. Stránka se stavem služby je teď přehlednější."
+            "Po přihlášení tě aplikací krátce provede průvodce. Stránka se stavem služby je teď přehlednější.",
+            "Vývojáři získali SDK pro boty, delegovaný přístup k jejich API a oddělené schránky. Stav služeb má samostatný veřejný přehled."
           ]
         },
         "sv": {
@@ -283,7 +1064,8 @@
           "items": [
             "Inbjudningskoder och väntelista för nya konton. Betatestare får märket Beta Tester.",
             "Ett formulär för synpunkter i appen, ett hjälpcenter och den här ändringsloggen.",
-            "En kort guidad tur efter inloggningen och en tydligare sida för driftstatus."
+            "En kort guidad tur efter inloggningen och en tydligare sida för driftstatus.",
+            "Utvecklare fick ett SDK för botar, delegerad åtkomst till bot-API:et och separata inkorgar. Tjänsternas status har en egen offentlig sida."
           ]
         },
         "tr": {
@@ -291,7 +1073,8 @@
           "items": [
             "Yeni hesaplar için davet kodları ve bekleme listesi, ayrıca Beta Tester rozeti.",
             "Uygulama içinde geri bildirim formu, yardım merkezi ve bu değişiklik günlüğü.",
-            "Oturum açtıktan sonra kısa bir tanıtım turu ve hizmet durumunu daha anlaşılır gösteren bir sayfa."
+            "Oturum açtıktan sonra kısa bir tanıtım turu ve hizmet durumunu daha anlaşılır gösteren bir sayfa.",
+            "Geliştiriciler için bot SDK’sı, bot API’sine yetkilendirilmiş erişim ve ayrı bot gelen kutuları eklendi. Hizmet durumunun herkese açık ayrı bir panosu var."
           ]
         },
         "ja": {
@@ -299,7 +1082,8 @@
           "items": [
             "新規登録向けの招待コードと順番待ちリスト、ベータテスター用の「Beta Tester」バッジを追加しました。",
             "アプリ内のフィードバックフォーム、ヘルプセンター、この更新履歴を追加しました。",
-            "ログイン後に短いガイドツアーを用意し、サービスの稼働状況ページを見やすくしました。"
+            "ログイン後に短いガイドツアーを用意し、サービスの稼働状況ページを見やすくしました。",
+            "開発者向けにボット SDK、ボット API の認可、ボット専用の受信箱を追加しました。サービスの稼働状況には独立した公開ページがあります。"
           ]
         },
         "ko": {
@@ -307,7 +1091,8 @@
           "items": [
             "신규 가입을 위한 초대 코드와 대기 명단, 베타 테스터용 ‘Beta Tester’ 배지를 추가했습니다.",
             "앱 내 의견 보내기 양식과 도움말 센터, 지금 보고 있는 변경 기록을 추가했습니다.",
-            "로그인 후 짧은 사용 안내를 제공하고 서비스 상태 페이지를 더 알아보기 쉽게 바꿨습니다."
+            "로그인 후 짧은 사용 안내를 제공하고 서비스 상태 페이지를 더 알아보기 쉽게 바꿨습니다.",
+            "개발자를 위한 봇 SDK, 봇 API 접근 위임, 봇 전용 받은편지함을 추가했습니다. 서비스 상태는 별도의 공개 페이지에서 볼 수 있습니다."
           ]
         },
         "id": {
@@ -315,7 +1100,8 @@
           "items": [
             "Kode undangan dan daftar tunggu untuk akun baru, serta lencana Beta Tester.",
             "Formulir masukan di aplikasi, pusat bantuan, dan catatan perubahan ini.",
-            "Panduan singkat setelah masuk dan halaman status layanan yang lebih mudah dipahami."
+            "Panduan singkat setelah masuk dan halaman status layanan yang lebih mudah dipahami.",
+            "Pengembang mendapatkan SDK bot, akses terdelegasi ke API bot, dan kotak masuk bot terpisah. Status layanan memiliki dasbor publik tersendiri."
           ]
         },
         "vi": {
@@ -323,7 +1109,8 @@
           "items": [
             "Mã mời và danh sách chờ cho tài khoản mới, cùng huy hiệu Beta Tester.",
             "Biểu mẫu góp ý ngay trong ứng dụng, trung tâm trợ giúp và nhật ký thay đổi này.",
-            "Phần hướng dẫn ngắn sau khi đăng nhập và trang trạng thái dịch vụ dễ hiểu hơn."
+            "Phần hướng dẫn ngắn sau khi đăng nhập và trang trạng thái dịch vụ dễ hiểu hơn.",
+            "Nhà phát triển có SDK cho bot, quyền truy cập được ủy quyền vào API bot và hộp thư riêng cho bot. Trạng thái dịch vụ có trang công khai riêng."
           ]
         },
         "th": {
@@ -331,7 +1118,8 @@
           "items": [
             "มีรหัสเชิญและรายชื่อรอสำหรับบัญชีใหม่ พร้อมป้าย Beta Tester",
             "มีแบบฟอร์มส่งความคิดเห็นในแอป ศูนย์ช่วยเหลือ และบันทึกการเปลี่ยนแปลงที่คุณกำลังอ่านอยู่นี้",
-            "มีคำแนะนำการใช้งานสั้น ๆ หลังเข้าสู่ระบบ และหน้าสถานะบริการที่อ่านเข้าใจง่ายขึ้น"
+            "มีคำแนะนำการใช้งานสั้น ๆ หลังเข้าสู่ระบบ และหน้าสถานะบริการที่อ่านเข้าใจง่ายขึ้น",
+            "นักพัฒนาได้รับ SDK สำหรับบอต การมอบสิทธิ์เข้าถึง API ของบอต และกล่องข้อความแยกสำหรับบอต สถานะบริการมีหน้าสาธารณะของตัวเอง"
           ]
         },
         "hi": {
@@ -339,7 +1127,8 @@
           "items": [
             "नए खातों के लिए आमंत्रण कोड और प्रतीक्षा सूची जोड़ी गई। बीटा टेस्टर के लिए ‘Beta Tester’ बैज भी जोड़ा गया।",
             "ऐप में सुझाव भेजने का फ़ॉर्म, सहायता केंद्र और बदलावों की यह सूची जोड़ी गई।",
-            "साइन इन करने के बाद ऐप का छोटा परिचय मिलता है। सेवा की स्थिति बताने वाला पेज भी अब समझने में आसान है।"
+            "साइन इन करने के बाद ऐप का छोटा परिचय मिलता है। सेवा की स्थिति बताने वाला पेज भी अब समझने में आसान है।",
+            "डेवलपरों को बॉट SDK, बॉट API के लिए प्रत्यायोजित पहुँच और बॉट के अलग इनबॉक्स मिले। सेवा की स्थिति के लिए अलग सार्वजनिक डैशबोर्ड जोड़ा गया।"
           ]
         },
         "ro": {
@@ -347,7 +1136,8 @@
           "items": [
             "Coduri de invitație și o listă de așteptare pentru conturile noi, alături de insigna Beta Tester.",
             "Un formular de feedback în aplicație, un centru de ajutor și acest jurnal de modificări.",
-            "Un scurt tur ghidat după autentificare și o pagină mai clară despre starea serviciului."
+            "Un scurt tur ghidat după autentificare și o pagină mai clară despre starea serviciului.",
+            "Dezvoltatorii au primit un SDK pentru boți, acces delegat la API-ul boților și căsuțe de mesaje separate. Starea serviciilor are un panou public propriu."
           ]
         },
         "el": {
@@ -355,7 +1145,8 @@
           "items": [
             "Κωδικοί πρόσκλησης και λίστα αναμονής για νέους λογαριασμούς, καθώς και το σήμα Beta Tester.",
             "Φόρμα σχολίων μέσα στην εφαρμογή, κέντρο βοήθειας και αυτό το ιστορικό αλλαγών.",
-            "Σύντομη ξενάγηση μετά τη σύνδεση και πιο κατανοητή σελίδα για την κατάσταση της υπηρεσίας."
+            "Σύντομη ξενάγηση μετά τη σύνδεση και πιο κατανοητή σελίδα για την κατάσταση της υπηρεσίας.",
+            "Οι προγραμματιστές απέκτησαν SDK για bot, εξουσιοδοτημένη πρόσβαση στο API των bot και ξεχωριστά εισερχόμενα. Η κατάσταση των υπηρεσιών έχει δικό της δημόσιο πίνακα."
           ]
         },
         "hu": {
@@ -363,7 +1154,8 @@
           "items": [
             "Az új fiókokhoz meghívókódok és várólista tartozik, és elérhető a Beta Tester jelvény is.",
             "Visszajelzési űrlap az alkalmazásban, súgóközpont és ez a változásnapló.",
-            "Rövid bemutató a bejelentkezés után, valamint áttekinthetőbb oldal a szolgáltatás állapotáról."
+            "Rövid bemutató a bejelentkezés után, valamint áttekinthetőbb oldal a szolgáltatás állapotáról.",
+            "A fejlesztők bot-SDK-t, delegált hozzáférést a bot-API-hoz és külön botpostafiókokat kaptak. A szolgáltatások állapota önálló nyilvános oldalon látható."
           ]
         },
         "da": {
@@ -371,7 +1163,8 @@
           "items": [
             "Invitationskoder og venteliste til nye konti. Betatestere får mærket Beta Tester.",
             "En formular til feedback i appen, et hjælpecenter og denne ændringslog.",
-            "En kort rundvisning, når du har logget ind, og en mere overskuelig side med driftsstatus."
+            "En kort rundvisning, når du har logget ind, og en mere overskuelig side med driftsstatus.",
+            "Udviklere fik et SDK til bots, delegeret adgang til bot-API’et og separate indbakker. Tjenesternes status har sin egen offentlige side."
           ]
         },
         "fi": {
@@ -379,7 +1172,8 @@
           "items": [
             "Kutsukoodit ja jonotuslista uusille tileille. Betatestaajat saavat Beta Tester -merkin.",
             "Sovelluksen palautelomake, ohjekeskus ja tämä muutosloki.",
-            "Lyhyt opastettu kierros sisäänkirjautumisen jälkeen ja aiempaa selkeämpi palvelun tilasivu."
+            "Lyhyt opastettu kierros sisäänkirjautumisen jälkeen ja aiempaa selkeämpi palvelun tilasivu.",
+            "Kehittäjät saivat bottien SDK:n, valtuutetun pääsyn bottien rajapintaan ja erilliset saapuneiden viestien kansiot. Palveluiden tilalla on oma julkinen sivu."
           ]
         },
         "nb": {
@@ -387,7 +1181,8 @@
           "items": [
             "Invitasjonskoder og venteliste for nye kontoer. Betatestere får merket Beta Tester.",
             "Et skjema for tilbakemeldinger i appen, et hjelpesenter og denne endringsloggen.",
-            "En kort omvisning etter innlogging og en mer oversiktlig side for driftsstatus."
+            "En kort omvisning etter innlogging og en mer oversiktlig side for driftsstatus.",
+            "Utviklere fikk en SDK for boter, delegert tilgang til bot-API-et og egne innbokser. Tjenestestatus har fått sin egen offentlige side."
           ]
         },
         "zh-Hans": {
@@ -395,7 +1190,8 @@
           "items": [
             "新增注册邀请码和候补名单，并为测试者提供「Beta Tester」徽章。",
             "新增应用内反馈表单、帮助中心和这份更新日志。",
-            "登录后可查看简短的使用引导，服务状态页面也更清晰了。"
+            "登录后可查看简短的使用引导，服务状态页面也更清晰了。",
+            "开发者可以使用机器人 SDK，向应用授权访问机器人 API，并使用独立的机器人收件箱。服务状态有了独立的公开页面。"
           ]
         },
         "zh-Hant": {
@@ -403,7 +1199,200 @@
           "items": [
             "新增註冊邀請碼和候補名單，並為測試者提供「Beta Tester」徽章。",
             "新增應用程式內的意見回饋表單、說明中心和這份更新紀錄。",
-            "登入後可查看簡短的操作導覽，服務狀態頁面也更容易閱讀了。"
+            "登入後可查看簡短的操作導覽，服務狀態頁面也更容易閱讀了。",
+            "開發者可以使用機器人 SDK、授權應用程式存取機器人 API，並使用獨立的機器人收件匣。服務狀態有了專屬的公開頁面。"
+          ]
+        }
+      }
+    },
+    {
+      "id": "2026-12-15",
+      "date": "2026-12-15",
+      "pullRequests": [
+        14,
+        20
+      ],
+      "translations": {
+        "pl": {
+          "title": "Personalizacja i poprawki logowania",
+          "items": [
+            "Możesz ustawić tapetę ze zdjęcia przechowywanego w tej przeglądarce.",
+            "Naprawiono logowanie i kierowanie żądań API na produkcji w Vercel."
+          ]
+        },
+        "en": {
+          "title": "Personalization and sign-in fixes",
+          "items": [
+            "Use a photo stored in this browser as your wallpaper.",
+            "Production sign-in and API routing on Vercel were fixed."
+          ]
+        },
+        "de": {
+          "title": "Personalisierung und Anmeldung",
+          "items": [
+            "Ein lokal im Browser gespeichertes Foto lässt sich als Hintergrundbild verwenden.",
+            "Fehler bei der Anmeldung und beim API-Routing auf Vercel wurden behoben."
+          ]
+        },
+        "es": {
+          "title": "Personalización y acceso",
+          "items": [
+            "Usa como fondo una foto guardada en este navegador.",
+            "Se corrigieron el inicio de sesión y el enrutamiento de la API en producción en Vercel."
+          ]
+        },
+        "fr": {
+          "title": "Personnalisation et connexion",
+          "items": [
+            "Utilisez comme fond d’écran une photo conservée dans ce navigateur.",
+            "La connexion et le routage de l’API en production sur Vercel ont été corrigés."
+          ]
+        },
+        "uk": {
+          "title": "Персоналізація та виправлення входу",
+          "items": [
+            "Використовуйте як шпалери фото, збережене в цьому браузері.",
+            "Виправлено вхід і маршрутизацію API на робочому сайті у Vercel."
+          ]
+        },
+        "it": {
+          "title": "Personalizzazione e accesso",
+          "items": [
+            "Usa come sfondo una foto salvata in questo browser.",
+            "Corretti l’accesso e l’instradamento delle API in produzione su Vercel."
+          ]
+        },
+        "pt-BR": {
+          "title": "Personalização e correções de acesso",
+          "items": [
+            "Use como papel de parede uma foto salva neste navegador.",
+            "O login e o roteamento da API em produção na Vercel foram corrigidos."
+          ]
+        },
+        "nl": {
+          "title": "Personalisatie en aanmelden",
+          "items": [
+            "Gebruik een foto die lokaal in deze browser is opgeslagen als achtergrond.",
+            "Aanmelden en de routering van de API op Vercel zijn hersteld voor de productiesite."
+          ]
+        },
+        "cs": {
+          "title": "Přizpůsobení a opravy přihlášení",
+          "items": [
+            "Jako tapetu můžete použít fotku uloženou v tomto prohlížeči.",
+            "Opravili jsme přihlašování a směrování API v produkci na Vercelu."
+          ]
+        },
+        "sv": {
+          "title": "Anpassning och inloggning",
+          "items": [
+            "Använd ett foto som är sparat i den här webbläsaren som bakgrund.",
+            "Inloggning och API-dirigering på produktionssajten i Vercel har rättats."
+          ]
+        },
+        "tr": {
+          "title": "Kişiselleştirme ve oturum açma düzeltmeleri",
+          "items": [
+            "Bu tarayıcıda saklanan bir fotoğrafı duvar kâğıdı olarak kullanın.",
+            "Vercel üzerindeki canlı sitede oturum açma ve API yönlendirmesi düzeltildi."
+          ]
+        },
+        "ja": {
+          "title": "外観の設定とログインの修正",
+          "items": [
+            "このブラウザーに保存した写真を壁紙にできます。",
+            "Vercel の本番環境でログインと API のルーティングを修正しました。"
+          ]
+        },
+        "ko": {
+          "title": "개인 설정 및 로그인 수정",
+          "items": [
+            "이 브라우저에 저장된 사진을 배경화면으로 사용할 수 있습니다.",
+            "Vercel 운영 환경의 로그인 및 API 라우팅을 수정했습니다."
+          ]
+        },
+        "id": {
+          "title": "Personalisasi dan perbaikan masuk",
+          "items": [
+            "Gunakan foto yang tersimpan di peramban ini sebagai gambar latar.",
+            "Masalah masuk dan perutean API di situs produksi Vercel telah diperbaiki."
+          ]
+        },
+        "vi": {
+          "title": "Tùy chỉnh và sửa lỗi đăng nhập",
+          "items": [
+            "Dùng ảnh được lưu trong trình duyệt này làm hình nền.",
+            "Đã sửa lỗi đăng nhập và định tuyến API trên trang chính thức dùng Vercel."
+          ]
+        },
+        "th": {
+          "title": "การปรับแต่งและการแก้ไขการเข้าสู่ระบบ",
+          "items": [
+            "ใช้รูปที่เก็บไว้ในเบราว์เซอร์นี้เป็นภาพพื้นหลังได้",
+            "แก้ไขการเข้าสู่ระบบและการกำหนดเส้นทาง API บนเว็บไซต์จริงที่ใช้ Vercel"
+          ]
+        },
+        "hi": {
+          "title": "निजीकरण और साइन-इन में सुधार",
+          "items": [
+            "इस ब्राउज़र में सहेजी गई फ़ोटो को वॉलपेपर बनाएँ।",
+            "Vercel पर लाइव साइट के साइन-इन और API रूटिंग की समस्याएँ ठीक की गईं।"
+          ]
+        },
+        "ro": {
+          "title": "Personalizare și remedieri la conectare",
+          "items": [
+            "Folosește ca fundal o fotografie stocată în acest browser.",
+            "Au fost remediate conectarea și rutarea API în producție pe Vercel."
+          ]
+        },
+        "el": {
+          "title": "Εξατομίκευση και διορθώσεις σύνδεσης",
+          "items": [
+            "Χρησιμοποιήστε ως ταπετσαρία μια φωτογραφία αποθηκευμένη σε αυτό το πρόγραμμα περιήγησης.",
+            "Διορθώθηκαν η σύνδεση και η δρομολόγηση του API στον ιστότοπο παραγωγής στο Vercel."
+          ]
+        },
+        "hu": {
+          "title": "Személyre szabás és bejelentkezési javítások",
+          "items": [
+            "Állíts be háttérként egy ebben a böngészőben tárolt fényképet.",
+            "Javítottuk a bejelentkezést és az API útválasztását a Vercelen futó éles oldalon."
+          ]
+        },
+        "da": {
+          "title": "Tilpasning og rettelser til login",
+          "items": [
+            "Brug et foto gemt i denne browser som baggrund.",
+            "Login og API-routing på produktionssiden hos Vercel er rettet."
+          ]
+        },
+        "fi": {
+          "title": "Mukauttaminen ja kirjautumisen korjaukset",
+          "items": [
+            "Käytä tässä selaimessa tallennettua kuvaa taustakuvana.",
+            "Vercelissä toimivan tuotantosivuston kirjautuminen ja API-reititys korjattiin."
+          ]
+        },
+        "nb": {
+          "title": "Tilpasning og rettelser for innlogging",
+          "items": [
+            "Bruk et bilde som er lagret i denne nettleseren, som bakgrunn.",
+            "Innlogging og API-ruting på produksjonsnettstedet hos Vercel ble rettet."
+          ]
+        },
+        "zh-Hans": {
+          "title": "个性化与登录修复",
+          "items": [
+            "可以将保存在此浏览器中的照片用作壁纸。",
+            "修复了 Vercel 生产环境的登录和 API 路由。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "個人化與登入修正",
+          "items": [
+            "可以將儲存在此瀏覽器中的照片設為桌布。",
+            "修正了 Vercel 正式環境的登入和 API 路由。"
           ]
         }
       }
@@ -412,13 +1401,20 @@
       "id": "0.2.0",
       "date": "2026-12-14",
       "version": "0.2.0",
+      "commits": [
+        "165c42d9cc4432ef7d6b5e1ffb0168b913efa791",
+        "b18673a1c059a0c5324be4273a6e18469e8bd46d",
+        "544f5ed832d0849b512b62874d80346620a33171",
+        "6988bc00c670b7ca31e9f728bd623893b6467915"
+      ],
       "translations": {
         "pl": {
           "title": "Czat, rozmowy i społeczności",
           "items": [
             "Wiadomości prywatne i grupy z reakcjami, odpowiedziami, mediami i głosówkami.",
             "Rozmowy audio i wideo, pokoje na żywo i kanały nadawcze.",
-            "Relacje, wydarzenia, tablice i dopasowania zainteresowań Common Ground."
+            "Relacje, wydarzenia, tablice i dopasowania zainteresowań Common Ground.",
+            "Cytuj i udostępniaj wpisy, twórz ankiety i wybieraj spośród sześciu języków interfejsu."
           ]
         },
         "en": {
@@ -426,7 +1422,8 @@
           "items": [
             "Direct messages and groups with reactions, replies, media and voice notes.",
             "Audio and video calls, live rooms and broadcast channels.",
-            "Stories, events, boards and Common Ground interest matching."
+            "Stories, events, boards and Common Ground interest matching.",
+            "Quote and repost messages, create polls and switch between six interface languages."
           ]
         },
         "de": {
@@ -434,7 +1431,8 @@
           "items": [
             "Direktnachrichten und Gruppen mit Reaktionen, Antworten, Medien und Sprachnachrichten.",
             "Audio- und Videoanrufe, Live-Räume und Broadcast-Kanäle.",
-            "Stories, Events, Boards und Common-Ground-Interessenabgleich."
+            "Stories, Events, Boards und Common-Ground-Interessenabgleich.",
+            "Beiträge zitieren und erneut teilen, Umfragen erstellen und zwischen sechs Sprachen wechseln."
           ]
         },
         "es": {
@@ -442,7 +1440,8 @@
           "items": [
             "Mensajes directos y grupos con reacciones, respuestas, medios y notas de voz.",
             "Llamadas de audio y vídeo, salas en vivo y canales de difusión.",
-            "Historias, eventos, tableros y coincidencias de intereses Common Ground."
+            "Historias, eventos, tableros y coincidencias de intereses Common Ground.",
+            "Cita y comparte publicaciones, crea encuestas y elige entre seis idiomas de interfaz."
           ]
         },
         "fr": {
@@ -450,7 +1449,8 @@
           "items": [
             "Messages directs et groupes avec réactions, réponses, médias et notes vocales.",
             "Appels audio et vidéo, salons en direct et canaux de diffusion.",
-            "Stories, événements, tableaux et correspondances d'intérêts Common Ground."
+            "Stories, événements, tableaux et correspondances d'intérêts Common Ground.",
+            "Citez et republiez des messages, créez des sondages et choisissez parmi six langues d’interface."
           ]
         },
         "uk": {
@@ -458,7 +1458,8 @@
           "items": [
             "Приватні повідомлення і групи з реакціями, відповідями, медіа та голосовими.",
             "Аудіо- та відеодзвінки, живі кімнати і канали мовлення.",
-            "Історії, події, дошки і зіставлення інтересів Common Ground."
+            "Історії, події, дошки і зіставлення інтересів Common Ground.",
+            "Цитуйте й поширюйте дописи, створюйте опитування та вибирайте одну із шести мов інтерфейсу."
           ]
         },
         "it": {
@@ -466,7 +1467,8 @@
           "items": [
             "Messaggi diretti e chat di gruppo con reazioni, risposte, contenuti multimediali e messaggi vocali.",
             "Chiamate audio e video, stanze in diretta e canali broadcast.",
-            "Storie, eventi, bacheche e Common Ground per trovare persone con interessi simili."
+            "Storie, eventi, bacheche e Common Ground per trovare persone con interessi simili.",
+            "Cita e ripubblica i post, crea sondaggi e scegli tra sei lingue per l’interfaccia."
           ]
         },
         "pt-BR": {
@@ -474,7 +1476,8 @@
           "items": [
             "Mensagens diretas e conversas em grupo com reações, respostas, arquivos de mídia e mensagens de voz.",
             "Chamadas de áudio e vídeo, salas ao vivo e canais de transmissão.",
-            "Stories, eventos, murais e Common Ground para encontrar pessoas com interesses em comum."
+            "Stories, eventos, murais e Common Ground para encontrar pessoas com interesses em comum.",
+            "Cite e republique mensagens, crie enquetes e escolha entre seis idiomas da interface."
           ]
         },
         "nl": {
@@ -482,7 +1485,8 @@
           "items": [
             "Privéberichten en groepsgesprekken met reacties, antwoorden, media en spraakberichten.",
             "Spraak- en videogesprekken, liveruimtes en uitzendkanalen.",
-            "Verhalen, evenementen en prikborden. Met Common Ground vind je mensen met dezelfde interesses."
+            "Verhalen, evenementen en prikborden. Met Common Ground vind je mensen met dezelfde interesses.",
+            "Citeer en deel berichten, maak peilingen en kies uit zes interfacetalen."
           ]
         },
         "cs": {
@@ -490,7 +1494,8 @@
           "items": [
             "V soukromých i skupinových chatech můžeš reagovat na zprávy, odpovídat na ně a posílat média i hlasové zprávy.",
             "Hlasové hovory, videohovory, živé místnosti a vysílací kanály.",
-            "Příběhy, události, nástěnky a hledání lidí s podobnými zájmy pomocí Common Ground."
+            "Příběhy, události, nástěnky a hledání lidí s podobnými zájmy pomocí Common Ground.",
+            "Citujte a sdílejte příspěvky, vytvářejte ankety a vyberte si jeden ze šesti jazyků rozhraní."
           ]
         },
         "sv": {
@@ -498,7 +1503,8 @@
           "items": [
             "Direktmeddelanden och gruppchattar med reaktioner, svar, medier och röstmeddelanden.",
             "Röst- och videosamtal, liverum och sändningskanaler.",
-            "Händelser, evenemang och anslagstavlor. Med Common Ground hittar du andra med samma intressen."
+            "Händelser, evenemang och anslagstavlor. Med Common Ground hittar du andra med samma intressen.",
+            "Citera och dela inlägg, skapa omröstningar och välj mellan sex gränssnittsspråk."
           ]
         },
         "tr": {
@@ -506,7 +1512,8 @@
           "items": [
             "Bire bir ve grup sohbetlerinde mesajlara tepki verebilir, yanıt yazabilir, medya dosyaları ve sesli mesajlar gönderebilirsin.",
             "Sesli ve görüntülü aramalar, canlı odalar ve yayın kanalları.",
-            "Hikâyeler, etkinlikler, panolar ve benzer ilgi alanlarına sahip kişileri bulmanı sağlayan Common Ground."
+            "Hikâyeler, etkinlikler, panolar ve benzer ilgi alanlarına sahip kişileri bulmanı sağlayan Common Ground.",
+            "Gönderilerden alıntı yapın, yeniden paylaşın, anket oluşturun ve altı arayüz dilinden birini seçin."
           ]
         },
         "ja": {
@@ -514,7 +1521,8 @@
           "items": [
             "ダイレクトメッセージとグループチャットで、リアクション、返信、メディアの共有、ボイスメッセージが使えます。",
             "音声通話、ビデオ通話、ライブルーム、配信チャンネルが使えます。",
-            "ストーリー、イベント、ボードに加え、共通の興味を持つ人を探せる「Common Ground」を追加しました。"
+            "ストーリー、イベント、ボードに加え、共通の興味を持つ人を探せる「Common Ground」を追加しました。",
+            "投稿の引用・再投稿、投票の作成、6 言語の表示切り替えに対応しました。"
           ]
         },
         "ko": {
@@ -522,7 +1530,8 @@
           "items": [
             "개인 메시지와 그룹 채팅에서 반응, 답장, 미디어 공유, 음성 메시지를 사용할 수 있습니다.",
             "음성 및 영상 통화, 라이브 룸, 방송 채널을 추가했습니다.",
-            "스토리, 이벤트, 게시판과 함께 관심사가 비슷한 사람을 찾아주는 Common Ground를 추가했습니다."
+            "스토리, 이벤트, 게시판과 함께 관심사가 비슷한 사람을 찾아주는 Common Ground를 추가했습니다.",
+            "게시물 인용과 재게시, 설문 만들기, 여섯 가지 화면 언어 전환을 지원합니다."
           ]
         },
         "id": {
@@ -530,7 +1539,8 @@
           "items": [
             "Pesan pribadi dan obrolan grup dengan reaksi, balasan, media, dan pesan suara.",
             "Panggilan suara dan video, ruang langsung, dan kanal siaran.",
-            "Cerita, acara, papan, serta Common Ground untuk menemukan orang dengan minat yang sama."
+            "Cerita, acara, papan, serta Common Ground untuk menemukan orang dengan minat yang sama.",
+            "Kutip dan posting ulang, buat jajak pendapat, dan pilih salah satu dari enam bahasa antarmuka."
           ]
         },
         "vi": {
@@ -538,7 +1548,8 @@
           "items": [
             "Tin nhắn riêng và trò chuyện nhóm hỗ trợ bày tỏ cảm xúc, trả lời, gửi nội dung đa phương tiện và tin nhắn thoại.",
             "Cuộc gọi thoại và video, phòng trực tiếp và kênh phát thông báo.",
-            "Tin, sự kiện, bảng tin và tính năng Common Ground giúp bạn tìm người có cùng sở thích."
+            "Tin, sự kiện, bảng tin và tính năng Common Ground giúp bạn tìm người có cùng sở thích.",
+            "Trích dẫn và đăng lại bài viết, tạo bình chọn và chọn một trong sáu ngôn ngữ giao diện."
           ]
         },
         "th": {
@@ -546,7 +1557,8 @@
           "items": [
             "แชตส่วนตัวและแชตกลุ่มรองรับการแสดงความรู้สึก การตอบกลับ การส่งสื่อ และข้อความเสียง",
             "โทรด้วยเสียงและวิดีโอ เข้าร่วมห้องสด และติดตามช่องประกาศได้",
-            "มีสตอรี กิจกรรม บอร์ด และ Common Ground ที่ช่วยให้คุณเจอคนที่สนใจเรื่องเดียวกัน"
+            "มีสตอรี กิจกรรม บอร์ด และ Common Ground ที่ช่วยให้คุณเจอคนที่สนใจเรื่องเดียวกัน",
+            "อ้างอิงหรือรีโพสต์ข้อความ สร้างโพล และเลือกภาษาของหน้าจอได้หกภาษา"
           ]
         },
         "hi": {
@@ -554,7 +1566,8 @@
           "items": [
             "निजी संदेशों और ग्रुप चैट में प्रतिक्रियाएँ दें, जवाब भेजें और मीडिया या वॉइस नोट साझा करें।",
             "ऑडियो और वीडियो कॉल, लाइव रूम और प्रसारण चैनल जोड़े गए।",
-            "स्टोरी, इवेंट और बोर्ड के साथ Common Ground भी जोड़ा गया, जो एक जैसी रुचियों वाले लोगों को मिलाता है।"
+            "स्टोरी, इवेंट और बोर्ड के साथ Common Ground भी जोड़ा गया, जो एक जैसी रुचियों वाले लोगों को मिलाता है।",
+            "पोस्ट उद्धृत और दोबारा साझा करें, पोल बनाएँ और इंटरफ़ेस की छह भाषाओं में से चुनें।"
           ]
         },
         "ro": {
@@ -562,7 +1575,8 @@
           "items": [
             "În conversațiile private și de grup poți reacționa la mesaje, le poți răspunde și poți trimite fișiere media și mesaje vocale.",
             "Apeluri audio și video, camere live și canale de difuzare.",
-            "Povești, evenimente, panouri și Common Ground, unde găsești persoane cu interese comune."
+            "Povești, evenimente, panouri și Common Ground, unde găsești persoane cu interese comune.",
+            "Citează și redistribuie postări, creează sondaje și alege una dintre cele șase limbi ale interfeței."
           ]
         },
         "el": {
@@ -570,7 +1584,8 @@
           "items": [
             "Στις προσωπικές και τις ομαδικές συνομιλίες μπορείς να αντιδράς σε μηνύματα, να απαντάς και να στέλνεις πολυμέσα και φωνητικά μηνύματα.",
             "Κλήσεις ήχου και βίντεο, ζωντανά δωμάτια και κανάλια μετάδοσης.",
-            "Ιστορίες, εκδηλώσεις, πίνακες και το Common Ground, όπου βρίσκεις άτομα με κοινά ενδιαφέροντα."
+            "Ιστορίες, εκδηλώσεις, πίνακες και το Common Ground, όπου βρίσκεις άτομα με κοινά ενδιαφέροντα.",
+            "Παραθέστε και αναδημοσιεύστε αναρτήσεις, δημιουργήστε ψηφοφορίες και επιλέξτε μία από έξι γλώσσες διεπαφής."
           ]
         },
         "hu": {
@@ -578,7 +1593,8 @@
           "items": [
             "A privát és csoportos beszélgetésekben reagálhatsz az üzenetekre, válaszolhatsz rájuk, és médiafájlokat vagy hangüzeneteket küldhetsz.",
             "Hang- és videóhívások, élő szobák és közvetítési csatornák.",
-            "Történetek, események, táblák és a Common Ground, amellyel hasonló érdeklődésű embereket találhatsz."
+            "Történetek, események, táblák és a Common Ground, amellyel hasonló érdeklődésű embereket találhatsz.",
+            "Idézz és ossz meg újra bejegyzéseket, készíts szavazásokat, és válassz a felület hat nyelve közül."
           ]
         },
         "da": {
@@ -586,7 +1602,8 @@
           "items": [
             "Direkte beskeder og gruppechats med reaktioner, svar, medier og talebeskeder.",
             "Tale- og videoopkald, liverum og udsendelseskanaler.",
-            "Stories, begivenheder og opslagstavler. Med Common Ground kan du finde andre med samme interesser."
+            "Stories, begivenheder og opslagstavler. Med Common Ground kan du finde andre med samme interesser.",
+            "Citér og del opslag igen, opret afstemninger, og vælg mellem seks grænsefladesprog."
           ]
         },
         "fi": {
@@ -594,7 +1611,8 @@
           "items": [
             "Yksityisviesteissä ja ryhmäkeskusteluissa voi reagoida viesteihin, vastata niihin sekä lähettää mediaa ja ääniviestejä.",
             "Ääni- ja videopuhelut, livehuoneet ja tiedotuskanavat.",
-            "Tarinat, tapahtumat ja ilmoitustaulut. Common Ground auttaa löytämään muita, joilla on samoja kiinnostuksen kohteita."
+            "Tarinat, tapahtumat ja ilmoitustaulut. Common Ground auttaa löytämään muita, joilla on samoja kiinnostuksen kohteita.",
+            "Lainaa ja jaa julkaisuja uudelleen, luo kyselyitä ja valitse käyttöliittymään yksi kuudesta kielestä."
           ]
         },
         "nb": {
@@ -602,7 +1620,8 @@
           "items": [
             "Direktemeldinger og gruppechatter med reaksjoner, svar, medier og talemeldinger.",
             "Lyd- og videosamtaler, direkterom og kringkastingskanaler.",
-            "Historier, arrangementer og oppslagstavler. Med Common Ground kan du finne andre med samme interesser."
+            "Historier, arrangementer og oppslagstavler. Med Common Ground kan du finne andre med samme interesser.",
+            "Siter og del innlegg på nytt, lag avstemninger og velg mellom seks grensesnittspråk."
           ]
         },
         "zh-Hans": {
@@ -610,7 +1629,8 @@
           "items": [
             "私信和群聊支持表情回应、回复、媒体分享和语音消息。",
             "新增语音和视频通话、直播间及广播频道。",
-            "新增快拍、活动和看板，还可通过 Common Ground 找到兴趣相投的人。"
+            "新增快拍、活动和看板，还可通过 Common Ground 找到兴趣相投的人。",
+            "引用或转发帖子、创建投票，并可在六种界面语言间切换。"
           ]
         },
         "zh-Hant": {
@@ -618,7 +1638,8 @@
           "items": [
             "私訊與群組聊天支援表情回應、回覆、媒體分享和語音訊息。",
             "新增語音與視訊通話、直播間和廣播頻道。",
-            "新增限時動態、活動和看板，也能透過 Common Ground 找到興趣相投的人。"
+            "新增限時動態、活動和看板，也能透過 Common Ground 找到興趣相投的人。",
+            "引用或轉發貼文、建立投票，並可在六種介面語言間切換。"
           ]
         }
       }
@@ -627,213 +1648,165 @@
       "id": "0.1.0",
       "date": "2026-12-13",
       "version": "0.1.0",
+      "commits": [
+        "317ba3bf280035f01d5d158afd996e117fee52b5",
+        "17ce68fd29843bef20dd0df94f2c83efb9f561d5"
+      ],
       "translations": {
         "pl": {
           "title": "Rdzeń mikrobloga",
           "items": [
-            "Krótkie wpisy z odpowiedziami, cytatami, repostami, ankietami, hashtagami i wzmiankami.",
-            "Zakładki z kolekcjami, powiadomienia, wyszukiwarka i sześć języków interfejsu.",
-            "Konta prywatne, wyciszanie i blokowanie, zgłoszenia oraz eksport danych."
+            "Edytuj i przypinaj wpisy, zapisuj zakładki oraz śledź wzmianki i hashtagi."
           ]
         },
         "en": {
           "title": "The microblog core",
           "items": [
-            "Short posts with replies, quotes, reposts, polls, hashtags and mentions.",
-            "Bookmarks with collections, notifications, search and six interface languages.",
-            "Private accounts, mute and block, reports, and data export."
+            "Edit and pin posts, save bookmarks and follow mentions and hashtags."
           ]
         },
         "de": {
           "title": "Der Microblog-Kern",
           "items": [
-            "Kurze Beiträge mit Antworten, Zitaten, Reposts, Umfragen, Hashtags und Erwähnungen.",
-            "Lesezeichen mit Sammlungen, Benachrichtigungen, Suche und sechs Oberflächensprachen.",
-            "Private Konten, Stummschalten und Blockieren, Meldungen und Datenexport."
+            "Beiträge bearbeiten und anheften, Lesezeichen speichern und Erwähnungen und Hashtags verfolgen."
           ]
         },
         "es": {
           "title": "El núcleo del microblog",
           "items": [
-            "Publicaciones cortas con respuestas, citas, republicaciones, encuestas, hashtags y menciones.",
-            "Marcadores con colecciones, notificaciones, búsqueda y seis idiomas de interfaz.",
-            "Cuentas privadas, silenciar y bloquear, denuncias y exportación de datos."
+            "Edita y fija publicaciones, guarda marcadores y sigue menciones y etiquetas."
           ]
         },
         "fr": {
           "title": "Le cœur du microblog",
           "items": [
-            "Posts courts avec réponses, citations, reposts, sondages, hashtags et mentions.",
-            "Signets avec collections, notifications, recherche et six langues d'interface.",
-            "Comptes privés, sourdine et blocage, signalements et export de données."
+            "Modifiez et épinglez des publications, enregistrez des favoris et suivez les mentions et les mots-dièses."
           ]
         },
         "uk": {
           "title": "Ядро мікроблога",
           "items": [
-            "Короткі дописи з відповідями, цитатами, репостами, опитуваннями, хештегами і згадками.",
-            "Закладки з колекціями, сповіщення, пошук і шість мов інтерфейсу.",
-            "Приватні облікові записи, приглушення і блокування, скарги та експорт даних."
+            "Редагуйте й закріплюйте дописи, зберігайте закладки та стежте за згадками й хештегами."
           ]
         },
         "it": {
           "title": "Le basi del microblog",
           "items": [
-            "Post brevi con risposte, citazioni, ripubblicazioni, sondaggi, hashtag e menzioni.",
-            "Segnalibri organizzati in raccolte, notifiche, ricerca e interfaccia in sei lingue.",
-            "Account privati, opzioni per silenziare o bloccare persone, segnalazioni ed esportazione dei dati."
+            "Modifica e fissa i post, salvali nei segnalibri e segui menzioni e hashtag."
           ]
         },
         "pt-BR": {
           "title": "O básico do microblog",
           "items": [
-            "Publicações curtas com respostas, citações, republicações, enquetes, hashtags e menções.",
-            "Itens salvos em coleções, notificações, busca e interface em seis idiomas.",
-            "Contas privadas, opções para silenciar e bloquear pessoas, denúncias e exportação de dados."
+            "Edite e fixe publicações, salve favoritos e acompanhe menções e hashtags."
           ]
         },
         "nl": {
           "title": "De basis van het microblog",
           "items": [
-            "Korte berichten met antwoorden, citaten, reposts, peilingen, hashtags en vermeldingen.",
-            "Bladwijzers die je in verzamelingen kunt indelen, meldingen, een zoekfunctie en een interface in zes talen.",
-            "Privéaccounts, accounts dempen of blokkeren, misbruik melden en je gegevens exporteren."
+            "Bewerk berichten en pin ze vast, sla bladwijzers op en volg vermeldingen en hashtags."
           ]
         },
         "cs": {
           "title": "Základy mikroblogu",
           "items": [
-            "Krátké příspěvky s odpověďmi, citacemi, opětovným sdílením, anketami, hashtagy a zmínkami.",
-            "Záložky uspořádané do sbírek, oznámení, vyhledávání a rozhraní v šesti jazycích.",
-            "Soukromé účty, ztlumení a blokování uživatelů, nahlašování a export dat."
+            "Upravujte a připínejte příspěvky, ukládejte záložky a sledujte zmínky a hashtagy."
           ]
         },
         "sv": {
           "title": "Mikrobloggens grunder",
           "items": [
-            "Korta inlägg med svar, citat, återpubliceringar, omröstningar, hashtaggar och omnämnanden.",
-            "Bokmärken som kan ordnas i samlingar, aviseringar, sökning och ett gränssnitt på sex språk.",
-            "Privata konton och möjlighet att tysta eller blockera konton, göra anmälningar och exportera dina uppgifter."
+            "Redigera och fäst inlägg, spara bokmärken och följ omnämnanden och hashtaggar."
           ]
         },
         "tr": {
           "title": "Mikrobloğun temel özellikleri",
           "items": [
-            "Kısa gönderilere yanıt verebilir, gönderileri alıntılayabilir veya yeniden paylaşabilirsin. Anketler, konu etiketleri ve bahsetmeler de var.",
-            "Koleksiyonlar hâlinde düzenlenebilen yer imleri, bildirimler, arama ve altı dilde arayüz.",
-            "Gizli hesaplar, sessize alma, engelleme, şikâyet gönderme ve verileri dışa aktarma."
+            "Gönderileri düzenleyip sabitleyin, yer imlerine kaydedin, bahsetmeleri ve etiketleri takip edin."
           ]
         },
         "ja": {
           "title": "マイクロブログの基本機能",
           "items": [
-            "短い投稿に加え、返信、引用、リポスト、投票、ハッシュタグ、メンションに対応しました。",
-            "コレクションで整理できるブックマーク、通知、検索を追加し、画面表示が6言語に対応しました。",
-            "非公開アカウント、ミュート、ブロック、通報、データのエクスポートに対応しました。"
+            "投稿の編集や固定、ブックマークの保存ができ、メンションやハッシュタグを追えます。"
           ]
         },
         "ko": {
           "title": "마이크로블로그 기본 기능",
           "items": [
-            "짧은 글을 올리고 답글, 인용, 재게시, 투표, 해시태그, 멘션을 사용할 수 있습니다.",
-            "북마크를 컬렉션으로 정리할 수 있으며, 알림과 검색, 6개 언어의 인터페이스를 제공합니다.",
-            "비공개 계정, 뮤트, 차단, 신고, 데이터 내보내기를 지원합니다."
+            "게시물을 편집하고 고정하거나 북마크에 저장하고 멘션과 해시태그를 확인할 수 있습니다."
           ]
         },
         "id": {
           "title": "Fitur dasar mikroblog",
           "items": [
-            "Postingan singkat dengan balasan, kutipan, postingan ulang, jajak pendapat, tagar, dan sebutan.",
-            "Markah yang bisa ditata dalam koleksi, notifikasi, pencarian, serta antarmuka dalam enam bahasa.",
-            "Akun privat, opsi untuk membisukan dan memblokir pengguna, pelaporan, serta ekspor data."
+            "Edit dan sematkan postingan, simpan markah, serta ikuti sebutan dan tagar."
           ]
         },
         "vi": {
           "title": "Các tính năng cốt lõi của tiểu blog",
           "items": [
-            "Bài đăng ngắn hỗ trợ trả lời, trích dẫn, đăng lại, tạo bình chọn, gắn hashtag và nhắc tên.",
-            "Lưu bài vào bộ sưu tập, nhận thông báo, tìm kiếm và dùng giao diện bằng sáu ngôn ngữ.",
-            "Tài khoản riêng tư, tùy chọn ẩn hoặc chặn người dùng, báo cáo vi phạm và xuất dữ liệu."
+            "Chỉnh sửa và ghim bài, lưu dấu trang, theo dõi lượt nhắc và thẻ chủ đề."
           ]
         },
         "th": {
           "title": "ฟีเจอร์พื้นฐานของไมโครบล็อก",
           "items": [
-            "โพสต์สั้น ๆ พร้อมการตอบกลับ อ้างอิงโพสต์ รีโพสต์ ทำโพล ติดแฮชแท็ก และกล่าวถึงผู้ใช้คนอื่น",
-            "จัดบุ๊กมาร์กเป็นคอลเลกชัน รับการแจ้งเตือน ค้นหา และเลือกภาษาของหน้าจอได้หกภาษา",
-            "ตั้งค่าบัญชีเป็นส่วนตัว ปิดเสียงหรือบล็อกผู้ใช้ ส่งรายงาน และส่งออกข้อมูลได้"
+            "แก้ไขและปักหมุดโพสต์ บันทึกบุ๊กมาร์ก และติดตามการกล่าวถึงกับแฮชแท็ก"
           ]
         },
         "hi": {
           "title": "माइक्रोब्लॉग की बुनियादी सुविधाएँ",
           "items": [
-            "छोटी पोस्ट के साथ जवाब, उद्धरण, रीपोस्ट, पोल, हैशटैग और मेंशन की सुविधा।",
-            "बुकमार्क को संग्रहों में रखने, सूचनाएँ पाने और खोजने की सुविधा। इंटरफ़ेस छह भाषाओं में उपलब्ध है।",
-            "निजी खाते, म्यूट और ब्लॉक करने, रिपोर्ट करने और अपना डेटा निर्यात करने की सुविधा।"
+            "पोस्ट संपादित और पिन करें, बुकमार्क सहेजें और उल्लेख व हैशटैग देखें।"
           ]
         },
         "ro": {
           "title": "Funcțiile de bază ale microblogului",
           "items": [
-            "Postări scurte cu răspunsuri, citări, redistribuiri, sondaje, hashtaguri și mențiuni.",
-            "Marcaje organizate în colecții, notificări, căutare și o interfață în șase limbi.",
-            "Conturi private, opțiuni pentru a pune pe silențios sau a bloca utilizatori, raportări și export de date."
+            "Editează și fixează postări, salvează marcaje și urmărește mențiuni și hashtaguri."
           ]
         },
         "el": {
           "title": "Οι βασικές λειτουργίες του μικροϊστολογίου",
           "items": [
-            "Σύντομες αναρτήσεις με απαντήσεις, παραθέσεις, αναδημοσιεύσεις, δημοσκοπήσεις, hashtag και αναφορές χρηστών.",
-            "Σελιδοδείκτες σε συλλογές, ειδοποιήσεις, αναζήτηση και περιβάλλον χρήσης σε έξι γλώσσες.",
-            "Ιδιωτικοί λογαριασμοί, σίγαση και αποκλεισμός χρηστών, υποβολή αναφορών και εξαγωγή δεδομένων."
+            "Επεξεργαστείτε και καρφιτσώστε αναρτήσεις, αποθηκεύστε σελιδοδείκτες και παρακολουθήστε αναφορές και ετικέτες."
           ]
         },
         "hu": {
           "title": "A mikroblog alapjai",
           "items": [
-            "Rövid bejegyzések válaszokkal, idézéssel, újraközléssel, szavazásokkal, hashtagekkel és említésekkel.",
-            "Gyűjteményekbe rendezhető könyvjelzők, értesítések, keresés és hat nyelven elérhető kezelőfelület.",
-            "Privát fiókok, némítás, letiltás, bejelentések és adatexport."
+            "Szerkeszd és rögzítsd a bejegyzéseket, ments könyvjelzőket, és kövesd az említéseket és címkéket."
           ]
         },
         "da": {
           "title": "Mikrobloggens grundfunktioner",
           "items": [
-            "Korte opslag med svar, citater, genopslag, afstemninger, hashtags og omtaler.",
-            "Bogmærker, der kan opdeles i samlinger, notifikationer, søgning og en brugerflade på seks sprog.",
-            "Private konti og mulighed for at skjule opslag fra andre konti, blokere, anmelde og eksportere dine data."
+            "Rediger og fastgør opslag, gem bogmærker, og følg omtaler og hashtags."
           ]
         },
         "fi": {
           "title": "Mikroblogin perustoiminnot",
           "items": [
-            "Lyhyet julkaisut, vastaukset, lainaukset, uudelleenjulkaisut, kyselyt, aihetunnisteet ja maininnat.",
-            "Kokoelmiin järjestettävät kirjanmerkit, ilmoitukset, haku ja käyttöliittymä kuudella kielellä.",
-            "Yksityiset tilit, tilien mykistäminen ja estäminen, väärinkäytöksistä ilmoittaminen sekä omien tietojen vienti."
+            "Muokkaa ja kiinnitä julkaisuja, tallenna kirjanmerkkejä ja seuraa mainintoja ja aihetunnisteita."
           ]
         },
         "nb": {
           "title": "Mikrobloggens grunnfunksjoner",
           "items": [
-            "Korte innlegg med svar, sitater, republiseringer, avstemninger, emneknagger og omtaler.",
-            "Bokmerker som kan ordnes i samlinger, varsler, søk og et grensesnitt på seks språk.",
-            "Private kontoer og mulighet til å dempe eller blokkere kontoer, rapportere og eksportere egne data."
+            "Rediger og fest innlegg, lagre bokmerker og følg omtaler og emneknagger."
           ]
         },
         "zh-Hans": {
           "title": "微博客基础功能",
           "items": [
-            "短帖支持回复、引用、转发、投票、话题标签和提及。",
-            "书签可按收藏集整理，支持通知和搜索，界面提供六种语言。",
-            "支持私密账号、静音、屏蔽、举报和数据导出。"
+            "编辑或置顶帖子，保存书签，关注提及和话题标签。"
           ]
         },
         "zh-Hant": {
           "title": "微網誌基本功能",
           "items": [
-            "短篇貼文支援回覆、引用、轉發、投票、主題標籤和提及。",
-            "書籤可依收藏集整理，並提供通知、搜尋及六種介面語言。",
-            "支援不公開帳號、靜音、封鎖、檢舉及資料匯出。"
+            "編輯或置頂貼文、儲存書籤，並追蹤提及和主題標籤。"
           ]
         }
       }

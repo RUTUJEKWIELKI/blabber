@@ -70,7 +70,10 @@ test("chat writes and call catch-up on real PostgreSQL", {
   });
   await t.test("targeted requests and self-subscription cannot restore a removed channel member", async () => {
     const channel = await alice.createChannel({ name: "Synthetic channel", isPublic: true });
-    await bob.subscribe(channel);
+    // Distinct concurrent memberships must not contend for a shared parent
+    // lock then deadlock while upgrading to the invalidation trigger's lock.
+    await Promise.all([bob.subscribe(channel), caller(c).subscribe(channel)]);
+    assert.equal(await db.conversationParticipant.count({where:{...channel,status:"active"}}),3);
     await alice.setRole({ ...channel, userId: b, role: "moderator" });
     await bob.unsubscribe(channel);
     await bob.subscribe(channel);

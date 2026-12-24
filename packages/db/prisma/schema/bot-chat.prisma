@@ -1,6 +1,8 @@
 // Separate from regular DMs: a bot never has a session, a User id or
 // membership of a human conversation. Only the human can open a thread.
 model BotConversation {
+  /// One-way fence. Bearer bot credentials are not recipient device keys.
+  plaintextWritesClosed Boolean @default(false)
   id             String      @id @default(uuid())
   botId          String
   bot            BotAccount  @relation(fields: [botId], references: [id], onDelete: Cascade)

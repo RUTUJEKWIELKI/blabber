@@ -658,7 +658,7 @@ export async function loadViewerSocialSets(
 type AccessOptions = {
   /** Discovery preferences may only narrow the already-authorized audience. */
   recommended?: boolean;
-  /** Only the offline ranking experiments need the feed preferences migration. */
+  /** Only explicitly enabled recommendation language controls need this optional column. */
   includeLanguage?: boolean;
   /** Preview surfaces have no spoiler or warning reveal controls. */
   requirePreview?: boolean;

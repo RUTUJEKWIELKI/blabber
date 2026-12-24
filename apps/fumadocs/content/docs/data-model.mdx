@@ -139,7 +139,7 @@ interchangeable. `ParticipantSync` tracks delivery and read timestamps
 per conversation and user, not one row per device or message.
 
 **DM content is server-readable.** The server stores `Message.content`
-and can generate push previews. HTTPS protects transport. Signed URLs
+but does not put its text or sender in chat push notifications. HTTPS protects transport. Signed URLs
 limit access to files. Neither makes this end-to-end encryption.
 [E2EE is a design plan](https://github.com/RUTUJEKWIELKI/blabber/blob/master/docs/e2ee-plan.md),
 not a property of the current data model.

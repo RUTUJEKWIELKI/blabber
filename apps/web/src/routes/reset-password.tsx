@@ -16,7 +16,7 @@ export const Route = createFileRoute("/reset-password")({
 function RouteComponent() {
   const { token } = Route.useSearch();
   return (
-    <AuthPageShell>
+    <AuthPageShell recovery>
       <ResetPasswordForm token={token} />
     </AuthPageShell>
   );

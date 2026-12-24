@@ -132,7 +132,7 @@ function onStackPointerDown(event: PointerEvent) {
  * the shared stack so Escape/outside handling stays top-first
  * across anchored popovers and modal dialogs alike.
  */
-export function registerOverlay(entry: Omit<OverlayStackEntry, "id">): { depth: number; unregister: () => void } {
+export function registerOverlay(entry: Omit<OverlayStackEntry, "id">): { depth: number; isTop: () => boolean; unregister: () => void } {
   const id = nextId++;
   const depth = stack.length;
   stack.push({ ...entry, id });
@@ -143,6 +143,7 @@ export function registerOverlay(entry: Omit<OverlayStackEntry, "id">): { depth: 
   }
   return {
     depth,
+    isTop: () => stack.at(-1)?.id === id,
     unregister: () => {
       const index = stack.findIndex((item) => item.id === id);
       if (index >= 0) stack.splice(index, 1);
@@ -434,22 +435,43 @@ export function AnchoredOverlay({
 /* ------------------------------------------------------------------ */
 
 let scrollLocks = 0;
-let lockedOverflow = "";
+const lockedOverflow = new Map<HTMLElement, string>();
 
-function lockScroll(): () => void {
+/** One shared lock for nested dialogs, including desktop's main scrolling pane. */
+export function lockOverlayScroll(): () => void {
   if (scrollLocks === 0) {
-    lockedOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    for (const element of [document.body, ...document.querySelectorAll<HTMLElement>("[data-overlay-scroll-lock]")]) {
+      lockedOverflow.set(element, element.style.overflow);
+      element.style.overflow = "hidden";
+    }
   }
   scrollLocks += 1;
+  let unlocked = false;
   return () => {
+    if (unlocked) return;
+    unlocked = true;
     scrollLocks = Math.max(0, scrollLocks - 1);
-    if (scrollLocks === 0) document.body.style.overflow = lockedOverflow;
+    if (scrollLocks === 0) {
+      for (const [element, previous] of lockedOverflow) element.style.overflow = previous;
+      lockedOverflow.clear();
+    }
   };
 }
 
-const FOCUSABLE =
-  'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
+
+export function overlayFocusables(panel: HTMLElement): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(node => {
+    if (node.tabIndex < 0 && node.tagName !== "SUMMARY") return false;
+    if (node.matches(":disabled") || node.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    for (let ancestor: HTMLElement | null = node; ancestor && ancestor !== panel; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      if (ancestor.tagName === "DETAILS" && !ancestor.hasAttribute("open") && ancestor.querySelector(":scope > summary") !== node) return false;
+    }
+    return true;
+  });
+}
 
 export type ModalOverlayProps = {
   open: boolean;
@@ -476,12 +498,14 @@ export function ModalOverlay({
 }: ModalOverlayProps) {
   const panelRef = React.useRef<HTMLDivElement>(null);
   const [depth, setDepth] = React.useState(0);
+  const top = React.useRef<() => boolean>(() => false);
+  const backdropPress = React.useRef(false);
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
 
   React.useLayoutEffect(() => {
     if (!open) return;
-    const { depth: registeredDepth, unregister } = registerOverlay({
+    const { depth: registeredDepth, unregister, isTop } = registerOverlay({
       element: () => panelRef.current,
       anchor: () => null,
       onClose: () => onCloseRef.current(),
@@ -490,21 +514,22 @@ export function ModalOverlay({
       // overlay above this modal must not close the modal.
       closeOnOutside: false,
     });
+    top.current = isTop;
     setDepth(registeredDepth);
-    const unlock = lockScroll();
+    const unlock = lockOverlayScroll();
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel && !panel.contains(document.activeElement)) {
       const first =
-        panel.querySelector<HTMLElement>("[data-overlay-autofocus]") ??
-        panel.querySelector<HTMLElement>(ITEM_SELECTOR) ??
-        panel.querySelector<HTMLElement>(FOCUSABLE);
+        overlayFocusables(panel).find(node => node.hasAttribute("data-overlay-autofocus")) ??
+        overlayFocusables(panel)[0];
       (first ?? panel).focus?.({ preventScroll: true });
     }
     return () => {
+      const restore = isTop();
       unregister();
       unlock();
-      if (previous && document.contains(previous)) {
+      if (restore && previous && document.contains(previous)) {
         previous.focus?.({ preventScroll: true });
       }
     };
@@ -513,11 +538,11 @@ export function ModalOverlay({
   if (!open) return null;
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab" || event.defaultPrevented || !top.current()) return;
     const panel = panelRef.current;
     if (!panel) return;
-    const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (!items.length) return;
+    const items = overlayFocusables(panel);
+    if (!items.length) { event.preventDefault(); panel.focus(); return; }
     const first = items[0]!;
     const last = items[items.length - 1]!;
     const active = document.activeElement;
@@ -542,8 +567,10 @@ export function ModalOverlay({
           backdropClassName,
         )}
         style={{ zIndex: overlayZIndex(depth) }}
+        onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) onCloseRef.current();
+          if (top.current() && (backdropPress.current || event.detail === 0) && event.target === event.currentTarget) onCloseRef.current();
+          backdropPress.current = false;
         }}
       >
         <div

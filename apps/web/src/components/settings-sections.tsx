@@ -1,6 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Columns2, Download, GalleryHorizontal, KeyRound, LayoutList, LoaderCircle, MonitorSmartphone, Plus, Shield, Trash2 } from "lucide-react";
+import { Activity, Ban, Check, ChevronDown, Columns2, Compass, GalleryHorizontal, KeyRound, LayoutList, LoaderCircle, MapPin, Music2, Palette, Plus, Shield, SlidersHorizontal, Trash2, UserRound, Users, VolumeX, type LucideIcon } from "lucide-react";
+import "./settings-sections.css";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ContentPreferenceSettings } from "./content-preference-settings";
@@ -14,21 +15,27 @@ import { inputCls, labelCls } from "@/components/extras/shared";
 import type { Profile } from "@/components/profile-header";
 import { authClient, getSessionCached } from "@/lib/auth-client";
 import { uploadErrorKey, uploadImage } from "@/lib/upload";
-import { formatDateOnly, formatDateTime, formatDeviceName } from "@/lib/format";
+import { formatDateOnly } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ title, description, children, icon: Icon, anchor }: {
+  title: string; description?: string; children: React.ReactNode; icon: LucideIcon; anchor?: string;
+}) {
   return (
-    <section aria-label={title} className="settings-panel">
-      <header className="border-b border-border pb-4">
-        <h2 className="v3-section-title">{title}</h2>
-        {description && <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>}
+    <section aria-label={title} className="settings-panel settings-detail-sheet">
+      <header className="settings-detail-heading">
+        <span className="settings-detail-symbol" aria-hidden="true"><Icon /></span>
+        <hgroup>
+          <h2 id={anchor} tabIndex={anchor ? -1 : undefined} className="v3-section-title">{title}</h2>
+          {description && <p>{description}</p>}
+        </hgroup>
       </header>
-      <div className="mt-5">{children}</div>
+      <div className="settings-detail-body">{children}</div>
     </section>
   );
 }
+
 function Choice<T extends string>({
   label, value, options, onChange, disabled,
 }: {
@@ -41,20 +48,21 @@ function Choice<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-medium">{label}</legend>
-      <p className={`grid gap-1 rounded-2xl bg-muted p-1 ${options.length === 3 ? "grid-cols-1 @xs:grid-cols-3" : "grid-cols-2 @lg:grid-cols-5"}`}>
+      <p className="settings-option-grid">
         {options.map((option) => (
           <Button
             key={option.value}
             type="button"
             size="sm"
             variant="ghost"
-            className="min-w-0 rounded-xl px-2 py-2 text-muted-foreground hover:bg-card/70 aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-primary-text aria-pressed:shadow-sm"
+            className="settings-detail-option"
             aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
           >
             {option.icon}
             {option.label}
+            {value === option.value && <Check className="settings-option-check" aria-hidden="true" />}
           </Button>
         ))}
       </p>
@@ -77,12 +85,12 @@ function Toggle({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-sm font-medium [overflow-wrap:anywhere] hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+      className="settings-detail-switch"
     >
       {label}
       <span
         aria-hidden="true"
-        className="flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground p-1 after:size-4 after:rounded-full after:bg-white after:transition-transform after:duration-(--duration-fast) group-aria-checked:bg-ring group-aria-checked:after:translate-x-5 motion-reduce:after:transition-none"
+        className="settings-switch-track"
       />
     </button>
   );
@@ -183,7 +191,7 @@ export function ProfileExtrasSection({ user }: { user: { id: string; name: strin
   };
   return (
     <>
-      <Section title={t("settings.extrasTitle")} description={t("settings.extrasBody")}>
+      <Section icon={UserRound} anchor="settings-profile-extras" title={t("settings.extrasTitle")} description={t("settings.extrasBody")}>
         <section className="@container min-w-0 space-y-5 [overflow-wrap:anywhere]">
           {profile ? (
             <ProfileEditorMedia
@@ -217,7 +225,7 @@ export function ProfileExtrasSection({ user }: { user: { id: string; name: strin
           </label>
 
           <fieldset className="min-w-0 space-y-2">
-            <legend className="mb-2 text-sm font-medium">{t("settings.profileLinks")}</legend>
+            <legend id="settings-profile-links" tabIndex={-1} className="settings-detail-label">{t("settings.profileLinks")}</legend>
             <ol className="min-w-0 space-y-3">
               {links.map((link, index) => (
                 <li key={index} className="flex min-w-0 items-start gap-2">
@@ -264,7 +272,8 @@ export function ProfileExtrasSection({ user }: { user: { id: string; name: strin
             )}
           </fieldset>
 
-          <fieldset className="grid min-w-0 grid-cols-2 items-end gap-3 border-t border-border pt-5">
+          <fieldset className="settings-born-grid">
+            <legend className="settings-detail-label">{t("social.birthdays")}</legend>
             <label className={labelCls}>{t("settings.birthdayDay")}
               <input type="number" min={1} max={31} disabled={disabled} value={birthdayDay} onChange={(e) => setBirthdayDay(e.target.value)} className={`${inputCls} min-w-0`} />
             </label>
@@ -272,7 +281,7 @@ export function ProfileExtrasSection({ user }: { user: { id: string; name: strin
               <input type="number" min={1} max={12} disabled={disabled} value={birthdayMonth} onChange={(e) => setBirthdayMonth(e.target.value)} className={`${inputCls} min-w-0`} />
             </label>
           </fieldset>
-          <fieldset className="min-w-0 divide-y divide-border">
+          <fieldset className="settings-switch-list">
             <Toggle label={t("settings.showBirthday")} checked={showBirthday} disabled={disabled} onChange={setShowBirthday} />
             <Toggle label={t("settings.privateAccount")} checked={isPrivate} disabled={disabled} onChange={setIsPrivate} />
           </fieldset>
@@ -335,8 +344,20 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
     trpc.social.setBirthdayReminders.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }),
   );
   const disabled = !meta.data || save.isPending;
+  const layouts = [
+    { value: "classic", label: t("social.layoutClassic"), icon: <LayoutList aria-hidden="true" /> },
+    { value: "compact", label: t("social.layoutCompact"), icon: <Columns2 aria-hidden="true" /> },
+    { value: "gallery", label: t("social.layoutGallery"), icon: <GalleryHorizontal aria-hidden="true" /> },
+  ];
+  const themes = [
+    { value: "", label: t("social.themeNone") },
+    { value: "green", label: t("settings.profileAccent"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" /> },
+    { value: "clay", label: t("settings.accentClay"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-destructive/70" /> },
+    { value: "ink", label: t("settings.accentInk"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-foreground" /> },
+    { value: "paper", label: t("social.themePaper"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-control-border bg-accent" /> },
+  ];
   return (
-    <Section title={t("social.profile3Title")} description={t("social.profile3Body")}>
+    <Section icon={Palette} title={t("social.profile3Title")} description={t("social.profile3Body")}>
       <section className="@container min-w-0 space-y-5 [overflow-wrap:anywhere]">
         {meta.isError && (
           <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
@@ -344,30 +365,31 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
             <Button type="button" size="sm" variant="outline" onClick={() => void meta.refetch()}>{t("common.tryAgain")}</Button>
           </p>
         )}
-        <Choice
-          label={t("social.profileLayout")}
-          value={layout}
-          options={[
-            { value: "classic", label: t("social.layoutClassic"), icon: <LayoutList aria-hidden="true" /> },
-            { value: "compact", label: t("social.layoutCompact"), icon: <Columns2 aria-hidden="true" /> },
-            { value: "gallery", label: t("social.layoutGallery"), icon: <GalleryHorizontal aria-hidden="true" /> },
-          ]}
-          disabled={disabled}
-          onChange={setLayout}
-        />
-        <Choice
-          label={t("social.colorTheme")}
-          value={colorTheme}
-          options={[
-            { value: "", label: t("social.themeNone") },
-            { value: "green", label: t("settings.profileAccent"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" /> },
-            { value: "clay", label: t("settings.accentClay"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-destructive/70" /> },
-            { value: "ink", label: t("settings.accentInk"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-foreground" /> },
-            { value: "paper", label: t("social.themePaper"), icon: <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-control-border bg-accent" /> },
-          ]}
-          disabled={disabled}
-          onChange={setColorTheme}
-        />
+        <details className="settings-detail-fold settings-profile-style">
+          <summary className="settings-detail-summary">
+            <Palette aria-hidden="true" />
+            <strong>{t("settingsPage.appearance")}<small className="settings-detail-note">
+              {[layouts.find(choice => choice.value === layout)?.label, themes.find(choice => choice.value === colorTheme)?.label].filter(Boolean).join(" · ")}
+            </small></strong>
+            <ChevronDown className="settings-fold-arrow" aria-hidden="true" />
+          </summary>
+          <div className="settings-profile-style-options">
+            <Choice
+              label={t("social.profileLayout")}
+              value={layout}
+              options={layouts}
+              disabled={disabled}
+              onChange={setLayout}
+            />
+            <Choice
+              label={t("social.colorTheme")}
+              value={colorTheme}
+              options={themes}
+              disabled={disabled}
+              onChange={setColorTheme}
+            />
+          </div>
+        </details>
         <label className={labelCls}>
           {t("social.aboutMe")}
           <textarea value={aboutMe} maxLength={1000} rows={4} disabled={disabled} onChange={(e) => setAboutMe(e.target.value)} placeholder={t("social.aboutMePlaceholder")} className={`${inputCls} min-h-24 min-w-0 resize-y py-2`} />
@@ -387,7 +409,7 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
           <textarea value={featuredMedia} rows={3} disabled={disabled} onChange={(e) => setFeaturedMedia(e.target.value)} placeholder="https://example.com/photo.jpg" className={`${inputCls} min-h-20 min-w-0 resize-y py-2`} />
           <small className="mt-1 block text-xs font-normal text-muted-foreground">{t("social.featuredMediaHint")}</small>
         </label>
-        <fieldset className="min-w-0 divide-y divide-border">
+        <fieldset className="settings-switch-list">
           <Toggle label={t("social.interestsSection")} checked={interestsSection} disabled={disabled} onChange={setInterestsSection} />
           <Toggle label={t("social.guestbook")} checked={guestbookEnabled} disabled={disabled} onChange={setGuestbookEnabled} />
         </fieldset>
@@ -413,7 +435,7 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
             {save.isPending ? t("common.saving") : t("social.profile3Save")}
           </Button>
         </footer>
-        <section className="border-t border-border pt-2">
+        <section className="settings-hint-row">
           <Toggle
             label={t("social.birthdayReminders")}
             checked={Boolean(overview.data?.birthdayReminders)}
@@ -422,14 +444,39 @@ export function Profile3Settings({ user }: { user: { id: string } }) {
           />
           <p className="text-sm leading-5 text-muted-foreground">{t("social.birthdayRemindersHint")}</p>
         </section>
-        <DomainSettings key={user.id} userId={user.id} data={meta.isError ? undefined : meta.data} />
+        <div id="settings-profile-domain" tabIndex={-1}><DomainSettings key={user.id} userId={user.id} data={meta.isError ? undefined : meta.data} /></div>
       </section>
     </Section>
   );
 }
 
+type SafetyPerson = { id: string; name: string; username?: string | null };
+function PersonIdentity({ person }: { person: SafetyPerson }) {
+  return <span className="settings-person-identity">
+    <strong><bdi>{person.name}</bdi></strong>
+    {person.username && <bdi dir="ltr">@{person.username}</bdi>}
+  </span>;
+}
+function SafetyRoster({ anchor, title, action, empty, people, pending, icon: Icon, run }: {
+  anchor: string; title: string; action: string; empty: string; people: SafetyPerson[]; pending: boolean;
+  icon: LucideIcon; run: (id: string) => void;
+}) {
+  const { formatNumber } = useI18n();
+  return <details className="settings-detail-fold">
+    <summary id={anchor} className="settings-detail-summary">
+      <Icon aria-hidden="true" /><strong>{title}</strong><span className="settings-detail-count">{formatNumber(people.length)}</span><ChevronDown className="settings-fold-arrow" aria-hidden="true" />
+    </summary>
+    {people.length === 0 ? <p className="settings-detail-note">{empty}</p> : <ul className="settings-person-list">
+      {people.map(person => <li key={person.id}>
+        <PersonIdentity person={person} />
+        <Button type="button" size="sm" variant="outline" aria-label={`${action}: ${person.name}`} className="min-h-11" disabled={pending} onClick={() => run(person.id)}>{action}</Button>
+      </li>)}
+    </ul>}
+  </details>;
+}
+
 export function SafetySection({ viewerId }: { viewerId: string }) {
-  const { t, tError } = useI18n();
+  const { t, tError, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const state = useQuery(trpc.safety.state.queryOptions());
   const [words, setWords] = useState("");
@@ -445,115 +492,73 @@ export function SafetySection({ viewerId }: { viewerId: string }) {
   const unmute = useMutation(trpc.safety.toggleMute.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }));
   const unblock = useMutation(trpc.safety.toggleBlock.mutationOptions({ onSuccess: invalidate, onError: (e) => toast.error(tError(e)) }));
   return (
-    <Section title={t("settings.safetyTitle")} description={t("settings.safetyBody")}>
-      <ContentPreferenceSettings key={viewerId} viewerId={viewerId} />
-      {state.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingSafety")}</p> : state.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadSafety")}</p> : (
-        <div className="settings-groups space-y-6">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold"><Shield className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.followRequests")}</h3>
-            {!state.data.followRequests.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noPendingRequests")}</p> : (
-              <ul className="mt-2 divide-y divide-border">{state.data.followRequests.map((person: any) => (
-                <li key={person.id} className="flex flex-wrap items-center gap-2 py-2"><span className="min-w-0 basis-full text-sm wrap-anywhere sm:flex-1"><span className="font-semibold">{person.name}</span>{person.username && <span className="break-all text-muted-foreground"> @{person.username}</span>}</span>
-                  <Button type="button" size="sm" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
-                  <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button></li>
-              ))}</ul>)}
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); saveWords.mutate({ words: words.split(",").map((w) => w.trim()).filter(Boolean) }); }}>
-            <label className="block text-sm font-medium">{t("settings.mutedWords")}
-              <input value={words} disabled={!state.data} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base disabled:opacity-60" /></label>
-            <Button type="submit" size="sm" className="mt-2 min-h-11 rounded-full font-semibold" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
+    <Section icon={Shield} title={t("settings.safetyTitle")} description={t("settings.safetyBody")}>
+      <div className="settings-detail-stack">
+        <div id="settings-safety-content" tabIndex={-1}><ContentPreferenceSettings key={viewerId} viewerId={viewerId} /></div>
+        {state.isPending ? <p role="status" className="settings-detail-note">{t("settings.loadingSafety")}</p> : state.isError ? (
+          <p role="alert" className="settings-detail-alert">{t("settings.couldNotLoadSafety")} <Button type="button" variant="outline" size="sm" onClick={() => void state.refetch()}>{t("common.tryAgain")}</Button></p>
+        ) : <>
+          <section aria-labelledby="settings-safety-requests" className="settings-detail-group">
+            <h3 id="settings-safety-requests" tabIndex={-1} className="settings-detail-label"><Users aria-hidden="true" />{t("settings.followRequests")}
+              <span className="settings-detail-count">{formatNumber(state.data.followRequests.length)}</span>
+            </h3>
+            {!state.data.followRequests.length ? <p className="settings-detail-note">{t("settings.noPendingRequests")}</p> : <ul className="settings-person-list">
+              {state.data.followRequests.map((person: SafetyPerson) => <li key={person.id}>
+                <PersonIdentity person={person} />
+                <span className="settings-row-actions">
+                  <Button type="button" size="sm" className="min-h-11" aria-label={`${t("settings.accept")}: ${person.name}`} disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: true })}>{t("settings.accept")}</Button>
+                  <Button type="button" size="sm" className="min-h-11" variant="outline" aria-label={`${t("settings.reject")}: ${person.name}`} disabled={respond.isPending} onClick={() => respond.mutate({ userId: person.id, accept: false })}>{t("settings.reject")}</Button>
+                </span>
+              </li>)}
+            </ul>}
+          </section>
+          <form className="settings-detail-group settings-edit-row" onSubmit={(e) => {e.preventDefault(); saveWords.mutate({ words: words.split(",").map(w => w.trim()).filter(Boolean) });}}>
+            <label id="settings-safety-words" tabIndex={-1} className={labelCls}>{t("settings.mutedWords")}
+              <textarea rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("settings.mutedWordsPlaceholder")} className={`${inputCls} min-h-16 resize-y py-2`} />
+            </label>
+            <Button type="submit" size="sm" className="min-h-11" disabled={saveWords.isPending}>{t("settings.saveMutedWords")}</Button>
           </form>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div><h3 className="text-sm font-semibold">{t("settings.mutedPeople")}</h3>
-              {!state.data.muted.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyMuted")}</p> : <ul className="mt-2 space-y-1">{state.data.muted.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unmute.isPending} onClick={() => unmute.mutate({ userId: person.id })}>{t("profile.unmute")}</Button></li>)}</ul>}</div>
-            <div><h3 className="text-sm font-semibold">{t("settings.blockedPeople")}</h3>
-              {!state.data.blocked.length ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.nobodyBlocked")}</p> : <ul className="mt-2 space-y-1">{state.data.blocked.map((person: any) => <li key={person.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{person.name}</span><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={unblock.isPending} onClick={() => unblock.mutate({ userId: person.id })}>{t("profile.unblock")}</Button></li>)}</ul>}</div>
-          </div>
-        </div>
-      )}
+          <section className="settings-roster-list">
+            <SafetyRoster anchor="settings-safety-muted" title={t("settings.mutedPeople")} empty={t("settings.nobodyMuted")} icon={VolumeX}
+              people={state.data.muted} action={t("profile.unmute")} pending={unmute.isPending} run={id => unmute.mutate({userId:id})} />
+            <SafetyRoster anchor="settings-safety-blocked" title={t("settings.blockedPeople")} empty={t("settings.nobodyBlocked")} icon={Ban}
+              people={state.data.blocked} action={t("profile.unblock")} pending={unblock.isPending} run={id => unblock.mutate({userId:id})} />
+          </section>
+        </>}
+      </div>
     </Section>
   );
 }
 
 export function AccountSection() {
-  const { t, tError, language } = useI18n();
-  const [sessions, setSessions] = useState<any[] | null>(null);
+  const { t, tError } = useI18n();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const exportQuery = useQuery({ ...trpc.safety.exportData.queryOptions(), enabled: false });
-  async function loadSessions() {
-    setBusy(true);
-    try {
-      const result: any = await (authClient as any).listSessions();
-      setSessions(result?.data ?? []);
-    } catch { toast.error(t("settings.couldNotLoadSessions")); } finally { setBusy(false); }
-  }
-  async function revokeOthers() {
-    setBusy(true);
-    try {
-      const result: any = await (authClient as any).revokeOtherSessions();
-      if (result?.error) throw new Error(result.error.message ?? t("settings.failed"));
-      toast.success(t("settings.otherSessionsOut"));
-      await loadSessions();
-    } catch (error) { toast.error(tError(error, "settings.couldNotSignOutOthers")); } finally { setBusy(false); }
-  }
   async function changePassword(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true);
+    event.preventDefault();
+    if (busy || !currentPassword || newPassword.length < 12) return;
+    setBusy(true);
     try {
-      const result: any = await (authClient as any).changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
+      const result = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
       if (result?.error) throw new Error(result.error.message ?? t("settings.failed"));
       toast.success(t("settings.passwordChanged"));
       setCurrentPassword(""); setNewPassword("");
-    } catch (error) { toast.error(tError(error, "settings.couldNotChangePassword")); } finally { setBusy(false); }
+    } catch (error) { toast.error(tError(error, "settings.couldNotChangePassword")); }
+    finally { setBusy(false); }
   }
-  async function downloadExport() {
-    const result = await exportQuery.refetch();
-    if (!result.data) { toast.error(t("settings.couldNotExport")); return; }
-    const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "incommon-my-data.json"; a.click();
-    URL.revokeObjectURL(url);
-    const manifest = (result.data as any)?.manifest;
-    const cut = manifest?.domains?.filter(
-      (entry: any) => entry.truncated || entry.status === "unavailable",
-    ).length ?? 0;
-    if (manifest && !manifest.complete && cut > 0) {
-      toast.warning(t("account.exportTruncated", { count: cut }));
-    } else {
-      toast.success(t("settings.exportDownloaded"));
-    }
-  }
-  return (
-    <Section title={t("settings.accountTitle")} description={t("settings.accountBody")}>
-      <div className="settings-groups space-y-6">
-        <div>
-          <h3 id="settings-account-sessions" tabIndex={-1} className="flex items-center gap-2 text-sm font-semibold"><MonitorSmartphone className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.activeSessions")}</h3>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void loadSessions()}>{t("settings.showSessions")}</Button>
-            <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={busy} onClick={() => void revokeOthers()}>{t("settings.signOutOthers")}</Button>
-          </div>
-          {sessions && (sessions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t("settings.noSessions")}</p> : (
-            <ul className="mt-2 divide-y divide-border">{sessions.map((session: any) => (
-              <li key={session.id ?? session.token} className="py-2 text-sm"><span className="font-medium">{formatDeviceName(session.userAgent, language)}</span><span className="block text-muted-foreground">{t("settings.expires", { date: session.expiresAt ? formatDateTime(session.expiresAt, language) : t("common.unknown") })}</span></li>
-            ))}</ul>))}
-        </div>
-        <form onSubmit={(e) => void changePassword(e)} className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4 text-primary-text" aria-hidden="true" /> {t("settings.changePassword")}</h3>
-          <label className="block text-sm font-medium">{t("settings.currentPassword")}<input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base" /></label>
-          <label className="block text-sm font-medium">{t("settings.newPassword")}<input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="mt-2 min-h-11 w-full rounded-control border border-input bg-card px-3 text-base" /></label>
-          <p className="text-sm text-muted-foreground">{t("settings.passwordChangeRevokesTokens")}</p>
-          <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={busy || !currentPassword || newPassword.length < 12}>{t("settings.changePassword")}</Button>
-        </form>
-        <div>
-          <h3 id="settings-account-export" tabIndex={-1} className="text-sm font-semibold">{t("settings.exportTitle")}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{t("settings.exportBody")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t("account.exportManifestNote")}</p>
-          <Button type="button" size="sm" variant="outline" className="mt-2 min-h-11 rounded-full font-semibold" disabled={exportQuery.isFetching} onClick={() => void downloadExport()}><Download className="size-4" aria-hidden="true" /> {exportQuery.isFetching ? t("settings.preparing") : t("settings.downloadExport")}</Button>
-        </div>
-      </div>
-    </Section>
-  );
+  return <Section icon={KeyRound} anchor="settings-account-password" title={t("settings.changePassword")} description={t("settings.passwordChangeRevokesTokens")}>
+    <form onSubmit={changePassword} className="settings-password-form">
+      <label className={labelCls}>{t("settings.currentPassword")}
+        <input type="password" autoComplete="current-password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className={inputCls} />
+      </label>
+      <label className={labelCls}>{t("settings.newPassword")}
+        <input type="password" autoComplete="new-password" required minLength={12} aria-describedby="settings-password-requirements" value={newPassword} onChange={e => setNewPassword(e.target.value)} className={inputCls} />
+      </label>
+      <p id="settings-password-requirements" className="settings-detail-note">{t("auth.passwordHint")}</p>
+      <Button type="submit" className="min-h-11" disabled={busy || !currentPassword || newPassword.length < 12}>{busy ? t("common.saving") : t("settings.changePassword")}</Button>
+    </form>
+  </Section>;
 }
 
 export function AuthorStatsSection() {
@@ -582,11 +587,11 @@ export function AuthorStatsSection() {
   const firstDay = days[0]?.date;
   const lastDay = days.at(-1)?.date;
   return (
-    <Section title={t("settings.statsTitle")} description={t("settings.statsBody")}>
+    <Section icon={Activity} title={t("settings.statsTitle")} description={t("settings.statsBody")}>
       {stats.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("settings.loadingStats")}</p>
-      : stats.isError ? <p role="alert" className="text-sm text-destructive">{t("settings.couldNotLoadStats")}</p>
-      : <>
-        <ul className="mb-5 flex flex-wrap gap-x-8 gap-y-3">
+      : stats.isError ? <p role="alert" className="settings-detail-alert">{t("settings.couldNotLoadStats")} <Button type="button" size="sm" variant="outline" onClick={() => void stats.refetch()}>{t("common.tryAgain")}</Button></p>
+      : !days.length ? <p className="settings-detail-note">{t("beta5.journalEmpty")}</p> : <>
+        <ul className="settings-metric-strip">
           {metrics.map(({ key, label, color }) => (
             <li key={key} className="text-sm text-muted-foreground">
               <svg aria-hidden="true" viewBox="0 0 10 10" className={`mr-2 inline size-2.5 ${color}`}>
@@ -598,7 +603,7 @@ export function AuthorStatsSection() {
           ))}
         </ul>
         {firstDay && lastDay && (
-          <figure>
+          <figure className="settings-stats-chart">
             <svg
               role="img"
               aria-label={t("settings.statsChartLabel", counts(totals))}
@@ -625,8 +630,14 @@ export function AuthorStatsSection() {
             </figcaption>
           </figure>
         )}
-        <ul className="sr-only">{days.map((day, index) => <li key={day.date}>{dayLabels[index]}</li>)}</ul>
       </>}
+      <details className="settings-detail-fold settings-stats-history">
+          <summary id="settings-stats-history" className="settings-detail-summary"><Activity aria-hidden="true" /><strong>{t("post.history")}</strong><ChevronDown className="settings-fold-arrow" aria-hidden="true" /></summary>
+          {stats.isPending || stats.isError || !days.length ? <p className="settings-detail-note">{t(stats.isPending ? "settings.loadingStats" : stats.isError ? "settings.couldNotLoadStats" : "beta5.journalEmpty")}</p> : <table><caption className="sr-only">{t("settings.statsTitle")}</caption>
+            <thead><tr><th scope="col">{t("beta5.journalDate")}</th>{metrics.map(metric => <th scope="col" key={metric.key}>{metric.label}</th>)}</tr></thead>
+            <tbody>{days.map(day => <tr key={day.date}><th scope="row">{formatDateOnly(day.date, language)}</th>{metrics.map(metric => <td key={metric.key}>{formatNumber(day[metric.key])}</td>)}</tr>)}</tbody>
+          </table>}
+      </details>
     </Section>
   );
 }
@@ -658,20 +669,21 @@ export function DiscoverySection({ user }: { user: { id: string } }) {
     onError: (e) => toast.error(tError(e)),
   }));
   return (
-    <Section title={t("extras.discoverSettingsTitle")} description={t("extras.discoverSettingsBody")}>
-      <div className="settings-groups space-y-6">
-        <div>
-          <h3 className="text-sm font-semibold">{t("extras.interestsTitle")}</h3>
+    <Section icon={Compass} title={t("extras.discoverSettingsTitle")} description={t("extras.discoverSettingsBody")}>
+      <div className="settings-detail-stack">
+        <section className="settings-detail-group">
+          <h3 id="settings-discover-interests" tabIndex={-1} className="settings-detail-label"><SlidersHorizontal aria-hidden="true" />{t("extras.interestsTitle")}</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("extras.interestsBody")}</p>
           <div className="mt-3"><InterestPicker /></div>
-        </div>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
-          <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.localRegionLabel")}
+        </section>
+        {profileQuery.isError && <p role="alert" className="settings-detail-alert">{t("extras.loadError")} <Button type="button" variant="outline" size="sm" onClick={() => void profileQuery.refetch()}>{t("common.tryAgain")}</Button></p>}
+        <form className="settings-detail-group settings-edit-row" onSubmit={(e) => { e.preventDefault(); saveRegion.mutate({ region: region.trim() || undefined }); }}>
+          <label id="settings-discover-region" tabIndex={-1} className={labelCls}><span className="settings-detail-label"><MapPin aria-hidden="true" />{t("extras.localRegionLabel")}</span>
             <input value={region} maxLength={80} disabled={!profileLoaded} onChange={(e) => setRegion(e.target.value)} placeholder={t("extras.localRegionPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveRegion.isPending || !profileLoaded}>{t("extras.localRegionSave")}</Button>
         </form>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
-          <label className={`${labelCls} min-w-[min(12rem,100%)] flex-1`}>{t("extras.musicStatusLabel")}
+        <form className="settings-detail-group settings-edit-row" onSubmit={(e) => { e.preventDefault(); saveMusic.mutate({ text: musicStatus.trim() || undefined }); }}>
+          <label id="settings-discover-music" tabIndex={-1} className={labelCls}><span className="settings-detail-label"><Music2 aria-hidden="true" />{t("extras.musicStatusLabel")}</span>
             <input value={musicStatus} maxLength={120} disabled={!profileLoaded} onChange={(e) => setMusicStatus(e.target.value)} placeholder={t("extras.musicStatusPlaceholder")} className={inputCls} /></label>
           <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={saveMusic.isPending || !profileLoaded}>{t("extras.musicStatusSave")}</Button>
         </form>

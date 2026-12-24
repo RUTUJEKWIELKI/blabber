@@ -226,3 +226,12 @@ test("elapsed schedules are rejected before writes and pending schedules do not 
   await f.post.create({ ...post, scheduledAt: new Date("2099-01-01").toISOString() });
   assert.deepEqual(f.events, ["post", "policy", "commit"]);
 });
+
+
+test("legacy chat presigns from stale clients require an explicit conversation before any storage work", async () => {
+  const f = fixture();
+  await assert.rejects(f.upload.createPresignedUpload({
+    purpose: "chat", contentType: "image/png", size: 12,
+  }), {code: "PRECONDITION_FAILED"});
+  assert.deepEqual(f.events, []);
+});

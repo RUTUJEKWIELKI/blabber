@@ -1,9 +1,10 @@
 import { Button } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { UserAvatar } from "@/components/user-avatar";
+import { usePickerSearch } from "@/lib/picker-search";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -59,17 +60,19 @@ export function BookmarkPostPicker({
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const trimmed = query.trim();
+  const search = usePickerSearch(query);
+  const trimmed = search.query;
+  const listRef = useRef<HTMLDivElement>(null);
   const posts = useQuery({
     ...trpc.post.list.queryOptions({
       limit: 50,
       bookmarkedOnly,
       ...(trimmed ? { query: trimmed.slice(0, 100) } : {}),
     }),
-    enabled,
+    enabled: enabled && !search.waiting,
   });
   const items = filterPickablePosts(
-    ((posts.data?.items ?? []) as unknown as PickablePost[]).filter(Boolean),
+    ((search.waiting ? [] : posts.data?.items ?? []) as unknown as PickablePost[]).filter(Boolean),
     // Server already matched the query; local filter only narrows the
     // un-searched first page while typing feedback is instant.
     posts.isFetching && trimmed ? "" : trimmed,
@@ -108,20 +111,21 @@ export function BookmarkPostPicker({
         {t(bookmarkedOnly ? "bookmarks.pickPost" : "ia.pickPost")}
         <span className="relative mt-1 block">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
             value={query}
             maxLength={100}
+            onKeyDown={(event) => {if (event.key === "ArrowDown" && items.length) {event.preventDefault();listRef.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();}}}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(bookmarkedOnly ? "bookmarks.pickPostSearch" : "ia.pickPostSearch")}
-            className="min-h-11 w-full rounded-xl border border-border bg-card pr-3 pl-10 text-base"
+            className="min-h-11 w-full rounded-xl border border-border bg-card pe-3 ps-10 text-base"
           />
         </span>
       </label>
-      <div className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-border" role="listbox" aria-label={t(bookmarkedOnly ? "bookmarks.pickPost" : "ia.pickPost")}>
-        {posts.isPending ? (
+      <div ref={listRef} className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-border bg-card" role="listbox" aria-busy={search.waiting || posts.isPending} onKeyDown={(event) => { if (!["ArrowDown","ArrowUp","Home","End"].includes(event.key)) return; const options=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')); if(!options.length)return; event.preventDefault(); const index=options.indexOf(document.activeElement as HTMLButtonElement); const next=event.key==="Home"?0:event.key==="End"?options.length-1:event.key==="ArrowDown"?Math.min(index+1,options.length-1):Math.max(index-1,0);options[next]?.focus(); }} aria-label={t(bookmarkedOnly ? "bookmarks.pickPost" : "ia.pickPost")}>
+        {search.waiting || posts.isPending ? (
           <p className="px-3 py-4 text-sm text-muted-foreground" role="status">
             {t("common.loading")}
           </p>
@@ -140,7 +144,7 @@ export function BookmarkPostPicker({
                   role="option"
                   aria-selected={false}
                   onClick={() => onSelect(post)}
-                  className="flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-3 px-3 py-2.5 text-start transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
                   {post.imageUrl ? (
                     <img src={post.imageUrl} alt="" className="size-10 shrink-0 rounded-[10px] object-cover" />

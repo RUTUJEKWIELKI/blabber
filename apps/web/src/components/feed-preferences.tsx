@@ -6,6 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LANGUAGE_NAMES, useI18n } from "@/lib/i18n";
+import { liveFeedPreferences } from "@/lib/feed-preview";
+import { discoveryCopy } from "@/lib/i18n/feed-discovery";
+import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 import { labelCls, useInterestName } from "./extras/shared";
 
@@ -14,7 +17,8 @@ type Choice = "more" | "less";
 // Key by viewer at the call site. No browser storage, anonymous profile
 // defaults, exposure logging or public interest mutations.
 export function FeedPreferencePanel({ viewerId }: { viewerId: string }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const live = liveFeedPreferences();
   const topicName = useInterestName();
   const client = useQueryClient();
   const [draft, setDraft] = useState<FeedPreferences | null>(null);
@@ -25,7 +29,10 @@ export function FeedPreferencePanel({ viewerId }: { viewerId: string }) {
     retry: false,
     gcTime: 0,
     onSuccess: (preferences) => {
+      const current = cachedViewer(client);
+      if (current !== undefined && current !== viewerId) return;
       client.setQueryData(query.queryKey, (old) => old && { ...old, preferences });
+      if (live) void client.invalidateQueries({ queryKey: trpc.post.list.pathKey() });
       setDraft(null);
     },
   }));
@@ -55,12 +62,12 @@ export function FeedPreferencePanel({ viewerId }: { viewerId: string }) {
   };
 
   return (
-    <form className="space-y-4" onSubmit={(event) => {
+    <form id="feed-preferences" className="scroll-mt-20 space-y-4" onSubmit={(event) => {
       event.preventDefault();
       if (draft && !save.isPending && !conflict) save.mutate({ viewerId, preferences: draft });
     }}>
-      <h3 className="text-sm font-semibold">{t("feedPrefs.title")}</h3>
-      <p className="text-sm leading-6 text-muted-foreground">{t("feedPrefs.body")}</p>
+      <h3 className="text-sm font-semibold">{live ? t("home.forYou") : t("feedPrefs.title")}</h3>
+      <p className="text-sm leading-6 text-muted-foreground">{live ? discoveryCopy[language][2] : t("feedPrefs.body")}</p>
       <fieldset className="space-y-3" disabled={save.isPending || conflict || result.isFetching}>
         <legend className={labelCls}>{t("feedPrefs.languages")}</legend>
         <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -35,6 +35,14 @@ describe("reconcileMessages", () => {
     expect(reconcileMessages(server, optimistic).map((m) => m.id)).toEqual(["m1", "local-c2"]);
   });
 
+  it("does not reconcile another participant's equal client receipt", () => {
+    const mine = { id: "local", senderId: "alice", clientMessageId: "same", createdAt: at(1) };
+    const peer = { ...mine, id: "server-peer", senderId: "bob" };
+    expect(reconcileMessages([peer], [mine])).toHaveLength(2);
+    expect(reconcileMessages([peer, { ...mine, id: "server-own" }], [mine]).map(row => row.id))
+      .toEqual(["server-own", "server-peer"]);
+  });
+
   it("dedupes by id and sorts chronologically", () => {
     const server = [
       { id: "m2", createdAt: at(2) },

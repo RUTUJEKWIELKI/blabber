@@ -19,7 +19,7 @@ const PROVIDERS = [
  * OAuth buttons, rendered only for providers the server actually has
  * keys for (account.providers). No keys = no buttons, no dead ends.
  */
-export function OAuthButtons({ returnTo }: { returnTo?: string }) {
+export function OAuthButtons({ returnTo, identityFlow = false }: { returnTo?: string; identityFlow?: boolean }) {
   const { t, tError } = useI18n();
   const providers = useQuery(trpc.account.providers.queryOptions());
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function OAuthButtons({ returnTo }: { returnTo?: string }) {
     try {
       const result: any = await (authClient as any).signIn.social({
         provider,
-        callbackURL: `${window.location.origin}${getAuthDestination(returnTo)}`,
+        callbackURL: `${window.location.origin}${identityFlow ? "/identity/login" : getAuthDestination(returnTo)}`,
       });
       if (result?.error) throw new Error(result.error.message);
       if (result?.data?.url) window.location.assign(result.data.url);

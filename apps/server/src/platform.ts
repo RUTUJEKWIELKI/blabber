@@ -581,7 +581,12 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
         posts: await fetchFeedPosts(tx, at, {}, 500),
       };
     });
-    const entries: SitemapEntry[] = [{ loc: web + "/" }, { loc: server + "/s/explore" }];
+    // Only index published informational pages; unfinished legal drafts
+    // deliberately remain outside the sitemap until approved.
+    const entries: SitemapEntry[] = [
+      { loc: web + "/" }, { loc: web + "/compare" }, { loc: web + "/changelog" },
+      { loc: server + "/s/explore" },
+    ];
     for (const user of users) {
       if (!user.username) continue;
       entries.push({

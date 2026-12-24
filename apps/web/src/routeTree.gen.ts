@@ -12,12 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as ChangelogRouteImport } from './routes/changelog'
+import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
+import { Route as CompareRouteImport } from './routes/compare'
+import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NeonSignupRouteImport } from './routes/neon-signup'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAdminRouteImport } from './routes/_auth/admin'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthAskRouteImport } from './routes/_auth/ask'
@@ -42,14 +47,18 @@ import { Route as AuthPersonalizeRouteImport } from './routes/_auth/personalize'
 import { Route as AuthPlayRouteImport } from './routes/_auth/play'
 import { Route as AuthProjectsRouteImport } from './routes/_auth/projects'
 import { Route as AuthSearchRouteImport } from './routes/_auth/search'
+import { Route as AuthSecureMessagesRouteImport } from './routes/_auth/secure-messages'
 import { Route as AuthSettingsRouteImport } from './routes/_auth/settings'
 import { Route as AuthSpacesRouteImport } from './routes/_auth/spaces'
 import { Route as AuthStatusRouteImport } from './routes/_auth/status'
 import { Route as AuthStudioRouteImport } from './routes/_auth/studio'
 import { Route as AuthTimeCapsuleRouteImport } from './routes/_auth/time-capsule'
+import { Route as IdentityConsentRouteImport } from './routes/identity/consent'
+import { Route as IdentityLoginRouteImport } from './routes/identity/login'
 import { Route as AuthBotsBotIdRouteImport } from './routes/_auth/bots.$botId'
 import { Route as AuthMessagesIndexRouteImport } from './routes/_auth/messages.index'
 import { Route as AuthMessagesConversationIdRouteImport } from './routes/_auth/messages.$conversationId'
+import { Route as AuthMessagesIncommonRouteImport } from './routes/_auth/messages.incommon'
 import { Route as AuthPostsPostIdRouteImport } from './routes/_auth/posts.$postId'
 import { Route as AuthProfileIndexRouteImport } from './routes/_auth/profile.index'
 import { Route as AuthProfileProfileIdRouteImport } from './routes/_auth/profile.$profileId'
@@ -69,6 +78,21 @@ const AuthRouteRoute = AuthRouteRouteImport.update({
 const ChangelogRoute = ChangelogRouteImport.update({
   id: '/changelog',
   path: '/changelog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
+  id: '/community-guidelines',
+  path: '/community-guidelines',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -91,6 +115,11 @@ const NeonSignupRoute = NeonSignupRouteImport.update({
   path: '/neon-signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -99,6 +128,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthAdminRoute = AuthAdminRouteImport.update({
@@ -221,6 +255,11 @@ const AuthSearchRoute = AuthSearchRouteImport.update({
   path: '/search',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthSecureMessagesRoute = AuthSecureMessagesRouteImport.update({
+  id: '/secure-messages',
+  path: '/secure-messages',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthSettingsRoute = AuthSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -246,6 +285,16 @@ const AuthTimeCapsuleRoute = AuthTimeCapsuleRouteImport.update({
   path: '/time-capsule',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const IdentityConsentRoute = IdentityConsentRouteImport.update({
+  id: '/identity/consent',
+  path: '/identity/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IdentityLoginRoute = IdentityLoginRouteImport.update({
+  id: '/identity/login',
+  path: '/identity/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthBotsBotIdRoute = AuthBotsBotIdRouteImport.update({
   id: '/bots/$botId',
   path: '/bots/$botId',
@@ -262,6 +311,11 @@ const AuthMessagesConversationIdRoute =
     path: '/messages/$conversationId',
     getParentRoute: () => AuthRouteRoute,
   } as any)
+const AuthMessagesIncommonRoute = AuthMessagesIncommonRouteImport.update({
+  id: '/messages/incommon',
+  path: '/messages/incommon',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthPostsPostIdRoute = AuthPostsPostIdRouteImport.update({
   id: '/posts/$postId',
   path: '/posts/$postId',
@@ -297,12 +351,17 @@ const AuthUsersByUsernameUsernameRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin': typeof AuthAdminRoute
   '/apps': typeof AuthAppsRoute
   '/ask': typeof AuthAskRoute
@@ -327,13 +386,17 @@ export interface FileRoutesByFullPath {
   '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
+  '/secure-messages': typeof AuthSecureMessagesRoute
   '/settings': typeof AuthSettingsRoute
   '/spaces': typeof AuthSpacesRoute
   '/status': typeof AuthStatusRoute
   '/studio': typeof AuthStudioRoute
   '/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
@@ -345,12 +408,17 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin': typeof AuthAdminRoute
   '/apps': typeof AuthAppsRoute
   '/ask': typeof AuthAskRoute
@@ -375,13 +443,17 @@ export interface FileRoutesByTo {
   '/play': typeof AuthPlayRoute
   '/projects': typeof AuthProjectsRoute
   '/search': typeof AuthSearchRoute
+  '/secure-messages': typeof AuthSecureMessagesRoute
   '/settings': typeof AuthSettingsRoute
   '/spaces': typeof AuthSpacesRoute
   '/status': typeof AuthStatusRoute
   '/studio': typeof AuthStudioRoute
   '/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/bots/$botId': typeof AuthBotsBotIdRoute
   '/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/tags/$tag': typeof AuthTagsTagRoute
@@ -395,12 +467,17 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteRouteWithChildren
   '/changelog': typeof ChangelogRoute
+  '/community-guidelines': typeof CommunityGuidelinesRoute
+  '/compare': typeof CompareRoute
+  '/cookies': typeof CookiesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/neon-signup': typeof NeonSignupRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/_auth/admin': typeof AuthAdminRoute
   '/_auth/apps': typeof AuthAppsRoute
   '/_auth/ask': typeof AuthAskRoute
@@ -425,13 +502,17 @@ export interface FileRoutesById {
   '/_auth/play': typeof AuthPlayRoute
   '/_auth/projects': typeof AuthProjectsRoute
   '/_auth/search': typeof AuthSearchRoute
+  '/_auth/secure-messages': typeof AuthSecureMessagesRoute
   '/_auth/settings': typeof AuthSettingsRoute
   '/_auth/spaces': typeof AuthSpacesRoute
   '/_auth/status': typeof AuthStatusRoute
   '/_auth/studio': typeof AuthStudioRoute
   '/_auth/time-capsule': typeof AuthTimeCapsuleRoute
+  '/identity/consent': typeof IdentityConsentRoute
+  '/identity/login': typeof IdentityLoginRoute
   '/_auth/bots/$botId': typeof AuthBotsBotIdRoute
   '/_auth/messages/$conversationId': typeof AuthMessagesConversationIdRoute
+  '/_auth/messages/incommon': typeof AuthMessagesIncommonRoute
   '/_auth/posts/$postId': typeof AuthPostsPostIdRoute
   '/_auth/profile/$profileId': typeof AuthProfileProfileIdRoute
   '/_auth/tags/$tag': typeof AuthTagsTagRoute
@@ -445,12 +526,17 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/admin'
     | '/apps'
     | '/ask'
@@ -475,13 +561,17 @@ export interface FileRouteTypes {
     | '/play'
     | '/projects'
     | '/search'
+    | '/secure-messages'
     | '/settings'
     | '/spaces'
     | '/status'
     | '/studio'
     | '/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/bots/$botId'
     | '/messages/$conversationId'
+    | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
     | '/tags/$tag'
@@ -493,12 +583,17 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/admin'
     | '/apps'
     | '/ask'
@@ -523,13 +618,17 @@ export interface FileRouteTypes {
     | '/play'
     | '/projects'
     | '/search'
+    | '/secure-messages'
     | '/settings'
     | '/spaces'
     | '/status'
     | '/studio'
     | '/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/bots/$botId'
     | '/messages/$conversationId'
+    | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
     | '/tags/$tag'
@@ -542,12 +641,17 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/changelog'
+    | '/community-guidelines'
+    | '/compare'
+    | '/cookies'
     | '/forgot-password'
     | '/help'
     | '/login'
     | '/neon-signup'
+    | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/terms'
     | '/_auth/admin'
     | '/_auth/apps'
     | '/_auth/ask'
@@ -572,13 +676,17 @@ export interface FileRouteTypes {
     | '/_auth/play'
     | '/_auth/projects'
     | '/_auth/search'
+    | '/_auth/secure-messages'
     | '/_auth/settings'
     | '/_auth/spaces'
     | '/_auth/status'
     | '/_auth/studio'
     | '/_auth/time-capsule'
+    | '/identity/consent'
+    | '/identity/login'
     | '/_auth/bots/$botId'
     | '/_auth/messages/$conversationId'
+    | '/_auth/messages/incommon'
     | '/_auth/posts/$postId'
     | '/_auth/profile/$profileId'
     | '/_auth/tags/$tag'
@@ -592,12 +700,19 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   ChangelogRoute: typeof ChangelogRoute
+  CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
+  CompareRoute: typeof CompareRoute
+  CookiesRoute: typeof CookiesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   NeonSignupRoute: typeof NeonSignupRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsRoute: typeof TermsRoute
+  IdentityConsentRoute: typeof IdentityConsentRoute
+  IdentityLoginRoute: typeof IdentityLoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -621,6 +736,27 @@ declare module '@tanstack/react-router' {
       path: '/changelog'
       fullPath: '/changelog'
       preLoaderRoute: typeof ChangelogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community-guidelines': {
+      id: '/community-guidelines'
+      path: '/community-guidelines'
+      fullPath: '/community-guidelines'
+      preLoaderRoute: typeof CommunityGuidelinesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -651,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NeonSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -663,6 +806,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/admin': {
@@ -833,6 +983,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSearchRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/secure-messages': {
+      id: '/_auth/secure-messages'
+      path: '/secure-messages'
+      fullPath: '/secure-messages'
+      preLoaderRoute: typeof AuthSecureMessagesRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/settings': {
       id: '/_auth/settings'
       path: '/settings'
@@ -868,6 +1025,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTimeCapsuleRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/identity/consent': {
+      id: '/identity/consent'
+      path: '/identity/consent'
+      fullPath: '/identity/consent'
+      preLoaderRoute: typeof IdentityConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/identity/login': {
+      id: '/identity/login'
+      path: '/identity/login'
+      fullPath: '/identity/login'
+      preLoaderRoute: typeof IdentityLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_auth/bots/$botId': {
       id: '/_auth/bots/$botId'
       path: '/bots/$botId'
@@ -887,6 +1058,13 @@ declare module '@tanstack/react-router' {
       path: '/messages/$conversationId'
       fullPath: '/messages/$conversationId'
       preLoaderRoute: typeof AuthMessagesConversationIdRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/messages/incommon': {
+      id: '/_auth/messages/incommon'
+      path: '/messages/incommon'
+      fullPath: '/messages/incommon'
+      preLoaderRoute: typeof AuthMessagesIncommonRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_auth/posts/$postId': {
@@ -959,6 +1137,7 @@ interface AuthRouteRouteChildren {
   AuthPlayRoute: typeof AuthPlayRoute
   AuthProjectsRoute: typeof AuthProjectsRoute
   AuthSearchRoute: typeof AuthSearchRoute
+  AuthSecureMessagesRoute: typeof AuthSecureMessagesRoute
   AuthSettingsRoute: typeof AuthSettingsRoute
   AuthSpacesRoute: typeof AuthSpacesRoute
   AuthStatusRoute: typeof AuthStatusRoute
@@ -966,6 +1145,7 @@ interface AuthRouteRouteChildren {
   AuthTimeCapsuleRoute: typeof AuthTimeCapsuleRoute
   AuthBotsBotIdRoute: typeof AuthBotsBotIdRoute
   AuthMessagesConversationIdRoute: typeof AuthMessagesConversationIdRoute
+  AuthMessagesIncommonRoute: typeof AuthMessagesIncommonRoute
   AuthPostsPostIdRoute: typeof AuthPostsPostIdRoute
   AuthProfileProfileIdRoute: typeof AuthProfileProfileIdRoute
   AuthTagsTagRoute: typeof AuthTagsTagRoute
@@ -1000,6 +1180,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthPlayRoute: AuthPlayRoute,
   AuthProjectsRoute: AuthProjectsRoute,
   AuthSearchRoute: AuthSearchRoute,
+  AuthSecureMessagesRoute: AuthSecureMessagesRoute,
   AuthSettingsRoute: AuthSettingsRoute,
   AuthSpacesRoute: AuthSpacesRoute,
   AuthStatusRoute: AuthStatusRoute,
@@ -1007,6 +1188,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthTimeCapsuleRoute: AuthTimeCapsuleRoute,
   AuthBotsBotIdRoute: AuthBotsBotIdRoute,
   AuthMessagesConversationIdRoute: AuthMessagesConversationIdRoute,
+  AuthMessagesIncommonRoute: AuthMessagesIncommonRoute,
   AuthPostsPostIdRoute: AuthPostsPostIdRoute,
   AuthProfileProfileIdRoute: AuthProfileProfileIdRoute,
   AuthTagsTagRoute: AuthTagsTagRoute,
@@ -1024,12 +1206,19 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRouteRoute: AuthRouteRouteWithChildren,
   ChangelogRoute: ChangelogRoute,
+  CommunityGuidelinesRoute: CommunityGuidelinesRoute,
+  CompareRoute: CompareRoute,
+  CookiesRoute: CookiesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   NeonSignupRoute: NeonSignupRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsRoute: TermsRoute,
+  IdentityConsentRoute: IdentityConsentRoute,
+  IdentityLoginRoute: IdentityLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

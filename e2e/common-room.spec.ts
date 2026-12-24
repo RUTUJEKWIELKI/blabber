@@ -13,6 +13,26 @@ test("Common Room and inbox stay usable from 320px to a wide desktop", async ({ 
     await expect(doors.getByRole("link", { name: "Spaces", exact: true })).toBeVisible();
     await expect(doors.getByRole("link", { name: "Friends", exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 320 || width === 1440) {
+      const feedTools = page.locator(".stream-toolbar");
+      const directStories = feedTools.getByRole("button", { name: "Stories", exact: true });
+      if (width === 320) {
+        await expect(directStories).toBeHidden();
+        await feedTools.getByRole("button", { name: "More…", exact: true }).press("Enter");
+        const notes = page.getByRole("menuitem", { name: "Notes", exact: true });
+        await expect(notes).toBeVisible();
+        await notes.click();
+        await expect(page.locator("#feed-notes-panel")).toBeVisible();
+        await feedTools.getByRole("tab", { name: "For you" }).click();
+        await expect(page.locator("#feed-notes-panel")).toBeHidden();
+      } else {
+        await directStories.click();
+        await expect(directStories).toHaveAttribute("aria-expanded", "true");
+        await expect(page.locator("#feed-stories-panel")).toBeVisible();
+        await directStories.click();
+        await expect(page.locator("#feed-stories-panel")).toBeHidden();
+      }
+    }
     if (width >= 1440) {
       await test.step(`The masthead, feed controls and composer share one compact reading column at ${width}px`, async () => {
         const masthead = page.locator(".room-masthead");
