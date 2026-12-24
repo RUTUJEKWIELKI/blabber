@@ -52,7 +52,14 @@ jobs:
           archive="$fixture/embedded-postgres-linux-x64-16.16.0-beta.19.tgz"
           echo "33382bdef1076290dd1213b7b66711c9dddb7ccaba5ed78eead0a967e9dd43d1  $archive" | sha256sum --check --status
           tar -xzf "$archive" -C "$fixture"
+          # npm skips package lifecycle scripts for the checksum-pinned archive.
+          # Restore the relative shared-library links explicitly before running
+          # any PostgreSQL executable (otherwise initdb exits 127).
+          node "$fixture/package/scripts/hydrate-symlinks.js"
           test -x "$fixture/package/native/bin/initdb"
+          for executable in initdb postgres pg_ctl; do
+            LD_LIBRARY_PATH="$fixture/package/native/lib" "$fixture/package/native/bin/$executable" --version
+          done
           test -f "$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
           {
             echo "NATIVE_MLS_PG_BIN_DIR=$fixture/package/native/bin"
