@@ -1,4 +1,7 @@
-// There is no production rollout or remote experiment switch.
+/** Build-time opt-in. The server independently checks its runtime switch. */
+export function liveFeedPreferences() {
+  return import.meta.env.VITE_FOR_YOU_PREFERENCES_ENABLED === "true";
+}
 export function previewFeedPreferences() {
-  return import.meta.env.DEV && import.meta.env.VITE_FOR_YOU_PREVIEW === "true";
+  return liveFeedPreferences() || (import.meta.env.DEV && import.meta.env.VITE_FOR_YOU_PREVIEW === "true");
 }

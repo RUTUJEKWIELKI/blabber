@@ -1,0 +1,31 @@
+import type { LanguagePreference } from "@/lib/preferences";
+
+// Sort label, its explanation, and the live account-preferences disclosure.
+export const discoveryCopy = {
+  en: ["New voices", "Make room for smaller creators who post about your interests.", "These private choices shape your For You feed, not Following. Posts without a language label are still included."],
+  pl: ["Nowe głosy", "Odkrywaj mniejszych twórców piszących o tym, co Cię interesuje.", "Te prywatne ustawienia dotyczą kanału Dla Ciebie, nie kanału Obserwowani. Wpisy bez oznaczenia języka nadal się pojawiają."],
+  de: ["Neue Stimmen", "Entdecke kleinere Accounts, die über deine Interessen schreiben.", "Diese privaten Einstellungen gelten für „Für dich“, nicht für „Gefolgt“. Beiträge ohne Sprachangabe bleiben sichtbar."],
+  fr: ["Nouvelles voix", "Découvrez de petits comptes qui parlent de vos centres d’intérêt.", "Ces choix privés concernent le fil Pour vous, pas vos abonnements. Les publications sans langue indiquée restent incluses."],
+  es: ["Nuevas voces", "Descubre cuentas pequeñas que publican sobre tus intereses.", "Estas preferencias privadas se aplican a Para ti, no a Siguiendo. Se incluyen las publicaciones sin idioma indicado."],
+  uk: ["Нові голоси", "Знаходьте невеликих авторів, які пишуть про ваші інтереси.", "Ці приватні налаштування стосуються стрічки «Для вас», але не підписок. Дописи без вказаної мови залишаються."],
+  it: ["Nuove voci", "Scopri piccoli creator che parlano dei tuoi interessi.", "Queste preferenze private riguardano il feed Per te, non gli account seguiti. I post senza lingua indicata restano inclusi."],
+  "pt-BR": ["Novas vozes", "Descubra criadores menores que falam sobre seus interesses.", "Essas escolhas privadas afetam o feed Para você, não o Seguindo. Postagens sem idioma indicado continuam incluídas."],
+  nl: ["Nieuwe stemmen", "Ontdek kleinere makers die over jouw interesses schrijven.", "Deze privékeuzes gelden voor Voor jou, niet voor Volgend. Berichten zonder taal blijven zichtbaar."],
+  cs: ["Nové hlasy", "Objevujte menší tvůrce, kteří píší o vašich zájmech.", "Tyto soukromé volby platí pro kanál Pro vás, ne pro Sledované. Příspěvky bez uvedeného jazyka zůstávají."],
+  sv: ["Nya röster", "Upptäck mindre kreatörer som skriver om dina intressen.", "Dina privata val påverkar För dig, inte Följer. Inlägg utan angivet språk visas fortfarande."],
+  tr: ["Yeni sesler", "İlgi alanların hakkında yazan küçük hesapları keşfet.", "Bu özel tercihler Sana Özel akışını etkiler; Takip Edilenler değişmez. Dili belirtilmeyen gönderiler de gösterilir."],
+  ja: ["新しい声", "興味のある話題を投稿する小規模なアカウントを見つけましょう。", "この非公開の設定は「おすすめ」にのみ反映され、「フォロー中」には影響しません。言語を指定していない投稿も表示されます。"],
+  ko: ["새로운 목소리", "관심 있는 주제로 글을 쓰는 작은 계정을 만나 보세요.", "이 비공개 설정은 추천 피드에만 적용되며 팔로잉 피드에는 영향을 주지 않습니다. 언어가 지정되지 않은 게시물도 표시됩니다."],
+  id: ["Suara baru", "Temukan kreator kecil yang membahas minatmu.", "Pilihan pribadi ini memengaruhi Untuk Anda, bukan Mengikuti. Postingan tanpa label bahasa tetap ditampilkan."],
+  vi: ["Tiếng nói mới", "Khám phá các nhà sáng tạo nhỏ viết về sở thích của bạn.", "Các lựa chọn riêng tư này áp dụng cho Dành cho bạn, không áp dụng cho Đang theo dõi. Bài viết chưa chọn ngôn ngữ vẫn xuất hiện."],
+  th: ["เสียงใหม่", "ค้นพบครีเอเตอร์รายเล็กที่โพสต์เรื่องที่คุณสนใจ", "ตัวเลือกส่วนตัวเหล่านี้มีผลกับฟีดสำหรับคุณ ไม่กระทบฟีดที่กำลังติดตาม โพสต์ที่ไม่ระบุภาษายังคงแสดงอยู่"],
+  hi: ["नई आवाज़ें", "अपनी पसंद के विषयों पर लिखने वाले छोटे क्रिएटर्स को खोजें।", "ये निजी विकल्प सिर्फ़ आपके लिए फ़ीड पर लागू होते हैं, फ़ॉलोइंग पर नहीं। बिना भाषा वाले पोस्ट भी दिखेंगे।"],
+  ro: ["Voci noi", "Descoperă creatori mici care scriu despre interesele tale.", "Aceste opțiuni private afectează fluxul Pentru tine, nu conturile urmărite. Postările fără limbă specificată rămân incluse."],
+  el: ["Νέες φωνές", "Ανακάλυψε μικρότερους δημιουργούς που γράφουν για τα ενδιαφέροντά σου.", "Αυτές οι ιδιωτικές επιλογές αφορούν τη ροή Για εσένα και όχι τη ροή Ακολουθείς. Οι αναρτήσεις χωρίς γλώσσα εξακολουθούν να εμφανίζονται."],
+  hu: ["Új hangok", "Fedezz fel kisebb alkotókat, akik az érdeklődési köreidről írnak.", "Ezek a privát beállítások a Neked hírfolyamra vonatkoznak, a Követésekre nem. A nyelvi jelölés nélküli bejegyzések továbbra is láthatók."],
+  da: ["Nye stemmer", "Opdag mindre profiler, der skriver om dine interesser.", "Disse private valg gælder For dig, ikke Følger. Opslag uden angivet sprog vises stadig."],
+  fi: ["Uusia ääniä", "Löydä pienempiä sisällöntuottajia, jotka kirjoittavat kiinnostuksenkohteistasi.", "Nämä yksityiset valinnat koskevat Sinulle-syötettä, eivät seurattuja. Julkaisut, joiden kieltä ei ole määritetty, näytetään edelleen."],
+  nb: ["Nye stemmer", "Oppdag mindre skapere som skriver om interessene dine.", "Disse private valgene gjelder For deg, ikke Følger. Innlegg uten angitt språk vises fortsatt."],
+  "zh-Hans": ["新声音", "发现分享你感兴趣话题的小众创作者。", "这些私密偏好只影响推荐动态，不影响关注动态。未标注语言的帖子仍会显示。"],
+  "zh-Hant": ["新聲音", "探索分享你感興趣話題的小眾創作者。", "這些私人偏好只影響推薦動態，不影響追蹤動態。未標註語言的貼文仍會顯示。"],
+} as const satisfies Record<LanguagePreference, readonly [string, string, string]>;

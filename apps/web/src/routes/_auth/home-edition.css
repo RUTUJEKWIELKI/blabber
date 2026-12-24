@@ -1,0 +1,120 @@
+/* One reading column: a quiet room sign, a place to write, then the stream.
+   Remain inside the existing Home inset and accent/contrast system. */
+.home-stream .edition-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding: .2rem 0;
+  margin-block: clamp(.85rem, 2vw, 1.4rem) .75rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.edition-room .room-masthead-mark {
+  display: block;
+  flex: none;
+  inline-size: 2.75rem;
+  padding: .32rem;
+  color: var(--primary-text);
+  border: 0;
+  border-radius: .75rem .75rem .75rem .2rem;
+  background: var(--accent);
+  transform: none;
+}
+.edition-room .room-masthead-copy { flex: 1 1 18rem; }
+.edition-room .room-masthead-title {
+  font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.edition-room .room-masthead-copy p { margin-block-start: .2rem; line-height: 1.45; }
+.edition-room .room-doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .55rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0;
+}
+.edition-room .room-doors a {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .35rem;
+  min-block-size: max(44px, 2.75rem);
+  max-inline-size: 100%;
+  padding: .15rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: .82rem;
+  line-height: 1.25;
+  text-align: start;
+}
+.edition-room .room-doors a:hover { color: var(--primary-text); text-decoration: underline; text-underline-offset: .2em; }
+.edition-room .room-door-icon { inline-size: auto; block-size: auto; background: none; }
+.edition-room .room-door-mark { inline-size: 1rem; block-size: 1rem; }
+@media (width < 32rem) {
+  .edition-room .room-masthead-mark { display: none; }
+  .edition-room .room-masthead-copy { flex-basis: 100%; }
+}
+
+.home-stream .edition-toolbar {
+  container: edition-tools / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem .5rem;
+  margin-block-start: .85rem;
+  padding: .25rem;
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--background);
+}
+.edition-feed-switch {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--muted);
+}
+.edition-feed-switch [role="tab"], .edition-tool {
+  min-block-size: max(44px, 2.75rem);
+  min-inline-size: 44px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  font-weight: 580;
+  cursor: pointer;
+}
+.edition-feed-switch [role="tab"] { padding: .35rem .8rem; border-radius: .65rem; }
+.edition-feed-switch [role="tab"]:hover:not(:disabled), .edition-tool:hover { color: var(--foreground); }
+.edition-feed-switch [role="tab"][aria-selected="true"] { background: var(--card); color: var(--foreground); font-weight: 720; box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 14%, transparent); }
+.edition-feed-switch [role="tab"]:disabled { cursor: not-allowed; opacity: .6; }
+.edition-feed-tools { display: flex; min-inline-size: 0; max-inline-size: 100%; flex-wrap: wrap; margin-inline-start: auto; }
+.edition-tool { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; max-inline-size: 100%; border-radius: .65rem; padding: .35rem .65rem; }
+.edition-tool svg { inline-size: 1rem; block-size: 1rem; flex: none; }
+.edition-tool:hover { background: var(--muted); }
+.edition-tool[data-active], .edition-tool[aria-expanded="true"] { color: var(--primary-text); background: var(--accent); }
+.edition-feed-switch button:focus-visible, .edition-tool:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.edition-filters { padding: .65rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--card); }
+.edition-tool.edition-extra { display: none; }
+@container edition-tools (min-width: 38rem) {
+  .edition-tool.edition-extra { display: inline-flex; }
+}
+@container edition-tools (max-width: 34rem) {
+  .edition-tool { padding: .35rem; }
+  .edition-tool span { display: none; }
+  .edition-feed-switch [role="tab"] { padding-inline: .65rem; }
+}
+@media (forced-colors: active) {
+  .edition-feed-switch [role="tab"][aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getOnboardingState,
+  setOnboardingState,
   groupCommands,
   moveCommandSelection,
   parseOnboardingState,
@@ -39,6 +41,21 @@ describe("onboarding state", () => {
       step: 3,
     });
     expect(parseOnboardingState("not json")).toEqual({ status: "pending", step: 0 });
+  });
+
+  it("keeps dismissal and resumed steps separate on shared devices", () => {
+    localStorage.clear();
+    localStorage.setItem("incommon:onboarding", JSON.stringify({ status: "done", step: 1 }));
+    expect(getOnboardingState("second")).toEqual({ status: "pending", step: 0 });
+    setOnboardingState("first", { status: "dismissed", step: 2 });
+    setOnboardingState("second", { status: "pending", step: 2 });
+    expect(getOnboardingState("first").status).toBe("dismissed");
+    const resume = { state: getOnboardingState("second"), interests: ["music"] };
+    expect(shouldRedirectToOnboarding({ ...resume, pathname: "/home" })).toBe(true);
+    for (const pathname of ["/spaces", "/messages", "/profile/profile-id", "/onboarding"]) {
+      expect(shouldRedirectToOnboarding({ ...resume, pathname })).toBe(false);
+    }
+    localStorage.clear();
   });
 
   it("does not interrupt the original discussion or discard later onboarding", () => {

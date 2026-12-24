@@ -7,11 +7,12 @@ import {
   ViewOptionsPopover,
 } from "fumadocs-ui/layouts/docs/page";
 import { createRelativeLink } from "fumadocs-ui/mdx";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getMDXComponents } from "@/components/mdx";
-import { getPageImageUrl, gitConfig } from "@/lib/shared";
+import { appName, docsRoute, getPageImageUrl, gitConfig } from "@/lib/shared";
 import { source } from "@/lib/source";
 
 export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
@@ -24,15 +25,21 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
 
   return (
     <DocsPage toc={toc} full={page.data.full}>
-      <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
-      <div className="flex flex-row gap-2 items-center border-b pb-6">
+      <header className="guide-jacket">
+        <div className="guide-imprint">
+          <span aria-hidden="true" className="guide-mark"><i /><i /><i /></span>
+          {page.url !== docsRoute ? <Link href={docsRoute}>{appName}</Link> : <span>{appName}</span>}
+        </div>
+        <DocsTitle>{page.data.title}</DocsTitle>
+      <DocsDescription className="guide-description">{page.data.description}</DocsDescription>
+      <div className="guide-actions">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
           githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/apps/fumadocs/content/docs/${encodeURI(page.path)}`}
         />
       </div>
+      </header>
       <DocsBody>
         <MDX
           components={getMDXComponents({

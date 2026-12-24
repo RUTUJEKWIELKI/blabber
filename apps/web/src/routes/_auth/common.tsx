@@ -1,3 +1,4 @@
+import { DeskLead } from "@/components/community-desk/desk";
 import { createFileRoute } from "@tanstack/react-router";
 import { ContentTabs } from "@/components/content-tabs";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { optionalEnumParam } from "@/lib/search-params";
 
 import { CommonJournal, CommonRewind } from "@/components/beta5/common-journal";
 import { CommonChallenges, CommonMap, CommonPolls, GoalsProgress } from "@/components/beta5/common-social";
-import { PageHeader } from "@/components/extras/shared";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -34,17 +34,17 @@ function CommonPage() {
   };
   return (
     <SocialAppShell activePage="common">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("beta5.commonTitle")} subtitle={t("beta5.commonSubtitle")} />
+      <section className="cd-page">
+        <DeskLead area="common" title={t("beta5.commonTitle")} description={t("beta5.commonSubtitle")} />
         <ContentTabs
           label={t("beta5.commonTitle")}
           tabs={TABS.map((id) => ({ id, label: labels[id] }))}
           active={tab}
           onChange={(id) => void navigate({ search: { tab: id }, replace: true })}
           panelId="common-content"
-          className="mt-5"
+          className="mt-4 grid grid-cols-3 lg:grid-cols-6 [&>button]:min-w-0 [&>button]:px-1.5 [&>button]:whitespace-normal [&>button]:wrap-anywhere"
         />
-        <div role="tabpanel" id="common-content" aria-labelledby={`common-content-${tab}`} tabIndex={0} className="mt-5 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+        <div role="tabpanel" id="common-content" aria-labelledby={`common-content-${tab}`} tabIndex={0} className="cd-common-tab-body mt-4 rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
           {tab === "goals" && <GoalsProgress />}
           {tab === "polls" && <CommonPolls />}
           {tab === "map" && <CommonMap />}

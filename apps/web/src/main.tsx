@@ -8,6 +8,7 @@ import Loader from "./components/loader";
 import { routeTree } from "./routeTree.gen";
 import { queryClient, trpc } from "./utils/trpc";
 import { initWebVitals } from "./lib/web-vitals";
+import { securePilotBuild } from "./lib/e2ee/pilot-config";
 
 const router = createRouter({
   routeTree,
@@ -40,16 +41,19 @@ if (!rootElement.innerHTML) {
   root.render(<RouterProvider router={router} />);
 }
 
-// Core Web Vitals (LCP/CLS/INP). Reporting endpoint is opt-in via
-// VITE_WEB_VITALS_ENDPOINT; without it samples stay on
-// window.__incommonVitals. See docs/performance.md.
-if (import.meta.env.PROD) {
-  initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined);
+// A configured collector and a current choice on this browser are both required.
+// Do not install optional measurement observers in an experimental encrypted build.
+if (import.meta.env.PROD && !securePilotBuild) {
+  initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined,
+    (sync) => router.subscribe("onResolved", sync));
 }
 
 // PWA: cache the app shell for offline use. Production only, so the dev
 // server and HMR are never served stale assets.
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+// Experimental encrypted inbox runs on an isolated fresh staging origin.
+// Do not install a worker or telemetry in that build. An older active worker
+// is detected by the secure route; we never silently unregister another app.
+if (import.meta.env.PROD && !securePilotBuild && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // Offline support is progressive enhancement; the app works without it.

@@ -1,0 +1,40 @@
+# Local pilot only. Never reuse this Matrix server name for real accounts.
+server_name: pilot.invalid
+public_baseurl: "http://127.0.0.1:18008/"
+pid_file: homeserver.pid
+signing_key_path: homeserver.signing.key
+registration_shared_secret_path: registration.key
+macaroon_secret_key_path: macaroon.key
+form_secret_path: form.key
+log_config: /etc/incommon-pilot/logging.yaml
+
+database:
+  name: sqlite3
+  args:
+    database: homeserver.db
+media_store_path: media
+listeners:
+  - port: 8008
+    type: http
+    tls: false
+    # Container-internal: this port must not be published.
+    bind_addresses: ["0.0.0.0"]
+    x_forwarded: false
+    resources:
+      - names: [client]
+        compress: false
+enable_registration: false
+allow_guest_access: false
+enable_metrics: false
+report_stats: false
+federation_domain_whitelist: []
+trusted_key_servers: []
+url_preview_enabled: false
+enable_room_list_search: false
+allow_public_rooms_without_auth: false
+allow_public_rooms_over_federation: false
+room_list_publication_rules: []
+user_directory:
+  enabled: false
+presence:
+  enabled: false

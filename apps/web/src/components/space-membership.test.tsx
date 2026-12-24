@@ -41,7 +41,7 @@ it("shows channel membership without treating an entire space as joined and chec
   });
   const user = userEvent.setup();
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
+  await user.click(await screen.findByRole("link", { name: "Open Makers" }));
   expect(await screen.findByRole("link", { name: /Club.*Joined/ })).toHaveAttribute("href", "/messages/club");
   expect(screen.getByRole("link", { name: /News.*Public preview/ })).toHaveAttribute("href", "/messages/open");
   expect(screen.getAllByRole("link")[0]).toHaveTextContent("Pinned discussion");
@@ -51,7 +51,7 @@ it("shows channel membership without treating an entire space as joined and chec
   expect(screen.queryByRole("button", { name: /Unpin/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Back to spaces" }));
   joined = false;
-  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
+  await user.click(await screen.findByRole("link", { name: "Open Makers" }));
   expect(await screen.findByRole("link", { name: /News.*Public preview/ })).toBeVisible();
   expect(screen.queryByText("Club")).toBeNull();
   expect(screen.queryByText("Pinned discussion")).toBeNull();
@@ -94,7 +94,9 @@ it("lets the owner edit plain text rules and pin only discussions they administe
   });
   const user = userEvent.setup();
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
+  await user.click(await screen.findByRole("link", { name: "Open Makers" }));
+  expect(screen.queryByText("Free group")).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Manage" }));
   expect(await screen.findByText("Free group")).toBeVisible();
   expect(screen.queryByText("Other space")).toBeNull();
   expect(screen.queryByText("Not managed")).toBeNull();
@@ -145,7 +147,8 @@ it("lets the owner cancel safely, then delete only after exact confirmation, and
   });
   const user = userEvent.setup();
   render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button", { name: "Open Makers" }));
+  await user.click(await screen.findByRole("link", { name: "Open Makers" }));
+  await user.click(await screen.findByRole("button", { name: "Manage" }));
   const trigger = await screen.findByRole("button", { name: "Delete Space" });
   await user.click(trigger);
   const initial = screen.getByRole("dialog", { name: "Delete Space" });
@@ -177,7 +180,7 @@ it("lets the owner cancel safely, then delete only after exact confirmation, and
   finish();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(writes).toEqual(Array(2).fill({ spaceId: "makers", confirmation: "Makers" }));
-  expect(screen.queryByRole("button", { name: "Open Makers" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Open Makers" })).toBeNull();
   expect(screen.getByRole("region", { name: "Spaces" })).toHaveFocus();
 });
 
@@ -206,4 +209,53 @@ it("accepts the Space name typed in a different Unicode normalization", async ()
   expect(confirm).toBeEnabled();
   await user.click(confirm);
   await waitFor(() => expect(writes).toEqual([{ spaceId: "cafe", confirmation: "Caf\u00e9" }]));
+});
+
+it("filters the loaded directory, opens a deep link and preserves filters when returning", async () => {
+  localStorage.clear();
+  localStorage.setItem("incommon:language", "en");
+  const items = [
+    { id: "atelier", name: "Atelier", owner: { name: "Zoé", username: "photo" }, description: "Weekend walks", mine: true, channelCount: 0 },
+    { id: "studio", name: "Studio", owner: { name: "Kim", username: "km" }, description: "Print and photo", mine: false, channelCount: 2 },
+  ];
+  let managementFetches = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
+    return Response.json(pathname.split("/").at(-1)!.split(",").map(method => {
+      if (method === "extras.listSpaces") return { result: { data: { items } } };
+      if (method === "extras.getSpace") return { result: { data: { space: items[0], channels: [] } } };
+      if (method === "chat.listConversations") {
+        managementFetches++;
+        return { result: { data: { items: [] } } };
+      }
+      return { result: { data: [] } };
+    }));
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/spaces"] }), context: { queryClient, trpc } });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "Open Studio" });
+  const search = screen.getByRole("searchbox", { name: "Search spaces" });
+  await user.type(search, "zoe weekend");
+  const card = screen.getByRole("link", { name: "Open Atelier" });
+  expect(card).toHaveAttribute("href", "/spaces?space=atelier");
+  expect(screen.queryByRole("link", { name: "Open Studio" })).toBeNull();
+  await user.click(card);
+  expect(await screen.findByRole("heading", { name: "Atelier", level: 1 })).toHaveFocus();
+  expect(router.state.location.search).toMatchObject({ space: "atelier" });
+  expect(managementFetches).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Back to spaces" }));
+  expect(await screen.findByRole("searchbox")).toHaveValue("zoe weekend");
+  expect(screen.getByRole("link", { name: "Open Atelier" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  await user.click(screen.getByRole("button", { name: "Your spaces" }));
+  expect(screen.queryByRole("link", { name: "Open Studio" })).toBeNull();
+  await user.type(screen.getByRole("searchbox"), "unknown");
+  const empty = screen.getByRole("button", { name: "Clear filters" });
+  await user.click(empty);
+  expect(screen.getByRole("link", { name: "Open Studio" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("searchbox")).toHaveFocus();
 });

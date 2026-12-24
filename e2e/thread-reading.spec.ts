@@ -61,6 +61,32 @@ test("A phone keeps the message composer next to navigation when viewport height
   const peer = await newAccount(browser, "layoutpeer");
   try {
     await openDm(page, peer.user.username);
+    // A real site-wide notice lives above the shell. Stub just this read,
+    // preserving any other procedures sharing the tRPC batch and the two
+    // real users/conversation created above. No global admin mutation.
+    const procedure = "admin.listActiveAnnouncements";
+    const notice = { id: "fixture-notice", title: "Community update", body: "A notice above the thread should not push the editor below the screen.", level: "info" };
+    // Inject only at this page's fetch boundary. This also sees requests
+    // routed through a service worker, unlike browser-level route interception
+    // which can miss the announcement fetch in WebKit. All unrelated batch
+    // results still come from the real API, including conversation access.
+    await page.addInitScript(({ procedure, notice }) => {
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        const url = new URL(raw, window.location.href);
+        const slot = url.pathname.startsWith("/trpc/")
+          ? decodeURIComponent(url.pathname.slice(6)).split(",").indexOf(procedure) : -1;
+        const response = await originalFetch(input, init);
+        if (slot < 0 || !response.ok) return response;
+        const entry = { result: { data: [notice] } };
+        const payload = url.searchParams.has("batch") ? await response.json() : entry;
+        if (Array.isArray(payload)) payload[slot] = entry;
+        return new Response(JSON.stringify(payload), { status: response.status, headers: { "content-type": "application/json" } });
+      };
+    }, { procedure, notice });
+    await page.reload();
+    await expect(page.locator("[data-site-announcements]").getByText(notice.title)).toBeVisible();
     const composer = page.locator(".room-thread-composer");
     const editor = composer.getByRole("textbox", { name: "Write a message…", exact: true });
     const text = uniqueText("An unsent draft");
@@ -71,6 +97,7 @@ test("A phone keeps the message composer next to navigation when viewport height
     for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 500 }]) {
       await test.step(`The composer fits at ${viewport.width}×${viewport.height}`, async () => {
         await page.setViewportSize(viewport);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
         await expect(editor).toBeFocused();
         await expect(editor).toHaveValue(text);
         await expect(editor).toBeInViewport({ ratio: 0.99 });
@@ -95,6 +122,17 @@ test("A phone keeps the message composer next to navigation when viewport height
     const row = messageRow(page, text);
     await expect(row).toBeVisible();
     await expect(editor).toHaveValue("");
+
+    // Keep actions reachable beside a short bubble, not on their own row.
+    const options = row.getByRole("button", { name: "More options", exact: true });
+    const bubble = row.locator(".thread-entry-bubble");
+    await expect(options).toBeInViewport();
+    const [optionBox, bubbleBox] = await Promise.all([options.boundingBox(), bubble.boundingBox()]);
+    // Firefox can report 43.999996 for a computed 44px target.
+    expect(optionBox!.width + 0.001).toBeGreaterThanOrEqual(44);
+    expect(optionBox!.height + 0.001).toBeGreaterThanOrEqual(44);
+    expect(optionBox!.y).toBeLessThan(bubbleBox!.y + bubbleBox!.height);
+    expect(bubbleBox!.y).toBeLessThan(optionBox!.y + optionBox!.height);
 
     // Mobile hides shortcuts, but all actions stay available without gestures.
     await expect(row.getByRole("button", { name: "React", exact: true })).toBeHidden();

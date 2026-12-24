@@ -8,6 +8,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { setLanguage } from "@/lib/preferences";
 
 import { SimpleDialog } from "./post-extras";
+import workspaceDialogCss from "./workspace-dialog.css?raw";
 
 // Every app source file, for the static layer/select guards below.
 const sources = import.meta.glob("../**/*.tsx", {
@@ -54,9 +55,11 @@ describe("layer scale: sticky always under modals/overlays", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("no native <select> remains in the user UI", () => {
+  it("native selects are limited to intentional compact workspace and account controls", () => {
+    // These controls intentionally use the device-native picker for narrow layouts.
+    const nativeWorkspaceControls = new Set(["./account/account-section.tsx", "./discovery/desk.tsx", "../routes/_auth/admin.tsx"]);
     const offenders = appSources
-      .filter(([, source]) => source.includes("<select"))
+      .filter(([path, source]) => source.includes("<select") && !nativeWorkspaceControls.has(path))
       .map(([path]) => path);
     expect(offenders).toEqual([]);
   });
@@ -65,11 +68,12 @@ describe("layer scale: sticky always under modals/overlays", () => {
     const byPath = new Map(appSources);
     const expectations: Array<[string, string]> = [
       ["./social-app-shell.tsx", "pl-11"],
-      ["../routes/_auth/search.tsx", "pl-11"],
+      ["../routes/_auth/search.tsx", "ps-11"],
       ["./chat/conversation-list.tsx", "ps-9"],
-      ["./chat/channel-catalog.tsx", "pl-11"],
-      ["./extras/shared.tsx", "pl-10"],
-      ["./bookmark-post-picker.tsx", "pl-10"],
+      ["./chat/channel-catalog.tsx", "ps-11"],
+      ["./extras/shared.tsx", "ps-10"],
+      ["./unique/shared.tsx", "ps-10"],
+      ["./bookmark-post-picker.tsx", "ps-10"],
       ["./sign-in-form.tsx", "pl-11"],
       ["./sign-up-form.tsx", "pl-11"],
     ];
@@ -172,13 +176,14 @@ describe("SimpleDialog structure", () => {
     const dialog = screen.getByRole("dialog", { name: "Add story" });
     const backdrop = dialog.parentElement!;
     expect(backdrop.parentElement).toBe(document.body);
-    expect(backdrop.className).toContain("z-(--layer-overlay)");
-    expect(dialog.className).toContain("flex-col");
-    expect(dialog.className).toContain("max-h-[calc(100dvh-2rem)]");
-    expect(dialog.className).toContain("overflow-hidden");
+    expect(backdrop.className).toContain("workspace-dialog-backdrop");
+    expect(dialog.className).toContain("workspace-dialog-panel");
+    expect(workspaceDialogCss).toMatch(/\.workspace-dialog-backdrop\s*\{[^}]*z-index:var\(--layer-overlay\)/);
+    expect(workspaceDialogCss).toMatch(/\.workspace-dialog-panel\s*\{[^}]*flex-direction:column[^}]*max-block-size:calc\(100dvh[^}]*overflow:hidden/);
     // Body scrolls; header and footer are outside the scroll region.
     const scrollRegion = screen.getByText("Long editor body").parentElement!;
-    expect(scrollRegion.className).toContain("overflow-y-auto");
+    expect(scrollRegion.className).toContain("workspace-dialog-body");
+    expect(workspaceDialogCss).toMatch(/\.workspace-dialog-body\s*\{[^}]*overflow-y:auto/);
     expect(scrollRegion.contains(screen.getByRole("button", { name: "Publish" }))).toBe(false);
     expect(scrollRegion.contains(screen.getByRole("button", { name: /close/i }))).toBe(false);
   });

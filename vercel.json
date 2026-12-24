@@ -45,6 +45,31 @@
       ]
     },
     {
+      "source": "/(secure-messages/?)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), display-capture=(), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         {
@@ -133,6 +158,35 @@
       ]
     },
     {
+      "source": "/identity/(?:login|consent)/?",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: wss:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/(register/?)",
       "has": [
         {
@@ -144,6 +198,36 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/((?:terms|privacy|community-guidelines|cookies|compare)/?)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: wss:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/((?:terms|privacy|community-guidelines)/?)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
         }
       ]
     }
@@ -170,11 +254,19 @@
       "buildCommand": "pnpm run env:generate && pnpm exec turbo run build --filter=web",
       "rewrites": [
         {
-          "source": "/((?:admin|apps|ask|boards|bookmarks|changelog|common|common-ground|daily|developers|drafts|events|explore|feeds|forgot-password|friends|help|home|live|local|login|media|messages|neon-signup|notifications|onboarding|personalize|play|profile|projects|register|reset-password|search|settings|spaces|status|studio|time-capsule)/?)",
+          "source": "/((?:admin|apps|ask|boards|bookmarks|changelog|common|common-ground|daily|developers|drafts|events|explore|feeds|forgot-password|friends|help|home|identity/(?:login|consent)|live|local|login|media|messages|neon-signup|notifications|onboarding|personalize|play|profile|projects|register|reset-password|search|settings|spaces|status|studio|time-capsule)/?)",
           "destination": "/index.html"
         },
         {
           "source": "/((?:bots|messages|posts|profile|tags|users|users/by-username)/[^/]+/?)",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/(secure-messages/?)",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/((?:terms|privacy|community-guidelines|cookies|compare)/?)",
           "destination": "/index.html"
         }
       ]
@@ -245,6 +337,12 @@
       "source": "/openapi/bot-v1.json",
       "destination": {
         "service": "fumadocs"
+      }
+    },
+    {
+      "source": "/\\.well-known/oauth-authorization-server/api/auth",
+      "destination": {
+        "service": "server"
       }
     },
     {
@@ -352,22 +450,43 @@
     },
     {
       "source": "/(messages/?)",
-      "has": [{ "type": "query", "key": "invite" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite"
+        }
+      ],
       "destination": {
         "service": "server"
       }
     },
     {
       "source": "/(register/?)",
-      "has": [{ "type": "query", "key": "invite" }],
-      "missing": [{ "type": "query", "key": "invite_continue" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "invite_continue"
+        }
+      ],
       "destination": {
         "service": "server"
       }
     },
     {
       "source": "/(register/?)",
-      "has": [{ "type": "query", "key": "invite_card", "value": "community" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "invite_card",
+          "value": "community"
+        }
+      ],
       "destination": {
         "service": "server"
       }

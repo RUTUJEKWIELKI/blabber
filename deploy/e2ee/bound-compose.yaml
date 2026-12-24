@@ -1,0 +1,19 @@
+services:
+  synapse:
+    command: ["umask 077; exec python -m synapse.app.homeserver -c /etc/incommon-pilot/homeserver.yaml -c /etc/incommon-pilot/bound.yaml"]
+    volumes: ["./bound.yaml:/etc/incommon-pilot/bound.yaml:ro"]
+  broker-gateway:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    entrypoint: ["caddy"]
+    command: ["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    depends_on:
+      synapse:
+        condition: service_healthy
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    volumes: ["./broker.Caddyfile:/etc/caddy/Caddyfile:ro"]
+    tmpfs: ["/tmp", "/config:uid=1000,gid=1000", "/data:uid=1000,gid=1000"]
+    ports: ["127.0.0.1:18009:18009"]
+    networks: [edge, isolated]

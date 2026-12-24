@@ -1,0 +1,47 @@
+name: Secure inbox relay fixture
+
+on:
+  pull_request:
+    paths:
+      - "deploy/e2ee/**"
+      - "apps/server/src/secure-inbox*"
+      - "apps/server/src/secure-conversation*"
+      - "apps/server/src/secure-send-bridge*"
+      - "apps/server/src/secure-cutover-gateway*"
+      - "apps/web/src/lib/e2ee/**"
+      - ".github/workflows/e2ee-relay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate generated and restored test registrations
+        run: python3 deploy/e2ee/test-bound-state.py
+      - name: Start isolated, digest-pinned homeserver and gateways
+        working-directory: deploy/e2ee
+        run: |
+          test ! -e .state
+          ./pilot.sh bound-start
+      - name: Exercise local account provisioning, device session and logout
+        run: python3 deploy/e2ee/check-bound-gateway.py --disposable-fixture
+      - name: Validate dedicated cutover manifest and gateway routing
+        working-directory: deploy/e2ee
+        run: |
+          export PILOT_UID="$(id -u)" PILOT_GID="$(id -g)"
+          export PILOT_CUTOVER_UPSTREAM="host.docker.internal:3000"
+          docker compose -f compose.yaml -f bound-compose.yaml -f cutover-compose.yaml config --quiet
+          docker compose -f compose.yaml -f bound-compose.yaml cp gateway:/usr/bin/caddy "$RUNNER_TEMP/incommon-test-caddy"
+          chmod +x "$RUNNER_TEMP/incommon-test-caddy"
+          python3 test-cutover-gateway.py --caddy "$RUNNER_TEMP/incommon-test-caddy"
+      - name: Stop disposable services
+        if: always()
+        working-directory: deploy/e2ee
+        run: ./pilot.sh bound-stop

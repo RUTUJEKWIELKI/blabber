@@ -68,6 +68,67 @@ of at least 24 characters costs 2. These change order, not membership: one
 active author can still fill a page. Equal scores prefer the newer post,
 then descending post ID.
 
+## New voices
+
+Choose **Home → For you → Filter posts → Sort posts → New voices** to make room
+for less established creators. Recommended remains the default. Following, Quiet
+Mode's chronological override, search, profiles and Explore do not use these slots.
+
+The same recently published, authorized page is ranked first. In a 20-card page
+the fifth and fifteenth positions can feature an author you haven't followed or
+already seen on that page. Nothing is fetched from outside the page. A candidate
+can advance at most ten places and cannot be more than six hours older than the
+card at the target position. The first four cards never move. With no suitable
+candidate, the existing order stays. There is no global exposure guarantee.
+
+- The post must be an original public root from the past day and match a followed
+  tag, a selected interest or an explicit More topic. A Less choice vetoes the
+  slot even when another tag matches. Spoilers, warnings, quotes, follow-only or
+  otherwise restricted posts never get extra placement here.
+- The author must have a public, active account at least one day old, a public
+  follower count and at most **50 followers**. The cohort query returns only IDs,
+  with indexed lookups bounded to the page and the 51st follow edge. No exact
+  count, membership bit or private preference is attached to the card. Account
+  age and follower count are not evidence of identity or human authorship.
+- Text must contain at least twelve normalized characters outside tags, handles
+  and URLs. Duplicate normalized text in the window, more than three unique
+  hashtags or multiple links disqualify *extra placement*, not normal posting.
+  These simple rules are not a general spam detector.
+- This is not an implicit-learning system. It does not collect dwell time, read
+  receipts or negative profiling data. For a fresh account with no interests
+  and no follows, no artificial promotion fills a slot. Choosing an interest or
+  following a topic gives the system a meaningful starting point.
+
+### Private controls
+
+If the operator enables [live feed preferences](./api/posts-discovery.mdx#private-for-you-controls),
+**Settings → Discovery** lets you select reading languages and choose More or Less
+for individual topics. Save applies choices to Recommended and New voices. More adds
+1.25 points, Less subtracts 3; only one applies per eligible public post, and Less
+wins a conflict between multiple matching tags. Unknown or unspecified languages
+remain eligible. No selection allows all languages. Following and public profile
+interests are unchanged. Reset and save to clear all choices.
+
+### Evaluating discovery
+
+The regression scorecard feeds the same deterministic, 20-post fixture into the
+existing order and the optional reranker. Its first ten positions move from
+four to five distinct authors, from zero to one eligible smaller creator, and
+from an oldest age of nine to eleven minutes; all ten still match the topic.
+This deliberately constructed example checks behavior, not audience preferences
+or evidence of higher retention. A separate disposable-Postgres integration test
+covers 50/51-follower boundaries, blocked/muted/deleting accounts, preferences,
+real API pagination, reset and the standard order.
+
+To measure locally, use the loopback fixture in the [rehearsal guide](./recommendation-design.mdx)
+and set `MEASURE_DISCOVERY=1` for `for-you-postgres.pg.test.ts`. After four warmups,
+each order is measured twenty times, alternating order, on the same live connection.
+The reported p50/p95 are caller latency on a tiny synthetic database, not Internet
+or production latency. Before promoting this beyond opt-in, compare exposure for
+eligible unique authors, repeat-author share, explicit relevance feedback, post
+age and API p95. Stop if hide/report rate, latency or accessibility regresses.
+Any online metrics require a separate consent, privacy and retention review.
+
 ## Explore and trends
 
 - **Weekly posts:** the server combines up to 50 most-liked and 50 newest

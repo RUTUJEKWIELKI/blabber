@@ -135,7 +135,7 @@ export function ThemeEditor({ prefs, update, suppressed }: {
   return (
     <section className="settings-panel @container" aria-labelledby="color-title">
       <header className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 className="v3-section-title" id="color-title">{t("beta5.persTheme")}</h2>
+        <h2 className="v3-section-title" id="color-title" tabIndex={-1}>{t("beta5.persTheme")}</h2>
         <Button type="button" variant="ghost" size="sm" className="text-muted-foreground"
           onClick={() => update({ theme: {} })}>
           <RotateCcw aria-hidden="true" /> {t("beta5.persResetTheme")}

@@ -70,6 +70,37 @@ describe("chat composer", () => {
     expect(stored()).toBeNull();
   });
 
+  it("hands a plain message to the thread immediately and retries a lost reply with the same receipt", async () => {
+    const send = Promise.withResolvers<void>();
+    const { optimistic, failed, network } = setup({ send: send.promise });
+    edit("one message");
+    const revision = stored().revision;
+    enter(); enter();
+    expect(optimistic).toHaveBeenCalledTimes(1);
+    expect(textbox()).toHaveValue("");
+    expect(stored()).toEqual({ text: "one message", revision });
+    expect(optimistic.mock.calls[0]?.[0].clientMessageId).toBe(revision);
+    await waitFor(() => expect(network.mock.calls.some(([url]) => url.includes("chat.sendMessage"))).toBe(true));
+    send.reject(new Error("lost acknowledgement"));
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(textbox()).toHaveValue("one message");
+    enter();
+    expect(optimistic.mock.calls[1]?.[0].clientMessageId).toBe(revision);
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not restore a failed earlier send over an intentional edit or clear", async () => {
+    const send = Promise.withResolvers<void>();
+    const { failed, network } = setup({ send: send.promise });
+    edit("one message"); enter();
+    edit("new text"); edit("");
+    await waitFor(() => expect(network.mock.calls.some(([url]) => url.includes("chat.sendMessage"))).toBe(true));
+    send.reject(new Error("request rejected"));
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(textbox()).toHaveValue("");
+    expect(stored()).toBeNull();
+  });
+
   it("restores only the account and thread's own text, not files, undo history or unowned drafts", () => {
     localStorage.setItem("incommon:draft:chat:sample", "unowned");
     const { switchTo } = setup();

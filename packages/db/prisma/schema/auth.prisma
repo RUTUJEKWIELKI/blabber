@@ -1,4 +1,8 @@
 model User {
+  oauthClients OauthClient[]
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens OauthAccessToken[]
+  oauthConsents OauthConsent[]
   id            String    @id
   name          String
   email         String
@@ -47,6 +51,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   invitationsSent CommunityInvite[] @relation("CommunityInviteIssuer")
   invitationAccepted CommunityInvite? @relation("CommunityInviteRecipient")
+  secureInboxIdentities SecureInboxIdentity[]
   sessions      Session[]
   accounts      Account[]
   posts         Post[]   @relation("PostAuthor")
@@ -69,6 +74,7 @@ model User {
   followRequestsReceived FollowRequest[] @relation("FollowRequestTarget")
   followedHashtags FollowedHashtag[]
   bookmarkCollections BookmarkCollection[]
+  spaceMemberships SpaceMembership[]
   spacesOwned Space[] @relation("SpaceOwner")
   conversationsCreated Conversation[] @relation("ConversationCreator")
   conversationParticipants ConversationParticipant[]
@@ -115,6 +121,8 @@ model User {
 }
 
 model Session {
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens OauthAccessToken[]
   id        String   @id
   expiresAt DateTime
   token     String

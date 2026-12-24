@@ -11,6 +11,7 @@ import { translate, useI18n } from "@/lib/i18n";
 import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/lib/message-share";
 import { getLanguage } from "@/lib/preferences";
 import { playReturnPath } from "@/lib/play-hub";
+import { secureReturnPath } from "@/lib/e2ee/continuation-path";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
 export const Route = createFileRoute("/_auth")({
@@ -33,7 +34,8 @@ export const Route = createFileRoute("/_auth")({
         ? undefined
         : readMessageShare(location.pathname, location.searchStr, location.hash);
       const returnTo = share && rememberMessageShare(share) ? MESSAGE_SHARE_RESUME :
-        location.pathname.replace(/\/$/, "") === "/play" ? playReturnPath(location.searchStr) : location.pathname;
+        location.pathname.replace(/\/$/, "") === "/play" ? playReturnPath(location.searchStr) :
+        location.pathname.replace(/\/$/, "") === "/secure-messages" ? secureReturnPath(location.searchStr) : location.pathname;
       throw redirect({
         to: "/login",
         search: { returnTo },

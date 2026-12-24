@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { appearanceWorkbenchCopy } from "@/lib/i18n/appearance-workbench";
+import { SUPPORTED_LANGUAGES } from "@/lib/preferences";
 import { DEFAULT_PERSONALIZATION } from "@/lib/beta5";
 import { markPersonalizationThemeApplied, migrateThemePreferences } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -35,6 +37,7 @@ beforeEach(() => {
   save.mockReset();
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     if (url.includes("personalizationSave")) return save(JSON.parse(String(init.body))["0"]);
+    if (url.includes("beta5.personalization")) return Promise.resolve(Response.json([{ result: { data: DEFAULT_PERSONALIZATION } }]));
     return Promise.resolve(Response.json([{ result: { data: null } }]));
   });
 });
@@ -46,9 +49,9 @@ afterEach(() => {
   delete document.documentElement.dataset.reduceMotion;
 });
 
-async function openAppearance(primary?: string) {
+async function openAppearance(primary?: string, cached = true) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(trpc.beta5.personalization.queryKey(), {
+  if (cached) queryClient.setQueryData(trpc.beta5.personalization.queryKey(), {
     ...DEFAULT_PERSONALIZATION, theme: { primary, radius: 16 }, updatedAt: null,
   });
   const router = createRouter({
@@ -61,6 +64,42 @@ async function openAppearance(primary?: string) {
 }
 
 describe("Settings → Appearance", () => {
+  it("labels the local reading sample in every supported language without adding fake feed actions", async () => {
+    const panel = await openAppearance();
+    const sample = panel.getByText(appearanceWorkbenchCopy("en").preview).closest("figure")!;
+    expect(sample).toHaveTextContent(appearanceWorkbenchCopy("en").sample);
+    expect(within(sample).queryByRole("button")).toBeNull();
+    expect(panel.getByRole("link", { name: "Personalize" })).toHaveAccessibleDescription(/sync them to your account/);
+    const user = userEvent.setup();
+    await user.click(panel.getByRole("combobox", { name: "Language" }));
+    await user.click(await screen.findByRole("option", { name: "Polski" }));
+    expect(sample).toHaveTextContent(appearanceWorkbenchCopy("pl").sample);
+    for (const language of SUPPORTED_LANGUAGES) {
+      expect(Object.values(appearanceWorkbenchCopy(language))).toHaveLength(5);
+      expect(Object.values(appearanceWorkbenchCopy(language)).every(value => value.trim().length > 0)).toBe(true);
+    }
+    expect(new Set(SUPPORTED_LANGUAGES.map(language => appearanceWorkbenchCopy(language).sample)).size).toBeGreaterThan(20);
+  });
+
+  it("blocks only synced color choices on a failed account read and recovers on retry", async () => {
+    let offline = true;
+    vi.stubGlobal("fetch", (url: string) => {
+      if (url.includes("personalization")) {
+        if (offline) return Promise.reject(new Error("offline"));
+        return Promise.resolve(Response.json([{ result: { data: DEFAULT_PERSONALIZATION } }]));
+      }
+      return Promise.resolve(Response.json([{ result: { data: null } }]));
+    });
+    const panel = await openAppearance(undefined, false);
+    expect(await panel.findByRole("alert")).toHaveTextContent(/could not load/i);
+    const clay = panel.getByRole("button", { name: "Clay" });
+    expect(clay).toBeDisabled();
+    expect(panel.getByRole("radio", { name: "Dark" })).toBeEnabled();
+    offline = false;
+    await userEvent.click(panel.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(clay).toBeEnabled());
+  });
+
   it("supports keyboard theme selection, density previews and adjacent local controls", async () => {
     const user = userEvent.setup();
     const panel = await openAppearance();

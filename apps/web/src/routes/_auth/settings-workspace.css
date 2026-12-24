@@ -1,0 +1,79 @@
+@layer components {
+  /* A single settings workspace; the enclosing social shell owns scrolling. */
+  .social-task main:has(.settings-workbench) { max-inline-size: 78rem; }
+  .settings-layout.settings-workbench { gap: clamp(.85rem, 1.6vw, 1.3rem); padding-block: 1rem 2rem; min-inline-size: 0; }
+  .settings-workbench .settings-workbench-heading { padding-block: .25rem .95rem; border-block-end: 1px solid var(--border); }
+  .settings-workbench .settings-workbench-profile { min-inline-size: 0; max-inline-size: 100%; padding: .375rem .625rem; gap: .55rem; background: var(--card); border: 1px solid var(--border); border-radius: .9rem; text-decoration: none; }
+  .settings-account-identity { max-inline-size: 10rem; }
+  .settings-account-identity strong { font-size: .82rem; color: var(--foreground); font-weight: 650; }
+  .settings-account-identity small { font-size: .7rem; }
+  .settings-workbench-profile:hover { border-color: color-mix(in srgb,var(--primary) 36%,var(--border)); }
+
+  .settings-search-workbench { min-inline-size: 0; display: grid; gap: .5rem; }
+  .settings-search-field { display: flex; padding-inline: .85rem .375rem; gap: .7rem; align-items: center; min-block-size: 3.2rem; border: 1px solid var(--border); border-radius: .95rem; background: var(--card); }
+  .settings-search-field:focus-within { border-color: var(--primary); outline: 2px solid color-mix(in srgb,var(--primary) 26%,transparent); outline-offset: 1px; }
+  .settings-search-field input { border: 0; background: transparent; outline: 0; min-inline-size: 0; flex: 1; min-block-size: 2.75rem; font-size: 1rem; color: var(--foreground); }
+  .settings-search-field input::-webkit-search-cancel-button { display: none; }
+  .settings-search-field input::placeholder { color: var(--muted-foreground); }
+  .settings-search-clear { display: grid; place-items:center; min-inline-size: 2.75rem; min-block-size: 2.75rem; border-radius: .65rem; color: var(--muted-foreground); }
+  .settings-search-clear:hover { color: var(--foreground); background: var(--surface-hover); }
+  .settings-search-results { min-inline-size: 0; background: var(--card); border: 1px solid var(--border); border-radius: .95rem; }
+  .settings-search-caption { padding: .85rem 1rem .5rem; font-size: .82rem; color: var(--muted-foreground); font-weight: 600; }
+  .settings-search-results ul { list-style: none; padding: 0 .45rem .45rem; margin: 0; display:grid; gap: .125rem; }
+  .settings-search-result { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items:center; min-block-size: 3.15rem; padding: .55rem .65rem; gap:.65rem; border-radius:.65rem; color: var(--foreground); }
+  .settings-search-result :is(strong,small) { display:block; overflow-wrap:anywhere; }
+  .settings-search-result strong { font-size:.875rem; font-weight:650; }
+  .settings-search-result small { font-size:.75rem; color:var(--muted-foreground); }
+  .settings-search-result:hover { background:var(--surface-hover); }
+  .settings-search-result:focus-visible, .settings-search-clear:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+
+  .settings-workbench .settings-mobile-index { border-radius: 1rem; overflow:hidden; background: var(--card); box-shadow: var(--shadow-card); }
+  .settings-workbench .settings-mobile-index > a { margin: 0; padding: .85rem .8rem; gap:.8rem; min-block-size:4.65rem; }
+  .settings-workbench .settings-mobile-index > a:hover { background: var(--surface-hover); }
+  .settings-workbench .settings-mobile-index > a:focus-visible { outline-offset:-2px; }
+  .settings-workbench .settings-category-icon { border-radius: .75rem; padding:.63rem; background:color-mix(in srgb,var(--primary) 9%,var(--card)); }
+  .settings-workbench .settings-mobile-index small { font-size:.8rem; line-height:1.45; }
+  .settings-workbench .settings-tab-cluster { display:contents; }
+  .settings-workbench .settings-tab-cluster-label { display:none; }
+  .settings-workbench .settings-workbench-tabs { min-inline-size:0; border:1px solid var(--border); border-radius: 1rem; padding:.4rem; gap:.25rem; background:var(--card); align-self:start; }
+  .settings-workbench .settings-workbench-tab { min-block-size:3.25rem; position:relative; border:0; border-radius:.75rem; background:transparent; padding:.65rem .6rem; grid-template-columns:auto minmax(0,1fr); gap:.65rem; }
+  .settings-workbench .settings-workbench-tab .settings-tab-icon { inline-size:1.1rem; block-size:1.1rem; }
+  .settings-workbench .settings-workbench-tab[aria-selected="true"] { background:color-mix(in srgb,var(--primary) 11%,var(--card)); }
+  .settings-workbench .settings-workbench-tab[aria-selected="true"]::before { display:none; }
+  .settings-workbench .settings-workbench-tab[aria-selected="true"] strong { color:var(--primary-text); }
+  .settings-workbench .settings-tab-description { display:none; font-weight:400; margin-block-start:.25rem; }
+  .settings-workbench > [id^="settings-panel-"] { min-inline-size:0; }
+  .settings-workbench > [id^="settings-panel-"] > :not(:first-child) { margin-block-start:1rem; }
+  .settings-workbench .settings-panel { border-radius:1rem; box-shadow:var(--shadow-card); }
+  .settings-workbench .settings-panel-heading { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:.75rem; border-block-end:1px solid var(--border); padding-block-end:.875rem; }
+  .settings-draft-mark { background:color-mix(in srgb,var(--primary) 10%,var(--card)); border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border)); border-radius:999px; padding:.35rem .65rem; color:var(--primary-text); font-size:.75rem; font-weight:600; }
+  .settings-profile-preview { display:flex; gap:.9rem; align-items:center; min-inline-size:0; border-radius:.8rem; padding:.85rem 1rem; background:color-mix(in srgb,var(--primary) 5%,var(--card)); border:1px solid var(--border); }
+  .settings-save-bar { background:var(--card); }
+  .settings-workbench :is(h2,h3,h4)[id]:focus-visible { outline:2px solid var(--ring); outline-offset:.25rem; border-radius:.1rem; }
+
+  @media (width < 48rem) {
+    .settings-workbench .settings-workbench-profile { max-inline-size:min(100%,14rem); }
+    .settings-workbench .settings-account-identity { max-inline-size:9rem; }
+    .settings-workbench .settings-mobile-index > a { padding-inline:.65rem; gap:.65rem; }
+    .settings-workbench .settings-profile-preview { padding:.65rem; }
+  }
+  @media (48rem <= width < 80rem) {
+    .settings-layout.settings-workbench { grid-template-columns:minmax(0,1fr); padding-inline:0; }
+    .settings-workbench .settings-workbench-tabs { position:static; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media (width >= 80rem) {
+    .settings-layout.settings-workbench { grid-template-columns:minmax(11.5rem,15rem) minmax(0,1fr); padding-inline:.25rem; align-items:start; }
+    .settings-workbench .settings-workbench-tabs { grid-template-columns:minmax(0,1fr); }
+    .settings-workbench .settings-tab-cluster { display:grid; gap:.2rem; min-inline-size:0; }
+    .settings-workbench .settings-tab-cluster + .settings-tab-cluster { border-block-start:1px solid var(--border); padding-block-start:.5rem; margin-block-start:.3rem; }
+    .settings-workbench .settings-tab-cluster-label { display:block; font-size:.72rem; color:var(--muted-foreground); font-weight:650; padding:.45rem .65rem .15rem; }
+    .settings-workbench .settings-workbench-tab { min-block-size:4rem; padding:.75rem; align-items:start; }
+    .settings-workbench .settings-workbench-tab .settings-tab-icon { margin-block-start:.2rem; }
+    .settings-workbench .settings-tab-description { display:block; }
+    .settings-search-results ul { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    @media (height >= 36rem) { .settings-workbench .settings-workbench-tabs { position:sticky; inset-block-start:1rem; } }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    html[data-reduce-motion="false"] .settings-workbench :is(.settings-search-result,.settings-workbench-tab,.settings-mobile-index > a,.settings-workbench-profile) { transition:background-color .15s ease,border-color .15s ease; }
+  }
+}

@@ -1,6 +1,10 @@
 import { Button } from "@blabber/ui/components/button";
 import { Cake, Check, Eye, Link2, Lock } from "lucide-react";
 
+import { useState } from "react";
+import { toast } from "sonner";
+import { ArtworkCropEditor } from "@/components/artwork-crop-editor";
+import { uploadErrorKey, validateImageFile } from "@/lib/upload";
 import { ImageUploadButton } from "@/components/image-upload-button";
 import { BANNER_STYLES, ProfileBanner } from "@/components/profile-banner";
 import type { Profile } from "@/components/profile-header";
@@ -22,12 +26,12 @@ function ProfilePreview({ draft }: { draft: Preview }) {
   return (
     <figure
       aria-label={t("settings.livePreview")}
-      className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card [overflow-wrap:anywhere]"
+      className="@container relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card [overflow-wrap:anywhere]"
     >
-      <ProfileBanner bannerUrl={draft.bannerUrl} bannerStyle={draft.bannerStyle} className="h-20 sm:h-24" />
+      <ProfileBanner bannerUrl={draft.bannerUrl} bannerStyle={draft.bannerStyle} compactFallback />
       <figcaption className="px-4 pb-4">
-        <UserAvatar name={draft.name} image={draft.image} size="lg" className="relative -mt-8 ring-4 ring-card" />
-        <p className="absolute top-2 right-2 flex max-w-2/3 items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-foreground">
+        <UserAvatar name={draft.name} image={draft.image} size="lg" className="relative mt-3 ring-4 ring-card" />
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <Eye aria-hidden="true" className="size-3.5 shrink-0" />
           {t("settings.livePreview")}
         </p>
@@ -80,9 +84,22 @@ export function ProfileEditorMedia({
   onSelectStyle: (key: string) => void;
 }) {
   const { t } = useI18n();
+  const [selection, setSelection] = useState<{ file: File; kind: "avatar" | "banner" } | null>(null);
   const busy = disabled || uploading !== null;
+  function choose(file: File, kind: "avatar" | "banner") {
+    if (busy) return;
+    try {
+      validateImageFile(file);
+      setSelection({ file, kind });
+    } catch (error) {
+      toast.error(t(uploadErrorKey(error) ?? "upload.failed"));
+    }
+  }
   return (
     <section className="grid min-w-0 items-start gap-4 @2xl:grid-cols-2 @2xl:gap-6">
+      {selection && !busy && <ArtworkCropEditor file={selection.file} kind={selection.kind}
+        onClose={() => setSelection(null)}
+        onApply={file => { setSelection(null); if (!busy) onFile(file, selection.kind); }} />}
       <ProfilePreview draft={draft} />
       <fieldset className="min-w-0 space-y-3">
         <legend className="sr-only">{t("upload.avatar")} · {t("upload.bannerImage")}</legend>
@@ -91,14 +108,14 @@ export function ProfileEditorMedia({
             label={t("upload.changeAvatar")}
             uploading={uploading === "avatar"}
             disabled={busy}
-            onFile={(file) => onFile(file, "avatar")}
+            onFile={(file) => choose(file, "avatar")}
             className="flex-1 basis-44"
           />
           <ImageUploadButton
             label={t("upload.uploadBanner")}
             uploading={uploading === "banner"}
             disabled={busy}
-            onFile={(file) => onFile(file, "banner")}
+            onFile={(file) => choose(file, "banner")}
             className="flex-1 basis-44"
           />
           {draft.bannerUrl && (

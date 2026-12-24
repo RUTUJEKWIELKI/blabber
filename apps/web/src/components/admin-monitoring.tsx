@@ -8,6 +8,7 @@ import {
   LoadingLine,
   SectionTitle,
   Stat,
+  RecordCell,
   TableWrap,
   errorSourceLabel,
   formatBytes,
@@ -267,16 +268,21 @@ export function AdminMonitoringTab() {
                   <th className={thCls}>{t("monitoring.colCount")}</th>
                   <th className={thCls}>{t("monitoring.colErrors")}</th>
                   <th className={thCls}>{t("monitoring.apiAvg")}</th>
+                  <th className={thCls}>p50</th>
                   <th className={thCls}>p95</th>
                 </tr>
               </thead>
               <tbody>
-                {data.api.topPaths.map((row) => (
+                {[
+                  ...(data.api.interactionPaths ?? []),
+                  ...data.api.topPaths.filter(row => !data.api.interactionPaths?.some(write => write.path === row.path)),
+                ].map((row) => (
                   <tr key={row.path} className="border-b border-border last:border-0">
                     <td className={`${tdCls} font-mono text-xs`}>{row.path}</td>
                     <td className={`${tdCls} tabular-nums`}>{formatNumber(row.count)}</td>
                     <td className={`${tdCls} tabular-nums`}>{formatNumber(row.errors)}</td>
                     <td className={`${tdCls} tabular-nums`}>{ms(row.avgMs)}</td>
+                    <td className={`${tdCls} tabular-nums`}>{ms(row.p50Ms ?? null)}</td>
                     <td className={`${tdCls} tabular-nums`}>{ms(row.p95Ms)}</td>
                   </tr>
                 ))}
@@ -397,28 +403,28 @@ export function AdminMonitoringTab() {
               <Row label={t("monitoring.jobsNext")} value={date(data.jobs.nextPendingAt)} />
             </dl>
             {data.jobs.failedRecent.length > 0 && (
-              <TableWrap>
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className={thCls}>{t("monitoring.colType")}</th>
-                    <th className={thCls}>{t("monitoring.colAttempts")}</th>
-                    <th className={thCls}>{t("monitoring.colLastError")}</th>
-                    <th className={thCls}>{t("monitoring.colUpdated")}</th>
-                    <th className={thCls} />
+              <TableWrap records>
+                <thead role="rowgroup">
+                  <tr role="row" className="border-b border-border">
+                    <th scope="col" className={thCls}>{t("monitoring.colType")}</th>
+                    <th scope="col" className={thCls}>{t("monitoring.colAttempts")}</th>
+                    <th scope="col" className={thCls}>{t("monitoring.colLastError")}</th>
+                    <th scope="col" className={thCls}>{t("monitoring.colUpdated")}</th>
+                    <th scope="col" className={thCls}>{t("admin.colActions")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.jobs.failedRecent.map((job: (typeof data.jobs.failedRecent)[number]) => (
-                    <tr key={job.id} className="border-b border-border last:border-0">
-                      <td className={`${tdCls} font-mono text-xs`}>{job.type}</td>
-                      <td className={`${tdCls} tabular-nums`}>
+                    <tr role="row" key={job.id} className="border-b border-border last:border-0">
+                      <RecordCell label={t("monitoring.colType")} className={`${tdCls} font-mono text-xs`}>{job.type}</RecordCell>
+                      <RecordCell label={t("monitoring.colAttempts")} className={`${tdCls} tabular-nums`}>
                         {formatNumber(job.attempts)}/{formatNumber(job.maxAttempts)}
-                      </td>
-                      <td className={`${tdCls} max-w-xs truncate text-muted-foreground`}>
+                      </RecordCell>
+                      <RecordCell label={t("monitoring.colLastError")} className={`${tdCls} max-w-xs truncate text-muted-foreground`}>
                         {job.lastError ?? "—"}
-                      </td>
-                      <td className={`${tdCls} tabular-nums`}>{date(job.updatedAt)}</td>
-                      <td className={tdCls}>
+                      </RecordCell>
+                      <RecordCell label={t("monitoring.colUpdated")} className={`${tdCls} tabular-nums`}>{date(job.updatedAt)}</RecordCell>
+                      <RecordCell label={t("admin.colActions")} className={tdCls}>
                         <Button
                           type="button"
                           size="sm"
@@ -429,7 +435,7 @@ export function AdminMonitoringTab() {
                         >
                           {t("monitoring.jobsRetry")}
                         </Button>
-                      </td>
+                      </RecordCell>
                     </tr>
                   ))}
                 </tbody>
@@ -473,20 +479,20 @@ export function AdminMonitoringTab() {
               </div>
             )}
             {data.errors.recent.length > 0 && (
-              <TableWrap>
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className={thCls}>{t("monitoring.colWhen")}</th>
-                    <th className={thCls}>{t("monitoring.colMessage")}</th>
-                    <th className={thCls}>{t("monitoring.colPath")}</th>
+              <TableWrap records>
+                <thead role="rowgroup">
+                  <tr role="row" className="border-b border-border">
+                    <th scope="col" className={thCls}>{t("monitoring.colWhen")}</th>
+                    <th scope="col" className={thCls}>{t("monitoring.colMessage")}</th>
+                    <th scope="col" className={thCls}>{t("monitoring.colPath")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.errors.recent.map((row: (typeof data.errors.recent)[number]) => (
-                    <tr key={row.id} className="border-b border-border last:border-0">
-                      <td className={`${tdCls} tabular-nums`}>{date(row.createdAt)}</td>
-                      <td className={`${tdCls} max-w-md truncate`}>{row.message}</td>
-                      <td className={`${tdCls} font-mono text-xs`}>{row.path ?? "—"}</td>
+                    <tr role="row" key={row.id} className="border-b border-border last:border-0">
+                      <RecordCell label={t("monitoring.colWhen")} className={`${tdCls} tabular-nums`}>{date(row.createdAt)}</RecordCell>
+                      <RecordCell label={t("monitoring.colMessage")} className={`${tdCls} max-w-md truncate`}>{row.message}</RecordCell>
+                      <RecordCell label={t("monitoring.colPath")} className={`${tdCls} font-mono text-xs`}>{row.path ?? "—"}</RecordCell>
                     </tr>
                   ))}
                 </tbody>
@@ -522,26 +528,26 @@ export function AdminMonitoringTab() {
                 <Row label={t("monitoring.migrationsLatest")} value={data.migrations.latest ?? "—"} />
               </dl>
             </div>
-            <TableWrap>
-              <thead>
-                <tr className="border-b border-border">
-                  <th className={thCls}>{t("monitoring.colMigration")}</th>
-                  <th className={thCls}>{t("monitoring.colState")}</th>
-                  <th className={thCls}>{t("monitoring.colWhen")}</th>
+            <TableWrap records>
+              <thead role="rowgroup">
+                <tr role="row" className="border-b border-border">
+                  <th scope="col" className={thCls}>{t("monitoring.colMigration")}</th>
+                  <th scope="col" className={thCls}>{t("monitoring.colState")}</th>
+                  <th scope="col" className={thCls}>{t("monitoring.colWhen")}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {data.migrations.items.map((row) => (
-                  <tr key={row.name} className="border-b border-border last:border-0">
-                    <td className={`${tdCls} font-mono text-xs`}>{row.name}</td>
-                    <td className={tdCls}>
+                  <tr role="row" key={row.name} className="border-b border-border last:border-0">
+                    <RecordCell label={t("monitoring.colMigration")} className={`${tdCls} font-mono text-xs`}>{row.name}</RecordCell>
+                    <RecordCell label={t("monitoring.colState")} className={tdCls}>
                       {row.state === "applied"
                         ? t("monitoring.stateApplied")
                         : row.state === "unfinished"
                           ? t("monitoring.stateUnfinished")
                           : t("monitoring.stateRolledBack")}
-                    </td>
-                    <td className={`${tdCls} tabular-nums`}>{date(row.finishedAt ?? row.startedAt)}</td>
+                    </RecordCell>
+                    <RecordCell label={t("monitoring.colWhen")} className={`${tdCls} tabular-nums`}>{date(row.finishedAt ?? row.startedAt)}</RecordCell>
                   </tr>
                 ))}
               </tbody>

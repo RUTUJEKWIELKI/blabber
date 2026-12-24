@@ -75,8 +75,7 @@ uses synthetic data, not production-scale plans or load.
 
 `packages/api/src/lib/for-you-local.ts` creates a protected **test caller**.
 It is not registered in the application router and cannot be selected by a
-browser request or production flag. The live For You, Following, Latest and
-Quiet paths are unchanged. The test requires an explicit opt-in, a synthetic
+browser request or production flag. This rehearsal is separate from Home’s [opt-in New voices sort](./ranking.mdx#new-voices) and optional live preference rollout. Following, Latest and Quiet do not use the snapshot ranker. The test requires an explicit opt-in, a synthetic
 loopback database and a dedicated loopback Redis instance.
 
 For eligible public discovery only, More and Less adjust one matching topic

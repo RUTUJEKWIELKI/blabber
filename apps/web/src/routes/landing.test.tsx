@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, translate, type MessageKey } from "@/lib/i18n";
+import { legalUiCopy } from "@/lib/i18n/legal-ui";
+import { compareHeading } from "@/lib/i18n/compare-heading";
 import { landingHead } from "@/routes/index";
 import { trpc } from "@/utils/trpc";
 import { routeTree } from "../routeTree.gen";
@@ -69,6 +71,15 @@ beforeEach(() => {
 });
 
 describe("public landing page", () => {
+  it("links guests to public policies, cookie settings, and the platform comparison", async () => {
+    renderLanding();
+    const labels = legalUiCopy("pl");
+    const policyNav = within(await screen.findByRole("navigation", { name: labels.library }));
+    for (const [name, path] of [[labels.terms, "/terms"], [labels.privacy, "/privacy"], [labels.guidelines, "/community-guidelines"], [labels.cookies, "/cookies"], [compareHeading("pl").navLabel, "/compare"]]) {
+      expect(policyNav.getByRole("link", { name })).toHaveAttribute("href", path);
+    }
+  });
+
   it("landing uses the shared brand wordmark", async () => {
     renderLanding();
 

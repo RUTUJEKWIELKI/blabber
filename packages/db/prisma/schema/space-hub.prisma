@@ -1,0 +1,28 @@
+/// A Space membership is independent of every underlying conversation.
+model SpaceMembership {
+  spaceId   String
+  userId    String
+  status    String   @default("pending")
+  role      String   @default("member")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([spaceId, userId])
+  @@index([userId, status, expiresAt])
+  @@map("space_membership")
+}
+
+/// Normalized raster bytes, never sent with a directory query.
+model SpaceArtwork {
+  spaceId String
+  kind    String
+  bytes   Bytes
+  thumbnail Bytes?
+  space   Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@id([spaceId, kind])
+  @@map("space_artwork")
+}

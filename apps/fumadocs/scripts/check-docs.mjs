@@ -83,6 +83,13 @@ const firstBot = await get("/docs/first-bot.md", "text/");
 for (const step of ["/developers", "INCOMMON_TOKEN", "node --env-file=.env first-bot.mjs", "Revoke"]) {
   assert.ok(firstBot.includes(step), "first bot instructions: " + step);
 }
+const identityPath = "/docs/sign-in-with-incommon";
+const identityResults = JSON.parse(await get("/api/search?query=Sign%20in%20with%20Incommon", "application/json"));
+assert.ok(identityResults.some((item) => item.url.startsWith(identityPath)), "identity guide search");
+const identityGuide = await get(identityPath + ".md", "text/");
+for (const check of ["oidc.authorizationCodeGrant", "expectedState", "expectedNonce", "pkceCodeVerifier", "oidc.enableNonRepudiationChecks"]) {
+  assert.ok(identityGuide.includes(check), "identity guide example: " + check);
+}
 const realtimeResults = JSON.parse(await get("/api/search?query=realtime%20quickstart", "application/json"));
 assert.ok(realtimeResults.some((item) => item.url.startsWith("/docs/realtime")), "realtime quickstart search");
 const realtimeDoc = await get("/docs/realtime.md", "text/");

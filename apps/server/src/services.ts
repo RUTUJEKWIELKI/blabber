@@ -57,6 +57,7 @@ export const proxyTrust = parseProxyTrust(process.env);
 
 const authConfig: AuthConfig = {
   BETTER_AUTH_URL: authOrigin,
+  INCOMMON_IDENTITY_ENABLED: process.env.INCOMMON_IDENTITY_ENABLED,
   BETTER_AUTH_SECRET: ENV.BETTER_AUTH_SECRET,
   CORS_ORIGIN: webOrigins,
   TRUSTED_PROXIES: proxyTrust.trustedProxies.join(","),

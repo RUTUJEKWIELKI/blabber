@@ -1,0 +1,15 @@
+# A dedicated state directory and project. Never point the original pilot
+# gateway at this homeserver, even during rollback. Disable the API flag
+# instead; this gateway denies timeline writes if the bridge is unavailable.
+name: incommon-secure-conversation-cutover
+services:
+  synapse:
+    volumes:
+      - ./.state-cutover:/data
+  gateway:
+    volumes:
+      - ./cutover.Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      PILOT_CUTOVER_UPSTREAM: "${PILOT_CUTOVER_UPSTREAM:?Set the dedicated private API address, e.g. host.docker.internal:3000}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

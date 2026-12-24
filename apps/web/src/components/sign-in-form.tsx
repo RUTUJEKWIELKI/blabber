@@ -17,7 +17,7 @@ import Loader from "./loader";
 const inputIconClass =
   "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground";
 
-export default function SignInForm({ returnTo }: { returnTo?: string }) {
+export default function SignInForm({ returnTo, identityFlow = false }: { returnTo?: string; identityFlow?: boolean }) {
   const { t, tMessage } = useI18n();
   const navigate = useNavigate();
   const { isPending } = authClient.useSession();
@@ -46,6 +46,11 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
             onSuccess: (context: any) => {
               if (context?.data?.twoFactorRedirect) {
                 setTwoFactorPending(true);
+                return;
+              }
+              if (identityFlow) {
+                // Better Auth follows the provider-generated continuation, not a returnTo parameter.
+                if (context?.data?.redirect !== true || !context.data.url) setErrorMessage("botOAuth.identityInvalid");
                 return;
               }
               navigate({ href: getAuthDestination(returnTo) });
@@ -82,6 +87,10 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
         ? await client.twoFactor.verifyBackupCode({ code: twoFactorCode.trim() })
         : await client.twoFactor.verifyTotp({ code: twoFactorCode.trim() });
       if (result?.error) throw new Error(result.error.message);
+      if (identityFlow) {
+        if (result?.data?.redirect !== true || !result.data.url) setErrorMessage("botOAuth.identityInvalid");
+        return;
+      }
       navigate({ href: getAuthDestination(returnTo) });
       toast.success(t("auth.signedIn"));
     } catch (error) {
@@ -269,7 +278,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
         </div>
       )}
 
-      <div className="mt-7 border-t border-border pt-5 text-center">
+      {!identityFlow && <div className="mt-7 border-t border-border pt-5 text-center">
         <p className="text-sm text-muted-foreground">
           {t("auth.needAccount")}{" "}
           <Link
@@ -280,7 +289,7 @@ export default function SignInForm({ returnTo }: { returnTo?: string }) {
             {t("auth.signUpLink")}
           </Link>
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

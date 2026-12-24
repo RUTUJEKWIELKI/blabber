@@ -1,3 +1,4 @@
+import { DeskLead } from "@/components/community-desk/desk";
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -9,7 +10,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   chipCls,
   inputCls,
   labelCls,
@@ -192,6 +192,7 @@ function BoardsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [newKind, setNewKind] = useState<"board" | "moment">("board");
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [openBoardId, setOpenBoardId] = useState<string | null>(null);
 
   const boards = useQuery(
@@ -212,6 +213,7 @@ function BoardsPage() {
   const remove = useMutation(
     trpc.extras.deleteBoard.mutationOptions({
       onSuccess: async () => {
+        setConfirmId(null);
         toast.success(t("extras.boardDeleted"));
         await invalidate();
       },
@@ -227,8 +229,8 @@ function BoardsPage() {
 
   return (
     <SocialAppShell activePage="bookmarks">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.boardsTitle")} subtitle={t("extras.boardsSubtitle")} />
+      <section className="cd-page">
+        <DeskLead area="boards" title={t("extras.boardsTitle")} description={t("extras.boardsSubtitle")} />
         {openBoardId ? (
           <BoardDetail boardId={openBoardId} currentUserId={user.id} onBack={() => setOpenBoardId(null)} />
         ) : (
@@ -278,14 +280,14 @@ function BoardsPage() {
             </form>
             </CreateDisclosure>
 
-            <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={t("extras.boardsTitle")}>
+            <div className="cd-filters mt-5" role="group" aria-label={t("extras.boardsTitle")}>
               {FILTERS.map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
                   aria-pressed={kind === filter.id}
                   onClick={() => setKind(filter.id)}
-                  className={`${chipCls} ${kind === filter.id ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+                  className="cd-filter"
                 >
                   {t(filter.label)}
                 </button>
@@ -300,41 +302,26 @@ function BoardsPage() {
               ) : !boards.data.items.length ? (
                 <EmptyBox>{t("extras.boardEmpty")}</EmptyBox>
               ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <ul className="cd-shelves">
                   {(boards.data.items as Board[]).map((board) => (
-                    <li key={board.id} className={panelCls}>
-                      <div className="flex items-start gap-2">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[17px] leading-6 font-semibold">{board.name}</span>
-                          {board.description && (
-                            <span className="block truncate text-sm text-muted-foreground">{board.description}</span>
-                          )}
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {t(board.kind === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")} ·{" "}
-                            {t("extras.boardItems", { count: board.itemCount })}
-                          </span>
+                    <li key={board.id} className="cd-shelf">
+                      <button type="button" className="cd-shelf-open" onClick={() => setOpenBoardId(board.id)}
+                        aria-label={t("extras.open") + ": " + board.name}>
+                        <span className="cd-spine" data-kind={board.kind} aria-hidden="true"><LayoutGrid className="size-4" /></span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-muted-foreground">{t(board.kind === "moment" ? "extras.boardKindMoment" : "extras.boardKindBoard")}</span>
+                          <span className="block text-base font-semibold wrap-anywhere" dir="auto">{board.name}</span>
+                          {board.description && <span className="line-clamp-2 text-sm text-muted-foreground" dir="auto">{board.description}</span>}
+                          <span className="mt-1 block text-xs text-muted-foreground">{t("extras.boardItems", { count: board.itemCount })}</span>
                         </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
-                          aria-label={t("extras.boardDelete")}
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate({ id: board.id })}
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="mt-3 min-h-11 rounded-full font-semibold"
-                        onClick={() => setOpenBoardId(board.id)}
-                      >
-                        {t("extras.open")}
-                      </Button>
+                      </button>
+                      <Button type="button" variant="ghost" size="icon-sm" className="min-h-11 min-w-11 self-start rounded-full text-muted-foreground hover:text-destructive"
+                        aria-label={t("extras.boardDelete") + ": " + board.name} disabled={remove.isPending}
+                        onClick={() => setConfirmId(board.id)}><Trash2 className="size-4" aria-hidden="true" /></Button>
+                      {confirmId === board.id && <div className="flex w-full flex-wrap gap-2 border-t border-border pt-2" role="group" aria-label={t("extras.boardDelete") + ": " + board.name}>
+                        <Button type="button" variant="destructive" className="min-h-11" disabled={remove.isPending} onClick={() => remove.mutate({ id: board.id })}>{t("extras.boardDelete")}</Button>
+                        <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirmId(null)}>{t("common.cancel")}</Button>
+                      </div>}
                     </li>
                   ))}
                 </ul>

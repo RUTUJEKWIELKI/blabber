@@ -77,6 +77,8 @@ describe("developer settings", () => {
     expect(await screen.findByRole("heading", { name: "OAuth apps", level: 1 })).toBeVisible();
     expect(await screen.findByRole("button", { name: "Register app" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "API reference" })).toHaveAttribute("href", "/docs/bot-oauth");
+    expect(screen.getByText("No apps registered yet.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Registered apps.*0/ })).toBeVisible();
     expect(calls).toEqual(["GET https://api.example.test/api/oauth/apps"]);
     expect(navPageForPath("/apps")).toBe("apps");
     expect(titleKeyForPath("/apps")).toBe("botOAuth.title");
@@ -106,6 +108,11 @@ describe("developer settings", () => {
     expect(screen.getByRole("link", { name: /^OAuth apps$/ })).toHaveAttribute("href", "/apps");
     const panel = within(screen.getByRole("region", { name: "Bot API" }));
     expect(await panel.findByLabelText("Token name")).toBeVisible();
+    const nav = within(screen.getByRole("navigation", { name: "Developer settings" }));
+    for (const link of nav.getAllByRole("link")) {
+      const href = link.getAttribute("href")!;
+      if (href.startsWith("#")) expect(document.getElementById(href.slice(1))).not.toBeNull();
+    }
     const api = within(screen.getByRole("complementary", { name: "API reference" }));
     expect(api.getByText("GET /me")).toBeVisible();
     expect(api.getByText("GET /posts")).toBeVisible();

@@ -171,6 +171,12 @@ the mailer skips real delivery. An accepted API request is not a receipt.
   worker running and verify delivery to a controlled test inbox. An
   enqueue failure can trigger direct delivery instead.
 
+## Sign in with Incommon
+
+This opt-in OpenID Connect provider lets other websites sign people in. It is separate from Google/GitHub/Apple sign-in to Incommon and from delegated Bot API tokens. Apply the migration for the identity provider before setting `INCOMMON_IDENTITY_ENABLED=true` on the **server**. Configure `BETTER_AUTH_URL` to the canonical public API origin over HTTPS. Set a stable `BETTER_AUTH_SECRET` using your deployment's secret manager. Do not copy production keys to a preview or change the issuer when rolling out new code.
+
+Verify public discovery, the published signing keys, and an actual approve/deny round trip using a test app before enabling sign-in for developers. See [the relying-party guide](./sign-in-with-incommon.mdx). Do not enable `BOT_OAUTH_ENABLED` just to use identity.
+
 ## Bot OAuth
 
 Treat bot credentials as opaque. Deploy readers supporting both lengths and
@@ -186,6 +192,19 @@ Set the optional server variable `BOT_OAUTH_ENABLED=true` only after applying
 the database migrations and verifying the [bot OAuth flow](./bot-oauth.mdx).
 It is off by default. Disabling it blocks existing delegated OAuth access tokens
 without affecting personal Bot API tokens.
+
+## Private feed preferences
+
+`FOR_YOU_PREFERENCES_ENABLED` (API runtime) and
+`VITE_FOR_YOU_PREFERENCES_ENABLED` (web build) accept `true` or `false`;
+omitting them leaves the live preference rollout off. Verify the existing
+`20261218040000_feed_preferences` migration first, deploy the API flag,
+then rebuild the web app with its flag. On **Home → For you → Filter posts
+→ Discovery**, save a reading language and reload to verify. To revert,
+rebuild the web app without its flag and then disable the API flag.
+Private preferences are retained; do not delete the migration or users' choices.
+The optional New voices sort works without either switch. This does not enable
+the separate offline snapshot pipeline. See [How the feed works](./ranking.mdx#new-voices).
 
 ## Jobs, realtime and notifications
 

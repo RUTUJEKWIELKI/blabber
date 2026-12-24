@@ -1,0 +1,11 @@
+# Optional extra Synapse config, loaded after homeserver.yaml by bound-compose.yaml.
+app_service_config_files: ["/data/bound/application-service.json"]
+nonrefreshable_access_token_lifetime: 10m
+login_via_existing_session:
+  enabled: false
+# The private AS gateway shares one transport IP for distinct legitimate users.
+# Keep separate per-account, failed-login and application-level budgets in force.
+rc_login:
+  address:
+    per_second: 0.5
+    burst_count: 15

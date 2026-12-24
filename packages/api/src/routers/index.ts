@@ -17,6 +17,7 @@ import { botChatRouter } from "./botChat";
 import { notificationRouter } from "./notification";
 import { postRouter } from "./post";
 import { safetyRouter } from "./safety";
+import { spaceHubRouter } from "./space-hub";
 import { socialRouter } from "./social";
 import { uniqueRouter } from "./unique";
 import { uploadRouter } from "./upload";
@@ -31,6 +32,7 @@ export const appRouter = router({
   upload: uploadRouter,
   chat: chatRouter,
   groupInvitations: groupInvitationsRouter,
+  spaceHub: spaceHubRouter,
   communityGames: communityGamesRouter,
   communityGameReports: communityGameReportsRouter,
   etap1: etap1Router,

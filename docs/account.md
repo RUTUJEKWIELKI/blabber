@@ -27,7 +27,7 @@ email/password login works as before.
 | Staff 2FA | ✅ | Moderator/admin procedures require TOTP or passkey server-side; `admin.me` stays readable with `staffTwoFactorRequired` so the first admin can enrol |
 | Bot token revocation | ✅ | Password change/reset/set deletes personal + OAuth-delegated bot tokens and clears bot DM tokens (`packages/auth/src/bot-tokens.ts`) |
 | Password policy | ✅ | min. 12 chars when set (existing shorter passwords still sign in); HIBP breached-password check, `HIBP_CHECK_ENABLED=false` disables |
-| Auth rate limits | ✅ | per-IP Better Auth rules in Redis + per-account sign-in backoff + reset/verification mail caps (`lib/auth-limits.ts`); no captcha yet (follow-up) |
+| Auth rate limits | ✅ | ordinary auth ingress: 1,200 requests/minute per trusted client IP across GET/POST before parsing or beta reservations (Redis, with bounded per-instance fallback during outages); per-IP Better Auth rules + per-account sign-in backoff + reset/verification mail caps (`lib/auth-limits.ts`); no captcha yet (follow-up) |
 
 ## better-auth 1.7.30 — what is actually in the package
 

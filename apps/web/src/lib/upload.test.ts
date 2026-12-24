@@ -224,7 +224,8 @@ describe("uploadToStorage cache headers", () => {
       cacheControl: "private, no-store",
     }));
     const file = new File(["x"], "voice.webm", { type: "audio/webm" });
-    await uploadToStorage(file, "chat", "audio/webm", { presign, fetchFn });
+    await uploadToStorage(file, "chat", "audio/webm", { presign, fetchFn, conversationId: "ordinary-thread" });
+    expect(presign).toHaveBeenCalledWith({ contentType: "audio/webm", size: 1, purpose: "chat", conversationId: "ordinary-thread" });
     expect(fetchFn).toHaveBeenCalledWith(
       "https://storage.example.com/put/abc",
       expect.objectContaining({

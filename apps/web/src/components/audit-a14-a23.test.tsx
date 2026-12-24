@@ -49,7 +49,7 @@ function renderAt(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, user: userEvent.setup() };
+  return { router, queryClient, user: userEvent.setup() };
 }
 
 beforeEach(() => {
@@ -180,6 +180,31 @@ describe("rail (A17) and mini-chat (A19)", () => {
       renderAt("/messages");
       expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
       expect(screen.queryByPlaceholderText("Search people or posts")).toBeNull();
+    } finally { mock.mockRestore(); }
+  });
+
+  it("wide rail search selects a suggestion with the keyboard while keeping focus in the search input", async () => {
+    const original = window.matchMedia;
+    const mock = vi.spyOn(window, "matchMedia").mockImplementation(query => {
+      const match = original.call(window, query);
+      if (query === "(width >= 80rem)") Object.defineProperty(match, "matches", { value: true });
+      return match;
+    });
+    try {
+      const { router, queryClient, user } = renderAt("/home");
+      const key = trpc.post.autocomplete.queryKey({ query: "al" });
+      queryClient.setQueryDefaults(key, { staleTime: Infinity });
+      queryClient.setQueryData(key, { users: [{ id: "person-2", username: "alice", name: "Alice", image: null }], hashtags: ["alpha"] });
+      const field = await screen.findByPlaceholderText("Search people or posts");
+      await user.type(field, "al");
+      const alice = await screen.findByRole("option", { name: /alice/i });
+      await user.keyboard("{ArrowDown}");
+      expect(field).toHaveFocus();
+      expect(field).toHaveAttribute("aria-activedescendant", alice.id);
+      expect(alice).toHaveAttribute("aria-selected", "true");
+      await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
+      await waitFor(() => expect(router.state.location.pathname).toBe("/search"));
+      expect(router.state.location.search).toMatchObject({ q: "@alice" });
     } finally { mock.mockRestore(); }
   });
 

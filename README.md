@@ -18,6 +18,7 @@ admin panel, in one TypeScript monorepo you run on your own infrastructure.
 [Using incommon](https://www.incommon.rocks/docs/using-incommon) ·
 [Run locally](https://www.incommon.rocks/docs/quickstart) ·
 [Self-host on Linux, macOS or Windows](https://www.incommon.rocks/docs/self-hosting) ·
+[Sign in with Incommon](https://www.incommon.rocks/docs/sign-in-with-incommon) ·
 [Build your first bot](https://www.incommon.rocks/docs/first-bot) ·
 [Bot API v1](https://www.incommon.rocks/docs/bot-api) ·
 [Feed ranking](https://www.incommon.rocks/docs/ranking) ·
@@ -30,7 +31,10 @@ admin panel, in one TypeScript monorepo you run on your own infrastructure.
 describe earlier snapshots, not the current deployment.
 
 - **Direct messages are not end-to-end encrypted.** The server stores
-  message content. [E2EE is a design document](docs/e2ee-plan.md).
+  message content. A separate, disabled-by-default [experimental secure
+  inbox](docs/e2ee-self-host.md) does not protect legacy history. See the
+  [E2EE threat model and release plan](docs/e2ee-plan.md) and
+  [stage 2 acceptance checks](docs/e2ee-stage2-qa.md).
 - **Use a compatible database.** The application uses `PrismaNeon`,
   while migration tools use PostgreSQL directly. Successful migrations
   against a plain Docker database do not prove the app can query it.
@@ -234,6 +238,8 @@ inviting real users.
 
 ## Documentation
 
+- [Platform comparison](https://www.incommon.rocks/compare) — dated, linked feature evidence and limitations
+- [Terms (review draft)](https://www.incommon.rocks/terms) · [Privacy (review draft)](https://www.incommon.rocks/privacy) · [Community guidelines (review draft)](https://www.incommon.rocks/community-guidelines) · [Cookie settings](https://www.incommon.rocks/cookies)
 - [Changelog](https://www.incommon.rocks/changelog) · [JSON feed](https://www.incommon.rocks/changelog.json) · [source file](apps/web/public/changelog.json)
 - [Hosted documentation](https://www.incommon.rocks/docs) — user guide, self-hosting, API and operator guides
 - [Using incommon](https://www.incommon.rocks/docs/using-incommon) — Home, profiles, posting, messages and settings
@@ -254,7 +260,8 @@ and the repository runbooks below.
 - [Design system](docs/design-system.md) — tokens and components
 - [Admin panel](docs/admin.md) — roles, permissions, moderation
 - [Deployment](docs/deployment.md) — production Compose and HTTPS
-- [E2EE plan](docs/e2ee-plan.md) — why messages are not end-to-end encrypted yet
+- [E2EE plan](docs/e2ee-plan.md) — why ordinary messages are not end-to-end encrypted yet
+- [Experimental secure inbox](docs/e2ee-self-host.md) — isolated account-bound private text, group, file and recovery pilot
 
 ## Contributing
 

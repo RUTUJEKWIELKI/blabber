@@ -9,6 +9,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "1.7.31",
     "@better-auth/passkey": "1.7.31",
     "@blabber/db": "workspace:*",
     "@polar-sh/better-auth": "catalog:",

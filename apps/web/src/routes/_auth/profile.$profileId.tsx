@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { ProfilePageFrame } from "@/components/profile-folio";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { UserProfilePage } from "@/components/user-profile-page";
 import { ProfileHeader, type Profile } from "@/components/profile-header";
@@ -100,10 +101,8 @@ function OwnProfilePage() {
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="min-w-0 py-3 sm:py-5">
-        <h1 className="text-meta font-semibold tracking-wide text-muted-foreground">{t("profilePage.title")}</h1>
-
-        <div className="mt-3">
+      <ProfilePageFrame hasContent={Boolean(profile)}>
+        <div className="min-w-0">
           {profile ? (
             <ProfileHeader
               key={previewAsOther ? "preview" : "owner"}
@@ -177,7 +176,7 @@ function OwnProfilePage() {
           </Button>
         </div>
         )}
-      </section>
+      </ProfilePageFrame>
     </SocialAppShell>
   );
 }

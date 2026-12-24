@@ -56,6 +56,15 @@
 		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), autoplay=(self), picture-in-picture=(self), clipboard-write=(self), publickey-credentials-get=(self), publickey-credentials-create=(self), web-share=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), battery=(), browsing-topics=(), interest-cohort=(), xr-spatial-tracking=(), screen-wake-lock=(), clipboard-read=(), idle-detection=(), local-fonts=(), window-management=(), sync-xhr=()"
 		-Server
 	}
+	@identityInteraction path /identity/login /identity/login/ /identity/consent /identity/consent/
+	header @identityInteraction {
+		>Referrer-Policy no-referrer
+		>Cache-Control "private, no-store"
+		>X-Robots-Tag "noindex, nofollow"
+	}
+	# Review drafts are not effective policies or search-indexable pages.
+	@legalDraft path /terms /terms/ /privacy /privacy/ /community-guidelines /community-guidelines/
+	header @legalDraft X-Robots-Tag "noindex, nofollow"
 	reverse_proxy web:80
 	import access_log
 }

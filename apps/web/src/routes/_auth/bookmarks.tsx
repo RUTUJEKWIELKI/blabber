@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Bookmark, FolderPlus, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Bookmark, Folder, FolderPlus, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import { CreateDisclosure } from "@/components/create-disclosure";
 import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
-import { RoomHeading } from "@/components/room-heading";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { archiveLabels } from "@/lib/i18n/archive";
@@ -94,8 +94,8 @@ function BookmarksPage() {
   if (sharedToken) {
     return (
       <SocialAppShell activePage="bookmarks">
-        <section className="py-6 sm:py-8">
-          <RoomHeading title={t("bookmarks.title")} icon={Bookmark} />
+        <section className="min-w-0 py-4 sm:py-6">
+          <WorkspaceHeading title={t("bookmarks.title")} icon={Bookmark} />
           <SharedCollection token={sharedToken} currentUserId={user.id} />
         </section>
       </SocialAppShell>
@@ -103,11 +103,16 @@ function BookmarksPage() {
   }
   return (
     <SocialAppShell activePage="bookmarks">
-      <section className="py-6 sm:py-8">
-        <RoomHeading title={t("bookmarks.title")} subtitle={t("bookmarks.subtitle")} icon={Bookmark} />
-        <ArchiveSearch label={labels.bookmarkSearch} clearLabel={labels.clear} value={search} onChange={updateSearch} onClear={clearSearch} inputRef={searchInput} />
-        <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2" role="group" aria-label={t("bookmarks.collectionsLabel")}>
-          <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className="min-h-11 rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text">{t("bookmarks.all")}</button>
+      <section className="min-w-0 py-4 sm:py-6">
+        <WorkspaceHeading title={t("bookmarks.title")} subtitle={t("bookmarks.subtitle")} icon={Bookmark}>
+          <ArchiveSearch label={labels.bookmarkSearch} clearLabel={labels.clear} value={search} onChange={updateSearch} onClear={clearSearch} inputRef={searchInput} />
+        </WorkspaceHeading>
+        <section aria-labelledby="bookmark-shelf-heading" className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <h2 id="bookmark-shelf-heading" className="flex items-center gap-2 text-base font-semibold tracking-tight"><Folder aria-hidden="true" className="size-4 text-primary-text" />{t("bookmarks.collectionsLabel")}</h2>
+          {collections.isError && <p role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{t("extras.loadError")}
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => void collections.refetch()}>{t("common.tryAgain")}</Button></p>}
+          <div className="mt-2 grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2" role="group" aria-label={t("bookmarks.collectionsLabel")}>
+          <button type="button" aria-pressed={!collectionId} onClick={() => setCollectionId(undefined)} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background/50 px-3 text-start text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary-text"><Bookmark aria-hidden="true" className="size-4 shrink-0" />{t("bookmarks.all")}</button>
           {(collections.data ?? []).map((collection) => (
             <div key={collection.id} role="group" aria-label={collection.name} className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center rounded-xl border border-border bg-card"
               onKeyDown={(event) => {
@@ -118,7 +123,7 @@ function BookmarksPage() {
                 }
               }}>
               <button type="button" title={collection.name} aria-pressed={collectionId === collection.id} onClick={() => setCollectionId(collection.id)} className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-3 text-start text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-primary-text">
-                <span className="truncate">{collection.name}</span>
+                <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{collection.name}</span>
                 <span className="shrink-0 text-xs tabular-nums">({formatNumber(collection.count)})</span>
               </button>
               <button type="button" aria-label={t("extras.bookmarkShareCollection") + ": " + collection.name} className="min-h-11 min-w-11 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring" disabled={shareCollection.isPending} onClick={() => shareCollection.mutate({ collectionId: collection.id })}><Share2 className="mx-auto size-4" aria-hidden="true" /></button>
@@ -147,7 +152,8 @@ function BookmarksPage() {
             <Button type="submit" className="min-h-11 rounded-full font-semibold" disabled={!name.trim() || create.isPending}><FolderPlus className="size-4" aria-hidden="true" /> {t("bookmarks.create")}</Button>
           </form>
         </CreateDisclosure>
-        <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card)" aria-busy={searchTerm !== (postQuery ?? "")}>
+        </section>
+        <div className="mt-4" aria-busy={searchTerm !== (postQuery ?? "")}>
           <PostFeed
             key={collectionId ?? "all"}
             currentUserId={user.id}

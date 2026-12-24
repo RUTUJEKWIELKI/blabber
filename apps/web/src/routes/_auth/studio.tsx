@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Hash } from "lucide-react";
+import { Activity, Hash } from "lucide-react";
 
+import { creatorDeskCopy } from "@/lib/i18n/creator-desk";
+import { CreatorDeskHeader } from "@/components/creator-desk";
 import { CoAuthorRespondSection } from "@/components/extras/co-authors";
 import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   panelCls,
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
@@ -26,10 +27,7 @@ export const Route = createFileRoute("/_auth/studio")({
 function Stat({ label, value }: { label: string; value: number }) {
   const { formatNumber } = useI18n();
   return (
-    <div className={panelCls}>
-      <p className="text-[21px] leading-7 font-[650] tracking-[-0.01em] tabular-nums">{formatNumber(value)}</p>
-      <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
-    </div>
+    <div><dt>{label}</dt><dd>{formatNumber(value)}</dd></div>
   );
 }
 
@@ -70,12 +68,12 @@ function StudioPage() {
       ]
     : [];
   const wrappedEmpty =
-    wrapped.data && wrapped.data.posts === 0 && wrapped.data.likesGiven === 0 && wrapped.data.followers === 0;
+    wrapped.data && wrappedCards.every(card => card.value === 0) && !wrapped.data.topHashtags.length && !wrapped.data.mostLikedPost;
 
   return (
     <SocialAppShell activePage="profile">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.studioTitle")} subtitle={t("extras.studioSubtitle")} />
+      <section className="creator-desk">
+        <CreatorDeskHeader icon={Activity} title={t("extras.studioTitle")} description={t("extras.studioSubtitle")} />
 
         {stats.isPending ? (
           <LoadingLine />
@@ -86,11 +84,11 @@ function StudioPage() {
         ) : (
           stats.data && (
             <>
-              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <dl className="creator-ledger mt-4">
                 {statCards.map((card) => (
                   <Stat key={card.label} label={t(card.label)} value={card.value} />
                 ))}
-              </div>
+              </dl>
 
               <div className={`${panelCls} mt-6`}>
                 <h2 className="text-[17px] leading-6 font-semibold">{t("extras.studioLast14")}</h2>
@@ -162,17 +160,12 @@ function StudioPage() {
                       </span>
                       <span>{t("extras.studioChartUnit")}</span>
                     </p>
-                    <ul className="sr-only">
-                      {days.map((day) => (
-                        <li key={day.date}>
-                          {t("extras.studioDayLabel", {
-                            date: formatDateOnly(day.date, language),
-                            posts: t("count.posts", { count: day.posts }),
-                            likes: t("count.likes", { count: day.likes }),
-                          })}
-                        </li>
-                      ))}
-                    </ul>
+                    <details className="creator-days mt-3">
+                      <summary>{creatorDeskCopy(language).dailyFigures}</summary>
+                      <table><thead><tr><th scope="col">{t("beta5.journalDate")}</th><th scope="col">{t("extras.studioPosts")}</th><th scope="col">{t("extras.studioLikes")}</th></tr></thead>
+                        <tbody>{days.map(day => <tr key={day.date}><th scope="row">{formatDateOnly(day.date, language)}</th><td>{formatNumberValue(day.posts, language)}</td><td>{formatNumberValue(day.likes, language)}</td></tr>)}</tbody>
+                      </table>
+                    </details>
                   </>
                 )}
               </div>
@@ -213,11 +206,11 @@ function StudioPage() {
                 </div>
               ) : (
                 <>
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <dl className="creator-ledger mt-4">
                     {wrappedCards.map((card) => (
                       <Stat key={card.label} label={t(card.label)} value={card.value} />
                     ))}
-                  </div>
+                  </dl>
                   <div className={`${panelCls} mt-4`}>
                     <h3 className="text-[17px] leading-6 font-semibold">{t("extras.wrappedTopHashtags")}</h3>
                     {wrapped.data.topHashtags.length ? (

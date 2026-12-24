@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
 
 import { useI18n } from "@/lib/i18n";
 
@@ -36,18 +35,17 @@ function RoomDoorMark({ mark }: { mark: keyof typeof marks }) {
 export function CommonRoomMasthead() {
   const { t } = useI18n();
   return (
-    <header className="room-masthead room-masthead-home">
+    <header className="room-masthead room-masthead-home edition-room">
+      <RoomMark className="room-masthead-mark" />
       <div className="room-masthead-copy">
         <h1 className="room-masthead-title">{t("room.title")}</h1>
         <p>{t("room.intro")}</p>
       </div>
-      <RoomMark className="room-masthead-mark" />
       <nav className="room-doors" aria-label={t("room.shortcuts")}>
         {doors.map(({ to, label, mark }) => (
           <Link to={to} key={to} data-door={mark}>
             <span className="room-door-icon"><RoomDoorMark mark={mark} /></span>
             <span>{t(label)}</span>
-            <ChevronRight className="room-door-arrow size-3.5 shrink-0" aria-hidden="true" />
           </Link>
         ))}
       </nav>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  ApiMetricsRegistry,
+  ApiMetricsRegistry, apiMetrics, metricsMiddleware,
   configStatus,
   degradedSection,
   envPresence,
@@ -39,6 +39,27 @@ describe("ApiMetricsRegistry", () => {
     assert.equal(snap.p50Ms, 30);
     assert.equal(snap.topPaths[0]!.path, "post.feed");
     assert.equal(snap.topPaths[0]!.count, 3);
+  });
+
+  it("keeps interaction percentiles even when the most frequent paths are reads", () => {
+    const registry = new ApiMetricsRegistry();
+    for (let i = 0; i < 10; i++) registry.record("post.list", 1, true);
+    for (const ms of [3, 5, 120]) registry.record("post.create", ms, true);
+    assert.deepEqual(registry.snapshot(1).interactionPaths, [
+      { path: "post.create", count: 3, errors: 0, avgMs: 43, p50Ms: 5, p95Ms: 120 },
+      ...["post.toggleLike", "chat.sendMessage"].map(path => ({ path, count: 0, errors: 0, avgMs: null, p50Ms: null, p95Ms: null })),
+    ]);
+  });
+
+  it("counts failed tRPC results as well as thrown errors", async () => {
+    apiMetrics.reset();
+    try {
+      const record = metricsMiddleware();
+      await record({ path: "post.create", next: async () => ({ ok: false }) });
+      await assert.rejects(record({ path: "post.create", next: async () => { throw new Error("gone"); } }));
+      await record({ path: "post.create", next: async () => ({ ok: true }) });
+      assert.equal(apiMetrics.snapshot().errors, 2);
+    } finally { apiMetrics.reset(); }
   });
 
   it("reports nulls when empty and ranks paths by volume", () => {

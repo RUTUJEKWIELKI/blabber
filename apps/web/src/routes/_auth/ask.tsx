@@ -9,12 +9,12 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   inputCls,
   labelCls,
   panelCls,
   useInvalidate,
 } from "@/components/extras/shared";
+import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { PersonLine, UniqueNotifications, UserPicker, type UniquePerson } from "@/components/unique/shared";
 import { translate, useI18n } from "@/lib/i18n";
@@ -44,8 +44,9 @@ function AskPage() {
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const invalidate = useInvalidate();
+  const [view, setView] = useState<"inbox" | "compose" | "sent">("inbox");
   const inbox = useQuery(trpc.unique.myAskInbox.queryOptions());
-  const sent = useQuery(trpc.unique.mySentAsks.queryOptions());
+  const sent = useQuery({ ...trpc.unique.mySentAsks.queryOptions(), enabled: view === "sent" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [target, setTarget] = useState<UniquePerson[]>([]);
   const [question, setQuestion] = useState("");
@@ -78,6 +79,8 @@ function AskPage() {
       onSuccess: async () => {
         setQuestion("");
         setTarget([]);
+        setAnonymous(false);
+        setView("sent");
         toast.success(t("unique.askSentOk"));
         await invalidate();
       },
@@ -91,10 +94,17 @@ function AskPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("unique.askTitle")} subtitle={t("unique.askSubtitle")} />
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={MessageCircleQuestion} title={t("unique.askTitle")} subtitle={t("unique.askSubtitle")}>
+          <DeskModes label={t("unique.askTitle")} value={view} onChange={setView} options={[
+            {key: "inbox", label: "unique.askInbox", count: inbox.isSuccess ? pending.length : undefined},
+            {key: "compose", label: "unique.askSomeone"},
+            {key: "sent", label: "unique.askSent"},
+          ]} />
+        </DiscoveryHeading>
         <UniqueNotifications />
 
+        {view === "inbox" && <>
         <h2 className="mt-8 flex items-center gap-2 text-[17px] leading-6 font-semibold">
           <MessageCircleQuestion className="size-5 text-primary-text" aria-hidden="true" />
           {t("unique.askInbox")}
@@ -201,6 +211,8 @@ function AskPage() {
           </ul>
         )}
 
+        </>}
+        {view === "compose" && <>
         <div className={`${panelCls} mt-8`}>
           <h2 className="text-[17px] leading-6 font-semibold">{t("unique.askSomeone")}</h2>
           <form
@@ -259,6 +271,8 @@ function AskPage() {
           </form>
         </div>
 
+        </>}
+        {view === "sent" && <>
         <h2 className="mt-8 text-[17px] leading-6 font-semibold">{t("unique.askSent")}</h2>
         {sent.isPending ? (
           <LoadingLine />
@@ -286,6 +300,7 @@ function AskPage() {
           </ul>
         )}
 
+        </>}
       </section>
     </SocialAppShell>
   );

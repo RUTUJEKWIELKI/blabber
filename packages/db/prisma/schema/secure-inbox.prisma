@@ -1,0 +1,65 @@
+// Incommon records account/device bindings, never Matrix tokens or decryption keys.
+model SecureInboxIdentity {
+  mxid String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt DateTime @default(now())
+  retiredAt DateTime?
+  devices SecureInboxDevice[]
+  @@index([ownerId])
+  @@map("secure_inbox_identity")
+}
+model SecureInboxDevice {
+  bindingHash String @id
+  deviceId String @unique
+  mxid String
+  identity SecureInboxIdentity @relation(fields: [mxid], references: [mxid], onDelete: Cascade, onUpdate: Restrict)
+  createdAt DateTime @default(now())
+  @@index([mxid])
+  @@map("secure_inbox_device")
+}
+
+
+/// The stable Incommon thread has one current epoch. Old epochs remain history,
+/// not a fallback plaintext transport. All writers lock the conversation row.
+model SecureConversation {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  epoch Int @default(1)
+  archiveMemberIds String[] @default([])
+  archiveClosedAt DateTime?
+  createdAt DateTime @default(now())
+  generations SecureConversationGeneration[]
+  @@map("secure_conversation")
+}
+
+/// An immutable roster, indexed in parallel by memberIds and mxids; the
+/// server links the canonical Matrix room after unanimous epoch-specific consent.
+model SecureConversationGeneration {
+  conversationId String
+  epoch Int
+  parent SecureConversation @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: Restrict)
+  memberIds String[]
+  mxids String[]
+  status String @default("pending")
+  roomId String? @unique
+  createdAt DateTime @default(now())
+  activatedAt DateTime?
+  invalidatedAt DateTime?
+  pendingSendId String?
+  pendingSendAt DateTime?
+  consents SecureConversationConsent[]
+  @@id([conversationId, epoch])
+  @@map("secure_conversation_generation")
+}
+
+model SecureConversationConsent {
+  conversationId String
+  epoch Int
+  userId String
+  mxid String
+  generation SecureConversationGeneration @relation(fields: [conversationId, epoch], references: [conversationId, epoch], onDelete: Cascade, onUpdate: Restrict)
+  createdAt DateTime @default(now())
+  @@id([conversationId, epoch, userId])
+  @@map("secure_conversation_consent")
+}

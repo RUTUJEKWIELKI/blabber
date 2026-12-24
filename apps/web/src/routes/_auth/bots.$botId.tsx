@@ -1,7 +1,8 @@
+import "@/components/portal-workspace.css";
 import { Button } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Bot, CalendarDays, CircuitBoard, Link2, Settings2, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, CalendarDays, Link2, Settings2, UserRound } from "lucide-react";
 import { useState } from "react";
 
 import { BotChat } from "@/components/BotChat";
@@ -80,9 +81,8 @@ function BotProfile({ viewerId, botId }: { viewerId: string; botId: string }) {
 
   return (
     <>
-      <header className="mb-5 overflow-hidden rounded-3xl border border-border bg-card shadow-(--shadow-card)">
-        <section className="relative isolate flex flex-wrap items-center gap-x-4 gap-y-3 bg-accent px-4 py-4 sm:px-6 sm:py-5">
-          <CircuitBoard aria-hidden="true" strokeWidth={0.6} className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-auto max-w-1/2 text-primary-text opacity-10" />
+      <header className="bot-identity-sheet mb-4">
+        <section className="bot-nameplate">
           <Bot aria-hidden="true" strokeWidth={1.6} className="size-12 shrink-0 rounded-xl border border-border bg-card p-2.5 text-primary-text shadow-sm sm:size-14 sm:p-3" />
           <hgroup className="min-w-0 grow basis-40">
             <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider uppercase">
@@ -96,7 +96,7 @@ function BotProfile({ viewerId, botId }: { viewerId: string; botId: string }) {
 
         <section className="space-y-4 p-5 text-sm sm:px-7">
           {bot.bio && <p className="text-base leading-6 whitespace-pre-wrap" dir="auto">{bot.bio}</p>}
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="bot-identity-meta">
             <li>
               <h2 className="flex items-center gap-1.5 text-muted-foreground">
                 <UserRound aria-hidden="true" className="size-4" />

@@ -170,9 +170,18 @@ describe("private conversation images", () => {
     await user.upload(input, new File(["sample"], "sample.svg", { type: "image/svg+xml" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Use a JPEG, PNG or WebP image.");
     expect(writes).toEqual([]);
-    const photo = new File(["sample"], "sample.png", { type: "image/png" });
+    // jsdom does not decode blob URLs. Exercise the explicit original-file
+    // path with real PNG bytes and a browser unable to display the preview.
+    vi.stubGlobal("Image", class {
+      onerror: (() => void) | null = null;
+      set src(_url: string) { queueMicrotask(() => this.onerror?.()); }
+    });
+    const base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQyHIEAAFhAMRvN5CWAAAAAElFTkSuQmCC";
+    const photo = new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], "photo.png", { type: "image/png" });
     await user.upload(input, photo);
-    await waitFor(() => expect(writes).toEqual([{ viewerId: "reader", conversationId: "room", kind: "avatar", image: { mime: "image/png", base64: btoa("sample") } }]));
+    expect(writes).toEqual([]);
+    await user.click(await screen.findByRole("button", { name: "Use original" }));
+    await waitFor(() => expect(writes).toEqual([{ viewerId: "reader", conversationId: "room", kind: "avatar", image: { mime: "image/png", base64 } }]));
   });
 
   it("gives active ordinary members a preview, but no editor", async () => {
@@ -204,9 +213,9 @@ describe("private conversation images", () => {
   it("refreshes the sidebar avatar when another admin edits it (conversation event)", async () => {
     const observer = observeSidebar();
     const { reads, requested, setFiles } = mount({}, false, false, true);
-    await screen.findByText("Saturday Walk");
+    const row = (await screen.findByText("Saturday Walk")).closest("li")!;
     observer.show(true);
-    await waitFor(() => expect(document.querySelector("li img")).not.toBeNull());
+    await waitFor(() => expect(row.querySelector("img")).not.toBeNull());
     const avatarReads = () => reads.filter((input) => (input as { avatarOnly?: boolean }).avatarOnly);
     expect(avatarReads()).toHaveLength(1);
     // An event for another conversation must not re-read this avatar.
@@ -217,7 +226,7 @@ describe("private conversation images", () => {
     setFiles({ avatar: null });
     const listReadsBefore = requested.filter((method) => method === "chat.listConversations").length;
     act(() => events.send({ type: "conversation", conversationId: "room", userId: "other-admin" }));
-    await waitFor(() => expect(document.querySelector("li img")).toBeNull());
+    await waitFor(() => expect(row.querySelector("img")).toBeNull());
     expect(avatarReads()).toHaveLength(2);
     expect(requested.filter((method) => method === "chat.listConversations").length)
       .toBeGreaterThan(listReadsBefore);

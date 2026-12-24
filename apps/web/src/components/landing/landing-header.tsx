@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { PublicPreferences } from "@/components/public-preferences";
 import { useI18n } from "@/lib/i18n";
+import { compareHeading } from "@/lib/i18n/compare-heading";
 import { productLandingCopy } from "@/lib/i18n/product-landing";
 
 import { AccessLink, type LandingAccess, SignInLink, textAction } from "./landing-actions";
@@ -52,6 +53,7 @@ export function LandingHeader({ access, onLanding = false }: { access: LandingAc
             );
           })}
           {onLanding && <a href="/docs" className={textAction}>{productLandingCopy(language).documentation}</a>}
+          <Link to="/compare" className={textAction}>{compareHeading(language).navLabel}</Link>
         </nav>
 
         <HStack align="center" wrap="wrap" gap={1} className="max-w-full">

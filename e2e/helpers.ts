@@ -110,7 +110,7 @@ export async function dismissTour(page: Page): Promise<void> {
 export async function register(
   page: Page,
   user: E2EUser = uniqueUser(),
-  options: { inviteCode?: string } = {},
+  options: { inviteCode?: string; keepOnboarding?: boolean } = {},
 ): Promise<E2EUser> {
   await preparePage(page);
   const invite = options.inviteCode ? `?invite=${encodeURIComponent(options.inviteCode)}` : "";
@@ -128,6 +128,10 @@ export async function register(
   await page.getByLabel("Confirm password").fill(user.password);
   await page.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL(/\/(home|onboarding)/, { timeout: 20_000 });
+  if (options.keepOnboarding) {
+    await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible({ timeout: 20_000 });
+    return user;
+  }
   // /home renders briefly while the new account's interests are loading.
   // Wait for the actual first-run page before using any signed-in route.
   await page.getByRole("button", { name: "Skip for now", exact: true }).click({ timeout: 20_000 });
@@ -241,6 +245,15 @@ export async function adminAccount(browser: Browser): Promise<Account> {
   return { context, page, user };
 }
 
+/** Route navigation is grouped links on desktop and a native section chooser on mobile. */
+export async function selectAdminSection(page: Page, name: string) {
+  const nav = page.getByRole("navigation", { name: "Admin panel", exact: true });
+  await expect(nav).toBeVisible();
+  const chooser = nav.getByRole("combobox");
+  if (await chooser.isVisible()) await chooser.selectOption({ label: name });
+  else await nav.getByRole("link", { name, exact: true }).click();
+}
+
 /**
  * A fresh beta invite code: E2E_INVITE_CODE if provided (must have a use
  * left), otherwise created through the admin panel Beta tab.
@@ -251,7 +264,7 @@ export async function obtainInviteCode(browser: Browser): Promise<string> {
   try {
     const { page } = admin;
     await page.goto("/admin");
-    await page.getByRole("button", { name: "Beta", exact: true }).click();
+    await selectAdminSection(page, "Beta");
     const label = uniqueText("e2e-invite");
     await page.getByLabel(/Label \(optional\)/).fill(label);
     await page.getByLabel(/Max uses/).fill("5");
@@ -359,7 +372,7 @@ export async function messageMenuAction(page: Page, text: string, action: string
 export async function conversationAction(page: Page, action: string): Promise<void> {
   const direct = page.getByRole("button", { name: action, exact: true });
   const more = page.getByRole("button", { name: "Conversation actions", exact: true });
-  await expect(direct.or(more)).toBeVisible();
+  await expect(direct.or(more).filter({ visible: true }).first()).toBeVisible();
   if (await direct.isVisible()) {
     await direct.click();
   } else {

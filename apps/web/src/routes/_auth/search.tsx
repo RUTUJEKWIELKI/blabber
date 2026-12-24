@@ -1,4 +1,5 @@
 import { Button } from "@blabber/ui/components/button";
+import { useMediaQuery } from "@blabber/ui/components/overlay";
 import { Select } from "@blabber/ui/components/select";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +19,7 @@ import { RichText } from "@/components/rich-text";
 import { PostFeed } from "@/components/post-feed";
 import { Search2 } from "@/components/beta5/search2";
 import { trendingTags } from "@/lib/feed-ui";
-import { RoomHeading } from "@/components/room-heading";
+import { WorkspaceHeading } from "@/components/workspace-heading";
 import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
@@ -49,6 +50,7 @@ function SearchPage() {
 
 function SearchView({ viewerId }: { viewerId: string }) {
   const { t } = useI18n();
+  const compact = useMediaQuery("(width < 40rem)");
   const router = useRouter();
   const navigate = Route.useNavigate();
   const params = Route.useSearch();
@@ -95,6 +97,22 @@ function SearchView({ viewerId }: { viewerId: string }) {
     setInvalidFilters(false);
     void navigate({ search: searchParams.parse(search), replace, resetScroll: false });
   }
+
+  const scopes: { id: SearchKind; label: string }[] = [
+    { id: "all", label: t("common.all") },
+    { id: "people", label: t("common.people") },
+    { id: "posts", label: t("profile.tabsPosts") },
+    { id: "hashtags", label: t("common.hashtags") },
+    { id: "communities", label: t("beta5.searchCommunities") },
+    { id: "channels", label: t("beta5.searchChannels") },
+    { id: "events", label: t("beta5.searchEvents") },
+    { id: "media", label: t("beta5.searchMedia") },
+  ];
+  const changeScope = (tab: SearchKind) => commit({
+    q: term.trim() || undefined, tab, sort: params.sort,
+    ...(tab === "posts" ? { author, topic, media: params.media } : {}),
+    ...(tab === "posts" || tab === "events" || tab === "media" ? { from, to } : {}),
+  });
 
   function runSearch(value: string, media = false) {
     setTerm(value);
@@ -150,64 +168,56 @@ function SearchView({ viewerId }: { viewerId: string }) {
   return (
     <SocialAppShell activePage="search">
       <section className="py-4 sm:py-6">
-        <RoomHeading title={t("search.title")} subtitle={t("search.subtitle")} icon={Search} />
+        <WorkspaceHeading title={t("search.title")} subtitle={t("search.subtitle")} icon={Search}>
+          <form
+            role="search" aria-label={t("search.title")} className="relative mt-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              commit({ ...params, q: term.trim() || undefined });
+            }}
+          >
+            <Search
+              className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              ref={inputRef}
+              type="search"
+              value={term}
+              maxLength={100}
+              onChange={(event) => updateTerm(event.target.value)}
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.placeholderShort")}
+              className="min-h-12 w-full rounded-xl border border-border bg-card py-3 pe-12 ps-11 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
+            />
+            {(term || hasFilters) && (
+              <button
+                type="button"
+                aria-label={t("search.clear")}
+                onClick={() => runSearch("")}
+                className="absolute top-1/2 end-1 flex min-h-11 min-w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </form>
+        </WorkspaceHeading>
 
-        <form
-          className="relative mt-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            commit({ ...params, q: term.trim() || undefined });
-          }}
-        >
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
+        {parsed.hasQuery && (compact ? (
+          <section aria-label={t("search.resultsLabel")} className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <label htmlFor="search-kind" className="text-sm font-semibold text-foreground">{t("search.resultsLabel")}</label>
+            <Select id="search-kind" aria-label={t("search.resultsLabel")} value={resultTab}
+              className="min-h-11 min-w-0 max-w-full rounded-xl bg-card text-sm"
+              options={scopes.map(({ id, label }) => ({ value: id, label }))}
+              onValueChange={(value) => { const scope = scopes.find(({ id }) => id === value); if (scope) changeScope(scope.id); }}
+            />
+          </section>
+        ) : (
+          <ContentTabs<SearchKind> panelId="search-results" label={t("search.resultsLabel")}
+            active={resultTab} onChange={changeScope} tabs={scopes}
+            className="mt-3 flex-wrap overflow-visible [&>button]:min-w-0 [&>button]:shrink [&>button]:whitespace-normal [&>button]:wrap-anywhere"
           />
-          <input
-            ref={inputRef}
-            type="search"
-            value={term}
-            maxLength={100}
-            onChange={(event) => updateTerm(event.target.value)}
-            placeholder={t("search.placeholder")}
-            aria-label={t("search.placeholderShort")}
-            className="min-h-12 w-full rounded-full border border-border bg-secondary py-3 pr-12 pl-11 text-base text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-primary/15"
-          />
-          {(term || hasFilters) && (
-            <button
-              type="button"
-              aria-label={t("search.clear")}
-              onClick={() => runSearch("")}
-              className="absolute top-1/2 right-1 flex min-h-11 min-w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </form>
-
-        {parsed.hasQuery && (
-          <ContentTabs<SearchKind>
-            panelId="search-results"
-            label={t("search.resultsLabel")}
-            active={resultTab}
-            onChange={(tab) => commit({
-              q: term.trim() || undefined, tab, sort: params.sort,
-              ...(tab === "posts" ? { author, topic, media: params.media } : {}),
-              ...(tab === "posts" || tab === "events" || tab === "media" ? { from, to } : {}),
-            })}
-            className="mt-4 flex-wrap overflow-visible [&>button]:min-w-0 [&>button]:shrink [&>button]:whitespace-normal [&>button]:wrap-anywhere"
-            tabs={[
-              { id: "all", label: t("common.all") },
-              { id: "people", label: t("common.people") },
-              { id: "posts", label: t("profile.tabsPosts") },
-              { id: "hashtags", label: t("common.hashtags") },
-              { id: "communities", label: t("beta5.searchCommunities") },
-              { id: "channels", label: t("beta5.searchChannels") },
-              { id: "events", label: t("beta5.searchEvents") },
-              { id: "media", label: t("beta5.searchMedia") },
-            ]}
-          />
-        )}
+        ))}
         <section className="mt-2 flex flex-wrap items-center justify-between gap-2">
           {hasQuery && (showPosts || showPeople) && (
             <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">{t("common.sort")}
@@ -278,12 +288,12 @@ function SearchView({ viewerId }: { viewerId: string }) {
         {!hasQuery && <p className="mt-2 text-[13px] text-muted-foreground">{t("search.operators")} <button type="button" className="min-h-11 cursor-pointer font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => runSearch(t("search.operatorExample"))}>{t("search.operatorExample")}</button></p>}
         <section
           id="search-results"
-          role={parsed.hasQuery ? "tabpanel" : undefined}
-          aria-labelledby={parsed.hasQuery ? `search-results-${resultTab}` : undefined}
+          role={parsed.hasQuery && !compact ? "tabpanel" : undefined}
+          aria-labelledby={parsed.hasQuery && !compact ? `search-results-${resultTab}` : undefined}
           className="min-w-0 wrap-anywhere"
         >
         {!hasQuery ? (
-          <div className="mt-6 space-y-6">
+          <div className="mt-5 grid min-w-0 gap-4 [&>section]:min-w-0 [&>section]:rounded-xl [&>section]:border [&>section]:border-border [&>section]:bg-card [&>section]:p-4">
             {recent.length > 0 && (
               <section aria-labelledby="recent-searches">
                 <div className="flex items-center justify-between gap-3">

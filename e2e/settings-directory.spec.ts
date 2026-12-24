@@ -50,3 +50,34 @@ test("Settings directory jumps to a control without losing the account section o
   await expect(name).toHaveValue("Unpublished profile draft");
   await expect(page).toHaveURL(/\/settings\?section=profile$/);
 });
+
+test("Settings search finds real controls, supports keyboard navigation and preserves the profile draft", async ({ page }) => {
+  await register(page, uniqueUser("prefssearch"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings");
+  const search = page.getByRole("searchbox", { name: "Search settings" });
+  await search.fill("not-a-setting-1234");
+  await expect(page.getByText("No matching settings. Try another word.")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.fill("Passkeys");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/settings\?section=account#settings-account-passkeys$/);
+  await expect(page.getByRole("heading", { name: "Passkeys", exact: true })).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("tab", { name: "Profile", exact: true }).click();
+  const name = page.locator("#settings-name");
+  await expect(name).toBeEnabled();
+  await name.fill("Draft preserved through search");
+  await search.fill("2FA");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/#settings-security-two-factor$/);
+  await expect(page.locator("#settings-security-two-factor")).toBeFocused();
+  // Repeating the same destination must refocus it, even with no URL change.
+  await search.fill("2FA");
+  await search.press("Enter");
+  await expect(page.locator("#settings-security-two-factor")).toBeFocused();
+  await page.getByRole("tab", { name: "Profile", exact: true }).click();
+  await expect(name).toHaveValue("Draft preserved through search");
+});

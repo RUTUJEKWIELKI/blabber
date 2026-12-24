@@ -11,7 +11,6 @@ import {
   EmptyBox,
   ErrorLine,
   LoadingLine,
-  PageHeader,
   UserSearchPicker,
   inputCls,
   labelCls,
@@ -20,8 +19,10 @@ import {
   useInvalidate,
   type PersonUser,
 } from "@/components/extras/shared";
+import { SimpleDialog } from "@/components/post-extras";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { CreateDisclosure } from "@/components/create-disclosure";
+import { DiscoveryHeading } from "@/components/discovery/desk";
 import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -151,7 +152,8 @@ function FeedsPage() {
   const [authors, setAuthors] = useState<PersonUser[]>([]);
   const [openFeedId, setOpenFeedId] = useState<string | null>(null);
 
-  const feeds = useQuery(trpc.extras.listCustomFeeds.queryOptions());
+  const [deleting, setDeleting] = useState<CustomFeed | null>(null);
+  const feeds = useQuery({ ...trpc.extras.listCustomFeeds.queryOptions(), enabled: !token });
   const create = useMutation(
     trpc.extras.createCustomFeed.mutationOptions({
       onSuccess: async (feed) => {
@@ -171,6 +173,7 @@ function FeedsPage() {
       onSuccess: async () => {
         toast.success(t("extras.feedDeleted"));
         setOpenFeedId(null);
+        setDeleting(null);
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -192,8 +195,8 @@ function FeedsPage() {
 
   return (
     <SocialAppShell activePage="explore">
-      <section className="py-6 sm:py-8">
-        <PageHeader title={t("extras.feedsTitle")} subtitle={t("extras.feedsSubtitle")} />
+      <section className="discovery-desk">
+        <DiscoveryHeading icon={Rss} title={t("extras.feedsTitle")} subtitle={t("extras.feedsSubtitle")} />
         {token ? (
           <SharedFeed token={token} currentUserId={user.id} />
         ) : (
@@ -272,17 +275,16 @@ function FeedsPage() {
               ) : !feeds.data.items.length ? (
                 <EmptyBox>{t("extras.feedEmpty")}</EmptyBox>
               ) : (
-                <ul className="space-y-3">
+                <ul className="discovery-feed-index">
                   {(feeds.data.items as CustomFeed[]).map((feed) => (
                     <li key={feed.id} className={panelCls}>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[17px] leading-6 font-semibold">{feed.name}</span>
-                          <span className="block truncate text-sm text-muted-foreground">
-                            {[
-                              ...feed.hashtags.map((tag) => `#${tag}`),
-                              ...feed.words,
-                            ].join(" · ")}
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {feed.hashtags.map((tag, index) => <span className="discovery-feed-rule" key={`tag-${index}`}>#{tag}</span>)}
+                            {feed.words.map((word, index) => <span className="discovery-feed-rule" key={`word-${index}`}>{word}</span>)}
+                            {!!feed.authorIds.length && <span className="discovery-feed-rule">{t("extras.feedAuthors")}: {feed.authorIds.length}</span>}
                           </span>
                         </span>
                         <Button
@@ -312,7 +314,7 @@ function FeedsPage() {
                           className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive rounded-full font-semibold"
                           aria-label={t("extras.feedDelete")}
                           disabled={remove.isPending}
-                          onClick={() => remove.mutate({ id: feed.id })}
+                          onClick={() => setDeleting(feed)}
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
                         </Button>
@@ -330,6 +332,13 @@ function FeedsPage() {
           </>
         )}
       </section>
+      <SimpleDialog open={Boolean(deleting && !token)} title={t("extras.feedDelete")} onClose={() => setDeleting(null)}>
+        <p dir="auto" className="wrap-anywhere font-semibold">{deleting?.name}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>{t("common.cancel")}</Button>
+          <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => deleting && remove.mutate({ id: deleting.id })}>{t("common.delete")}</Button>
+        </div>
+      </SimpleDialog>
     </SocialAppShell>
   );
 }

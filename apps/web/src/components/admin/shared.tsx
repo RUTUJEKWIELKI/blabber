@@ -16,7 +16,7 @@ export const panelCls = "rounded-2xl border border-border bg-card shadow-(--shad
 export const inputCls =
   "mt-1 min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base text-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none";
 export const labelCls = "block text-sm font-medium";
-export const thCls = "border-b border-border bg-muted/60 px-3 py-2.5 text-left text-xs font-semibold tracking-wide break-words text-muted-foreground uppercase";
+export const thCls = "border-b border-border bg-muted/60 px-3 py-2.5 text-start text-xs font-semibold tracking-wide break-words text-muted-foreground uppercase";
 export const tdCls = "px-3 py-2 align-top text-sm break-words";
 
 /** Leave log bodies and protocol names intact; localize the source label. */
@@ -85,12 +85,20 @@ export function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function TableWrap({ children }: { children: ReactNode }) {
+/** Keeps one table and one set of action controls across screen sizes.
+ * Data matrices scroll locally; record tables show their header on each field. */
+export function TableWrap({ children, records = false }: { children: ReactNode; records?: boolean }) {
   return (
-    <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-card shadow-(--shadow-card)" tabIndex={0}>
-      <table className="w-full min-w-[40rem] border-collapse [&_tbody_tr]:border-b [&_tbody_tr]:border-border [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/50">{children}</table>
+    <div className="console-table-wrap" data-records={records || undefined}
+      tabIndex={records ? undefined : 0}>
+      <table role="table" className="console-table">{children}</table>
     </div>
   );
+}
+
+export function RecordCell({ label, className = tdCls, children }: { label: string; className?: string; children: ReactNode }) {
+  return <td role="cell" className={className}><span aria-hidden="true" className="console-field-label">{label}</span>
+    <div className="console-field-value">{children}</div></td>;
 }
 
 /** Two-step confirm: first click arms, second executes. */
@@ -172,7 +180,7 @@ export function BarChart({ data }: { data: Array<{ date: string; count: number }
     <figure>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={labels.map((d) => `${d.date}: ${d.count}`).join("; ")}>
         {data.map((d, i) => {
-          const h = Math.max(2, (d.count / max) * (height - 18));
+          const h = d.count === 0 ? 0 : Math.max(2, (d.count / max) * (height - 18));
           return (
             <rect
               key={d.date}

@@ -948,6 +948,35 @@ html[data-reduce-motion="true"] *::after {
   }
 }
 
+/* The rail follows the card width, not the viewport: the same post can sit
+   inside a full feed, a narrow thread, or a side-by-side preview. */
+@layer components {
+  .post-action-rail { container: post-actions / inline-size; }
+  .post-action-layout, .post-response-tools, .post-library-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.125rem;
+  }
+  .post-action-layout { justify-content: space-between; gap: 0.125rem 0.5rem; }
+  .post-response-tools, .post-library-tools { max-inline-size: 100%; }
+  .post-library-tools { margin-inline-start: auto; }
+  .post-conversation-label { display: none; }
+  .post-response-count {
+    padding-inline: 0.3rem;
+    border-radius: 0.375rem;
+    background: var(--card);
+  }
+  @container post-actions (min-width: 22rem) {
+    .post-conversation-label { display: inline; }
+    .post-response-tools { gap: 0.375rem; }
+    .post-library-tools {
+      border-inline-start: 1px solid var(--border);
+      padding-inline-start: 0.5rem;
+    }
+  }
+}
+
 /* Keep the optimistic state visible while the toggle is in flight. */
 button:disabled:has(> .post-action-icon) {
   background: transparent;

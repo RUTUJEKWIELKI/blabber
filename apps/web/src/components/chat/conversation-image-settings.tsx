@@ -1,8 +1,10 @@
 import { Button } from "@blabber/ui/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageIcon, ImagePlus } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ArtworkCropEditor } from "@/components/artwork-crop-editor";
+import { MAX_IMAGE_BYTES } from "@/lib/upload";
 import { UserAvatar } from "@/components/user-avatar";
 import { useI18n } from "@/lib/i18n";
 import { conversationImageLabels } from "@/lib/i18n/conversation-images";
@@ -28,9 +30,26 @@ export function ConversationImageSettings({ conversation, viewerId, images }: {
   const avatarPicker = useRef<HTMLInputElement>(null);
   const bannerPicker = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
+  const [selection, setSelection] = useState<{ file: File; kind: ImageKind; scope: string } | null>(null);
+  const scope = JSON.stringify([viewerId, conversation.id]);
+  const liveScope = useRef<string | null>(null);
+  const editable = images.available && canEditConversationImages(conversation);
+  useLayoutEffect(() => {
+    liveScope.current = editable ? scope : null;
+    setSelection(previous => editable && previous?.scope === scope ? previous : null);
+    return () => { liveScope.current = null; };
+  }, [scope, editable]);
   const [busy, setBusy] = useState<ImageKind | null>(null);
   const [error, setErrorKey] = useState<ImageIssue | null>(null);
   const isSameViewer = () => cachedViewer(cache) === undefined || cachedViewer(cache) === viewerId;
+
+  function choose(kind: ImageKind, file: File) {
+    if (!editable || !isSameViewer() || inFlight.current) return;
+    setErrorKey(null);
+    if (!(CONVERSATION_IMAGE_MIMES as readonly string[]).includes(file.type)) { setErrorKey("format"); return; }
+    if (!file.size || file.size > MAX_IMAGE_BYTES) { setErrorKey("size"); return; }
+    setSelection({ kind, file, scope });
+  }
 
   async function save(kind: ImageKind, file: File | null) {
     if (inFlight.current || !images.available || !canEditConversationImages(conversation) || !isSameViewer()) return;
@@ -39,7 +58,7 @@ export function ConversationImageSettings({ conversation, viewerId, images }: {
     setErrorKey(null);
     try {
       const image = file ? await encodeConversationImage(file, kind) : null;
-      if (!isSameViewer()) return;
+      if (!isSameViewer() || liveScope.current !== scope) return;
       await trpcClient.chat.setConversationImage.mutate({ viewerId, conversationId: conversation.id, kind, image });
       if (!isSameViewer()) return;
       await Promise.all([
@@ -66,6 +85,9 @@ export function ConversationImageSettings({ conversation, viewerId, images }: {
 
   return (
     <section aria-labelledby={sectionTitle} className="space-y-3 rounded-xl border border-border bg-muted/30 p-3 sm:p-4">
+      {selection && editable && selection.scope === scope && <ArtworkCropEditor file={selection.file} kind={selection.kind} conversation
+        onClose={() => setSelection(null)}
+        onApply={file => { setSelection(null); if (liveScope.current === scope && isSameViewer()) void save(selection.kind, file); }} />}
       <h3 id={sectionTitle} className="flex items-center gap-2 text-sm font-semibold">
         <ImageIcon className="size-4 text-primary-text" aria-hidden="true" />{labels.title}
       </h3>
@@ -95,7 +117,7 @@ export function ConversationImageSettings({ conversation, viewerId, images }: {
               <input ref={picker} type="file" accept={CONVERSATION_IMAGE_MIMES.join(",")} aria-label={label} aria-describedby={hint} hidden onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
-                if (file) void save(kind, file);
+                if (file) choose(kind, file);
               }} />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Button type="button" variant="outline" disabled={Boolean(busy)} className="min-h-11 max-w-full whitespace-normal" onClick={() => picker.current?.click()}>

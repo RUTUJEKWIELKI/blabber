@@ -1,9 +1,11 @@
+import "./home-edition.css";
 import { Button } from "@blabber/ui/components/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { Switch } from "@blabber/ui/components/switch";
 import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { RefreshCw, SlidersHorizontal } from "lucide-react";
+import { BookOpen, Check, Ellipsis, RefreshCw, SlidersHorizontal, StickyNote } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { CommonRoomMasthead } from "@/components/common-room-masthead";
@@ -12,6 +14,8 @@ import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
 import { FollowingStarter } from "@/components/following-starter";
 import { PostComposer } from "@/components/post-composer";
+import { discoveryCopy } from "@/lib/i18n/feed-discovery";
+import { liveFeedPreferences } from "@/lib/feed-preview";
 import { PostFeed, type FeedSort } from "@/components/post-feed";
 import { isQuietActive, quietPrefsFromServer, setQuietPrefs, useQuiet } from "@/components/unique/quiet";
 import SocialAppShell from "@/components/social-app-shell";
@@ -31,8 +35,13 @@ const TABS = [
   { id: "following", label: "home.followingTab" },
 ] as const;
 
+const FEED_EXTRAS = [
+  { id: "stories", icon: BookOpen, label: "extras.storiesTitle" },
+  { id: "notes", icon: StickyNote, label: "extras.notesTitle" },
+] as const;
+
 function HomePage() {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
   const { session } = Route.useRouteContext();
   const user = session.data!.user;
   const queryClient = useQueryClient();
@@ -90,56 +99,65 @@ function HomePage() {
     <SocialAppShell activePage="home">
       <section className="home-stream" data-room-header-hidden={!showRoomHeader || undefined}>
         {showRoomHeader ? <CommonRoomMasthead /> : <h1 className="sr-only">{t("nav.home")}</h1>}
-        <header className="stream-toolbar sticky top-0 z-(--layer-sticky) flex items-center border-b border-border bg-card">
-          <nav className="flex min-w-0 flex-1 items-center flex-wrap">
-            <section className="flex min-w-0 flex-wrap"
-              role="tablist"
-              onKeyDown={moveContentTab}
-              aria-label={t("home.feedLabel")}
-            >
-              {TABS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`feed-tab-${id}`}
-                  aria-selected={effectiveTab === id}
-                  tabIndex={effectiveTab === id ? 0 : -1}
-                  disabled={quietNoRecs && id === "for-you"}
-                  aria-controls="feed-panel"
-                  onClick={() => { setTab(id); setPanel(null); }}
-                  className={`relative min-h-14 shrink-0 cursor-pointer px-3.5 text-sm whitespace-nowrap transition-colors after:absolute after:inset-x-3.5 after:bottom-0 after:h-[3px] after:rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
-                    effectiveTab === id
-                      ? "font-semibold text-foreground after:bg-primary"
-                      : "font-medium text-muted-foreground after:bg-transparent hover:text-foreground"
-                  }`}
-                >
-                  {t(label as MessageKey)}
-                </button>
-              ))}
-            </section>
-            {(["stories", "notes"] as const).map(item => (
-              <button key={item} type="button" aria-expanded={panel === item}
-                onClick={() => setPanel(panel === item ? null : item)}
-                className="min-h-14 shrink-0 cursor-pointer px-3.5 text-sm font-medium hover:bg-muted aria-expanded:text-primary-text">
-                {t(item === "stories" ? "extras.storiesTitle" : "extras.notesTitle")}
+        <PostComposer currentUser={user} compactEntry className="stream-composer" />
+
+        <header className="stream-toolbar edition-toolbar sticky top-0 z-(--layer-sticky)">
+          <section className="edition-feed-switch" role="tablist" onKeyDown={moveContentTab} aria-label={t("home.feedLabel")}>
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`feed-tab-${id}`}
+                aria-selected={effectiveTab === id}
+                tabIndex={effectiveTab === id ? 0 : -1}
+                disabled={quietNoRecs && id === "for-you"}
+                aria-controls="feed-panel"
+                onClick={() => { setTab(id); setPanel(null); }}
+              >
+                {t(label as MessageKey)}
               </button>
             ))}
-          </nav>
-          <button type="button" aria-label={t("home.filterPosts")} title={t("home.filterPosts")}
-            aria-expanded={panel === "filters"} onClick={() => setPanel(panel === "filters" ? null : "filters")}
-            className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted ${panel === "filters" || mediaFilter !== "all" || sort !== defaultSort ? "text-primary-text" : "text-muted-foreground"}`}>
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
-          </button>
-          <Button type="button" variant="ghost" size="icon" className="mr-1 size-11 rounded-full text-muted-foreground"
-            aria-label={refreshing ? t("home.refreshing") : t("home.refresh")} title={t("home.refresh")} disabled={refreshing} onClick={() => void refreshFeed()}>
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-          </Button>
+          </section>
+          <div className="edition-feed-tools">
+            {FEED_EXTRAS.map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" className="edition-tool edition-extra" aria-controls={`feed-${id}-panel`}
+                aria-expanded={panel === id} onClick={() => setPanel(open => open === id ? null : id)}>
+                <Icon aria-hidden="true" /><span>{t(label)}</span>
+              </button>
+            ))}
+            <button type="button" className="edition-tool" aria-label={t("home.filterPosts")} title={t("home.filterPosts")}
+              aria-expanded={panel === "filters"} aria-controls={panel === "filters" ? "feed-filters-panel" : undefined}
+              data-active={panel === "filters" || mediaFilter !== "all" || sort !== defaultSort || undefined}
+              onClick={() => setPanel(panel === "filters" ? null : "filters")}>
+              <SlidersHorizontal aria-hidden="true" /><span>{t("home.filterPosts")}</span>
+            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger className="edition-tool" aria-label={t("common.more")} title={t("common.more")}
+                data-active={panel === "stories" || panel === "notes" || undefined}>
+                <Ellipsis aria-hidden="true" /><span>{t("common.more")}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                {FEED_EXTRAS.map(({ id, label, icon: Icon }) => (
+                  <DropdownMenuItem key={id} aria-controls={`feed-${id}-panel`} aria-current={panel === id ? "true" : undefined}
+                    onClick={() => setPanel(open => open === id ? null : id)}>
+                    <Icon aria-hidden="true" />
+                    {t(label)}
+                    {panel === id && <Check className="ms-auto" aria-hidden="true" />}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem disabled={refreshing} onClick={() => void refreshFeed()}>
+                  <RefreshCw aria-hidden="true" />
+                  {t(refreshing ? "home.refreshing" : "home.refresh")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </header>
-        <section hidden={panel !== "stories"}><StoriesBar currentUser={user} /></section>
-        <section hidden={panel !== "notes"}><NotesBar currentUser={user} /></section>
+        <section id="feed-stories-panel" hidden={panel !== "stories"}><StoriesBar currentUser={user} /></section>
+        <section id="feed-notes-panel" hidden={panel !== "notes"}><NotesBar currentUser={user} /></section>
         {panel === "filters" && (
-          <section className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <section id="feed-filters-panel" aria-label={t("home.filterPosts")} className="edition-filters mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="feed-filter" className="sr-only">{t("home.filterPosts")}</label>
             <Select id="feed-filter" value={mediaFilter} onChange={(e) => setMediaFilter(e.target.value as typeof mediaFilter)} className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <option value="all">{t("home.filterAll")}</option><option value="image">{t("home.filterImage")}</option><option value="poll">{t("home.filterPoll")}</option><option value="hashtag">{t("home.filterHashtag")}</option>
@@ -152,19 +170,24 @@ function HomePage() {
               id="feed-sort"
               value={sort}
               onValueChange={(value) => {
-                if (value === "latest" || value === "top" || (value === "recommended" && effectiveTab === "for-you")) {
+                if (value === "latest" || value === "top" || ((value === "recommended" || value === "discovery") && effectiveTab === "for-you")) {
                   setSorts({ ...sorts, [effectiveTab]: value });
                 }
               }}
               className="min-h-11 w-auto max-w-36 cursor-pointer rounded-[10px] border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {effectiveTab === "for-you" && (
-                <option value="recommended">{t("home.recommended")}</option>
-              )}
+              {effectiveTab === "for-you" && <option value="recommended">{t("home.recommended")}</option>}
+              {effectiveTab === "for-you" && <option value="discovery">{discoveryCopy[language][0]}</option>}
               <option value="latest">{t("common.latest")}</option>
               <option value="top">{t("common.top")}</option>
             </Select>
             </>)}
+            {effectiveTab === "for-you" && !forceLatest && (
+              <div className="basis-full text-sm text-muted-foreground">
+                {sort === "discovery" && <p>{discoveryCopy[language][1]}</p>}
+                {liveFeedPreferences() && <a className="inline-flex min-h-11 items-center underline" href="/settings?section=discovery#feed-preferences">{t("extras.discoverSettingsTitle")}</a>}
+              </div>
+            )}
             <label htmlFor="show-common-room-header" className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 text-sm font-medium sm:w-auto">
               <span>{t("room.showHeader")}</span>
               <Switch
@@ -184,8 +207,6 @@ function HomePage() {
             {t("home.followingHint")}
           </p>
         )}
-
-        <PostComposer currentUser={user} className="stream-composer mt-3" />
 
         <div
           id="feed-panel"

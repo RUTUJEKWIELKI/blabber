@@ -1,8 +1,5 @@
-import { registerOverlay } from "@blabber/ui/components/overlay";
+import { lockOverlayScroll, overlayFocusables, registerOverlay } from "@blabber/ui/components/overlay";
 import { useEffect, useRef } from "react";
-
-const FOCUSABLE =
-  'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Shared modal behaviour: Escape to close, Tab focus trap, body scroll
@@ -28,10 +25,9 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
     if (!open) return;
     const node = ref.current;
     const previous = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockOverlayScroll();
 
-    const focusables = () => [...(node?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const focusables = () => node ? overlayFocusables(node) : [];
     // Don't steal focus from a control the dialog itself autofocused
     // (e.g. the command palette input) when it is already inside.
     if (!node?.contains(document.activeElement)) {
@@ -42,7 +38,7 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
     // the topmost surface (a menu/popover above this dialog first,
     // this dialog before a popover below it). Backdrop clicks are
     // handled by each dialog's own markup, hence closeOnOutside off.
-    const { unregister } = registerOverlay({
+    const { unregister, isTop } = registerOverlay({
       element: () => ref.current,
       anchor: () => null,
       onClose: () => onCloseRef.current(),
@@ -51,9 +47,9 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
     });
 
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Tab" || !node) return;
+      if (event.key !== "Tab" || !node || event.defaultPrevented || !isTop()) return;
       const items = focusables();
-      if (!items.length) return;
+      if (!items.length) { event.preventDefault(); node.focus(); return; }
       const first = items[0]!;
       const last = items[items.length - 1]!;
       const active = document.activeElement;
@@ -67,10 +63,11 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(
     }
     document.addEventListener("keydown", onKey);
     return () => {
+      const restore = isTop();
       unregister();
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      if (previous && document.contains(previous)) previous.focus?.();
+      unlock();
+      if (restore && previous && document.contains(previous)) previous.focus?.();
     };
   }, [open ]);
 

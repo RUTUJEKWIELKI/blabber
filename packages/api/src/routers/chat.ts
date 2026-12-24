@@ -27,7 +27,6 @@ import { assertAllowedContent } from "../lib/content-policy";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
 import { publish, type RealtimeEvent } from "../lib/realtime";
-import { plainTextSnippet } from "../lib/text";
 import {
   deleteLiveKitRoom,
   iceServersForUser,
@@ -58,6 +57,8 @@ async function requireGroupOperationBudget(userId: string) {
 }
 
 const me = (ctx: Ctx) => ctx.session.user.id;
+const newPrivateTransport = () => process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true"
+  ? { plaintextWritesClosed: true, secureConversation: { create: {} } } : {};
 const idInput = z.object({ conversationId: z.string().min(1) });
 const userSelect = { id: true, name: true, username: true, image: true } as const;
 const participantInclude = { user: { select: { ...userSelect, chatReadReceipts: true } } } as const;
@@ -69,6 +70,34 @@ async function getConversation(ctx: Ctx, conversationId: string) {
   const conversation = await ctx.db.conversation.findUnique({ where: { id: conversationId } });
   if (!conversation) throw notFound("conversation");
   return conversation;
+}
+
+/**
+ * A closed plaintext archive is readable only by a still-active participant
+ * whose account was in the immutable roster at the first cutover. The fence
+ * itself does not imply an encrypted replacement. Missing metadata fails closed.
+ */
+async function legacyArchiveVisible(ctx: Ctx, conversation: { id: string; plaintextWritesClosed?: boolean }) {
+  if (!conversation.plaintextWritesClosed) return true;
+  if (typeof ctx.db.secureConversation?.findUnique !== "function") return false;
+  const archive = await ctx.db.secureConversation.findUnique({
+    where: { conversationId: conversation.id }, select: { archiveClosedAt: true, archiveMemberIds: true },
+  });
+  return Boolean(archive?.archiveClosedAt && archive.archiveMemberIds.includes(me(ctx)));
+}
+
+function legacyHistoryWhere(viewerId: string) {
+  return {
+    OR: [
+      { conversation: { plaintextWritesClosed: false } },
+      { conversation: { plaintextWritesClosed: true, secureConversation: { is: { archiveClosedAt: { not: null }, archiveMemberIds: { has: viewerId } } },
+        participants: { some: { userId: viewerId, status: "active" } } } },
+    ],
+  };
+}
+
+function requireLegacyWrite(conversation: { plaintextWritesClosed?: boolean }) {
+  if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
 }
 
 async function getParticipant(ctx: Ctx, conversationId: string, userId: string) {
@@ -104,7 +133,7 @@ async function joinVoluntarily(ctx: Ctx, conversationId: string, role: "member" 
   }
   const changed = await ctx.db.conversationParticipant.updateMany({
     where: { conversationId, userId, status: { in: ["left", "invited", "request"] } },
-    data: { status: "active", role, leftAt: null },
+    data: { status: "active", role, leftAt: null, joinedAt: new Date() },
   });
   if (!changed.count) await requireParticipant(ctx, conversationId);
 }
@@ -172,9 +201,9 @@ async function requireOwnSpace(ctx: Ctx, spaceId: string | null | undefined) {
   if (space.ownerId !== me(ctx)) throw forbidden("Only the space owner can add channels");
 }
 
-async function activeParticipantIds(ctx: Ctx, conversationId: string): Promise<string[]> {
+async function activeParticipantIds(ctx: Ctx, conversationId: string, legacyEvent = false): Promise<string[]> {
   const rows = await ctx.db.conversationParticipant.findMany({
-    where: { conversationId, status: "active" },
+    where: { conversationId, status: "active", ...(legacyEvent ? { conversation: { plaintextWritesClosed: false } } : {}) },
     select: { userId: true },
   });
   return rows.map((row: any) => row.userId);
@@ -182,7 +211,8 @@ async function activeParticipantIds(ctx: Ctx, conversationId: string): Promise<s
 
 /** Publish to the other active participants (never echoes to the actor). */
 async function publishToConversation(ctx: Ctx, conversationId: string, event: RealtimeEvent) {
-  const ids = await activeParticipantIds(ctx, conversationId);
+  const legacyEvent = ["message", "message-edited", "message-deleted", "reaction", "typing", "read", "delivered"].includes(event.type);
+  const ids = await activeParticipantIds(ctx, conversationId, legacyEvent);
   publish(
     ids.filter((id) => id !== me(ctx)),
     { conversationId, userId: me(ctx), ...event },
@@ -214,7 +244,7 @@ function summarize(
   myParticipant: any,
   participants: any[],
   viewerId: string,
-  extras: { unreadCount: number; lastMessage: any },
+  extras: { unreadCount: number; lastMessage: any; legacyArchiveVisible: boolean },
 ) {
   const other =
     conversation.type === "dm"
@@ -229,6 +259,8 @@ function summarize(
         ? conversation.imageUrl : null,
     isPublic: conversation.isPublic,
     spaceId: conversation.spaceId ?? null,
+    plaintextWritesClosed: conversation.plaintextWritesClosed === true,
+    legacyArchiveVisible: extras.legacyArchiveVisible,
     unreadCount: extras.unreadCount,
     lastMessage: extras.lastMessage
       ? {
@@ -238,7 +270,7 @@ function summarize(
           createdAt: extras.lastMessage.createdAt.toISOString(),
         }
       : null,
-    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    lastMessageAt: extras.legacyArchiveVisible ? conversation.lastMessageAt?.toISOString() ?? null : null,
     myRole: myParticipant?.role ?? null,
     myStatus: myParticipant?.status ?? null,
     pinned: myParticipant?.pinned ?? false,
@@ -261,6 +293,7 @@ async function unreadFor(ctx: Ctx, conversationId: string, lastReadAt: Date | nu
       deletedAt: null,
       ...(lastReadAt ? { createdAt: { gt: lastReadAt } } : {}),
       AND: [
+        legacyHistoryWhere(me(ctx)),
         { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
         { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
       ],
@@ -304,6 +337,7 @@ async function unreadCountsFor(
         ...(row.lastReadAt ? { createdAt: { gt: row.lastReadAt } } : {}),
       })),
       AND: [
+        legacyHistoryWhere(me(ctx)),
         { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
         { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
       ],
@@ -326,6 +360,16 @@ async function summariesFor(
 ) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.conversation.id);
+  const closedIds = rows.filter(row => row.conversation.plaintextWritesClosed).map(row => row.conversation.id);
+  const visibleArchives = new Set<string>();
+  if (closedIds.length && typeof ctx.db.secureConversation?.findMany === "function") {
+    const archives = await ctx.db.secureConversation.findMany({ where: { conversationId: { in: closedIds }, archiveClosedAt: { not: null },
+      archiveMemberIds: { has: me(ctx) } }, select: { conversationId: true } });
+    for (const archive of archives) visibleArchives.add(archive.conversationId);
+  }
+  const visibleLegacy = (row: typeof rows[number]) => !row.conversation.plaintextWritesClosed ||
+    (row.myParticipant?.status === "active" && visibleArchives.has(row.conversation.id));
+  const readableIds = rows.filter(visibleLegacy).map(row => row.conversation.id);
   const [participantRows, lastMessageRows, unread] = await Promise.all([
     ctx.db.conversationParticipant.findMany({
       where: { conversationId: { in: ids }, status: { in: ["active", "request", "invited"] } },
@@ -334,7 +378,8 @@ async function summariesFor(
     }),
     ctx.db.message.findMany({
       where: {
-        conversationId: { in: ids },
+        conversationId: { in: readableIds },
+        AND: [legacyHistoryWhere(me(ctx))],
         OR: [{ scheduledAt: null }, { scheduledAt: { lte: new Date() } }, { senderId: me(ctx) }],
       },
       // DISTINCT ON (conversationId) with newest first = last message
@@ -352,7 +397,7 @@ async function summariesFor(
     }),
     unreadCountsFor(
       ctx,
-      rows.map((row) => ({
+      rows.filter(visibleLegacy).map((row) => ({
         conversationId: row.conversation.id,
         lastReadAt: row.myParticipant?.lastReadAt ?? null,
       })),
@@ -381,8 +426,9 @@ async function summariesFor(
       participantsByConversation.get(row.conversation.id) ?? [],
       me(ctx),
       {
-        unreadCount: unread.get(row.conversation.id) ?? 0,
-        lastMessage: lastMessageByConversation.get(row.conversation.id) ?? null,
+        legacyArchiveVisible: visibleLegacy(row),
+        unreadCount: visibleLegacy(row) ? unread.get(row.conversation.id) ?? 0 : 0,
+        lastMessage: visibleLegacy(row) ? lastMessageByConversation.get(row.conversation.id) ?? null : null,
       },
     ),
   );
@@ -494,6 +540,7 @@ async function requireMessage(ctx: Ctx, messageId: string) {
   });
   if (!message) throw notFound("message");
   const participant = await requireParticipant(ctx, message.conversationId);
+  if (!(await legacyArchiveVisible(ctx, message.conversation))) throw forbidden("You are not a member of this conversation");
   return { message, conversation: message.conversation, participant };
 }
 
@@ -557,7 +604,7 @@ type ChatWrite = {
 /** A message must never commit without its attachment, receipt or publication state. */
 async function writeChatMessage(
   ctx: { db: Context["db"]; session: Ctx["session"] },
-  conversation: { type: string; disappearingSeconds: number | null },
+  conversation: { type: string; disappearingSeconds: number | null; plaintextWritesClosed?: boolean },
   input: ChatWrite,
 ) {
   const { conversationId, clientMessageId, forwardedFromId } = input;
@@ -571,6 +618,8 @@ async function writeChatMessage(
     const membership = () => requireParticipant(current, conversationId, { allowRequest: dm && !forwardedFromId });
     const peerStatus = () => requireDmWriteAccess(current, conversationId, forwardedFromId ? "forward" : "send");
     let member = await membership();
+    // The trigger is authoritative even when this snapshot predates closure.
+    if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     let pending = dm && await peerStatus() === "request";
     if (pending || member.status === "request") {
       // Both sides lock the same request row. A concurrent first reply may
@@ -635,7 +684,9 @@ async function writeChatMessage(
           scheduled ?? now, input.disappearingSeconds ?? conversation.disappearingSeconds,
         ),
       },
-      include: messageInclude,
+      // No reactions can exist before commit. A reply still needs its live
+      // parent projection; ordinary text sends need only the sender.
+      include: { sender: messageInclude.sender, ...(input.replyToId ? { replyTo: messageInclude.replyTo } : {}) },
     });
     await tx.messageMeta.create({
       data: {
@@ -722,6 +773,7 @@ export const chatRouter = router({
     const inviteModerator = participant?.status === "active" && isModeratorRole(participant.role);
     return {
       ...summary,
+      plaintextWritesClosed: conversation.plaintextWritesClosed === true,
       description: conversation.description,
       announcement: conversation.announcement,
       disappearingSeconds: conversation.disappearingSeconds,
@@ -762,7 +814,7 @@ export const chatRouter = router({
             ],
           },
           // Old duplicates can exist: both peers must reopen the same thread.
-          orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+          orderBy: [{ plaintextWritesClosed: "desc" }, { lastMessageAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
           include: { participants: true },
         });
         if (existing) {
@@ -772,7 +824,7 @@ export const chatRouter = router({
           if (mine && mine.status !== "active") {
             await tx.conversationParticipant.update({
               where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) } },
-              data: { status: "active", leftAt: null },
+              data: { status: "active", leftAt: null, ...(mine.status === "left" ? { joinedAt: new Date() } : {}) },
             });
           }
           const other = existing.participants.find(row => row.userId === input.userId);
@@ -804,6 +856,7 @@ export const chatRouter = router({
           data: {
             type: "dm",
             createdById: me(ctx),
+            ...newPrivateTransport(),
             participants: {
               create: [
                 { userId: me(ctx), role: "owner", status: "active" },
@@ -838,12 +891,14 @@ export const chatRouter = router({
     .mutation(async ({ ctx, input }) => {
       const ownerId = me(ctx);
       await requireGroupOperationBudget(ownerId);
+      if (!input.spaceId && process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true" && new Set(input.memberIds.filter(id=>id!==ownerId)).size>7) throw new TRPCError({code:"PRECONDITION_FAILED"});
       const conversationId = await ctx.db.$transaction(async tx => {
         await requireOwnSpace({ ...ctx, db: tx }, input.spaceId);
         const conversation = await tx.conversation.create({
           data: {
             type: "group", name: input.name, description: input.description ?? null,
             spaceId: input.spaceId ?? null, createdById: ownerId,
+            ...(!input.spaceId ? newPrivateTransport() : {}),
             participants: { create: [{ userId: ownerId, role: "owner", status: "active" }] },
           },
           select: { id: true },
@@ -897,9 +952,11 @@ export const chatRouter = router({
     .input(z.object({ token: z.string().min(1).max(256) }))
     .mutation(async ({ ctx, input }) => {
       const conversationId = await ctx.db.$transaction(async tx => {
-        // Serialize token validity against rotation and privacy changes.
+        // Serialize token validity against rotation, privacy changes and the
+        // membership invalidation trigger. Acquire its parent-row lock first
+        // rather than upgrading two concurrent shared invite locks.
         const [conversation] = await tx.$queryRaw<{ id: string; type: string }[]>`
-          SELECT id, type FROM "conversation" WHERE "inviteToken" = ${input.token} FOR SHARE
+          SELECT id, type FROM "conversation" WHERE "inviteToken" = ${input.token} FOR UPDATE
         `;
         if (!conversation) throw notFound("invite link");
         if (conversation.type === "dm") throw forbidden("Direct messages have no invite links");
@@ -1037,11 +1094,13 @@ export const chatRouter = router({
         (conversation.type === "dm" && participant?.status === "request") ||
         (conversation.type === "channel" && conversation.isPublic);
       if (!readable) throw forbidden("You are not a member of this conversation");
+      if (conversation.plaintextWritesClosed && (participant?.status !== "active" || !(await legacyArchiveVisible(ctx, conversation)))) return { items: [], nextCursor: null };
       const now = new Date();
       const rows = await ctx.db.message.findMany({
         where: {
           conversationId: input.conversationId,
           AND: [
+            legacyHistoryWhere(me(ctx)),
             { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
             {
               OR: [
@@ -1130,14 +1189,17 @@ export const chatRouter = router({
         return existing;
       }
       const { message, now, scheduled } = result;
-      await attachMetas(ctx, [message]);
-      const dto = serializeMessage(message, me(ctx));
+      // The receipt committed with this new message. For private attachments
+      // keep the normal signed-URL path. Replays always re-read current data.
+      if (input.mediaKey) await attachMetas(ctx, [message]);
+      const dto = serializeMessage({ ...message, _clientMessageId: input.clientMessageId ?? null }, me(ctx));
       // Scheduled messages go out when due; until then only the author
       // sees them, so nothing is published now.
       if (!scheduled) {
         const recipients = await ctx.db.conversationParticipant.findMany({
           where: {
             conversationId: input.conversationId,
+            conversation: { plaintextWritesClosed: false },
             status: conversation.type === "dm" ? { in: ["active", "request"] } : "active",
             userId: { not: me(ctx) },
           },
@@ -1150,19 +1212,12 @@ export const chatRouter = router({
         // Muted conversations still sync realtime, but never push.
         const pushIds = pushRecipientIds(recipients, now);
         if (pushIds.length) {
-          const sender = await ctx.db.user.findUnique({
-            where: { id: me(ctx) },
-            select: { name: true },
-          });
           await enqueueJob(ctx.db, {
             type: "push-send",
             dedupeKey: `push-message:${message.id}`,
             payload: {
               userIds: pushIds,
-              title: sender?.name ?? "incommon",
-              body: plainTextSnippet(input.content ?? "", 120) || "…",
-              url: `/messages/${input.conversationId}`,
-              tag: `conversation:${input.conversationId}`,
+              messageId: message.id,
             },
           }).catch(() => undefined);
         }
@@ -1174,6 +1229,7 @@ export const chatRouter = router({
     .input(z.object({ messageId: z.string().min(1), content: z.string().trim().min(1).max(4000) }))
     .mutation(async ({ ctx, input }) => {
       const { message, conversation } = await requireMessage(ctx, input.messageId);
+      requireLegacyWrite(conversation);
       if (message.senderId !== me(ctx)) throw forbidden("You can only edit your own messages");
       if (message.deletedAt) throw forbidden("That message was deleted");
       if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "edit");
@@ -1234,6 +1290,7 @@ export const chatRouter = router({
     .input(z.object({ messageId: z.string().min(1), pinned: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const { message, conversation, participant } = await requireMessage(ctx, input.messageId);
+      requireLegacyWrite(conversation);
       if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       if (conversation.type !== "dm" && !isModeratorRole(participant.role)) {
         throw forbidden("Only moderators can pin messages");
@@ -1254,6 +1311,7 @@ export const chatRouter = router({
     .input(z.object({ messageId: z.string().min(1), emoji: z.string().trim().min(1).max(16) }))
     .mutation(async ({ ctx, input }) => {
       const { message, conversation } = await requireMessage(ctx, input.messageId);
+      requireLegacyWrite(conversation);
       if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       const where = {
         messageId_userId_emoji: { messageId: input.messageId, userId: me(ctx), emoji: input.emoji },
@@ -1277,7 +1335,8 @@ export const chatRouter = router({
   forwardMessage: protectedProcedure
     .input(z.object({ messageId: z.string().min(1), conversationId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const { message } = await requireMessage(ctx, input.messageId);
+      const { message, conversation } = await requireMessage(ctx, input.messageId);
+      requireLegacyWrite(conversation);
       if (message.deletedAt) throw forbidden("That message was deleted");
       const target = await getConversation(ctx, input.conversationId);
       // Forwarding supplies IDs only, so check the copied fields as well.
@@ -1303,6 +1362,7 @@ export const chatRouter = router({
     .input(z.object({ messageId: z.string().min(1), optionIndex: z.number().int().min(0).max(5) }))
     .mutation(async ({ ctx, input }) => {
       const { message, conversation } = await requireMessage(ctx, input.messageId);
+      requireLegacyWrite(conversation);
       if (conversation.type === "dm") await requireDmWriteAccess(ctx, message.conversationId, "interact");
       if (!message.poll?.options?.length) throw notFound("poll");
       if (input.optionIndex >= message.poll.options.length) {
@@ -1357,6 +1417,7 @@ export const chatRouter = router({
   typing: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await requireParticipant(ctx, input.conversationId);
     const conversation = await getConversation(ctx, input.conversationId);
+    requireLegacyWrite(conversation);
     if (conversation.type === "dm") await requireDmWriteAccess(ctx, input.conversationId, "interact");
     await publishToConversation(ctx, input.conversationId, { type: "typing" });
     return { ok: true };
@@ -1385,6 +1446,7 @@ export const chatRouter = router({
           content: { contains: input.query, mode: "insensitive" },
           deletedAt: null,
           AND: [
+            legacyHistoryWhere(me(ctx)),
             { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
             { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { senderId: me(ctx) }] },
           ],
@@ -1417,6 +1479,7 @@ export const chatRouter = router({
         AND: [
           { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
           { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }, { senderId: viewerId }] },
+          legacyHistoryWhere(viewerId),
         ],
         ...(input.kind === "media" ? { mediaUrl: { not: null } } : {}),
         ...(input.kind === "files" ? { mediaType: "file" } : {}),
@@ -1610,8 +1673,11 @@ export const chatRouter = router({
   subscribe: protectedProcedure.input(idInput).mutation(async ({ ctx, input }) => {
     await ctx.db.$transaction(async tx => {
       const current = { ...ctx, db: tx };
+      // Voluntary membership changes take the same exclusive parent lock in
+      // the database trigger. Do not deadlock concurrent subscribers by
+      // starting with a shared lock that must subsequently be upgraded.
       const [conversation] = await tx.$queryRaw<{ type: string; isPublic: boolean }[]>`
-        SELECT type, "isPublic" FROM "conversation" WHERE id = ${input.conversationId} FOR SHARE
+        SELECT type, "isPublic" FROM "conversation" WHERE id = ${input.conversationId} FOR UPDATE
       `;
       if (!conversation || conversation.type !== "channel" || !conversation.isPublic) {
         throw forbidden("Only public channels can be subscribed to");
@@ -1663,7 +1729,7 @@ export const chatRouter = router({
 
   listFavorites: protectedProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.favoriteMessage.findMany({
-      where: { userId: me(ctx) },
+      where: { userId: me(ctx), message: { AND: [legacyHistoryWhere(me(ctx)), { conversation: { participants: { some: { userId: me(ctx), status: "active" } } } }] } },
       include: { message: { include: messageInclude } },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -1691,6 +1757,7 @@ export const chatRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const conversation = await getConversation(ctx, input.conversationId);
+      requireLegacyWrite(conversation);
       await requireParticipant(ctx, input.conversationId);
       let calleeId: string | null = null;
       if (conversation.type === "dm") {

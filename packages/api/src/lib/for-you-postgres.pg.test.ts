@@ -140,3 +140,111 @@ test("offline For You reads bounded PostgreSQL sources and scores only current e
     assert.match(JSON.stringify(recent), /post_(?:scheduledAt|parentId(?:_scheduledAt)?_createdAt|createdAt)_idx/);
   });
 });
+
+test("Home post.list: optional creator discovery, public audience thresholds, saved preferences and cursor isolation", {
+  skip: process.env.RUN_FOR_YOU_PG !== "1",
+}, async (t) => {
+  const { postRouter } = await import("../routers/post");
+  const { publicSmallCreators } = await import("./for-you-discovery");
+  const { feedPreferencesRouter } = await import("../routers/feed-preferences");
+  assert.equal(process.env.CI, "true");
+  assert.equal(process.env.NODE_ENV, "test");
+  const url = new URL(process.env.DATABASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
+  assert.equal(url.username, "blabber");
+  assert.equal(url.pathname, "/blabber_test");
+  const db = createPrismaClient({ DATABASE_URL: url.toString() });
+  const old = process.env.FOR_YOU_PREFERENCES_ENABLED;
+  process.env.FOR_YOU_PREFERENCES_ENABLED = "true";
+  const prefix = randomUUID();
+  const id = (v: string) => prefix + "-" + v;
+  const regular = Array.from({length: 10}, (_, i) => "regular-" + i);
+  const audience = Array.from({length: 51}, (_, i) => "audience-" + i);
+  const named = ["viewer", ...regular, ...audience, "small", "popular", "hidden-count", "new", "muter", "blocker", "blocked", "deleting", "private", "paused", "suspended"];
+  t.after(async () => {
+    if (old === undefined) delete process.env.FOR_YOU_PREFERENCES_ENABLED;
+    else process.env.FOR_YOU_PREFERENCES_ENABLED = old;
+    try {
+      await db.$transaction([
+        db.postMetaSocial.deleteMany({ where: { authorId: { in: named.map(id) } } }),
+        db.accountState.deleteMany({ where: { userId: { in: named.map(id) } } }),
+        db.accountDeletion.deleteMany({ where: { userId: { in: named.map(id) } } }),
+        db.user.deleteMany({ where: { id: { in: named.map(id) } } }),
+      ]);
+    } finally { await db.$disconnect(); }
+  });
+  const now = new Date();
+  const viewer = id("viewer");
+  await db.user.createMany({ data: named.map(name => ({
+    id: id(name), name, username: id(name), email: id(name) + "@example.test", isPrivate: name === "private",
+    createdAt: new Date(+now - (name === "new" ? 0 : 3 * 86_400_000)),
+    suspendedUntil: name === "suspended" ? new Date(+now + 86_400_000) : null,
+  })) });
+  await db.follow.createMany({ data: [
+    ...regular.map(name => ({ followerId: viewer, followingId: id(name) })),
+    ...audience.map(name => ({ followerId: id(name), followingId: id("popular") })),
+    ...audience.slice(0, 50).map(name => ({ followerId: id(name), followingId: id("small") })),
+  ] });
+  await db.accountState.createMany({ data: [
+    { userId: id("hidden-count"), fieldVisibility: { followers: "onlyMe" } },
+    { userId: id("paused"), deactivatedAt: now },
+  ] });
+  await db.accountDeletion.create({ data: { userId: id("deleting"), deleteAfter: new Date(+now + 86_400_000) } });
+  await db.blockedUser.createMany({ data: [
+    { blockerId: id("blocker"), blockedId: viewer }, { blockerId: viewer, blockedId: id("blocked") },
+  ] });
+  await db.mutedUser.create({ data: { muterId: viewer, mutedId: id("muter") } });
+  assert.deepEqual([...await publicSmallCreators(db, named.slice(named.indexOf("small")).map(id), now, viewer)], [id("small")]);
+  await db.followedHashtag.create({ data: { userId: viewer, tag: "art" } });
+  const authors = [...regular, "small", "popular", "hidden-count"];
+  await db.post.createMany({ data: authors.map((name, i) => ({
+    id: id("post-" + name), authorId: id(name), content: "Original figure study number " + i + " #art",
+    createdAt: new Date(+now - (i + 1) * 1_000),
+  })) });
+  await db.postMetaSocial.createMany({ data: authors.map(name => ({
+    postId: id("post-" + name), authorId: id(name), visibility: "public",
+    language: name === "hidden-count" ? "fr" : name === "small" ? "pl" : null,
+  })) });
+  const context = { db, session: { user: { username: "fixture_reader", id: viewer } } } as never;
+  const feed = postRouter.createCaller(context);
+  const choices = feedPreferencesRouter.createCaller(context);
+  const input = { limit: 12, sort: "discovery" as const };
+  const page = await feed.list(input);
+  const baseline = await feed.list({ ...input, sort: "recommended" });
+  assert.equal(page.items[4]?.id, id("post-small"));
+  assert.ok(baseline.items.findIndex(p => p.id === id("post-small")) >= 5);
+  assert.deepEqual(page.items.slice(0, 4), baseline.items.slice(0, 4));
+  assert.equal(page.nextCursor, baseline.nextCursor);
+  assert.ok(page.nextCursor);
+  const next = await feed.list({ ...input, cursor: page.nextCursor });
+  assert.ok(next.items.every(p => !page.items.some(q => q.id === p.id)));
+  assert.equal(next.items[0]?.id, id("post-hidden-count"));
+  assert.deepEqual((await feed.list({ sort: "latest", following: true })).items,
+    (await feed.list({ sort: "discovery", following: true })).items);
+  const keys = Object.keys(page.items[4]!).join(",");
+  assert.doesNotMatch(keys, /cohort|followerCount|reason|preference|candidate|score|exploration/i);
+  const initial = await choices.read({ viewerId: viewer });
+  const saved = await choices.save({ viewerId: viewer, preferences: {
+    ...initial.preferences, languages: ["pl"], more: [], less: ["art"],
+  } });
+  const filtered = await feed.list({ ...input, limit: 20 });
+  assert.ok(!filtered.items.some(p => p.id === id("post-hidden-count")));
+  assert.notEqual(filtered.items[4]?.id, id("post-small"), "no new-voice slot for a Less topic");
+  await choices.save({ viewerId: viewer, preferences: { revision: saved.revision, languages: [], more: [], less: [] } });
+  assert.equal((await feed.list(input)).items[4]?.id, id("post-small"));
+  if (process.env.MEASURE_DISCOVERY === "1") {
+    const samples = { recommended: [] as number[], discovery: [] as number[] };
+    for (let i = 0; i < 24; i++) {
+      const modes = i % 2 ? ["recommended", "discovery"] as const : ["discovery", "recommended"] as const;
+      for (const sort of modes) {
+        const start = performance.now();
+        await feed.list({ ...input, sort });
+        if (i >= 4) samples[sort].push(performance.now() - start);
+      }
+    }
+    for (const [mode, times] of Object.entries(samples)) {
+      times.sort((a,b) => a-b);
+      t.diagnostic(mode + " local caller, n=" + times.length + ": p50=" + times[9]!.toFixed(1) + "ms p95=" + times[18]!.toFixed(1) + "ms");
+    }
+  }
+});

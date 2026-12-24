@@ -4,8 +4,6 @@
  * unit-testable; storage access is injected or guarded.
  */
 
-import { isDiscussionPath } from "./auth-destination";
-
 export type SwipeDirection = "left" | "right" | "up" | "down" | null;
 
 export interface SwipePoint {
@@ -84,35 +82,32 @@ function storage(): Pick<Storage, "getItem" | "setItem"> | null {
   }
 }
 
-export function getOnboardingState(): OnboardingState {
-  return parseOnboardingState(storage()?.getItem(ONBOARDING_KEY) ?? null);
+/** Local to this viewer and browser. Legacy unscoped progress has no owner. */
+export function getOnboardingState(viewerId: string | null | undefined): OnboardingState {
+  try {
+    return parseOnboardingState(viewerId ? storage()?.getItem(`${ONBOARDING_KEY}:${viewerId}`) ?? null : null);
+  } catch {
+    return parseOnboardingState(null);
+  }
 }
 
-export function setOnboardingState(state: OnboardingState): void {
+export function setOnboardingState(viewerId: string, state: OnboardingState): void {
+  if (!viewerId) return;
   try {
-    storage()?.setItem(ONBOARDING_KEY, JSON.stringify(state));
+    storage()?.setItem(`${ONBOARDING_KEY}:${viewerId}`, JSON.stringify(state));
   } catch {
     // Private mode: onboarding simply re-offers next visit.
   }
 }
 
-/**
- * Redirect to onboarding only when we positively know the account has no
- * interests yet and the user has neither finished nor dismissed it.
- * Unknown/error states never redirect, and existing users see it once:
- * dismissing (or finishing) writes the flag above.
- */
+/** Offer setup at Home, not on intentional deep links (including a Space preview). */
 export function shouldRedirectToOnboarding(input: {
   pathname: string;
   state: OnboardingState;
   interests: readonly string[] | null | undefined;
 }): boolean {
-  // Let signed-in readers finish a shared discussion before offering
-  // optional setup. Do not mark the wizard as dismissed or persist a URL.
-  if (input.pathname === "/onboarding" || isDiscussionPath(input.pathname)) return false;
-  if (input.state.status !== "pending") return false;
-  if (!input.interests) return false;
-  return input.interests.length === 0;
+  if (input.pathname.replace(/\/$/, "") !== "/home" || input.state.status !== "pending" || !input.interests) return false;
+  return input.interests.length === 0 || input.state.step > 0;
 }
 
 // --- Command palette ranking ---

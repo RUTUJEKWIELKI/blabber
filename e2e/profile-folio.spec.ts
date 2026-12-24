@@ -77,6 +77,8 @@ test("Profile: a decorative cover stays compact without shrinking an uploaded co
     mimeType: "image/png",
     buffer: PNG_1X1,
   });
+  // Keeping the original is explicit; merely choosing a file must never upload it.
+  await page.getByRole("dialog", { name: "Crop image" }).getByRole("button", { name: "Use original", exact: true }).click();
   await expect(editor.getByRole("button", { name: "Remove banner image", exact: true })).toBeVisible();
   const previewImage = editor.getByRole("figure", { name: "Live preview", exact: true })
     .locator("figure[aria-hidden='true'] img");

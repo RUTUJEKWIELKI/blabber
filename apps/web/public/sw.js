@@ -1,6 +1,7 @@
 /* incommon service worker: app-shell cache only.
    Navigations are network-first with an offline fallback; API, tRPC and
    auth traffic is never cached. Bump CACHE_VERSION to invalidate. */
+// Re-install the updated offline kit without evicting valid hashed bundles.
 const CACHE_VERSION = "v4";
 const CACHE_NAME = `incommon-shell-${CACHE_VERSION}`;
 const SHELL_URLS = [
@@ -44,7 +45,8 @@ self.addEventListener("activate", (event) => {
 
 function isNeverCached(url) {
   return (
-    /^\/(?:api|rss|feed|og|oembed|link-preview|docs|events|health)(?:\/|$)/.test(url.pathname) ||
+    /^\/(?:api|identity|rss|feed|og|oembed|link-preview|docs|events|health|secure-messages|_matrix)(?:\/|$)/.test(url.pathname) ||
+    url.pathname.startsWith("/.well-known/") ||
     url.pathname === "/docs.md" ||
     url.pathname === "/sitemap.xml" ||
     url.pathname.startsWith("/trpc") ||

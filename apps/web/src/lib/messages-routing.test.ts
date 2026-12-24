@@ -2,7 +2,7 @@ import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { chatDraftKey } from "./chat-ui";
-import { listLocalDrafts } from "./drafts";
+import { draftStorageKey, listLocalDrafts } from "./drafts";
 import { routeTree } from "../routeTree.gen";
 
 // Regression (A02): the conversation list page used to be
@@ -108,8 +108,8 @@ describe("chat drafts", () => {
   it("never lists private chat text as a post draft, including legacy ownerless chat keys", () => {
     localStorage.setItem("incommon:draft:chat:thread", "legacy DM");
     localStorage.setItem(chatDraftKey("me", "thread"), "new DM");
-    localStorage.setItem("incommon:draft:post", "post");
-    localStorage.setItem("incommon:draft:reply:p1", "reply");
+    localStorage.setItem(draftStorageKey("me"), "post");
+    localStorage.setItem(draftStorageKey("me", "p1"), "reply");
     try {
       expect(listLocalDrafts(localStorage, "me").map((row) => row.content).sort()).toEqual(["post", "reply"]);
       expect(localStorage.getItem("incommon:draft:chat:thread")).toBe("legacy DM");

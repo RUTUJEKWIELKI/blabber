@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Expand, Minus, X } from "lucide-react";
+import { ChevronUp, Expand, MessagesSquare, Minus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { swipeDirection, type SwipePoint } from "@/lib/design-v3";
@@ -32,12 +32,12 @@ export function MiniChatHost({ myId }: { myId?: string }) {
 
   // Actions reveal on hover/focus (A19); always visible on touch.
   const iconButton =
-    "flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
+    "flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 motion-reduce:transition-none";
 
   return (
     <div className="group fixed right-4 bottom-4 z-(--layer-floating) hidden max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-dialog) md:flex">
       <div
-        className="flex items-center justify-end gap-0.5 border-b border-border px-1"
+        className="flex min-w-0 items-center gap-0.5 border-b border-border bg-muted/40 px-2"
         onTouchStart={(event) => {
           const touch = event.touches[0];
           touchStart.current = touch
@@ -57,6 +57,7 @@ export function MiniChatHost({ myId }: { myId?: string }) {
           if (direction === "down" || direction === "right") setConversationId(null);
         }}
       >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-sm font-semibold"><MessagesSquare className="size-4 shrink-0 text-primary-text" aria-hidden="true" /><span className="truncate">{t("chat.title")}</span></div>
         <Link
           to="/messages/$conversationId"
           params={{ conversationId }}
@@ -75,7 +76,7 @@ export function MiniChatHost({ myId }: { myId?: string }) {
           className={iconButton}
           onClick={() => setCollapsed((value) => !value)}
         >
-          <Minus className="size-4" aria-hidden="true" />
+          {collapsed ? <ChevronUp className="size-4" aria-hidden="true" /> : <Minus className="size-4" aria-hidden="true" />}
         </button>
         <button
           type="button"
