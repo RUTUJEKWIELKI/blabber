@@ -11,7 +11,7 @@
 import { plainTextSnippet, richTextToPlainText } from "@blabber/api/lib/text";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { escapeHtml, renderSharePage, truncate, type FastifyLike, type Reply, type Request } from "./embed";
-import { OG_MIME, renderOgPng } from "./og-png";
+import { OG_IMAGE_REVISION, OG_MIME, renderOgPng } from "./og-png";
 import { checkServices, overallStatus } from "./health-services";
 import {
   requestLanguage,
@@ -690,7 +690,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
   /* 65. Explore / tag share pages. Raster cards contain only public UI
      copy and the normalized hashtag, never a fetched user image or feed. */
   const discoverImage = (kind: "explore" | "tags", language: SupportedLanguage, tag?: string) =>
-    `${server}/og/${kind}${tag ? "/" + encodeURIComponent(tag) : ""}.png?lang=${language}`;
+    `${server}/og/${kind}${tag ? "/" + encodeURIComponent(tag) : ""}.png?lang=${language}&v=${OG_IMAGE_REVISION}`;
 
   const exploreCard = (language: SupportedLanguage) => ({
     heading: translateServer(language, "exploreLabel"),
@@ -763,7 +763,7 @@ export function registerPlatformRoutes(fastify: FastifyLike, options: PlatformOp
             title: translateServer(language, "notFoundTitle"),
             description: translateServer(language, "tagNotFound"),
             url: `${server}/s/`,
-            image: `${server}/og/default.png`,
+            image: `${server}/og/default.png?v=${OG_IMAGE_REVISION}`,
             imageType: OG_MIME,
             type: "website",
             noindex: true,

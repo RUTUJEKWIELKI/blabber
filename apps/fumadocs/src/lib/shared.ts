@@ -15,5 +15,6 @@ const getImageUrl = createGetUrl(docsImageRoute);
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
   const segments = [...page.slugs, "image.png"];
 
-  return { segments, url: getImageUrl(segments, page.locale) };
+  // Match the OG artwork revision without changing the route or static params.
+  return { segments, url: getImageUrl(segments, page.locale) + "?v=2" };
 }

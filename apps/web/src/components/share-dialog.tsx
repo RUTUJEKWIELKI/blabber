@@ -3,6 +3,7 @@ import { cn } from "@blabber/ui/lib/utils";
 import { Check, ChevronDown, CodeXml, Copy, Lock, Mail, MessageCircle, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
+import { LinkPreviewArtwork } from "./post-link-card";
 
 import {
   iframeEmbedCode,
@@ -169,11 +170,14 @@ export function ShareDialog({
         </button>
       </div>
 
-      <div className="mt-1 rounded-[12px] bg-muted/60 px-3 py-2.5">
-        <p className="line-clamp-2 text-sm leading-5 break-words">{text}</p>
-        <p className="mt-0.5 truncate text-[13px] text-muted-foreground" title={shareUrl}>
-          {shareUrl}
-        </p>
+      <div className="mt-1 flex min-w-0 items-start gap-3 rounded-[14px] border border-border bg-card p-3" data-share-preview="">
+        <LinkPreviewArtwork className="size-12" />
+        <div className="min-w-0 flex-1 py-0.5">
+          {text.trim() && <p dir="auto" className="line-clamp-2 wrap-anywhere text-sm font-medium leading-5 text-foreground">{text}</p>}
+          <p dir="ltr" className="mt-1 truncate text-xs leading-4 text-muted-foreground" title={shareUrl}>
+            {shareUrl}
+          </p>
+        </div>
       </div>
 
       {!isPublic && (

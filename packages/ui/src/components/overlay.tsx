@@ -332,13 +332,6 @@ export function AnchoredOverlay({
     if (!open) return;
     skipRestoreRef.current = false;
     const previous = document.activeElement as HTMLElement | null;
-    if (autoFocus) {
-      const panel = panelRef.current;
-      const first =
-        panel?.querySelector<HTMLElement>("[data-overlay-autofocus]") ??
-        panel?.querySelector<HTMLElement>(ITEM_SELECTOR);
-      (first ?? panel)?.focus?.({ preventScroll: true });
-    }
     return () => {
       if (!restoreFocus || skipRestoreRef.current) return;
       const anchorElement = resolveAnchorElement(anchorRef.current);
@@ -356,7 +349,20 @@ export function AnchoredOverlay({
         target.focus?.({ preventScroll: true });
       }
     };
-  }, [open, autoFocus, restoreFocus]);
+  }, [open, restoreFocus]);
+
+  // A freshly portalled panel is deliberately visibility:hidden until
+  // its anchor has been measured. Browsers will not focus a hidden
+  // input; only attempt autofocus once visible, not on every reposition.
+  const positioned = position !== null;
+  React.useEffect(() => {
+    if (!open || !autoFocus || !positioned) return;
+    const panel = panelRef.current;
+    const first =
+      panel?.querySelector<HTMLElement>("[data-overlay-autofocus]") ??
+      panel?.querySelector<HTMLElement>(ITEM_SELECTOR);
+    (first ?? panel)?.focus({ preventScroll: true });
+  }, [open, autoFocus, positioned]);
 
   if (!open) return null;
 

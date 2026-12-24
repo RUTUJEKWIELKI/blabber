@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import Fastify from "fastify";
 import sharp from "sharp";
 
-import { registerEmbedRoutes } from "./embed";
+import { escapeHtml, parseOembedTarget, registerEmbedRoutes, richTextHtml } from "./embed";
 import { knownProcedurePath, loggablePath, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { drawOgPng } from "./og-png";
@@ -486,29 +487,29 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
   t.after(() => app.close());
 
   const cards = [
-    ["/s/", "/og/default.png"],
-    ["/s/explore", "/og/explore.png?lang=en"],
-    ["/explore", "/og/explore.png?lang=en"],
-    ["/s/tags/news", "/og/tags/news.png?lang=en"],
-    ["/tags/news", "/og/tags/news.png?lang=en"],
-    ["/s/tags/%C5%BC%C3%B3%C5%82w", "/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"],
-    ["/s/posts/post1", "/og/posts/post1.png?lang=en"],
-    ["/posts/post1", "/og/posts/post1.png?lang=en"],
-    ["/posts/post1/", "/og/posts/post1.png?lang=en"],
-    ["/s/users/ada", "/og/users/ada.png?lang=en"],
-    ["/users/by-username/ada", "/og/users/ada.png?lang=en"],
-    ["/users/by-username/ada/", "/og/users/ada.png?lang=en"],
-    ["/s/profiles/u1", "/og/profiles/u1.png?lang=en"],
-    ["/profile/u1", "/og/profiles/u1.png?lang=en"],
-    ["/profile/u1/", "/og/profiles/u1.png?lang=en"],
+    ["/s/", "/og/default.png?v=2"],
+    ["/s/explore", "/og/explore.png?lang=en&v=2"],
+    ["/explore", "/og/explore.png?lang=en&v=2"],
+    ["/s/tags/news", "/og/tags/news.png?lang=en&v=2"],
+    ["/tags/news", "/og/tags/news.png?lang=en&v=2"],
+    ["/s/tags/%C5%BC%C3%B3%C5%82w", "/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en&v=2"],
+    ["/s/posts/post1", "/og/posts/post1.png?lang=en&v=2"],
+    ["/posts/post1", "/og/posts/post1.png?lang=en&v=2"],
+    ["/posts/post1/", "/og/posts/post1.png?lang=en&v=2"],
+    ["/s/users/ada", "/og/users/ada.png?lang=en&v=2"],
+    ["/users/by-username/ada", "/og/users/ada.png?lang=en&v=2"],
+    ["/users/by-username/ada/", "/og/users/ada.png?lang=en&v=2"],
+    ["/s/profiles/u1", "/og/profiles/u1.png?lang=en&v=2"],
+    ["/profile/u1", "/og/profiles/u1.png?lang=en&v=2"],
+    ["/profile/u1/", "/og/profiles/u1.png?lang=en&v=2"],
   ] as const;
   const images = new Map<string, Buffer>();
   for (const [url, imagePath] of cards) {
     const page = await app.inject({ url, headers: { "accept-language": "en", "user-agent": "Discordbot/2.0" } });
     assert.equal(page.statusCode, 200, url);
-    assert.ok(page.body.includes(`<meta property="og:image" content="${SERVER}${imagePath}"`), url);
-    assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${SERVER}${imagePath}"`), url);
-    assert.ok(page.body.includes(`<meta name="twitter:image" content="${SERVER}${imagePath}"`), url);
+    assert.ok(page.body.includes(`<meta property="og:image" content="${escapeHtml(SERVER + imagePath)}"`), url);
+    assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${escapeHtml(SERVER + imagePath)}"`), url);
+    assert.ok(page.body.includes(`<meta name="twitter:image" content="${escapeHtml(SERVER + imagePath)}"`), url);
     assert.ok(page.body.includes('<meta property="og:image:type" content="image/png"'), url);
     assert.ok(page.body.includes('<meta name="twitter:image:alt" content="'), url);
     assert.ok(!page.body.includes(avatar), url);
@@ -517,7 +518,7 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     assert.equal(raster.statusCode, 200, imagePath);
     assert.equal(raster.headers["content-type"], "image/png");
     assert.equal(raster.headers["x-content-type-options"], "nosniff");
-    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png" ? "public, max-age=86400"
+    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png?v=2" ? "public, max-age=86400"
       : imagePath.startsWith("/og/explore.png") ? "public, max-age=3600" : "no-store");
     const head = await app.inject({ method: "HEAD", url: imagePath });
     assert.equal(head.statusCode, 200);
@@ -529,12 +530,12 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     images.set(imagePath, raster.rawPayload);
   }
 
-  assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en"), images.get("/og/default.png"), "a live post should render its own card");
-  assert.notDeepEqual(images.get("/og/users/ada.png?lang=en"), images.get("/og/default.png"), "a live profile should render its own card");
+  assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en&v=2"), images.get("/og/default.png?v=2"), "a live post should render its own card");
+  assert.notDeepEqual(images.get("/og/users/ada.png?lang=en&v=2"), images.get("/og/default.png?v=2"), "a live profile should render its own card");
 
-  assert.deepEqual(images.get("/og/profiles/u1.png?lang=en"), images.get("/og/users/ada.png?lang=en"));
-  assert.notDeepEqual(images.get("/og/explore.png?lang=en"), images.get("/og/tags/news.png?lang=en"));
-  assert.notDeepEqual(images.get("/og/tags/news.png?lang=en"), images.get("/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"));
+  assert.deepEqual(images.get("/og/profiles/u1.png?lang=en&v=2"), images.get("/og/users/ada.png?lang=en&v=2"));
+  assert.notDeepEqual(images.get("/og/explore.png?lang=en&v=2"), images.get("/og/tags/news.png?lang=en&v=2"));
+  assert.notDeepEqual(images.get("/og/tags/news.png?lang=en&v=2"), images.get("/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en&v=2"));
   assert.equal((await app.inject({ url: "/og/tags/123.png" })).statusCode, 404);
   assert.equal((await app.inject({ url: "/og/tags/news.svg" })).statusCode, 404);
   for (const [url, imagePath] of [["/s/posts/post1", "/og/posts/post1.png"], ["/s/users/ada", "/og/users/ada.png"], ["/s/profiles/u1", "/og/profiles/u1.png"]]) {
@@ -542,7 +543,7 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     assert.equal(oembed.statusCode, 200);
     const { thumbnail_url, thumbnail_width, thumbnail_height } = oembed.json();
     assert.deepEqual({ thumbnail_url, thumbnail_width, thumbnail_height }, {
-      thumbnail_url: SERVER + imagePath + "?lang=en", thumbnail_width: 1200, thumbnail_height: 630,
+      thumbnail_url: SERVER + imagePath + "?lang=en&v=2", thumbnail_width: 1200, thumbnail_height: 630,
     });
     const legacy = await app.inject({ url: imagePath!.replace(".png", ".svg") + "?lang=en" });
     assert.equal(legacy.statusCode, 308);
@@ -587,6 +588,82 @@ test("canonical profile metadata also works without a username; old username rou
   const oembed = await app.inject({ url: "/oembed?url=" + encodeURIComponent(SERVER + "/s/profiles/u1") });
   assert.equal(oembed.statusCode, 200);
   assert.ok(oembed.json().html.includes("/embed/profiles/u1"));
+});
+
+test("localized public metadata carries useful context without repeating profile titles", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  const postPage = await app.inject({ url: "/s/posts/post1?lang=en" });
+  assert.match(postPage.body, /property="og:title" content="Post by Ada \(@ada\)"/);
+  assert.match(postPage.body, /property="og:description" content="hello embed · 2 likes · 1 reply"/);
+  assert.match(postPage.body, /property="article:author" content="https:\/\/web\.example\.test\/profile\/u1"/);
+  assert.match(postPage.body, /property="og:image:alt" content="Post by Ada \(@ada\) · hello embed"/);
+  assert.match(postPage.body, /property="og:locale" content="en_US"/);
+  const profilePage = await app.inject({ url: "/s/profiles/u1?lang=en" });
+  assert.match(profilePage.body, /property="og:title" content="Ada \(@ada\)"/);
+  assert.match(profilePage.body, /property="og:description" content="bio text · 1 post · 4 followers · 5 following"/);
+  assert.match(profilePage.body, /property="profile:username" content="ada"/);
+  assert.match(profilePage.body, /<h1 dir="auto">Ada<\/h1>/);
+  assert.doesNotMatch(profilePage.body, /location\.replace|<script/);
+  const polish = await app.inject({ url: "/s/profiles/u1?lang=pl" });
+  assert.match(polish.body, /property="og:locale" content="pl_PL"/);
+  assert.match(polish.body, /Otwórz w incommon/);
+  assert.match(polish.body, /&amp;format=json&amp;lang=pl/);
+});
+
+test("oEmbed resolves canonical local links only and respects dimensions", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  for (const url of [SERVER + "/s/posts/post1", WEB + "/posts/post1", "/posts/post1"]) {
+    const response = await app.inject({url: "/oembed?url=" + encodeURIComponent(url) + "&maxwidth=320&maxheight=220&lang=de"});
+    assert.equal(response.statusCode, 200);
+    const data = response.json();
+    assert.equal(data.author_url, SERVER + "/s/profiles/u1");
+    assert.equal(data.width, 320);
+    assert.equal(data.height, 220);
+    assert.ok(data.html.includes('height="220"') && data.html.includes('width="320"'));
+    assert.ok(data.html.includes('referrerpolicy="no-referrer"'));
+    assert.equal(data.thumbnail_url, SERVER + "/og/posts/post1.png?lang=de&v=2");
+  }
+  for (const raw of ["https://attacker.example.test/posts/post1", "//attacker.example.test/posts/post1",
+    "https://api.example.test@attacker.example.test/posts/post1", "https://name@api.example.test/posts/post1",
+    "https://api.example.test/posts/%2F", "javascript:/posts/post1"]) {
+    const response = await app.inject({url: "/oembed?url=" + encodeURIComponent(raw)});
+    assert.equal(response.statusCode, 404, raw);
+  }
+  for (const url of [WEB + "/profile/u1", WEB + "/users/by-username/ada", SERVER + "/s/users/ada"]) {
+    const response = await app.inject({url:"/oembed?url=" + encodeURIComponent(url)});
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().title, "Ada (@ada)");
+  }
+  assert.deepEqual(parseOembedTarget("https://incommon.rocks/posts/visible", ["https://www.incommon.rocks"]), { kind:"post", id:"visible" });
+  assert.equal(parseOembedTarget("https://evil.incommon.rocks/posts/visible", ["https://www.incommon.rocks"]), null);
+});
+
+test("embed presentation preserves distinct accessible identities, safe links and constrained resizing", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  for (const theme of ["light", "dark", "auto"]) {
+    const response = await app.inject({url:`/embed/posts/post1?theme=${theme}`});
+    assert.equal(response.statusCode, 200);
+    assert.match(response.body, /<h1 dir="auto">Ada<\/h1>/);
+    assert.match(response.body, /class="button" href="https:\/\/web\.example\.test\/posts\/post1"/);
+    assert.match(response.body, /class="stats"/);
+    assert.equal(response.headers["referrer-policy"], "no-referrer");
+    const csp = response.headers["content-security-policy"] as string;
+    const script = /<script>([\s\S]*?)<\/script>/.exec(response.body)?.[1];
+    assert.ok(script);
+    assert.ok(csp.includes(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`));
+    assert.match(csp, /frame-ancestors \*/);
+    assert.match(csp, /default-src 'none'/);
+    assert.doesNotMatch(script, /location\.href|document\.cookie/);
+  }
+  const linkified = richTextHtml('<script>bad</script> https://safe.test/path?q=1&x=2 #hello @ada https://user:pass@bad.test/', WEB);
+  assert.doesNotMatch(linkified, /<script>|href="https:\/\/user:pass/);
+  assert.match(linkified, /&lt;script&gt;bad/);
+  assert.match(linkified, /href="https:\/\/safe\.test\/path\?q=1&amp;x=2"/);
+  assert.match(linkified, /href="https:\/\/web\.example\.test\/search\?q=%23hello"/);
+  assert.match(linkified, /href="https:\/\/web\.example\.test\/users\/by-username\/ada"/);
 });
 
 test("raster layouts stay bounded and distinct for long and multilingual copy", async () => {

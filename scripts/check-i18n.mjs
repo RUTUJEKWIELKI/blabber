@@ -60,6 +60,7 @@ const DISPLAY_VALUES = new Map([
   ["IS NULL AND d.", "SQL clause in the public post count, not display text"],
   ["incommon", "brand name"],
   ["DejaVu Sans", "Pango font family for PNG share cards"],
+  ["DejaVu Sans Bold", "Pango font face for PNG invite cards"],
   ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],
   ["Telegram", "service name in share dialog"],
@@ -120,6 +121,7 @@ const ALLOWLIST = new Map([
   ["Other", "enum value (gender / report reason)"],
   // HTML / framework directives, attributes and technical values.
   ["noreferrer noopener", "rel attribute"],
+  ["button secondary", "CSS class list for a public preview action"],
   ["noopener noreferrer nofollow ugc", "rel attribute on user links"],
   ["use client", "React directive"],
   ["use strict", "JS directive in embed.js source"],

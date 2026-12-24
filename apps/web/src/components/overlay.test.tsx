@@ -335,6 +335,19 @@ describe("ShareDialog", () => {
     expect(href("X")).toContain("twitter.com/intent/tweet");
   });
 
+  it("keeps the share preview passive and uses the exact share URL once", () => {
+    const url = "https://api.example.com/s/posts/p1?lang=en";
+    renderShare({ text: " ", shareUrl: url });
+    const panel = screen.getByRole("dialog", { name: "Share post" });
+    const preview = panel.querySelector("[data-share-preview]");
+    expect(preview).toBeInTheDocument();
+    expect(preview).toHaveTextContent(url);
+    expect(preview?.querySelector("[data-link-art]")).toHaveAttribute("aria-hidden", "true");
+    expect(preview?.querySelector("img,iframe,video,embed,a")).toBeNull();
+    expect(preview?.querySelector("[title]")).toHaveAttribute("title", url);
+    expect(screen.getByRole("button", { name: /Embed on your website/ })).toBeVisible();
+  });
+
   it("copy link gives feedback; clipboard failure shows a manual-copy field", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

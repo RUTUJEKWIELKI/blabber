@@ -17,6 +17,7 @@ import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { chatDraftKey, DISAPPEARING_OPTIONS, formatDuration } from "@/lib/chat-ui";
+import { formatShortDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 import { chat, MAX_CHAT_FILE_BYTES, uploadChatFile, type ChatMessage } from "./chat-api";
@@ -84,7 +85,7 @@ function ScopedComposer({
   onOptimistic,
   onOptimisticError,
 }: ComposerProps & { draftKey: string }) {
-  const { t, tError, formatNumber } = useI18n();
+  const { t, tError, formatNumber, language } = useI18n();
   const queryClient = useQueryClient();
   const mounted = useRef(false);
   const [draft, setDraft] = useState(() => loadDraft(draftKey));
@@ -107,9 +108,34 @@ function ScopedComposer({
   }, [draftKey]);
 
   const [panel, setPanel] = useState<Panel>("none");
-  const [showMobileFormatting, setShowMobileFormatting] = useState(false);
+  const [formattingOpen, setFormattingOpen] = useState(false);
   const showPicker = (next: Panel) => setPanel((current) => current === next ? "none" : next);
-  const rootRef = useRef<HTMLDivElement>(null);
+  // Wait for Base UI's menu to finish closing and release its focus
+  // guards before opening a different overlay in the shared portal.
+  const pendingPicker = useRef<Panel | null>(null);
+  const pickerFrame = useRef<number | null>(null);
+  const cancelPickerHandoff = () => {
+    pendingPicker.current = null;
+    if (pickerFrame.current !== null) cancelAnimationFrame(pickerFrame.current);
+    pickerFrame.current = null;
+  };
+  useEffect(() => () => {
+    pendingPicker.current = null;
+    if (pickerFrame.current !== null) cancelAnimationFrame(pickerFrame.current);
+  }, []);
+  const showFromMenu = (next: Panel) => { pendingPicker.current = next; };
+  const finishMenuHandoff = (open: boolean) => {
+    if (open || !pendingPicker.current) return;
+    const next = pendingPicker.current;
+    pendingPicker.current = null;
+    // The menu's focus restoration runs in a microtask on unmount.
+    // Open on the next layout frame so that job cannot reclaim focus.
+    pickerFrame.current = requestAnimationFrame(() => {
+      pickerFrame.current = null;
+      if (mounted.current) showPicker(next);
+    });
+  };
+  const optionsRef = useRef<HTMLButtonElement>(null);
   const [attachment, setAttachment] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
@@ -212,9 +238,30 @@ function ScopedComposer({
   );
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [editorFocused, setEditorFocused] = useState(false);
+
   const fullscreen = useFullscreen<HTMLDivElement>();
   const richEditor = useRichTextEditor({ value: text, onChange: onTextChange, textareaRef });
+
+  // Keep the same input/selection as the composer gains height. Older
+  // engines without field-sizing still grow for pasted/multiline drafts.
+  useLayoutEffect(() => {
+    const input = textareaRef.current;
+    if (!input || (typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content"))) return;
+    let lastWidth = input.clientWidth;
+    const resize = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    resize();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === input.clientWidth) return;
+      lastWidth = input.clientWidth;
+      resize();
+    });
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, [text, recording, disabled]);
 
   function onTextChange(value: string) {
     editSequence.current++;
@@ -369,6 +416,9 @@ function ScopedComposer({
   const toolButton =
     "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-card-foreground disabled:opacity-50";
 
+  const expiryOption = DISAPPEARING_OPTIONS.find(option => option.seconds === disappearing);
+  const hasSendOptions = Boolean(scheduledAt || disappearing);
+
   if (disabled) {
     return (
       <p className="border-t border-border px-4 py-4 text-center text-sm text-muted-foreground">
@@ -377,24 +427,21 @@ function ScopedComposer({
     );
   }
 
-  // Picker panels are portalled overlays anchored above the whole
-  // composer: they no longer shrink the thread, clip inside its
-  // scroll container, or paint under sticky bars. Clicks inside the
-  // composer (typing, toolbar toggles) do not dismiss them; outside
-  // click and Escape do.
+  // A bounded picker floats above the Add button, not across the whole
+  // thread. Moving back to the editor/outside dismisses the picker,
+  // while keyboard dismissal restores focus to its launcher.
   const panelOverlay = (name: Panel, label: string, children: ReactNode) => (
     <AnchoredOverlay
       open={panel === name}
       onClose={() => setPanel("none")}
-      anchor={rootRef}
+      anchor={optionsRef}
       side="top"
       align="start"
       offset={8}
-      matchAnchorWidth
       role="dialog"
       aria-label={label}
-      restoreFocus={false}
-      className="rounded-2xl"
+      autoFocus
+      className="w-[min(24rem,calc(100dvw-1.25rem))] rounded-2xl"
     >
       {children}
     </AnchoredOverlay>
@@ -402,10 +449,7 @@ function ScopedComposer({
 
   return (
     <div
-      ref={(element) => {
-        rootRef.current = element;
-        fullscreen.ref.current = element;
-      }}
+      ref={fullscreen.ref}
       className={`room-thread-composer shrink-0 border-t border-border bg-card px-2.5 pt-2.5 sm:px-3 ${fullscreen.className} ${fullscreen.isFullscreen ? "flex flex-col justify-end overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "max-h-[70%] overflow-y-auto overscroll-contain pb-2.5"}`}
     >
       {replyTo && (
@@ -469,6 +513,7 @@ function ScopedComposer({
         <div className="space-y-2 rounded-2xl border border-border bg-popover text-popover-foreground shadow-(--shadow-popover) p-3">
           <input
             value={pollQuestion}
+            data-overlay-autofocus
             onChange={(event) => setPollQuestion(event.target.value)}
             placeholder={t("chat.pollQuestion")}
             aria-label={t("chat.pollQuestion")}
@@ -506,6 +551,7 @@ function ScopedComposer({
           <span className="font-medium">{t("chat.scheduleAt")}</span>
           <input
             type="datetime-local"
+            data-overlay-autofocus
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
             className="min-h-11 min-w-0 rounded-xl border border-border bg-card px-2 text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
@@ -568,95 +614,52 @@ function ScopedComposer({
         </div>
       ) : (
         <>
-        {(editorFocused || text.length > 0 || fullscreen.isFullscreen || showMobileFormatting) && (
-          <RichTextToolbar
-            editor={richEditor}
-            className={showMobileFormatting || fullscreen.isFullscreen ? "-ml-2 mb-1" : "-ml-2 mb-1 hidden sm:flex"}
-            fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
-          />
-        )}
-        <div className="thread-compose-desk">
-          <div className="thread-compose-field">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<button type="button" className={`${toolButton} shrink-0 sm:hidden`} aria-label={t("composer.options")} />}
-              >
-                <Plus className="size-5" aria-hidden="true" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
-                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => fileRef.current?.click()}>
-                  <Paperclip aria-hidden="true" />{t("chat.attach")}
-                </DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("stickers")}>
-                  <Sticker aria-hidden="true" />{t("chat.stickers")}
-                </DropdownMenuItem>
-                {gifConfigured && (
-                  <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("gif")}>
-                    {t("etap1.gif")}
-                  </DropdownMenuItem>
-                )}
-                {!compact && (
-                  <>
-                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("poll")}>
-                      <BarChart3 aria-hidden="true" />{t("chat.poll")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("schedule")}>
-                      <CalendarClock aria-hidden="true" />{t("chat.schedule")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showPicker("disappearing")}>
-                      <Timer aria-hidden="true" />{t("chat.disappearing")}
-                    </DropdownMenuItem>
-                  </>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem className="min-h-11 wrap-anywhere" checked={showMobileFormatting} onCheckedChange={setShowMobileFormatting} closeOnClick>
-                  <Type aria-hidden="true" />{t("format.toolbar")}
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <textarea
-              ref={textareaRef}
-              value={text}
-              rows={1}
-              onFocus={() => setEditorFocused(true)}
-              onBlur={() => setEditorFocused(false)}
-              onChange={(event) => richEditor.onValueChange(event.target.value)}
-              onKeyDown={(event) => {
-                // Some IMEs clear isComposing before the final Enter (keyCode 229).
-                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                if (richEditor.handleKeyDown(event)) return;
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void submit();
-                }
-              }}
-              onPaste={(event) => {
-                const file = [...event.clipboardData.files][0];
-                if (file) pickFile(file);
-              }}
-              placeholder={t("chat.messagePlaceholder")}
-              aria-label={t("chat.messagePlaceholder")}
-              maxLength={4000}
-              className="text-card-foreground"
-            />
-            {text.trim() || attachment ? (
-              <Button
-                type="button"
-                size="icon"
-                className="size-11 shrink-0 rounded-xl bg-foreground text-background hover:bg-foreground hover:text-background"
-                aria-label={t("chat.send")}
-                disabled={send.isPending || uploading}
-                onClick={() => void submit()}
-              >
-                <SendHorizontal className="size-5" aria-hidden="true" />
-              </Button>
-            ) : (
-              <button type="button" aria-label={t("chat.recordVoice")} className={toolButton} disabled={uploading} onClick={() => void startRecording()}>
-                <Mic className="size-5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          <div className="thread-compose-accessories hidden sm:flex">
+          {hasSendOptions && (
+            <div className="thread-compose-options">
+              {scheduledAt && (
+                <button type="button" className="thread-compose-option" aria-pressed={panel === "schedule"} onClick={() => showPicker("schedule")}>
+                  <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{t("chat.scheduledFor", { date: formatShortDateTime(scheduledAt, language) })}</span>
+                </button>
+              )}
+              {disappearing > 0 && expiryOption && (
+                <button type="button" className="thread-compose-option" aria-pressed={panel === "disappearing"} onClick={() => showPicker("disappearing")}>
+                  <Timer className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{t("chat.disappearing")}: {t(expiryOption.key)}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {(formattingOpen || fullscreen.isFullscreen) && (
+            <div className="thread-compose-formatting">
+              <RichTextToolbar
+                editor={richEditor}
+                variant="composer"
+                className="min-w-0 flex-1"
+                fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
+              />
+              {!fullscreen.isFullscreen && (
+                <button
+                  type="button"
+                  aria-label={t("common.close")}
+                  title={t("common.close")}
+                  className={toolButton}
+                  onClick={() => {
+                    setFormattingOpen(false);
+                    textareaRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="thread-compose-desk">
+            {/* One action drawer at every viewport, including narrow desktop
+                conversations and mini-chat. Keep file input mounted here so
+                the native file chooser is always reachable. */}
             <input
               ref={fileRef}
               type="file"
@@ -668,44 +671,89 @@ function ScopedComposer({
                 event.target.value = "";
               }}
             />
-            <button type="button" aria-label={t("chat.attach")} title={t("chat.attachHint")} className={toolButton} onClick={() => fileRef.current?.click()}>
-              <Paperclip className="size-5" aria-hidden="true" />
-            </button>
-            {gifConfigured && (
-              <button
-                type="button"
-                aria-label={t("etap1.gif")}
-                aria-pressed={panel === "gif"}
-                className={toolButton}
-                onClick={() => setPanel(panel === "gif" ? "none" : "gif")}
+            <DropdownMenu onOpenChange={open => { if (open) cancelPickerHandoff(); }} onOpenChangeComplete={finishMenuHandoff}>
+              <DropdownMenuTrigger
+                render={<button ref={optionsRef} type="button" className={`${toolButton} thread-compose-add`} aria-label={t("composer.options")} title={t("composer.options")} />}
               >
-                <span className="text-xs font-semibold tracking-wide">{t("etap1.gif")}</span>
+                <Plus className="size-5" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-60 motion-reduce:animate-none">
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => fileRef.current?.click()}>
+                  <Paperclip aria-hidden="true" />{t("chat.attach")}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showFromMenu("stickers")}>
+                  <Sticker aria-hidden="true" />{t("chat.stickers")}
+                </DropdownMenuItem>
+                {gifConfigured && (
+                  <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showFromMenu("gif")}>
+                    {t("etap1.gif")}
+                  </DropdownMenuItem>
+                )}
+                {!compact && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showFromMenu("poll")}>
+                      <BarChart3 aria-hidden="true" />{t("chat.poll")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showFromMenu("schedule")}>
+                      <CalendarClock aria-hidden="true" />{t("chat.schedule")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 wrap-anywhere" onClick={() => showFromMenu("disappearing")}>
+                      <Timer aria-hidden="true" />{t("chat.disappearing")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem className="min-h-11 wrap-anywhere" checked={formattingOpen || fullscreen.isFullscreen}
+                  disabled={fullscreen.isFullscreen} onCheckedChange={setFormattingOpen} closeOnClick>
+                  <Type aria-hidden="true" />{t("format.toolbar")}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <div className="thread-compose-field">
+              <textarea
+                ref={textareaRef}
+                value={text}
+                rows={1}
+                onChange={(event) => richEditor.onValueChange(event.target.value)}
+                onKeyDown={(event) => {
+                  // Some IMEs clear isComposing before the final Enter (keyCode 229).
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                  if (richEditor.handleKeyDown(event)) return;
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+                onPaste={(event) => {
+                  const file = [...event.clipboardData.files][0];
+                  if (file) pickFile(file);
+                }}
+                placeholder={t("chat.messagePlaceholder")}
+                aria-label={t("chat.messagePlaceholder")}
+                maxLength={4000}
+                className="text-card-foreground"
+              />
+            </div>
+
+            {text.trim() || attachment ? (
+              <Button
+                type="button"
+                size="icon"
+                className="size-11 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground hover:text-background"
+                aria-label={t("chat.send")}
+                disabled={send.isPending || uploading}
+                onClick={() => void submit()}
+              >
+                <SendHorizontal className="size-5" aria-hidden="true" />
+              </Button>
+            ) : (
+              <button type="button" aria-label={t("chat.recordVoice")} title={t("chat.recordVoice")} className={toolButton} disabled={uploading} onClick={() => void startRecording()}>
+                <Mic className="size-5" aria-hidden="true" />
               </button>
             )}
-            <button
-              type="button"
-              aria-label={t("chat.stickers")}
-              aria-pressed={panel === "stickers"}
-              className={toolButton}
-              onClick={() => setPanel(panel === "stickers" ? "none" : "stickers")}
-            >
-              <Sticker className="size-5" aria-hidden="true" />
-            </button>
-            {!compact && (
-              <>
-                <button type="button" aria-label={t("chat.poll")} aria-pressed={panel === "poll"} className={toolButton} onClick={() => setPanel(panel === "poll" ? "none" : "poll")}>
-                  <BarChart3 className="size-5" aria-hidden="true" />
-                </button>
-                <button type="button" aria-label={t("chat.schedule")} aria-pressed={panel === "schedule"} className={toolButton} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}>
-                  <CalendarClock className="size-5" aria-hidden="true" />
-                </button>
-                <button type="button" aria-label={t("chat.disappearing")} aria-pressed={panel === "disappearing"} className={toolButton} onClick={() => setPanel(panel === "disappearing" ? "none" : "disappearing")}>
-                  <Timer className="size-5" aria-hidden="true" />
-                </button>
-              </>
-            )}
           </div>
-        </div>
         </>
       )}
       {saveFailed && text && (

@@ -53,13 +53,24 @@
   outline: 2px solid var(--ring); outline-offset: -2px;
 }
 .drafting-desk-sheet {
-  background: color-mix(in srgb, var(--card) 86%, var(--muted));
+  background: color-mix(in srgb, var(--card) 94%, var(--muted));
   border: 1px solid var(--border);
   border-radius: .7rem;
 }
-.drafting-desk-sheet:focus-within { border-color: var(--primary); }
-.drafting-desk-sheet textarea:focus-visible, .drafting-desk-sheet input:focus-visible {
-  outline: 2px solid var(--ring); outline-offset: -2px;
+/* The text area and its formatting strip form one writing surface. Do not
+   light up both borders. Keep an inset focus ring on the input as a fallback
+   for browsers without :has(), and a separate ring on toolbar controls. */
+.drafting-desk-sheet > textarea:focus-visible, .drafting-desk-sheet > input:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: -2px; box-shadow: none;
+}
+@supports selector(:has(> textarea:focus-visible)) {
+  .drafting-desk-sheet:has(> textarea:focus-visible) {
+    outline: 2px solid var(--ring); outline-offset: -1px;
+  }
+  .drafting-desk-sheet > textarea:focus-visible { outline: none; box-shadow: none; }
+  @media (forced-colors: active) {
+    .drafting-desk-sheet:has(> textarea:focus-visible) { outline-color: Highlight; }
+  }
 }
 .drafting-desk-article-title, .drafting-desk-proof-heading { font-family: Georgia, "Times New Roman", serif; }
 .drafting-desk-proof { border-block: 1px solid var(--border); background: var(--background); }

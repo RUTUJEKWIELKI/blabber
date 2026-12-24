@@ -342,7 +342,9 @@ describe("public landing page", () => {
       ]),
     );
     const ogImage = head.meta.find((m) => "property" in m && m.property === "og:image");
-    expect(ogImage && "content" in ogImage ? ogImage.content : "").toMatch(/\/og\/default\.png$/);
+    const image = ogImage && "content" in ogImage ? ogImage.content : "";
+    expect(image).toMatch(/\/og\/default\.png\?v=2$/);
+    expect(head.meta).toContainEqual({ name: "twitter:image", content: image });
   });
 
   it("shows story and account actions immediately with reduced motion and no viewport observer", async () => {
