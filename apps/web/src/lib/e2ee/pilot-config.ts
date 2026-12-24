@@ -12,7 +12,7 @@ export function validatePilotOrigin(enabled: boolean, raw: string | undefined, d
     const host = new URL(raw);
     const page = new URL(documentOrigin);
     if (host.username || host.password || host.search || host.hash || host.pathname !== "/") return null;
-    if (page.protocol !== "https:" && !loopback(page.hostname)) return null;
+    if (page.protocol !== "https:" && !(page.protocol === "http:" && loopback(page.hostname))) return null;
     if (host.protocol === "https:") return host.origin;
     // Disposable local browser fixture only. An HTTPS Internet deployment
     // must not allow a plaintext connection to a loopback service by mistake.
@@ -30,7 +30,7 @@ export function pilotHomeserver(): string | null {
  * CSP or unsupported browser must stop before any credential can be entered. */
 export async function pilotRuntimeAvailable(): Promise<boolean> {
   try {
-    if (!globalThis.isSecureContext || !globalThis.crypto?.subtle || !globalThis.indexedDB || !navigator.locks || !navigator.serviceWorker || navigator.serviceWorker.controller || typeof WebAssembly === "undefined") return false;
+    if (!globalThis.isSecureContext || !globalThis.crypto?.subtle || !globalThis.indexedDB || typeof navigator.locks?.request !== "function" || typeof globalThis.AbortSignal?.any !== "function" || typeof globalThis.AbortSignal?.timeout !== "function" || !navigator.serviceWorker || navigator.serviceWorker.controller || typeof WebAssembly === "undefined") return false;
     await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
     return !navigator.serviceWorker?.controller;
   } catch { return false; }

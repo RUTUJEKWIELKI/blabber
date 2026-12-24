@@ -79,13 +79,79 @@ describe("end-to-end Matrix file attachments", () => {
       expect(readEncryptedAttachment(bad, serverName)).toBeUndefined();
     }
   });
+  it("only accepts canonical Matrix v2 descriptors before downloading", async () => {
+    const f = fixture();
+    const event = await uploadEncryptedAttachment(file(), f.media);
+    const { file: original } = event;
+    const get = vi.fn();
+    for (const bad of [
+      { ...original, iv: original.iv.slice(0, -1) + "B" },
+      { ...original, hashes: { sha256: original.hashes.sha256.slice(0, -1) + "B" } },
+      { ...original, key: { ...original.key, k: original.key.k.slice(0, -1) + "B" } },
+      { ...original, key: { ...original.key, key_ops: ["decrypt", "decrypt"] } },
+      { ...original, key: { ...original.key, alg: "unsupported" } },
+    ]) {
+      expect(readEncryptedAttachment({ ...event, file: bad }, serverName)).toBeUndefined();
+      await expect(downloadEncryptedAttachment({ file: bad, name: filename, size: marker.length, mime: "image/jpeg" },
+        transport(get))).rejects.toThrow("invalid");
+    }
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("does not release a download whose digest does not match the encrypted event", async () => {
+    const f = fixture();
+    const a = readEncryptedAttachment(await uploadEncryptedAttachment(file(), f.media), serverName)!;
+    const digest = a.file.hashes.sha256;
+    const otherDigest = (digest[0] === "A" ? "B" : "A") + digest.slice(1);
+    await expect(downloadEncryptedAttachment({ ...a, file: { ...a.file, hashes: { sha256: otherDigest } } }, f.media)).rejects.toThrow("invalid");
+  });
+  it("returns opaque downloads even when the encrypted envelope describes active content", async () => {
+    vi.stubGlobal("Blob", NodeBlob);
+    for (const [name, type, content] of [["drawing.svg", "image/svg+xml", "<svg></svg>"], ["page.html", "text/html", "<p>Example</p>"]]) {
+      const f = fixture();
+      const event = await uploadEncryptedAttachment(file(name, content, type), f.media);
+      const blob = await downloadEncryptedAttachment(readEncryptedAttachment(event, serverName)!, f.media);
+      expect(blob.type).toBe("application/octet-stream");
+      expect(await blob.text()).toBe(content);
+      for (const { url, init } of f.calls) {
+        expect(url).not.toContain(name);
+        expect(new Headers(init?.headers).get("content-type")).not.toBe(type);
+      }
+    }
+  });
   it("rejects incomplete or oversized downloads whether or not a content length was supplied", async () => {
     const f = fixture();
     const a = readEncryptedAttachment(await uploadEncryptedAttachment(file(), f.media), serverName)!;
     for (const response of [new Response(f.bytes().subarray(1)), new Response(new Uint8Array(a.size + 1)),
+      new Response(f.bytes(), { headers: { "content-length": "1" } }),
       new Response(f.bytes(), { headers: { "content-length": String(MAX_ATTACHMENT_BYTES + 1) } })]) {
       await expect(downloadEncryptedAttachment(a, transport(async () => response))).rejects.toThrow("invalid");
     }
+  });
+  it("stops a streaming transfer at the size bound without waiting for more chunks", async () => {
+    const f = fixture();
+    const a = readEncryptedAttachment(await uploadEncryptedAttachment(file(), f.media), serverName)!;
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream({ start(c) { c.enqueue(f.bytes()); c.enqueue(new Uint8Array(1)); }, cancel }));
+    await expect(downloadEncryptedAttachment(a, transport(async () => response))).rejects.toThrow("invalid");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(response.body?.locked).toBe(false);
+  });
+  it.each(["upload", "download"])("cancels a suspended %s response read when the session closes", async direction => {
+    const f = fixture();
+    const a = readEncryptedAttachment(await uploadEncryptedAttachment(file(), f.media), serverName)!;
+    const controller = new AbortController();
+    let reading!: () => void;
+    const started = new Promise<void>(resolve => { reading = resolve; });
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({ pull() { reading(); }, cancel }, { highWaterMark: 0 });
+    const response = new Response(stream);
+    const media = { ...transport(async () => response), signal: controller.signal };
+    const operation = direction === "upload" ? uploadEncryptedAttachment(file(), media) : downloadEncryptedAttachment(a, media);
+    await started;
+    controller.abort();
+    await expect(operation).rejects.toThrow("unavailable");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(response.body?.locked).toBe(false);
   });
   it("refuses failed, redirected or remote-origin upload receipts instead of trying an anonymous route", async () => {
     for (const response of [Response.redirect("https://cdn.invalid/file"), Response.json({ content_uri: "mxc://elsewhere.invalid/file" }),

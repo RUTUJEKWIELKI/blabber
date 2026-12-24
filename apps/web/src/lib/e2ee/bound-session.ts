@@ -3,7 +3,7 @@ import { MXID, normalizedHomeserver } from "./policy";
 
 export interface BoundSession { userId: string; deviceId: string; accessToken: string; deviceBinding: string; homeserverOrigin:string }
 const bindingPattern = /^[A-Za-z0-9_-]{43}$/;
-const devicePattern = /^INC_[0-9a-f-]{36}$/;
+const devicePattern = /^INC_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const endpoint = (suffix: "session" | "reset" | "peer" | "check") => `${getServerOrigin()}/api/secure-messages/${suffix}`;
 
 async function call(suffix: Parameters<typeof endpoint>[0], payload: object, signal?: AbortSignal): Promise<unknown> {
@@ -28,13 +28,19 @@ export function parseBoundSession(raw: unknown,expectedHomeserverOrigin:string):
   return {userId:v.userId,deviceId:v.deviceId,accessToken:v.accessToken,deviceBinding:v.deviceBinding,homeserverOrigin:v.homeserverOrigin};
 }
 export async function connectBound(expectedOwnerId:string,expectedHomeserverOrigin:string,binding: string|null, signal?:AbortSignal):Promise<BoundSession> {
-  if(binding && !bindingPattern.test(binding))throw new Error("device-binding-invalid");
+  if(binding !== null && !bindingPattern.test(binding))throw new Error("device-binding-invalid");
   if(!expectedOwnerId || expectedOwnerId.length>255)throw new Error("signin-failed");
-  return parseBoundSession(await call("session",{expectedOwnerId,expectedHomeserverOrigin:normalizedHomeserver(expectedHomeserverOrigin),...(binding?{deviceBinding:binding}:{})},signal),expectedHomeserverOrigin);
+  const session=parseBoundSession(await call("session",{expectedOwnerId,expectedHomeserverOrigin:normalizedHomeserver(expectedHomeserverOrigin),...(binding?{deviceBinding:binding}:{})},signal),expectedHomeserverOrigin);
+  // A reconnect is not an implicit new-device enrollment.
+  if(binding !== null && session.deviceBinding!==binding) throw new Error("device-binding-invalid");
+  return session;
 }
 export async function resetBound(expectedUserId:string,expectedHomeserverOrigin:string,signal?:AbortSignal):Promise<BoundSession> {
-  if(!MXID.test(expectedUserId))throw new Error("invalid");
-  return parseBoundSession(await call("reset",{expectedUserId,confirm:"reset_secure_inbox",expectedHomeserverOrigin:normalizedHomeserver(expectedHomeserverOrigin)},signal),expectedHomeserverOrigin);
+  if(expectedUserId.length>255 || !MXID.test(expectedUserId))throw new Error("invalid");
+  const next=parseBoundSession(await call("reset",{expectedUserId,confirm:"reset_secure_inbox",expectedHomeserverOrigin:normalizedHomeserver(expectedHomeserverOrigin)},signal),expectedHomeserverOrigin);
+  // A successful generation reset must never reopen the former identity and history.
+  if(next.userId===expectedUserId) throw new Error("reset-blocked");
+  return next;
 }
 export async function checkBound(binding:string,signal?:AbortSignal):Promise<void>{
   if(!bindingPattern.test(binding))throw new Error("device-binding-invalid");

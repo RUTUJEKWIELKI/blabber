@@ -47,5 +47,56 @@ describe("secure inbox recovery",()=>{
   });
   it("does not offer an identity reset to legacy Matrix-only accounts",async()=>{const {api}=mount(remote,false);await screen.findByLabelText(en.paste);expect(screen.queryByRole("button",{name:en.lost})).toBeNull();expect(api.resetAccount).not.toHaveBeenCalled();});
   it("does not reopen old UI after an outstanding key restore finishes after unmount",async()=>{const {api,unmount}=mount(remote);const input=await screen.findByLabelText(en.paste);let done!:(report:{imported:number;total:number})=>void;api.restoreRecovery.mockImplementationOnce(()=>new Promise(r=>{done=r;}));fireEvent.change(input,{target:{value:secret}});fireEvent.click(screen.getByRole("button",{name:en.restore}));unmount();await act(async()=>done({imported:1,total:1}));expect(api.recoveryStatus).toHaveBeenCalledTimes(1);});
+  function switchSession(rendered: ReturnType<typeof mount>, next: RecoverySession) {
+    rendered.rerender(<I18nProvider><SecureRecovery session={next} boundAccount onReset={rendered.onReset}><p>Private workspace</p></SecureRecovery></I18nProvider>);
+  }
+  it("drops a confirmed workspace immediately when a different session is checking recovery", async () => {
+    const view=mount({...remote, confirmed:true});
+    expect(await screen.findByText("Private workspace")).toBeVisible();
+    let finish!: (value: RecoveryStatus) => void;
+    const second={...view.api, recoveryStatus:vi.fn(() => new Promise<RecoveryStatus>(r=>{finish=r;}))};
+    switchSession(view, second);
+    expect(screen.queryByText("Private workspace")).not.toBeInTheDocument();
+    await act(async()=>finish(remote));
+    expect(await screen.findByLabelText(en.paste)).toHaveValue("");
+  });
+  it("does not offer another account's pending recovery key for download or acknowledgement", async () => {
+    const view=mount(blank);
+    fireEvent.click(await screen.findByRole("button",{name:en.setup}));
+    expect(await screen.findByRole("button",{name:en.download})).toBeVisible();
+    const second={...view.api, recoveryStatus:vi.fn(async()=>remote)};
+    switchSession(view, second);
+    expect(screen.queryByRole("button",{name:en.download})).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(en.paste)).toHaveValue("");
+    expect(view.api.acknowledgeRecoverySaved).not.toHaveBeenCalled();
+  });
+  it("discards unsent recovery input and reset confirmation when a connection is replaced", async () => {
+    const view=mount(remote);
+    fireEvent.change(await screen.findByLabelText(en.paste),{target:{value:secret}});
+    switchSession(view,{...view.api});
+    expect(await screen.findByLabelText(en.paste)).toHaveValue("");
+    fireEvent.click(screen.getByRole("button",{name:en.lost}));
+    fireEvent.change(screen.getByRole("textbox"),{target:{value:RESET_CONFIRMATION}});
+    switchSession(view,{...view.api});
+    expect(await screen.findByLabelText(en.paste)).toBeVisible();
+    expect(screen.queryByRole("button",{name:en.reset})).toBeNull();
+    expect(view.api.resetAccount).not.toHaveBeenCalled();
+  });
+  it("does not acknowledge an unrelated backup as the one that was downloaded", async () => {
+    const view=mount(blank);
+    fireEvent.click(await screen.findByRole("button",{name:en.setup}));
+    const original=globalThis.URL;
+    class Stub extends original { static createObjectURL=()=> "blob:fixture"; static revokeObjectURL=()=>{}; }
+    vi.stubGlobal("URL",Stub);
+    vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});
+    fireEvent.click(await screen.findByRole("button",{name:en.download}));
+    // A previous device marker on its own does not authorize acknowledging this key.
+    view.api.recoveryStatus.mockResolvedValueOnce({...remote,confirmed:true});
+    view.api.acknowledgeRecoverySaved.mockRejectedValueOnce(new Error("network"));
+    fireEvent.click(screen.getByRole("button",{name:en.saved}));
+    expect(await screen.findByRole("alert")).toHaveTextContent(en.failure);
+    expect(view.api.acknowledgeRecoverySaved).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Private workspace")).toBeNull();
+  });
   it("localizes warnings, identity changes and recovery actions in all supported languages",()=>{for(const lang of SUPPORTED_LANGUAGES){const c=secureRecoveryCopy(lang);expect(Object.keys(c)).toEqual(Object.keys(en));expect(Object.values(c).every(v=>v.trim().length>0)).toBe(true);if(lang!=="en"){expect(c.loss).not.toBe(en.loss);expect(c.showRecovered).not.toBe(en.showRecovered);}}});
 });

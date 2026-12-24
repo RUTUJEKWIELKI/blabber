@@ -25,7 +25,7 @@ describe("entry into the separate private inbox", () => {
     const copy=secureInboxCopy("en"), legacy=vi.fn(), load=vi.fn();
     render(<SecureInboxEntry language="en" />);
     expect(screen.getByRole("link",{name:copy.title})).toHaveAttribute("href","/secure-messages");
-    expect(screen.queryByText(copy.boundary)).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:copy.title})).toHaveAccessibleDescription(copy.boundary);
     beginPrivateConversation(legacy,load);
     expect(legacy).toHaveBeenCalledOnce(); expect(load).not.toHaveBeenCalled();
   });

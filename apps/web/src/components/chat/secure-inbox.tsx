@@ -171,6 +171,9 @@ function Thread({ session, roomId, name, peers, epoch, refresh, verify, busy, is
   const [snapshot, setSnapshot] = useState<{epoch: number; includeRecovered: boolean; messages: Messages; problem: Problem | null} | null>(null);
   const [sending, setSending] = useState(false); const sendLock = useRef(false);
   const alive = useRef(false);
+  // Do not let a cached successful preflight, or one started before the
+  // refusal, restore the verified badge/composer after an actual send failed.
+  const refusedSend = useRef<{ problem: Problem } | null>(null);
   const [sendError, setSendError] = useState<Problem | null>(null);
   useEffect(() => { alive.current = true; return () => {alive.current = false;}; }, []);
   // Timeline events are hints, not permission to issue an unbounded series of
@@ -186,13 +189,18 @@ function Thread({ session, roomId, name, peers, epoch, refresh, verify, busy, is
       timer=null; if(!live||running)return;
       const queriedEpoch=latestEpoch.current;seenEpoch=queriedEpoch;running=true;pending=false;
       const check=forceCheck||Date.now()>=nextTrust;forceCheck=false;
+      const refusalAtStart=refusedSend.current;
       const [read, verified]=await Promise.allSettled([
         session.messages(roomId,includeRecovered),
         check ? session.preflight(roomId) : Promise.resolve(),
       ]);
       if(!live)return;
       if(check){nextTrust=Date.now()+15_000;trust=verified.status==="fulfilled"?null:describeError(verified.reason);}
-      setSnapshot({epoch:queriedEpoch,includeRecovered,messages:read.status==="fulfilled"?read.value:[],problem:read.status==="rejected"?describeError(read.reason):trust});
+      if (refusalAtStart && refusedSend.current === refusalAtStart && check && !trust && read.status === "fulfilled") {
+        refusedSend.current = null;
+        setSendError(null);
+      }
+      setSnapshot({epoch:queriedEpoch,includeRecovered,messages:read.status==="fulfilled"?read.value:[],problem:refusedSend.current?.problem ?? (read.status==="rejected"?describeError(read.reason):trust)});
       running=false;nextRead=Date.now()+4_000;
       if(pending)queue(forceCheck);
     };
@@ -222,7 +230,7 @@ function Thread({ session, roomId, name, peers, epoch, refresh, verify, busy, is
       if (!alive.current || !isCurrent()) return;
       if (file) await session.sendAttachment(roomId, file); else await session.sendText(roomId, draft.trim());
       if (alive.current) {setDraft(""); setFile(null); if(fileInput.current)fileInput.current.value=""; refresh();}
-    } catch (reason) { if (alive.current) {const error=describeError(reason);setSendError(error);setSnapshot(old=>old?{...old,problem:error}:old);refresh();} }
+    } catch (reason) { if (alive.current) {const error=describeError(reason);refusedSend.current={problem:error};setSendError(error);setSnapshot(old=>old?{...old,problem:error}:old);refresh();} }
     finally {if (alive.current) {sendLock.current = false; setSending(false);}}
   };
   return <section className="si-card si-stack" aria-label={name}>

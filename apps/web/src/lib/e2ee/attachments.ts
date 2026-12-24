@@ -35,8 +35,11 @@ const validSize = (n: unknown): n is number => typeof n === "number" && Number.i
 const validMime = (v: unknown): v is string => typeof v === "string" && v.length <= 127 && /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i.test(v);
 const validName = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 160 &&
   v.trim() === v && !/^\.+$/.test(v) && !/[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u.test(v);
-const b64 = (v: unknown, length: number, url = false): v is string => typeof v === "string" &&
-  v.length === length && (url ? /^[A-Za-z0-9_-]+$/ : /^[A-Za-z0-9+/]+$/).test(v);
+// Matrix v2 descriptors use unpadded base64 (base64url for the JWK).
+// The final character must have zero unused bits for the expected byte length.
+const b64 = (v: unknown, length: 22 | 43, url = false): v is string => typeof v === "string" &&
+  v.length === length && (url ? /^[A-Za-z0-9_-]+$/ : /^[A-Za-z0-9+/]+$/).test(v) &&
+  (length === 22 ? "AQgw" : "AEIMQUYcgkosw048").includes(v[length - 1]!);
 
 function localMediaId(url: unknown, serverName: string): string | undefined {
   if (typeof url !== "string" || url.length > 512 || !/^[a-z0-9.-]+(?::[0-9]{1,5})?$/.test(serverName)) return;
@@ -74,36 +77,42 @@ async function mediaRequest(path: string, media: SecureMediaTransport, init: Req
   headers.set("Authorization", "Bearer " + media.accessToken);
   const response = await (media.fetchFn ?? fetch)(url, { ...init, headers, signal: media.signal, credentials: "omit",
     cache: "no-store", referrerPolicy: "no-referrer", redirect: "error" });
-  if (!response.ok || response.redirected || (response.url && response.url !== url.href)) {
-    await response.body?.cancel().catch(() => undefined);
+  if (media.signal?.aborted || !response.ok || response.redirected || (response.url && response.url !== url.href)) {
+    void response.body?.cancel().catch(() => undefined);
     fail("network");
   }
   return response;
 }
 
 /** Do not allocate an unbounded response, even if Content-Length is missing or false. */
-async function readBounded(response: Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+async function readBounded(response: Response, limit: number, signal?: AbortSignal, exactSize = false): Promise<Uint8Array<ArrayBuffer>> {
   const hint = response.headers.get("content-length");
-  if (hint !== null && (!/^\d+$/.test(hint) || Number(hint) > limit)) {
-    await response.body?.cancel().catch(() => undefined);
+  if (hint !== null && (!/^\d+$/.test(hint) || Number(hint) > limit ||
+      (exactSize && !response.headers.has("content-encoding") && Number(hint) !== limit))) {
+    void response.body?.cancel().catch(() => undefined);
     fail("invalid");
   }
   if (!response.body) fail("network");
   const reader = response.body.getReader();
+  // Cancellation must also release a suspended read, including for custom transports.
+  const cancel = () => { void reader.cancel().catch(() => undefined); };
+  signal?.addEventListener("abort", cancel, { once: true });
   const result = new Uint8Array(limit);
   let length = 0;
   try {
     for (;;) {
+      if (signal?.aborted) { cancel(); fail("unavailable"); }
       const { done, value } = await reader.read();
+      if (signal?.aborted) fail("unavailable");
       if (done) break;
       if (value.byteLength > limit - length) {
-        await reader.cancel().catch(() => undefined);
+        cancel();
         fail("invalid");
       }
       result.set(value, length);
       length += value.byteLength;
     }
-  } finally { reader.releaseLock(); }
+  } finally { signal?.removeEventListener("abort", cancel); reader.releaseLock(); }
   return result.subarray(0, length);
 }
 
@@ -113,6 +122,7 @@ export async function uploadEncryptedAttachment(file: File, media: SecureMediaTr
   const mime = validMime(file.type) ? file.type : OPAQUE;
   const wasm = await import("@matrix-org/matrix-sdk-crypto-wasm");
   await wasm.initAsync();
+  if (media.signal?.aborted) fail("unavailable");
   const plain = new Uint8Array(await file.arrayBuffer());
   let attachment: InstanceType<typeof wasm.EncryptedAttachment> | undefined;
   try {
@@ -127,8 +137,9 @@ export async function uploadEncryptedAttachment(file: File, media: SecureMediaTr
       method: "POST", headers: { "Content-Type": OPAQUE },
       body: Uint8Array.from(bytes),
     });
+    const receiptBytes = await readBounded(response, MAX_RESPONSE_BYTES, media.signal);
     let receipt: unknown;
-    try { receipt = JSON.parse(new TextDecoder().decode(await readBounded(response, MAX_RESPONSE_BYTES))); }
+    try { receipt = JSON.parse(new TextDecoder().decode(receiptBytes)); }
     catch { return fail("invalid"); }
     const encryptedFile = descriptor({ ...JSON.parse(raw), url: record(receipt) && receipt.content_uri }, media.serverName);
     if (!encryptedFile || media.signal?.aborted) fail("invalid");
@@ -144,10 +155,11 @@ export async function downloadEncryptedAttachment(attachment: SecureAttachment, 
   // Authenticated Matrix 1.11+ download; no anonymous, remote-media, or legacy route fallback.
   const path = "/_matrix/client/v1/media/download/" + encodeURIComponent(media.serverName) + "/" + encodeURIComponent(id);
   const response = await mediaRequest(path, media, { method: "GET" });
-  const bytes = await readBounded(response, attachment.size);
+  const bytes = await readBounded(response, attachment.size, media.signal, true);
   if (bytes.length !== attachment.size || media.signal?.aborted) fail("invalid");
   const wasm = await import("@matrix-org/matrix-sdk-crypto-wasm");
   await wasm.initAsync();
+  if (media.signal?.aborted) fail("unavailable");
   const { url: _ignored, ...encryptionInfo } = valid;
   const encrypted = new wasm.EncryptedAttachment(bytes, JSON.stringify(encryptionInfo));
   let plaintext: Uint8Array | undefined;

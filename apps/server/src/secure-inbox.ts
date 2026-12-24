@@ -62,8 +62,6 @@ export function registerSecureInbox(app:FastifyInstance,{db,origins,relay,sessio
         if (!parsed.success) rejectInbox(400,"invalid_request");
         if ((action==="session" || action==="reset") && (req.body as {expectedHomeserverOrigin?:string}).expectedHomeserverOrigin!==relay.publicOrigin) rejectInbox(403,"forbidden");
         if (action==="session" && sessionBody.parse(req.body).expectedOwnerId!==actor.userId) rejectInbox(403,"forbidden");
-        if ((action==="session" || action==="reset") && !(await stepUpState({user:{id:actor.userId},
-          session:{id:actor.sessionId,createdAt:actor.sessionCreatedAt}})).confirmed) rejectInbox(403,"step_up_required");
         if (action==="session" || action==="reset") {
           if (pendingBrokerOperations>=8) rejectInbox(503,"unavailable");
           pendingBrokerOperations++;holdsSlot=true;
@@ -73,7 +71,10 @@ export function registerSecureInbox(app:FastifyInstance,{db,origins,relay,sessio
           const {userId}=actor;
           // Serialize session creation/reset under one owner; do not hold a global lock.
           if (action==="session" || action==="reset") await tx.$queryRaw`select 1 from pg_advisory_xact_lock(hashtext(${'secure.inbox.owner'}), hashtext(${userId}))`;
-          if (!await tx.session.findFirst({where:{id:actor.sessionId,userId,expiresAt:{gt:new Date()}},select:{id:true}})) rejectInbox(401,"session_required");
+          const dbSession=await tx.session.findFirst({where:{id:actor.sessionId,userId,expiresAt:{gt:new Date()}},select:{createdAt:true}});
+          if (!dbSession) return rejectInbox(401,"session_required");
+          if ((action==="session" || action==="reset") && !(await stepUpState({user:{id:userId},
+            session:{id:actor.sessionId,createdAt:dbSession.createdAt}})).confirmed) rejectInbox(403,"step_up_required");
           const caller=await currentAccount(tx,userId);
           if (!caller) return rejectInbox(403,"forbidden");
           const current=await tx.secureInboxIdentity.findFirst({where:{ownerId:userId,retiredAt:null}});
@@ -140,6 +141,15 @@ export function registerSecureInbox(app:FastifyInstance,{db,origins,relay,sessio
             await tx.secureInboxDevice.create({data:{bindingHash:digest(deviceBinding),mxid,deviceId}});
           }
           const accessToken=await relay.login(mxid,deviceId);
+          // Registration and login can take several seconds. A concurrent logout/expiry
+          // or account suspension must not release credentials after the initial check.
+          // Take the session lock only at handoff, not while waiting for registration.
+          // If logout got there first we roll back; otherwise issuance commits first.
+          const liveSession=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "session"
+            WHERE id=${actor.sessionId} AND "userId"=${userId} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')
+            FOR SHARE`;
+          if (!liveSession.length) return rejectInbox(401,"session_required");
+          if (!await currentAccount(tx,userId)) return rejectInbox(403,"forbidden");
           // Validate the replacement session BEFORE invalidating any old relay tokens.
           // Only a successful SQL commit can expose the new generation to future requests.
           if (old) await relay.revokeAll(old.expectedUserId);

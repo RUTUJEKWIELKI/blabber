@@ -57,12 +57,14 @@ function stateOf(r:Room):StateRecord[] {
 function freshSync(c:MatrixClient) {
   const s=c.getSyncState();if(s!=="PREPARED"&&s!=="SYNCING")fail("network");
 }
-async function initialSync(c:MatrixClient) {
+async function initialSync(c:MatrixClient, signal:AbortSignal) {
+  if(signal.aborted)fail("unavailable");
   if(c.getSyncState()==="PREPARED"||c.getSyncState()==="SYNCING")return;
   await new Promise<void>((resolve,reject)=>{
-    const done=()=>{clearTimeout(timer);c.off(ClientEvent.Sync,changed)};
+    const done=()=>{clearTimeout(timer);c.off(ClientEvent.Sync,changed);signal.removeEventListener("abort",cancel)};
+    const cancel=()=>{done();reject(new Error("unavailable"))};
     const changed=()=>{const state=c.getSyncState();if(state==="PREPARED"||state==="SYNCING"){done();resolve()}else if(state==="ERROR"||state==="STOPPED"){done();reject(new Error("network"))}};
-    const timer=setTimeout(()=>{done();reject(new Error("network"))},30000);c.on(ClientEvent.Sync,changed);changed();
+    const timer=setTimeout(()=>{done();reject(new Error("network"))},30000);c.on(ClientEvent.Sync,changed);signal.addEventListener("abort",cancel,{once:true});if(signal.aborted)cancel();else changed();
   });
 }
 /** A separate private Matrix account is intentional. No Incommon cookie/session is sent to Matrix. */
@@ -75,18 +77,34 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
   const accountNs=await namespace(origin,incommonUserId,options.bound?"managed":self);
   const release=await hold(accountNs);
   let client:MatrixClient|undefined,closed=false,opened=false,sending=false,permit:SendPermit|undefined;
+  let initializing=true,cleaned=false;
   let ns=accountNs, bound:BoundSession|undefined, recovery:ReturnType<typeof makeRecovery>|undefined;
   let attachmentUpload=false, leaseTimer:ReturnType<typeof setInterval>|undefined, leaseUntil=0, leaseCheck:Promise<void>|undefined;
   const life=new AbortController();
   let changeTimer:ReturnType<typeof setTimeout>|undefined;
   const change=()=>{if(!closed && !changeTimer)changeTimer=setTimeout(()=>{changeTimer=undefined;if(!closed)onChange?.();},100);};
   const flow=new VerificationFlow(v=>{if(!closed){onVerification?.(v);if(v.phase==="done"||v.phase==="cancelled")change();}});
-  const close=async()=>{
-    if(closed)return;
-    closed=true;life.abort();clearInterval(leaseTimer);clearTimeout(changeTimer);signal?.removeEventListener("abort",onAbort);window.removeEventListener("pagehide",onAbort);
-    try {flow.clear();recovery?.close();client?.stopClient();client?.removeAllListeners();client?.http.abort();client?.setAccessToken("");if(bound)bound.accessToken="";}
-    finally {release();if(opened)onClosed?.();}
+  // Initialization may open an IndexedDB-backed Rust store asynchronously.
+  // Abort network and callbacks immediately, but hold the single-writer lock
+  // until initialization settles and the actual SDK instance is stopped.
+  const finishClose=()=>{
+    if(cleaned || initializing)return;
+    cleaned=true;
+    try {
+      client?.stopClient();
+    } finally {
+      try { client?.removeAllListeners(); client?.http.abort(); client?.setAccessToken(""); }
+      finally { if(bound)bound.accessToken=""; release(); if(opened)onClosed?.(); }
+    }
   };
+  const close=async()=>{
+    try { if(!closed){
+      closed=true;life.abort();clearInterval(leaseTimer);clearTimeout(changeTimer);
+      signal?.removeEventListener("abort",onAbort);window.removeEventListener("pagehide",onAbort);
+      password="";flow.clear();recovery?.close();client?.http.abort();client?.setAccessToken("");if(bound)bound.accessToken="";
+    } } finally { finishClose(); }
+  };
+  const ensureOpening=()=>{if(closed||signal?.aborted)fail("unavailable");};
   const onAbort=()=>{void close()};
   signal?.addEventListener("abort",onAbort,{once:true});window.addEventListener("pagehide",onAbort,{once:true});
   const ensureLease=async(force=false)=>{
@@ -110,12 +128,13 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     return fetch(u,{...init,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.any(signals)});
   };
   try {
-    if(signal?.aborted)fail("unavailable");
+    ensureOpening();
     const bindingKey=accountNs+"-binding";
     if(options.bound){
       bound=await connectBound(incommonUserId,origin,options.newDevice?null:localStorage.getItem(bindingKey),life.signal);
-      if(closed||signal?.aborted)fail("unavailable");
+      ensureOpening();
       self=bound.userId; ns=await namespace(origin,incommonUserId,self);
+      ensureOpening();
       localStorage.setItem(bindingKey,bound.deviceBinding);
       leaseUntil=Date.now()+30_000;
       leaseTimer=setInterval(()=>{void ensureLease(true).catch(()=>undefined)},45_000);
@@ -138,16 +157,19 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
       });
       if(!res.ok)fail("signin-failed");
       const auth=await res.json() as {user_id?:string;device_id?:string;access_token?:string};
+      ensureOpening();
       if(auth.user_id!==self||auth.device_id!==device||!auth.access_token)fail("signin-failed"); accessToken=auth.access_token;
     }
     const c=client=createClient({baseUrl:origin,userId:self,deviceId:device,accessToken,
       fetchFn:fixedFetch,logger:silent,store:new MemoryStore(),cryptoStore:new MemoryCryptoStore(),scheduler:new MatrixScheduler(()=>-1),disableVoip:true,verificationMethods:[VerificationMethod.Sas],cryptoCallbacks:rc.cryptoCallbacks});
     await c.initRustCrypto({useIndexedDB:true,cryptoDatabasePrefix:ns+"-"+device});
+    ensureOpening();
     const cryptoApi=c.getCrypto();if(!cryptoApi)fail("unavailable");
     const api=cryptoApi;
     api.setDeviceIsolationMode(new OnlySignedDevicesIsolationMode());
     // Don't retain the credentials supplied by the form for callbacks after initialization.
     const {ed25519}=await api.getOwnDeviceKeys();
+    ensureOpening();
     const previous=localStorage.getItem(fingerprintKey)??legacyFingerprint;
     if(previous&&previous!==ed25519)fail("unverified");
     localStorage.setItem(pointer,device);localStorage.setItem(fingerprintKey,ed25519);
@@ -163,9 +185,11 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
       const known=r.otherUserId===self || c.getRooms().some(room=>room.getMyMembership()==="join" && descriptor(room,self)?.includes(r.otherUserId));
       if(!r.roomId && known)flow.track(r);
     });
-    await c.startClient({initialSyncLimit:30,lazyLoadMembers:false});await initialSync(c);
+    await c.startClient({initialSyncLimit:30,lazyLoadMembers:false});
+    ensureOpening();await initialSync(c,life.signal);ensureOpening();
     // Bootstrap an identity only if the server says there isn't one. Never silently reset or replace an existing identity.
     const remote=await c.downloadKeysForUsers([self]);
+    ensureOpening();
     if(Object.keys(remote.failures??{}).length)fail("network");
     if(!remote.master_keys?.[self] && Object.keys(remote.device_keys[self]??{}).every(d=>d===device)) {
       await api.bootstrapCrossSigning({authUploadDeviceSigningKeys:async send=>{
@@ -175,7 +199,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
         }
       }});
     }
-    password="";
+    ensureOpening();password="";
     const active=()=>{if(closed)fail("unavailable");freshSync(c)};
     const roomFor=(id:string)=>{active();const r=c.getRoom(id);if(!r || r.getMyMembership()!=="join" || !descriptor(r,self))fail("unsupported-room");return r};
     async function checkRoom(id:string) {
@@ -225,7 +249,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     const operation=<T,A extends unknown[]>(fn:(...args:A)=>Promise<T>,fallback:Failure="network")=>async(...args:A)=>{
       try{active();await ensureLease();return await fn(...args);}catch(e){throw sanitized(e,fallback);}
     };
-    opened=true;
+    ensureOpening();initializing=false;opened=true;
     return {
       userId:self,close,
       rooms:()=>closed?[]:c.getRooms().flatMap(r=>{
@@ -327,5 +351,5 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
       verifyOwnDevice:operation(async()=>{if(flow.busy)fail("verification");flow.track(await api.requestOwnUserVerification());},"verification"),
       verificationAction:operation((action:VerificationAction,expected?:string)=>flow.act(action,expected),"verification")
     };
-  } catch(e) {password="";await close();throw sanitized(e,"network");}
+  } catch(e) {password="";initializing=false;await close();throw sanitized(e,"network");}
 }

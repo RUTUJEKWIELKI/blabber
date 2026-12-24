@@ -46,5 +46,29 @@ describe("Matrix recovery lifecycle",()=>{
  it("restores keys against a device-scoped authenticated backup and remembers this device only",async()=>{const {rc,c,existing}=fixture();existing();expect((await rc.status(c)).confirmed).toBe(false);expect(await rc.restore(c,encoded)).toEqual({total:3,imported:2});expect((await rc.status(c)).confirmed).toBe(true);expect((await makeRecovery("another-scope").status(c)).confirmed).toBe(false);});
  it("enables optional restored-history inspection only after a positive import on this device and exact trusted version",async()=>{const {rc,c,existing,api,remote}=fixture();existing();expect(await rc.hasRestored(c)).toBe(false);api.restoreKeyBackup.mockResolvedValueOnce({total:1,imported:0});await rc.restore(c,encoded);expect((await rc.status(c)).confirmed).toBe(true);expect(await rc.hasRestored(c)).toBe(false);await rc.restore(c,encoded);expect(await rc.hasRestored(c)).toBe(true);expect(await makeRecovery("scope").hasRestored(c)).toBe(true);expect(await makeRecovery("different").hasRestored(c)).toBe(false);remote.backup={version:"2"};expect(await rc.hasRestored(c)).toBe(false);});
  it("does not import an unauthenticated backup",async()=>{const {rc,c,existing,api}=fixture();existing();api.checkKeyBackupAndEnable.mockResolvedValue({backupInfo:{version:"1"},trustInfo:{trusted:true,matchesDecryptionKey:false}});await expect(rc.restore(c,encoded)).rejects.toThrow();expect(api.restoreKeyBackup).not.toHaveBeenCalled();});
+ it("refuses enrollment when the owner identity requires approval even if private keys are cached",async()=>{
+   const {rc,c,api}=fixture();
+   api.getUserVerificationStatus.mockResolvedValue({isCrossSigningVerified:()=>true,needsUserApproval:true});
+   await expect(rc.setup(c)).rejects.toThrow("recovery-unavailable");
+   expect(api.createRecoveryKeyFromPassphrase).not.toHaveBeenCalled();
+   expect(api.bootstrapSecretStorage).not.toHaveBeenCalled();
+ });
+ it("refuses a previously prepared enrollment after the device loses verified status",async()=>{
+   const {rc,c,api}=fixture(); await rc.setup(c);
+   api.getDeviceVerificationStatus.mockResolvedValue({signedByOwner:true,crossSigningVerified:false,blocked:false});
+   await expect(rc.acknowledgeSaved(c)).rejects.toThrow("recovery-unavailable");
+   expect(api.bootstrapSecretStorage).not.toHaveBeenCalled();
+ });
+ it("does not continue loading or enabling server backup after the session closes during restore",async()=>{
+   const {rc,c,existing,api}=fixture(); existing();
+   let finish!: () => void;
+   api.bootstrapCrossSigning.mockImplementationOnce(()=>new Promise<void>(r=>{finish=r;}));
+   const restoring=rc.restore(c,encoded);
+   await vi.waitFor(()=>expect(api.bootstrapCrossSigning).toHaveBeenCalledOnce());
+   rc.close(); finish();
+   await expect(restoring).rejects.toThrow("recovery-unavailable");
+   expect(api.loadSessionBackupPrivateKeyFromSecretStorage).not.toHaveBeenCalled();
+   expect(api.restoreKeyBackup).not.toHaveBeenCalled();expect(localStorage.length).toBe(0);
+ });
  it("never resets or deletes old backup data in password-pilot mode",async()=>{const {rc,c,api}=fixture();await expect(rc.reset(c,"not-used",true)).rejects.toThrow("reset-blocked");for(const p of ["/_matrix/client/v3/room_keys/version/1","/_matrix/client/v3/room_keys/keys"])expect(()=>rc.guard(new URL("https://hs.test"+p),{method:"DELETE"})).toThrow("reset-blocked");expect(api.bootstrapSecretStorage).not.toHaveBeenCalled();});
 });

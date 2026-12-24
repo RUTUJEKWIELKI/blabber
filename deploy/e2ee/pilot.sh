@@ -20,10 +20,10 @@ case "${1:-}" in
     if [ "$1" = bound-start ]; then
       python3 prepare-bound-state.py
       compose -f bound-compose.yaml config --quiet
-      compose -f bound-compose.yaml up -d --wait --wait-timeout 150
+      compose -f bound-compose.yaml up -d --remove-orphans --wait --wait-timeout 150
     else
       compose config --quiet
-      compose up -d --wait --wait-timeout 150
+      compose up -d --remove-orphans --wait --wait-timeout 150
     fi
     python3 check-gateway.py
     ;;
@@ -34,7 +34,7 @@ case "${1:-}" in
     compose exec synapse register_new_matrix_user --no-admin -u "$2" -c /etc/incommon-pilot/homeserver.yaml http://127.0.0.1:8008
     ;;
   check) [ "$#" -eq 1 ] || usage; python3 check-gateway.py;;
-  bound-stop) [ "$#" -eq 1 ] || usage; compose -f bound-compose.yaml down;;
-  stop) [ "$#" -eq 1 ] || usage; compose down;;
+  bound-stop) [ "$#" -eq 1 ] || usage; compose -f bound-compose.yaml down --remove-orphans;;
+  stop) [ "$#" -eq 1 ] || usage; compose down --remove-orphans;;
   *) usage;;
 esac

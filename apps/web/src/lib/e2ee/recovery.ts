@@ -52,8 +52,11 @@ export function makeRecovery(namespace:string) {
   };
   async function userCanEnroll(c:MatrixClient){
     const api=cryptoApi(c), keys=(await api.getCrossSigningStatus()).privateKeysCachedLocally;
-    const dev=await api.getDeviceVerificationStatus(c.getUserId()!,c.getDeviceId()!);
-    if(!keys.masterKey||!keys.selfSigningKey||!keys.userSigningKey || !dev?.signedByOwner || dev.blocked)denied();
+    const self=c.getUserId(); const device=c.getDeviceId();
+    if(!self||!device) return denied();
+    const [dev,owner]=await Promise.all([api.getDeviceVerificationStatus(self,device),api.getUserVerificationStatus(self)]);
+    if(!keys.masterKey||!keys.selfSigningKey||!keys.userSigningKey || !dev?.signedByOwner || !dev.crossSigningVerified ||
+        dev.blocked || !owner.isCrossSigningVerified() || owner.needsUserApproval)denied();
   }
   async function status(c:MatrixClient,requireRestore=false):Promise<RecoveryStatus>{
     alive();
@@ -93,7 +96,7 @@ export function makeRecovery(namespace:string) {
       createSecretStorageKey: async()=>{alive();if(before.id||!generated)denied();return generated!},
       setupNewKeyBackup:!before.backup,
     });
-    const after=await remote(c);
+    alive();const after=await remote(c);
     if(!after.id || !after.backup?.version || before.backup && after.backup.version!==before.backup.version ||
         usable.id!==after.id || !(await status(c)).ready)denied();
     const key=await c.secretStorage.getKey(after.id!);
@@ -112,11 +115,13 @@ export function makeRecovery(namespace:string) {
       // No server writes before the person receives and saves this key.
       await userCanEnroll(c);const state=await remote(c);if(state.id)denied("recovery-exists");
       if(state.backup){const t=await cryptoApi(c).isKeyBackupTrusted(state.backup);if(!t.trusted||!t.matchesDecryptionKey)denied()}
-      if(!prepared)prepared=await cryptoApi(c).createRecoveryKeyFromPassphrase();alive();
+      alive();if(!prepared)prepared=await cryptoApi(c).createRecoveryKeyFromPassphrase();alive();
       return prepared.encodedPrivateKey ?? denied();
     }),
     acknowledgeSaved:(c:MatrixClient)=>operation(async()=>{
-      if(!prepared)denied();const k=prepared!;await activate(c,k.privateKey,k);wipePrepared();
+      if(!prepared)denied();const k=prepared!;
+      try{await activate(c,k.privateKey,k);wipePrepared()}
+      catch(e){if(e instanceof Error && e.message==="recovery-exists")wipePrepared();throw e}
     }),
     restore:(c:MatrixClient,input:string)=>operation<RecoveryResult>(async()=>{
       if(typeof input!=="string" || input.length>180)denied("invalid-recovery-key");
@@ -131,19 +136,19 @@ export function makeRecovery(namespace:string) {
         const all=await Promise.all(secrets.map(s=>c.secretStorage.isStored(s)));
         if(!before.backup || !all.every(k=>k && Object.hasOwn(k,before.id!))){
           // Recover a partial setup only from an already-authoritative device that holds the current identity.
-          await activate(c,bytes);return {imported:0,total:0};
+          alive();await activate(c,bytes);return {imported:0,total:0};
         }
-        usable={id:before.id!,bytes:bytes.slice(),enrolling:false};
+        alive();usable={id:before.id!,bytes:bytes.slice(),enrolling:false};
         const api=cryptoApi(c);alive();
         // Unlike a bare keys/query HTTP call, this refreshes the Rust machine's own identity.
         // On a replacement device the first sync can precede its device-list response.
         if(!await api.userHasCrossSigningKeys(c.getUserId()!,true) || !(await api.getCrossSigningStatus()).publicKeysOnDevice)denied();
         // Missing secret material must never lead to a replacement identity. No password flow for restore.
-        await api.bootstrapCrossSigning({authUploadDeviceSigningKeys:async()=>denied()});
-        await api.loadSessionBackupPrivateKeyFromSecretStorage();
-        const verified=await api.checkKeyBackupAndEnable();
+        alive();await api.bootstrapCrossSigning({authUploadDeviceSigningKeys:async()=>denied()});
+        alive();await api.loadSessionBackupPrivateKeyFromSecretStorage();
+        alive();const verified=await api.checkKeyBackupAndEnable();
         if(!verified || verified.backupInfo.version!==before.backup.version || !verified.trustInfo.matchesDecryptionKey || !verified.trustInfo.trusted)denied();
-        alive();const out=await api.restoreKeyBackup();const after=await remote(c);
+        alive();const out=await api.restoreKeyBackup();alive();const after=await remote(c);
         if(after.id!==before.id||after.backup?.version!==before.backup.version)denied();
         alive();localStorage.setItem(localMarker(namespace,c),marker(before.id!,before.backup.version!));
         if(out.imported>0)localStorage.setItem(localMarker(namespace,c)+"-restored",marker(before.id!,before.backup.version!));

@@ -42,3 +42,26 @@ During testing, the original shared request budget closed legitimate inboxes mid
 A separate real API check supplied a mismatched expected public origin for enrollment and reset. Both returned HTTP 403 with no credentials. With the correct origin, the account and device were issued successfully, the previously established binding remained active after the rejected reset, and the token authenticated to the intended homeserver. This was not a public deployment or a claim that hosted production assets have the same digest.
 
 **Still outside the evidence:** Firefox, WebKit and physical mobile hardware; dynamic group membership/rekey, attachment scanning or a generalized push/logging audit; recovery after the service or all recovery material is lost; restoration of sender authenticity for unattested history; hardening against a compromised browser or deployment. Previously downloaded files and messages cannot be recalled by reset. Ordinary Messages and history, calls, bots and other private surfaces were not migrated by this test.
+
+### Repeat the disposable browser smoke (native Linux fixture)
+
+The local acceptance harness `scripts/e2ee-local-fixture.sh` builds the current web checkout in production mode, starts a **new disposable** PostgreSQL database and all migrations, starts the real API, serves the SPA on loopback with a separate secure-document CSP, starts the pinned native Synapse/Caddy fixture, then runs the Chromium smoke script. It does not publish the build, register real accounts, use connected infrastructure, or reuse any existing database. It discards inherited service credentials and refuses checkout-local `.env` files; the temporary data/logs are removed on exit. Use a clean non-root Linux checkout with locked dependencies and the Prisma client generated, plus the following locally installed executables (paths must be absolute):
+
+```sh
+export E2EE_LOCAL_SMOKE=1
+export E2EE_LOCAL_PG_BIN_DIR=/path/to/postgresql/bin
+export E2EE_LOCAL_SYNAPSE_PYTHON=/path/to/synapse-venv/bin/python
+export E2EE_LOCAL_CADDY=/path/to/caddy
+export E2EE_LOCAL_CHROMIUM_PATH=/path/to/chromium
+# Optional: extend the smoke with supported additional file and fresh-device recovery checks.
+# export E2EE_LOCAL_SMOKE_EXTENDED=1
+# Required only for an embedded/native PostgreSQL without createdb:
+# export E2EE_LOCAL_PG_NODE_MODULE=/path/to/node_modules/pg
+# Required only if the PostgreSQL native binaries use a separate library directory:
+# export E2EE_LOCAL_PG_LIB_DIR=/path/to/postgresql/lib
+bash scripts/e2ee-local-fixture.sh
+```
+
+Install Synapse and Caddy at the exact versions pinned in `deploy/e2ee/compose.yaml`, `deploy/e2ee/bound-compose.yaml` and the fixture helper (which rejects mismatched versions). The fixed local ports must be free: 3000, 3001, 49374, 18007–18009. Do not enable browser debug logs or reuse this helper to connect to a real account. The separate web CSP allows only loopback connections needed by the test and grants WASM evaluation only for the secure-inbox document; the pilot build omits service worker registration. The synthetic browser sessions are disposable. A smoke pass proves only the particular covered workflows, not the security of every message type or any deployment.
+
+**Assurance fixture result (2026-12-24):** the repository wrapper above exited successfully in Chromium with the native pinned Matrix stack, fresh migrated PostgreSQL, the actual Fastify app (test-only local PostgreSQL transport), and the production-mode Vite client. Two fresh browser contexts registered, downloaded and activated their own recovery keys, accepted a sealed room invitation, compared the two actual SDK SAS sequences, passed the room/device gates, and transferred a synthetic encrypted text event to the recipient. The wrapper removed its local fixture marker and temporary state. This run used no production credentials/services and retained no message text or recovery keys. It does not certify ordinary Messages, prior history, calls, any hosted deployment, or all browsers.

@@ -1,11 +1,11 @@
 import type { LanguagePreference } from "../preferences";
+import { secureRecoveryCopy } from "./secure-recovery";
 
 // Critical consent copy and controls must never fall back to English in partial entry locales.
-type Labels = readonly [title: string, boundary: string, login: string, serverNote: string, identity: string, verifyOwn: string, verify: string, compare: string, match: string, done: string, cancelled: string, waiting: string, conversations: string, empty: string, recipient: string, newRoom: string, invitation: string, ready: string, blocked: string, loginError: string, busyDevice: string, failed: string, runtimeBlocked: string, retry: string, password: string, signIn: string, signOut: string, accept: string, cancel: string, checking: string, send: string, write: string, noMessages: string];
+type Labels = readonly [title: string, login: string, serverNote: string, identity: string, verifyOwn: string, verify: string, compare: string, match: string, done: string, cancelled: string, waiting: string, conversations: string, empty: string, recipient: string, newRoom: string, invitation: string, ready: string, blocked: string, loginError: string, busyDevice: string, failed: string, runtimeBlocked: string, retry: string, password: string, signIn: string, signOut: string, accept: string, cancel: string, checking: string, send: string, write: string, noMessages: string];
 const copy = {
   "en": [
     "Experimental encrypted inbox",
-    "Only new text in this inbox is end-to-end encrypted. Regular Incommon chats and their history do not have this protection.",
     "Sign in to Matrix",
     "Use your separate Matrix account. Its password goes directly to this server:",
     "Your full Matrix ID",
@@ -40,7 +40,6 @@ const copy = {
   ],
   "pl": [
     "Eksperymentalna szyfrowana skrzynka",
-    "Tylko nowy tekst w tej skrzynce jest szyfrowany od końca do końca. Zwykłe rozmowy w Incommon i ich historia nie mają takiej ochrony.",
     "Zaloguj się do Matrixa",
     "Użyj osobnego konta Matrix. Jego hasło trafi bezpośrednio na ten serwer:",
     "Twój pełny identyfikator Matrix",
@@ -75,7 +74,6 @@ const copy = {
   ],
   "de": [
     "Experimentelles verschlüsseltes Postfach",
-    "Nur neue Texte in diesem Postfach sind Ende-zu-Ende-verschlüsselt. Normale Incommon-Chats und ihr Verlauf sind es nicht.",
     "Bei Matrix anmelden",
     "Nutze dein separates Matrix-Konto. Das Passwort geht direkt an diesen Server:",
     "Deine vollständige Matrix-ID",
@@ -110,7 +108,6 @@ const copy = {
   ],
   "es": [
     "Buzón cifrado experimental",
-    "Solo el texto nuevo en este buzón tiene cifrado de extremo a extremo. Los chats normales de Incommon y su historial no lo tienen.",
     "Iniciar sesión en Matrix",
     "Usa tu cuenta de Matrix independiente. La contraseña se envía directamente a este servidor:",
     "Tu ID completo de Matrix",
@@ -145,7 +142,6 @@ const copy = {
   ],
   "fr": [
     "Messagerie chiffrée expérimentale",
-    "Seuls les nouveaux textes de cette boîte sont chiffrés de bout en bout. Les discussions Incommon ordinaires et leur historique ne le sont pas.",
     "Se connecter à Matrix",
     "Utilisez votre compte Matrix distinct. Son mot de passe est transmis directement à ce serveur :",
     "Votre identifiant Matrix complet",
@@ -180,7 +176,6 @@ const copy = {
   ],
   "uk": [
     "Експериментальна зашифрована скринька",
-    "Лише новий текст у цій скриньці захищено наскрізним шифруванням. Звичайні чати Incommon та їхня історія так не захищені.",
     "Увійти в Matrix",
     "Скористайтеся окремим обліковим записом Matrix. Його пароль надсилається прямо на цей сервер:",
     "Ваш повний ідентифікатор Matrix",
@@ -215,7 +210,6 @@ const copy = {
   ],
   "it": [
     "Posta cifrata sperimentale",
-    "Solo i nuovi testi in questa casella sono cifrati da un capo all’altro. Le chat normali di Incommon e la loro cronologia non lo sono.",
     "Accedi a Matrix",
     "Usa il tuo account Matrix separato. La password viene inviata direttamente a questo server:",
     "Il tuo ID Matrix completo",
@@ -250,7 +244,6 @@ const copy = {
   ],
   "pt-BR": [
     "Caixa de entrada criptografada experimental",
-    "Somente os textos novos nesta caixa têm criptografia de ponta a ponta. As conversas normais do Incommon e seu histórico não têm.",
     "Entrar no Matrix",
     "Use sua conta separada do Matrix. A senha é enviada diretamente a este servidor:",
     "Seu ID completo do Matrix",
@@ -285,7 +278,6 @@ const copy = {
   ],
   "nl": [
     "Experimentele versleutelde inbox",
-    "Alleen nieuwe tekst in deze inbox is van eind tot eind versleuteld. Gewone Incommon-chats en hun geschiedenis zijn dat niet.",
     "Inloggen bij Matrix",
     "Gebruik je aparte Matrix-account. Het wachtwoord wordt rechtstreeks naar deze server gestuurd:",
     "Je volledige Matrix-ID",
@@ -320,7 +312,6 @@ const copy = {
   ],
   "cs": [
     "Experimentální šifrovaná schránka",
-    "Koncově šifrovaný je jen nový text v této schránce. Běžné chaty Incommon ani jejich historie nejsou koncově šifrované.",
     "Přihlásit se k Matrixu",
     "Použijte samostatný účet Matrix. Heslo se odešle přímo na tento server:",
     "Vaše celé ID v Matrixu",
@@ -355,7 +346,6 @@ const copy = {
   ],
   "sv": [
     "Experimentell krypterad inkorg",
-    "Endast ny text i denna inkorg är totalsträckskrypterad. Vanliga Incommon-chattar och deras historik är inte det.",
     "Logga in på Matrix",
     "Använd ditt separata Matrix-konto. Lösenordet skickas direkt till denna server:",
     "Ditt fullständiga Matrix-ID",
@@ -390,7 +380,6 @@ const copy = {
   ],
   "tr": [
     "Deneysel şifreli gelen kutusu",
-    "Yalnızca bu kutudaki yeni metinler uçtan uca şifrelenir. Normal Incommon sohbetleri ve geçmişleri bu şekilde şifrelenmez.",
     "Matrix hesabına giriş yap",
     "Ayrı Matrix hesabını kullan. Parolası doğrudan şu sunucuya gönderilir:",
     "Tam Matrix kimliğin",
@@ -425,7 +414,6 @@ const copy = {
   ],
   "ja": [
     "暗号化受信箱（試験版）",
-    "この受信箱の新しいテキストだけがエンドツーエンド暗号化されます。通常の Incommon チャットとその履歴は対象外です。",
     "Matrix にログイン",
     "専用の Matrix アカウントを使用してください。パスワードは次のサーバーに直接送信されます：",
     "自分の完全な Matrix ID",
@@ -460,7 +448,6 @@ const copy = {
   ],
   "ko": [
     "실험용 암호화 받은편지함",
-    "이 받은편지함의 새 텍스트만 종단 간 암호화됩니다. 일반 Incommon 채팅과 이전 기록에는 적용되지 않습니다.",
     "Matrix 로그인",
     "별도 Matrix 계정을 사용하세요. 비밀번호는 다음 서버로 직접 전송됩니다:",
     "내 전체 Matrix ID",
@@ -495,7 +482,6 @@ const copy = {
   ],
   "id": [
     "Kotak masuk terenkripsi eksperimental",
-    "Hanya teks baru di kotak masuk ini yang dienkripsi ujung ke ujung. Obrolan Incommon biasa dan riwayatnya tidak.",
     "Masuk ke Matrix",
     "Gunakan akun Matrix terpisah. Kata sandinya dikirim langsung ke server ini:",
     "ID Matrix lengkap Anda",
@@ -530,7 +516,6 @@ const copy = {
   ],
   "vi": [
     "Hộp thư mã hóa thử nghiệm",
-    "Chỉ văn bản mới trong hộp thư này được mã hóa đầu cuối. Các cuộc trò chuyện Incommon thông thường và lịch sử của chúng thì không.",
     "Đăng nhập Matrix",
     "Dùng tài khoản Matrix riêng. Mật khẩu được gửi trực tiếp tới máy chủ này:",
     "ID Matrix đầy đủ của bạn",
@@ -565,7 +550,6 @@ const copy = {
   ],
   "hu": [
     "Kísérleti titkosított postafiók",
-    "Csak az itt küldött új szövegek kapnak végpontok közötti titkosítást. A normál Incommon-beszélgetések és az előzményeik nem.",
     "Bejelentkezés a Matrixba",
     "Használd a külön Matrix-fiókodat. A jelszavad közvetlenül erre a szerverre kerül:",
     "Teljes Matrix-azonosítód",
@@ -600,7 +584,6 @@ const copy = {
   ],
   "da": [
     "Eksperimentel krypteret indbakke",
-    "Kun ny tekst i denne indbakke er ende til ende-krypteret. Almindelige Incommon-chats og deres historik er det ikke.",
     "Log ind på Matrix",
     "Brug din separate Matrix-konto. Adgangskoden sendes direkte til denne server:",
     "Dit fulde Matrix-id",
@@ -635,7 +618,6 @@ const copy = {
   ],
   "fi": [
     "Kokeellinen salattu postilaatikko",
-    "Vain tämän postilaatikon uudet tekstit salataan päästä päähän. Tavallisia Incommon-keskusteluja ja niiden historiaa ei salata päästä päähän.",
     "Kirjaudu Matrixiin",
     "Käytä erillistä Matrix-tiliäsi. Salasana lähetetään suoraan tälle palvelimelle:",
     "Koko Matrix-tunnuksesi",
@@ -670,7 +652,6 @@ const copy = {
   ],
   "nb": [
     "Eksperimentell kryptert innboks",
-    "Bare ny tekst i denne innboksen er ende-til-ende-kryptert. Vanlige Incommon-samtaler og historikken deres er ikke det.",
     "Logg inn på Matrix",
     "Bruk den separate Matrix-kontoen din. Passordet sendes direkte til denne serveren:",
     "Din fullstendige Matrix-ID",
@@ -705,7 +686,6 @@ const copy = {
   ],
   "ro": [
     "Mesagerie criptată experimentală",
-    "Doar textele noi din această căsuță sunt criptate integral. Conversațiile Incommon obișnuite și istoricul lor nu sunt.",
     "Conectează-te la Matrix",
     "Folosește contul Matrix separat. Parola ajunge direct la acest server:",
     "ID-ul tău Matrix complet",
@@ -740,7 +720,6 @@ const copy = {
   ],
   "el": [
     "Πειραματικά κρυπτογραφημένα εισερχόμενα",
-    "Μόνο τα νέα κείμενα εδώ έχουν διατερματική κρυπτογράφηση. Οι κανονικές συνομιλίες του Incommon και το ιστορικό τους δεν έχουν.",
     "Σύνδεση στο Matrix",
     "Χρησιμοποιήστε τον ξεχωριστό λογαριασμό Matrix. Ο κωδικός αποστέλλεται απευθείας σε αυτόν τον διακομιστή:",
     "Πλήρες αναγνωριστικό Matrix",
@@ -775,7 +754,6 @@ const copy = {
   ],
   "th": [
     "กล่องข้อความเข้ารหัสรุ่นทดลอง",
-    "เฉพาะข้อความใหม่ในกล่องนี้เท่านั้นที่เข้ารหัสจากต้นทางถึงปลายทาง แชต Incommon ปกติและประวัติแชตไม่ได้เข้ารหัสแบบนี้",
     "เข้าสู่ระบบ Matrix",
     "ใช้บัญชี Matrix แยกต่างหาก รหัสผ่านจะส่งตรงไปยังเซิร์ฟเวอร์นี้:",
     "รหัส Matrix แบบเต็มของคุณ",
@@ -810,7 +788,6 @@ const copy = {
   ],
   "hi": [
     "प्रायोगिक एन्क्रिप्टेड इनबॉक्स",
-    "केवल इस इनबॉक्स के नए टेक्स्ट संदेश एंड-टू-एंड एन्क्रिप्टेड हैं। सामान्य Incommon चैट और उनका इतिहास नहीं हैं।",
     "Matrix में साइन इन करें",
     "अपने अलग Matrix खाते का उपयोग करें। इसका पासवर्ड सीधे इस सर्वर पर जाता है:",
     "आपकी पूरी Matrix आईडी",
@@ -845,7 +822,6 @@ const copy = {
   ],
   "zh-Hans": [
     "实验性加密收件箱",
-    "仅此收件箱中的新文本采用端到端加密。普通 Incommon 聊天及其历史记录不采用这种加密。",
     "登录 Matrix",
     "使用单独的 Matrix 账号。密码将直接发送到此服务器：",
     "你的完整 Matrix ID",
@@ -880,7 +856,6 @@ const copy = {
   ],
   "zh-Hant": [
     "實驗性加密收件匣",
-    "只有此收件匣中的新文字採用端對端加密。一般 Incommon 聊天及其歷史記錄並未採用這種加密。",
     "登入 Matrix",
     "使用獨立的 Matrix 帳號。密碼會直接傳送至這部伺服器：",
     "你的完整 Matrix ID",
@@ -916,6 +891,6 @@ const copy = {
 } satisfies Record<LanguagePreference, Labels>;
 
 export function secureInboxCopy(language: LanguagePreference) {
-  const [title, boundary, login, serverNote, identity, verifyOwn, verify, compare, match, done, cancelled, waiting, conversations, empty, recipient, newRoom, invitation, ready, blocked, loginError, busyDevice, failed, runtimeBlocked, retry, password, signIn, signOut, accept, cancel, checking, send, write, noMessages] = copy[language];
-  return { title, boundary, login, serverNote, identity, verifyOwn, verify, compare, match, done, cancelled, waiting, conversations, empty, recipient, newRoom, invitation, ready, blocked, loginError, busyDevice, failed, runtimeBlocked, retry, password, signIn, signOut, accept, cancel, checking, send, write, noMessages };
+  const [title, login, serverNote, identity, verifyOwn, verify, compare, match, done, cancelled, waiting, conversations, empty, recipient, newRoom, invitation, ready, blocked, loginError, busyDevice, failed, runtimeBlocked, retry, password, signIn, signOut, accept, cancel, checking, send, write, noMessages] = copy[language];
+  return { title, boundary: secureRecoveryCopy(language).contentBoundary, login, serverNote, identity, verifyOwn, verify, compare, match, done, cancelled, waiting, conversations, empty, recipient, newRoom, invitation, ready, blocked, loginError, busyDevice, failed, runtimeBlocked, retry, password, signIn, signOut, accept, cancel, checking, send, write, noMessages };
 }

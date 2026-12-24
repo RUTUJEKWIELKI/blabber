@@ -59,6 +59,55 @@ describe("separate encrypted inbox", () => {
     fireEvent.click(screen.getByRole("button",{name:"Send"})); expect(await screen.findByRole("alert")).toHaveTextContent(copy.blocked);
     expect(chat.sendText).toHaveBeenCalledOnce();expect(screen.getByRole("button",{name:"Send"})).toBeDisabled();
   });
+  it("does not restore the verified status from cached trust after a real send refusal", async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      mount(); await selectRoom(); await screen.findByText(copy.ready);
+      const input = screen.getByRole("textbox", { name: copy.write });
+      fireEvent.change(input, {target:{value:"keep this private"}});
+      // A timeline read is due, but the display-only trust cache has not expired.
+      now += 5_000;
+      chat.sendText.mockRejectedValueOnce(new Error("unverified"));
+      fireEvent.click(screen.getByRole("button",{name:copy.send}));
+      await waitFor(() => expect(chat.messages).toHaveBeenCalledTimes(2));
+      expect(chat.preflight).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(copy.ready)).not.toBeInTheDocument();
+      expect(screen.getByRole("button",{name:copy.send})).toBeDisabled();
+      expect(input).toHaveValue("keep this private");
+      fireEvent.click(screen.getByRole("button",{name:copy.retry}));
+      await screen.findByText(copy.ready);
+      expect(chat.preflight).toHaveBeenCalledTimes(2);
+      expect(chat.sendText).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button",{name:copy.send})).toBeEnabled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally { clock.mockRestore(); }
+  });
+  it("ignores an older successful check that completes after a send refusal", async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      mount(); await selectRoom(); await screen.findByText(copy.ready);
+      const input = screen.getByRole("textbox", { name: copy.write });
+      fireEvent.change(input, {target:{value:"never sent by ordinary chat"}});
+      let finish!: () => void;
+      chat.preflight.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve;}));
+      now += 20_000;
+      act(()=>options.onChange?.());
+      await waitFor(()=>expect(chat.preflight).toHaveBeenCalledTimes(2));
+      chat.sendText.mockRejectedValueOnce(new Error("unverified"));
+      fireEvent.click(screen.getByRole("button",{name:copy.send}));
+      await screen.findByRole("alert");
+      await act(async()=>finish());
+      expect(screen.queryByText(copy.ready)).not.toBeInTheDocument();
+      expect(screen.getByRole("button",{name:copy.send})).toBeDisabled();
+      expect(input).toHaveValue("never sent by ordinary chat");
+      fireEvent.click(screen.getByRole("button",{name:copy.retry}));
+      await screen.findByText(copy.ready);
+      expect(chat.preflight).toHaveBeenCalledTimes(3);
+      expect(chat.sendText).toHaveBeenCalledTimes(1);
+    } finally { clock.mockRestore(); }
+  });
   it("coalesces a burst of sync hints without repeatedly requesting device keys",async()=>{mount();await selectRoom();await screen.findByText(copy.ready);const count=chat.preflight.mock.calls.length;act(()=>{for(let i=0;i<50;i++)options.onChange?.();});expect(chat.preflight).toHaveBeenCalledTimes(count);expect(chat.messages).toHaveBeenCalledTimes(1);});
   it("clears the draft after confirmed send and never mirrors the text to legacy chat", async () => {
     mount(); await selectRoom(); await screen.findByText(copy.ready);
