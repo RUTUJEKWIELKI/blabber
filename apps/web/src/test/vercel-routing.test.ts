@@ -1,11 +1,14 @@
+/// <reference types="node" />
+
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import vercel from "../../../../vercel.json";
 
 // Reuse the Vercel route parser bundled with our pinned Next.js dependency
 // in the docs workspace. A raw RegExp accepts several sources that Vercel's
 // path-to-regexp grammar rejects before deployment, e.g. /a/(?:b|c)/?.
-const docsRequire = createRequire(new URL("../../../fumadocs/package.json", import.meta.url));
+const docsRequire = createRequire(resolve(process.cwd(), "../fumadocs/package.json"));
 const { sourceToRegex } = docsRequire("next/dist/compiled/@vercel/routing-utils") as {
   sourceToRegex(source: string): { src: string };
 };
@@ -25,7 +28,6 @@ it("compiles every Vercel route source using the deployment parser", () => {
     });
   }
 });
-
 
 // Keep the web service's explicit SPA allowlist in sync with TanStack.
 // Anything else (especially a stale JS chunk) must not receive index.html.
