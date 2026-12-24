@@ -443,6 +443,9 @@ importers:
       '@varlock/vite-integration':
         specifier: 1.5.7
         version: 1.5.7(varlock@1.26.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      '@wireapp/core-crypto':
+        specifier: 12.0.0
+        version: 12.0.0
       better-auth:
         specifier: 'catalog:'
         version: 1.7.31(@opentelemetry/api@1.9.1)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(mysql2@3.27.0(@types/node@26.6.12))(next@16.5.3(@babel/core@7.29.19)(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.21)(vitest@5.1.2)
@@ -3136,6 +3139,9 @@ packages:
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
+
+  '@wireapp/core-crypto@12.0.0':
+    resolution: {integrity: sha512-0wlznYZxVlaCcJYN6ABjgsNUCehm2lOAAairQ0gp02HrYhJ5xjOgATwk/jB0O8M2/ztOgtClGhFG4ZMgPWiXMA==}
 
   '@yuku-toolchain/darwin-arm64@0.30.2':
     resolution: {integrity: sha512-OiAT1wBr+OE73Z4Q95CysZUwMhKPxhdJ5HpdmsUSjtbttTxgjebQb7KJFp6o4Zw0tkSDXkKLjnu8PajmG5aUdg==}
@@ -8657,6 +8663,8 @@ snapshots:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
+
+  '@wireapp/core-crypto@12.0.0': {}
 
   '@yuku-toolchain/darwin-arm64@0.30.2':
     optional: true

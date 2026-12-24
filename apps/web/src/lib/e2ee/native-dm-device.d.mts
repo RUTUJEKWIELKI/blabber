@@ -1,0 +1,68 @@
+import type {
+  CoreCrypto,
+  CoreCryptoContext,
+  CredentialRef,
+  ConversationId,
+  KeyPackage,
+  ClientId,
+  WireIdentity,
+  MlsTransport,
+} from "@wireapp/core-crypto";
+export interface DeviceRecord {
+  origin: string;
+  expectedOwnerId: string;
+  accountUuid: string;
+  deviceId: string;
+  bindingPublicKey: string;
+  mlsPublicKey: string;
+}
+import type { Scope } from "./native-dm-journal";
+export interface SignedPackage {
+  bytes: string;
+  signature: string;
+}
+export interface DeviceHandle {
+  identity: DeviceRecord;
+  engine: CoreCrypto;
+  credential: CredentialRef;
+  assertPinned(peer: DeviceRecord): Promise<void>;
+  pinPeer(peer: DeviceRecord, comparedFingerprint: string): Promise<void>;
+  signOperation(
+    offer: unknown,
+    action: string,
+    conversationId: string,
+    payloadDigest: string,
+  ): Promise<string>;
+  signKeyPackage(scope: Scope): Promise<SignedPackage>;
+  verifiedPackages(
+    entries: { peer: DeviceRecord; signed: SignedPackage }[],
+    scope: Scope,
+  ): Promise<KeyPackage[]>;
+  assertRoster(
+    context: CoreCryptoContext,
+    conversationId: ConversationId,
+    peers: DeviceRecord[],
+  ): Promise<void>;
+}
+export function base64url(bytes: Uint8Array): string;
+export function decodeBytes(
+  value: string,
+  length?: number,
+  max?: number,
+): Uint8Array<ArrayBuffer>;
+export function peerFingerprint(record: DeviceRecord): Promise<string>;
+export function assertNativeSender(
+  sender: ClientId,
+  identity: WireIdentity,
+  peer: DeviceRecord,
+): Promise<void>;
+export function withNativeDevice<T>(
+  options: {
+    mode: "enroll" | "check";
+    ownerId: string;
+    challenge(body: object): Promise<unknown>;
+    complete(body: object): Promise<unknown>;
+    transport?: MlsTransport;
+  },
+  action: (device: DeviceHandle) => Promise<T>,
+): Promise<T>;

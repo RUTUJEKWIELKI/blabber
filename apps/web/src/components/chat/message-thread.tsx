@@ -14,6 +14,8 @@ import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
+import { nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -466,6 +468,7 @@ function ScopedThread({
   const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
   const Heading = showBack ? "h1" : "h2";
   const peer = conversation.type === "dm" ? conversation.participants.find((person) => person.id !== myId) : undefined;
+  const nativeCopy = nativeDmCopy(language);
   const subtitle = conversation.type === "dm"
     ? (peer?.username ? `@${peer.username}` : null)
     : t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length });
@@ -571,6 +574,12 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
+      {nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
+        <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
+          <a href={nativeDmPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeCopy.title}</a>
+          <p className="text-xs leading-relaxed text-muted-foreground">{nativeCopy.boundary}</p>
+        </aside>
+      )}
       {pinned.length > 0 && (
         <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
           <Pin className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
