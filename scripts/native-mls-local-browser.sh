@@ -110,4 +110,6 @@ for i in $(seq 1 60); do
   sleep 1
 done
 curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
-(cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)
+(cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
+  NATIVE_MLS_LOCAL_DROP_PACKAGE_ACK=1 node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs
+  node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)

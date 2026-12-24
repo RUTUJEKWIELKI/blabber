@@ -179,14 +179,24 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   require(consented);
   if(action==="publishPackage"){
     const q=bodies.publishPackage.parse(raw);
-    require(!coordinator&&g.state==="pending");
+    require(!coordinator);
     require(proof(s.caller.bindingPublicKey,packageTranscript(deviceRecord(s.caller,origin),conversationId,g.groupId,g.rosterHash,q.bytes),q.signature),409,"binding_invalid");
     const digest=hash(Buffer.from(q.bytes,"base64url"));
     const existing=await tx.nativeMlsDmPackage.findUnique({where:{conversationId_generation:{conversationId,generation:1}}});
     if(existing){
-      require(existing.deviceId===s.caller.id&&existing.digest===digest&&existing.bytes===q.bytes&&existing.signature===q.signature&&existing.expiresAt>now);
-    }else await tx.nativeMlsDmPackage.create({data:{digest,conversationId,generation:1,deviceId:s.caller.id,bytes:q.bytes,signature:q.signature,
-      expiresAt:new Date(now.getTime()+10*60_000)}});
+      require(existing.deviceId===s.caller.id&&existing.digest===digest&&existing.bytes===q.bytes&&existing.signature===q.signature);
+      // A peer may have lost the original publication ACK while the
+      // coordinator already committed the claimed package. A fresh exact
+      // operation proof may acknowledge that immutable historical record;
+      // this does not extend expiry, deliver a package, or permit a new claim.
+      const consumed=g.epoch===1&&g.seq>0&&["quarantined","active"].includes(g.state)&&
+        existing.claimedAt!==null&&existing.claimedAt<existing.expiresAt;
+      require((g.state==="pending"&&existing.expiresAt>now)||consumed);
+    }else{
+      require(g.state==="pending");
+      await tx.nativeMlsDmPackage.create({data:{digest,conversationId,generation:1,deviceId:s.caller.id,bytes:q.bytes,signature:q.signature,
+        expiresAt:new Date(now.getTime()+10*60_000)}});
+    }
     return {published:true};
   }
   if(action==="claimPackage"){

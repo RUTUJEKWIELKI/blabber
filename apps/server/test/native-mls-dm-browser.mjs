@@ -19,21 +19,38 @@ assert.equal(dbUrl.username,"blabber");
 assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
 const db = createPrismaClient({DATABASE_URL:env.DATABASE_URL});
 const browser = await chromium.launch({headless:true,...(env.NATIVE_MLS_CHROMIUM_PATH?{executablePath:env.NATIVE_MLS_CHROMIUM_PATH}:{}),args:["--disable-gpu","--disable-dev-shm-usage","--no-sandbox"]});
-const users=[];
 const suffix=randomBytes(4).toString("hex");
 const firstText="Native MLS first synthetic message "+suffix, secondText="Native MLS encrypted reply "+suffix;
 const unexpected=[];
 const requests=[];
 const statuses=[];
+const dropPackageAck = env.NATIVE_MLS_LOCAL_DROP_PACKAGE_ACK === "1";
+const packageAttempts = [];
+let droppedPackage = false;
 const blank = web+"/native-mls-browser-acceptance.local.html";
 async function makeAccount(label) {
   const context=await browser.newContext({serviceWorkers:"block"});
-  await context.route("**/*",route=>{
+  await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
     if(![web,api].includes(url.origin)){unexpected.push(url.origin);return route.abort();}
     if(url.origin===api&&route.request().method()==="POST"){
       const body=route.request().postData()??"";
       requests.push({path:url.pathname,containsCanary:body.includes(firstText)||body.includes(secondText)});
+      if (dropPackageAck && url.pathname === "/api/secure-messages/mls/conversation/execute") {
+        const operation = JSON.parse(body);
+        if (operation.action === "publishPackage") {
+          packageAttempts.push({payload:operation.payload,payloadDigest:operation.payloadDigest});
+          if (!droppedPackage) {
+            // Execute the real browser-origin request against Fastify and wait for
+            // its successful response, then simulate losing ONLY the ACK.
+            const response = await route.fetch({maxRedirects:0});
+            assert.equal(response.status(),200,"the real server accepted the package publication");
+            assert.deepEqual(await response.json(),{published:true});
+            droppedPackage = true;
+            return route.abort("connectionreset");
+          }
+        }
+      }
     }
     return route.continue();
   });
@@ -52,7 +69,7 @@ async function makeAccount(label) {
     const body=await response.json();if(!response.ok||!body.user?.id)throw Error("Local signup failed: "+response.status+" "+(body.code??""));
     return {ownerId:body.user.id};
   },{api,label,suffix});
-  users.push(account.ownerId);return {...account,page,context};
+  return {...account,page,context};
 }
 async function dm(account,peerId){
   return account.page.evaluate(async ({api,peerId})=>{
@@ -94,6 +111,20 @@ try{
   assert.equal(B.canSend,false);
   A=await call(a,conversationId,{kind:"consent",peerDeviceId:peerB.deviceId,fingerprint:fpB});state(A,"Alice consented");
   assert.equal(A.canSend,false);
+  let claimedPackage;
+  if (dropPackageAck) {
+    await assert.rejects(call(b,conversationId,{kind:"refresh"}),"the non-coordinator did not receive the successful KeyPackage publication ACK");
+    assert.ok(droppedPackage);
+    assert.equal(packageAttempts.length,1);
+    // The coordinator deliberately gets ahead before the interrupted peer retries.
+    A=await call(a,conversationId,{kind:"refresh"});
+    assert.equal(A.status.state,"quarantined");
+    assert.equal(A.canSend,false);
+    claimedPackage=await db.nativeMlsDmPackage.findFirstOrThrow({where:{conversationId}});
+    assert.ok(claimedPackage.claimedAt);
+    assert.equal(await db.nativeMlsDmEnvelope.count({where:{conversationId}}),1);
+    await b.page.reload();
+  }
   for(let i=0;i<8;i++){
     B=await call(b,conversationId,{kind:"refresh"});state(B,"Bob refresh "+i);
     A=await call(a,conversationId,{kind:"refresh"});state(A,"Alice refresh "+i);
@@ -101,6 +132,13 @@ try{
   }
   assert.equal(A.status.state,"active");assert.equal(B.status.state,"active");
   assert.ok(A.canSend&&B.canSend&&A.locallyVerified&&B.locallyVerified);
+  if (dropPackageAck) {
+    assert.deepEqual(packageAttempts,[packageAttempts[0],packageAttempts[0]],"the peer retried the same exact authenticated package after reload");
+    const after=await db.nativeMlsDmPackage.findMany({where:{conversationId}});
+    assert.deepEqual(after,[claimedPackage],"historical acknowledgement did not reissue, extend, or replace the consumed package");
+    assert.equal(await db.nativeMlsDmEnvelope.count({where:{conversationId}}),1,"the original commit was not duplicated");
+    console.log("Lost KeyPackage publication ACK: real response dropped, coordinator committed, exact historical retry after reload acknowledged without replacement or expiry extension.");
+  }
   A=await call(a,conversationId,{kind:"send",text:firstText});
   assert.ok(A.messages.some(message=>message.text===firstText));
   B=await call(b,conversationId,{kind:"refresh"});

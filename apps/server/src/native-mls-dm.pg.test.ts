@@ -167,11 +167,44 @@ test("the native DM transport authenticates exact operations and enforces fixed 
     signature: await packageSignature(bob, conversationId, opened.groupId, approval.rosterHash, changedPackage) }, 409);
   await call(appA, alice, "commit", bundle, 409);
   await call(appB, bob, "claimPackage", { generation: 1 }, 409);
+  const digest = hash(Buffer.from(pkg.bytes, "base64url"));
+  const pendingPackage = await db.nativeMlsDmPackage.findUniqueOrThrow({ where: { digest } });
+  // An expired pending package is never re-published or claimable. Restore
+  // the synthetic fixture's original TTL for the remaining valid flow.
+  await db.nativeMlsDmPackage.update({ where: { digest }, data: { expiresAt: new Date(Date.now() - 1) } });
+  await call(appB, bob, "publishPackage", pkg, 409);
+  await call(appA, alice, "claimPackage", { generation: 1 }, 409);
+  await db.nativeMlsDmPackage.update({ where: { digest }, data: { expiresAt: pendingPackage.expiresAt } });
   assert.deepEqual(await call(appA, alice, "claimPackage", { generation: 1 }), { bytes: pkg.bytes, signature: pkg.signature });
   assert.deepEqual(await call(appA, alice, "claimPackage", { generation: 1 }), { bytes: pkg.bytes, signature: pkg.signature });
   await call(appB, bob, "commit", bundle, 409);
   assert.deepEqual(await call(appA, alice, "commit", bundle), { seq: 1 });
   assert.deepEqual(await call(appA, alice, "commit", bundle), { seq: 1 });
+
+  // Simulate a lost package publication response. A peer can retry the
+  // exact immutable publication after the coordinator commits; it must not
+  // create a new KeyPackage, change any row, renew expiry, or make it claimable.
+  const published = await db.nativeMlsDmPackage.findUniqueOrThrow({ where: { digest: hash(Buffer.from(pkg.bytes, "base64url")) } });
+  assert.ok(published.claimedAt);
+  assert.deepEqual(await call(appB, bob, "publishPackage", pkg), { published: true });
+  assert.deepEqual(await db.nativeMlsDmPackage.findUniqueOrThrow({ where: { digest: published.digest } }), published);
+  await call(appA, alice, "publishPackage", pkg, 409);
+  await call(appA, alice, "claimPackage", { generation: 1 }, 409);
+  const substitute = { generation: 1, bytes: changedPackage,
+    signature: await packageSignature(bob, conversationId, opened.groupId, approval.rosterHash, changedPackage) };
+  await call(appB, bob, "publishPackage", substitute, 409);
+  // Re-signing identical bytes with a different signature is not an exact retry.
+  const differentSignature = await packageSignature(bob, conversationId, opened.groupId, approval.rosterHash, pkg.bytes);
+  assert.notEqual(differentSignature, pkg.signature);
+  await call(appB, bob, "publishPackage", { ...pkg, signature: differentSignature }, 409);
+  // Shorten the fixture's expiry to model the original ACK being delayed
+  // beyond package TTL. Preserve the prior successful claim ordering.
+  const historical = await db.nativeMlsDmPackage.update({ where: { digest: published.digest },
+    data: { expiresAt: new Date(published.claimedAt.getTime() + 1) } });
+  assert.ok(historical.expiresAt < new Date());
+  assert.deepEqual(await call(appB, bob, "publishPackage", pkg), { published: true });
+  assert.deepEqual(await db.nativeMlsDmPackage.findUniqueOrThrow({ where: { digest: published.digest } }), historical);
+  await call(appA, alice, "claimPackage", { generation: 1 }, 409);
 
   const waiting = await call(appA, alice, "status", {});
   assert.equal(waiting.state, "quarantined");
@@ -194,6 +227,10 @@ test("the native DM transport authenticates exact operations and enforces fixed 
   const active = await call(appB, bob, "confirm", confirmation);
   assert.equal(active.state, "active");
   assert.deepEqual(active.confirmedDeviceIds.sort(), [alice.deviceId, bob.deviceId].sort());
+  assert.deepEqual(await call(appB, bob, "publishPackage", pkg), { published: true });
+  assert.deepEqual(await db.nativeMlsDmPackage.findUniqueOrThrow({ where: { digest: published.digest } }), historical);
+  await call(appB, bob, "publishPackage", substitute, 409);
+  await call(appA, alice, "claimPackage", { generation: 1 }, 409);
   const [attempt1, attempt2] = await Promise.all([signed(appA, alice, "send", message), signed(appA, alice, "send", message)]);
   const parallel = await Promise.all([api(appA, "execute", attempt1), api(appA, "execute", attempt2)]);
   for (const result of parallel) { assert.equal(result.statusCode, 200); assert.deepEqual(result.json(), { seq: 2 }); }
@@ -216,6 +253,7 @@ test("the native DM transport authenticates exact operations and enforces fixed 
   await db.blockedUser.deleteMany({ where: { blockerId: b, blockedId: a } });
   assert.equal((await call(appA, alice, "status", {})).state, "invalidated");
   await call(appA, alice, "read", { generation: 1, after: 0 }, 404);
+  await call(appB, bob, "publishPackage", pkg, 404);
   await assert.rejects(db.nativeMlsDmGeneration.update({ where: { conversationId }, data: { state: "active" } }));
 
   // The same package bytes cannot be transplanted to a new group, even after
