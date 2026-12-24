@@ -84,6 +84,7 @@ function fixture() {
       },
     },
     project: { findFirst: async () => null },
+    nativeMlsRequired: { findUnique: async () => null },
     message: { findMany: async () => [], count: async () => 0 },
     conversationImage: {
       findMany: async ({ where }: { where: { kind?: string } }) => {
