@@ -9,7 +9,7 @@ import { nativeMlsHistoryArchivePilotEnabled, registerNativeMlsHistoryArchive } 
 import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
 import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
-import { nativeMlsDmV3PilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
+import { nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -161,7 +161,7 @@ if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOri
       const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
       return current ? { userId: current.user.id, sessionId: current.session.id } : null;
     }};
-  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,mediaEnabled:!!mediaStorageV3});
+  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,mediaEnabled:!!mediaStorageV3,cutoverEnabled:nativeMlsCutoverPilotEnabled(process.env,nativeDeviceOrigin)});
   if(mediaStorageV3)registerNativeMlsMediaV3(fastify,{...nativeOptions,storage:mediaStorageV3,reap:!mediaStorageV2&&process.env.WORKER_DISABLED!=="true"});
 }
 

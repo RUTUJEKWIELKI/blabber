@@ -7,6 +7,7 @@ import type {
   GenerationStore,
 } from "./native-dm-generation";
 import type { GroupGenerationState, GroupGenerationStore } from "./native-group-generation";
+import type { CutoverRecord, CutoverStore } from "./native-cutover-ledger";
 export type Scope = {
   protocol?: 2 | 3;
   ownerId: string;
@@ -79,7 +80,7 @@ export function journalScope(scope: Scope): string {
 }
 export function openBrowserJournalStore(): Promise<
   JournalStore &
-    GenerationStore & GroupGenerationStore & {
+    GenerationStore & GroupGenerationStore & CutoverStore & {
       legacyHead(
         ownerId: string,
         deviceId: string,
@@ -127,6 +128,8 @@ export function openBrowserJournalStore(): Promise<
         saveGeneration: (state: GenerationState) =>
           op("generation", true, (s) => s.put(state)),
         loadGroupGeneration: (key) => op("generation", false, (s) => s.get(key)),
+        loadCutover: (key) => op("generation", false, (s) => s.get(key)),
+        saveCutover: (state: CutoverRecord) => op("generation", true, (s) => s.put(state)),
         saveGroupGeneration: (state: GroupGenerationState) => op("generation", true, (s) => s.put(state)),
         async legacyHead(
           ownerId: string,

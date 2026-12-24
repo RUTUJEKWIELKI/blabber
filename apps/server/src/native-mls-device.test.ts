@@ -8,7 +8,10 @@ test("native device candidate endpoints are default-off, production-denied, and 
   assert.equal(nativeMlsDevicePilotOrigin({}, [local]), undefined);
   assert.equal(nativeMlsDevicePilotOrigin({ ...config, NODE_ENV: undefined }, [local]), undefined);
   assert.equal(nativeMlsDevicePilotOrigin({ ...config, NODE_ENV: "production" }, [local]), undefined);
-  assert.equal(nativeMlsDevicePilotOrigin({ ...config, VERCEL_ENV: "production" }, [local]), undefined);
+  for (const VERCEL_ENV of ["production", "preview"]) {
+    assert.equal(nativeMlsDevicePilotOrigin({ ...config, VERCEL_ENV }, [local]), undefined);
+    assert.equal(nativeMlsDevicePilotOrigin({ ...config, NODE_ENV: "development", VERCEL_ENV }, [local]), undefined);
+  }
   assert.equal(nativeMlsDevicePilotOrigin({ ...config, E2EE_NATIVE_MLS_WEB_ORIGIN: prod }, [local]), undefined);
   assert.equal(nativeMlsDevicePilotOrigin({ ...config, E2EE_NATIVE_MLS_WEB_ORIGIN: local + "/" }, [local + "/"]), undefined);
   assert.equal(nativeMlsDevicePilotOrigin(config, [local, prod]), local);

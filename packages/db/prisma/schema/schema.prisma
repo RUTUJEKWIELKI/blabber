@@ -302,6 +302,7 @@ model Conversation {
   nativeMlsDmV2Generations NativeMlsDmV2Generation[]
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
   nativeMlsV3Head NativeMlsV3Head?
+  nativeMlsCutover NativeMlsCutover?
   nativeMlsV3Generations NativeMlsV3Generation[]
   nativeMlsV3Challenges NativeMlsV3Challenge[]
   legacyChatUploadUntil DateTime?

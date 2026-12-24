@@ -126,6 +126,7 @@ export async function publishDueMessages(
     WHERE m."scheduledAt" <= ${now} AND m."deletedAt" IS NULL
       AND (m."expiresAt" IS NULL OR m."expiresAt" > ${now})
       AND meta."publishedAt" IS NULL
+      AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id=m."conversationId" AND NOT c."plaintextWritesClosed")
     ORDER BY m."scheduledAt", m.id
     LIMIT 100
   `;

@@ -58,6 +58,33 @@ export default defineConfig({
         return html.replaceAll("__INCOMMON_OG_IMAGE__", image);
       },
     },
+    {
+      name: "incommon-native-crypto-off-build-guard",
+      apply: "build",
+      generateBundle(_options, bundle) {
+        // Catch an accidental eager import through ordinary Messages. The
+        // loopback candidate must not ship executable cryptography when off.
+        const env = loadEnv(webMode, webRoot, "VITE_");
+        const pilot = process.env.VITE_E2EE_NATIVE_MLS_DM_PILOT ?? env.VITE_E2EE_NATIVE_MLS_DM_PILOT;
+        if (pilot === "true") {
+          if (["production", "preview"].includes(process.env.VERCEL_ENV ?? "")) {
+            this.error("Native MLS pilot cannot be built for a hosted deployment");
+          }
+          return;
+        }
+        for (const [filename, item] of Object.entries(bundle)) {
+          if (/core_crypto_ffi/i.test(filename)) {
+            this.error("Native MLS WASM included in a disabled-pilot build");
+          }
+          if (item.type !== "chunk") continue;
+          for (const moduleId of Object.keys(item.modules)) {
+            if (/(?:\/@wireapp\/core-crypto\/|\/age-encryption\/)/.test(moduleId)) {
+              this.error("Native MLS or archive implementation included in a disabled-pilot build");
+            }
+          }
+        }
+      },
+    },
     varlockVitePlugin({ ssrInjectMode: "auto-load" }),
     tailwindcss(),
     tanstackRouter({

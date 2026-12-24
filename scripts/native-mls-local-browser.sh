@@ -7,21 +7,21 @@ set -euo pipefail
 script="$(realpath "$0")"
 # Strip inherited cloud credentials, then also guard the internal re-entry argument.
 if [[ "${1:-}" != --fixture-clean-environment ]]; then
-  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
+  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_CUTOVER_SMOKE="${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
     NATIVE_MLS_PG_BIN_DIR="${NATIVE_MLS_PG_BIN_DIR:-}" NATIVE_MLS_PG_LIB_DIR="${NATIVE_MLS_PG_LIB_DIR:-}" \
     NATIVE_MLS_POSTGRES_MODULE="${NATIVE_MLS_POSTGRES_MODULE:-}" NATIVE_MLS_CHROMIUM_PATH="${NATIVE_MLS_CHROMIUM_PATH:-}" \
     NATIVE_MLS_SCREENSHOT_DIR="${NATIVE_MLS_SCREENSHOT_DIR:-}" bash "$script" --fixture-clean-environment
 fi
 shift
 while IFS= read -r name; do
-  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
+  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_CUTOVER_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
     *) unset "$name" ;;
   esac
 done < <(compgen -e)
 cd "$(dirname "$script")/.."
 [[ "$#" == 0 ]] || { echo 'Configure this fixture using documented environment variables only.' >&2; exit 1; }
 modes=0
-for mode in "${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" "${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" "${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" "${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}"; do
+for mode in "${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" "${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" "${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" "${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" "${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}"; do
   case "$mode" in 1) ((modes+=1));; 0|'') ;; *) echo 'A fixture mode must be 0 or 1.' >&2; exit 1;; esac
 done
 [[ "$modes" -le 1 ]] || { echo 'Select at most one isolated fixture mode.' >&2; exit 1; }
@@ -41,8 +41,9 @@ for dir in . apps/web apps/server packages/db; do
 done
 shopt -u nullglob
 python3 - <<'PY'
-import socket, sys
-for port in (3000, 3001, 38319):
+import os, socket, sys
+ports = (3000, 3001, 38319, 38349) if os.environ.get("NATIVE_MLS_LOCAL_CUTOVER_SMOKE") == "1" else (3000, 3001, 38319)
+for port in ports:
     with socket.socket() as sock:
         try: sock.bind(('127.0.0.1', port))
         except OSError: sys.exit(f'Loopback port {port} is already in use; no fixture was started.')
@@ -50,10 +51,10 @@ PY
 umask 077
 tmp=$(mktemp -d /tmp/incommon-native-mls-fixture.XXXXXXXX)
 local_pg() { local command="$1"; shift; LD_LIBRARY_PATH="${NATIVE_MLS_PG_LIB_DIR:-}" "$NATIVE_MLS_PG_BIN_DIR/$command" "$@"; }
-pid_api= pid_web= started_pg=false
+pid_api= pid_web= pid_storage= started_pg=false
 cleanup() {
-  for pid in "$pid_api" "$pid_web"; do if [[ "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi; done
-  for pid in "$pid_api" "$pid_web"; do if [[ "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi; done
+  for pid in "$pid_api" "$pid_web" "$pid_storage"; do if [[ "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi; done
+  for pid in "$pid_api" "$pid_web" "$pid_storage"; do if [[ "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi; done
   if "$started_pg"; then local_pg pg_ctl -D "$tmp/pg" stop -m fast -w >/dev/null 2>&1 || true; fi
   python3 - "$tmp" <<'PY'
 import pathlib, shutil, sys
@@ -71,15 +72,26 @@ export VARLOCK_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1 DO_NOT_TRACK=1 PH_OPT_O
 export BETTER_AUTH_URL=http://localhost:3000 CORS_ORIGIN=http://localhost:3001 POLAR_SUCCESS_URL=http://localhost:3001 VITE_SERVER_URL=http://localhost:3000
 export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" POLAR_ACCESS_TOKEN=fixture-absent
 export E2EE_NATIVE_MLS_DEVICE_PILOT=true E2EE_NATIVE_MLS_DM_PILOT=true E2EE_NATIVE_MLS_WEB_ORIGIN=http://localhost:3001 VITE_E2EE_NATIVE_MLS_DM_PILOT=true
-if [[ "$NATIVE_MLS_LOCAL_RESTART_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_GROUP_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_ARCHIVE_SMOKE" == 1 ]]; then
+if [[ "$NATIVE_MLS_LOCAL_RESTART_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_GROUP_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_ARCHIVE_SMOKE" == 1 ]]; then
   export E2EE_NATIVE_MLS_DM_RESTART_PILOT=true VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT=true
 else
   export E2EE_NATIVE_MLS_DM_RESTART_PILOT=false VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT=false
 fi
-if [[ "$NATIVE_MLS_LOCAL_GROUP_SMOKE" == 1 ]]; then
+if [[ "$NATIVE_MLS_LOCAL_GROUP_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 ]]; then
   export E2EE_NATIVE_MLS_GROUP_PILOT=true VITE_E2EE_NATIVE_MLS_GROUP_PILOT=true
 else
   export E2EE_NATIVE_MLS_GROUP_PILOT=false VITE_E2EE_NATIVE_MLS_GROUP_PILOT=false
+fi
+if [[ "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 ]]; then
+  export E2EE_NATIVE_MLS_CUTOVER_PILOT=true VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT=true
+  # Reuse the guarded synthetic opaque-storage fixture, without provisioning or
+  # contacting any real bucket. This is required to exercise the actual native
+  # file-picker and download path in ordinary Messages after irreversible closure.
+  export NATIVE_MLS_LOCAL_MEDIA_SMOKE=1 E2EE_NATIVE_MLS_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_MEDIA_PILOT=true E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true
+  export S3_ENDPOINT=http://127.0.0.1:38349 S3_BUCKET=synthetic-public S3_PRIVATE_BUCKET=synthetic-native-private S3_REGION=us-east-1 S3_UPLOADS_ENABLED=true
+  export AWS_ACCESS_KEY_ID="LOCALNATIVE$(openssl rand -hex 8)" AWS_SECRET_ACCESS_KEY="$(openssl rand -hex 32)"
+else
+  export E2EE_NATIVE_MLS_CUTOVER_PILOT=false VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT=false
 fi
 if [[ "$NATIVE_MLS_LOCAL_ARCHIVE_SMOKE" == 1 ]]; then
   export E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT=true VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT=true
@@ -122,6 +134,15 @@ try {
 JS
 fi
 echo 'All checked-in migration SQL applied to fresh disposable PostgreSQL.'
+if [[ "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 ]]; then
+  node scripts/native-mls-media-storage-fixture.mjs >"$tmp/storage.log" 2>&1 & pid_storage=$!
+  for i in $(seq 1 30); do
+    grep -q '^Synthetic native private storage ready' "$tmp/storage.log" && break
+    kill -0 "$pid_storage" 2>/dev/null || { echo 'Synthetic opaque storage failed to start.' >&2; exit 1; }
+    sleep 0.1
+  done
+  grep -q '^Synthetic native private storage ready' "$tmp/storage.log" || { echo 'Synthetic opaque storage did not become ready.' >&2; exit 1; }
+fi
 (cd apps/server; exec node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) >"$tmp/api.log" 2>&1 & pid_api=$!
 (cd apps/web; exec node node_modules/vite/bin/vite.js --config native-mls-browser-test.config.ts --mode test) >"$tmp/web.log" 2>&1 & pid_web=$!
 for i in $(seq 1 60); do
@@ -130,7 +151,9 @@ for i in $(seq 1 60); do
   sleep 1
 done
 curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
-if [[ "$NATIVE_MLS_LOCAL_ARCHIVE_SMOKE" == 1 ]]; then
+if [[ "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 ]]; then
+  (cd apps/server; NATIVE_MLS_LOCAL_API_LOG_FILE="$tmp/api.log" node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-cutover-browser.mjs)
+elif [[ "$NATIVE_MLS_LOCAL_ARCHIVE_SMOKE" == 1 ]]; then
   (cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-history-archive-browser.mjs
     node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-device-archive-ui-browser.mjs)
 elif [[ "$NATIVE_MLS_LOCAL_GROUP_SMOKE" == 1 ]]; then

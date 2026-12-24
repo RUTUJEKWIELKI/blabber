@@ -43,15 +43,33 @@ export function nativeGroupPath(conversationId: string) {
 }
 
 export function nativeHistoryArchiveEnabled() {
-  return nativeDmRestartEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT === "true" &&
-    location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(location.hostname);
+  return (
+    nativeDmRestartEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT === "true" &&
+    location.protocol === "http:" &&
+    ["localhost", "127.0.0.1"].includes(location.hostname)
+  );
 }
 
 /** V2 media stays off unless the local native restart and media pilots are explicitly enabled. */
 export function nativeDmMediaEnabled() {
-  return nativeDmRestartEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_MEDIA_PILOT === "true";
+  return (
+    nativeDmRestartEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_MEDIA_PILOT === "true"
+  );
 }
 
 export function nativeGroupMediaEnabled() {
-  return nativeGroupEnabled() && import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT === "true";
+  return (
+    nativeGroupEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT === "true"
+  );
+}
+
+/** Explicit irreversible native-only cutover, local candidate only. */
+export function nativeGroupCutoverEnabled() {
+  return (
+    nativeGroupEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT === "true"
+  );
 }

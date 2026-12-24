@@ -110,6 +110,10 @@ function friendshipView(row: any, me: string, person: Person | undefined) {
 async function sendDmMessage(db: any, me: string, other: string, content: string) {
   // Story interactions cannot transparently create a plaintext DM in a mapped cutover deployment.
   if (process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true") throw new TRPCError({code:"PRECONDITION_FAILED"});
+  // Match ordinary DM creation: the same unordered pair lock prevents a story
+  // reply from silently creating another plaintext conversation.
+  const pair = JSON.stringify([me, other].sort());
+  await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('chat.dm.pair'), hashtext(${pair}))`;
   if (await blockedEitherWay(db, me, other)) {
     throw new TRPCError({ code: "FORBIDDEN", message: "You cannot message this person" });
   }
@@ -146,11 +150,18 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
       include: { participants: true },
     });
   } else {
-    if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
-    const mine = conversation.participants.find((row: any) => row.userId === me);
-    if (mine && mine.status !== "active") {
+    await db.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversation.id} FOR UPDATE`;
+    const live = await db.conversation.findUnique({ where: { id: conversation.id }, select: { plaintextWritesClosed: true } });
+    if (!live || live.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+    const mine = await db.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId: conversation.id, userId: me } },
+    });
+    if (!mine || !["active", "left", "request"].includes(mine.status)) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "You cannot message this person" });
+    }
+    if (mine.status !== "active") {
       await db.conversationParticipant.update({
-        where: { conversationId_userId: { conversationId: conversation.id, userId: me } },
+        where: { conversationId_userId: { conversationId: conversation.id, userId: me }, status: mine.status },
         data: { status: "active", leftAt: null },
       });
     }
@@ -1187,14 +1198,14 @@ export const socialRouter = router({
 
   replyStory: protectedProcedure
     .input(z.object({ storyId: z.string().min(1), text: z.string().trim().min(1).max(1000) }))
-    .mutation(async ({ ctx, input }) => {
-      const db = ctx.db as any;
+    .mutation(({ ctx, input }) => ctx.db.$transaction(async (db: any) => {
       const me = ctx.session.user.id;
-      const { story } = await requireVisibleStory(db, me, input.storyId);
+      await lockStoryForAccess(db, input.storyId);
+      const { story } = await requireStoryInSnapshot(db, me, input.storyId);
       if (story.userId === me) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot reply to your own story" });
       const dm = await sendDmMessage(db, me, story.userId, input.text);
       return { conversationId: dm.conversationId, messageId: dm.messageId };
-    }),
+    }, { isolationLevel: "RepeatableRead" })),
 
   // -----------------------------------------------------------------------
   // Profile 3.0

@@ -8,7 +8,7 @@ import { createNativeMediaS3Store, NATIVE_MEDIA_CACHE_CONTROL, NATIVE_MEDIA_CONT
   type NativeMediaScope, type NativeMediaStore, type NativeMediaObject } from "@blabber/api/lib/native-mls-attachment-storage";
 import { lockNativeMlsV2Scope, nativeMlsDmV2PilotEnabled, requireCurrentNativeMlsV2Media } from "./native-mls-dm-v2";
 import { lockNativeMlsV3Scope, nativeMlsDmV3PilotEnabled, requireCurrentNativeMlsV3Media } from "./native-mls-dm-v3";
-import { NativeMlsFault as Fault, requireNativeMls as require, verifyNativeMlsBinding, type NativeMlsTx as Tx, type NativeMlsOptions as Options, type NativeMlsActor as Actor } from "./native-mls-dm";
+import { NativeMlsFault as Fault, requireNativeMls as require, verifyNativeMlsBinding, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsOptions as Options, type NativeMlsActor as Actor } from "./native-mls-dm";
 
 /** A bounded native-media relay over the same API/private bucket. This is a
  * localhost-only candidate: no production route, public URL, legacy upload,
@@ -82,7 +82,6 @@ async function consumeProof(tx:Tx,actor:Actor,input:Execute,origin:string,protoc
   require(await tx.$executeRaw`DELETE FROM "native_mls_media_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1,409,"binding_invalid");
   return admitted;
 }
-const txOptions={maxWait:3000,timeout:5000};
 const rowScope=(s:NativeMediaScope)=>({protocol:s.protocol??2,conversationId:s.conversationId,generation:s.generation,groupId:s.groupId,rosterHash:s.rosterHash,epoch:s.epoch});
 const rowOwner=(actor:Actor,deviceId:string)=>({ownerId:actor.userId,deviceId,sessionId:actor.sessionId});
 const sameArray=(a:readonly string[],b:readonly string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -149,7 +148,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
   app.post(PREFIX+"challenge",{bodyLimit:8192,onRequest:jsonGuard},async(req,reply)=>{
     try{
       const actor=authenticated(req),parsed=issueSchema.safeParse(req.body);require(parsed.success,400,"invalid_request");const input=parsed.data;
-      const result=await db.$transaction(async tx=>{
+      const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         const {locked}=await lockMedia(tx,actor,input,origin,protocol);
         await tx.nativeMlsMediaChallenge.deleteMany({where:{ownerId:actor.userId,expiresAt:{lte:locked.now}}});
         require(await tx.nativeMlsMediaChallenge.count({where:{ownerId:actor.userId}})<8,429,"rate_limited");
@@ -157,14 +156,14 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         await tx.nativeMlsMediaChallenge.create({data:{id:challengeId,protocol,ownerId:actor.userId,deviceId:input.deviceId,sessionId:actor.sessionId,conversationId:input.conversationId,
           action:input.action,origin,payloadDigest:input.payloadDigest,createdAt:locked.now,expiresAt}});
         return {action:input.action,expectedOwnerId:actor.userId,deviceId:input.deviceId,conversationId:input.conversationId,payloadDigest:input.payloadDigest,challengeId,expiresAt:expiresAt.toISOString(),origin};
-      },txOptions);
+      });
       return reply.send(result);
     }catch(error){return faultReply(reply,error);}
   });
   app.post(PREFIX+"reserve",{bodyLimit:8192,onRequest:jsonGuard},async(req,reply)=>{
     try{
       const actor=authenticated(req),input=proof(req,"mediaReserve");
-      const result=await db.$transaction(async tx=>{
+      const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         const {actual,value,locked}=await consumeProof(tx,actor,input,origin,protocol),q=bodies.mediaReserve.parse(value),whereOwner=rowOwner(actor,input.deviceId),whereScope=rowScope(actual);
         const prior=await tx.nativeMlsMediaObject.findUnique({where:{ownerId_deviceId_reservationReceipt:{ownerId:actor.userId,deviceId:input.deviceId,reservationReceipt:q.receipt}}});
         if(prior){
@@ -184,7 +183,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         const id=randomBytes(32).toString("base64url");
         await tx.nativeMlsMediaObject.create({data:{id,...whereScope,...whereOwner,reservationReceipt:q.receipt,cipherDigest:q.cipherDigest,size:q.size,createdAt:locked.now,expiresAt:new Date(locked.now.getTime()+NATIVE_MEDIA_RESERVATION_MS)}});
         return {id};
-      },txOptions);
+      });
       return reply.send(result);
     }catch(error){return faultReply(reply,error);}
   });
@@ -199,7 +198,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         const actor=authenticated(req),input=proof(req,"mediaUpload",true),q=bodies.mediaUpload.parse(parsePayload(input));
         require(Buffer.isBuffer(req.body)&&req.body.length===q.size&&Number(req.headers["content-length"])===q.size&&digest(req.body)===q.cipherDigest,400,"invalid_request");
         const bytes=req.body;
-        const staged=await db.$transaction(async tx=>{
+        const staged=await nativeMlsAdmissionTransaction(db,async tx=>{
           const {actual,locked}=await consumeProof(tx,actor,input,origin,protocol);
           const row=await tx.nativeMlsMediaObject.findFirst({where:{id:q.id,...rowScope(actual),...rowOwner(actor,input.deviceId),cipherDigest:q.cipherDigest,size:q.size,expiresAt:{gt:locked.now}}});
           require(row,404,"not_found");
@@ -207,18 +206,18 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
           require(row.state==="reserved",409,"invalid_state");
           require(await tx.$executeRaw`UPDATE "native_mls_media_object" SET state='uploading',"putStartedAt"=(clock_timestamp() AT TIME ZONE 'UTC') WHERE id=${row.id} AND state='reserved' AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1);
           return {row,already:false};
-        },txOptions);
+        },cancel.signal);
         if(staged.already)return reply.send({id:q.id});
         id=q.id;
         require(!cancel.signal.aborted,503,"unavailable");
         await storage.put(object(staged.row),bytes,cancel.signal);
         require(!cancel.signal.aborted,503,"unavailable");
-        await db.$transaction(async tx=>{
+        await nativeMlsAdmissionTransaction(db,async tx=>{
           // Reacquire CURRENT live session, pair, head, consent and scope.
           await lockMedia(tx,actor,input,origin,protocol);
           require(await tx.$executeRaw`UPDATE "native_mls_media_object" SET state='complete',"completedAt"=(clock_timestamp() AT TIME ZONE 'UTC')
             WHERE id=${q.id} AND state='uploading' AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1);
-        },txOptions);
+        },cancel.signal);
         require(!cancel.signal.aborted,503,"unavailable");
         id=undefined;return reply.send({id:q.id});
       }catch(error){if(id)await retireUnpublished(id).catch(()=>{/* Durable expiry reaper reconciles. */});return faultReply(reply,error);}
@@ -239,10 +238,10 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(event&&event.kind==="application"&&event.receipt===q.receipt&&event.deviceId===row.deviceId&&sameArray(event.attachmentIds,[q.id]),404,"not_found");
         return row;
       }
-      const admitted=await db.$transaction(tx=>grant(tx,true),txOptions);
+      const admitted=await nativeMlsAdmissionTransaction(db,tx=>grant(tx,true),cancel.signal);
       const bytes=await storage.get(object(admitted),cancel.signal);
       require(!cancel.signal.aborted&&Buffer.isBuffer(bytes)&&bytes.length===admitted.size&&digest(bytes)===admitted.cipherDigest,503,"unavailable");
-      const fresh=await db.$transaction(tx=>grant(tx,false),txOptions);
+      const fresh=await nativeMlsAdmissionTransaction(db,tx=>grant(tx,false),cancel.signal);
       require(!cancel.signal.aborted&&fresh.cipherDigest===admitted.cipherDigest&&fresh.size===admitted.size,404,"not_found");
       return secureHeaders(reply).header("Content-Disposition","attachment").header("Content-Length",String(bytes.length)).type(NATIVE_MEDIA_CONTENT_TYPE).send(bytes);
     }catch(error){return faultReply(reply,error);}finally{cancel.release();}

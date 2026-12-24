@@ -39,7 +39,7 @@ async function getParticipant(ctx: Ctx, conversationId: string, userId: string) 
 
 async function activeParticipantIds(ctx: Ctx, conversationId: string): Promise<string[]> {
   const rows = await ctx.db.conversationParticipant.findMany({
-    where: { conversationId, status: "active" },
+    where: { conversationId, status: "active", conversation: { plaintextWritesClosed: false } },
     select: { userId: true },
   });
   return rows.map((row: any) => row.userId);
@@ -79,7 +79,7 @@ async function requireChannelMessage(ctx: Ctx, messageId: string) {
     where: { id: messageId },
     include: { conversation: true },
   });
-  if (!message || message.conversation.type !== "channel") throw notFound("channel post");
+  if (!message || message.conversation.type !== "channel" || message.conversation.plaintextWritesClosed) throw notFound("channel post");
   const participant = await getParticipant(ctx, message.conversationId, me(ctx));
   const readable =
     participant?.status === "active" || message.conversation.isPublic;
@@ -457,6 +457,8 @@ export const etap1Router = router({
         throw forbidden("You are not a member of this conversation");
       }
       const deliveredAt = new Date();
+      const conversation = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
+      if (!conversation || conversation.plaintextWritesClosed) return { deliveredAt: deliveredAt.toISOString() };
       await ctx.db.participantSync.upsert({
         where: {
           conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) },
@@ -494,6 +496,8 @@ export const etap1Router = router({
       if (!participant || participant.status !== "active") {
         throw forbidden("You are not a member of this conversation");
       }
+      const conversation = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
+      if (!conversation || conversation.plaintextWritesClosed) return { items: [] };
       const [syncRows, participants] = await Promise.all([
         ctx.db.participantSync.findMany({ where: { conversationId: input.conversationId } }),
         ctx.db.conversationParticipant.findMany({
@@ -501,6 +505,8 @@ export const etap1Router = router({
           select: { userId: true, lastReadAt: true, user: { select: { chatReadReceipts: true } } },
         }),
       ]);
+      const current = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
+      if (!current || current.plaintextWritesClosed) return { items: [] };
       const syncByUser = new Map<string, any>(syncRows.map((row: any) => [row.userId, row]));
       return {
         items: participants.map((row: any) => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
-import { nativeMlsDmV3PilotEnabled } from "./native-mls-dm-v3";
+import { nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled } from "./native-mls-dm-v3";
 const origin="http://localhost:3001";
 const env:NodeJS.ProcessEnv={NODE_ENV:"test",E2EE_NATIVE_MLS_DEVICE_PILOT:"true",E2EE_NATIVE_MLS_DM_PILOT:"true",
   E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true",E2EE_NATIVE_MLS_GROUP_PILOT:"true",E2EE_NATIVE_MLS_WEB_ORIGIN:origin};
@@ -16,4 +16,22 @@ test("native group registration requires all explicit local candidate gates, nev
   assert.equal(active(env,["http://localhost:3002"]),false);
   assert.equal(active({...env,E2EE_NATIVE_MLS_WEB_ORIGIN:"https://public.example"},["https://public.example"]),false);
   assert.equal(active({...env,E2EE_NATIVE_MLS_WEB_ORIGIN:"http://127.0.0.1:38320"},["http://127.0.0.1:38320"]),true);
+});
+
+
+test("ordinary native cutover has a separate default-off loopback gate", () => {
+  const enabled = { ...env, E2EE_NATIVE_MLS_CUTOVER_PILOT: "true" };
+  const check = (values: NodeJS.ProcessEnv, allowed = [origin]) =>
+    nativeMlsCutoverPilotEnabled(values, nativeMlsDevicePilotOrigin(values, allowed));
+  assert.equal(check(env), false);
+  assert.equal(check(enabled), true);
+  for (const key of ["E2EE_NATIVE_MLS_DEVICE_PILOT", "E2EE_NATIVE_MLS_DM_PILOT", "E2EE_NATIVE_MLS_DM_RESTART_PILOT", "E2EE_NATIVE_MLS_GROUP_PILOT", "E2EE_NATIVE_MLS_CUTOVER_PILOT"]) {
+    assert.equal(check({ ...enabled, [key]: "false" }), false);
+    assert.equal(check({ ...enabled, [key]: undefined }), false);
+  }
+  for (const VERCEL_ENV of ["production", "preview"]) {
+    assert.equal(check({ ...enabled, NODE_ENV: "development", VERCEL_ENV }), false);
+  }
+  assert.equal(check({ ...enabled, NODE_ENV: "production" }), false);
+  assert.equal(check(enabled, ["http://localhost:3002"]), false);
 });

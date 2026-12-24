@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Database } from "@blabber/db";
@@ -43,6 +44,23 @@ function deny(status:number,code:string):never {throw new Fault(status,code);}
 function require(condition:unknown,status=409,code="invalid_state"):asserts condition {
   if(!condition)deny(status,code);
 }
+/** Only this known pre-proof owner lock conflict has a safe automatic
+ * retry: the transaction rolled back before consuming the challenge, writing
+ * the approval/receipt, or doing external I/O. Use the same exact request and
+ * re-run complete authoritative admission. No new proof/receipt/user decision,
+ * ambiguous error, policy mismatch or external storage retry is authorized.
+ * After at most 600ms of backoff, remaining contention fails closed. */
+export async function nativeMlsAdmissionTransaction<T>(db:Database,work:(tx:Tx)=>Promise<T>,signal?:AbortSignal):Promise<T>{
+  const waits=[40,80,160,320];
+  for(let attempt=0;;attempt++){
+    require(!signal?.aborted,503,"unavailable");
+    try{return await db.$transaction(work,{maxWait:3000,timeout:5000});}
+    catch(error){
+      if(!(error instanceof Fault)||error.status!==409||error.code!=="retry_required"||attempt>=waits.length||signal?.aborted)throw error;
+      await delay(waits[attempt]!,undefined,signal?{signal}:undefined);
+    }
+  }
+}
 function proof(publicKey:string,transcript:string,signature:string) {
   try {
     const raw=Buffer.from(publicKey,"base64url");
@@ -77,7 +95,10 @@ async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:stri
   const owners=members.map(p=>p.userId);
   // Serialize block/FK creation, account restriction and device registration
   // with admission. Lock both users in stable order, then device then session.
-  for(const owner of owners)require((await tx.$queryRaw<{id:string}[]>`SELECT id FROM "user" WHERE id=${owner} FOR UPDATE`).length===1,404,"not_found");
+  // Ordinary invitation/privacy updates acquire owner then parent. We already
+  // hold the parent, so never wait for those owner locks: fail closed and let
+  // the user retry the exact operation after contention, before consuming proof.
+  for(const owner of owners)require((await tx.$queryRaw<{id:string}[]>`SELECT id FROM "user" WHERE id=${owner} FOR NO KEY UPDATE SKIP LOCKED`).length===1,409,"retry_required");
   const userRows=await tx.user.findMany({where:{id:{in:owners}},select:{id:true,suspendedUntil:true,isPrivate:true,chatWhoCanMessage:true}});
   const [unavailable,deleting,blocked,follows,pending]=await Promise.all([
     tx.accountState.findFirst({where:{userId:{in:owners},deactivatedAt:{not:null}},select:{userId:true}}),
@@ -259,7 +280,7 @@ export function registerNativeMlsDmPilot(app:FastifyInstance,{db,origin,session,
       require(parsed.success,400,"invalid_request");
       const input=parsed.data;
       require(input.expectedOwnerId===actor.userId,403,"forbidden");
-      const result=await db.$transaction(async tx=>{
+      const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         const s=await scope(tx,actor,input.deviceId,input.conversationId,origin);
         const [{now}]=await tx.$queryRaw<[{now:Date}]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;
         await tx.nativeMlsOperationChallenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:now}}});
@@ -280,7 +301,7 @@ export function registerNativeMlsDmPilot(app:FastifyInstance,{db,origin,session,
         const consumed=await tx.$executeRaw`DELETE FROM "native_mls_operation_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`;
         require(consumed===1,409,"binding_invalid");
         return apply(tx,s,data,transcript,origin,now);
-      },{maxWait:3000,timeout:5000});
+      });
       return reply.send(result);
     }catch(error){
       const fault=error instanceof Fault?error:isUniqueViolation(error)?new Fault(409,"invalid_state"):new Fault(503,"unavailable");

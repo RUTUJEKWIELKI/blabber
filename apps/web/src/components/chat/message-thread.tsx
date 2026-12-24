@@ -3,18 +3,18 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AnchoredOverlay, OverlayPortal, useMediaQuery } from "@blabber/ui/components/overlay";
 import { Skeleton } from "@blabber/ui/components/skeleton";
 import { cn } from "@blabber/ui/lib/utils";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft, CheckCheck, ChevronDown, Eye, FileDown, Images, Link2, Maximize, Megaphone, MessageSquare, Minimize, MoreHorizontal, Phone,
   Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
-import { nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
@@ -42,6 +42,11 @@ import { ConversationSettings, wallpaperClass } from "./chat-settings";
 import { ChatComposer } from "./composer";
 import { ReactionPicker } from "./stickers";
 import { ThreadViewport } from "./thread-viewport";
+import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
+import { declaredThreadTransport, retainThreadTransport, readWritableThreadTransport, storeClosedThreadTransport, parseStoredThreadTransport, threadTransportStorageKey, THREAD_TRANSPORT_EVENT, type ThreadTransport } from "@/lib/e2ee/native-thread-transport";
+import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
+import { NativeClosedThread } from "./native-closed-thread";
+import { NativeCutoverSetup } from "./native-cutover-gate";
 import { SecureContinuation, useSecureContinuation } from "./secure-continuation";
 import "./thread-studio.css";
 
@@ -167,7 +172,40 @@ type ThreadRow = ChatMessage & { senderId: string; onConfirmed?: () => void };
 export function MessageThread(props: ThreadProps) {
   if (!props.myId) return null;
   // Also isolate optimistic rows, reply targets and the separate edit form.
-  return <ScopedThread key={JSON.stringify([props.myId, props.conversationId])} {...props} myId={props.myId} />;
+  return <TransportThread key={JSON.stringify([props.myId, props.conversationId])} {...props} myId={props.myId} />;
+}
+
+function TransportThread(props: ThreadProps & {myId:string}) {
+  const {conversationId,myId,showBack}=props;
+  const {t,language}=useI18n();const queryClient=useQueryClient();const realtimeConnected=useRealtimeConnected();
+  const conversationQuery=useQuery({
+    ...chat.getConversation.queryOptions({conversationId}),
+    refetchInterval:nativeGroupCutoverEnabled()?5_000:pollIntervalMs(realtimeConnected,5000,60_000),
+  });
+  const conversation=conversationQuery.data as ConversationDetail|undefined;
+  const [observed,setObserved]=useState<ThreadTransport>(()=>readWritableThreadTransport(myId,conversationId));
+  const mode=retainThreadTransport(observed,declaredThreadTransport(conversation));
+  // Render-time derivation prevents a one-render resurrection from stale query
+  // data. Persist this marker before child interactions, and share it across tabs.
+  if(mode!==observed)setObserved(mode);
+  useLayoutEffect(()=>{if(mode!=="legacy"){const persisted=storeClosedThreadTransport(myId,conversationId,mode);setObserved(previous=>retainThreadTransport(previous,persisted));}},[mode,myId,conversationId]);
+  useEffect(()=>{
+    const storage=(event:StorageEvent)=>{if(event.key===threadTransportStorageKey(myId,conversationId))setObserved(previous=>retainThreadTransport(previous,parseStoredThreadTransport(event.newValue)));};
+    const sameDocument=(event:Event)=>{const detail=(event as CustomEvent<{ownerId?:string;conversationId?:string;mode?:string}>).detail;if(detail?.ownerId===myId&&detail.conversationId===conversationId)setObserved(previous=>retainThreadTransport(previous,parseStoredThreadTransport(detail.mode??null)));};
+    window.addEventListener("storage",storage);window.addEventListener(THREAD_TRANSPORT_EVENT,sameDocument);
+    return()=>{window.removeEventListener("storage",storage);window.removeEventListener(THREAD_TRANSPORT_EVENT,sameDocument);};
+  },[myId,conversationId]);
+  const onChanged=()=>{void conversationQuery.refetch();void queryClient.invalidateQueries({queryKey:[["chat"]]});};
+  const onNativeClosed=()=>{const persisted=storeClosedThreadTransport(myId,conversationId,"native");setObserved(previous=>retainThreadTransport(previous,persisted));onChanged();};
+  useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});}});
+  if(conversationQuery.isPending)return <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+    {showBack&&<Link to="/messages" aria-label={t("chat.backToList")} className="grid min-h-11 min-w-11 place-items-center rounded-lg lg:hidden"><ArrowLeft className="size-5" aria-hidden="true"/></Link>}
+    <Skeleton className="h-11 w-48 max-w-full"/><Skeleton className="h-16 w-3/4"/><Skeleton className="ml-auto h-16 w-2/3"/>
+  </div>;
+  if(conversationQuery.isError||!conversation)return <div className="px-4 py-10 text-center"><p role="alert" className="text-sm text-destructive">{t("chat.loadError")}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={()=>void conversationQuery.refetch()}>{t("common.tryAgain")}</Button>{showBack&&<Button type="button" variant="ghost" className="min-h-11 lg:hidden" render={<Link to="/messages"/>}>{t("chat.backToList")}</Button>}</div></div>;
+  if(props.compact&&mode!=="legacy"&&mode!=="matrix")return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeCutoverCopy(language).list}</Link></section>;
+  if(mode!=="legacy"&&mode!=="matrix")return <NativeClosedThread ownerId={myId} conversationId={conversationId} conversation={conversation} mode={mode} showBack={showBack} onChanged={onChanged}/>;
+  return <ScopedThread {...props} conversationQuery={conversationQuery} forcedMatrixClosed={mode==="matrix"} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/>;
 }
 
 function ScopedThread({
@@ -175,7 +213,11 @@ function ScopedThread({
   myId,
   compact,
   showBack,
-}: ThreadProps & { myId: string }) {
+  conversationQuery,
+  forcedMatrixClosed,
+  onNativeClosed,
+  onCutoverChanged,
+}: ThreadProps & { myId: string;conversationQuery:UseQueryResult<any,any>;forcedMatrixClosed:boolean;onNativeClosed:()=>void;onCutoverChanged:()=>void }) {
   const { t, tError, language, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const reducedActions = useMediaQuery("(width < 48rem), (pointer: coarse)");
@@ -208,12 +250,9 @@ function ScopedThread({
   // SSE events invalidate these queries as they happen; polling is
   // only the fallback for a dead stream (slow safety net otherwise).
   const realtimeConnected = useRealtimeConnected();
-  const conversationQuery = useQuery({
-    ...chat.getConversation.queryOptions({ conversationId }),
-    refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
-  });
   const conversation = conversationQuery.data as ConversationDetail | undefined;
-  const continuation = useSecureContinuation(myId,conversationId,conversation);
+  const observedContinuation = useSecureContinuation(myId,conversationId,conversation);
+  const continuation = forcedMatrixClosed ? {...observedContinuation, closed:true,readOnly:true} : observedContinuation;
   const conversationImages = useConversationImages(myId, conversationId,
     (!compact || panel === "settings") && conversationQuery.isSuccess && canReadConversationImages(conversation));
 
@@ -449,7 +488,7 @@ function ScopedThread({
       </header>
       {continuationPanel}
       <section aria-label={archive.archive} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-        {(!continuation.closed || conversation.legacyArchiveVisible === true) && <>
+        {(!continuation.closed || (conversation.plaintextWritesClosed===true && conversation.legacyArchiveVisible === true)) && <>
           {messagesQuery.hasNextPage && <Button variant="outline" type="button" className="min-h-11" disabled={messagesQuery.isFetchingNextPage} onClick={()=>void messagesQuery.fetchNextPage()}>{t("chat.loadEarlier")}</Button>}
           {messagesQuery.isPending ? <p role="status">{t("common.loading")}</p> : messagesQuery.isError ? <p role="alert">{t("chat.loadError")}</p> : messages.length===0 ? <p>{t("chat.emptyThread")}</p> : null}
           {messages.filter(message=>!message.deleted).map(message=><article key={message.id} className="min-w-0 rounded-xl border border-border bg-card p-3">
@@ -575,13 +614,14 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
-      {!nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
+      {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
+      {!nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
           <a href={nativeDmPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeCopy.title}</a>
           <p className="text-xs leading-relaxed text-muted-foreground">{nativeCopy.boundary}</p>
         </aside>
       )}
-      {nativeGroupEnabled() && (conversation.type === "dm" || conversation.type === "group") && conversation.isPublic !== true && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && (
+      {!nativeGroupCutoverEnabled() && nativeGroupEnabled() && (conversation.type === "dm" || conversation.type === "group") && conversation.isPublic !== true && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
           <a href={nativeGroupPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeGroupCopy(language).title}</a>
           <p className="text-xs leading-relaxed text-muted-foreground">{nativeGroupCopy(language).boundary}</p>

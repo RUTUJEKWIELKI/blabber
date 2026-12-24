@@ -1,0 +1,60 @@
+name: Native MLS cutover browser fixture
+
+on:
+  pull_request:
+    paths:
+      - "apps/server/**"
+      - "apps/web/**"
+      - "packages/api/**"
+      - "packages/auth/**"
+      - "packages/db/**"
+      - "packages/ui/**"
+      - "scripts/native-mls-local-browser.sh"
+      - "scripts/native-mls-media-storage-fixture.mjs"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/native-mls-cutover.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NODE_ENV: test
+      VARLOCK_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+      DO_NOT_TRACK: "1"
+      # Synthetic generation-only URL; the guarded runner builds its own
+      # random-password local PostgreSQL cluster on a separate port.
+      DATABASE_URL: postgresql://blabber:fixture-unused@127.0.0.1:38319/blabber_test?schema=public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run db:generate
+      - name: Install local browser and PostgreSQL test executables
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-16
+          fi
+          pnpm exec playwright install --with-deps chromium
+      - name: Verify native cutover from ordinary Messages across real browsers
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR=/usr/lib/postgresql/16/bin \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh

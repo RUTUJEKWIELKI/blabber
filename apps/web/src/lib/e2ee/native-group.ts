@@ -1,8 +1,19 @@
 import * as Wire from "@wireapp/core-crypto";
 import { z } from "zod";
-import { nativeGroupEnabled, nativeGroupMediaEnabled } from "./native-dm-config";
-import { nativeDmMediaPort, NATIVE_DM_MEDIA_MAX_BYTES } from "./native-dm-media";
-import { uploadNativeAttachment, readAuthenticatedNativeAttachment, downloadNativeAttachment } from "./native-attachments";
+import {
+  nativeGroupEnabled,
+  nativeGroupMediaEnabled,
+  nativeGroupCutoverEnabled,
+} from "./native-dm-config";
+import {
+  nativeDmMediaPort,
+  NATIVE_DM_MEDIA_MAX_BYTES,
+} from "./native-dm-media";
+import {
+  uploadNativeAttachment,
+  readAuthenticatedNativeAttachment,
+  downloadNativeAttachment,
+} from "./native-attachments";
 import { pilotRuntimeAvailable } from "./pilot-config";
 import { getServerOrigin } from "@/lib/server-url";
 import {
@@ -31,6 +42,7 @@ import {
   MAX_NATIVE_GROUP_DEVICES,
   groupGenerationLedgerKey,
 } from "./native-group-generation";
+import { CutoverLedger, type CutoverPayload } from "./native-cutover-ledger";
 const encode = new TextEncoder();
 const decode = new TextDecoder("utf-8", { fatal: true });
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
@@ -63,6 +75,9 @@ const approvalSchema = z.object({
 });
 const requestApprovalSchema = approvalSchema.extend({
   action: z.literal("request"),
+});
+const activationApprovalSchema = approvalSchema.extend({
+  action: z.literal("approveCutover"),
 });
 const statusSchema = z.object({
   state: z.enum([
@@ -106,6 +121,38 @@ const successorStatusSchema = statusSchema.extend({
   previous: headSchema.nullable(),
   transitionReceipt: z.string().uuid().nullable(),
   requestApproval: requestApprovalSchema.nullable(),
+  plaintextWritesClosed: z.boolean(),
+  nativeCutover: headSchema
+    .extend({
+      archiveClosedAt: z.string().refine((value) => {
+        try {
+          return new Date(value).toISOString() === value;
+        } catch {
+          return false;
+        }
+      }),
+    })
+    .nullable(),
+  cutoverAvailable: z.boolean(),
+  cutoverBlocked: z
+    .enum(["pending_legacy_writes", "competing_transport"])
+    .nullable(),
+  activationApprovedDeviceIds: z
+    .array(deviceIdSchema)
+    .max(MAX_NATIVE_GROUP_DEVICES),
+  activationApprovals: z
+    .array(activationApprovalSchema)
+    .max(MAX_NATIVE_GROUP_DEVICES),
+});
+const cutoverPayloadSchema = headSchema.extend({
+  epoch: z.literal(1),
+  groupStateTag: stateTagSchema,
+  receipt: z
+    .string()
+    .uuid()
+    .refine((value) => value === value.toLowerCase()),
+  expectedPlaintextWritesClosed: z.literal(false),
+  intent: z.literal("close-legacy-plaintext"),
 });
 const eventSchema = z.object({
   seq: z.number().int().positive(),
@@ -114,7 +161,10 @@ const eventSchema = z.object({
   deviceId: z.string().regex(/^[a-f0-9]{16}$/),
   bytes: b64,
   welcome: b64.nullable(),
-  attachmentIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)).length(1).optional(),
+  attachmentIds: z
+    .array(z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/))
+    .length(1)
+    .optional(),
 });
 const readSchema = z.object({ events: z.array(eventSchema).max(16) });
 const packageSchema = z.strictObject({
@@ -148,7 +198,7 @@ const same = (a: DeviceRecord, b: DeviceRecord) =>
   idFields.every((k) => a[k] === b[k]);
 export type GroupStatus = z.infer<typeof successorStatusSchema>;
 export type NativeGroupAction =
-  | { kind: "enroll" | "refresh" }
+  | { kind: "enroll" | "refresh" | "poll" }
   | {
       kind: "request";
       selectedDeviceIds: string[];
@@ -160,9 +210,24 @@ export type NativeGroupAction =
       fingerprints: Record<string, string>;
       expectedHead: GenerationHead | null;
     }
+  | {
+      kind: "approveCutover";
+      expectedHead: GenerationHead | null;
+      acknowledged: true;
+    }
   | { kind: "send"; text: string; expectedHead: GenerationHead | null }
-  | {kind:"sendAttachment";file:File;expectedHead:GenerationHead|null;signal?:AbortSignal}
-  | {kind:"downloadAttachment";seq:number;expectedHead:GenerationHead|null;signal?:AbortSignal};
+  | {
+      kind: "sendAttachment";
+      file: File;
+      expectedHead: GenerationHead | null;
+      signal?: AbortSignal;
+    }
+  | {
+      kind: "downloadAttachment";
+      seq: number;
+      expectedHead: GenerationHead | null;
+      signal?: AbortSignal;
+    };
 export type NativeGroupSnapshot = {
   self: DeviceRecord;
   fingerprint: string;
@@ -174,11 +239,19 @@ export type NativeGroupSnapshot = {
   transitionPending: boolean;
   transitionBlocked: boolean;
   locallyBlocked: boolean;
-  messages: Array<{seq:number;deviceId:string;text:string;attachment?:{name:string;size:number}}>;
-  download?:{name:string;blob:Blob};
+  messages: Array<{
+    seq: number;
+    deviceId: string;
+    text: string;
+    attachment?: { name: string; size: number };
+  }>;
+  download?: { name: string; blob: Blob };
   locallyVerified: boolean;
   canSend: boolean;
   recoveredPending: boolean;
+  cutoverPending: boolean;
+  cutoverExpired: boolean;
+  cutoverNeedsStepUp: boolean;
 };
 function localApi() {
   insist(
@@ -214,7 +287,15 @@ async function callApi(path: string, body: object) {
     body: JSON.stringify(body),
   });
   localApi();
-  if (!result.ok) throw Error("NATIVE_MLS_OPERATION_REJECTED");
+  if (!result.ok) {
+    const problem = await result.json().catch(() => null);
+    localApi();
+    if (result.status === 403 && problem?.error === "step_up_required")
+      throw Error("NATIVE_CUTOVER_STEP_UP_REQUIRED");
+    if (result.status === 409 && problem?.error === "cutover_approval_expired")
+      throw Error("NATIVE_CUTOVER_APPROVAL_EXPIRED");
+    throw Error("NATIVE_MLS_OPERATION_REJECTED");
+  }
   const responseBody = await result.json();
   localApi();
   return responseBody;
@@ -336,10 +417,23 @@ async function parseStatus(
   device: DeviceHandle,
   conversationId: string,
   ledger: GroupGenerationLedger,
+  cutover: CutoverLedger,
 ) {
   const value = successorStatusSchema.parse(raw);
   insist(value.conversationId === conversationId);
   validateCandidates(value, device.identity);
+  insist(
+    value.plaintextWritesClosed === Boolean(value.nativeCutover),
+    "NATIVE_CUTOVER_TRANSPORT_MISMATCH",
+  );
+  insist(
+    !value.cutoverAvailable ||
+      (value.state === "active" &&
+        !value.plaintextWritesClosed &&
+        !value.cutoverBlocked),
+    "NATIVE_CUTOVER_AVAILABILITY_INVALID",
+  );
+  let own: CutoverPayload | null = null;
   if (["pending", "quarantined", "active"].includes(value.state)) {
     insist(
       value.restartFrom &&
@@ -379,6 +473,7 @@ async function parseStatus(
     };
     await checkPairHash(value, scope);
     await checkRequestApproval(value, scope, coordinator);
+    own = await checkCutoverProofs(device, value, scope);
   } else
     insist(
       value.generation === null &&
@@ -390,21 +485,35 @@ async function parseStatus(
         value.coordinatorDeviceId === null &&
         value.approvals.length === 0 &&
         value.consentedDeviceIds.length === 0 &&
-        value.confirmedDeviceIds.length === 0,
+        value.confirmedDeviceIds.length === 0 &&
+        value.activationApprovals.length === 0 &&
+        value.activationApprovedDeviceIds.length === 0 &&
+        value.publishedDeviceIds.length === 0 &&
+        value.claimedDeviceIds.length === 0 &&
+        !value.hasPackage,
     );
   await ledger.observe(value);
+  await cutover.observe(
+    value.nativeCutover,
+    value.restartFrom,
+    own,
+    Date.now(),
+    value.state === "active",
+  );
   return value;
 }
 async function status(
   device: DeviceHandle,
   conversationId: string,
   ledger: GroupGenerationLedger,
+  cutover: CutoverLedger,
 ) {
   return parseStatus(
     await operation(device, conversationId, "status", {}),
     device,
     conversationId,
     ledger,
+    cutover,
   );
 }
 function scoped<T extends object>(scope: Scope, extra: T) {
@@ -415,13 +524,25 @@ function scoped<T extends object>(scope: Scope, extra: T) {
     ...extra,
   };
 }
-function mediaScope(scope:Scope){
-  insist(scope.protocol===3,"NATIVE_MLS_MEDIA_UNAVAILABLE");
-  return {protocol:3 as const,conversationId:scope.conversationId,generation:scope.generation,groupId:scope.groupId,rosterHash:scope.rosterHash,epoch:1 as const};
+function mediaScope(scope: Scope) {
+  insist(scope.protocol === 3, "NATIVE_MLS_MEDIA_UNAVAILABLE");
+  return {
+    protocol: 3 as const,
+    conversationId: scope.conversationId,
+    generation: scope.generation,
+    groupId: scope.groupId,
+    rosterHash: scope.rosterHash,
+    epoch: 1 as const,
+  };
 }
-function mediaDescriptor(raw:Uint8Array,id:string){
-  const parsed=readAuthenticatedNativeAttachment(raw);
-  insist(parsed&&parsed.attachment.id===id&&parsed.attachment.size<=NATIVE_DM_MEDIA_MAX_BYTES,"NATIVE_MLS_MEDIA_DESCRIPTOR_MISMATCH");
+function mediaDescriptor(raw: Uint8Array, id: string) {
+  const parsed = readAuthenticatedNativeAttachment(raw);
+  insist(
+    parsed &&
+      parsed.attachment.id === id &&
+      parsed.attachment.size <= NATIVE_DM_MEDIA_MAX_BYTES,
+    "NATIVE_MLS_MEDIA_DESCRIPTOR_MISMATCH",
+  );
   return parsed;
 }
 function assertCurrent(value: GroupStatus, scope: Scope) {
@@ -512,7 +633,9 @@ async function checkPairHash(value: GroupStatus, scope: Scope) {
  * an independent channel; these signatures cannot replace peer verification. */
 async function verifyOperationProof(
   approval:
-    z.infer<typeof approvalSchema> | z.infer<typeof requestApprovalSchema>,
+    | z.infer<typeof approvalSchema>
+    | z.infer<typeof requestApprovalSchema>
+    | z.infer<typeof activationApprovalSchema>,
   record: DeviceRecord,
   scope: Scope,
 ) {
@@ -520,7 +643,7 @@ async function verifyOperationProof(
   const raw = z
     .tuple([
       z.literal(domain),
-      z.enum(["request", "consent", "confirm"]),
+      z.enum(["request", "consent", "confirm", "approveCutover"]),
       z.string(),
       identifier,
       b64,
@@ -697,6 +820,63 @@ async function checkApprovals(
     insist(confirmedTags.size === 1, "MLS_GROUP_STATE_CONFIRMATION_MISSING");
   return value.roster.every((record) => seen.has(record.deviceId + "consent"));
 }
+/** Closure proofs are separate from consent/readiness. Only exact current
+ * selected-device signatures count; when this is the finalized first group,
+ * unanimous approvals must still be visible and bind its actual MLS state. */
+async function checkCutoverProofs(
+  device: DeviceHandle,
+  value: GroupStatus,
+  scope: Scope,
+  expectedTag?: string,
+): Promise<CutoverPayload | null> {
+  const rosterIds = value.roster.map((record) => record.deviceId),
+    ids = value.activationApprovedDeviceIds;
+  insist(
+    exactSet(
+      ids,
+      value.activationApprovals.map((proof) => proof.deviceId),
+    ) && ids.every((id) => rosterIds.includes(id)),
+    "NATIVE_CUTOVER_APPROVAL_ROSTER_INVALID",
+  );
+  const finalized = Boolean(
+    value.nativeCutover && sameGeneration(value.nativeCutover, scope),
+  );
+  if (value.state !== "active" || (value.nativeCutover && !finalized))
+    insist(ids.length === 0, "NATIVE_CUTOVER_APPROVAL_WRONG_GENERATION");
+  if (finalized && value.state === "active")
+    insist(exactSet(ids, rosterIds), "NATIVE_CUTOVER_APPROVALS_MISSING");
+  let own: CutoverPayload | null = null;
+  const tags = new Set<string>(),
+    receipts = new Set<string>();
+  for (const proof of value.activationApprovals) {
+    const record = value.roster.find(
+      (record) => record.deviceId === proof.deviceId,
+    );
+    insist(record, "NATIVE_CUTOVER_APPROVAL_ROSTER_INVALID");
+    if (
+      expectedTag !== undefined &&
+      record.deviceId !== device.identity.deviceId
+    )
+      await device.assertPinned(record);
+    const payload = cutoverPayloadSchema.parse(
+      await verifyOperationProof(proof, record, scope),
+    );
+    insist(
+      sameGeneration(payload, scope) && !receipts.has(payload.receipt),
+      "NATIVE_CUTOVER_APPROVAL_SCOPE_INVALID",
+    );
+    tags.add(payload.groupStateTag);
+    receipts.add(payload.receipt);
+    if (record.deviceId === device.identity.deviceId) own = payload;
+  }
+  insist(
+    tags.size <= 1 &&
+      (expectedTag === undefined ||
+        [...tags].every((tag) => tag === expectedTag)),
+    "NATIVE_CUTOVER_GROUP_STATE_MISMATCH",
+  );
+  return own;
+}
 async function verifiedRoster(
   device: DeviceHandle,
   id: Wire.ConversationId,
@@ -774,7 +954,11 @@ async function flush(
   if (!pending) return;
   insist(journal.phase === "outbox");
   const parsed = z
-    .object({generation:z.number(),bytes:b64,attachmentIds:z.array(z.string()).length(1).optional()})
+    .object({
+      generation: z.number(),
+      bytes: b64,
+      attachmentIds: z.array(z.string()).length(1).optional(),
+    })
     .passthrough()
     .parse(JSON.parse(pending.payload));
   insist(parsed.generation === scope.generation);
@@ -799,7 +983,7 @@ async function flush(
     bytes: parsed.bytes,
     deviceId: device.identity.deviceId,
     kind: pending.action === "commit" ? "commit" : "application",
-    ...(parsed.attachmentIds?{attachmentIds:parsed.attachmentIds}:{}),
+    ...(parsed.attachmentIds ? { attachmentIds: parsed.attachmentIds } : {}),
   });
 }
 async function receive(
@@ -839,7 +1023,8 @@ async function receive(
           !initiator &&
             event.deviceId === coordinator &&
             event.seq === 1 &&
-            event.welcome && !event.attachmentIds &&
+            event.welcome &&
+            !event.attachmentIds &&
             !(await device.engine.conversationExists(id)),
           "UNEXPECTED_MLS_COMMIT",
         );
@@ -870,15 +1055,25 @@ async function receive(
             decrypted.inner.identity,
             sender,
           );
-          const plaintext=decrypted.inner.plaintext;
-          try{
-            if(event.attachmentIds){
-              const attachmentId=event.attachmentIds[0]!;mediaDescriptor(plaintext,attachmentId);
-              return await journal.protect(decode.decode(plaintext),event.receipt,sender.deviceId,attachmentId);
+          const plaintext = decrypted.inner.plaintext;
+          try {
+            if (event.attachmentIds) {
+              const attachmentId = event.attachmentIds[0]!;
+              mediaDescriptor(plaintext, attachmentId);
+              return await journal.protect(
+                decode.decode(plaintext),
+                event.receipt,
+                sender.deviceId,
+                attachmentId,
+              );
             }
-            const text=messageSchema.parse(JSON.parse(decode.decode(plaintext))).text;
-            return await journal.protect(text,event.receipt,sender.deviceId);
-          }finally{plaintext.fill(0);}
+            const text = messageSchema.parse(
+              JSON.parse(decode.decode(plaintext)),
+            ).text;
+            return await journal.protect(text, event.receipt, sender.deviceId);
+          } finally {
+            plaintext.fill(0);
+          }
         });
         await journal.received(event.seq, event.receipt, cached);
       }
@@ -982,15 +1177,32 @@ export async function nativeGroup(
           predecessorPrevious,
           await store.hasV3Journal(ownerId, localDeviceId, conversationId),
         );
-        let value = await status(device, conversationId, ledger);
+        const cutover = await CutoverLedger.open(
+          store,
+          ownerId,
+          localDeviceId,
+          conversationId,
+        );
+        let value = await status(device, conversationId, ledger, cutover);
         const refreshStatus = async (scope?: Scope) => {
-          const next = await status(device, conversationId, ledger);
+          const next = await status(device, conversationId, ledger, cutover);
           if (scope) assertCurrent(next, scope);
           return next;
         };
         let recoveredPending = false;
-        const contentAction=action.kind==="send"||action.kind==="sendAttachment"||action.kind==="downloadAttachment";
-        if(action.kind==="sendAttachment"||action.kind==="downloadAttachment")insist(nativeGroupMediaEnabled()&&!action.signal?.aborted,"NATIVE_MLS_MEDIA_UNAVAILABLE");
+        let cutoverNeedsStepUp = false;
+        const contentAction =
+          action.kind === "send" ||
+          action.kind === "sendAttachment" ||
+          action.kind === "downloadAttachment";
+        if (
+          action.kind === "sendAttachment" ||
+          action.kind === "downloadAttachment"
+        )
+          insist(
+            nativeGroupMediaEnabled() && !action.signal?.aborted,
+            "NATIVE_MLS_MEDIA_UNAVAILABLE",
+          );
         async function snapshot(
           locallyVerified = false,
           messages: NativeGroupSnapshot["messages"] = [],
@@ -998,7 +1210,10 @@ export async function nativeGroup(
           locallyBlocked = false,
         ): Promise<NativeGroupSnapshot> {
           localApi();
-          insist(!canSend || (!ledger.blocked && !ledger.pending));
+          insist(
+            !canSend ||
+              (!ledger.blocked && !ledger.pending && !cutover.blocked),
+          );
           const peers = await Promise.all(
             (value.roster.length
               ? value.roster.filter(
@@ -1039,9 +1254,13 @@ export async function nativeGroup(
             locallyVerified,
             canSend,
             recoveredPending,
+            cutoverPending: Boolean(cutover.pending),
+            cutoverExpired: cutover.expired,
+            cutoverNeedsStepUp,
           };
         }
         if (ledger?.pending) {
+          if (action.kind === "poll") return snapshot();
           // Retry only on explicit Refresh, with the exact persisted prior intent.
           insist(
             action.kind === "refresh",
@@ -1054,6 +1273,7 @@ export async function nativeGroup(
               device,
               conversationId,
               ledger,
+              cutover,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1067,6 +1287,7 @@ export async function nativeGroup(
         if (
           action.kind === "request" ||
           action.kind === "consent" ||
+          action.kind === "approveCutover" ||
           contentAction
         ) {
           insist(
@@ -1076,6 +1297,7 @@ export async function nativeGroup(
           );
         }
         if (action.kind === "request") {
+          insist(!cutover.pending, "NATIVE_CUTOVER_REQUEST_PENDING");
           const selected = selectedIdsSchema
             .parse(action.selectedDeviceIds)
             .slice()
@@ -1101,6 +1323,7 @@ export async function nativeGroup(
               device,
               conversationId,
               ledger,
+              cutover,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1111,7 +1334,10 @@ export async function nativeGroup(
           }
           return snapshot();
         }
-        if(contentAction)insist(value.state==="active","ENCRYPTED_DM_NOT_ACTIVE");
+        if (contentAction || action.kind === "approveCutover")
+          insist(value.state === "active", "ENCRYPTED_DM_NOT_ACTIVE");
+        if (action.kind === "poll" && value.state !== "active")
+          return snapshot();
         if (value.state === "unrequested" || value.state === "invalidated")
           return snapshot();
         try {
@@ -1132,7 +1358,7 @@ export async function nativeGroup(
           try {
             await Promise.all(peers.map((peer) => device.assertPinned(peer)));
           } catch {
-            insist(!contentAction,"VERIFY_PEER_BEFORE_SENDING");
+            insist(!contentAction, "VERIFY_PEER_BEFORE_SENDING");
             return snapshot();
           }
           const consented = await checkApprovals(
@@ -1175,6 +1401,7 @@ export async function nativeGroup(
                   tag,
                 ),
               );
+              await checkCutoverProofs(device, current, scope, tag);
               return tag;
             } catch (error) {
               await journal.quarantine();
@@ -1182,6 +1409,11 @@ export async function nativeGroup(
             }
           }
           if (journal.phase === "outbox") {
+            if (action.kind === "poll") return snapshot(false, [], false, true);
+            insist(
+              action.kind !== "approveCutover",
+              "NATIVE_CUTOVER_PENDING_MESSAGE",
+            );
             recoveredPending = journal.pendingOutbox?.action === "send";
             if (recoveredPending) {
               insist(value.state === "active");
@@ -1321,43 +1553,238 @@ export async function nativeGroup(
               current.scope.rosterHash === scope.rosterHash &&
                 current.scope.groupId === scope.groupId,
             );
-            await verifyLocalReadiness(value, true);
+            const actualTag = await verifyLocalReadiness(value, true);
             insist(journal.cursor >= 1);
-            if((action.kind==="send"||action.kind==="sendAttachment")&&!recoveredPending){
-              let plaintext:Uint8Array<ArrayBuffer>,cacheText:string,attachmentId:string|undefined;
-              if(action.kind==="sendAttachment"){
-                insist(nativeGroupMediaEnabled()&&action.file.size>0&&action.file.size<=NATIVE_DM_MEDIA_MAX_BYTES&&!action.signal?.aborted,"NATIVE_MLS_MEDIA_UNAVAILABLE");
-                plaintext=await uploadNativeAttachment(action.file,nativeDmMediaPort({device,scope:mediaScope(scope),apiOrigin:localApi}),action.signal);
-                try{
-                  const parsed=readAuthenticatedNativeAttachment(plaintext);insist(parsed&&parsed.attachment.size<=NATIVE_DM_MEDIA_MAX_BYTES);
-                  attachmentId=parsed.attachment.id;cacheText=decode.decode(plaintext);
-                  // Revalidate ALL group state tags/selected leaves after storage.
-                  value=await refreshStatus(scope);insist(value.state==="active"&&!action.signal?.aborted);await verifyLocalReadiness(value,true);
-                }catch(error){plaintext.fill(0);throw error;}
-              }else{
-                const content=messageSchema.parse({v:1,type:"text",text:action.text.trim()});cacheText=content.text;plaintext=encode.encode(JSON.stringify(content));
+            // Deliberate closure is never a side effect of setup, polling or
+            // sending. A manual Refresh may retry the exact pending receipt.
+            if (
+              action.kind === "approveCutover" ||
+              (action.kind === "refresh" &&
+                cutover.pending &&
+                nativeGroupCutoverEnabled() &&
+                value.cutoverAvailable)
+            ) {
+              let pending = cutover.pending;
+              if (action.kind === "approveCutover") {
+                insist(
+                  nativeGroupCutoverEnabled() &&
+                    action.acknowledged === true &&
+                    value.cutoverAvailable &&
+                    !value.nativeCutover &&
+                    !value.plaintextWritesClosed &&
+                    !pending &&
+                    !value.activationApprovedDeviceIds.includes(
+                      device.identity.deviceId,
+                    ) &&
+                    journal.phase === "idle",
+                  "NATIVE_CUTOVER_APPROVAL_NOT_CURRENT",
+                );
+                pending = await cutover.begin(
+                  {
+                    generation: scope.generation,
+                    groupId: scope.groupId,
+                    rosterHash: scope.rosterHash,
+                  },
+                  actualTag,
+                );
               }
-              try{
-                const receipt=await journal.begin("send");
-                try{
-                  const encrypted=await device.engine.transaction(async(ctx)=>{await verifiedRoster(device,gid,peers,1,ctx);return ctx.encryptMessage(gid,plaintext);});
-                  const cached=await journal.protect(cacheText,receipt,device.identity.deviceId,attachmentId);
-                  await journal.ready("send",JSON.stringify(scoped(scope,{receipt,bytes:base64url(encrypted),...(attachmentId?{attachmentIds:[attachmentId]}:{})})),receipt,cached);
-                }catch(error){await journal.quarantine();throw error;}
-                await flush(device,journal,scope,gid,peers);
-                value=await refreshStatus(scope);insist(value.state==="active");await verifyLocalReadiness(value,true);
-              }finally{plaintext.fill(0);}
+              insist(
+                pending &&
+                  sameGeneration(pending, scope) &&
+                  pending.groupStateTag === actualTag,
+                "NATIVE_CUTOVER_APPROVAL_SCOPE_INVALID",
+              );
+              let acknowledgment: unknown;
+              try {
+                acknowledgment = await operation(
+                  device,
+                  conversationId,
+                  "approveCutover",
+                  pending,
+                );
+              } catch (error) {
+                if (
+                  error instanceof Error &&
+                  error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED"
+                )
+                  cutoverNeedsStepUp = true;
+                if (
+                  error instanceof Error &&
+                  error.message === "NATIVE_CUTOVER_APPROVAL_EXPIRED"
+                ) {
+                  // Recheck the retained signed proof before discarding an
+                  // expired/session-stale intent. Never make a new receipt here.
+                  value = await refreshStatus(scope);
+                  if (cutover.pending?.receipt === pending.receipt)
+                    await cutover.expire(pending.receipt);
+                }
+              }
+              // A network ambiguity can keep the exact local receipt. A
+              // malformed or forged successful response must fail closed.
+              if (acknowledgment !== undefined) {
+                value = await parseStatus(
+                  acknowledgment,
+                  device,
+                  conversationId,
+                  ledger,
+                  cutover,
+                );
+                assertCurrent(value, scope);
+                insist(
+                  !cutover.pending,
+                  "NATIVE_CUTOVER_APPROVAL_NOT_ACKNOWLEDGED",
+                );
+                await verifyLocalReadiness(value, true);
+              }
+              recoveredPending = false;
             }
-            const records=await journal.messageRecords();
-            const messages:NativeGroupSnapshot["messages"]=records.map(entry=>{
-              if(!entry.attachmentId)return {seq:entry.seq,deviceId:entry.deviceId,text:entry.text};
-              const raw=encode.encode(entry.text);try{const parsed=mediaDescriptor(raw,entry.attachmentId).attachment;return {seq:entry.seq,deviceId:entry.deviceId,text:parsed.name,attachment:{name:parsed.name,size:parsed.size}};}finally{raw.fill(0);}
-            });
-            let download:NativeGroupSnapshot["download"];
-            if(action.kind==="downloadAttachment"){
-              insist(nativeGroupMediaEnabled()&&!action.signal?.aborted&&Number.isSafeInteger(action.seq)&&!recoveredPending,"NATIVE_MLS_MEDIA_UNAVAILABLE");
-              const entry=records.find(item=>item.seq===action.seq);insist(entry?.attachmentId,"NATIVE_MLS_MEDIA_UNAVAILABLE");
-              const raw=encode.encode(entry.text);try{mediaDescriptor(raw,entry.attachmentId);download=await downloadNativeAttachment(raw,nativeDmMediaPort({device,scope:mediaScope(scope),apiOrigin:localApi,delivery:{id:entry.attachmentId,receipt:entry.receipt,seq:entry.seq}}),action.signal);}finally{raw.fill(0);}
+            if (
+              (action.kind === "send" || action.kind === "sendAttachment") &&
+              !recoveredPending
+            ) {
+              let plaintext: Uint8Array<ArrayBuffer>,
+                cacheText: string,
+                attachmentId: string | undefined;
+              if (action.kind === "sendAttachment") {
+                insist(
+                  nativeGroupMediaEnabled() &&
+                    action.file.size > 0 &&
+                    action.file.size <= NATIVE_DM_MEDIA_MAX_BYTES &&
+                    !action.signal?.aborted,
+                  "NATIVE_MLS_MEDIA_UNAVAILABLE",
+                );
+                plaintext = await uploadNativeAttachment(
+                  action.file,
+                  nativeDmMediaPort({
+                    device,
+                    scope: mediaScope(scope),
+                    apiOrigin: localApi,
+                  }),
+                  action.signal,
+                );
+                try {
+                  const parsed = readAuthenticatedNativeAttachment(plaintext);
+                  insist(
+                    parsed &&
+                      parsed.attachment.size <= NATIVE_DM_MEDIA_MAX_BYTES,
+                  );
+                  attachmentId = parsed.attachment.id;
+                  cacheText = decode.decode(plaintext);
+                  // Revalidate ALL group state tags/selected leaves after storage.
+                  value = await refreshStatus(scope);
+                  insist(value.state === "active" && !action.signal?.aborted);
+                  await verifyLocalReadiness(value, true);
+                } catch (error) {
+                  plaintext.fill(0);
+                  throw error;
+                }
+              } else {
+                const content = messageSchema.parse({
+                  v: 1,
+                  type: "text",
+                  text: action.text.trim(),
+                });
+                cacheText = content.text;
+                plaintext = encode.encode(JSON.stringify(content));
+              }
+              try {
+                const receipt = await journal.begin("send");
+                try {
+                  const encrypted = await device.engine.transaction(
+                    async (ctx) => {
+                      await verifiedRoster(device, gid, peers, 1, ctx);
+                      return ctx.encryptMessage(gid, plaintext);
+                    },
+                  );
+                  const cached = await journal.protect(
+                    cacheText,
+                    receipt,
+                    device.identity.deviceId,
+                    attachmentId,
+                  );
+                  await journal.ready(
+                    "send",
+                    JSON.stringify(
+                      scoped(scope, {
+                        receipt,
+                        bytes: base64url(encrypted),
+                        ...(attachmentId
+                          ? { attachmentIds: [attachmentId] }
+                          : {}),
+                      }),
+                    ),
+                    receipt,
+                    cached,
+                  );
+                } catch (error) {
+                  await journal.quarantine();
+                  throw error;
+                }
+                await flush(device, journal, scope, gid, peers);
+                value = await refreshStatus(scope);
+                insist(value.state === "active");
+                await verifyLocalReadiness(value, true);
+              } finally {
+                plaintext.fill(0);
+              }
+            }
+            const records = await journal.messageRecords();
+            const messages: NativeGroupSnapshot["messages"] = records.map(
+              (entry) => {
+                if (!entry.attachmentId)
+                  return {
+                    seq: entry.seq,
+                    deviceId: entry.deviceId,
+                    text: entry.text,
+                  };
+                const raw = encode.encode(entry.text);
+                try {
+                  const parsed = mediaDescriptor(
+                    raw,
+                    entry.attachmentId,
+                  ).attachment;
+                  return {
+                    seq: entry.seq,
+                    deviceId: entry.deviceId,
+                    text: parsed.name,
+                    attachment: { name: parsed.name, size: parsed.size },
+                  };
+                } finally {
+                  raw.fill(0);
+                }
+              },
+            );
+            let download: NativeGroupSnapshot["download"];
+            if (action.kind === "downloadAttachment") {
+              insist(
+                nativeGroupMediaEnabled() &&
+                  !action.signal?.aborted &&
+                  Number.isSafeInteger(action.seq) &&
+                  !recoveredPending,
+                "NATIVE_MLS_MEDIA_UNAVAILABLE",
+              );
+              const entry = records.find((item) => item.seq === action.seq);
+              insist(entry?.attachmentId, "NATIVE_MLS_MEDIA_UNAVAILABLE");
+              const raw = encode.encode(entry.text);
+              try {
+                mediaDescriptor(raw, entry.attachmentId);
+                download = await downloadNativeAttachment(
+                  raw,
+                  nativeDmMediaPort({
+                    device,
+                    scope: mediaScope(scope),
+                    apiOrigin: localApi,
+                    delivery: {
+                      id: entry.attachmentId,
+                      receipt: entry.receipt,
+                      seq: entry.seq,
+                    },
+                  }),
+                  action.signal,
+                );
+              } finally {
+                raw.fill(0);
+              }
               insist(!action.signal?.aborted);
             }
             {
@@ -1365,12 +1792,21 @@ export async function nativeGroup(
               insist(value.state === "active");
               await verifyLocalReadiness(value, true);
             }
-            const result=await snapshot(true,messages,journal.phase==="idle");return download?{...result,download}:result;
+            const result = await snapshot(
+              true,
+              messages,
+              journal.phase === "idle",
+            );
+            return download ? { ...result, download } : result;
           }
-          insist(!contentAction,"ENCRYPTED_DM_NOT_ACTIVE");
+          insist(!contentAction, "ENCRYPTED_DM_NOT_ACTIVE");
           return snapshot(true);
         } catch (error) {
-          if (action.kind !== "refresh" && action.kind !== "enroll")
+          if (
+            action.kind !== "refresh" &&
+            action.kind !== "enroll" &&
+            action.kind !== "poll"
+          )
             throw error;
           // Metadata may allow an explicit new generation, but never render or
           // send from the ambiguous predecessor. Re-observe the current head

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import Fastify, { type FastifyRequest } from "fastify";
 import { createPrismaClient } from "@blabber/db";
 import { registerNativeMlsDmV2Pilot, type NativeMlsV2GroupScope } from "./native-mls-dm-v2";
@@ -41,8 +42,9 @@ test("v2 to v3 native media transition retires old storage and enforces exact se
   const devices=[a,b,second,unselected],cookies=new Map<string,{userId:string;sessionId:string}>([a,b].map(d=>[randomUUID(),{userId:d.ownerId,sessionId:d.sessionId}]));
   const cookieFor=(d:Device)=>[...cookies].find(([,v])=>v.userId===d.ownerId)![0];
   const objects=new Map<string,Buffer>();const calls={put:0,get:0};let hold:{started:ReturnType<typeof deferred>;release:ReturnType<typeof deferred>}|undefined;
+  let holdPut:typeof hold,holdOwnerRelease:ReturnType<typeof deferred>|undefined;
   const key=(o:{scope:object;id:string})=>JSON.stringify([o.scope,o.id]);
-  const storage:NativeMediaStore={async put(o,bytes){calls.put++;assert.ok(!objects.has(key(o)));objects.set(key(o),Buffer.from(bytes));},
+  const storage:NativeMediaStore={async put(o,bytes){calls.put++;assert.ok(!objects.has(key(o)));objects.set(key(o),Buffer.from(bytes));if(holdPut){holdPut.started.complete();await holdPut.release.promise;}},
     async get(o){calls.get++;assert.ok(objects.has(key(o)));const bytes=Buffer.from(objects.get(key(o))!);if(hold){hold.started.complete();await hold.release.promise;}return bytes;},
     async deleteRetired(o){objects.delete(key(o));}};
   const app=Fastify();const opts={db,origin,redis:null,session:async(req:FastifyRequest)=>cookies.get(req.headers.cookie??"")??null};
@@ -73,6 +75,35 @@ test("v2 to v3 native media transition retires old storage and enforces exact se
     async function upload(d:Device,protocol:2|3,s:Scope,id:string,bytes:Buffer){
       const proof=await signed(d,protocol,true,"mediaUpload",{...s,epoch:1,id,size:bytes.length,cipherDigest:hash(bytes)});
       return fetch(base+prefix(protocol,true)+"upload",{method:"POST",redirect:"error",headers:{origin,cookie:cookieFor(d),"content-type":NATIVE_MEDIA_CONTENT_TYPE,"x-incommon-native-media-proof":Buffer.from(JSON.stringify(proof)).toString("base64url")},body:Uint8Array.from(bytes)});
+    }
+    // Hold the user row across post-storage reauthorization. The storage
+    // callback is released only AFTER the competing lock is held, so the first
+    // exact admission cannot obtain it. No storage operation may repeat.
+    async function contendAfterStorage(kind:"put"|"get",ownerId:string,start:()=>Promise<Response>,sustained=false){
+      const barrier={started:deferred(),release:deferred()};
+      if(kind==="put")holdPut=barrier;else hold=barrier;
+      const response=start();
+      await Promise.race([barrier.started.promise,response.then(()=>{throw Error("storage did not reach contention barrier");})]);
+      const locked=deferred(),ownerRelease=deferred();holdOwnerRelease=ownerRelease;
+      const tx=db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT id FROM "user" WHERE id=${ownerId} FOR UPDATE`;
+        locked.complete();barrier.release.complete();
+        await ownerRelease.promise;
+      },{maxWait:3000,timeout:5000});
+      await Promise.race([locked.promise,tx.then(()=>{throw Error("owner lock was not acquired");})]);
+      try{
+        if(!sustained){
+          // The old immediate-fail implementation responds 409 during this
+          // window rather than reconciling; permanent contention stays denied.
+          assert.equal(await Promise.race([delay(150).then(()=>true),response.then(()=>false)]),true,"transient lock must not discard an already transferred object");
+          ownerRelease.complete();await tx;
+          return await response;
+        }
+        const denied=await response;
+        assert.equal(denied.status,409);
+        assert.deepEqual(await denied.json(),{error:"retry_required"});
+        return denied;
+      }finally{ownerRelease.complete();await tx;holdOwnerRelease=undefined;holdPut=undefined;hold=undefined;}
     }
     async function activate(protocol:2|3,coordinator:Device,others:Device[],s:Scope){
       for(const d of [coordinator,...others])await text(d,protocol,"consent",s);
@@ -106,13 +137,37 @@ test("v2 to v3 native media transition retires old storage and enforces exact se
     assert.equal((await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:next.generation}}})).seq,1,"failed old ID bind rolls back event and sequence");
     const freshBytes=randomBytes(138),reservation={...next,epoch:1,receipt:randomUUID(),size:freshBytes.length,cipherDigest:hash(freshBytes)};
     const newReserve=await media(second,3,"reserve",reservation);assert.equal(newReserve.status,200);const fresh=(await newReserve.json() as {id:string}).id;
-    assert.equal((await upload(second,3,next,fresh,freshBytes)).status,200);
+    // Non-key owner locking admits benign FK KEY SHARE transactions but still
+    // excludes an actual owner/privacy mutation. Verify compatibility on the
+    // real V3 challenge+signed status while the key-share lease remains held.
+    await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM "user" WHERE id=${b.ownerId} FOR KEY SHARE`;
+      const state=await text<{state:string}>(a,3,"status",{});assert.equal(state.state,"active");
+    },{maxWait:3000,timeout:5000});
+    const putsBefore=calls.put;
+    assert.equal((await contendAfterStorage("put",b.ownerId,()=>upload(second,3,next,fresh,freshBytes))).status,200);
+    assert.equal(calls.put,putsBefore+1,"already transferred opaque bytes are not PUT again");
+    assert.equal((await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:fresh}})).state,"complete");
+
     const event={...next,receipt:randomUUID(),bytes:opaque(),attachmentIds:[fresh]};const readData={...next,epoch:1,id:fresh,receipt:event.receipt,seq:2};
     assert.equal((await media(b,3,"read",readData)).status,404,"complete but unattached is not published");
     assert.deepEqual(await text(second,3,"send",event),{seq:2});assert.deepEqual(await text(second,3,"send",event),{seq:2});
     await text(second,3,"send",{...event,attachmentIds:[]},409);
     const visible=(await text<{events:{attachmentIds?:string[]}[]}>(a,3,"read",{...next,after:1})).events;assert.equal(visible.length,1);assert.deepEqual(visible[0]!.attachmentIds,[fresh]);
-    for(const d of [a,b]){const received=await media(d,3,"read",readData);assert.equal(received.status,200);assert.equal(received.headers.get("content-type"),NATIVE_MEDIA_CONTENT_TYPE);assert.deepEqual(Buffer.from(await received.arrayBuffer()),freshBytes);}
+    for(const d of [a,b]){
+      const getsBefore=calls.get;
+      const received=d===a?await contendAfterStorage("get",b.ownerId,()=>media(d,3,"read",readData)):await media(d,3,"read",readData);
+      assert.equal(received.status,200);assert.equal(received.headers.get("content-type"),NATIVE_MEDIA_CONTENT_TYPE);assert.deepEqual(Buffer.from(await received.arrayBuffer()),freshBytes);assert.equal(calls.get,getsBefore+1);
+    }
+    // A longer owner lock is bounded and fail-closed. It may discard the
+    // uploading opaque object, but must never publish an envelope or retry PUT.
+    const extraBytes=randomBytes(139),extraReserve=await media(second,3,"reserve",{...next,epoch:1,receipt:randomUUID(),size:extraBytes.length,cipherDigest:hash(extraBytes)});
+    assert.equal(extraReserve.status,200);const extra=(await extraReserve.json() as {id:string}).id;
+    const extraPuts=calls.put;
+    await contendAfterStorage("put",b.ownerId,()=>upload(second,3,next,extra,extraBytes),true);
+    assert.equal(calls.put,extraPuts+1);
+    assert.equal((await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:extra}})).state,"retired");
+    assert.equal((await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:next.generation}}})).seq,2);
     const reads=calls.get;
     assert.equal((await post(prefix(3,true)+"challenge",unselected,selectors(unselected,"mediaRead",readData))).status,404,"unselected same-owner device denied");assert.equal(calls.get,reads);
     assert.equal((await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:fresh}})).protocol,3);
@@ -121,5 +176,5 @@ test("v2 to v3 native media transition retires old storage and enforces exact se
     assert.equal((await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:next.generation}}})).state,"invalidated");
     assert.equal((await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:fresh}})).state,"retired");
     assert.equal((await action(b,3,"read",previouslyValid)).status,404);assert.equal(calls.get,reads);
-  }finally{hold?.release.complete();await app.close();await db.conversation.deleteMany({where:{id:conversationId}});await db.user.deleteMany({where:{id:{in:owners}}});await db.$disconnect();}
+  }finally{hold?.release.complete();holdPut?.release.complete();holdOwnerRelease?.complete();await app.close();await db.conversation.deleteMany({where:{id:conversationId}});await db.user.deleteMany({where:{id:{in:owners}}});await db.$disconnect();}
 });

@@ -33,9 +33,9 @@ class Fault extends Error {
 }
 function reject(status: number, code: string): never { throw new Fault(status, code); }
 
-/** Never mount the candidate endpoint in production, including Vercel deployments with misleading NODE_ENV. */
+/** Never mount the candidate endpoint in hosted production or preview, including misleading NODE_ENV. */
 export function nativeMlsDevicePilotOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[]): string | undefined {
-  if (env.E2EE_NATIVE_MLS_DEVICE_PILOT !== "true" || !["test", "development"].includes(env.NODE_ENV ?? "") || env.VERCEL_ENV === "production") return;
+  if (env.E2EE_NATIVE_MLS_DEVICE_PILOT !== "true" || !["test", "development"].includes(env.NODE_ENV ?? "") || ["production", "preview"].includes(env.VERCEL_ENV ?? "")) return;
   const origin = env.E2EE_NATIVE_MLS_WEB_ORIGIN;
   if (!origin || !allowed.includes(origin)) return;
   try {

@@ -6,7 +6,7 @@
 
 The server mounts `/api/secure-messages/mls/device/` only with all of these conditions:
 
-- Explicit `E2EE_NATIVE_MLS_DEVICE_PILOT=true`, and `NODE_ENV=test` or `development`. Neither production Node mode nor Vercel's production environment can mount it, including an accidental true flag.
+- Explicit `E2EE_NATIVE_MLS_DEVICE_PILOT=true`, and `NODE_ENV=test` or `development`. Neither production Node mode nor Vercel's production or preview environments can mount it, including an accidental true flag.
 - `E2EE_NATIVE_MLS_WEB_ORIGIN` exactly equals one configured CORS origin, with HTTPS (or localhost/127.0.0.1 HTTP for local testing).
 - The additive migration `20261224170000_native_mls_device_candidate` has been rehearsed and applied to the **disposable** database used for acceptance. These models are intentionally independent of Matrix identity, device, and conversation rows.
 

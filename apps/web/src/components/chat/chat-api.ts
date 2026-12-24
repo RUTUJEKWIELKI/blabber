@@ -35,6 +35,8 @@ export type ConversationSummary = {
   imageUrl: string | null;
   isPublic?: boolean;
   plaintextWritesClosed?: boolean;
+  /** Stable server-owned transport; never derived from rollout flags. */
+  transport?: "legacy" | "matrix" | "native";
   legacyArchiveVisible?: boolean;
   unreadCount: number;
   lastMessage: {
@@ -186,6 +188,7 @@ const EVENT_TYPES = [
   "channel-comment",
   "post-published",
   "notifications-changed",
+  "native-mls-hint",
 ];
 
 const realtimeHub = createRealtimeHub({

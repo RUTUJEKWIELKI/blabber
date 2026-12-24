@@ -48,6 +48,8 @@ model NativeMlsV3Member {
   bindingPublicKey String
   mlsPublicKey String
   approvals NativeMlsV3Approval[]
+  cutoverApproval NativeMlsCutoverApproval?
+  cutoverReceipts NativeMlsCutoverReceipt[]
   packages NativeMlsV3Package[]
   envelopes NativeMlsV3Envelope[]
   @@id([conversationId, generation, deviceId])

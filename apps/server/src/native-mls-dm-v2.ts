@@ -6,7 +6,7 @@ import { isUniqueViolation } from "@blabber/api/lib/prisma-errors";
 import { stepUpState } from "@blabber/api/lib/step-up";
 import { bindNativeMlsV2Media } from "./native-mls-media-binding";
 import { lockNativeMlsPair, verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
-  NativeMlsFault as Fault, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
+  NativeMlsFault as Fault, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
   type NativeMlsOptions as Options, type NativeMlsDeviceRecord as Device } from "./native-mls-dm";
 
 const PREFIX="/api/secure-messages/mls/conversation-v2/";
@@ -260,7 +260,7 @@ export function registerNativeMlsDmV2Pilot(app:FastifyInstance,{db,origin,sessio
       const actor=await session(req);require(actor,401,"session_required");require(await owner.allow(actor.userId),429,"rate_limited");
       const parsed=(route==="challenge"?requestSchema:executeSchema).safeParse(req.body);require(parsed.success,400,"invalid_request");
       const input=parsed.data;require(input.expectedOwnerId===actor.userId,403,"forbidden");
-      const result=await db.$transaction(async tx=>{
+      const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         const s=await lockNativeMlsV2Scope(tx,actor,input.deviceId,input.conversationId,origin);
         await tx.nativeMlsDmV2Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
@@ -278,7 +278,7 @@ export function registerNativeMlsDmV2Pilot(app:FastifyInstance,{db,origin,sessio
         const consumed=await tx.$executeRaw`DELETE FROM "native_mls_dm_v2_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`;
         require(consumed===1,409,"binding_invalid");
         return apply(tx,s,data,transcript,origin,actor,mediaEnabled);
-      },{maxWait:3000,timeout:5000});
+      });
       return reply.send(result);
     }catch(error){
       const fault=error instanceof Fault?error:isUniqueViolation(error)?new Fault(409,"invalid_state"):new Fault(503,"unavailable");

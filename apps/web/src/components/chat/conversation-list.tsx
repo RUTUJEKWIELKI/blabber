@@ -1,3 +1,5 @@
+import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
+import { declaredThreadTransport, retainThreadTransport, readStoredThreadTransport, storeClosedThreadTransport, THREAD_TRANSPORT_EVENT } from "@/lib/e2ee/native-thread-transport";
 import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
 import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
 import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
@@ -11,7 +13,7 @@ import {
   Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff, Plus,
   Radio, Search, SquareArrowOutUpRight, Users, X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/user-avatar";
@@ -259,6 +261,13 @@ export function ConversationList({
   const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
   const [showInvite, setShowInvite] = useState(Boolean(initialInvite));
   const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null);
+  const [transportRevision,bumpTransportRevision]=useState(0);
+  const transportFor=(item:ConversationSummary)=>retainThreadTransport(myId?readStoredThreadTransport(myId,item.id):"legacy",declaredThreadTransport(item));
+  useEffect(()=>{
+    const changed=(event:Event)=>{if(event.type==="storage"){const key=(event as StorageEvent).key;if(key!==null&&(!key.startsWith("incommon:thread-closed:v1:")||key.endsWith(":probe")))return;}bumpTransportRevision(value=>value+1);};
+    window.addEventListener("storage",changed);window.addEventListener(THREAD_TRANSPORT_EVENT,changed);
+    return()=>{window.removeEventListener("storage",changed);window.removeEventListener(THREAD_TRANSPORT_EVENT,changed);};
+  },[]);
 
   const listInput =
     folder === "archived"
@@ -341,19 +350,29 @@ export function ConversationList({
     }),
   );
 
+  useEffect(()=>{
+    if(!myId)return;
+    for(const item of [...((listQuery.data?.items??[]) as ConversationSummary[]),...((allQuery.data?.items??[]) as ConversationSummary[])]){
+      const mode=declaredThreadTransport(item);
+      if(mode!=="legacy")storeClosedThreadTransport(myId,item.id,mode);
+    }
+  },[myId,listQuery.data,allQuery.data]);
   const items = useMemo(() => {
     const raw = (listQuery.data?.items ?? []) as ConversationSummary[];
-    const matching = filterConversations(raw, query);
+    const matching = filterConversations(raw, query).map(item=>transportFor(item)!=="legacy"?{...item,lastMessage:null,lastMessageAt:null,unreadCount:0}:item);
     return sortConversations(unreadOnly ? matching.filter(item => item.unreadCount > 0) : matching);
-  }, [listQuery.data, query, unreadOnly]);
+  // Re-evaluate the non-secret closure watermark on either tab's closure event.
+  }, [listQuery.data, query, unreadOnly, myId, transportRevision]);
   const folders = useMemo(
     () => conversationFolders((allQuery.data?.items ?? []) as ConversationSummary[]),
     [allQuery.data],
   );
   const requests = (requestsQuery.data?.items ?? requestsQuery.data ?? []) as ConversationSummary[];
-  const searchHits = (globalSearch.data?.items ?? globalSearch.data ?? []) as (ChatMessage & {
-    conversationId: string;
-  })[];
+  const searchHits = ((globalSearch.data?.items ?? globalSearch.data ?? []) as (ChatMessage & { conversationId:string })[]).filter(hit=>{
+    const item=((allQuery.data?.items??[]) as ConversationSummary[]).find(candidate=>candidate.id===hit.conversationId);
+    const known=myId?readStoredThreadTransport(myId,hit.conversationId):"legacy";
+    return retainThreadTransport(known,declaredThreadTransport(item))==="legacy";
+  });
 
   // The system thread is not a DM and has no unread, archived or folder
   // state. Never synthesize a user, unread badge, timestamp or presence.
@@ -371,10 +390,13 @@ export function ConversationList({
   };
 
   const preview = (item: ConversationSummary) => {
-    if(item.plaintextWritesClosed){
+    const mode=transportFor(item);
+    if(mode==="native")return nativeCutoverCopy(language).list;
+    if(mode==="matrix"){
       const copy=secureContinuationCopy(language);
-      return item.legacyArchiveVisible?copy.archive:copy.title;
+      return item.plaintextWritesClosed&&item.legacyArchiveVisible?copy.archive:copy.title;
     }
+    if(mode!=="legacy")return t("chat.loadError");
     const kind = previewKind(item.lastMessage);
     const text =
       kind === "text"
@@ -577,7 +599,8 @@ export function ConversationList({
           <ul className="divide-y divide-border empty:hidden">
             {!listQuery.isPending && !listQuery.isError && items.map((item) => {
               const name = conversationName(item, myId) || t("contentUi.unnamedConversation");
-              const unread = item.unreadCount > 0;
+              const mode=transportFor(item);
+              const unread = mode==="legacy"&&item.unreadCount > 0;
               return (
                 <li key={item.id} className={cn(activeId === item.id && "bg-primary/5")}>
                   <div className="group flex items-center gap-1 px-2 py-1">
@@ -585,7 +608,7 @@ export function ConversationList({
                       to="/messages/$conversationId"
                       params={{ conversationId: item.id }}
                       aria-current={activeId === item.id ? "page" : undefined}
-                      aria-label={`${name}${item.plaintextWritesClosed ? `, ${preview(item)}` : ""}${unread ? `, ${t("chat.unread")}` : ""}`}
+                      aria-label={`${name}${mode!=="legacy" ? `, ${preview(item)}` : ""}${unread ? `, ${t("chat.unread")}` : ""}`}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
@@ -607,7 +630,7 @@ export function ConversationList({
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary-text" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
                           <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary-text" : "text-muted-foreground")}>
-                            {!item.plaintextWritesClosed && timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
+                            {mode==="legacy" && timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
                           </time>
                         </span>
                         <span className="flex items-center gap-2">
@@ -636,7 +659,7 @@ export function ConversationList({
                         <MoreHorizontal className="size-5" aria-hidden="true" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" sideOffset={8} className="w-56">
-                        <DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => {
+                        {(mode==="legacy"||mode==="matrix")&&<DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => {
                           if (window.matchMedia("(width < 48rem)").matches) {
                             toast.info(t("room.miniChatPhone"));
                             void navigate({ to: "/messages/$conversationId", params: { conversationId: item.id } });
@@ -646,7 +669,7 @@ export function ConversationList({
                         }}>
                           <SquareArrowOutUpRight className="size-[18px]" aria-hidden="true" />
                           {t("chat.miniChat")}
-                        </DropdownMenuItem>
+                        </DropdownMenuItem>}
                         <DropdownMenuCheckboxItem
                           className="min-h-11 cursor-pointer text-sm"
                           checked={Boolean(item.pinned)}
