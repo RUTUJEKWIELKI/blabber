@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Disposable native MLS browser acceptance. Does not connect to hosted services.
+set -euo pipefail
+[[ "${NATIVE_MLS_LOCAL_SMOKE:-}" == 1 && -z "${DEBUG:-}" && -z "${PWDEBUG:-}" ]] || {
+  echo 'Set NATIVE_MLS_LOCAL_SMOKE=1; do not enable debug logging.' >&2; exit 1;
+}
+script="$(realpath "$0")"
+# Strip inherited cloud credentials, then also guard the internal re-entry argument.
+if [[ "${1:-}" != --fixture-clean-environment ]]; then
+  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 \
+    NATIVE_MLS_PG_BIN_DIR="${NATIVE_MLS_PG_BIN_DIR:-}" NATIVE_MLS_PG_LIB_DIR="${NATIVE_MLS_PG_LIB_DIR:-}" \
+    NATIVE_MLS_POSTGRES_MODULE="${NATIVE_MLS_POSTGRES_MODULE:-}" NATIVE_MLS_CHROMIUM_PATH="${NATIVE_MLS_CHROMIUM_PATH:-}" \
+    NATIVE_MLS_SCREENSHOT_DIR="${NATIVE_MLS_SCREENSHOT_DIR:-}" bash "$script" --fixture-clean-environment
+fi
+shift
+while IFS= read -r name; do
+  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
+    *) unset "$name" ;;
+  esac
+done < <(compgen -e)
+cd "$(dirname "$script")/.."
+[[ "$#" == 0 ]] || { echo 'Configure this fixture using documented environment variables only.' >&2; exit 1; }
+: "${NATIVE_MLS_PG_BIN_DIR:?Set the PostgreSQL native bin directory.}"
+: "${NATIVE_MLS_CHROMIUM_PATH:?Set the Chromium executable path.}"
+[[ "$NATIVE_MLS_PG_BIN_DIR" = /* && -x "$NATIVE_MLS_PG_BIN_DIR/initdb" && -x "$NATIVE_MLS_PG_BIN_DIR/pg_ctl" && "$NATIVE_MLS_CHROMIUM_PATH" = /* && -x "$NATIVE_MLS_CHROMIUM_PATH" ]] || { echo 'Expected existing absolute local executable paths.' >&2; exit 1; }
+if [[ "$NATIVE_MLS_SCREENSHOT_DIR" ]]; then
+  [[ "$NATIVE_MLS_SCREENSHOT_DIR" = /* && -d "$NATIVE_MLS_SCREENSHOT_DIR" ]] || { echo 'Screenshot directory must exist and be an absolute local path.' >&2; exit 1; }
+fi
+# The toolchain autoloads local dotenv files; use a clean checkout instead.
+shopt -s nullglob
+for dir in . apps/web apps/server packages/db; do
+  for path in "$dir"/.env "$dir"/.env.*; do
+    [[ -e "$path" || -L "$path" ]] || continue
+    case "$path" in *.example|*/.env.schema) ;; *) echo 'Use a clean checkout without local .env files.' >&2; exit 1;; esac
+  done
+done
+shopt -u nullglob
+python3 - <<'PY'
+import socket, sys
+for port in (3000, 3001, 38319):
+    with socket.socket() as sock:
+        try: sock.bind(('127.0.0.1', port))
+        except OSError: sys.exit(f'Loopback port {port} is already in use; no fixture was started.')
+PY
+umask 077
+tmp=$(mktemp -d /tmp/incommon-native-mls-fixture.XXXXXXXX)
+local_pg() { local command="$1"; shift; LD_LIBRARY_PATH="${NATIVE_MLS_PG_LIB_DIR:-}" "$NATIVE_MLS_PG_BIN_DIR/$command" "$@"; }
+pid_api= pid_web= started_pg=false
+cleanup() {
+  for pid in "$pid_api" "$pid_web"; do if [[ "$pid" ]]; then kill "$pid" 2>/dev/null || true; fi; done
+  for pid in "$pid_api" "$pid_web"; do if [[ "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi; done
+  if "$started_pg"; then local_pg pg_ctl -D "$tmp/pg" stop -m fast -w >/dev/null 2>&1 || true; fi
+  python3 - "$tmp" <<'PY'
+import pathlib, shutil, sys
+p=pathlib.Path(sys.argv[1]); assert p.parent==pathlib.Path('/tmp') and p.name.startswith('incommon-native-mls-fixture.')
+shutil.rmtree(p, ignore_errors=True)
+PY
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export HOME="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_DATA_HOME="$tmp/data" XDG_RUNTIME_DIR="$tmp/runtime"
+mkdir -p "$XDG_RUNTIME_DIR"
+export CI=true NODE_ENV=test SERVER_LISTEN_SCOPE=local PORT=3000 BETA_INVITE_ONLY=false WORKER_DISABLED=true HIBP_CHECK_ENABLED=false
+export VARLOCK_TELEMETRY_DISABLED=1 CHECKPOINT_DISABLE=1 DO_NOT_TRACK=1 PH_OPT_OUT=true
+export BETTER_AUTH_URL=http://localhost:3000 CORS_ORIGIN=http://localhost:3001 POLAR_SUCCESS_URL=http://localhost:3001 VITE_SERVER_URL=http://localhost:3000
+export BETTER_AUTH_SECRET="$(openssl rand -hex 32)" POLAR_ACCESS_TOKEN=fixture-absent
+export E2EE_NATIVE_MLS_DEVICE_PILOT=true E2EE_NATIVE_MLS_DM_PILOT=true E2EE_NATIVE_MLS_WEB_ORIGIN=http://localhost:3001 VITE_E2EE_NATIVE_MLS_DM_PILOT=true
+export E2EE_MATRIX_BOUND_ENABLED=false E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED=false VITE_E2EE_EXPERIMENTAL=false VITE_E2EE_ACCOUNT_ENABLED=false VITE_E2EE_CONVERSATION_CUTOVER_ENABLED=false
+pw="$(openssl rand -hex 16)"
+printf '%s\n' "$pw" > "$tmp/pw"
+export DATABASE_URL="postgresql://blabber:$pw@127.0.0.1:38319/blabber_test?schema=public"
+local_pg initdb -U blabber -D "$tmp/pg" -A scram-sha-256 --pwfile="$tmp/pw" -E UTF8 --locale=C >"$tmp/init.log" 2>&1
+local_pg pg_ctl -D "$tmp/pg" -l "$tmp/pg.log" -o "-h 127.0.0.1 -p 38319 -c unix_socket_directories=''" start -w >/dev/null
+started_pg=true
+if [[ -x "$NATIVE_MLS_PG_BIN_DIR/createdb" && -x "$NATIVE_MLS_PG_BIN_DIR/psql" ]]; then
+  PGPASSWORD="$pw" LD_LIBRARY_PATH="${NATIVE_MLS_PG_LIB_DIR:-}" "$NATIVE_MLS_PG_BIN_DIR/createdb" -h 127.0.0.1 -p 38319 -U blabber blabber_test
+  for migration in packages/db/prisma/migrations/*/migration.sql; do
+    PGPASSWORD="$pw" LD_LIBRARY_PATH="${NATIVE_MLS_PG_LIB_DIR:-}" "$NATIVE_MLS_PG_BIN_DIR/psql" -h 127.0.0.1 -p 38319 -U blabber -d blabber_test -v ON_ERROR_STOP=1 -f "$migration" >>"$tmp/migrate.log" 2>&1
+  done
+else
+  # Embedded PostgreSQL packages omit psql/createdb. Use an existing local postgres.js module.
+  : "${NATIVE_MLS_POSTGRES_MODULE:?Set an absolute path to the installed postgres.js module entrypoint when psql is unavailable.}"
+  [[ "$NATIVE_MLS_POSTGRES_MODULE" = /* && -f "$NATIVE_MLS_POSTGRES_MODULE" ]] || { echo 'Expected an installed local postgres.js entrypoint.' >&2; exit 1; }
+  node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+const url = new URL(process.env.DATABASE_URL);
+assert.equal(url.hostname, "127.0.0.1"); assert.equal(url.port, "38319"); assert.equal(url.pathname, "/blabber_test"); assert.equal(url.username, "blabber");
+url.search = "";
+const adminUrl = new URL(url); adminUrl.pathname = "/postgres";
+const { default: postgres } = await import(pathToFileURL(process.env.NATIVE_MLS_POSTGRES_MODULE).href);
+const admin = postgres(adminUrl.href, { max: 1, prepare: false });
+try { await admin`CREATE DATABASE blabber_test`; } finally { await admin.end(); }
+const db = postgres(url.href, { max: 1, prepare: false });
+try {
+  const dir = "packages/db/prisma/migrations";
+  const migrations = (await readdir(dir, { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort();
+  for (const migration of migrations) await db.unsafe(await readFile(`${dir}/${migration}/migration.sql`, "utf8")).simple();
+} finally { await db.end(); }
+JS
+fi
+echo 'All checked-in migration SQL applied to fresh disposable PostgreSQL.'
+(cd apps/server; exec node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) >"$tmp/api.log" 2>&1 & pid_api=$!
+(cd apps/web; exec node node_modules/vite/bin/vite.js --config native-mls-browser-test.config.ts --mode test) >"$tmp/web.log" 2>&1 & pid_web=$!
+for i in $(seq 1 60); do
+  if curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null; then break; fi
+  kill -0 "$pid_api" "$pid_web" 2>/dev/null || { echo 'Disposable native MLS app exited.' >&2; exit 1; }
+  sleep 1
+done
+curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
+(cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-browser.mjs; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-dm-ui-browser.mjs)

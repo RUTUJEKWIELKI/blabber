@@ -1,0 +1,28 @@
+# Native MLS pilot: disposable browser acceptance
+
+This acceptance fixture checks the local-only native MLS fixed private-text DM candidate. It uses real Better Auth sessions, Fastify routes, PostgreSQL and the pinned browser Wire MLS implementation. **It is not a cryptographic audit, a production readiness endorsement or evidence that ordinary Incommon conversations are E2EE.** Do not point it at any hosted instance or database.
+
+## Run the fixture
+
+Use a clean checkout containing both the native backend and frontend changes, with the locked pnpm dependencies installed and the Prisma client generated. Install a local Chromium executable and PostgreSQL 16 binaries; Node.js, Python 3, OpenSSL and curl must also be available on `PATH`. Run from that checkout:
+
+```sh
+NATIVE_MLS_LOCAL_SMOKE=1 \
+NATIVE_MLS_PG_BIN_DIR=/absolute/path/to/postgresql/bin \
+NATIVE_MLS_CHROMIUM_PATH=/absolute/path/to/chromium \
+bash scripts/native-mls-local-browser.sh
+```
+
+Optional environment variables:
+
+- `NATIVE_MLS_PG_LIB_DIR`: PostgreSQL native shared-library directory, if required by the local distribution.
+- `NATIVE_MLS_POSTGRES_MODULE`: absolute path to the installed `postgres` JavaScript module entrypoint (for an embedded PostgreSQL distribution without `createdb` and `psql`). The fixture does not install or download a driver.
+- `NATIVE_MLS_SCREENSHOT_DIR`: existing absolute local directory for two screenshots of the synthetic desktop and 390px mobile test conversations.
+
+The fixture strips inherited credentials, refuses checkouts with local `.env` files, checks that the fixed test ports are free, and creates a new password-protected database in a disposable local PostgreSQL cluster. It applies the checked-in migration SQL to the new database, starts a loopback-only Fastify API and test-mode Vite server, and removes only its disposable cluster and processes on exit. This is a throwaway schema fixture, not a production migration-history rehearsal. The Vite configuration's blank test document is middleware available only under this guarded configuration; there is no corresponding public production asset. Playwright intercepts and rejects HTTP requests outside the two loopback origins. No Synapse, Caddy, Matrix or hosted services are required.
+
+The first test (`apps/server/test/native-mls-dm-browser.mjs`) calls the real browser client API in two isolated Chromium contexts. The second (`apps/server/test/native-mls-dm-ui-browser.mjs`) uses ordinary signup and onboarding, a canonical private conversation, the explicit experimental encrypted-chat link, visible fingerprint comparison, explicit bilateral consent and the mounted composer at desktop/mobile sizes. Both verify actual two-way encryption/decryption, reload and ciphertext-only delivery to the server. They refuse a wrong fingerprint, do not allow encrypted sending before the necessary consent/verification and check that newly encrypted text is absent from ordinary message history and outbound API POST bodies. The UI test deliberately sends one ordinary message first, then verifies that its unchanged legacy history remains separately available with a clear warning after both encrypted turns.
+
+## Boundaries
+
+The fixture runs the development server in test mode; it does not exercise a production bundle, live hosted services, Safari/Firefox, dynamic group membership, attachment encryption, multi-device recovery, all key-loss scenarios or every hostile-server protocol transcript. It cannot establish that the overall product or general-purpose native pilot is safe to enable on production. Keep the existing default-off and hosted-origin restrictions.
