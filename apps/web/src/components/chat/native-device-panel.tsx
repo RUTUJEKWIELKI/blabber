@@ -97,6 +97,6 @@ export function NativeDevicePanel({ ownerId }: { ownerId: string }) {
         </li>)}
       </ul>
     </section>}
-    <NativeHistoryArchiveEntry ownerId={ownerId}/>
+    <NativeHistoryArchiveEntry ownerId={ownerId} anchorId="native-history-archive" initiallyOpen={typeof location!=="undefined"&&location.hash==="#native-history-archive"}/>
   </section>;
 }

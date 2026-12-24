@@ -46,6 +46,7 @@ import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
 import { declaredThreadTransport, retainThreadTransport, readWritableThreadTransport, storeClosedThreadTransport, parseStoredThreadTransport, threadTransportStorageKey, THREAD_TRANSPORT_EVENT, type ThreadTransport } from "@/lib/e2ee/native-thread-transport";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { NativeRequiredThread } from "./native-required-thread";
 import { NativeClosedThread } from "./native-closed-thread";
 import { NativeCutoverSetup } from "./native-cutover-gate";
@@ -199,14 +200,14 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   },[myId,conversationId]);
   const onChanged=()=>{void conversationQuery.refetch();void queryClient.invalidateQueries({queryKey:[["chat"]]});};
   const onNativeClosed=()=>{const persisted=storeClosedThreadTransport(myId,conversationId,"native");setObserved(previous=>retainThreadTransport(previous,persisted));onChanged();};
-  useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});}});
+  useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});void queryClient.invalidateQueries({queryKey:["native-held-schedules",myId,conversationId]});}});
   if(conversationQuery.isPending)return <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
     {showBack&&<Link to="/messages" aria-label={t("chat.backToList")} className="grid min-h-11 min-w-11 place-items-center rounded-lg lg:hidden"><ArrowLeft className="size-5" aria-hidden="true"/></Link>}
     <Skeleton className="h-11 w-48 max-w-full"/><Skeleton className="h-16 w-3/4"/><Skeleton className="ml-auto h-16 w-2/3"/>
   </div>;
   if(conversationQuery.isError||!conversation)return <div className="px-4 py-10 text-center"><p role="alert" className="text-sm text-destructive">{t("chat.loadError")}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={()=>void conversationQuery.refetch()}>{t("common.tryAgain")}</Button>{showBack&&<Button type="button" variant="ghost" className="min-h-11 lg:hidden" render={<Link to="/messages"/>}>{t("chat.backToList")}</Button>}</div></div>;
-  if(props.compact&&mode==="native-required")return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).required}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeRequiredCopy(language).setup}</Link></section>;
-  if(mode==="native-required")return <NativeRequiredThread ownerId={myId} conversationId={conversationId} conversation={conversation} showBack={showBack} onChanged={onChanged}/>;
+  if(props.compact&&(mode==="native-required"||mode==="native-policy-required"))return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{mode==="native-policy-required"&&conversation.nativePolicyConverted!==true?nativeRequiredLegacyCopy(language).frozen:nativeRequiredCopy(language).required}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeRequiredCopy(language).setup}</Link></section>;
+  if(mode==="native-required"||mode==="native-policy-required")return <NativeRequiredThread policyMode={mode==="native-policy-required"} ownerId={myId} conversationId={conversationId} conversation={conversation} showBack={showBack} onChanged={onChanged}/>;
   if(props.compact&&mode!=="legacy"&&mode!=="matrix")return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeCutoverCopy(language).list}</Link></section>;
   if(mode!=="legacy"&&mode!=="matrix")return <NativeClosedThread ownerId={myId} conversationId={conversationId} conversation={conversation} mode={mode} showBack={showBack} onChanged={onChanged}/>;
   return <ScopedThread {...props} conversationQuery={conversationQuery} forcedMatrixClosed={mode==="matrix"} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/>;

@@ -180,21 +180,117 @@ describe("native-required transport is immutable and is not a historical cutover
     await ledger.observe(null, head, null, now + 2, true, true);
     await ledger.observe(null, next, null, now + 3, true, true);
     expect(ledger.marker).toBeNull();
-    await expect(ledger.observe(null, next, null, now + 4, true, false)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    await expect(
+      ledger.observe(null, next, null, now + 4, true, false),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
     await expect(open(store)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
   });
   it("rejects changing an observed open or historic-cutover transport into required", async () => {
     for (const prior of [null, marker]) {
       const ledger = await open(new Memory());
       await ledger.observe(prior, head, null, now);
-      await expect(ledger.observe(null, head, null, now + 1, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+      await expect(
+        ledger.observe(null, head, null, now + 1, true, true),
+      ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
     }
   });
   it("rejects fabricated historical closure proof and pre-existing pending approval", async () => {
     const ledger = await open(new Memory());
-    await expect(ledger.observe(marker, head, null, now, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    await expect(
+      ledger.observe(marker, head, null, now, true, true),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
     const pending = await open(new Memory());
     const payload = await pending.begin(head, tag, receipt, now);
-    await expect(pending.observe(null, head, payload, now + 1, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    await expect(
+      pending.observe(null, head, payload, now + 1, true, true),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+  });
+});
+
+describe("mandatory existing-chat policy versus historic signed closure", () => {
+  const policy = {
+    policyId: "private-human-v1" as const,
+    archiveClosedAt: "2026-12-24T18:00:00.000Z",
+    requiredAt: "2026-12-24T18:02:00.000Z",
+    legacyUploadDrainUntil: "2026-12-24T18:03:00.000Z",
+    predecessor: head,
+  };
+  it("allows an open thread to become policy-required and retires the old activation intent", async () => {
+    const store = new Memory();
+    let ledger = await open(store);
+    await ledger.observe(null, head, null, now);
+    await ledger.begin(head, tag, receipt, now + 1);
+    await ledger.observe(null, head, null, now + 2, false, false, policy, head);
+    expect(ledger.pending).toBeNull();
+    expect(ledger.marker).toBeNull();
+    expect(ledger.legacyMarker).toEqual(policy);
+    expect(ledger.expired).toBe(false);
+    ledger = await open(store);
+    await ledger.observe(null, next, null, now + 3, true, false, policy, next);
+    expect(ledger.legacyMarker).toEqual(policy);
+    await expect(ledger.begin(next, tag, other, now + 4)).rejects.toThrow();
+    await expect(ledger.observe(null, next, null, now + 5)).rejects.toThrow(
+      "NATIVE_CUTOVER_QUARANTINED",
+    );
+    await expect(open(store)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+  });
+  it("blocks any marker equivocation, premature materialization or invented predecessor", async () => {
+    for (const altered of [
+      { ...policy, archiveClosedAt: "2026-12-24T18:00:01.000Z" },
+      { ...policy, requiredAt: "2026-12-24T18:02:01.000Z" },
+      { ...policy, legacyUploadDrainUntil: null },
+      { ...policy, predecessor: null },
+      { ...policy, predecessor: next },
+      { ...policy, policyId: "other" } as unknown as typeof policy,
+    ]) {
+      const ledger = await open(new Memory());
+      await ledger.observe(null, head, null, now, false, false, policy, head);
+      await expect(
+        ledger.observe(null, next, null, now + 1, true, false, altered, next),
+      ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    }
+    const missing = await open(new Memory());
+    await expect(
+      missing.observe(
+        null,
+        head,
+        null,
+        now,
+        false,
+        false,
+        { ...policy, predecessor: null },
+        head,
+      ),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    const impossible = await open(new Memory());
+    await expect(
+      impossible.observe(
+        null,
+        head,
+        null,
+        now,
+        false,
+        false,
+        { ...policy, requiredAt: "2026-12-24T17:59:59.000Z" },
+        head,
+      ),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+  });
+  it("never relabels birth/historical markers or accepts historical approval in policy mode", async () => {
+    const birth = await open(new Memory());
+    await birth.observe(null, null, null, now, false, true);
+    await expect(
+      birth.observe(null, head, null, now + 1, false, false, policy),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    const historic = await open(new Memory());
+    await historic.observe(marker, head, null, now);
+    await expect(
+      historic.observe(null, head, null, now + 1, false, false, policy),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    const own = await open(new Memory());
+    const payload = await own.begin(head, tag, receipt, now);
+    await expect(
+      own.observe(null, head, payload, now + 1, true, false, policy),
+    ).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
   });
 });

@@ -1,4 +1,5 @@
 import { readChatPushRecipients } from "./chat-push";
+import { effectivePlaintextClosed } from "./native-private-chat";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
 import { deletionDue, latestDeletionOrder } from "./account";
 import { canWriteInConversation, pushRecipientIds } from "./chat";
@@ -42,7 +43,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
       SELECT id FROM "message"
       WHERE id = ${messageId} AND "scheduledAt" <= ${now} AND "deletedAt" IS NULL
         AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
-        AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id="message"."conversationId" AND NOT c."plaintextWritesClosed")
+        AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id="message"."conversationId" AND NOT incommon_effective_plaintext_closed(c.id))
       FOR UPDATE SKIP LOCKED
     `;
     if (!rows.length) return null;
@@ -56,7 +57,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
       },
     });
     const { conversationId, senderId } = message;
-    if (message.conversation.plaintextWritesClosed) return null;
+    if (await effectivePlaintextClosed(tx, conversationId, message.conversation.plaintextWritesClosed)) return null;
     if (meta) {
       const updated = await tx.messageMeta.updateMany({
         where: { messageId, publishedAt: null },
@@ -103,6 +104,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
   });
   if (!claimed) return false;
   const { message, recipientIds } = claimed;
+  if (await effectivePlaintextClosed(db, message.conversationId)) return false;
   publish(recipientIds, {
     type: "message",
     conversationId: message.conversationId,
@@ -126,7 +128,7 @@ export async function publishDueMessages(
     WHERE m."scheduledAt" <= ${now} AND m."deletedAt" IS NULL
       AND (m."expiresAt" IS NULL OR m."expiresAt" > ${now})
       AND meta."publishedAt" IS NULL
-      AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id=m."conversationId" AND NOT c."plaintextWritesClosed")
+      AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id=m."conversationId" AND NOT incommon_effective_plaintext_closed(c.id))
     ORDER BY m."scheduledAt", m.id
     LIMIT 100
   `;
@@ -207,8 +209,12 @@ export async function cleanupExpired(
   // Lock the bounded batch before gathering media keys. Commit expiry and
   // its durable GC handoff together; a failed enqueue must be retriable.
   const messages = await db.$transaction(async (tx: Db) => {
+    // Do not invert the parent→policy lock order. The held predicate
+    // excludes pending legacy drafts and the database deletion guard rolls
+    // back a stale cleanup transaction if freeze wins after this scan.
     const rows = await tx.$queryRaw`
       SELECT id, "mediaUrl" FROM "message" WHERE "expiresAt" <= ${now}
+      AND NOT incommon_native_existing_held(id)
       ORDER BY "expiresAt", id LIMIT 200 FOR UPDATE SKIP LOCKED
     `;
     if (!rows.length) return { count: 0, queued: 0 };
@@ -735,6 +741,10 @@ export async function runPushSend(
   let gone = 0;
   const failedIds: string[] = [];
   for (const subscription of subscriptions) {
+    // Re-check after subscription lookup and between sequential deliveries;
+    // a queued old hint must not be emitted by a worker after global freeze.
+    if (chat && payload.messageId &&
+        !(await readChatPushRecipients(db, payload.messageId, [subscription.userId], deps.now ?? new Date())).length) continue;
     const result = await sendPush(
       subscription,
       display,

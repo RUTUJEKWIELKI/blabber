@@ -48,7 +48,7 @@ test("group and channel invitations require live recipient consent on PostgreSQL
   });
   await t.test("only the recipient can list or accept, and no content or private metadata is projected", async () => {
     const [request] = await list(user);
-    assert.deepEqual(Object.keys(request!).sort(), ["id","type","name","inviterName","inviterUsername","expiresAt","transport"].sort());
+    assert.deepEqual(Object.keys(request!).sort(), ["id","type","name","inviterName","inviterUsername","expiresAt","transport","nativePolicyConverted"].sort());
     await assert.rejects(inbox(other).list({ viewerId: user }), { code: "FORBIDDEN" });
     await assert.rejects(inbox(other).respond({ viewerId: user, id: request!.id, action: "accept" }), { code: "FORBIDDEN" });
     assert.equal((await respond(other, request!.id, "accept")).conversationId, null);

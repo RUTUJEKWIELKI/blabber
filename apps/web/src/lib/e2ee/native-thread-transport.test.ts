@@ -48,6 +48,22 @@ describe("ordinary thread transport fence",()=>{
  expect(storeClosedThreadTransport(owner,conversation,"legacy",storage)).toBe("native-required");
  expect(storeClosedThreadTransport(owner,conversation,"native",storage)).toBe("closed-conflict");
  });
+ it("freezes before the conversation marker and never falls back to ordinary after reload",()=>{
+  const storage=memory(), gap={transport:"native-policy-required",nativePolicyConverted:false,plaintextWritesClosed:false,legacyArchiveVisible:true};
+  const converted={...gap,nativePolicyConverted:true,plaintextWritesClosed:true};
+  expect(declaredThreadTransport(gap)).toBe("native-policy-required");
+  expect(declaredThreadTransport(converted)).toBe("native-policy-required");
+  expect(storeClosedThreadTransport(owner,conversation,declaredThreadTransport(gap),storage)).toBe("native-policy-required");
+  expect(readWritableThreadTransport(owner,conversation,storage)).toBe("native-policy-required");
+  expect(storeClosedThreadTransport(owner,conversation,"legacy",storage)).toBe("native-policy-required");
+  expect(canShowNativeLegacyArchive("native-policy-required",gap)).toBe(false);
+  expect(canShowNativeLegacyArchive("native-policy-required",converted)).toBe(true);
+  expect(canShowNativeLegacyArchive("native-policy-required",{...converted,plaintextWritesClosed:false})).toBe(false);
+  expect(canShowNativeLegacyArchive("native-policy-required",{...converted,legacyArchiveVisible:false})).toBe(false);
+  expect(retainThreadTransport("native-policy-required","native-required")).toBe("closed-conflict");
+  expect(retainThreadTransport("native-policy-required","native")).toBe("closed-conflict");
+  expect(retainThreadTransport("native-policy-required","matrix")).toBe("closed-conflict");
+ });
  it("fails closed on unavailable storage, failed writes or malformed persisted values",()=>{
   const inaccessible={getItem:()=>{throw Error("denied");},setItem:()=>{throw Error("denied");},removeItem:()=>{throw Error("denied");}};
   expect(readStoredThreadTransport(owner,conversation,inaccessible)).toBe("closed-conflict");

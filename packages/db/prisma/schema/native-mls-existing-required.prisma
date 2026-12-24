@@ -1,0 +1,62 @@
+/// Durable product-wide freeze, explicitly activated only in an authorized
+/// disposable local candidate. Completion does not imply active MLS readiness.
+model NativeMlsExistingPolicy {
+  id String @id
+  state String @default("disabled")
+  frozenAt DateTime?
+  completedAt DateTime?
+  required NativeMlsExistingRequired[]
+  canceledSchedules NativeMlsCanceledSchedule[]
+
+  @@map("native_mls_existing_policy")
+}
+
+/// Immutable archive-selection marker, distinct from birth or historic cutover.
+model NativeMlsExistingRequired {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  policyId String
+  policy NativeMlsExistingPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archiveClosedAt DateTime
+  requiredAt DateTime @default(now())
+  legacyUploadDrainUntil DateTime?
+  predecessorGeneration Int?
+  predecessorGroupId String?
+  predecessorRosterHash String?
+  creationWitness String
+  audience NativeMlsExistingArchiveAudience[]
+  canceledSchedules NativeMlsCanceledSchedule[]
+
+  @@index([policyId])
+  @@map("native_mls_existing_required")
+}
+
+model NativeMlsExistingArchiveAudience {
+  conversationId String
+  required NativeMlsExistingRequired @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: Restrict)
+  userId String
+  entitlementAtFence String
+
+  @@id([conversationId,userId])
+  @@index([userId,conversationId])
+  @@map("native_mls_existing_archive_audience")
+}
+
+/// Sender-only held, never published legacy schedule; original content stays
+/// in Message under strict ACL, without copying or silently deleting it.
+model NativeMlsCanceledSchedule {
+  messageId String @id
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversationId String
+  required NativeMlsExistingRequired @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: Restrict)
+  senderId String
+  policyId String
+  policy NativeMlsExistingPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  canceledAt DateTime @default(now())
+  reason String
+
+  @@index([senderId,conversationId])
+  @@index([conversationId])
+  @@index([policyId])
+  @@map("native_mls_canceled_schedule")
+}

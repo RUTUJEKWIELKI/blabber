@@ -84,6 +84,8 @@ async function scope(tx:Tx, actor:Actor, callerDevice:string,conversationId:stri
     AND EXISTS (SELECT 1 FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p."userId"=${actor.userId} AND p.status='active')
     FOR UPDATE OF c`;
   require(allowed.length===1,404,"not_found");
+  const [{frozen}]=await tx.$queryRaw<[{frozen:boolean}]>`SELECT incommon_native_existing_frozen_locked(${conversationId}) AS frozen`;
+  require(!frozen,404,"not_found");
   const conversation=await tx.conversation.findUnique({where:{id:conversationId},select:{
     type:true,isPublic:true,spaceId:true,plaintextWritesClosed:true,participants:{select:{userId:true,status:true,role:true}},
   }});

@@ -6,12 +6,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { NativeGroupPanel, NATIVE_GROUP_POLL_MS } from "./native-group-panel";
 const mock = vi.hoisted(() => ({
   nativeGroup: vi.fn(),
   cutoverEnabled: vi.fn(() => false),
+  mediaEnabled: vi.fn(() => false),
   stepUp: vi.fn(),
   eventHandler: undefined as ((event: { type: string }) => void) | undefined,
 }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/e2ee/native-group", () => ({ nativeGroup: mock.nativeGroup }));
 vi.mock("@/lib/e2ee/native-dm-config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/e2ee/native-dm-config")>()),
   nativeGroupCutoverEnabled: mock.cutoverEnabled,
+  nativeGroupMediaEnabled: mock.mediaEnabled,
 }));
 vi.mock("@/lib/step-up", () => ({ requestStepUp: mock.stepUp }));
 vi.mock("./chat-api", () => ({
@@ -79,6 +81,7 @@ const fp = "F".repeat(42) + "A";
 beforeEach(() => {
   vi.clearAllMocks();
   mock.cutoverEnabled.mockReturnValue(false);
+  mock.mediaEnabled.mockReturnValue(false);
   mock.eventHandler = undefined;
 });
 afterEach(() => vi.useRealTimers());
@@ -362,7 +365,9 @@ it("step-up is an identity check only; a user must explicitly refresh the pendin
 
 it("required-from-birth mode stays locked pending verification and never offers historic cutover", async () => {
   mock.cutoverEnabled.mockReturnValue(true);
-  const closed = vi.fn(), changed = vi.fn(), user = userEvent.setup();
+  const closed = vi.fn(),
+    changed = vi.fn(),
+    user = userEvent.setup();
   const base = snapshot();
   const required = {
     nativeRequired: true,
@@ -374,44 +379,278 @@ it("required-from-birth mode stays locked pending verification and never offers 
   };
   mock.nativeGroup.mockResolvedValue({
     ...base,
-    status: {...base.status,...required},
+    status: { ...base.status, ...required },
   });
-  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredPending onNativeClosed={closed} onCutoverChanged={changed}/>);
-  const request = await screen.findByRole("button",{name:"Create encrypted group"});
+  render(
+    <NativeGroupPanel
+      ownerId={owner}
+      conversationId={conversation}
+      closedNative
+      requiredPending
+      onNativeClosed={closed}
+      onCutoverChanged={changed}
+    />,
+  );
+  const request = await screen.findByRole("button", {
+    name: "Create encrypted group",
+  });
   expect(request).toBeDisabled();
-  expect(screen.queryByRole("textbox",{name:"Write a message…"})).not.toBeInTheDocument();
-  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
-  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{kind:"poll",requireNativeRequired:true});
-  mock.nativeGroup.mockResolvedValue(activeSnapshot({},required));
-  await user.click(screen.getByRole("button",{name:"Check device and refresh"}));
-  expect(await screen.findByText("Verified encrypted group is ready")).toBeInTheDocument();
-  expect(screen.getByRole("textbox",{name:"Write a message…"})).toBeInTheDocument();
-  expect(screen.queryByText("Ordinary sending is permanently closed.")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("textbox", { name: "Write a message…" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Approve closing ordinary messages" }),
+  ).not.toBeInTheDocument();
+  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner, conversation, {
+    kind: "poll",
+    requireNativeRequired: true,
+  });
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({}, required));
+  await user.click(
+    screen.getByRole("button", { name: "Check device and refresh" }),
+  );
+  expect(
+    await screen.findByText("Verified encrypted group is ready"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("textbox", { name: "Write a message…" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("Ordinary sending is permanently closed."),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Approve closing ordinary messages" }),
+  ).not.toBeInTheDocument();
   expect(closed).not.toHaveBeenCalled();
   expect(changed).not.toHaveBeenCalled();
 });
 
-it("fails closed if a required thread receives a different, historic or legacy transport",async()=>{
-  mock.nativeGroup.mockResolvedValue(activeSnapshot({},{
-    nativeRequired:false,plaintextWritesClosed:true,cutoverAvailable:false,
-  }));
-  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredPending/>);
+it("fails closed if a required thread receives a different, historic or legacy transport", async () => {
+  mock.nativeGroup.mockResolvedValue(
+    activeSnapshot(
+      {},
+      {
+        nativeRequired: false,
+        plaintextWritesClosed: true,
+        cutoverAvailable: false,
+      },
+    ),
+  );
+  render(
+    <NativeGroupPanel
+      ownerId={owner}
+      conversationId={conversation}
+      closedNative
+      requiredPending
+    />,
+  );
   expect(await screen.findByRole("alert")).toBeInTheDocument();
-  expect(screen.queryByRole("textbox",{name:"Write a message…"})).not.toBeInTheDocument();
-  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("textbox", { name: "Write a message…" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Approve closing ordinary messages" }),
+  ).not.toBeInTheDocument();
 });
 
-it("loads an explicitly bounded earlier window without requesting another generation or signing consent",async()=>{
-  const user=userEvent.setup();
-  const recent = [{seq:51,deviceId:peer.deviceId,text:"recent fixture"}];
-  mock.nativeGroup.mockResolvedValue(activeSnapshot({messages:recent,hasEarlierMessages:true}));
-  render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
-  await user.click(screen.getByRole("button",{name:"Check device and refresh"}));
-  const earlier=await screen.findByRole("button",{name:"Load earlier messages"});
-  mock.nativeGroup.mockResolvedValue(activeSnapshot({messages:[{seq:1,deviceId:peer.deviceId,text:"earlier fixture"},...recent],hasEarlierMessages:false}));
+it("loads an explicitly bounded earlier window without requesting another generation or signing consent", async () => {
+  const user = userEvent.setup();
+  const recent = [{ seq: 51, deviceId: peer.deviceId, text: "recent fixture" }];
+  mock.nativeGroup.mockResolvedValue(
+    activeSnapshot({ messages: recent, hasEarlierMessages: true }),
+  );
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+  await user.click(
+    screen.getByRole("button", { name: "Check device and refresh" }),
+  );
+  const earlier = await screen.findByRole("button", {
+    name: "Load earlier messages",
+  });
+  mock.nativeGroup.mockResolvedValue(
+    activeSnapshot({
+      messages: [
+        { seq: 1, deviceId: peer.deviceId, text: "earlier fixture" },
+        ...recent,
+      ],
+      hasEarlierMessages: false,
+    }),
+  );
   await user.click(earlier);
   expect(await screen.findByText("earlier fixture")).toBeInTheDocument();
-  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{kind:"history",expectedHead:head,historyLimit:100});
-  expect(screen.queryByRole("button",{name:"Load earlier messages"})).not.toBeInTheDocument();
+  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner, conversation, {
+    kind: "history",
+    expectedHead: head,
+    historyLimit: 100,
+  });
+  expect(
+    screen.queryByRole("button", { name: "Load earlier messages" }),
+  ).not.toBeInTheDocument();
+});
+
+describe("existing mandatory encryption UI", () => {
+  const policy = {
+    policyId: "private-human-v1" as const,
+    archiveClosedAt: "2026-12-24T18:00:00.000Z",
+  };
+  const archive = {
+    ...policy,
+    requiredAt: "2026-12-24T18:01:00.000Z",
+    legacyUploadDrainUntil: "2026-12-24T18:03:00.000Z",
+    predecessor: null,
+  };
+  const policyStatus = {
+    nativeRequired: false,
+    nativeRequiredLegacy: true,
+    nativeRequiredLegacyArchive: archive,
+    plaintextWritesClosed: true,
+    nativeCutover: null,
+    cutoverAvailable: false,
+    cutoverBlocked: null,
+    activationApprovals: [],
+    activationApprovedDeviceIds: [],
+    legacyUploadDrainPending: true,
+  };
+  it("binds a deliberate fresh request to the exact observed migration marker", async () => {
+    mock.cutoverEnabled.mockReturnValue(true);
+    const user = userEvent.setup(),
+      base = snapshot();
+    mock.nativeGroup.mockResolvedValue({
+      ...base,
+      status: { ...base.status, ...policyStatus },
+    });
+    render(
+      <NativeGroupPanel
+        ownerId={owner}
+        conversationId={conversation}
+        closedNative
+        requiredLegacy
+      />,
+    );
+    const request = await screen.findByRole("button", {
+      name: "Create encrypted group",
+    });
+    expect(request).toBeDisabled();
+    expect(
+      screen.queryByRole("textbox", { name: "Write a message…" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Approve closing ordinary messages",
+      }),
+    ).not.toBeInTheDocument();
+    expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner, conversation, {
+      kind: "poll",
+      requireNativeRequiredLegacy: true,
+    });
+    for (const device of [peer, third]) {
+      await user.click(screen.getByRole("checkbox", { name: device.deviceId }));
+      await user.type(
+        screen.getByLabelText(
+          `${nativeGroupCopy("en").verify}: ${device.deviceId}`,
+        ),
+        fp,
+      );
+    }
+    await user.click(request);
+    expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner, conversation, {
+      kind: "request",
+      selectedDeviceIds: [self.deviceId, peer.deviceId, third.deviceId].sort(),
+      fingerprints: { [peer.deviceId]: fp, [third.deviceId]: fp },
+      expectedHead: null,
+      requireNativeRequiredLegacy: true,
+      expectedNativeRequiredLegacyPolicy: policy,
+    });
+  });
+  it("allows verified encrypted text, but blocks file controls until authoritative legacy upload drain ends", async () => {
+    const user = userEvent.setup();
+    mock.mediaEnabled.mockReturnValue(true);
+    mock.nativeGroup.mockResolvedValue(activeSnapshot({}, policyStatus));
+    render(
+      <NativeGroupPanel
+        ownerId={owner}
+        conversationId={conversation}
+        closedNative
+        requiredLegacy
+      />,
+    );
+    expect(
+      await screen.findByText("Verified encrypted group is ready"),
+    ).toBeInTheDocument();
+    const attach = screen.getByRole("button", { name: "Attach a file" });
+    expect(attach).toBeDisabled();
+    expect(
+      screen.queryByText("Ordinary sending is permanently closed."),
+    ).not.toBeInTheDocument();
+    const composer = screen.getByRole("textbox", { name: "Write a message…" });
+    await user.type(composer, "new native text");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner, conversation, {
+      kind: "send",
+      text: "new native text",
+      expectedHead: head,
+      requireNativeRequiredLegacy: true,
+      expectedNativeRequiredLegacyPolicy: policy,
+    });
+    mock.nativeGroup.mockResolvedValue(
+      activeSnapshot(
+        {},
+        {
+          ...policyStatus,
+          legacyUploadDrainPending: false,
+        },
+      ),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Check device and refresh" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Attach a file" }),
+    ).toBeEnabled();
+  });
+  it("direct native route loses old draft and controls during an authoritative pre-marker freeze", async () => {
+    const user = userEvent.setup();
+    mock.nativeGroup.mockResolvedValue(
+      activeSnapshot({
+        messages: [
+          {
+            seq: 2,
+            deviceId: peer.deviceId,
+            text: "old prepolicy encrypted candidate",
+          },
+        ],
+      }),
+    );
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+    await user.click(
+      screen.getByRole("button", { name: "Check device and refresh" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Write a message…" }),
+      "stale draft",
+    );
+    mock.nativeGroup.mockRejectedValue(Error("NATIVE_REQUIRED_POLICY_PENDING"));
+    await user.click(
+      screen.getByRole("button", { name: "Check device and refresh" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("textbox", { name: "Write a message…" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByText("old prepolicy encrypted candidate"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Approve closing ordinary messages",
+      }),
+    ).not.toBeInTheDocument();
+    mock.nativeGroup.mockResolvedValue(activeSnapshot({}, policyStatus));
+    await user.click(
+      screen.getByRole("button", { name: "Check device and refresh" }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Write a message…" }),
+    ).toHaveValue("");
+  });
 });

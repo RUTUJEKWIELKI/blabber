@@ -16,6 +16,7 @@ import {
 } from "./native-attachments";
 import { pilotRuntimeAvailable } from "./pilot-config";
 import { getServerOrigin } from "@/lib/server-url";
+import { readStoredThreadTransport, storeClosedThreadTransport } from "./native-thread-transport";
 import {
   base64url,
   decodeBytes,
@@ -46,6 +47,15 @@ import {
   groupGenerationLedgerKey,
 } from "./native-group-generation";
 import { CutoverLedger, type CutoverPayload } from "./native-cutover-ledger";
+import {
+  canonicalPolicyTime,
+  nativeRequiredLegacyPolicy,
+  NATIVE_EXISTING_POLICY_ID,
+  sameNativeRequiredLegacyPolicy,
+  validNativeRequiredLegacyArchive,
+  validPolicyGeneration,
+  type NativeRequiredLegacyPolicy,
+} from "./native-legacy-policy";
 const encode = new TextEncoder();
 const decode = new TextDecoder("utf-8", { fatal: true });
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
@@ -119,6 +129,15 @@ const headSchema = z.strictObject({
   groupId: z.string().regex(/^icmls_[a-f0-9]{32}$/),
   rosterHash: z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/),
 });
+const requiredLegacyPolicySchema = z.strictObject({
+  policyId: z.literal(NATIVE_EXISTING_POLICY_ID),
+  archiveClosedAt: z.string().refine(canonicalPolicyTime),
+});
+const requiredLegacyArchiveSchema = requiredLegacyPolicySchema.extend({
+  requiredAt: z.string().refine(canonicalPolicyTime),
+  legacyUploadDrainUntil: z.string().refine(canonicalPolicyTime).nullable(),
+  predecessor: headSchema.nullable(),
+}).strict();
 const successorStatusSchema = statusSchema.extend({
   restartFrom: headSchema.nullable(),
   previous: headSchema.nullable(),
@@ -127,6 +146,9 @@ const successorStatusSchema = statusSchema.extend({
   caller: deviceSchema,
   plaintextWritesClosed: z.boolean(),
   nativeRequired: z.boolean(),
+  nativeRequiredLegacy: z.boolean(),
+  nativeRequiredLegacyArchive: requiredLegacyArchiveSchema.nullable(),
+  legacyUploadDrainPending: z.boolean(),
   nativeCutover: headSchema
     .extend({
       archiveClosedAt: z.string().refine((value) => {
@@ -238,6 +260,9 @@ export type NativeGroupAction = (
   /** View only: no extra relay access and no change to the 500-entry local cache. */
   historyLimit?: number;
   requireNativeRequired?: true;
+  requireNativeRequiredLegacy?: true;
+  /** A request click made before the policy fence must not create a new group. */
+  expectedNativeRequiredLegacyPolicy?: NativeRequiredLegacyPolicy;
 };
 export type NativeGroupSnapshot = {
   self: DeviceRecord;
@@ -306,6 +331,17 @@ async function callApi(path: string, body: object) {
       throw Error("NATIVE_CUTOVER_STEP_UP_REQUIRED");
     if (result.status === 409 && problem?.error === "cutover_approval_expired")
       throw Error("NATIVE_CUTOVER_APPROVAL_EXPIRED");
+    if (result.status === 409 && problem?.error === "native_policy_pending") {
+      // The authenticated V3 route denies pre-marker work. Persist the
+      // account/thread closure high-water even before a Wire engine opens.
+      insist(path.startsWith("/api/secure-messages/mls/conversation-v3/"));
+      const target = z.object({ expectedOwnerId: identifier, conversationId: identifier }).parse(body);
+      insist(
+        storeClosedThreadTransport(target.expectedOwnerId, target.conversationId, "native-policy-required") === "native-policy-required",
+        "NATIVE_CUTOVER_QUARANTINED",
+      );
+      throw Error("NATIVE_REQUIRED_POLICY_PENDING");
+    }
     throw Error("NATIVE_MLS_OPERATION_REJECTED");
   }
   const responseBody = await result.json();
@@ -431,14 +467,21 @@ async function parseStatus(
   ledger: GroupGenerationLedger,
   cutover: CutoverLedger,
   requireNativeRequired = false,
+  requireNativeRequiredLegacy = false,
 ) {
   const value = successorStatusSchema.parse(raw);
   insist(value.conversationId === conversationId && same(value.caller, device.identity));
-  insist(!requireNativeRequired || value.nativeRequired, "NATIVE_REQUIRED_TRANSPORT_MISMATCH");
+  insist(
+    (!requireNativeRequired || value.nativeRequired) &&
+      (!requireNativeRequiredLegacy || value.nativeRequiredLegacy),
+    "NATIVE_REQUIRED_TRANSPORT_MISMATCH",
+  );
   validateCandidates(value, device.identity);
   insist(
-    value.plaintextWritesClosed === Boolean(value.nativeCutover || value.nativeRequired) &&
-      !(value.nativeCutover && value.nativeRequired),
+    value.plaintextWritesClosed === Boolean(value.nativeCutover || value.nativeRequired || value.nativeRequiredLegacy) &&
+      Number(Boolean(value.nativeCutover)) + Number(value.nativeRequired) + Number(value.nativeRequiredLegacy) <= 1 &&
+      Boolean(value.nativeRequiredLegacyArchive) === value.nativeRequiredLegacy &&
+      (!value.legacyUploadDrainPending || Boolean(value.nativeRequiredLegacyArchive?.legacyUploadDrainUntil)),
     "NATIVE_CUTOVER_TRANSPORT_MISMATCH",
   );
   insist(
@@ -448,7 +491,13 @@ async function parseStatus(
         !value.cutoverBlocked),
     "NATIVE_CUTOVER_AVAILABILITY_INVALID",
   );
-  if (value.nativeRequired)
+  if (value.nativeRequiredLegacyArchive)
+    insist(
+      validNativeRequiredLegacyArchive(value.nativeRequiredLegacyArchive) &&
+        validPolicyGeneration(value.nativeRequiredLegacyArchive, value.restartFrom, value.previous, value.state),
+      "NATIVE_REQUIRED_PREDECESSOR_INVALID",
+    );
+  if (value.nativeRequired || value.nativeRequiredLegacy)
     insist(
       !value.cutoverAvailable &&
         !value.cutoverBlocked &&
@@ -515,7 +564,6 @@ async function parseStatus(
         value.claimedDeviceIds.length === 0 &&
         !value.hasPackage,
     );
-  await ledger.observe(value);
   await cutover.observe(
     value.nativeCutover,
     value.restartFrom,
@@ -523,7 +571,18 @@ async function parseStatus(
     Date.now(),
     value.state === "active",
     value.nativeRequired,
+    value.nativeRequiredLegacyArchive,
+    ledger.head,
   );
+  // If a click was persisted before platform closure, never retry it as the
+  // first post-policy group. A deliberate new click binds the exact marker.
+  await ledger.reconcileLegacyPolicy(nativeRequiredLegacyPolicy(value.nativeRequiredLegacyArchive));
+  if (value.nativeRequiredLegacy)
+    insist(
+      storeClosedThreadTransport(device.identity.expectedOwnerId, conversationId, "native-policy-required") === "native-policy-required",
+      "NATIVE_CUTOVER_QUARANTINED",
+    );
+  await ledger.observe(value);
   return value;
 }
 async function status(
@@ -532,6 +591,7 @@ async function status(
   ledger: GroupGenerationLedger,
   cutover: CutoverLedger,
   requireNativeRequired = false,
+  requireNativeRequiredLegacy = false,
 ) {
   return parseStatus(
     await operation(device, conversationId, "status", {}),
@@ -540,6 +600,7 @@ async function status(
     ledger,
     cutover,
     requireNativeRequired,
+    requireNativeRequiredLegacy,
   );
 }
 function scoped<T extends object>(scope: Scope, extra: T) {
@@ -742,12 +803,17 @@ async function checkRequestApproval(
       selectedDeviceIds: selectedIdsSchema,
       receipt: z.string().uuid(),
       previous: headSchema.nullable(),
+      nativeRequiredLegacyPolicy: requiredLegacyPolicySchema.optional(),
     })
     .parse(
       await verifyOperationProof(value.requestApproval, coordinator, scope),
     );
   insist(
     payload.receipt === value.transitionReceipt &&
+      sameNativeRequiredLegacyPolicy(
+        payload.nativeRequiredLegacyPolicy ?? null,
+        nativeRequiredLegacyPolicy(value.nativeRequiredLegacyArchive),
+      ) &&
       sameGeneration(payload.previous, value.previous) &&
       exactSet(
         payload.selectedDeviceIds,
@@ -1117,6 +1183,10 @@ export async function nativeGroup(
   identifier.parse(ownerId);
   identifier.parse(conversationId);
   localApi();
+  const observedTransport = readStoredThreadTransport(ownerId, conversationId);
+  insist(observedTransport !== "closed-conflict", "NATIVE_CUTOVER_QUARANTINED");
+  const requireLegacyPolicy = action.requireNativeRequiredLegacy === true ||
+    observedTransport === "native-policy-required";
   insist(
     nativeGroupEnabled() &&
       (await pilotRuntimeAvailable()) &&
@@ -1206,10 +1276,10 @@ export async function nativeGroup(
           conversationId,
         );
         let value = initialStatus === undefined
-          ? await status(device, conversationId, ledger, cutover, action.requireNativeRequired)
-          : await parseStatus(initialStatus, device, conversationId, ledger, cutover, action.requireNativeRequired);
+          ? await status(device, conversationId, ledger, cutover, action.requireNativeRequired, requireLegacyPolicy)
+          : await parseStatus(initialStatus, device, conversationId, ledger, cutover, action.requireNativeRequired, requireLegacyPolicy);
         const refreshStatus = async (scope?: Scope) => {
-          const next = await status(device, conversationId, ledger, cutover, action.requireNativeRequired);
+          const next = await status(device, conversationId, ledger, cutover, action.requireNativeRequired, requireLegacyPolicy);
           if (scope) assertCurrent(next, scope);
           return next;
         };
@@ -1225,7 +1295,7 @@ export async function nativeGroup(
           action.kind === "downloadAttachment"
         )
           insist(
-            nativeGroupMediaEnabled() && !action.signal?.aborted,
+            nativeGroupMediaEnabled() && !value.legacyUploadDrainPending && !action.signal?.aborted,
             "NATIVE_MLS_MEDIA_UNAVAILABLE",
           );
         async function snapshot(
@@ -1286,6 +1356,17 @@ export async function nativeGroup(
             cutoverNeedsStepUp,
           };
         }
+        // Old UI actions made before closure cannot be repurposed as policy
+        // actions, even if the server materialized the marker during the click.
+        if (action.kind === "request" || action.kind === "consent" || contentAction) {
+          insist(
+            sameNativeRequiredLegacyPolicy(
+              action.expectedNativeRequiredLegacyPolicy ?? null,
+              nativeRequiredLegacyPolicy(value.nativeRequiredLegacyArchive),
+            ),
+            "NATIVE_REQUIRED_POLICY_CHANGED_DURING_OPERATION",
+          );
+        }
         if (ledger?.pending) {
           if (action.kind === "poll") return snapshot();
           // Retry only on explicit Refresh, with the exact persisted prior intent.
@@ -1302,6 +1383,7 @@ export async function nativeGroup(
               ledger,
               cutover,
               action.requireNativeRequired,
+              requireLegacyPolicy,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1344,7 +1426,12 @@ export async function nativeGroup(
             ),
             action.fingerprints,
           );
-          const pending = await ledger.begin(selected, action.expectedHead);
+          const pending = await ledger.begin(
+            selected,
+            action.expectedHead,
+            crypto.randomUUID(),
+            action.expectedNativeRequiredLegacyPolicy,
+          );
           try {
             value = await parseStatus(
               await operation(device, conversationId, "request", pending),
@@ -1353,6 +1440,7 @@ export async function nativeGroup(
               ledger,
               cutover,
               action.requireNativeRequired,
+              requireLegacyPolicy,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1602,6 +1690,7 @@ export async function nativeGroup(
                     value.cutoverAvailable &&
                     !value.nativeCutover &&
                     !value.nativeRequired &&
+                    !value.nativeRequiredLegacy &&
                     !value.plaintextWritesClosed &&
                     !pending &&
                     !value.activationApprovedDeviceIds.includes(
@@ -1660,6 +1749,7 @@ export async function nativeGroup(
                   ledger,
                   cutover,
                   action.requireNativeRequired,
+                  requireLegacyPolicy,
                 );
                 assertCurrent(value, scope);
                 insist(
@@ -1680,6 +1770,7 @@ export async function nativeGroup(
               if (action.kind === "sendAttachment") {
                 insist(
                   nativeGroupMediaEnabled() &&
+                    !value.legacyUploadDrainPending &&
                     action.file.size > 0 &&
                     action.file.size <= NATIVE_DM_MEDIA_MAX_BYTES &&
                     !action.signal?.aborted,
@@ -1704,7 +1795,7 @@ export async function nativeGroup(
                   cacheText = decode.decode(plaintext);
                   // Revalidate ALL group state tags/selected leaves after storage.
                   value = await refreshStatus(scope);
-                  insist(value.state === "active" && !action.signal?.aborted);
+                  insist(value.state === "active" && !value.legacyUploadDrainPending && !action.signal?.aborted);
                   await verifyLocalReadiness(value, true);
                 } catch (error) {
                   plaintext.fill(0);
@@ -1792,6 +1883,7 @@ export async function nativeGroup(
             if (action.kind === "downloadAttachment") {
               insist(
                 nativeGroupMediaEnabled() &&
+                  !value.legacyUploadDrainPending &&
                   !action.signal?.aborted &&
                   Number.isSafeInteger(action.seq) &&
                   !recoveredPending,

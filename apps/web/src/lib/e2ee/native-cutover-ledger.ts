@@ -3,6 +3,12 @@ import {
   sameGeneration,
   type GenerationHead,
 } from "./native-dm-generation";
+import {
+  policyCoversKnownPredecessor,
+  sameNativeRequiredLegacyArchive,
+  validNativeRequiredLegacyArchive,
+  type NativeRequiredLegacyArchive,
+} from "./native-legacy-policy";
 /** Deliberate, one-way ordinary transport closure. No content or key material is persisted here. */
 export const CUTOVER_APPROVAL_MS = 5 * 60 * 1000;
 export type NativeCutoverMarker = GenerationHead & { archiveClosedAt: string };
@@ -20,6 +26,8 @@ export type CutoverRecord = {
   marker: NativeCutoverMarker | null;
   /** Null/absent denotes an older or not-yet-observed local record. */
   nativeRequired?: boolean | null;
+  /** Separate policy closure; never stores synthetic historical MLS approvals. */
+  nativeRequiredLegacyArchive?: NativeRequiredLegacyArchive | null;
   pending: Pending | null;
   expired: boolean;
   blocked: boolean;
@@ -119,6 +127,7 @@ export class CutoverLedger {
         key,
         marker: null,
         nativeRequired: null,
+        nativeRequiredLegacyArchive: null,
         pending: null,
         expired: false,
         blocked: false,
@@ -133,7 +142,19 @@ export class CutoverLedger {
         (existing.nativeRequired === undefined ||
           existing.nativeRequired === null ||
           typeof existing.nativeRequired === "boolean") &&
-        (!existing.nativeRequired || (!existing.marker && !existing.pending && !existing.expired)) &&
+        (!existing.nativeRequired ||
+          (!existing.marker &&
+            !existing.pending &&
+            !existing.expired &&
+            !existing.nativeRequiredLegacyArchive)) &&
+        (existing.nativeRequiredLegacyArchive == null ||
+          (validNativeRequiredLegacyArchive(
+            existing.nativeRequiredLegacyArchive,
+          ) &&
+            !existing.marker &&
+            !existing.nativeRequired &&
+            !existing.pending &&
+            !existing.expired)) &&
         typeof existing.expired === "boolean" &&
         typeof existing.blocked === "boolean" &&
         (existing.pending === null ||
@@ -149,6 +170,9 @@ export class CutoverLedger {
   }
   get marker() {
     return copy(this.state.marker);
+  }
+  get legacyMarker() {
+    return copy(this.state.nativeRequiredLegacyArchive ?? null);
   }
   get expired() {
     return this.state.expired;
@@ -186,13 +210,35 @@ export class CutoverLedger {
     now = Date.now(),
     proofVisible = true,
     nativeRequired = false,
+    nativeRequiredLegacyArchive: NativeRequiredLegacyArchive | null = null,
+    knownPrePolicyHead: GenerationHead | null = null,
   ) {
     fail(!this.state.blocked && !this.writing);
     if (
       !validMarker(marker) ||
       typeof nativeRequired !== "boolean" ||
-      (this.state.nativeRequired != null && this.state.nativeRequired !== nativeRequired) ||
-      (nativeRequired && (marker || own || this.state.marker || this.state.pending)) ||
+      (nativeRequiredLegacyArchive !== null &&
+        (!validNativeRequiredLegacyArchive(nativeRequiredLegacyArchive) ||
+          nativeRequired ||
+          marker ||
+          own ||
+          this.state.marker ||
+          this.state.nativeRequired ||
+          (!this.state.nativeRequiredLegacyArchive &&
+            !policyCoversKnownPredecessor(
+              nativeRequiredLegacyArchive,
+              knownPrePolicyHead,
+            )))) ||
+      (this.state.nativeRequiredLegacyArchive &&
+        (!nativeRequiredLegacyArchive ||
+          !sameNativeRequiredLegacyArchive(
+            this.state.nativeRequiredLegacyArchive,
+            nativeRequiredLegacyArchive,
+          ))) ||
+      (this.state.nativeRequired != null &&
+        this.state.nativeRequired !== nativeRequired) ||
+      (nativeRequired &&
+        (marker || own || this.state.marker || this.state.pending)) ||
       (marker && (!head || marker.generation > head.generation)) ||
       (this.state.marker &&
         (!marker || !sameMarker(this.state.marker, marker))) ||
@@ -203,7 +249,12 @@ export class CutoverLedger {
     let nextPending = pending,
       expired = this.state.expired;
     if (pending) {
-      if (own && sameGeneration(own, pending.payload)) {
+      // The authorized platform policy—not this previously clicked vote—closed
+      // plaintext. The old activation receipt must never be retried.
+      if (nativeRequiredLegacyArchive) {
+        nextPending = null;
+        expired = false;
+      } else if (own && sameGeneration(own, pending.payload)) {
         if (!samePayload(own, pending.payload)) return this.block();
         nextPending = null;
         expired = false;
@@ -227,10 +278,13 @@ export class CutoverLedger {
         expired = !marker;
       }
     }
-    if (marker || nativeRequired) expired = false;
+    if (marker || nativeRequired || nativeRequiredLegacyArchive)
+      expired = false;
     if (
       (!this.state.marker && marker) ||
       this.state.nativeRequired !== nativeRequired ||
+      (!this.state.nativeRequiredLegacyArchive &&
+        nativeRequiredLegacyArchive) ||
       nextPending !== pending ||
       expired !== this.state.expired
     )
@@ -238,6 +292,7 @@ export class CutoverLedger {
         ...this.state,
         marker: copy(marker),
         nativeRequired,
+        nativeRequiredLegacyArchive: copy(nativeRequiredLegacyArchive),
         pending: nextPending,
         expired,
       });
@@ -252,6 +307,7 @@ export class CutoverLedger {
       !this.state.blocked &&
         !this.state.marker &&
         !this.state.nativeRequired &&
+        !this.state.nativeRequiredLegacyArchive &&
         !this.state.pending &&
         !this.writing &&
         validHead(head) &&
@@ -281,6 +337,7 @@ export class CutoverLedger {
     fail(
       !this.state.blocked &&
         !this.state.marker &&
+        !this.state.nativeRequiredLegacyArchive &&
         this.state.pending?.payload.receipt === receipt,
       "NATIVE_CUTOVER_INTENT_NOT_CURRENT",
     );

@@ -38,6 +38,8 @@ export async function eligibleRoster(tx:Tx,conversationId:string,callerUserId:st
   const locked=await tx.$queryRaw<{id:string}[]>`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId}
     AND EXISTS (SELECT 1 FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p."userId"=${callerUserId} AND p.status='active') FOR UPDATE OF c`;
   if(!locked.length) return rejectInbox(404,"not_found");
+  const [{frozen}]=await tx.$queryRaw<[{frozen:boolean}]>`SELECT incommon_native_existing_frozen_locked(${conversationId}) AS frozen`;
+  if(frozen) return rejectInbox(409,"unsupported_conversation");
   // Native closure is immutable; never start a competing Matrix relay for it.
   // The participant predicate above avoids leaking marker existence to outsiders.
   if(await tx.nativeMlsCutover.findUnique({where:{conversationId},select:{conversationId:true}})||

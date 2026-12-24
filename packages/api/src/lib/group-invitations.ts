@@ -3,7 +3,7 @@ import { Prisma } from "@blabber/db/sql";
 import type { ChatTransport } from "./native-private-chat";
 
 type Query = Pick<Database, "$queryRaw" | "$executeRaw">;
-type Candidate = { id: string; name: string | null; type: "group" | "channel"; inviterName: string; inviterUsername: string | null; expiresAt: Date; transport: ChatTransport };
+type Candidate = { id: string; name: string | null; type: "group" | "channel"; inviterName: string; inviterUsername: string | null; expiresAt: Date; transport: ChatTransport; nativePolicyConverted: boolean };
 const utcNow = Prisma.sql`(statement_timestamp() AT TIME ZONE 'UTC')`;
 
 // Used at issuance, inbox read, and again in the membership INSERT itself.
@@ -46,7 +46,9 @@ export async function queueGroupInvitations(tx: Query, conversationId: string, i
   // Reserve native-required group seats under its parent row after the
   // established recipient locks. This retains ordinary privacy opt-out lock
   // ordering; the existing membership/fence triggers remain authoritative.
-  await tx.$queryRaw`SELECT c.id FROM "conversation" c JOIN "native_mls_required" r ON r."conversationId"=c.id WHERE c.id=${conversationId} FOR UPDATE OF c`;
+  await tx.$queryRaw`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId} AND (
+    EXISTS (SELECT 1 FROM "native_mls_required" r WHERE r."conversationId"=c.id) OR
+    EXISTS (SELECT 1 FROM "native_mls_existing_required" r WHERE r."conversationId"=c.id)) FOR UPDATE OF c`;
   await tx.$executeRaw`
     WITH b AS (
       SELECT ${conversationId}::text AS "conversationId", ${inviterId}::text AS "inviterId", id AS "recipientId"
@@ -57,6 +59,7 @@ export async function queueGroupInvitations(tx: Query, conversationId: string, i
     SELECT gen_random_uuid()::text,c.id,i.id,r.id,'pending',${utcNow},${utcNow},${utcNow}+INTERVAL '7 days'
     FROM b ${eligibleJoins}
     WHERE ${eligible}
+      AND (NOT incommon_native_existing_frozen(c.id) OR EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
       AND NOT EXISTS (SELECT 1 FROM "conversation_join_request" old WHERE old."conversationId"=c.id AND old."recipientId"=r.id
         AND (old."updatedAt" >= ${utcNow}-INTERVAL '30 days' OR old."expiresAt" > ${utcNow}))
       AND (SELECT count(*) FROM "conversation_join_request" inbox WHERE inbox."recipientId"=r.id
@@ -68,7 +71,8 @@ export async function queueGroupInvitations(tx: Query, conversationId: string, i
       COALESCE((SELECT greatest(0,4-
         (SELECT count(*) FROM "conversation_participant" p WHERE p."conversationId"=r."conversationId" AND p.status='active')-
         (SELECT count(*) FROM "conversation_join_request" q WHERE q."conversationId"=r."conversationId" AND q.status='pending' AND q."expiresAt">${utcNow}))
-        FROM "native_mls_required" r WHERE r."conversationId"=${conversationId}),100)
+        FROM (SELECT "conversationId" FROM "native_mls_required" UNION ALL SELECT "conversationId" FROM "native_mls_existing_required") r
+        WHERE r."conversationId"=${conversationId}),100)
     )
     ON CONFLICT ("conversationId","recipientId") DO UPDATE SET
       id=EXCLUDED.id,"inviterId"=EXCLUDED."inviterId",status='pending',"createdAt"=EXCLUDED."createdAt",
@@ -81,10 +85,12 @@ export async function listGroupInvitations(db: Query, recipientId: string) {
   const rows = await db.$queryRaw<Candidate[]>`
     SELECT b.id,c.name,c.type,i.name AS "inviterName",i.username AS "inviterUsername",b."expiresAt",
       CASE
+        WHEN incommon_native_existing_frozen(c.id) THEN 'native-policy-required'
         WHEN EXISTS (SELECT 1 FROM "native_mls_required" r WHERE r."conversationId"=c.id) THEN 'native-required'
         WHEN EXISTS (SELECT 1 FROM "native_mls_cutover" n WHERE n."conversationId"=c.id) THEN 'native'
         WHEN c."plaintextWritesClosed" THEN 'matrix' ELSE 'legacy'
-      END AS transport
+      END AS transport,
+      EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id) AS "nativePolicyConverted"
     FROM "conversation_join_request" b ${eligibleJoins}
     WHERE b."recipientId"=${recipientId} AND b.status='pending' AND b."expiresAt" > ${utcNow} AND ${eligible}
     ORDER BY b."createdAt" DESC,b.id LIMIT 20
@@ -102,9 +108,11 @@ export async function respondToGroupInvitation(tx: Query, recipientId: string, i
     return { conversationId: null };
   }
   await tx.$queryRaw`
-    SELECT c.id FROM "conversation" c JOIN "native_mls_required" r ON r."conversationId"=c.id
-    JOIN "conversation_join_request" q ON q."conversationId"=c.id
-    WHERE q.id=${id} AND q."recipientId"=${recipientId} AND q.status='pending' FOR UPDATE OF c
+    SELECT c.id FROM "conversation" c JOIN "conversation_join_request" q ON q."conversationId"=c.id
+    WHERE q.id=${id} AND q."recipientId"=${recipientId} AND q.status='pending'
+      AND (EXISTS (SELECT 1 FROM "native_mls_required" n WHERE n."conversationId"=c.id)
+        OR EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
+    FOR UPDATE OF c
   `;
   const rows = await tx.$queryRaw<{ conversationId: string }[]>`
     WITH added AS (
@@ -113,12 +121,16 @@ export async function respondToGroupInvitation(tx: Query, recipientId: string, i
       FROM "conversation_join_request" b ${eligibleJoins}
       WHERE b.id=${id} AND b."recipientId"=${recipientId} AND b.status='pending'
         AND b."expiresAt" > ${utcNow} AND ${eligible}
-        AND (NOT EXISTS (SELECT 1 FROM "native_mls_required" n WHERE n."conversationId"=c.id)
+        AND (NOT incommon_native_existing_frozen(c.id) OR EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
+        AND ((NOT EXISTS (SELECT 1 FROM "native_mls_required" n WHERE n."conversationId"=c.id)
+          AND NOT EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
           OR (SELECT count(*) FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p.status='active')<4)
       ON CONFLICT ("conversationId","userId") DO NOTHING RETURNING "conversationId"
     ), consumed AS (
       UPDATE "conversation_join_request" q SET status='closed',"updatedAt"=${utcNow}
-      WHERE q.id=${id} AND q."recipientId"=${recipientId} AND q.status='pending' RETURNING q."conversationId"
+      WHERE q.id=${id} AND q."recipientId"=${recipientId} AND q.status='pending'
+        AND (NOT incommon_native_existing_frozen(q."conversationId") OR EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=q."conversationId"))
+      RETURNING q."conversationId"
     )
     SELECT added."conversationId" FROM added JOIN consumed USING ("conversationId")
   `;

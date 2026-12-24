@@ -102,8 +102,8 @@ or diagnostic stack text from the crypto engine.
 ## Next implementation milestones toward general availability
 
 The tested ordinary-message cutover is deliberately explicit and per-thread.
-The new local creation policy can require encrypted-only birth. General
-availability is more than enabling either flag:
+The new local creation and existing-thread policies can require encrypted-only
+transport. General availability is more than enabling these flags:
 
 - The local **native-required, not yet ready** creation transport is now
   implemented: a durable explicitly enabled test policy and immutable birth
@@ -116,15 +116,18 @@ availability is more than enabling either flag:
   mounted encrypted-file upload/download, member removal, stale-device denial
   and a fresh verified successor, including mobile reload. The durable policy
   remains OFF on production. See [required-mode contract](native-mls-required-candidate.md).
-- Extend the mandatory policy to **existing supported private human threads**
-  while retaining a separately authorized, explicitly server-readable legacy
-  archive. Close ordinary writes before conversion, preserve rather than
-  silently delete pending sender drafts, block stale writer versions, and
-  require actual independent device readiness before any encrypted send. A
-  product-wide transport policy is not proof of each device's identity; no
-  fake historic activation approvals or retroactive E2EE claims. Unsupported
-  private scopes cannot silently fall back once marked required. This is a
-  separate next implementation gate, not implemented by a birth policy.
+- The local mandatory existing-thread policy now implements the protected
+  transition for eligible ordinary private human DMs/groups. The durable
+  global freeze rejects old ordinary writes before individual conversion;
+  bounded conversion preserves the exact original archive audience, previously
+  published server-readable history and sender-only held schedules. Fresh
+  independently verified MLS consent/readiness is still necessary for new
+  ciphertext, with no fabricated historic activation proof. Actual PostgreSQL
+  contention/rollback and real canonical browser text/file, member replacement,
+  stale responses and same-database flags-OFF restart passed. Existing-account
+  policy introduction offers explicit device setup and optional read-only backup;
+  no automatic key creation or reset. This policy remains disabled on real
+  production. See [existing policy candidate](native-mls-existing-required-candidate.md).
 - Replace pilot-sized journal and delivery limits with bounded pagination,
   storage quotas, retention/cleanup, safe generation/epoch lifecycle and
   independently verified dynamic group changes using the maintained MLS SDK.

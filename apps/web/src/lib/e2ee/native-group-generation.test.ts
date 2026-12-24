@@ -200,3 +200,61 @@ describe("native MLS full roster successor ledger", () => {
     );
   });
 });
+
+describe("existing mandatory policy generation request durability", () => {
+  const policy = {
+    policyId: "private-human-v1" as const,
+    archiveClosedAt: "2026-12-24T18:00:00.000Z",
+  };
+  it("retires unbound stale clicks before observing the old terminal group and requires a fresh policy tuple", async () => {
+    const store = new Memory();
+    let ledger = await active(store);
+    await ledger.begin(selected, first, receipts[1]);
+    ledger = await open(store);
+    await ledger.reconcileLegacyPolicy(policy);
+    expect(ledger.pending).toBeNull();
+    await ledger.observe(observed(first, null, "invalidated"));
+    expect(ledger.head).toEqual(first);
+    const intent = await ledger.begin(selected, first, receipts[2], policy);
+    expect(intent).toEqual({
+      selectedDeviceIds: selected,
+      receipt: receipts[2],
+      previous: first,
+      nativeRequiredLegacyPolicy: policy,
+    });
+    ledger = await open(store);
+    await ledger.reconcileLegacyPolicy(policy);
+    expect(ledger.pending).toEqual(intent);
+    await ledger.observe(observed(second, first, "pending", receipts[2]));
+    expect(ledger.head).toEqual(second);
+    expect(ledger.pending).toBeNull();
+  });
+  it("quarantines a different policy tuple on reload instead of generating another receipt", async () => {
+    for (const changed of [
+      null,
+      { ...policy, archiveClosedAt: "2026-12-24T18:00:01.000Z" },
+    ]) {
+      const store = new Memory(),
+        ledger = await open(store);
+      await ledger.begin(selected, null, receipts[0], policy);
+      const reload = await open(store);
+      await expect(reload.reconcileLegacyPolicy(changed)).rejects.toThrow(
+        "NATIVE_GENERATION_TRANSITION_QUARANTINED",
+      );
+      await expect(open(store)).rejects.toThrow(
+        "NATIVE_GENERATION_TRANSITION_QUARANTINED",
+      );
+    }
+  });
+  it("is crash-idempotent when old pending request reconciliation precedes head observation", async () => {
+    const store = new Memory(),
+      ledger = await active(store);
+    await ledger.begin(selected, first, receipts[1]);
+    await ledger.reconcileLegacyPolicy(policy);
+    const reload = await open(store);
+    await reload.reconcileLegacyPolicy(policy);
+    expect(reload.pending).toBeNull();
+    await reload.observe(observed(second, first, "pending", receipts[2], bob));
+    expect(reload.head).toEqual(second);
+  });
+});

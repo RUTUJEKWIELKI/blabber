@@ -37,7 +37,9 @@ export type ConversationSummary = {
   isPublic?: boolean;
   plaintextWritesClosed?: boolean;
   /** Stable server-owned transport; never derived from rollout flags. */
-  transport?: "legacy" | "matrix" | "native" | "native-required";
+  transport?: "legacy" | "matrix" | "native" | "native-required" | "native-policy-required";
+  /** Effective global freeze precedes the physical irreversible marker. */
+  nativePolicyConverted?: boolean;
   legacyArchiveVisible?: boolean;
   unreadCount: number;
   lastMessage: {

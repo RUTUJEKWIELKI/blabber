@@ -26,12 +26,15 @@ const receipt=z.string().uuid().refine(value=>value===value.toLowerCase());
 const groupScope=z.strictObject({generation:z.number().int().min(1).max(MAX_GENERATIONS),groupId:z.string().regex(/^icmls_[0-9a-f]{32}$/),rosterHash:token(32)});
 export type NativeMlsV3GroupScope=z.infer<typeof groupScope>;
 const selectedIds=z.array(deviceId).min(2).max(8).refine(values=>values.every((value,i)=>!i||values[i-1]!<value));
+const existingPolicyBinding=z.strictObject({policyId:z.literal("private-human-v1"),archiveClosedAt:z.string().datetime().refine(value=>{
+  const date=new Date(value);return Number.isFinite(date.getTime())&&date.toISOString()===value;
+})});
 const actions=["status","request","consent","publishPackage","claimPackages","commit","read","confirm","send","approveCutover"] as const;
 const actorBody={expectedOwnerId:id,deviceId,conversationId:id,action:z.enum(actions),payloadDigest:token(32)};
 const requestSchema=z.strictObject(actorBody);
 const executeSchema=z.strictObject({...actorBody,challengeId:token(32),signature:token(64),payload:z.string().min(2).max(177_000)});
 const bodies={
-  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable()}),
+  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable(),nativeRequiredLegacyPolicy:existingPolicyBinding.optional()}),
   consent:groupScope,publishPackage:groupScope.extend({bytes:opaque,signature:token(64)}),claimPackages:groupScope,
   commit:groupScope.extend({receipt,bytes:opaque,welcome:opaque}),read:groupScope.extend({after:z.number().int().min(0).max(512)}),
   confirm:groupScope.extend({epoch:z.literal(1),groupStateTag:token(32)}),send:groupScope.extend({receipt,bytes:opaque,attachmentIds:z.array(token(32)).max(1).optional()}),
@@ -69,13 +72,16 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
   const conversation=await tx.conversation.findUnique({where:{id:conversationId},select:{type:true,isPublic:true,spaceId:true,plaintextWritesClosed:true,
     participants:{select:{userId:true,status:true,role:true}}}});
   require(conversation&&["dm","group"].includes(conversation.type)&&!conversation.isPublic&&!conversation.spaceId,404,"not_found");
+  const [{frozen}]=await tx.$queryRaw<[{frozen:boolean}]>`SELECT incommon_native_existing_frozen_locked(${conversationId}) AS frozen`;
   const cutover=await tx.nativeMlsCutover.findUnique({where:{conversationId}});
   const requiredMarker=await tx.nativeMlsRequired.findUnique({where:{conversationId},select:{conversationId:true}});
-  const nativeRequired=Boolean(requiredMarker);
-  // A birth-closed native-required conversation has no historical archive.
-  // Existing Matrix/closed-unselected threads never become native.
-  require(!(cutover&&nativeRequired)&&conversation.plaintextWritesClosed===Boolean(cutover||nativeRequired),404,"not_found");
-  if(cutover||nativeRequired)require(!await tx.secureConversation.findUnique({where:{conversationId},select:{conversationId:true}}),404,"not_found");
+  const existingMarker=await tx.nativeMlsExistingRequired.findUnique({where:{conversationId}});
+  const nativeRequired=Boolean(requiredMarker),nativeRequiredLegacy=Boolean(existingMarker);
+  // Global freeze prevents both ordinary and pre-policy native delivery before
+  // a complete physical marker. No peer/device details exposed in the gap.
+  require(!frozen||nativeRequiredLegacy,409,"native_policy_pending");
+  require([cutover,requiredMarker,existingMarker].filter(Boolean).length<=1&&conversation.plaintextWritesClosed===Boolean(cutover||nativeRequired||nativeRequiredLegacy),404,"not_found");
+  if(cutover||nativeRequired||nativeRequiredLegacy)require(!await tx.secureConversation.findUnique({where:{conversationId},select:{conversationId:true}}),404,"not_found");
   require(!await tx.project.findFirst({where:{conversationId},select:{id:true}}),404,"not_found");
   const members=conversation.participants.filter(p=>p.status==="active").sort((a,b)=>cmp(a.userId,b.userId));
   require(members.length>=2&&members.length<=4&&(conversation.type!=="dm"||members.length===2)&&members.some(p=>p.userId===actor.userId)&&
@@ -105,7 +111,7 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
   // It never bypasses pending/declined membership, blocks, lifecycle checks
   // or later membership/privacy invalidation. Retain the stricter bilateral
   // check on historical candidates and cutovers.
-  if(conversation.type==="dm"&&!nativeRequired){
+  if(conversation.type==="dm"&&!nativeRequired&&!nativeRequiredLegacy){
     const follows=await tx.follow.findMany({where:{followerId:{in:owners},followingId:{in:owners}},select:{followerId:true,followingId:true}});
     const following=(a:string,b:string)=>follows.some(f=>f.followerId===a&&f.followingId===b);
     for(const recipient of users){const from=owners.find(value=>value!==recipient.id)!;
@@ -162,7 +168,21 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
     require(!await tx.nativeMlsV3Generation.findFirst({where:{conversationId},select:{generation:true}}),409,"invalidated");
     now=(await tx.$queryRaw<[{now:Date}]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`)[0].now;
   }
-  return {caller,rows,owners,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
+  if(existingMarker){
+    const baseline=previousOf({previousGeneration:existingMarker.predecessorGeneration,previousGroupId:existingMarker.predecessorGroupId,previousRosterHash:existingMarker.predecessorRosterHash});
+    const actual=scopeOf(current??v2??v1Predecessor),baselineGeneration=baseline?.generation??0;
+    require((actual?.generation??0)>=baselineGeneration,409,"invalidated");
+    if((actual?.generation??0)===baselineGeneration){
+      require(same(actual,baseline)&&(!current||current.state==="invalidated")&&(!v2||v2.state==="invalidated")&&(!v1||v1.state==="invalidated"),409,"invalidated");
+    }else{
+      const first=await tx.nativeMlsV3Generation.findUnique({where:{conversationId_generation:{conversationId,generation:baselineGeneration+1}},select:{requestPayload:true,previousGeneration:true,previousGroupId:true,previousRosterHash:true}});
+      require(first&&same(previousOf(first),baseline),409,"invalidated");
+      let binding:unknown;
+      try{binding=bodies.request.parse(JSON.parse(first.requestPayload)).nativeRequiredLegacyPolicy;}catch{/* fail closed below */}
+      require(existingMarker.policyId==="private-human-v1"&&JSON.stringify(binding)===JSON.stringify({policyId:existingMarker.policyId,archiveClosedAt:existingMarker.archiveClosedAt.toISOString()}),409,"invalidated");
+    }
+  }
+  return {caller,rows,owners,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,nativeRequiredLegacy,existingMarker,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
 }
 
 type Scope=Awaited<ReturnType<typeof lockNativeMlsV3Scope>>;
@@ -233,12 +253,12 @@ async function status(tx:Tx,s:Scope,conversationId:string,origin:string,cutoverE
   const hasPackage=Boolean(visible&&visible.state==="pending"&&expected.every(d=>packages.some(p=>p.deviceId===d&&p.expiresAt>s.now)));
   const marker=await tx.nativeMlsCutover.findUnique({where:{conversationId}});
   const ordinary=await tx.conversation.findUniqueOrThrow({where:{id:conversationId},select:{plaintextWritesClosed:true}});
-  require(!(marker&&s.nativeRequired)&&ordinary.plaintextWritesClosed===Boolean(marker||s.nativeRequired),409,"invalidated");
+  require([marker,s.nativeRequired,s.nativeRequiredLegacy].filter(Boolean).length<=1&&ordinary.plaintextWritesClosed===Boolean(marker||s.nativeRequired||s.nativeRequiredLegacy),409,"invalidated");
   const tag=visible?.state==="active"?await confirmedTag(tx,visible,origin):null;
   const firstClosed=Boolean(marker&&visible&&same(scopeOf(marker),scopeOf(visible)));
-  const blocked=visible?.state==="active"&&tag&&!marker&&!s.nativeRequired&&cutoverEnabled?await cutoverBlocked(tx,conversationId):null;
+  const blocked=visible?.state==="active"&&tag&&!marker&&!s.nativeRequired&&!s.nativeRequiredLegacy&&cutoverEnabled?await cutoverBlocked(tx,conversationId):null;
   const liveNow=(await tx.$queryRaw<[{now:Date}]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`)[0].now;
-  const activation=visible&&tag&&!s.nativeRequired&&(!marker||firstClosed)?await validActivationApprovals(tx,visible,tag,origin,liveNow,firstClosed):[];
+  const activation=visible&&tag&&!s.nativeRequired&&!s.nativeRequiredLegacy&&(!marker||firstClosed)?await validActivationApprovals(tx,visible,tag,origin,liveNow,firstClosed):[];
   if(firstClosed)require(marker&&activation.length===marker.activationDeviceIds.length&&activation.every((a,i)=>a.deviceId===marker.activationDeviceIds[i]&&a.receipt===marker.activationReceiptIds[i]),409,"invalidated");
   return {state:visible?.state??(current?.state==="invalidated"?"invalidated":"unrequested"),conversationId,
     generation:visible?.generation??null,rosterHash:visible?.rosterHash??null,coordinatorDeviceId:visible?.coordinatorDeviceId??null,
@@ -250,8 +270,13 @@ async function status(tx:Tx,s:Scope,conversationId:string,origin:string,cutoverE
     peerDevices:s.rows.filter(d=>d.ownerId!==s.caller.ownerId).sort(rosterOrder).map(d=>nativeMlsDeviceRecord(d,origin)),
     consentedDeviceIds:approvals.filter(a=>a.action==="consent").map(a=>a.deviceId),
     confirmedDeviceIds:approvals.filter(a=>a.action==="confirm").map(a=>a.deviceId),approvals,hasPackage,publishedDeviceIds,claimedDeviceIds,
-    plaintextWritesClosed:ordinary.plaintextWritesClosed,nativeRequired:s.nativeRequired,nativeCutover:marker?{generation:marker.generation,groupId:marker.groupId,rosterHash:marker.rosterHash,archiveClosedAt:marker.archiveClosedAt.toISOString()}:null,
-    cutoverAvailable:Boolean(cutoverEnabled&&visible?.state==="active"&&tag&&!marker&&!s.nativeRequired&&!blocked),cutoverBlocked:blocked,
+    plaintextWritesClosed:ordinary.plaintextWritesClosed,nativeRequired:s.nativeRequired,nativeRequiredLegacy:s.nativeRequiredLegacy,
+    nativeRequiredLegacyArchive:s.existingMarker?{policyId:s.existingMarker.policyId,archiveClosedAt:s.existingMarker.archiveClosedAt.toISOString(),requiredAt:s.existingMarker.requiredAt.toISOString(),
+      legacyUploadDrainUntil:s.existingMarker.legacyUploadDrainUntil?.toISOString()??null,
+      predecessor:previousOf({previousGeneration:s.existingMarker.predecessorGeneration,previousGroupId:s.existingMarker.predecessorGroupId,previousRosterHash:s.existingMarker.predecessorRosterHash})}:null,
+    legacyUploadDrainPending:Boolean(s.existingMarker?.legacyUploadDrainUntil&&s.existingMarker.legacyUploadDrainUntil>liveNow),
+    nativeCutover:marker?{generation:marker.generation,groupId:marker.groupId,rosterHash:marker.rosterHash,archiveClosedAt:marker.archiveClosedAt.toISOString()}:null,
+    cutoverAvailable:Boolean(cutoverEnabled&&visible?.state==="active"&&tag&&!marker&&!s.nativeRequired&&!s.nativeRequiredLegacy&&!blocked),cutoverBlocked:blocked,
     activationApprovedDeviceIds:activation.map(a=>a.deviceId),activationApprovals:activation.map(a=>({deviceId:a.deviceId,action:"approveCutover" as const,payload:a.payload,transcript:a.transcript,signature:a.signature}))};
 }
 function requireCurrent(s:Scope,wanted:NativeMlsV3GroupScope){
@@ -269,12 +294,13 @@ async function all(tx:Tx,s:Scope,action:"consent"|"confirm"){
  * cookie/device operation; group credential/cryptographic trust is client-side. */
 export async function requireCurrentNativeMlsV3Media(tx:Tx,s:Scope,wanted:NativeMlsV3GroupScope&{epoch:1}){
   const g=requireCurrent(s,wanted);
+  require(!s.existingMarker?.legacyUploadDrainUntil||s.existingMarker.legacyUploadDrainUntil<=s.now,409,"invalid_state");
   require(g.state==="active"&&g.epoch===1&&wanted.epoch===1&&await all(tx,s,"consent")&&await all(tx,s,"confirm"),409,"invalid_state");
   return {conversationId:g.conversationId,generation:g.generation,groupId:g.groupId,rosterHash:g.rosterHash,epoch:1 as const,
     ownerId:s.caller.ownerId,deviceId:s.caller.id};
 }
 async function approveCutover(tx:Tx,s:Scope,g:Group,q:ActivationPayload,input:z.infer<typeof executeSchema>,transcript:string,actor:Actor,origin:string,cutoverEnabled:boolean,changed:{value:boolean}){
-  require(!s.nativeRequired,409,"invalid_state");
+  require(!s.nativeRequired&&!s.nativeRequiredLegacy,409,"invalid_state");
   require(g.state==="active"&&g.epoch===1&&await all(tx,s,"consent"));
   const tag=await confirmedTag(tx,g,origin);require(tag&&tag===q.groupStateTag,409,"invalid_state");
   const key={conversationId_generation_deviceId:{conversationId:g.conversationId,generation:g.generation,deviceId:s.caller.id}};
@@ -335,13 +361,14 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   const parsed=bodies[action].safeParse(raw);require(parsed.success&&JSON.stringify(raw)===payload,400,"invalid_request");
   // Observe a changed session only after verifying the device's exact signed
   // proof. An unsigned challenge request cannot revoke another leaf's intent.
-  if(!s.cutover&&!s.nativeRequired&&s.current){
+  if(!s.cutover&&!s.nativeRequired&&!s.nativeRequiredLegacy&&s.current){
     const invalidated=await tx.nativeMlsCutoverApproval.updateMany({where:{conversationId,generation:s.current.generation,deviceId:s.caller.id,sessionId:{not:actor.sessionId},invalidatedAt:null},data:{invalidatedAt:s.now}});
     if(invalidated.count>0)changed.value=true;
   }
   if(action==="status")return status(tx,s,conversationId,origin,cutoverEnabled);
   if(action==="request"){
     const q=bodies.request.parse(raw), roster=s.rows.filter(d=>q.selectedDeviceIds.includes(d.id)).sort(rosterOrder);
+    require(s.existingMarker?q.nativeRequiredLegacyPolicy?.policyId===s.existingMarker.policyId&&q.nativeRequiredLegacyPolicy.archiveClosedAt===s.existingMarker.archiveClosedAt.toISOString():q.nativeRequiredLegacyPolicy===undefined,409,"invalid_state");
     require(roster.length===q.selectedDeviceIds.length,404,"not_found");
     require(q.selectedDeviceIds.includes(s.caller.id)&&s.owners.every(o=>roster.filter(d=>d.ownerId===o).length>=1&&roster.filter(d=>d.ownerId===o).length<=2)&&
       new Set(roster.map(d=>d.claimedMlsPublicKey)).size===roster.length);
@@ -457,6 +484,9 @@ export function nativeMlsDmV3PilotEnabled(env:NodeJS.ProcessEnv,origin:string|un
 /** Birth policy is durable, independently enabled by an explicit local
  * database operation. A flag never mutates it. No historical cutover is
  * enabled by the required-only mode, and ambiguous Matrix creation fails closed. */
+export function nativeMlsExistingPolicyPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
+  return env.E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT==="true"&&nativeMlsRequiredPilotEnabled(env,origin);
+}
 export function nativeMlsRequiredPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
   return env.E2EE_NATIVE_MLS_REQUIRED_PILOT==="true"&&env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED!=="true"&&nativeMlsDmV3PilotEnabled(env,origin);
 }

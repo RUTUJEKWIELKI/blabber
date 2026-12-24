@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
@@ -14,19 +15,19 @@ const NativeGroupPanel = import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true
   import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_PILOT === "true"
   ? lazy(() => import("./native-group-panel").then(m => ({ default: m.NativeGroupPanel }))) : null;
 
-type Props = { ownerId:string; conversationId:string; closedNative:boolean; requiredPending?:boolean; onNativeClosed?:()=>void; onCutoverChanged?:()=>void };
+type Props = { ownerId:string; conversationId:string; closedNative:boolean; requiredPending?:boolean; requiredLegacy?:boolean; onNativeClosed?:()=>void; onCutoverChanged?:()=>void };
 class NativePanelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 export function NativeCutoverGate(props: Props) {
-  return <RuntimeGate key={JSON.stringify([props.ownerId, props.conversationId, props.closedNative, props.requiredPending])} {...props}/>;
+  return <RuntimeGate key={JSON.stringify([props.ownerId, props.conversationId, props.closedNative, props.requiredPending, props.requiredLegacy])} {...props}/>;
 }
-function RuntimeGate({ownerId,conversationId,closedNative,requiredPending,onNativeClosed,onCutoverChanged}:Props) {
+function RuntimeGate({ownerId,conversationId,closedNative,requiredPending,requiredLegacy,onNativeClosed,onCutoverChanged}:Props) {
   const {language,t}=useI18n();const copy=nativeCutoverCopy(language), group=nativeGroupCopy(language), inbox=secureInboxCopy(language);
-  const required=nativeRequiredCopy(language);
-  const enabled=(requiredPending?nativeGroupEnabled():nativeGroupCutoverEnabled())&&!!NativeGroupPanel;
+  const required=nativeRequiredCopy(language), old=nativeRequiredLegacyCopy(language);
+  const enabled=((requiredPending||requiredLegacy)?nativeGroupEnabled():nativeGroupCutoverEnabled())&&!!NativeGroupPanel;
   const [available,setAvailable]=useState<boolean|null>(null);
   useEffect(()=>{
     if(!enabled)return;
@@ -37,10 +38,10 @@ function RuntimeGate({ownerId,conversationId,closedNative,requiredPending,onNati
     void pilotRuntimeAvailable().then(ok=>{if(live)setAvailable(ok&&!worker.controller);},block);
     return()=>{live=false;worker.removeEventListener("controllerchange",block);};
   },[enabled]);
-  const unavailable=<div className="space-y-2 rounded-lg border border-border p-3"><p role="alert" className="text-sm text-muted-foreground">{requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>{enabled&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button>}</div>;
+  const unavailable=<div className="space-y-2 rounded-lg border border-border p-3"><p role="alert" className="text-sm text-muted-foreground">{requiredLegacy?old.unavailable:requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>{enabled&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button>}</div>;
   return <div className="min-w-0 space-y-3">
     {!closedNative&&<p className="text-xs leading-relaxed text-muted-foreground">{group.boundary}</p>}
-    {enabled&&available&&NativeGroupPanel?<NativePanelBoundary fallback={unavailable}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>}><NativeGroupPanel ownerId={ownerId} conversationId={conversationId} closedNative={closedNative} requiredPending={requiredPending} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/></Suspense></NativePanelBoundary>
+    {enabled&&available&&NativeGroupPanel?<NativePanelBoundary fallback={unavailable}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>}><NativeGroupPanel ownerId={ownerId} conversationId={conversationId} closedNative={closedNative} requiredPending={requiredPending} requiredLegacy={requiredLegacy} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/></Suspense></NativePanelBoundary>
       : enabled&&available===null?<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>:unavailable}
   </div>;
 }

@@ -304,6 +304,7 @@ model Conversation {
   nativeMlsV3Head NativeMlsV3Head?
   nativeMlsCutover NativeMlsCutover?
   nativeMlsRequired NativeMlsRequired?
+  nativeMlsExistingRequired NativeMlsExistingRequired?
   /// Immutable database-populated creation witness, never a client attribute.
   nativeMlsCreationWitness String?
   nativeMlsV3Generations NativeMlsV3Generation[]
@@ -399,6 +400,7 @@ model Message {
   viewCount       Int       @default(0)
   reactions       MessageReaction[]
   favorites       FavoriteMessage[]
+  nativeMlsCanceledSchedule NativeMlsCanceledSchedule?
   createdAt       DateTime  @default(now())
 
   @@index([conversationId, createdAt])

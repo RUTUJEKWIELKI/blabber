@@ -9,9 +9,10 @@ const cutoff = new Date("2026-01-02T00:00:00Z");
 const before = new Date("2026-01-01T00:00:00Z");
 const after = new Date("2026-01-03T00:00:00Z");
 
-function fixture(options: { status?: string; access?: boolean[]; closed?: boolean } = {}) {
+function fixture(options: { status?: string; access?: boolean[]; closed?: boolean; markerAbsentInitially?: boolean } = {}) {
   const calls: unknown[] = [];
   let checked = 0;
+  let firstMarkerRead = true;
   let mediaReads = 0;
   let mutations = 0;
   const conversation = {
@@ -35,7 +36,14 @@ function fixture(options: { status?: string; access?: boolean[]; closed?: boolea
   ];
   const db = {
     nativeMlsCutover: { findMany: async () => [] },
-    $queryRaw: async () => [{ conversationId, archiveClosedAt: cutoff, transport: "native", allowed: options.access?.[checked++] ?? true }],
+    $queryRaw: async () => {
+      if (firstMarkerRead && options.markerAbsentInitially) {
+        firstMarkerRead = false;
+        return [];
+      }
+      firstMarkerRead = false;
+      return [{ conversationId, archiveClosedAt: cutoff, transport: "native", allowed: options.access?.[checked++] ?? true }];
+    },
     user: { findUnique: async () => ({ suspendedUntil: null }) },
     conversation: { findUnique: async () => conversation },
     conversationParticipant: {
@@ -57,7 +65,7 @@ function fixture(options: { status?: string; access?: boolean[]; closed?: boolea
 }
 
 test("immutable native marker wins even with legacy flag off and a stale unfenced summary", async () => {
-  const f = fixture({ closed: false });
+  const f = fixture({ closed: false, markerAbsentInitially: true });
   const result = await f.chat.getConversation({ conversationId });
   assert.equal(result.transport, "native");
   assert.equal(result.plaintextWritesClosed, true);

@@ -1,3 +1,4 @@
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { declaredThreadTransport, retainThreadTransport, readStoredThreadTransport, storeClosedThreadTransport, THREAD_TRANSPORT_EVENT } from "@/lib/e2ee/native-thread-transport";
@@ -395,6 +396,7 @@ export function ConversationList({
 
   const preview = (item: ConversationSummary) => {
     const mode=transportFor(item);
+    if(mode==="native-policy-required")return item.nativePolicyConverted===true&&item.transport==="native-policy-required"?nativeRequiredCopy(language).required:nativeRequiredLegacyCopy(language).frozen;
     if(mode==="native-required")return nativeRequiredCopy(language).required;
     if(mode==="native")return nativeCutoverCopy(language).list;
     if(mode==="matrix"){
@@ -571,10 +573,10 @@ export function ConversationList({
                     <span className="block truncate text-sm font-semibold">{conversationName(item, myId) || t("contentUi.unnamedConversation")}</span>
                     <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
-                    {transportFor(item)==="native-required" && <span className="block text-xs text-muted-foreground">{nativeRequiredCopy(language).invitation}</span>}
+                    {(transportFor(item)==="native-required"||transportFor(item)==="native-policy-required") && <span className="block text-xs text-muted-foreground">{nativeRequiredCopy(language).invitation}</span>}
                   </span>
                   <span className="ml-auto flex shrink-0 flex-wrap gap-1">
-                    <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
+                    <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending||(transportFor(item)==="native-policy-required"&&(item.transport!=="native-policy-required"||item.nativePolicyConverted!==true||item.plaintextWritesClosed!==true))} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
                       {t("chat.accept")}
                     </Button>
                     <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>

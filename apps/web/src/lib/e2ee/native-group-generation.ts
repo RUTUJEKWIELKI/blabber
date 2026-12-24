@@ -8,11 +8,17 @@ import {
   sameGeneration,
   type GenerationHead,
 } from "./native-dm-generation";
+import {
+  sameNativeRequiredLegacyPolicy,
+  validNativeRequiredLegacyPolicy,
+  type NativeRequiredLegacyPolicy,
+} from "./native-legacy-policy";
 export const MAX_NATIVE_GROUP_DEVICES = 8;
 export type GroupGenerationRequest = {
   selectedDeviceIds: string[];
   receipt: string;
   previous: GenerationHead | null;
+  nativeRequiredLegacyPolicy?: NativeRequiredLegacyPolicy;
 };
 export type GroupGenerationObservation = {
   restartFrom: GenerationHead | null;
@@ -163,6 +169,10 @@ export class GroupGenerationLedger {
           (validSelection(existing.pending.selectedDeviceIds, deviceId) &&
             validReceipt(existing.pending.receipt) &&
             validHead(existing.pending.previous) &&
+            (existing.pending.nativeRequiredLegacyPolicy === undefined ||
+              validNativeRequiredLegacyPolicy(
+                existing.pending.nativeRequiredLegacyPolicy,
+              )) &&
             sameGeneration(existing.pending.previous, existing.head))),
     );
     fail(!existing.blocked, "NATIVE_GENERATION_TRANSITION_QUARANTINED");
@@ -290,10 +300,35 @@ export class GroupGenerationLedger {
       pending: null,
     });
   }
+  /** Call after the exact immutable policy marker is persisted and before
+   * observing/using the next head. Any old unbound request is abandoned;
+   * a new deliberate request must sign the policy tuple. Idempotent across
+   * a crash between the two independent ledger writes. */
+  async reconcileLegacyPolicy(policy: NativeRequiredLegacyPolicy | null) {
+    fail(
+      !this.state.blocked &&
+        !this.writing &&
+        (policy === null || validNativeRequiredLegacyPolicy(policy)),
+    );
+    const pending = this.state.pending;
+    if (!pending) return;
+    if (pending.nativeRequiredLegacyPolicy) {
+      if (
+        !sameNativeRequiredLegacyPolicy(
+          pending.nativeRequiredLegacyPolicy,
+          policy,
+        )
+      )
+        return this.block();
+    } else if (policy !== null) {
+      await this.commit({ ...this.state, pending: null });
+    }
+  }
   async begin(
     selectedDeviceIds: string[],
     expected: GenerationHead | null,
     receipt: string = crypto.randomUUID(),
+    policy?: NativeRequiredLegacyPolicy,
   ) {
     fail(
       !this.state.blocked &&
@@ -302,13 +337,15 @@ export class GroupGenerationLedger {
         sameGeneration(this.state.head, expected) &&
         (expected?.generation ?? 0) < MAX_NATIVE_DM_GENERATIONS &&
         validSelection(selectedDeviceIds, this.deviceId) &&
-        validReceipt(receipt),
+        validReceipt(receipt) &&
+        (policy === undefined || validNativeRequiredLegacyPolicy(policy)),
       "NATIVE_GENERATION_REQUEST_NOT_CURRENT",
     );
     const pending = {
       selectedDeviceIds: copy(selectedDeviceIds),
       receipt,
       previous: copy(expected),
+      ...(policy ? { nativeRequiredLegacyPolicy: copy(policy) } : {}),
     };
     await this.commit({ ...this.state, pending });
     return copy(pending);

@@ -1,9 +1,13 @@
 /** The discriminator is server-owned and independent of rollout flags. A
  * closed or contradictory thread must never re-enter the ordinary writer. */
-export type ThreadTransport = "legacy" | "matrix" | "native" | "native-required" | "closed-unknown" | "closed-conflict";
-type Marker = { plaintextWritesClosed?: boolean; transport?: unknown; legacyArchiveVisible?: boolean };
+export type ThreadTransport = "legacy" | "matrix" | "native" | "native-required" | "native-policy-required" | "closed-unknown" | "closed-conflict";
+type Marker = { plaintextWritesClosed?: boolean; transport?: unknown; nativePolicyConverted?: boolean; legacyArchiveVisible?: boolean };
 export function declaredThreadTransport(conversation?: Marker): ThreadTransport {
   const transport = conversation?.transport;
+  // Global policy closes writers before any per-conversation physical marker.
+  // Never infer that an unconverted native-policy thread is ordinary, even
+  // if older transport fields are not yet closed.
+  if (transport === "native-policy-required") return transport;
   if (conversation?.plaintextWritesClosed === true) {
     if (transport === "native" || transport === "native-required" || transport === "matrix") return transport;
     return "closed-unknown";
@@ -21,7 +25,9 @@ export function retainThreadTransport(observed: ThreadTransport, incoming: Threa
   return observed === incoming ? observed : "closed-conflict";
 }
 export function canShowNativeLegacyArchive(mode: ThreadTransport, conversation?: Marker): boolean {
-  return mode === "native" && conversation?.transport === "native" && conversation.plaintextWritesClosed === true && conversation.legacyArchiveVisible === true;
+  return conversation?.plaintextWritesClosed === true && conversation.legacyArchiveVisible === true &&
+    ((mode === "native" && conversation.transport === "native") ||
+      (mode === "native-policy-required" && conversation.transport === "native-policy-required" && conversation.nativePolicyConverted === true));
 }
 
 export const THREAD_TRANSPORT_EVENT = "incommon:thread-transport-changed";
@@ -30,7 +36,7 @@ export const threadTransportStorageKey = (ownerId:string,conversationId:string) 
 /** Only a non-secret local high-water marker, never a permission or key. */
 export function parseStoredThreadTransport(value:string|null):ThreadTransport {
   if(value===null)return "legacy";
-  if(value==="native"||value==="native-required"||value==="matrix"||value==="closed-unknown"||value==="closed-conflict")return value;
+  if(value==="native"||value==="native-required"||value==="native-policy-required"||value==="matrix"||value==="closed-unknown"||value==="closed-conflict")return value;
   return "closed-conflict";
 }
 export function readStoredThreadTransport(ownerId:string,conversationId:string,storage?:Pick<Storage,"getItem">):ThreadTransport {

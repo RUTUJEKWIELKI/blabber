@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
 import { isModeratorRole } from "../lib/chat";
+import { effectivePlaintextClosed } from "../lib/native-private-chat";
 import { searchGifs } from "../lib/gif";
 import { enqueueJob } from "../lib/jobs";
 import { isUniqueViolation } from "../lib/prisma-errors";
@@ -458,7 +459,7 @@ export const etap1Router = router({
       }
       const deliveredAt = new Date();
       const conversation = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
-      if (!conversation || conversation.plaintextWritesClosed) return { deliveredAt: deliveredAt.toISOString() };
+      if (!conversation || await effectivePlaintextClosed(ctx.db, input.conversationId, conversation.plaintextWritesClosed)) return { deliveredAt: deliveredAt.toISOString() };
       await ctx.db.participantSync.upsert({
         where: {
           conversationId_userId: { conversationId: input.conversationId, userId: me(ctx) },
@@ -475,7 +476,7 @@ export const etap1Router = router({
         where: { id: me(ctx) },
         select: { chatReadReceipts: true },
       });
-      if (participant.status === "active" && user?.chatReadReceipts === true) {
+      if (participant.status === "active" && user?.chatReadReceipts === true && !(await effectivePlaintextClosed(ctx.db, input.conversationId))) {
         const recipients = (await activeParticipantIds(ctx, input.conversationId)).filter(
           (id) => id !== me(ctx),
         );
@@ -497,7 +498,7 @@ export const etap1Router = router({
         throw forbidden("You are not a member of this conversation");
       }
       const conversation = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
-      if (!conversation || conversation.plaintextWritesClosed) return { items: [] };
+      if (!conversation || await effectivePlaintextClosed(ctx.db, input.conversationId, conversation.plaintextWritesClosed)) return { items: [] };
       const [syncRows, participants] = await Promise.all([
         ctx.db.participantSync.findMany({ where: { conversationId: input.conversationId } }),
         ctx.db.conversationParticipant.findMany({
@@ -506,7 +507,7 @@ export const etap1Router = router({
         }),
       ]);
       const current = await ctx.db.conversation.findUnique({ where: { id: input.conversationId }, select: { plaintextWritesClosed: true } });
-      if (!current || current.plaintextWritesClosed) return { items: [] };
+      if (!current || await effectivePlaintextClosed(ctx.db, input.conversationId, current.plaintextWritesClosed)) return { items: [] };
       const syncByUser = new Map<string, any>(syncRows.map((row: any) => [row.userId, row]));
       return {
         items: participants.map((row: any) => {

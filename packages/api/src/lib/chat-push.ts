@@ -28,7 +28,7 @@ export async function readChatPushRecipients(db: Pick<Database, "$queryRaw">, id
     ) AS viewers
     FROM "message" m JOIN "conversation" c ON c.id=m."conversationId" JOIN "user" sender ON sender.id=m."senderId"
     JOIN "conversation_participant" writer ON writer."conversationId"=c.id AND writer."userId"=sender.id
-    WHERE m.id=${id} AND NOT c."plaintextWritesClosed" AND m."deletedAt" IS NULL AND (m."expiresAt" IS NULL OR m."expiresAt" > (${at}))
+    WHERE m.id=${id} AND NOT incommon_effective_plaintext_closed(c.id) AND m."deletedAt" IS NULL AND (m."expiresAt" IS NULL OR m."expiresAt" > (${at}))
       AND (m."scheduledAt" IS NULL OR m."scheduledAt" <= (${at}))
       AND writer.status='active' AND writer."joinedAt" <= COALESCE(m."scheduledAt",m."createdAt")
       AND ${available(Prisma.sql`sender`)}

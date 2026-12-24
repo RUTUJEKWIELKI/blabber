@@ -39,9 +39,18 @@ function LegacyArchive({ownerId,conversationId}:{ownerId:string;conversationId:s
   </section>;
 }
 
-export function NativeClosedThread({ownerId,conversationId,conversation,mode,showBack,onChanged}:Props){
-  const {language,t}=useI18n();const copy=nativeCutoverCopy(language), archive=secureContinuationCopy(language);
+
+export function NativeLegacyArchiveDisclosure({ownerId,conversationId}:{ownerId:string;conversationId:string}) {
+  const {language}=useI18n();const archive=secureContinuationCopy(language);
   const [archiveOpen,setArchiveOpen]=useState(false);
+  return <details className="rounded-xl border border-border bg-card" open={archiveOpen} onToggle={event=>setArchiveOpen(event.currentTarget.open)}>
+    <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">{archive.archive}</summary>
+    {archiveOpen&&<LegacyArchive key={JSON.stringify([ownerId,conversationId])} ownerId={ownerId} conversationId={conversationId}/>}
+  </details>;
+}
+
+export function NativeClosedThread({ownerId,conversationId,conversation,mode,showBack,onChanged}:Props){
+  const {language,t}=useI18n();const copy=nativeCutoverCopy(language);
   const mayReadArchive=canShowNativeLegacyArchive(mode,conversation);
   const knownClosed=conversation.plaintextWritesClosed===true||mode==="native";
   return <section className="flex min-h-0 min-w-0 flex-1 flex-col" data-native-closed-thread="true">
@@ -52,10 +61,7 @@ export function NativeClosedThread({ownerId,conversationId,conversation,mode,sho
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
       {mode==="native"?<NativeCutoverGate ownerId={ownerId} conversationId={conversationId} closedNative onCutoverChanged={onChanged}/>:<p role="alert" className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{knownClosed?copy.unavailable:t("chat.loadError")}</p>}
-      {mayReadArchive?<details className="rounded-xl border border-border bg-card" open={archiveOpen} onToggle={event=>setArchiveOpen(event.currentTarget.open)}>
-        <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">{archive.archive}</summary>
-        {archiveOpen&&<LegacyArchive key={JSON.stringify([ownerId,conversationId])} ownerId={ownerId} conversationId={conversationId}/>}
-      </details>:<p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{copy.archiveUnavailable}</p>}
+      {mayReadArchive?<NativeLegacyArchiveDisclosure ownerId={ownerId} conversationId={conversationId}/>:<p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{copy.archiveUnavailable}</p>}
     </div>
   </section>;
 }

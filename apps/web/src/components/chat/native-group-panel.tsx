@@ -3,6 +3,11 @@ import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
+import {
+  nativeRequiredLegacyPolicy,
+  sameNativeRequiredLegacyPolicy,
+} from "@/lib/e2ee/native-legacy-policy";
 import { requestStepUp } from "@/lib/step-up";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
@@ -18,7 +23,10 @@ import { nativeAttachmentObjectUrl } from "@/lib/e2ee/native-attachments";
 import { NATIVE_DM_MEDIA_MAX_BYTES } from "@/lib/e2ee/native-dm-media";
 import { sameGeneration } from "@/lib/e2ee/native-dm-generation";
 import { MAX_NATIVE_GROUP_DEVICES } from "@/lib/e2ee/native-group-generation";
-import { NATIVE_HISTORY_MAX, NATIVE_HISTORY_PAGE } from "@/lib/e2ee/native-dm-journal";
+import {
+  NATIVE_HISTORY_MAX,
+  NATIVE_HISTORY_PAGE,
+} from "@/lib/e2ee/native-dm-journal";
 import { useChatEvents } from "./chat-api";
 import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
 import {
@@ -36,6 +44,7 @@ export function NativeGroupPanel({
   conversationId,
   closedNative = false,
   requiredPending = false,
+  requiredLegacy = false,
   onNativeClosed,
   onCutoverChanged,
 }: {
@@ -43,6 +52,7 @@ export function NativeGroupPanel({
   conversationId: string;
   closedNative?: boolean;
   requiredPending?: boolean;
+  requiredLegacy?: boolean;
   onNativeClosed?: () => void;
   onCutoverChanged?: () => void;
 }) {
@@ -55,6 +65,7 @@ export function NativeGroupPanel({
   const mediaEnabled = nativeGroupMediaEnabled(),
     mediaCopy = secureRecoveryCopy(language);
   const requiredCopy = nativeRequiredCopy(language);
+  const requiredLegacyCopy = nativeRequiredLegacyCopy(language);
   const cutoverCopy = nativeCutoverCopy(language),
     cutoverEnabled = nativeGroupCutoverEnabled();
   const fileInput = useRef<HTMLInputElement>(null),
@@ -63,6 +74,7 @@ export function NativeGroupPanel({
   const [snapshot, setSnapshot] = useState<NativeGroupSnapshot | null>(null);
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
+  const [policyWaiting, setPolicyWaiting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [fingerprints, setFingerprints] = useState<Record<string, string>>({});
   const [restartOpen, setRestartOpen] = useState(false),
@@ -101,13 +113,32 @@ export function NativeGroupPanel({
         previous ? { ...previous, canSend: false, messages: [] } : previous,
       );
     try {
+      const policy = nativeRequiredLegacyPolicy(
+        snapshot?.status.nativeRequiredLegacyArchive ?? null,
+      );
       const scopedAction: NativeGroupAction = {
         ...action,
         ...(requiredPending ? { requireNativeRequired: true as const } : {}),
-        ...(action.historyLimit === undefined && historyLimit > NATIVE_HISTORY_PAGE
+        ...(requiredLegacy || policy || policyWaiting
+          ? { requireNativeRequiredLegacy: true as const }
+          : {}),
+        ...(policy &&
+        [
+          "request",
+          "consent",
+          "send",
+          "sendAttachment",
+          "downloadAttachment",
+          "history",
+        ].includes(action.kind)
+          ? { expectedNativeRequiredLegacyPolicy: policy }
+          : {}),
+        ...(action.historyLimit === undefined &&
+        historyLimit > NATIVE_HISTORY_PAGE
           ? { historyLimit }
           : {}),
-        ...(action.kind === "sendAttachment" || action.kind === "downloadAttachment"
+        ...(action.kind === "sendAttachment" ||
+        action.kind === "downloadAttachment"
           ? { signal: controller.signal }
           : {}),
       };
@@ -115,8 +146,10 @@ export function NativeGroupPanel({
       if (!alive.current || controller.signal.aborted) return;
       const { download, ...next } = result;
       if (
-        ((closedNative || requiredPending) && !next.status.plaintextWritesClosed) ||
-        (requiredPending && !next.status.nativeRequired)
+        ((closedNative || requiredPending || requiredLegacy) &&
+          !next.status.plaintextWritesClosed) ||
+        (requiredPending && !next.status.nativeRequired) ||
+        (requiredLegacy && !next.status.nativeRequiredLegacy)
       ) {
         setFailed(true);
         setSnapshot({
@@ -149,21 +182,36 @@ export function NativeGroupPanel({
         snapshot?.cutoverNeedsStepUp
       )
         next.cutoverNeedsStepUp = true;
+      setPolicyWaiting(false);
       setSnapshot(next);
       if (next.locallyBlocked)
         pollFailures.current = Math.min(2, pollFailures.current + 1);
       else pollFailures.current = 0;
       if (next.status.plaintextWritesClosed) {
         setCutoverAcknowledged(false);
-        if (!closedNative && !requiredPending && !notifiedClosed.current) {
+        if (
+          !closedNative &&
+          !requiredPending &&
+          !requiredLegacy &&
+          !notifiedClosed.current
+        ) {
           notifiedClosed.current = true;
           onNativeClosed?.();
         }
       }
-      const changed = !sameGeneration(
-        snapshot?.status.restartFrom ?? null,
-        next.status.restartFrom ?? null,
-      );
+      const changed =
+        !sameGeneration(
+          snapshot?.status.restartFrom ?? null,
+          next.status.restartFrom ?? null,
+        ) ||
+        !sameNativeRequiredLegacyPolicy(
+          nativeRequiredLegacyPolicy(
+            snapshot?.status.nativeRequiredLegacyArchive ?? null,
+          ),
+          nativeRequiredLegacyPolicy(
+            next.status.nativeRequiredLegacyArchive ?? null,
+          ),
+        );
       if (next.recoveredPending || action.kind === "send" || changed)
         setText("");
       if (changed || action.kind === "request") {
@@ -178,6 +226,29 @@ export function NativeGroupPanel({
       if (alive.current && !controller.signal.aborted) {
         setFailed(true);
         pollFailures.current = Math.min(2, pollFailures.current + 1);
+        if (
+          error instanceof Error &&
+          error.message === "NATIVE_REQUIRED_POLICY_PENDING"
+        ) {
+          setPolicyWaiting(true);
+          setFailed(false);
+          setSnapshot((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  canSend: false,
+                  locallyVerified: false,
+                  messages: [],
+                  restartAllowed: false,
+                }
+              : previous,
+          );
+          setRestartOpen(false);
+          setSelected([]);
+          setFingerprints({});
+          setText("");
+          setCutoverAcknowledged(false);
+        }
         if (action.kind === "poll" || action.kind === "history")
           setSnapshot((previous) =>
             previous ? { ...previous, canSend: false, messages: [] } : previous,
@@ -220,10 +291,10 @@ export function NativeGroupPanel({
   const stateRef = useRef(snapshot);
   stateRef.current = snapshot;
   useEffect(() => {
-    if (!closedNative && !requiredPending) return;
+    if (!closedNative && !requiredPending && !requiredLegacy) return;
     const timer = setTimeout(() => void runRef.current({ kind: "poll" }), 0);
     return () => clearTimeout(timer);
-  }, [closedNative, requiredPending, ownerId, conversationId]);
+  }, [closedNative, requiredPending, requiredLegacy, ownerId, conversationId]);
   const hasSnapshot = Boolean(snapshot);
   const pollHint = useRef<() => void>(() => {});
   useChatEvents((event) => {
@@ -347,11 +418,19 @@ export function NativeGroupPanel({
     !blocked,
   );
   const nativeRequired = requiredPending || status?.nativeRequired === true;
-  const nativeClosed = closedNative || nativeRequired || status?.plaintextWritesClosed === true;
+  const nativeRequiredLegacy =
+    requiredLegacy || status?.nativeRequiredLegacy === true;
+  const mandatoryEncryption = nativeRequired || nativeRequiredLegacy;
+  const nativeClosed =
+    closedNative ||
+    mandatoryEncryption ||
+    status?.plaintextWritesClosed === true;
+  const uploadDraining = status?.legacyUploadDrainPending === true;
   const approvalPending = snapshot?.cutoverPending === true;
   const approvedIds = status?.activationApprovedDeviceIds ?? [];
   const selfApproved = Boolean(self && approvedIds.includes(self));
   const canApprove = Boolean(
+    !policyWaiting &&
     cutoverEnabled &&
     status?.cutoverAvailable &&
     snapshot?.canSend &&
@@ -364,6 +443,7 @@ export function NativeGroupPanel({
     !restartOpen,
   );
   const showRestart =
+    !policyWaiting &&
     snapshot?.restartAllowed &&
     head !== null &&
     !request &&
@@ -405,7 +485,7 @@ export function NativeGroupPanel({
       aria-busy={busy}
     >
       <div className="flex flex-wrap gap-2">
-        {!snapshot && (
+        {!snapshot && !policyWaiting && (
           <Button
             type="button"
             className="min-h-11"
@@ -431,7 +511,12 @@ export function NativeGroupPanel({
           {device.title}
         </a>
       </div>
-      {requiredPending && !snapshot && (
+      {policyWaiting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {requiredLegacyCopy.frozen}
+        </p>
+      )}
+      {(requiredPending || requiredLegacy) && !snapshot && !policyWaiting && (
         <p className="text-sm text-muted-foreground">{requiredCopy.pending}</p>
       )}
       {busy && (
@@ -447,7 +532,7 @@ export function NativeGroupPanel({
           {dm.blocked}
         </p>
       )}
-      {snapshot && (
+      {snapshot && !policyWaiting && (
         <>
           <div className="space-y-1">
             <label
@@ -499,7 +584,9 @@ export function NativeGroupPanel({
               <section className="space-y-4">
                 {request && head && (
                   <p className="rounded-lg border border-border p-3 text-sm">
-                    {nativeRequired ? requiredCopy.restartBoundary : restart.restartBoundary}
+                    {mandatoryEncryption
+                      ? requiredCopy.restartBoundary
+                      : restart.restartBoundary}
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
@@ -589,8 +676,14 @@ export function NativeGroupPanel({
                     onClick={approve}
                   >
                     {request
-                      ? head ? restart.restart : nativeRequired ? requiredCopy.request : dm.request
-                      : nativeRequired ? requiredCopy.agree : dm.agree}
+                      ? head
+                        ? restart.restart
+                        : mandatoryEncryption
+                          ? requiredCopy.request
+                          : dm.request
+                      : mandatoryEncryption
+                        ? requiredCopy.agree
+                        : dm.agree}
                   </Button>
                   {restartOpen && (
                     <Button
@@ -610,12 +703,14 @@ export function NativeGroupPanel({
                 </div>
               </section>
             )}
-          {nativeRequired && (
+          {mandatoryEncryption && !(nativeRequiredLegacy && requiredLegacy) && (
             <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
-              {requiredCopy.boundary}
+              {nativeRequiredLegacy
+                ? requiredLegacyCopy.boundary
+                : requiredCopy.boundary}
             </p>
           )}
-          {!nativeRequired && (cutoverEnabled || nativeClosed) && (
+          {!mandatoryEncryption && (cutoverEnabled || nativeClosed) && (
             <section className="space-y-3 rounded-xl border border-border p-3">
               {nativeClosed ? (
                 <h3 role="status" className="text-sm font-semibold">
@@ -710,40 +805,51 @@ export function NativeGroupPanel({
           )}
           {status?.state === "invalidated" ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {nativeRequired ? requiredCopy.invalidated : dm.invalidated}
+              {mandatoryEncryption ? requiredCopy.invalidated : dm.invalidated}
             </p>
           ) : !snapshot.canSend ||
             restartOpen ||
             pending ||
             blocked ||
-            ((closedNative || nativeRequired) && !status?.plaintextWritesClosed) ? (
+            ((closedNative || mandatoryEncryption) &&
+              !status?.plaintextWritesClosed) ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {nativeRequired ? requiredCopy.pending : inbox.waiting}
+              {mandatoryEncryption ? requiredCopy.pending : inbox.waiting}
             </p>
           ) : (
             <section className="@container/native-composer space-y-3">
               <p role="status" className="text-sm text-muted-foreground">
-                {nativeRequired ? requiredCopy.ready : inbox.ready}
+                {mandatoryEncryption ? requiredCopy.ready : inbox.ready}
               </p>
-              {snapshot.hasEarlierMessages && historyLimit < NATIVE_HISTORY_MAX && (
-                <div className="space-y-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    disabled={busy}
-                    onClick={() => {
-                      const limit = Math.min(historyLimit + NATIVE_HISTORY_PAGE, NATIVE_HISTORY_MAX);
-                      setHistoryLimit(limit);
-                      void run({ kind: "history", expectedHead: head, historyLimit: limit });
-                    }}
-                  >
-                    {t("chat.loadEarlier")}
-                  </Button>
-                </div>
-              )}
+              {snapshot.hasEarlierMessages &&
+                historyLimit < NATIVE_HISTORY_MAX && (
+                  <div className="space-y-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        const limit = Math.min(
+                          historyLimit + NATIVE_HISTORY_PAGE,
+                          NATIVE_HISTORY_MAX,
+                        );
+                        setHistoryLimit(limit);
+                        void run({
+                          kind: "history",
+                          expectedHead: head,
+                          historyLimit: limit,
+                        });
+                      }}
+                    >
+                      {t("chat.loadEarlier")}
+                    </Button>
+                  </div>
+                )}
               {snapshot.messages.length >= NATIVE_HISTORY_PAGE && (
-                <p className="text-xs text-muted-foreground">{requiredCopy.retainedHistory}</p>
+                <p className="text-xs text-muted-foreground">
+                  {requiredCopy.retainedHistory}
+                </p>
               )}
               <ol aria-label={inbox.conversations} className="space-y-2">
                 {snapshot.messages.map((message) => (
@@ -763,7 +869,7 @@ export function NativeGroupPanel({
                           <Button
                             type="button"
                             variant="outline"
-                            disabled={busy || !mediaEnabled}
+                            disabled={busy || !mediaEnabled || uploadDraining}
                             onClick={() =>
                               void run({
                                 kind: "downloadAttachment",
@@ -803,7 +909,18 @@ export function NativeGroupPanel({
                           kind: "history",
                           expectedHead: head,
                           historyLimit: NATIVE_HISTORY_MAX,
-                          ...(nativeRequired ? { requireNativeRequired: true as const } : {}),
+                          ...(nativeRequired
+                            ? { requireNativeRequired: true as const }
+                            : {}),
+                          ...(nativeRequiredLegacy
+                            ? {
+                                requireNativeRequiredLegacy: true as const,
+                                expectedNativeRequiredLegacyPolicy:
+                                  nativeRequiredLegacyPolicy(
+                                    status?.nativeRequiredLegacyArchive ?? null,
+                                  ) ?? undefined,
+                              }
+                            : {}),
                         },
                       );
                       if (
@@ -858,7 +975,7 @@ export function NativeGroupPanel({
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = "";
-                        if (!file || busy) return;
+                        if (!file || busy || uploadDraining) return;
                         if (
                           file.size < 1 ||
                           file.size > NATIVE_DM_MEDIA_MAX_BYTES
@@ -877,7 +994,7 @@ export function NativeGroupPanel({
                       type="button"
                       variant="outline"
                       className="min-h-11"
-                      disabled={busy}
+                      disabled={busy || uploadDraining}
                       onClick={() => fileInput.current?.click()}
                     >
                       {t("chat.attach")}
@@ -892,6 +1009,11 @@ export function NativeGroupPanel({
                   {inbox.send}
                 </Button>
               </form>
+              {mediaEnabled && uploadDraining && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {requiredLegacyCopy.uploadDraining}
+                </p>
+              )}
               {mediaEnabled && (
                 <p className="text-xs text-muted-foreground">
                   {new Intl.NumberFormat(language, {

@@ -5,6 +5,7 @@ import { protectedProcedure, router } from "../index";
 import { assertPublicMediaOwner } from "../lib/publish-post-meta";
 import { enqueueObjectDeletion } from "../lib/jobs";
 import { canWriteInConversation } from "../lib/chat";
+import { effectivePlaintextClosed } from "../lib/native-private-chat";
 import { createImageUpload, isOwnUploadKey, uploadDeleteRateLimiter, UploadError } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
@@ -51,7 +52,7 @@ export const uploadRouter = router({
             await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversationId} FOR UPDATE`;
             const thread = await tx.conversation.findUnique({ where: { id: conversationId }, select: { type: true, plaintextWritesClosed: true, legacyChatUploadUntil: true } });
             const participant = await tx.conversationParticipant.findUnique({ where: { conversationId_userId: { conversationId, userId } }, select: { role: true, status: true } });
-            if (!thread || thread.plaintextWritesClosed || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
+            if (!thread || await effectivePlaintextClosed(tx, conversationId, thread.plaintextWritesClosed) || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
               throw new TRPCError({ code: "PRECONDITION_FAILED" });
             }
             const result = await createImageUpload({ userId, contentType: input.contentType, size: input.size, sha256: input.sha256, purpose: "chat" });

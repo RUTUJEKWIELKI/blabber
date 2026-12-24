@@ -37,6 +37,7 @@ import {
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 import { nativeDmEnabled, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { managedSecurePilot, pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
@@ -404,7 +405,7 @@ function OnboardingPage() {
               {nativeDmEnabled() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <h3 className="font-semibold">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title}</h3>
                 <p className="text-sm leading-5 text-muted-foreground">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}</p>
-                {nativeGroupRequiredEnabled() && nativeHistoryArchiveEnabled() && <p className="text-sm leading-5 text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}
+                {nativeGroupRequiredEnabled() && <p className="text-sm leading-5 text-muted-foreground">{nativeHistoryArchiveEnabled()?nativePolicyIntroCopy(language).backupSteps+" "+nativeRequiredCopy(language).archiveBoundary:nativePolicyIntroCopy(language).backupUnavailable}</p>}
                 <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => finish("done", "native")}>
                   {nativeGroupRequiredEnabled()?nativeRequiredCopy(language).setup:nativeDeviceCopy(language).title}
                 </Button>

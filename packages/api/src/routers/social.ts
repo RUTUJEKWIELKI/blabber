@@ -7,7 +7,7 @@ import { createSharedRateLimiter } from "../lib/rate-limit";
 import { randomBytes } from "node:crypto";
 
 import { TRPCError } from "@trpc/server";
-import { nativeCreationPolicyEnabled } from "../lib/native-private-chat";
+import { effectivePlaintextClosed, nativeCreationPolicyEnabled } from "../lib/native-private-chat";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
@@ -156,7 +156,7 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
   } else {
     await db.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversation.id} FOR UPDATE`;
     const live = await db.conversation.findUnique({ where: { id: conversation.id }, select: { plaintextWritesClosed: true } });
-    if (!live || live.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+    if (!live || await effectivePlaintextClosed(db, conversation.id, live.plaintextWritesClosed)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     const mine = await db.conversationParticipant.findUnique({
       where: { conversationId_userId: { conversationId: conversation.id, userId: me } },
     });
