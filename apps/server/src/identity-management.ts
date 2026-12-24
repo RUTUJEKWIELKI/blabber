@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { violatesContentPolicy } from "@blabber/auth/content-policy";
-import { activeIdentityAccount, identityConsentTicket, localIdentityCallbacks, signedIdentityRequest, validIdentityCallback } from "@blabber/auth/identity-provider";
+import { activeIdentityAccount, localIdentityCallbacks, signedIdentityRequest, validIdentityCallback } from "@blabber/auth/identity-provider";
+import { issueIdentityConsentTicket } from "@blabber/auth/identity-consent";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -20,6 +21,7 @@ const present=(r:{clientId:string;name:string|null;redirectUris:string[]})=>({cl
 export function registerIdentityManagement(server: FastifyInstance, {db,config,session}:Options) {
   if(!config.enabled)return;
   const ipBudget=createSharedRateLimiter({name:"identity-management",limit:60,windowMs:60_000});
+  const reviewBudget=createSharedRateLimiter({name:"identity-consent-review",limit:30,windowMs:60_000});
   const createBudget=createSharedRateLimiter({name:"identity-app-create",limit:6,windowMs:3_600_000});
   const origins=new Set([...config.webOrigins,config.apiOrigin]);
   server.register(async app=>{
@@ -40,7 +42,10 @@ export function registerIdentityManagement(server: FastifyInstance, {db,config,s
         if(requireSession&&!s)return reply.code(401).send({error:"session_required"});
         const summary=await signedIdentityRequest(db,input.data.oauth_query,config.secret);
         if(!summary)return reply.code(400).send({error:"invalid_request"});
-        return s?{...summary,account:{id:s.userId,name:s.name},consentTicket:identityConsentTicket(config.secret,s.id,input.data.oauth_query)}:summary;
+        if (!s) return summary;
+        if (!await reviewBudget.allow(s.userId)) return reply.code(429).header("Retry-After","60").send({error:"rate_limited"});
+        const consentTicket = await issueIdentityConsentTicket(db, s.id, input.data.oauth_query);
+        return {...summary, account:{id:s.userId,name:s.name}, consentTicket};
       });
     }
     app.get("/apps",async(req,reply)=>{

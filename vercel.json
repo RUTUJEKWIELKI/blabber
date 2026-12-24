@@ -158,7 +158,7 @@
       ]
     },
     {
-      "source": "/identity/(?:login|consent)/?",
+      "source": "/identity/((?:login|consent)/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",

@@ -76,6 +76,29 @@ describe("sign-in interactions", () => {
     fireEvent.click(screen.getByRole("button",{name:"Accept"}));
     await screen.findByRole("alert");expect(navigate).not.toHaveBeenCalled();expect(api).toHaveBeenCalledTimes(2);
   });
+  it("starts a fresh review after an expired decision without automatically sending a second approval", async () => {
+    api.mockResolvedValueOnce(Response.json(verified)).mockResolvedValueOnce(Response.json({}, {status:403}));
+    const navigate = vi.fn();
+    const previous = render(<Interaction step="consent" query={query} navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button",{name:"Accept"}));
+    await screen.findByRole("alert");
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button",{name:"Accept"})).not.toBeInTheDocument();
+    previous.unmount();
+    const fresh = {...verified,consentTicket:"fresh-review-capability"};
+    api.mockResolvedValueOnce(Response.json(fresh));
+    render(<Interaction step="consent" query={query} navigate={navigate} />);
+    const button = await screen.findByRole("button",{name:"Accept"});
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(navigate).not.toHaveBeenCalled();
+    const url = summary.redirectUri + "?code=new&state=r";
+    api.mockResolvedValueOnce(Response.json({redirect:true,url}));
+    fireEvent.click(button);
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(url));
+    expect(api).toHaveBeenLastCalledWith(expect.stringMatching(/consent$/), expect.objectContaining({
+      headers:expect.objectContaining({"X-Identity-Consent":fresh.consentTicket}),
+    }));
+  });
   it("does not follow a different origin, path, scheme, fragment or unmarked result",()=>{
     for(const url of ["https://other.example/callback","https://rp.example/other","https://rp.example/callback#fragment","https://user@rp.example/callback","javascript:alert(0)"]) {
       expect(consentDestination({redirect:true,url},summary.redirectUri)).toBeNull();

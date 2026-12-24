@@ -1,5 +1,31 @@
+import { createRequire } from "node:module";
 import { expect, it } from "vitest";
 import vercel from "../../../../vercel.json";
+
+// Reuse the Vercel route parser bundled with our pinned Next.js dependency
+// in the docs workspace. A raw RegExp accepts several sources that Vercel's
+// path-to-regexp grammar rejects before deployment, e.g. /a/(?:b|c)/?.
+const docsRequire = createRequire(new URL("../../../fumadocs/package.json", import.meta.url));
+const { sourceToRegex } = docsRequire("next/dist/compiled/@vercel/routing-utils") as {
+  sourceToRegex(source: string): { src: string };
+};
+
+function compileSource(source: string) {
+  return new RegExp(sourceToRegex(source).src);
+}
+
+it("compiles every Vercel route source using the deployment parser", () => {
+  for (const [section, entries] of [
+    ["headers", vercel.headers],
+    ["rewrites", vercel.rewrites],
+    ["services.web.rewrites", vercel.services.web.rewrites],
+  ] as const) {
+    entries.forEach(({ source }, index) => {
+      expect(() => compileSource(source), `${section}[${index}]: ${source}`).not.toThrow();
+    });
+  }
+});
+
 
 // Keep the web service's explicit SPA allowlist in sync with TanStack.
 // Anything else (especially a stale JS chunk) must not receive index.html.
@@ -12,7 +38,7 @@ const routes = import.meta.glob<string>(["../routes/**/*.tsx", "!../routes/**/*.
 function servesShell(path: string) {
   return vercel.services.web.rewrites.some(
     ({ source, destination }) =>
-      destination === "/index.html" && new RegExp(`^${source}$`).test(path),
+      destination === "/index.html" && compileSource(source).test(path),
   );
 }
 
@@ -40,9 +66,9 @@ it("does not turn static files, API paths or missing pages into successful HTML 
 
 // An OAuth continuation is sensitive browser state, not a generic shell.
 it("permits direct identity routes only with no-store and no-referrer headers", () => {
-  for (const path of ["/identity/login", "/identity/consent"]) {
+  for (const path of ["/identity/login", "/identity/consent", "/identity/login/", "/identity/consent/"]) {
     expect(servesShell(path)).toBe(true);
-    const policy = vercel.headers.find((entry) => entry.source.startsWith("/identity/") && new RegExp(`^${entry.source}$`).test(path));
+    const policy = vercel.headers.find((entry) => entry.source.startsWith("/identity/") && compileSource(entry.source).test(path));
     expect(policy?.headers).toEqual(expect.arrayContaining([
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
@@ -53,9 +79,12 @@ it("permits direct identity routes only with no-store and no-referrer headers", 
     // Even unexpected invite query keys must not remove anti-framing.
     expect(policy && !("missing" in policy) && !("has" in policy)).toBe(true);
   }
-  expect(servesShell("/identity/not-a-page")).toBe(false);
+  for (const path of ["/identity", "/identity/", "/identity/not-a-page", "/identity/login/extra", "/identity/consentx", "/identity/logins", "/identity/login//"]) {
+    expect(servesShell(path)).toBe(false);
+    expect(vercel.headers.some(entry => entry.source.startsWith("/identity/") && compileSource(entry.source).test(path))).toBe(false);
+  }
   expect(servesShell("/api/auth/.well-known/openid-configuration")).toBe(false);
   expect(servesShell("/.well-known/oauth-authorization-server/api/auth")).toBe(false);
-  const metadataRewrite = vercel.rewrites.find((entry) => new RegExp(`^${entry.source}$`).test("/.well-known/oauth-authorization-server/api/auth"));
+  const metadataRewrite = vercel.rewrites.find((entry) => compileSource(entry.source).test("/.well-known/oauth-authorization-server/api/auth"));
   expect(metadataRewrite?.destination).toEqual({ service: "server" });
 });
