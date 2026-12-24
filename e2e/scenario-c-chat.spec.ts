@@ -117,9 +117,18 @@ test("C: DM, photo, reaction, read receipt, edit, delete, reconnect, block", asy
         timeout: 15_000,
       });
       await expect(bob.page.getByRole("heading", { name: "Profile not found" })).toBeVisible();
-      await bob.page.goto("/settings?section=safety");
-      const blockedAccount = bob.page.getByRole("listitem").filter({ hasText: alice.user.name });
-      await expect(blockedAccount.getByRole("button", { name: "Unblock", exact: true })).toBeVisible();
+      await bob.page.goto("/settings?section=safety#settings-safety-blocked");
+      const summary = bob.page.locator("#settings-safety-blocked");
+      await expect(summary).toContainText("Blocked people");
+      // The redesigned safety panel uses separate, initially closed native
+      // disclosures. Expand the relevant list before accessing its controls.
+      const roster = bob.page.locator("details").filter({ has: summary });
+      await expect(roster).not.toHaveAttribute("open", "");
+      await summary.click();
+      await expect(roster).toHaveAttribute("open", "");
+      const blockedAccount = roster.getByRole("listitem").filter({ hasText: alice.user.name });
+      await expect(blockedAccount).toHaveCount(1);
+      await expect(blockedAccount.getByRole("button", { name: `Unblock: ${alice.user.name}`, exact: true })).toBeVisible();
 
       await alice.page.goto(dmUrl);
       const blockedText = uniqueText("C should not arrive");

@@ -485,7 +485,7 @@ function ScopedThread({
   const iconButton =
     "thread-header-button flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-card-foreground";
   const messageAction =
-    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-card-foreground";
+    "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-card-foreground disabled:cursor-not-allowed disabled:opacity-40";
   const togglePanel = (next: Exclude<Panel, "none">) => setPanel(current => current === next ? "none" : next);
   const conversationActions: ConversationAction[] = [
     ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name) }] : []),
@@ -747,6 +747,10 @@ function ScopedThread({
                     const picker = reactionPicker?.messageId === message.id ? reactionPicker : null;
                     const moreId = `${actionId}-more-${message.id}`;
                     const pickerId = `${actionId}-reaction-${message.id}`;
+                    // An optimistic row has a local receipt ID, not a server
+                    // message ID. Keep its action targets in the same layout
+                    // but do not let reply/react/menu actions use that local ID.
+                    const pendingMessage = message.localStatus === "sending" || message.localStatus === "error";
                     const options = normalizePollOptions(message.poll);
                     const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
                     const stickerText = message.sticker ?? (message.content && isEmojiOnly(message.content) ? message.content : null);
@@ -849,6 +853,7 @@ function ScopedThread({
                                     type="button"
                                     aria-label={t("chat.react")}
                                     title={t("chat.react")}
+                                    disabled={pendingMessage}
                                     aria-haspopup="dialog"
                                     aria-expanded={Boolean(picker?.open)}
                                     aria-controls={picker?.open ? pickerId : undefined}
@@ -866,6 +871,7 @@ function ScopedThread({
                                     type="button"
                                     aria-label={t("chat.reply")}
                                     title={t("chat.reply")}
+                                    disabled={pendingMessage}
                                     onClick={() => setReplyTo(message)}
                                     className={messageAction}
                                   >
@@ -895,6 +901,7 @@ function ScopedThread({
                                   type="button"
                                   aria-label={t("chat.moreOptions")}
                                   title={t("chat.moreOptions")}
+                                  disabled={pendingMessage}
                                   className={messageAction}
                                 >
                                   <MoreHorizontal className="size-4" aria-hidden="true" />

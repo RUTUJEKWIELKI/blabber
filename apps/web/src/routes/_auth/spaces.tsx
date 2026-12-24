@@ -2,7 +2,7 @@ import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, Compass, Hash, Layers3, Orbit, Pin, Plus, Search, Settings2, Shapes, Users, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -270,16 +270,7 @@ function SpacesPage() {
   const listSection = useRef<HTMLElement>(null);
   const fromList = useRef<string | null>(null);
   const previouslyOpen = useRef<string | undefined>(openSpaceId);
-  useEffect(() => {
-    if (!openSpaceId && previouslyOpen.current) {
-      // Restore the exact card following a detail visit, or the directory
-      // itself if deletion removed the card or the URL was entered directly.
-      const card = document.getElementById(`open-space-${previouslyOpen.current}`);
-      (card ?? listSection.current)?.focus();
-      fromList.current = null;
-    }
-    previouslyOpen.current = openSpaceId;
-  }, [openSpaceId]);
+  const returnFocus = useRef<string | null>(null);
   useEffect(() => {
     const timer=setTimeout(()=>{setDelayed(term.trim());setCursors([]);},220);
     return ()=>clearTimeout(timer);
@@ -293,6 +284,44 @@ function SpacesPage() {
     const searchable = foldLocalSearch([space.name, space.description, space.owner.name, space.owner.username].filter(Boolean).join(" "));
     return terms.every(part => searchable.includes(part));
   });
+  useLayoutEffect(() => {
+    const previous = previouslyOpen.current;
+    previouslyOpen.current = openSpaceId;
+    if (openSpaceId) {
+      returnFocus.current = null;
+      return;
+    }
+    if (previous) {
+      returnFocus.current = previous;
+      fromList.current = null;
+    }
+    const target = returnFocus.current;
+    if (!target) return;
+
+    // A debounced search may finish while the detail is open. On Back its
+    // query can be pending even though the previous directory had this card.
+    // Keep the intended return target until the actual filtered page settles.
+    const waiting = delayed !== term.trim() || spaces.isPending || spaces.isFetching;
+    if (previous && waiting) listSection.current?.focus({ preventScroll: true });
+
+    // Do not steal focus if the user interacts with anything while waiting.
+    const cancel = () => { returnFocus.current = null; };
+    document.addEventListener("pointerdown", cancel, true);
+    document.addEventListener("keydown", cancel, true);
+    // Defer final focus until the directory commit and history traversal have
+    // finished; no reliance on browsers focusing a link on pointer activation.
+    const frame = waiting ? undefined : requestAnimationFrame(() => {
+      if (returnFocus.current !== target) return;
+      returnFocus.current = null;
+      const card = document.getElementById(`open-space-${target}`);
+      (card ?? listSection.current)?.focus();
+    });
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", cancel, true);
+      document.removeEventListener("keydown", cancel, true);
+    };
+  }, [openSpaceId, delayed, term, spaces.isPending, spaces.isFetching, spaces.data]);
   const create = useMutation(
     trpc.extras.createSpace.mutationOptions({
       onSuccess: async (space) => {

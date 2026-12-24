@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -248,7 +248,7 @@ it("filters the loaded directory, opens a deep link and preserves filters when r
   expect(managementFetches).toBe(0);
   await user.click(screen.getByRole("button", { name: "Back to spaces" }));
   expect(await screen.findByRole("searchbox")).toHaveValue("zoe weekend");
-  expect(screen.getByRole("link", { name: "Open Atelier" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("link", { name: "Open Atelier" })).toHaveFocus());
   await user.click(screen.getByRole("button", { name: "Clear search" }));
   await user.click(screen.getByRole("button", { name: "Your spaces" }));
   expect(screen.queryByRole("link", { name: "Open Studio" })).toBeNull();
@@ -258,4 +258,48 @@ it("filters the loaded directory, opens a deep link and preserves filters when r
   expect(screen.getByRole("link", { name: "Open Studio" })).toBeVisible();
   expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("searchbox")).toHaveFocus();
+});
+
+it.each([false, true])("restores a Space after the debounced directory loads unless the user moves focus: %s", async (moveFocus) => {
+  localStorage.clear();
+  localStorage.setItem("incommon:language", "en");
+  const space = { id: "makers", name: "Makers", owner: { name: "Lee" }, mine: true, channelCount: 0 };
+  let release!: () => void;
+  const delayedList = new Promise<void>(resolve => { release = resolve; });
+  let blocked = false;
+  vi.stubGlobal("fetch", async (url: string) => {
+    const { pathname, searchParams } = new URL(url, window.location.origin);
+    if (!searchParams.has("batch")) return Response.json({ result: { data: {} } });
+    return Response.json(await Promise.all(pathname.split("/").at(-1)!.split(",").map(async method => {
+      if (method === "extras.listSpaces") {
+        if (blocked) await delayedList;
+        return { result: { data: { items: [space] } } };
+      }
+      if (method === "extras.getSpace") return { result: { data: { space, channels: [] } } };
+      return { result: { data: [] } };
+    })));
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ["/spaces"] }), context: { queryClient, trpc } });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "Open Makers" });
+  const search = screen.getByRole("searchbox", { name: "Search spaces" });
+  blocked = true;
+  // Simulate pointer activation in browsers that do not move focus to links.
+  fireEvent.change(search, { target: { value: "Makers" } });
+  fireEvent.click(screen.getByRole("link", { name: "Open Makers" }));
+  expect(await screen.findByRole("heading", { name: "Makers", level: 1 })).toHaveFocus();
+  // Wait for the debounced query to exist in the cache while the detail is open.
+  const key = trpc.extras.listSpaces.queryOptions({ query: "Makers", yours: undefined, cursor: undefined }).queryKey;
+  await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe("pending"));
+  router.history.back();
+  const resumedSearch = await screen.findByRole("searchbox", { name: "Search spaces" });
+  expect(resumedSearch).toHaveValue("Makers");
+  expect(screen.queryByRole("link", { name: "Open Makers" })).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Spaces" })).toHaveFocus();
+  if (moveFocus) await user.click(resumedSearch);
+  release();
+  const returnedCard = await screen.findByRole("link", { name: "Open Makers" });
+  await waitFor(() => expect(moveFocus ? resumedSearch : returnedCard).toHaveFocus());
 });

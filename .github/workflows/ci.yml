@@ -343,9 +343,29 @@ jobs:
             label: P0 release smoke (Chromium)
             browsers: chromium
             timeout: 15
+          # Every Playwright project in e2e/playwright.config.ts must have a
+          # full entry, including Pixel 7 (the mobile Chromium project).
+          # Independent runners keep each regression suite's original
+          # 30-minute budget, without dropping tests or changing retries.
           - suite: full
-            label: Playwright e2e (chromium, firefox, webkit)
-            browsers: chromium firefox webkit
+            label: Playwright full (Chromium)
+            browsers: chromium
+            project: chromium
+            timeout: 30
+          - suite: full
+            label: Playwright full (Firefox)
+            browsers: firefox
+            project: firefox
+            timeout: 30
+          - suite: full
+            label: Playwright full (WebKit)
+            browsers: webkit
+            project: webkit
+            timeout: 30
+          - suite: full
+            label: Playwright full (Mobile Chromium)
+            browsers: chromium
+            project: mobile
             timeout: 30
           - suite: signaling
             label: LiveKit WebSocket and WebRTC (Chromium)
@@ -430,7 +450,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ matrix.suite }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ matrix.suite }}-${{ matrix.project || matrix.browsers }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
       - name: Start disposable LiveKit
@@ -487,7 +507,8 @@ jobs:
         if: matrix.suite == 'full'
         env:
           E2E_PRIVATE_REPLY_MEDIA: "true"
-        run: pnpm exec playwright test --config e2e/playwright.config.ts
+          E2E_PROJECT: ${{ matrix.project }}
+        run: pnpm exec playwright test --config e2e/playwright.config.ts --project="$E2E_PROJECT"
       - name: Summarize Playwright failures (junit)
         # The smoke suite uses the release reporter (no junit.xml);
         # full/signaling write e2e/test-results/junit.xml in CI.
@@ -526,7 +547,7 @@ jobs:
                   handle.write("\n".join(lines[1:]) + "\n")
           PY
       - name: Upload visual layout audit only
-        if: failure() && matrix.suite == 'full'
+        if: failure() && matrix.suite == 'full' && matrix.project == 'chromium'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Raw traces, network payloads, login videos and cookies are not artifacts.
@@ -534,3 +555,24 @@ jobs:
           path: e2e/test-results/visual/**/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  e2e-required:
+    # Preserve the existing required status-check name. It represents the
+    # full browser matrix (including mobile) and must never pass when a
+    # matrix child fails, is cancelled, or is skipped. Smoke and signaling
+    # still have their own independent jobs and release check names.
+    name: Playwright e2e (chromium, firefox, webkit)
+    needs: e2e
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every Playwright matrix job to pass
+        env:
+          MATRIX_RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$MATRIX_RESULT" != success ]; then
+            echo "Playwright matrix did not complete successfully ($MATRIX_RESULT)." >&2
+            exit 1
+          fi
+          echo "All full browser projects, P0 smoke, and LiveKit signaling passed."
