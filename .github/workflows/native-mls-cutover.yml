@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   disposable-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       CI: "true"
@@ -44,10 +44,21 @@ jobs:
       - run: pnpm run db:generate
       - name: Install local browser and PostgreSQL test executables
         run: |
-          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-16
-          fi
+          # Use the exact isolated PG16.16 binary exercised by the local
+          # acceptance fixture. Do not rely on the runner's distro PG version
+          # or apt repository (ubuntu-latest no longer had postgresql-16).
+          fixture="$(mktemp -d "$RUNNER_TEMP/native-pg.XXXXXX")"
+          npm pack @embedded-postgres/linux-x64@16.16.0-beta.19 --ignore-scripts --silent --pack-destination "$fixture"
+          archive="$fixture/embedded-postgres-linux-x64-16.16.0-beta.19.tgz"
+          echo "33382bdef1076290dd1213b7b66711c9dddb7ccaba5ed78eead0a967e9dd43d1  $archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$fixture"
+          test -x "$fixture/package/native/bin/initdb"
+          test -f "$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
+          {
+            echo "NATIVE_MLS_PG_BIN_DIR=$fixture/package/native/bin"
+            echo "NATIVE_MLS_PG_LIB_DIR=$fixture/package/native/lib"
+            echo "NATIVE_MLS_POSTGRES_MODULE=$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
+          } >> "$GITHUB_ENV"
           pnpm exec playwright install --with-deps chromium
       - name: Verify native cutover from ordinary Messages across real browsers
         run: |
@@ -55,6 +66,8 @@ jobs:
           test -x "$chromium_path"
           NATIVE_MLS_LOCAL_SMOKE=1 \
           NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1 \
-          NATIVE_MLS_PG_BIN_DIR=/usr/lib/postgresql/16/bin \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
           NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
           bash scripts/native-mls-local-browser.sh
