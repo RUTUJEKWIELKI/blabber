@@ -41,6 +41,12 @@ async function safely<T>(work: () => T | Promise<T>): Promise<T> {
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const exact = (v: unknown, fields: readonly string[]): v is Record<string, unknown> => record(v) &&
   Object.keys(v).length === fields.length && fields.every(field => Object.hasOwn(v, field));
+// An MLS worker/iframe or the browser's native TextEncoder can return a byte
+// array from another JavaScript realm. `instanceof` incorrectly rejects it.
+// Consult the typed-array intrinsic (not a spoofable own Symbol.toStringTag)
+// while keeping DataView and every non-byte typed array outside the parser.
+const typedArrayName = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)?.get;
+const isByteArray = (value: unknown): value is Uint8Array => ArrayBuffer.isView(value) && typedArrayName?.call(value) === "Uint8Array";
 const validSize = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= MAX_NATIVE_ATTACHMENT_BYTES;
 const validMime = (v: unknown): v is string => typeof v === "string" && v.length <= 127 && /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i.test(v);
 const validName = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 160 && v.trim() === v &&
@@ -79,7 +85,7 @@ function envelope(value: unknown): NativeAttachmentEnvelope | undefined {
  * that authentication. Canonical encoding avoids alternate/duplicate fields.
  */
 export function readAuthenticatedNativeAttachment(mlsPlaintext: Uint8Array): NativeAttachmentEnvelope | undefined {
-  if (!(mlsPlaintext instanceof Uint8Array) || mlsPlaintext.byteLength === 0 || mlsPlaintext.byteLength > MAX_NATIVE_ATTACHMENT_ENVELOPE_BYTES) return;
+  if (!isByteArray(mlsPlaintext) || mlsPlaintext.byteLength === 0 || mlsPlaintext.byteLength > MAX_NATIVE_ATTACHMENT_ENVELOPE_BYTES) return;
   try {
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(mlsPlaintext);
     const parsed = envelope(JSON.parse(text));
@@ -147,7 +153,7 @@ async function readCiphertext(response: Response, size: number, signal?: AbortSi
       const { done, value } = await safely(() => reader.read());
       active(signal);
       if (done) break;
-      if (value.byteLength > size - offset) { cancel(); return invalid(); }
+      if (!isByteArray(value) || value.byteLength > size - offset) { cancel(); return invalid(); }
       bytes.set(value, offset);
       offset += value.byteLength;
     }

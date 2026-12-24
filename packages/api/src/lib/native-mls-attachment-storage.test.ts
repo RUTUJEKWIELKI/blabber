@@ -6,13 +6,13 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sd
 import { isSafeUploadKey, type S3Config } from "./s3";
 import { createNativeMediaS3Store, nativeMediaCandidate, NativeMediaFault, NATIVE_MEDIA_CACHE_CONTROL, NATIVE_MEDIA_CONTENT_TYPE,
   NATIVE_MEDIA_MAX_BYTES, NATIVE_MEDIA_RESERVATION_MS, type NativeMediaActor, type NativeMediaAuthority, type NativeMediaObject,
-  type NativeMediaReservation, type NativeMediaScope, type NativeMediaS3Send, type NativeMediaStore } from "./native-mls-attachment-storage";
+  type NativeMediaReservation, type NativeMediaScope, type NativeMediaStore } from "./native-mls-attachment-storage";
 
 // All storage commands are captured in-process. No environment S3 config,
 // cloud credentials, external request or production account is accepted.
 const config: S3Config = { bucket: "public-assets", privateBucket: "private-native-test", endpoint: "http://127.0.0.1:1",
   accessKeyId: "fixture-access", secretAccessKey: "fixture-secret", region: "us-east-1", maxBytes: NATIVE_MEDIA_MAX_BYTES, uploadsEnabled: false };
-const scope: NativeMediaScope = { conversationId: "one/thread#private", generation: 1, epoch: 1 };
+const scope: NativeMediaScope = { conversationId: "one/thread#private", generation: 1, groupId: "native-group-fixture", rosterHash: randomBytes(32).toString("base64url"), epoch: 1 };
 const alice: NativeMediaActor = { ownerId: "alice", sessionId: "alice-session", deviceId: "0123456789abcdef" };
 const bob: NativeMediaActor = { ownerId: "bob", sessionId: "bob-session", deviceId: "fedcba9876543210" };
 const eve: NativeMediaActor = { ownerId: "eve", sessionId: "eve-session", deviceId: "0123456789abcdee" };
@@ -59,12 +59,16 @@ test("native storage commands write immutable opaque data, scoped keys; no publi
   assert.deepEqual(seen[2]!.input, { Bucket: config.privateBucket, Key: put.input.Key });
   await store.put({ ...object, scope: { ...scope, epoch: 2 } }, value);
   assert.notEqual(seen[3]!.input.Key, put.input.Key);
+  await store.put({ ...object, scope: { ...scope, generation: 2 } }, value);
+  await store.put({ ...object, scope: { ...scope, groupId: "replacement-group" } }, value);
+  await store.put({ ...object, scope: { ...scope, rosterHash: randomBytes(32).toString("base64url") } }, value);
+  assert.equal(new Set([put.input.Key, ...seen.slice(3).map(command => command.input.Key)]).size, 5);
 });
 
 test("unsafe ids and malformed sizes rejected before any S3 command", async () => {
   const store = createNativeMediaS3Store(config, async () => assert.fail("storage must not run"));
   for (const bad of [{ ...object, id: "../../public" }, { ...object, id: "z".repeat(43) }, { ...object, size: -1 },
-    { ...object, size: NATIVE_MEDIA_MAX_BYTES + 1 }, { ...object, scope: { ...scope, generation: 0 } }]) {
+    { ...object, size: NATIVE_MEDIA_MAX_BYTES + 1 }, { ...object, scope: { ...scope, generation: 0 } }, { ...object, scope: { ...scope, rosterHash: "not-a-hash" } }]) {
     await assert.rejects(store.get(bad), denied("invalid_request"));
     await assert.rejects(store.put(bad, bytes), denied("invalid_request"));
     await assert.rejects(store.deleteRetired(bad), denied("invalid_request"));
@@ -175,7 +179,8 @@ test("candidate passes only opaque bytes, reserves before storage and reads only
   }
   const prior = f.calls.length;
   for (const [actor, target] of [[eve, scope], [bob, { ...scope, epoch: 2 }], [bob, { ...scope, generation: 2 }],
-    [bob, { ...scope, conversationId: "other" }], [{ ...alice, ownerId: bob.ownerId }, scope]] as const) {
+    [bob, { ...scope, conversationId: "other" }], [bob, { ...scope, groupId: "replacement-group" }],
+    [bob, { ...scope, rosterHash: randomBytes(32).toString("base64url") }], [{ ...alice, ownerId: bob.ownerId }, scope]] as const) {
     await assert.rejects(f.service.download(actor, target, ref.id), denied("not_found"));
   }
   assert.equal(f.calls.slice(prior).includes("get"), false, "opaque ID possession alone never reaches storage");

@@ -2,6 +2,7 @@ import { Blob as NodeBlob, File as NodeFile } from "node:buffer";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
+import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   downloadNativeAttachment, MAX_NATIVE_ATTACHMENT_BYTES, MAX_NATIVE_ATTACHMENT_ENVELOPE_BYTES,
@@ -85,6 +86,18 @@ describe("native opaque attachment package (actual maintained Rust WASM)", () =>
       await expect(downloadNativeAttachment(invalid, f.port)).rejects.toThrow("native-attachment-invalid");
     }
     expect(f.port.downloadCiphertext).not.toHaveBeenCalled();
+  });
+  it("accepts real foreign-realm Uint8Array output, never a spoofed or different view", async () => {
+    const f = fixture();
+    const payload = await uploadNativeAttachment(file(), f.port);
+    const otherRealm = runInNewContext("Uint8Array.from(bytes)", { bytes: Array.from(payload) }) as Uint8Array;
+    expect(otherRealm instanceof Uint8Array).toBe(false);
+    expect(readAuthenticatedNativeAttachment(otherRealm)).toEqual(readAuthenticatedNativeAttachment(payload));
+    const spoof = Uint16Array.from(payload);
+    Object.defineProperty(spoof, Symbol.toStringTag, { value: "Uint8Array" });
+    for (const bad of [spoof, new DataView(new ArrayBuffer(payload.length)), Object.create(Uint8Array.prototype)]) {
+      expect(readAuthenticatedNativeAttachment(bad as Uint8Array)).toBeUndefined();
+    }
   });
   it("uploads a fresh encrypted object each time; storage must return only the opaque receipt", async () => {
     const f = fixture();

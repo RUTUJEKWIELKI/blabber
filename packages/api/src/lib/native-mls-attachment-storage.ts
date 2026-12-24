@@ -14,7 +14,7 @@ export const NATIVE_MEDIA_RESERVATION_MS = 5 * 60_000;
 export const NATIVE_MEDIA_CONTENT_TYPE = "application/octet-stream";
 export const NATIVE_MEDIA_CACHE_CONTROL = "private, no-store";
 
-export type NativeMediaScope = Readonly<{ conversationId: string; generation: number; epoch: number }>;
+export type NativeMediaScope = Readonly<{ conversationId: string; generation: number; groupId: string; rosterHash: string; epoch: number }>;
 /** Produced by trusted native request-proof code only. Every authority method revalidates the live session, device and generation. */
 export type NativeMediaActor = Readonly<{ ownerId: string; sessionId: string; deviceId: string }>;
 export type NativeMediaObject = Readonly<{ scope: NativeMediaScope; id: string; size: number }>;
@@ -34,7 +34,8 @@ const counter = (v: unknown): v is number => typeof v === "number" && Number.isS
 const positiveSize = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0 && v <= NATIVE_MEDIA_MAX_BYTES;
 const exactObject = (v: unknown, fields: readonly string[]): boolean => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === fields.length && fields.every(field => Object.hasOwn(v, field));
 function requireScope(scope: NativeMediaScope): NativeMediaScope {
-  if (!exactObject(scope, ["conversationId", "generation", "epoch"]) || !nonempty(scope.conversationId) || !counter(scope.generation) || !counter(scope.epoch)) return reject(400, "invalid_request");
+  if (!exactObject(scope, ["conversationId", "generation", "groupId", "rosterHash", "epoch"]) || !nonempty(scope.conversationId) || !counter(scope.generation) ||
+      !nonempty(scope.groupId) || !id(scope.rosterHash) || !counter(scope.epoch)) return reject(400, "invalid_request");
   return Object.freeze({ ...scope });
 }
 function requireActor(actor: NativeMediaActor): NativeMediaActor {
@@ -42,7 +43,7 @@ function requireActor(actor: NativeMediaActor): NativeMediaActor {
       (typeof actor.deviceId !== "string" || !/^[0-9a-f]{16}$/.test(actor.deviceId))) return reject(400, "invalid_request");
   return Object.freeze({ ...actor });
 }
-const sameScope = (a: NativeMediaScope, b: NativeMediaScope) => a.conversationId === b.conversationId && a.generation === b.generation && a.epoch === b.epoch;
+const sameScope = (a: NativeMediaScope, b: NativeMediaScope) => a.conversationId === b.conversationId && a.generation === b.generation && a.groupId === b.groupId && a.rosterHash === b.rosterHash && a.epoch === b.epoch;
 const active = (signal?: AbortSignal) => { if (signal?.aborted) reject(503, "unavailable"); };
 const storageFailure = (): never => reject(503, "unavailable");
 
@@ -50,7 +51,7 @@ const storageFailure = (): never => reject(503, "unavailable");
 function storageKey(object: NativeMediaObject): string {
   const scope = requireScope(object.scope);
   if (!id(object.id) || !positiveSize(object.size)) reject(400, "invalid_request");
-  const namespace = createHash("sha256").update(JSON.stringify([scope.conversationId, scope.generation, scope.epoch])).digest("hex");
+  const namespace = createHash("sha256").update(JSON.stringify([scope.conversationId, scope.generation, scope.groupId, scope.rosterHash, scope.epoch])).digest("hex");
   return `private/native-mls/v1/${namespace}/${object.id}.bin`;
 }
 
