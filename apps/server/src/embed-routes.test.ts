@@ -658,16 +658,22 @@ test("embed presentation preserves distinct accessible identities, safe links an
     assert.match(response.body, /class="stats"/);
     assert.equal(response.headers["referrer-policy"], "no-referrer");
     const csp = response.headers["content-security-policy"] as string;
-    const script = /<script>([\s\S]*?)<\/script>/.exec(response.body)?.[1];
-    assert.ok(script);
+    // The renderer has one fixed, hash-authorized inline script. Inspect
+    // this known template, not user HTML or a regex-based sanitizer.
+    const scriptStart = response.body.indexOf("<script>");
+    const scriptEnd = response.body.indexOf("</script>", scriptStart + "<script>".length);
+    assert.ok(scriptStart >= 0 && scriptEnd > scriptStart);
+    const script = response.body.slice(scriptStart + "<script>".length, scriptEnd);
     assert.ok(csp.includes(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`));
     assert.match(csp, /frame-ancestors \*/);
     assert.match(csp, /default-src 'none'/);
     assert.doesNotMatch(script, /location\.href|document\.cookie/);
   }
-  const linkified = richTextHtml('<script>bad</script> https://safe.test/path?q=1&x=2 #hello @ada https://user:pass@bad.test/', WEB);
-  assert.doesNotMatch(linkified, /<script>|href="https:\/\/user:pass/);
+  const linkified = richTextHtml('<script>bad</script> <SCRIPT>upper</SCRIPT> https://safe.test/path?q=1&x=2 #hello @ada https://user:pass@bad.test/', WEB);
+  assert.equal(linkified.toLowerCase().includes("<script"), false);
+  assert.equal(linkified.includes('href="https://user:pass'), false);
   assert.match(linkified, /&lt;script&gt;bad/);
+  assert.match(linkified, /&lt;SCRIPT&gt;upper/);
   assert.match(linkified, /href="https:\/\/safe\.test\/path\?q=1&amp;x=2"/);
   assert.match(linkified, /href="https:\/\/web\.example\.test\/search\?q=%23hello"/);
   assert.match(linkified, /href="https:\/\/web\.example\.test\/users\/by-username\/ada"/);
