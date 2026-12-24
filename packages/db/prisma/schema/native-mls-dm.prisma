@@ -1,0 +1,87 @@
+/// Non-production fixed two-device preview, independent of the legacy thread.
+model NativeMlsDmGeneration {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int @default(1)
+  groupId String @unique
+  coordinatorDeviceId String
+  coordinator NativeMlsDevice @relation("NativeMlsCoordinator", fields: [coordinatorDeviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  peerDeviceId String
+  peer NativeMlsDevice @relation("NativeMlsPeer", fields: [peerDeviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  rosterHash String
+  state String @default("pending")
+  epoch Int @default(0)
+  seq Int @default(0)
+  createdAt DateTime @default(now())
+  approvals NativeMlsDmApproval[]
+  envelopes NativeMlsDmEnvelope[]
+  @@index([coordinatorDeviceId])
+  @@index([peerDeviceId])
+  @@map("native_mls_dm_generation")
+}
+
+/// Immutable, independently checkable binding-key operation proof. Never a peer trust certificate.
+model NativeMlsDmApproval {
+  conversationId String
+  generation NativeMlsDmGeneration @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: Restrict)
+  deviceId String
+  action String
+  payload String
+  transcript String
+  signature String
+  @@id([conversationId, deviceId, action])
+  @@map("native_mls_dm_approval")
+}
+
+/// Public one-use KeyPackage; tombstone remains until publishing device deletion.
+/// Do not reassign the same bytes across another native DM or generation.
+model NativeMlsDmPackage {
+  digest String @id
+  deviceId String
+  device NativeMlsDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversationId String
+  generation Int
+  bytes String
+  signature String
+  expiresAt DateTime
+  claimedAt DateTime?
+  @@unique([conversationId, generation])
+  @@index([deviceId])
+  @@map("native_mls_dm_package")
+}
+
+/// Opaque transport events only; the fixed pair can see the commit but the Welcome goes only to the peer.
+model NativeMlsDmEnvelope {
+  conversationId String
+  generation NativeMlsDmGeneration @relation(fields: [conversationId], references: [conversationId], onDelete: Cascade, onUpdate: Restrict)
+  seq Int
+  deviceId String
+  receipt String
+  kind String
+  bytes String
+  welcome String?
+  createdAt DateTime @default(now())
+  @@id([conversationId, seq])
+  @@unique([conversationId, deviceId, receipt])
+  @@map("native_mls_dm_envelope")
+}
+
+/// Single-use, exact-payload operation authorization; no reusable bearer/MLS secret.
+model NativeMlsOperationChallenge {
+  id String @id
+  deviceId String
+  device NativeMlsDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  action String
+  origin String
+  payloadDigest String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([deviceId, expiresAt])
+  @@index([sessionId])
+  @@index([conversationId])
+  @@map("native_mls_operation_challenge")
+}

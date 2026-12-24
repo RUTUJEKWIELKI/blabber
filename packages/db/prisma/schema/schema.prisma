@@ -295,6 +295,8 @@ model Conversation {
   /// One-way fence for legacy writers, not an E2EE capability or claim.
   plaintextWritesClosed Boolean @default(false)
   secureConversation SecureConversation?
+  nativeMlsDmGeneration NativeMlsDmGeneration?
+  nativeMlsOperationChallenges NativeMlsOperationChallenge[]
   legacyChatUploadUntil DateTime?
   id                  String    @id @default(cuid())
   // dm | group | channel

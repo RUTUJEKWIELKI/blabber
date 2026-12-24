@@ -20,6 +20,10 @@ model NativeMlsDevice {
   claimedMlsPublicKey String
   createdAt DateTime @default(now())
   revokedAt DateTime?
+  nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsPackages NativeMlsDmPackage[]
+  nativeMlsCoordinated NativeMlsDmGeneration[] @relation("NativeMlsCoordinator")
+  nativeMlsJoined NativeMlsDmGeneration[] @relation("NativeMlsPeer")
   @@index([ownerId, revokedAt])
   @@map("native_mls_device")
 }

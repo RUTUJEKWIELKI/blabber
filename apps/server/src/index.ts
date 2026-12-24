@@ -5,6 +5,7 @@
 import "dotenv/config";
 
 import { nativeMlsDevicePilotOrigin, registerNativeMlsDevicePilot } from "./native-mls-device";
+import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -115,6 +116,14 @@ if (secureInboxRelay) registerSecureInbox(fastify, {
 // Device registration is a separate, non-production-only candidate namespace.
 const nativeDeviceOrigin = nativeMlsDevicePilotOrigin(process.env, configuredOrigins);
 if (nativeDeviceOrigin) registerNativeMlsDevicePilot(fastify, {
+  db, origin: nativeDeviceOrigin,
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+  },
+});
+
+if (nativeDeviceOrigin && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") registerNativeMlsDmPilot(fastify, {
   db, origin: nativeDeviceOrigin,
   session: async req => {
     const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });

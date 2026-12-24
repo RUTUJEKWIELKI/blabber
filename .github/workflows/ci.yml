@@ -266,6 +266,13 @@ jobs:
           RUN_NATIVE_MLS_DEVICE_PG: "1"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/native-mls-device.pg.test.ts
 
+      - name: Native MLS candidate adversarial device and fixed-pair transport checks
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DEVICE_PG: "1"
+          RUN_NATIVE_MLS_DM_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-device.adversarial.pg.test.ts src/native-mls-dm.pg.test.ts
+
       - name: Native MLS candidate device proof using real Better Auth cookies and HTTP
         working-directory: apps/server
         env:
