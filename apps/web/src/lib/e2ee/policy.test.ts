@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {validatedPair,validatedRoster,immutableRoster,makeGroupRoom,sealedGroupPowers,validDevicePermit,normalizedHomeserver,deliveryScope,ciphertextOnly,PAIR_KEY,GROUP_KEY,MEGOLM,type StateRecord} from "./policy";
+import {validatedPair,validatedRoster,immutableRoster,makeGroupRoom,sealedGroupPowers,validDevicePermit,normalizedHomeserver,deliveryScope,ciphertextOnly,PAIR_KEY,GROUP_KEY,MEGOLM,CONVERSATION_GENERATION_KEY,scopedRoster,validatedScopedRoster,sameRoomScope,type StateRecord} from "./policy";
 const self="@a:example.test",peer="@b:example.test",foreign="@c:example.test",roomId="!example:example.test";
 const item=(type:string,content:Record<string,unknown>,state_key=""):StateRecord=>({type,state_key,content});
 const pair=()=>[item("m.room.create",{[PAIR_KEY]:[self,peer],"m.federate":false}),item("m.room.encryption",{algorithm:MEGOLM}),item("m.room.history_visibility",{history_visibility:"joined"}),item("m.room.join_rules",{join_rule:"invite"}),item("m.room.guest_access",{guest_access:"forbidden"}),item("m.room.member",{membership:"join"},self),item("m.room.member",{membership:"join"},peer)];
@@ -136,5 +136,39 @@ describe("immutable group generations", () => {
     expect(()=>deliveryScope(toDevice,put(third,"new"),self,permit)).toThrow("unverified");
     expect(()=>deliveryScope(toDevice,put(outsider,"known"),self,permit)).toThrow("unverified");
     expect(()=>deliveryScope(toDevice,put(self,"*"),self)).toThrow("unverified");
+  });
+});
+
+describe("broker-mapped conversation continuation", () => {
+  const ref = "A".repeat(43), nextRef = "B".repeat(43);
+  const scope = {roomId,generationRef:ref,roster:[peer,third,self]};
+  const mappedState = replace(group(),"m.room.create",{room_version:"11","m.federate":false,[GROUP_KEY]:members,[CONVERSATION_GENERATION_KEY]:ref});
+
+  it("recognizes the exact broker-authorized room, immutable generation and full roster",()=>{
+    expect(validatedScopedRoster(mappedState,self,roomId,scope)).toEqual(members);
+  });
+  it("keeps standalone supported rooms distinct from a mapped continuation",()=>{
+    expect(validatedScopedRoster(group(),self,roomId,undefined)).toEqual(members);
+    expect(()=>validatedScopedRoster(mappedState,self,roomId,undefined)).toThrow("unsupported-room");
+    expect(()=>validatedScopedRoster(group(),self,roomId,scope)).toThrow("unsupported-room");
+  });
+  it("does not present a writable room before the broker has activated one",()=>{
+    expect(()=>validatedScopedRoster(mappedState,self,roomId,null)).toThrow("unsupported-room");
+    expect(()=>validatedScopedRoster(group(),self,roomId,null)).toThrow("unsupported-room");
+  });
+  it("requires a fresh room and generation when the roster has changed",()=>{
+    const replacement = "!replacement:example.test";
+    const next = {roomId:replacement,generationRef:nextRef,roster:[self,peer]};
+    const newState=replace(group().filter(e=>e.state_key!==third),"m.room.create",{room_version:"11","m.federate":false,[GROUP_KEY]:[self,peer],[CONVERSATION_GENERATION_KEY]:nextRef});
+    expect(()=>validatedScopedRoster(mappedState,self,roomId,next)).toThrow("unsupported-room");
+    expect(validatedScopedRoster(newState,self,replacement,next)).toEqual([self,peer]);
+    expect(sameRoomScope(scope,next)).toBe(false);
+    expect(sameRoomScope(scope,{...scope,roster:[...scope.roster].reverse()})).toBe(true);
+  });
+  it("still waits for recipients to accept invitations to the authorized room",()=>{
+    const invitation=replace(mappedState,"m.room.member",{membership:"invite"},third);
+    const creation=invitation.find(e=>e.type==="m.room.create")!.content;
+    expect(scopedRoster(self,roomId,creation,scope)).toEqual(members);
+    expect(()=>validatedScopedRoster(invitation,self,roomId,scope)).toThrow("unsupported-room");
   });
 });

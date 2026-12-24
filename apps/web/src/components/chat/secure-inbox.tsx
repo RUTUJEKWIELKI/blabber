@@ -4,13 +4,15 @@ import { useI18n } from "@/lib/i18n";
 import { SecureRecovery, downloadPrivateBlob } from "./secure-recovery";
 import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
+import { RESTART_CONFIRMATION, secureContinuationCopy } from "@/lib/i18n/secure-continuation";
 import type { openSecureChat } from "@/lib/e2ee/matrix";
 import "./secure-inbox.css";
 
 type Session = Awaited<ReturnType<typeof openSecureChat>>;
 type Verification = Parameters<NonNullable<Parameters<typeof openSecureChat>[0]["onVerification"]>>[0];
 type Messages = Awaited<ReturnType<Session["messages"]>>;
-type Props = { homeserverUrl: string; incommonUserId: string; boundAccount?: boolean };
+type Props = { homeserverUrl: string; incommonUserId: string; boundAccount?: boolean; mappedConversationId?:string };
 type Problem = "blocked" | "loginError" | "busyDevice" | "failed" | "reauth" | "recipientsError" | "newDeviceNote";
 const describeError = (reason: unknown): Problem => {
   const code = reason instanceof Error ? reason.message : "";
@@ -24,11 +26,13 @@ const describeError = (reason: unknown): Problem => {
 
 // Deliberately never shared with the regular inbox, query cache or draft store.
 export function SecureInbox(props: Props) {
-  return <AccountInbox key={JSON.stringify([props.incommonUserId, props.homeserverUrl, props.boundAccount === true])} {...props} />;
+  return <AccountInbox key={JSON.stringify([props.incommonUserId, props.homeserverUrl, props.boundAccount === true, props.mappedConversationId])} {...props} />;
 }
-function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: Props) {
+function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false, mappedConversationId }: Props) {
   const { language } = useI18n();
   const c = {...secureRecoveryCopy(language), ...secureInboxCopy(language)};
+  const mappedCopy=secureContinuationCopy(language);
+  const [restartPhrase,setRestartPhrase]=useState("");
   const [session, setSession] = useState<Session | null>(null);
   const active = useRef<Session | null>(null);
   const generation = useRef(0);
@@ -50,7 +54,7 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
       if (closing) void closing.close().catch(() => undefined);
     };
     const leavePage = () => {
-      stop(); setSession(null); setVerification(null); setRoomId(""); setPeer("");
+      stop(); setSession(null);  setVerification(null); setRoomId(""); setPeer("");
       setProblem(null); lock.current = false; setBusy(false);
     };
     window.addEventListener("pagehide", leavePage);
@@ -58,12 +62,12 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
   }, []);
   const logIn = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (lock.current || !incommonUserId) return;
+    if (lock.current || !incommonUserId || (mappedConversationId && !boundAccount)) return;
     const form = e.currentTarget;
     const passwordInput = form.elements.namedItem("matrix-pass") as HTMLInputElement | null;
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const newDevice = boundAccount && problem==="newDeviceNote" && submitter instanceof HTMLButtonElement && submitter.value==="new-device";
-    const auth = boundAccount ? {bound:true as const, ...(newDevice ? {newDevice:true} : {})} : {username:(form.elements.namedItem("mxid") as HTMLInputElement).value.trim(),password:passwordInput?.value ?? ""};
+    const auth = boundAccount ? {bound:true as const, ...(newDevice ? {newDevice:true} : {}), ...(mappedConversationId?{mappedConversationId}:{})} : {username:(form.elements.namedItem("mxid") as HTMLInputElement).value.trim(),password:passwordInput?.value ?? ""};
     if (passwordInput) passwordInput.value = "";
     lock.current = true; setBusy(true); setProblem(null);
     const current = ++generation.current;
@@ -93,7 +97,7 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
     const current = ++generation.current;
     connection.current?.abort(); connection.current = null;
     const old = active.current; active.current = null;
-    setSession(null); setVerification(null); setProblem(null); setRoomId(""); setPeer("");
+    setSession(null);  setVerification(null); setProblem(null); setRoomId(""); setPeer("");
     lock.current = true; setBusy(true);
     try { await old?.close(); } catch { if (current === generation.current) setProblem("failed"); }
     finally { if (current === generation.current) { lock.current = false; setBusy(false); } }
@@ -102,12 +106,22 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
     if (!session || active.current !== session || lock.current) return;
     const current = generation.current;
     lock.current = true; setBusy(true); setProblem(null);
-    try { await task(session); } catch (reason) { if (current === generation.current) setProblem(describeError(reason)); }
+    try { await task(session); } catch (reason) { if (current === generation.current) setProblem(boundAccount && reason instanceof Error && reason.message==="signin-failed" ? "reauth" : describeError(reason)); }
     finally { if (current === generation.current) { lock.current = false; setBusy(false); refresh(); } }
   };
 
+  // The mapped route never accepts a room identifier from the location or
+  // offers standalone room creation. The SDK refreshes authoritative status
+  // on its own schedule; sync hints update this snapshot without starting
+  // more network requests or cancelling an in-flight status read.
+  const snapshot=mappedConversationId?session?.mappedConversationStatus?.():null;
+  const mappedStatus=snapshot?.conversationId===mappedConversationId?snapshot:null;
+  const mappedFailure=!!mappedConversationId && !!session && !mappedStatus;
+  useEffect(()=>{setRestartPhrase("");},[mappedStatus?.epoch,mappedStatus?.state,session]);
   const rooms = session?.rooms() ?? [];
-  const selected = rooms.find(r => r.id === roomId);
+  const selected = mappedConversationId
+    ? mappedStatus?.state==="active" && mappedStatus.roomId ? rooms.find(r=>r.id===mappedStatus.roomId) : undefined
+    : rooms.find(r => r.id === roomId);
   useEffect(() => {
     if (selected) roomHeading.current?.focus();
   }, [selected?.id, selected?.membership]);
@@ -136,10 +150,30 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
         {verification.phase !== "done" && verification.phase !== "cancelled" && <button type="button" disabled={busy} onClick={() => void run(s => s.verificationAction("cancel", verification.transaction))}>{c.cancel}</button>}
       </section>}
       <SecureRecovery session={session} boundAccount={boundAccount} onReset={()=>void logOut()}>
-      <div className="si-workspace" data-selected={!!selected}><div className="si-card si-stack si-directory">
+      {mappedConversationId && <section className="si-card si-stack">
+        <h2>{mappedCopy.title}</h2><p>{mappedCopy.scope}</p>
+        {mappedStatus?.epoch!=null && <p>{mappedCopy.generation} {mappedStatus.epoch.toLocaleString(language)} · {mappedCopy.consent}: {mappedStatus.consentCount.toLocaleString(language)}/{mappedStatus.memberCount.toLocaleString(language)}</p>}
+        {mappedFailure ? <p role="alert">{mappedCopy.unavailable}</p> : mappedStatus?.state==="paused" ? <p role="alert">{mappedCopy.paused}</p> : mappedStatus?.state==="invalidated" ? <p role="status">{mappedCopy.invalidated}</p> : !selected && <p role="status">{mappedCopy.waiting}</p>}
+        {mappedStatus?.state==="paused" && mappedStatus.epoch!=null && session.restartMappedConversation && <form className="si-stack si-danger" onSubmit={event=>{
+          event.preventDefault();
+          if(restartPhrase!==RESTART_CONFIRMATION || busy)return;
+          setRestartPhrase("");
+          void run(s=>s.restartMappedConversation!(mappedStatus.epoch!,true));
+        }}>
+          <label>{mappedCopy.typeRestart} <code>{RESTART_CONFIRMATION}</code><input value={restartPhrase} onChange={event=>setRestartPhrase(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy}/></label>
+          <button type="submit" disabled={busy||restartPhrase!==RESTART_CONFIRMATION}>{mappedCopy.restart}</button>
+        </form>}
+        <div className="si-actions">
+          {mappedStatus?.state==="pending" && mappedStatus.epoch!=null && mappedStatus.consented && mappedStatus.memberCount>=2 && mappedStatus.consentCount===mappedStatus.memberCount && session.activateMappedConversation &&
+            <button type="button" className="si-primary" disabled={busy} onClick={()=>void run(s=>s.activateMappedConversation!(mappedStatus.epoch!))}>{mappedCopy.activate}</button>}
+          <button type="button" disabled={busy} onClick={()=>void run(async s=>{await s.refreshMappedConversation?.();})}>{c.retry}</button>
+          <a className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring" href={"/messages/"+encodeURIComponent(mappedConversationId)}>{mappedStatus?.plaintextClosed?mappedCopy.archive:mappedCopy.back}</a>
+        </div>
+      </section>}
+      <div className={mappedConversationId?"si-stack":"si-workspace"} data-selected={!!selected}>{!mappedConversationId && <div className="si-card si-stack si-directory">
         <h2>{c.conversations}</h2>
         {rooms.length > 0 ? <ul className="si-roomlist">{rooms.map(r => <li key={r.id}><button type="button" ref={el => {if (el) roomButtons.current.set(r.id, el); else roomButtons.current.delete(r.id);}} aria-pressed={roomId === r.id} onClick={() => {setRoomId(r.id); setProblem(null);}}><MessageSquare aria-hidden="true"/><span><bdi>{r.name || r.id}</bdi>{r.membership === "invite" && <small>{c.invitation}</small>}</span></button></li>)}</ul> : <p>{c.empty}</p>}
-        <form className="si-stack" onSubmit={e => {e.preventDefault(); void run(async s => { const inputs = peer.split(/[,\n]/).map(id => id.trim());
+        {!conversationCutoverBuild && <form className="si-stack" onSubmit={e => {e.preventDefault(); void run(async s => { const inputs = peer.split(/[,\n]/).map(id => id.trim());
           if (inputs.length>7 || !inputs.length || inputs.some(id=>!id)) throw new Error("invalid-recipients");
           const handles=inputs.map(id=>id.replace(/^@/,"").toLowerCase());
           if (boundAccount && (!s.lookupPeer || !handles.every(id=>/^[a-z0-9_]{3,20}$/.test(id)))) throw new Error("invalid-recipients");
@@ -150,10 +184,10 @@ function AccountInbox({ homeserverUrl, incommonUserId, boundAccount = false }: P
           const id=ids.length===1 ? await s.createRoom(ids[0]!) : await s.createGroup(ids); if (active.current === s) {setPeer(""); setRoomId(id);} });}}>
           <label>{boundAccount ? c.handles : c.ids}<textarea rows={2} maxLength={2048} value={peer} onChange={e => setPeer(e.target.value)} autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="none" dir="ltr" required /></label>
           <button type="submit" disabled={busy || !peer.trim() || (boundAccount && !session.lookupPeer)}>{c.newRoom}</button>
-        </form>
-      </div>
+        </form>}
+      </div>}
       {selected && <div className="si-detail">
-        <button type="button" className="si-back" onClick={backToRooms}><ArrowLeft aria-hidden="true" />{c.conversations}</button>
+        {!mappedConversationId && <button type="button" className="si-back" onClick={backToRooms}><ArrowLeft aria-hidden="true" />{c.conversations}</button>}
         <h2 className="si-room-heading" ref={roomHeading} tabIndex={-1}><bdi>{selected.name || selected.id}</bdi></h2>
         {selected.membership === "invite" ? <section className="si-card si-stack"><p>{c.invitation}</p><button disabled={busy} type="button" onClick={() => void run(s => s.acceptInvite(selected.id))}>{c.accept}</button></section>
         : <Thread key={selected.id} session={session} roomId={selected.id} name={selected.name || selected.id} isCurrent={()=>active.current===session} peers={selected.peerUserIds} epoch={epoch} refresh={refresh} verify={id => void run(s => s.startVerification(selected.id, id))} busy={busy} />}</div>}

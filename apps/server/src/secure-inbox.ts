@@ -6,10 +6,11 @@ import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { InboxFault, rejectInbox, type InboxRelay } from "./secure-inbox-relay";
+import { registerSecureConversations } from "./secure-conversation";
 
 type Actor = {userId:string;sessionId:string;sessionCreatedAt:Date|string|null};
 type Options = {db:Database;origins:readonly string[];relay:InboxRelay;
-  session:(req:FastifyRequest)=>Promise<Actor|null>;redis?:null};
+  session:(req:FastifyRequest)=>Promise<Actor|null>;redis?:null;conversationCutover?:boolean};
 const binding = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const expectedHomeserverOrigin=z.string().min(1).max(512);
 const sessionBody = z.strictObject({expectedHomeserverOrigin,expectedOwnerId:z.string().min(1).max(255),deviceBinding:binding.optional()});
@@ -36,7 +37,8 @@ async function currentAccount(tx:Tx,id:string) {
   return user;
 }
 
-export function registerSecureInbox(app:FastifyInstance,{db,origins,relay,session,redis}:Options) {
+export function registerSecureInbox(app:FastifyInstance,{db,origins,relay,session,redis,conversationCutover}:Options) {
+  if(conversationCutover) registerSecureConversations(app,{db,origins,relay,session,redis});
   const limited=(name:string,limit:number,windowMs=60_000)=>createSharedRateLimiter({name:"secure-inbox-"+name,limit,windowMs,redis});
   // Keep the expensive provisioning/rotation path isolated: a shared classroom/NAT's
   // directory traffic must neither exhaust session checks nor increase issuance quotas.

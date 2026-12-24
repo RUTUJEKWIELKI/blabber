@@ -7,7 +7,7 @@ fi
 script="$(realpath "$0")"
 # Strip every inherited service credential before any repo code runs.
 if [[ "${1:-}" != --fixture-clean-environment ]]; then
-  exec env -i PATH="$PATH" E2EE_LOCAL_SMOKE=1 E2EE_LOCAL_SMOKE_EXTENDED="${E2EE_LOCAL_SMOKE_EXTENDED:-}" \
+  exec env -i PATH="$PATH" E2EE_LOCAL_SMOKE=1 E2EE_LOCAL_SMOKE_EXTENDED="${E2EE_LOCAL_SMOKE_EXTENDED:-}" E2EE_LOCAL_SMOKE_CUTOVER="${E2EE_LOCAL_SMOKE_CUTOVER:-}" \
     E2EE_LOCAL_PG_BIN_DIR="${E2EE_LOCAL_PG_BIN_DIR:-}" E2EE_LOCAL_PG_LIB_DIR="${E2EE_LOCAL_PG_LIB_DIR:-}" \
     E2EE_LOCAL_PG_NODE_MODULE="${E2EE_LOCAL_PG_NODE_MODULE:-}" E2EE_LOCAL_SYNAPSE_PYTHON="${E2EE_LOCAL_SYNAPSE_PYTHON:-}" \
     E2EE_LOCAL_CADDY="${E2EE_LOCAL_CADDY:-}" E2EE_LOCAL_CHROMIUM_PATH="${E2EE_LOCAL_CHROMIUM_PATH:-}" \
@@ -16,7 +16,7 @@ fi
 shift
 # Defend the private re-entry argument against accidental use with a live env.
 while IFS= read -r name;do
-  case "$name" in PATH|E2EE_LOCAL_SMOKE|E2EE_LOCAL_SMOKE_EXTENDED|E2EE_LOCAL_PG_BIN_DIR|E2EE_LOCAL_PG_LIB_DIR|E2EE_LOCAL_PG_NODE_MODULE|E2EE_LOCAL_SYNAPSE_PYTHON|E2EE_LOCAL_CADDY|E2EE_LOCAL_CHROMIUM_PATH|PWD|OLDPWD|SHLVL|_) ;;
+  case "$name" in PATH|E2EE_LOCAL_SMOKE|E2EE_LOCAL_SMOKE_EXTENDED|E2EE_LOCAL_SMOKE_CUTOVER|E2EE_LOCAL_PG_BIN_DIR|E2EE_LOCAL_PG_LIB_DIR|E2EE_LOCAL_PG_NODE_MODULE|E2EE_LOCAL_SYNAPSE_PYTHON|E2EE_LOCAL_CADDY|E2EE_LOCAL_CHROMIUM_PATH|PWD|OLDPWD|SHLVL|_) ;;
     *) unset "$name" ;;
   esac
 done < <(compgen -e)
@@ -73,8 +73,10 @@ trap 'exit 143' TERM
 export VARLOCK_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 PH_OPT_OUT=true
 export CI=true
 # Build before setting any synthetic service credentials in the environment.
+cutover=false
+if [[ "${E2EE_LOCAL_SMOKE_CUTOVER:-}" = 1 ]]; then cutover=true; fi
 (cd apps/web; NODE_ENV=production VITE_SERVER_URL=http://localhost:3001 VITE_E2EE_EXPERIMENTAL=true \
-  VITE_E2EE_ACCOUNT_ENABLED=true VITE_E2EE_MATRIX_HOMESERVER=http://127.0.0.1:18008 \
+  VITE_E2EE_ACCOUNT_ENABLED=true VITE_E2EE_CONVERSATION_CUTOVER_ENABLED="$cutover" VITE_E2EE_MATRIX_HOMESERVER=http://127.0.0.1:18008 \
   node node_modules/vite/bin/vite.js build --outDir "$tmp/web-dist" > "$tmp/build.log" 2>&1) || { echo 'Production web build failed.' >&2;exit 1; }
 echo 'Production-mode web build completed.'
 export NODE_ENV=test SERVER_LISTEN_SCOPE=local PORT=3000 BETA_INVITE_ONLY=false WORKER_DISABLED=true HIBP_CHECK_ENABLED=false
@@ -95,11 +97,17 @@ else
 fi
 (cd packages/db; ./node_modules/.bin/prisma migrate deploy > "$tmp/migrate.log" 2>&1) || { echo 'Disposable database migration failed.' >&2; exit 1; }
 echo 'All pending migrations applied to fresh disposable database.'
-"$E2EE_LOCAL_SYNAPSE_PYTHON" deploy/e2ee/check-native-stack.py --caddy "$E2EE_LOCAL_CADDY" --serve >"$tmp/relay-info" 2>&1 & pid_relay=$!
+if "$cutover"; then
+  (cd apps/server; RUN_CUTOVER_PG=1 node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/secure-conversation-cutover.pg.test.ts src/secure-conversation-archive.pg.test.ts > "$tmp/cutover-pg.log" 2>&1) || { echo 'Ordinary conversation cutover PostgreSQL regression failed.' >&2;exit 1; }
+  echo 'Ordinary conversation cutover PostgreSQL regression passed.'
+fi
+relay_args=(--caddy "$E2EE_LOCAL_CADDY" --serve)
+if "$cutover"; then relay_args+=(--cutover); fi
+"$E2EE_LOCAL_SYNAPSE_PYTHON" deploy/e2ee/check-native-stack.py "${relay_args[@]}" >"$tmp/relay-info" 2>&1 & pid_relay=$!
 for i in $(seq 1 90);do grep -q '^Disposable fixture remains active.' "$tmp/relay-info" && break; kill -0 "$pid_relay" 2>/dev/null || { echo 'Disposable Matrix stack failed.' >&2;exit 1; };sleep 1;done
 export E2EE_MATRIX_AS_TOKEN_FILE="$(sed -n 's/^Disposable fixture remains active. AS token FILE for a local API: //p' "$tmp/relay-info")"
 [[ "$E2EE_MATRIX_AS_TOKEN_FILE" = /tmp/incommon-pilot-fixture-*/bound/as-token && -f "$E2EE_MATRIX_AS_TOKEN_FILE" ]] || { echo 'Matrix fixture did not become ready.' >&2;exit 1; }
-export E2EE_MATRIX_BOUND_ENABLED=true E2EE_MATRIX_SERVER_NAME=pilot.invalid E2EE_MATRIX_PUBLIC_ORIGIN=http://127.0.0.1:18008 E2EE_MATRIX_WEB_ORIGIN=http://localhost:3001 E2EE_MATRIX_INTERNAL_ORIGIN=http://127.0.0.1:18009
+export E2EE_MATRIX_BOUND_ENABLED=true E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED="$cutover" E2EE_MATRIX_SERVER_NAME=pilot.invalid E2EE_MATRIX_PUBLIC_ORIGIN=http://127.0.0.1:18008 E2EE_MATRIX_WEB_ORIGIN=http://localhost:3001 E2EE_MATRIX_INTERNAL_ORIGIN=http://127.0.0.1:18009
 (cd apps/server; exec node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) > "$tmp/api.log" 2>&1 & pid_api=$!
 node scripts/e2ee-local-fixture-web.mjs "$tmp/web-dist" > "$tmp/web.log" 2>&1 & pid_web=$!
 for i in $(seq 1 45);do if curl -sf http://127.0.0.1:3000/health >/dev/null && curl -sf http://localhost:3001/secure-messages >/dev/null;then break;fi;sleep 1;done

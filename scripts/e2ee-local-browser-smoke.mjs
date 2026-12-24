@@ -20,6 +20,7 @@ const allowed = new Set([WEB, API, MATRIX]);
 const fixturePath = process.env.E2EE_LOCAL_FIXTURE_FILE ?? "/tmp/incommon-e2ee-app-fixture.json";
 const timeout = 45_000;
 const extended = process.env.E2EE_LOCAL_SMOKE_EXTENDED === "1";
+const cutover = process.env.E2EE_LOCAL_SMOKE_CUTOVER === "1";
 const readyText = "The room and its devices passed the encryption checks.";
 const invitationText = "Invite to a new conversation";
 const verifyText = "Verify identity";
@@ -29,6 +30,25 @@ let stage = "require explicit local fixture consent";
 let browser;
 let proxy;
 let externalBlocked = 0;
+const matrixFailures = new Map();
+function rememberMatrixFailure(response) {
+  const url = new URL(response.url());
+  if (url.origin !== MATRIX || response.status() < 400) return;
+  // Log only a fixed operation class and HTTP status. No paths, MXIDs,
+  // query strings, credentials, response bodies, or application messages.
+  const path = url.pathname;
+  const category = [
+    [/\/versions$/, "versions"], [/\/sync$/, "sync"], [/\/keys\/device_signing\/upload$/, "cross-signing"],
+    [/\/keys\/signatures\/upload$/, "signatures"], [/\/keys\/upload$/, "device-keys-upload"],
+    [/\/keys\/query$/, "device-keys-query"], [/\/keys\/claim$/, "device-keys-claim"],
+    [/\/room_keys\/version(?:\/[^/]+)?$/, "backup-version"], [/\/room_keys\/keys(?:\/|$)/, "backup-keys"],
+    [/\/account_data\//, "account-data"], [/\/whoami$/, "whoami"], [/\/device[s]?\//, "devices"],
+    [/\/sendToDevice\//, "to-device"], [/\/send\//, "room-send"], [/\/join(?:\/|$)/, "join"], [/\/state(?:\/|$)/, "room-state"],
+    [/\/media\//, "media"], [/\/logout$/, "logout"], [/\/login$/, "login"],
+  ].find(([pattern]) => pattern.test(path))?.[1] ?? "other-matrix-operation";
+  const key = `${response.request().method()} ${category} ${response.status()}`;
+  matrixFailures.set(key, (matrixFailures.get(key) ?? 0) + 1);
+}
 const abort = () => { void browser?.close().catch(() => undefined); };
 process.once("SIGINT", abort);
 process.once("SIGTERM", abort);
@@ -69,6 +89,7 @@ async function fixtureContext() {
     localStorage.setItem("incommon:beta7-tour", JSON.stringify({ step: 0, dismissed: true, completed: true }));
   });
   const page = await context.newPage();
+  page.on("response", rememberMatrixFailure);
   page.setDefaultTimeout(timeout);
   return { context, page };
 }
@@ -101,12 +122,12 @@ async function createFixtureAccount(label) {
     page.waitForEvent("download", { timeout }),
     button(page, "Download recovery key").click(),
   ]);
-  // In the extended arm only, read this newly generated synthetic key in
+  // In the extended and cutover arms only, read this synthetic key in
   // memory to exercise the other device's restore UI, never print or persist it.
   check(keyFile.suggestedFilename() === "incommon-recovery-key.txt" && (await keyFile.failure()) === null);
   let syntheticKey;
   try {
-    if (extended) {
+    if (extended || cutover) {
       syntheticKey = (await readFile(await keyFile.path(), "utf8")).trim();
       check(syntheticKey.length > 0);
     }
@@ -265,6 +286,10 @@ try {
   step("register and create recovery key in independent fixture account B");
   const b = await createFixtureAccount("B");
   check(a.mxid !== b.mxid);
+  if (cutover) {
+    const { runCutover } = await import("./e2ee-local-cutover-flow.mjs");
+    await runCutover({ a, b, WEB, MATRIX, timeout, check, step, button, locate, compare, ensureReady });
+  } else {
   step("invite account B to new sealed conversation");
   await a.page.getByLabel("Incommon handles (one to seven, separated by commas)").fill(b.username);
   await button(a.page, invitationText).click();
@@ -319,11 +344,13 @@ try {
   await a.context.close();
   if (!extended) await b.context.close();
   console.log("PASS: real managed pilot registration, recovery download, sealed invitation, SAS, encrypted SDK send, recipient read.");
+  }
   console.log(`External requests blocked: ${externalBlocked}. No keys, message text, screenshots, traces, or session data retained by the harness.`);
 } catch {
   // Avoid Playwright's error/locator dump: it can contain fixture secrets,
   // comparison symbols, request bodies, or test messages.
   console.error(`FAIL: ${stage}. Check the documented disposable fixture and retry (no secret-bearing diagnostics retained).`);
+  if (matrixFailures.size) console.error("Sanitized Matrix failure categories:", JSON.stringify(Object.fromEntries(matrixFailures)));
   process.exitCode = 1;
 } finally {
   await browser?.close().catch(() => undefined);

@@ -250,6 +250,12 @@ jobs:
           RUN_BOUND_INBOX_PG: "fixture"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/secure-inbox.pg.test.ts
 
+      - name: Consent, archive, cutover generation and encrypted admission against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_CUTOVER_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/secure-conversation-cutover.pg.test.ts src/secure-conversation-archive.pg.test.ts src/secure-conversation-restart.pg.test.ts
+
       - name: Publication retries and first helpful reply against real PostgreSQL
         working-directory: packages/api
         env:

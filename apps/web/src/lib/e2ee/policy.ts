@@ -4,6 +4,11 @@ import type { ICreateRoomOpts } from "matrix-js-sdk/lib/@types/requests.js";
 /** Only rooms created for this client are supported. These checks do not implement encryption. */
 export const PAIR_KEY = "rocks.incommon.private_pair.v1";
 export const GROUP_KEY = "rocks.incommon.private_group.v1";
+export const CONVERSATION_GENERATION_KEY = "rocks.incommon.conversation_generation.v1";
+export const GENERATION_REF = /^[A-Za-z0-9_-]{43}$/;
+export interface MappedRoom { roomId:string; generationRef:string; roster:readonly string[] }
+/** Undefined is the standalone inbox, null means a mapped inbox currently has no authorized active generation. */
+export type RoomScope = MappedRoom|null|undefined;
 export const MAX_GROUP_SIZE = 8;
 export const MEGOLM = "m.megolm.v1.aes-sha2";
 export const MXID = /^@[a-z0-9._=+\/-]+:[a-z0-9.-]+(?::[0-9]+)?$/;
@@ -81,6 +86,30 @@ function sealed(powers: Record<string, unknown> | undefined): boolean {
 function sameRoster(a: readonly string[], b: readonly string[]): boolean {
   const sorted = [...b].sort();
   return a.length === sorted.length && a.every((value, i) => value === sorted[i]);
+}
+/** Mapped rooms are never accepted by the standalone directory. The current mapped
+ * inbox recognizes only the exact broker-authorized room, generation and roster. */
+export function scopedRoster(self:string,roomId:string,creation:Record<string,unknown>|null|undefined,scope:RoomScope):string[]|undefined {
+  const members=immutableRoster(self,creation);
+  if(!creation||!members||scope===null)return;
+  const hasGeneration=Object.hasOwn(creation,CONVERSATION_GENERATION_KEY);
+  if(scope===undefined)return hasGeneration?undefined:members;
+  if(!hasGeneration || !Object.hasOwn(creation,GROUP_KEY) ||
+      !GENERATION_REF.test(scope.generationRef) || roomId!==scope.roomId ||
+      creation[CONVERSATION_GENERATION_KEY]!==scope.generationRef || !sameRoster(members,scope.roster))return;
+  return members;
+}
+export function sameRoomScope(a:RoomScope,b:RoomScope):boolean {
+  if(a===b)return true;
+  return !!a && !!b && a.roomId===b.roomId && a.generationRef===b.generationRef &&
+    sameRoster([...a.roster].sort(),b.roster);
+}
+/** Compare scoped immutable room metadata before trusting full joined-room state. */
+export function validatedScopedRoster(state:StateRecord[],self:string,roomId:string,scope:RoomScope,expected?:readonly string[]):string[] {
+  const creation=state.find(event=>event.type==="m.room.create"&&event.state_key==="")?.content;
+  const roster=scopedRoster(self,roomId,creation,scope);
+  if(!roster)return fail("unsupported-room");
+  return validatedRoster(state,self,expected??roster);
 }
 /** Authoritative state and current sync state must both pass, for the same roster, before every send. */
 export function validatedRoster(state: StateRecord[], self: string, expected?: readonly string[]): string[] {

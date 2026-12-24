@@ -20,6 +20,7 @@ import Fastify from "fastify";
 import { registerBotRoutes } from "./bots";
 import { createInboxRelay, inboxWebOrigin } from "./secure-inbox-relay";
 import { registerSecureInbox } from "./secure-inbox";
+import { createSendUpstream, registerSecureSendBridge } from "./secure-send-bridge";
 import { registerBotInbox } from "./bot-inbox";
 import { registerBotOAuthRoutes } from "./bot-oauth";
 import { registerBotTokenExposureRoute } from "./bot-token-exposure";
@@ -93,8 +94,14 @@ registerMaintenance(fastify, db as never);
 const botOAuthEnabled = process.env.BOT_OAUTH_ENABLED === "true";
 
 const secureInboxRelay = createInboxRelay(process.env);
+const conversationCutover=process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED==="true";
+if(conversationCutover && !secureInboxRelay) throw new Error("CONVERSATION_CUTOVER_REQUIRES_BOUND_RELAY");
+if(conversationCutover) registerSecureSendBridge(fastify,{
+  db,upstream:createSendUpstream(process.env),webOrigin:inboxWebOrigin(configuredOrigins,process.env),
+  serverName:process.env.E2EE_MATRIX_SERVER_NAME!,
+});
 if (secureInboxRelay) registerSecureInbox(fastify, {
-  db, relay: secureInboxRelay, origins: [inboxWebOrigin(configuredOrigins, process.env)],
+  db, relay: secureInboxRelay, conversationCutover, origins: [inboxWebOrigin(configuredOrigins, process.env)],
   session: async req => {
     const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
     return current ? { userId: current.user.id, sessionId: current.session.id, sessionCreatedAt: current.session.createdAt } : null;

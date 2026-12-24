@@ -80,10 +80,13 @@ describe("chat gallery visibility", () => {
       const predicates = query.where.AND as [
         { OR: [unknown, { expiresAt: { gt: Date } }] },
         { OR: [unknown, { scheduledAt: { lte: Date } }, { senderId: string }] },
+        { OR: unknown[] },
       ];
       assert.ok(predicates[0].OR[1].expiresAt.gt instanceof Date);
       assert.ok(predicates[1].OR[1].scheduledAt.lte instanceof Date);
       assert.equal(predicates[1].OR[2].senderId, viewerId);
+      assert.deepEqual(predicates[2].OR[0], {conversation:{plaintextWritesClosed:false}});
+      assert.deepEqual(predicates[2].OR[1], {conversation:{plaintextWritesClosed:true,secureConversation:{is:{archiveClosedAt:{not:null},archiveMemberIds:{has:viewerId}}},participants:{some:{userId:viewerId,status:"active"}}}});
     });
   }
 

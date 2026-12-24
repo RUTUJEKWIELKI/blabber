@@ -247,7 +247,7 @@ function ScopedComposer({
       uploadingRef.current = true;
       setUploading(true);
       try {
-        media = await uploadChatFile(attachment);
+        media = await uploadChatFile(attachment, conversationId);
         if (!mounted.current) return;
       } catch {
         if (!mounted.current) return;
@@ -321,7 +321,7 @@ function ScopedComposer({
         const file = new File(chunksRef.current, `voice.${extension}`, { type });
         setUploading(true);
         try {
-          const media = await uploadChatFile(file);
+          const media = await uploadChatFile(file, conversationId);
           if (!mounted.current) return;
           sendWithOptimistic(
             {

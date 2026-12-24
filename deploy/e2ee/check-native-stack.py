@@ -78,6 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--caddy", required=True, type=Path, help="Local Caddy v2.11.9 executable")
     parser.add_argument("--serve", action="store_true", help="Keep this disposable fixture alive for browser tests (at most one hour)")
+    parser.add_argument("--cutover", action="store_true", help="Use permanently mapped-send-fenced gateway; API must be on loopback :3000")
     args = parser.parse_args()
     caddy = str(args.caddy.resolve())
     if version("matrix-synapse") != SYNAPSE or subprocess.check_output(
@@ -88,7 +89,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="incommon-pilot-fixture-") as directory, ExitStack() as stack:
         root = Path(directory)
         env = dict(PATH=os.environ.get("PATH", ""), HOME=directory, TMPDIR=directory,
-                   XDG_DATA_HOME=directory, XDG_CONFIG_HOME=directory, PILOT_UPSTREAM="127.0.0.1:18007")
+                   XDG_DATA_HOME=directory, XDG_CONFIG_HOME=directory, PILOT_UPSTREAM="127.0.0.1:18007", PILOT_CUTOVER_UPSTREAM="127.0.0.1:3000")
         runpy.run_path(str(HERE / "prepare-state.py"))["prepare"](root)
         runpy.run_path(str(HERE / "prepare-bound-state.py"))["prepare"](root)
         config = yaml.safe_load((HERE / "homeserver.yaml").read_text())
@@ -103,7 +104,7 @@ def main():
         for filename, port in (("Caddyfile", 18008), ("broker.Caddyfile", 18009)):
             # Docker normally publishes only loopback; make native listeners loopback-only too.
             conf = root / filename
-            source = (HERE / filename).read_text()
+            source = (HERE / ("cutover.Caddyfile" if args.cutover and filename=="Caddyfile" else filename)).read_text()
             marker = f":{port} {{"
             if source.count(marker) != 1:
                 raise RuntimeError("Unknown Caddy listener; refusing to run the fixture.")
@@ -114,6 +115,10 @@ def main():
             else:
                 ready(proc, BROKER, "/", 404, False)
         runpy.run_path(str(HERE / "check-gateway.py"), run_name="__main__")
+        if args.cutover:
+            with LOCAL_HTTP.open(PUBLIC + "/_incommon/managed-send-gate-v1", timeout=3) as marker:
+                if marker.read(65) != b"mapped-send-gate-v1":
+                    raise RuntimeError("The fenced gateway readiness marker was not served.")
         exercise(root)
         print(f"PASS: Synapse {SYNAPSE} + Caddy {CADDY}: gateways, local registration, device login, whoami, revocation.", flush=True)
         if args.serve:

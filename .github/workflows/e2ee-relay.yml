@@ -5,6 +5,9 @@ on:
     paths:
       - "deploy/e2ee/**"
       - "apps/server/src/secure-inbox*"
+      - "apps/server/src/secure-conversation*"
+      - "apps/server/src/secure-send-bridge*"
+      - "apps/server/src/secure-cutover-gateway*"
       - "apps/web/src/lib/e2ee/**"
       - ".github/workflows/e2ee-relay.yml"
   workflow_dispatch:
@@ -29,6 +32,15 @@ jobs:
           ./pilot.sh bound-start
       - name: Exercise local account provisioning, device session and logout
         run: python3 deploy/e2ee/check-bound-gateway.py --disposable-fixture
+      - name: Validate dedicated cutover manifest and gateway routing
+        working-directory: deploy/e2ee
+        run: |
+          export PILOT_UID="$(id -u)" PILOT_GID="$(id -g)"
+          export PILOT_CUTOVER_UPSTREAM="host.docker.internal:3000"
+          docker compose -f compose.yaml -f bound-compose.yaml -f cutover-compose.yaml config --quiet
+          docker compose -f compose.yaml -f bound-compose.yaml cp gateway:/usr/bin/caddy "$RUNNER_TEMP/incommon-test-caddy"
+          chmod +x "$RUNNER_TEMP/incommon-test-caddy"
+          python3 test-cutover-gateway.py --caddy "$RUNNER_TEMP/incommon-test-caddy"
       - name: Stop disposable services
         if: always()
         working-directory: deploy/e2ee

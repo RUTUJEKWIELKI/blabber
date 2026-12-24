@@ -1,3 +1,5 @@
+import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
+import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
 import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
 import { Button } from "@blabber/ui/components/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
@@ -55,17 +57,19 @@ function usePeopleSearch(query: string) {
 function MemberPicker({
   selected,
   onToggle,
+  maxSelected,
 }: {
   selected: { id: string; name: string }[];
   onToggle: (person: { id: string; name: string }) => void;
+  maxSelected?:number;
 }) {
-  const { t, language } = useI18n();
+  const { t, language,formatNumber } = useI18n();
   const copy = groupInviteInboxCopy(language);
   const [query, setQuery] = useState("");
   const people = usePeopleSearch(query);
   return (
     <div>
-      <label className="block text-sm font-medium" htmlFor="chat-member-search">{copy.invitePeople}</label>
+      <label className="block text-sm font-medium" htmlFor="chat-member-search">{copy.invitePeople}{maxSelected!=null && <span className="ms-2 tabular-nums text-muted-foreground">{formatNumber(selected.length)}/{formatNumber(maxSelected)}</span>}</label>
       <p className="mt-1 text-xs text-muted-foreground" id="chat-member-consent">{copy.consent}</p>
       <input
         id="chat-member-search"
@@ -107,8 +111,9 @@ function MemberPicker({
               <button
                 type="button"
                 aria-pressed={isSelected}
+                disabled={!isSelected && maxSelected!=null && selected.length>=maxSelected}
                 onClick={() => onToggle({ id: person.id, name: person.name })}
-                className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-3 py-2 text-left hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <UserAvatar name={person.name} image={person.image} size="sm" />
                 <span className="min-w-0 flex-1">
@@ -208,11 +213,12 @@ function CreateDialog({
           ) : (
             <MemberPicker
               selected={members}
+              maxSelected={conversationCutoverBuild?7:undefined}
               onToggle={(person) =>
                 setMembers((current) =>
                   current.some((p) => p.id === person.id)
                     ? current.filter((p) => p.id !== person.id)
-                    : [...current, person],
+                    : conversationCutoverBuild && current.length>=7 ? current : [...current, person],
                 )
               }
             />
@@ -365,6 +371,10 @@ export function ConversationList({
   };
 
   const preview = (item: ConversationSummary) => {
+    if(item.plaintextWritesClosed){
+      const copy=secureContinuationCopy(language);
+      return item.legacyArchiveVisible?copy.archive:copy.title;
+    }
     const kind = previewKind(item.lastMessage);
     const text =
       kind === "text"
@@ -575,7 +585,7 @@ export function ConversationList({
                       to="/messages/$conversationId"
                       params={{ conversationId: item.id }}
                       aria-current={activeId === item.id ? "page" : undefined}
-                      aria-label={`${name}${unread ? `, ${t("chat.unread")}` : ""}`}
+                      aria-label={`${name}${item.plaintextWritesClosed ? `, ${preview(item)}` : ""}${unread ? `, ${t("chat.unread")}` : ""}`}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
@@ -597,7 +607,7 @@ export function ConversationList({
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary-text" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
                           <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary-text" : "text-muted-foreground")}>
-                            {timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
+                            {!item.plaintextWritesClosed && timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
                           </time>
                         </span>
                         <span className="flex items-center gap-2">

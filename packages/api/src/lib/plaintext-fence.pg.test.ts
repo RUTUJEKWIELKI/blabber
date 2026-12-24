@@ -114,4 +114,161 @@ test("legacy plaintext fences on disposable PostgreSQL", { skip: process.env.RUN
     },{ isolationLevel:"RepeatableRead" }));
     assert.equal(await db.message.count({ where:{ conversationId:id } }),0);
   });
+
+  await t.test("approved generation freezes plaintext history without rewriting it", async () => {
+    const extras=Array.from({length:7},()=>randomUUID());
+    await db.user.createMany({data:extras.map(id=>({id,name:"Fixture",username:`f${id.slice(0,8)}`,email:`${id}@example.test`}))});
+    try{
+      const capped=await make();
+      await seal(capped);
+      await db.conversationParticipant.createMany({data:[owner,guest,...extras.slice(0,6)].map(userId=>({conversationId:capped,userId}))});
+      await db.conversationParticipant.create({data:{conversationId:capped,userId:extras[6]!,status:"invited"}});
+      await assert.rejects(db.conversationParticipant.update({where:{conversationId_userId:{conversationId:capped,userId:extras[6]!}},data:{status:"active"}}));
+      await assert.rejects(db.conversationParticipant.create({data:{conversationId:capped,userId:extras[6]!}}));
+      assert.equal(await db.conversationParticipant.count({where:{conversationId:capped,status:"active"}}),8);
+    }finally{await db.user.deleteMany({where:{id:{in:extras}}});}
+    const users=[owner,guest].sort();
+    const mxids=users.map(id=>`@cutover_${id.replaceAll("-","")}:pilot.invalid`);
+    await db.secureInboxIdentity.createMany({data:users.map((ownerId,i)=>({ownerId,mxid:mxids[i]!}))});
+    const makeCandidate=async()=>{
+      const conversationId=await make();
+      await db.conversationParticipant.createMany({data:users.map(userId=>({conversationId,userId}))});
+      await db.secureConversation.create({data:{conversationId}});
+      await db.secureConversationGeneration.create({data:{conversationId,epoch:1,memberIds:users,mxids}});
+      return conversationId;
+    };
+    const consent=(conversationId:string,userId:string)=>db.secureConversationConsent.create({data:{
+      conversationId,epoch:1,userId,mxid:mxids[users.indexOf(userId)]!
+    }});
+    const activate=async(conversationId:string)=>db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversationId} FOR UPDATE`;
+      await tx.secureConversationGeneration.update({where:{conversationId_epoch:{conversationId,epoch:1}},
+        data:{status:"active",roomId:`!${randomUUID()}:pilot.invalid`,activatedAt:new Date()}});
+      await tx.secureConversation.update({where:{conversationId},data:{archiveMemberIds:users,archiveClosedAt:new Date()}});
+      await tx.conversation.update({where:{id:conversationId},data:{plaintextWritesClosed:true}});
+    });
+
+    const conversationId=await makeCandidate();
+    const historical=await db.message.create({data:{conversationId,senderId:owner,content}});
+    await db.messageMeta.create({data:{conversationId,messageId:historical.id,senderId:owner,publishedAt:new Date()}});
+    await assert.rejects(seal(conversationId));
+    await assert.rejects(db.secureConversationConsent.create({data:{conversationId,epoch:1,userId:owner,mxid:"@unknown:pilot.invalid"}}));
+    await consent(conversationId,owner);
+    await assert.rejects(activate(conversationId));
+    await consent(conversationId,guest);
+    // Activation without the fence must roll back at commit.
+    await assert.rejects(db.secureConversationGeneration.update({where:{conversationId_epoch:{conversationId,epoch:1}},
+      data:{status:"active",activatedAt:new Date(),roomId:"!uncommitted:pilot.invalid"}}));
+    // The generation and fence also wait for granted upload leases to expire.
+    await db.conversation.update({where:{id:conversationId},data:{legacyChatUploadUntil:new Date(Date.now()+60_000)}});
+    await assert.rejects(db.conversation.update({where:{id:conversationId},data:{legacyChatUploadUntil:null}}));
+    await assert.rejects(activate(conversationId));
+
+    const clean=await makeCandidate();
+    const archived=await db.message.create({data:{conversationId:clean,senderId:owner,content,
+      poll:{question:content,options:["one","two"]}}});
+    const pending=await db.message.create({data:{conversationId:clean,senderId:owner,content:"scheduled",scheduledAt:new Date(Date.now()+60_000)}});
+    await db.messageMeta.create({data:{conversationId:clean,messageId:archived.id,senderId:owner,publishedAt:new Date()}});
+    await consent(clean,owner);await consent(clean,guest);
+    await assert.rejects(activate(clean));
+    // A due timestamp alone is not evidence that the worker has published.
+    await db.message.update({where:{id:pending.id},data:{scheduledAt:new Date(Date.now()-1000)}});
+    await assert.rejects(activate(clean));
+    await db.messageMeta.create({data:{messageId:pending.id,conversationId:clean,senderId:owner,publishedAt:new Date()}});
+    await activate(clean);
+    const generation=await db.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId:clean,epoch:1}}});
+    assert.equal(generation.status,"active");
+    assert.equal((await db.conversation.findUniqueOrThrow({where:{id:clean}})).plaintextWritesClosed,true);
+    assert.deepEqual((await db.secureConversation.findUniqueOrThrow({where:{conversationId:clean}})).archiveMemberIds,users);
+    assert.equal((await db.message.findUniqueOrThrow({where:{id:archived.id}})).content,content);
+    for(const action of [
+      ()=>db.message.create({data:{conversationId:clean,senderId:owner,content}}),
+      ()=>db.message.update({where:{id:archived.id},data:{content:"new plaintext"}}),
+      ()=>db.message.update({where:{id:archived.id},data:{pollVotes:{[owner]:0}}}),
+      ()=>db.message.update({where:{id:archived.id},data:{scheduledAt:new Date()}}),
+      ()=>db.messageMeta.update({where:{messageId:archived.id},data:{publishedAt:new Date(0)}}),
+      ()=>db.messageMeta.create({data:{messageId:randomUUID(),conversationId:clean,senderId:owner,mediaKey:"synthetic"}}),
+      ()=>db.channelComment.create({data:{messageId:archived.id,conversationId:clean,authorId:owner,content}}),
+      ()=>db.messageReaction.create({data:{messageId:archived.id,userId:owner,emoji:"👍"}}),
+      ()=>db.favoriteMessage.create({data:{messageId:archived.id,userId:owner}}),
+      ()=>db.secureConversation.update({where:{conversationId:clean},data:{archiveMemberIds:[owner]}}),
+      ()=>db.secureConversationConsent.delete({where:{conversationId_epoch_userId:{conversationId:clean,epoch:1,userId:owner}}}),
+      ()=>db.conversation.update({where:{id:clean},data:{legacyChatUploadUntil:new Date(Date.now()+60_000)}}),
+    ])await assert.rejects(action());
+    const unrelated=await make();
+    await assert.rejects(db.channelComment.create({data:{messageId:archived.id,conversationId:unrelated,authorId:owner,content}}));
+    const untracked=await db.message.findUniqueOrThrow({where:{id:archived.id}});
+    // Test a metadata row that did not have a previous reference.
+    await db.messageMeta.delete({where:{messageId:untracked.id}});
+    await assert.rejects(db.messageMeta.create({data:{messageId:untracked.id,conversationId:unrelated,senderId:owner,mediaKey:"synthetic"}}));
+    // User-requested erasure is not the creation of new plaintext history.
+    await db.message.update({where:{id:archived.id},data:{deletedAt:new Date(),content:null,mediaUrl:null,sticker:null}});
+    assert.equal((await db.message.findUniqueOrThrow({where:{id:archived.id}})).content,null);
+    await assert.rejects(db.message.update({where:{id:archived.id},data:{deletedAt:null}}));
+
+    const marker=randomUUID();
+    await db.secureConversationGeneration.update({where:{conversationId_epoch:{conversationId:clean,epoch:1}},data:{pendingSendId:marker,pendingSendAt:new Date()}});
+    await assert.rejects(db.secureConversationGeneration.update({where:{conversationId_epoch:{conversationId:clean,epoch:1}},data:{pendingSendId:randomUUID(),pendingSendAt:new Date()}}));
+
+    // The gateway's parent lock defines the admission ordering. Membership
+    // invalidation waits until the in-flight admission commits.
+    let contender!:Promise<unknown>;
+    await db.$transaction(async tx=>{
+      const [session]=await tx.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+      await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${clean} FOR UPDATE`;
+      let announce!:(pid:number)=>void;
+      const secondPid=new Promise<number>(resolve=>{announce=resolve});
+      contender=db.$transaction(async second=>{
+        const [connected]=await second.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+        announce(connected!.pid);
+        await second.conversationParticipant.update({where:{conversationId_userId:{conversationId:clean,userId:guest}},data:{status:"left"}});
+      },{timeout:8000});
+      const pid=await secondPid;
+      const until=Date.now()+5000;let blocked=false;
+      do{
+        const [lock]=await tx.$queryRaw<{blocked:boolean}[]>`SELECT ${session!.pid}::int=ANY(pg_blocking_pids(${pid}::int)) AS blocked`;
+        blocked=lock?.blocked===true;if(!blocked)await wait(10);
+      }while(!blocked&&Date.now()<until);
+      assert.ok(blocked,"membership mutation did not wait for the admission lock");
+      assert.equal((await tx.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId:clean,epoch:1}}})).status,"active");
+    },{timeout:8000});
+    await contender;
+    assert.equal((await db.secureConversation.findUniqueOrThrow({where:{conversationId:clean}})).epoch,2);
+    const retiredGeneration=await db.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId:clean,epoch:1}}});
+    assert.equal(retiredGeneration.status,"invalidated");assert.equal(retiredGeneration.pendingSendId,marker);
+    await assert.rejects(db.secureConversationGeneration.update({where:{conversationId_epoch:{conversationId:clean,epoch:1}},data:{pendingSendId:null,pendingSendAt:null}}));
+    assert.equal((await db.conversation.findUniqueOrThrow({where:{id:clean}})).plaintextWritesClosed,true);
+    await assert.rejects(activate(clean));
+    await assert.rejects(db.message.create({data:{conversationId:clean,senderId:owner,content}}));
+
+    // A distinct current identity retirement also invalidates pending/active
+    // generation records instead of restoring the old plaintext path.
+    const retire=await makeCandidate();
+    await consent(retire,owner);await consent(retire,guest);await activate(retire);
+    const retiringIdentity=mxids[users.indexOf(guest)]!;
+    await db.$transaction(async tx=>{
+      const [session]=await tx.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+      await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${retire} FOR UPDATE`;
+      let announce!:(pid:number)=>void;
+      const secondPid=new Promise<number>(resolve=>{announce=resolve});
+      contender=db.$transaction(async second=>{
+        const [connected]=await second.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+        announce(connected!.pid);
+        await second.secureInboxIdentity.update({where:{mxid:retiringIdentity},data:{retiredAt:new Date()}});
+      },{timeout:8000});
+      const pid=await secondPid;
+      const until=Date.now()+5000;let blocked=false;
+      do{
+        const [lock]=await tx.$queryRaw<{blocked:boolean}[]>`SELECT ${session!.pid}::int=ANY(pg_blocking_pids(${pid}::int)) AS blocked`;
+        blocked=lock?.blocked===true;if(!blocked)await wait(10);
+      }while(!blocked&&Date.now()<until);
+      assert.ok(blocked,"identity retirement did not wait for the admission lock");
+      assert.equal((await tx.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId:retire,epoch:1}}})).status,"active");
+    },{timeout:8000});
+    await contender;
+    assert.equal((await db.secureConversation.findUniqueOrThrow({where:{conversationId:retire}})).epoch,2);
+    assert.equal((await db.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId:retire,epoch:1}}})).status,"invalidated");
+    assert.equal((await db.secureConversationGeneration.findUniqueOrThrow({where:{conversationId_epoch:{conversationId,epoch:1}}})).status,"invalidated");
+    await assert.rejects(db.message.create({data:{conversationId:retire,senderId:owner,content}}));
+  });
 });

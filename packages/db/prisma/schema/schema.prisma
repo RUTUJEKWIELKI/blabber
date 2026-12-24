@@ -294,6 +294,8 @@ model Space {
 model Conversation {
   /// One-way fence for legacy writers, not an E2EE capability or claim.
   plaintextWritesClosed Boolean @default(false)
+  secureConversation SecureConversation?
+  legacyChatUploadUntil DateTime?
   id                  String    @id @default(cuid())
   // dm | group | channel
   type                String

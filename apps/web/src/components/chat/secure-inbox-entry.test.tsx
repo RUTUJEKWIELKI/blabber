@@ -4,12 +4,13 @@ import { SecureInboxEntry } from "./secure-inbox-entry";
 import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 
-const fixture = vi.hoisted(() => ({ managed: false, homeserver: null as string | null }));
+const fixture = vi.hoisted(() => ({ managed: false, cutover:false, homeserver: null as string | null }));
 vi.mock("@/lib/e2ee/pilot-config", () => ({
+  get conversationCutoverBuild(){return fixture.cutover;},
   get managedSecurePilot() { return fixture.managed; },
   pilotHomeserver: () => fixture.homeserver, SECURE_INBOX_PATH: "/secure-messages",
 }));
-afterEach(() => {fixture.managed=false; fixture.homeserver=null;});
+afterEach(() => {fixture.managed=false;fixture.cutover=false; fixture.homeserver=null;});
 describe("entry into the separate private inbox", () => {
   it.each([false,true])("fails closed in a misconfigured managed deployment (managed=%s)", managed => {
     fixture.managed=managed;
@@ -39,6 +40,12 @@ describe("entry into the separate private inbox", () => {
     expect(load).not.toHaveBeenCalled(); expect(legacy).not.toHaveBeenCalled();
     beginPrivateConversation(legacy,load);
     expect(load).toHaveBeenCalledExactlyOnceWith("/secure-messages"); expect(legacy).not.toHaveBeenCalled();
+  });
+  it("creates the canonical conversation metadata in cutover mode, rather than sourcing an unmapped Matrix room",()=>{
+    fixture.managed=true;fixture.cutover=true;fixture.homeserver="https://matrix.test";
+    const canonical=vi.fn(),load=vi.fn();
+    beginPrivateConversation(canonical,load);
+    expect(canonical).toHaveBeenCalledOnce();expect(load).not.toHaveBeenCalled();
   });
   it("never retries through the ordinary private-message mutation if navigation fails", () => {
     fixture.homeserver="https://matrix.test"; fixture.managed=true;

@@ -42,6 +42,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
       SELECT id FROM "message"
       WHERE id = ${messageId} AND "scheduledAt" <= ${now} AND "deletedAt" IS NULL
         AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
+        AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id="message"."conversationId" AND NOT c."plaintextWritesClosed")
       FOR UPDATE SKIP LOCKED
     `;
     if (!rows.length) return null;
@@ -51,10 +52,11 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
       where: { id: messageId },
       select: {
         id: true, conversationId: true, senderId: true,
-        conversation: { select: { type: true } },
+        conversation: { select: { type: true, plaintextWritesClosed: true } },
       },
     });
     const { conversationId, senderId } = message;
+    if (message.conversation.plaintextWritesClosed) return null;
     if (meta) {
       const updated = await tx.messageMeta.updateMany({
         where: { messageId, publishedAt: null },

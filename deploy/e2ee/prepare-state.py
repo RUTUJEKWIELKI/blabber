@@ -1,4 +1,5 @@
 """Prepare private Synapse state. Generate secrets once, never print or rotate them."""
+import argparse
 import os
 import secrets
 import stat
@@ -26,4 +27,7 @@ def prepare(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    prepare(Path(__file__).resolve().parent / ".state")
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cutover", action="store_true", help="Use the dedicated experimental mapped-conversation state")
+    args=parser.parse_args()
+    prepare(Path(__file__).resolve().parent / (".state-cutover" if args.cutover else ".state"))

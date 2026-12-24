@@ -22,7 +22,7 @@ import {
 } from "@/lib/chat-ui";
 import { formatDate, formatDateTime, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { officialReadOnly } from "@/lib/i18n/official-inbox";
+import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
 import { useModal } from "@/lib/use-modal";
 
 import { estimateMessageHeight, messageStatus, reconcileMessages, windowRange } from "@/lib/chat-sync";
@@ -39,6 +39,7 @@ import { ConversationSettings, wallpaperClass } from "./chat-settings";
 import { ChatComposer } from "./composer";
 import { ReactionPicker } from "./stickers";
 import { ThreadViewport } from "./thread-viewport";
+import { SecureContinuation, useSecureContinuation } from "./secure-continuation";
 import "./thread-studio.css";
 
 type Panel = "none" | "settings" | "gallery" | "search";
@@ -209,6 +210,7 @@ function ScopedThread({
     refetchInterval: pollIntervalMs(realtimeConnected, 5000, 60_000),
   });
   const conversation = conversationQuery.data as ConversationDetail | undefined;
+  const continuation = useSecureContinuation(myId,conversationId,conversation);
   const conversationImages = useConversationImages(myId, conversationId,
     (!compact || panel === "settings") && conversationQuery.isSuccess && canReadConversationImages(conversation));
 
@@ -347,7 +349,7 @@ function ScopedThread({
     if (event.type === "resync") {
       // Stream reconnected after a drop: refetch everything (Etap 1).
       void invalidate();
-      markDelivered.mutate({ conversationId });
+      if(!continuation.readOnly) markDelivered.mutate({ conversationId });
       return;
     }
     if (event.conversationId !== conversationId) return;
@@ -371,7 +373,7 @@ function ScopedThread({
         event.type,
       )
     ) {
-      if (event.type === "message" && event.userId !== myId) {
+      if (event.type === "message" && event.userId !== myId && !continuation.readOnly) {
         markDelivered.mutate({ conversationId });
       }
       void invalidate();
@@ -427,12 +429,34 @@ function ScopedThread({
     );
   }
 
-  // The legacy transport never handles envelopes. Do not mount its composer
-  // or attachment controls on a closed generation; there is no fallback.
-  if (conversation.plaintextWritesClosed) {
-    return <section className="space-y-3 px-4 py-10 text-center">
-      <p role="status">{officialReadOnly[language]}</p>
-      {showBack && <Link to="/messages" className="inline-flex min-h-11 items-center text-primary-text underline">{t("chat.backToList")}</Link>}
+  // A persistent cutover permanently closes the legacy transport, even when
+  // the secure deployment is unavailable. Render only authoritative old rows
+  // (not optimistic text, pending retries, write actions or the old composer).
+  const continuationPanel = <SecureContinuation
+    ownerId={myId} conversationId={conversationId} continuation={continuation}
+    onChanged={()=>void conversationQuery.refetch()}
+  />;
+  if (continuation.readOnly) {
+    const name=conversationName(conversation,myId) || t("contentUi.unnamedConversation");
+    const archive=secureContinuationCopy(language);
+    return <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+        {showBack && <Link to="/messages" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-primary-text focus-visible:outline-2 focus-visible:outline-ring lg:hidden" aria-label={t("chat.backToList")}><ArrowLeft className="size-5" aria-hidden="true"/></Link>}
+        <h2 className="min-w-0 truncate font-semibold">{name}</h2>
+      </header>
+      {continuationPanel}
+      <section aria-label={archive.archive} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+        {(!continuation.closed || conversation.legacyArchiveVisible === true) && <>
+          {messagesQuery.hasNextPage && <Button variant="outline" type="button" className="min-h-11" disabled={messagesQuery.isFetchingNextPage} onClick={()=>void messagesQuery.fetchNextPage()}>{t("chat.loadEarlier")}</Button>}
+          {messagesQuery.isPending ? <p role="status">{t("common.loading")}</p> : messagesQuery.isError ? <p role="alert">{t("chat.loadError")}</p> : messages.length===0 ? <p>{t("chat.emptyThread")}</p> : null}
+          {messages.filter(message=>!message.deleted).map(message=><article key={message.id} className="min-w-0 rounded-xl border border-border bg-card p-3">
+            <div className="flex flex-wrap items-baseline gap-2 text-sm"><bdi className="font-semibold">{message.sender.name}</bdi><time className="text-xs text-muted-foreground" dateTime={message.createdAt}>{formatDateTime(message.createdAt,language)}</time></div>
+            {message.content && <MessageText text={message.content}/>}
+            <MessageMedia message={message}/>
+            {message.poll && <p className="wrap-anywhere text-sm">{message.poll.question}</p>}
+          </article>)}
+        </>}
+      </section>
     </section>;
   }
 
@@ -546,6 +570,7 @@ function ScopedThread({
         )}
       </header>
 
+      {continuationPanel}
       {pinned.length > 0 && (
         <p className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm text-muted-foreground">
           <Pin className="size-4 shrink-0 text-primary-text" aria-hidden="true" />

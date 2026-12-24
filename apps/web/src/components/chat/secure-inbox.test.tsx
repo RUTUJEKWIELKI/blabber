@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
+import type { SecureConversationStatus } from "@/lib/e2ee/conversation-status";
 import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import type { OpenSecureChatOptions, SecureChat, VerificationView } from "@/lib/e2ee/matrix";
 import { SecureInbox } from "./secure-inbox";
@@ -12,16 +14,18 @@ const server = "https://matrix.example.test";
 const alice = "@alice:example.test", bob = "@bob:example.test";
 const copy = {...secureRecoveryCopy("en"),...secureInboxCopy("en")};
 const room = { id: "!pair", name: "Private conversation", membership: "join" as const, peerUserId: bob, peerUserIds: [bob] };
+let mappedSnapshot:SecureConversationStatus|null=null;
 const session = () => ({userId: alice, close: vi.fn().mockResolvedValue(undefined), rooms: vi.fn<SecureChat["rooms"]>(() => [room]),
   createRoom: vi.fn().mockResolvedValue(room.id), acceptInvite: vi.fn().mockResolvedValue(undefined), preflight: vi.fn().mockResolvedValue(undefined),
   sendText: vi.fn().mockResolvedValue(undefined), messages: vi.fn().mockResolvedValue([{id:"m1",body:"Private text",sender:bob}]),
   recoveryStatus: vi.fn().mockResolvedValue({hasKey:true,hasBackup:true,ready:true,confirmed:true}),setupRecovery:vi.fn(),acknowledgeRecoverySaved:vi.fn(),restoreRecovery:vi.fn(),resetAccount:vi.fn(),lookupPeer:vi.fn(),
   createGroup:vi.fn().mockResolvedValue(room.id),sendAttachment:vi.fn().mockResolvedValue(undefined),downloadAttachment:vi.fn(),
+  activateMappedConversation:vi.fn().mockResolvedValue(undefined),restartMappedConversation:vi.fn().mockResolvedValue(undefined),mappedConversationStatus:vi.fn(()=>mappedSnapshot),refreshMappedConversation:vi.fn<()=>Promise<SecureConversationStatus>>(),
   startVerification: vi.fn().mockResolvedValue(undefined), verifyOwnDevice: vi.fn().mockResolvedValue(undefined), verificationAction: vi.fn().mockResolvedValue(undefined),
 } satisfies SecureChat);
 let chat = session(); let options: OpenSecureChatOptions;
-function mount(owner = "first", boundAccount = false) {
-  const node = (id: string) => <I18nProvider><SecureInbox incommonUserId={id} homeserverUrl={server} boundAccount={boundAccount}/></I18nProvider>;
+function mount(owner = "first", boundAccount = false, mappedConversationId?:string) {
+  const node = (id: string) => <I18nProvider><SecureInbox incommonUserId={id} homeserverUrl={server} boundAccount={boundAccount} mappedConversationId={mappedConversationId}/></I18nProvider>;
   const view = render(node(owner)); return { ...view, switchAccount: (id: string) => view.rerender(node(id)) };
 }
 function begin() {
@@ -31,7 +35,7 @@ function begin() {
 }
 async function selectRoom() { begin(); fireEvent.click(await screen.findByRole("button",{name:room.name})); }
 beforeEach(() => {
-  localStorage.setItem("incommon:language","en"); chat = session();
+  localStorage.setItem("incommon:language","en");mappedSnapshot=null; chat = session();
   open.mockImplementation(async (arg: OpenSecureChatOptions) => {options = arg; return chat;});
 });
 afterEach(() => {vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear();});
@@ -175,6 +179,50 @@ describe("separate encrypted inbox", () => {
     expect(screen.queryByText("from backup")).not.toBeInTheDocument();const toggle=screen.getByLabelText(copy.showRecovered);expect(toggle).not.toBeChecked();fireEvent.click(toggle);
     expect(await screen.findByText("from backup")).toBeVisible();expect(screen.getByText(copy.unverifiedSender)).toBeVisible();expect(screen.queryByRole("button",{name:/never-open/})).not.toBeInTheDocument();
     expect(chat.messages).toHaveBeenCalledWith(room.id,true);fireEvent.click(toggle);await waitFor(()=>expect(screen.queryByText("from backup")).not.toBeInTheDocument());
+  });
+  it("activates only a unanimous mapped generation and opens only the bound room",async()=>{
+    const c=secureContinuationCopy("en"),conversationId="canonical";
+    const pending:SecureConversationStatus={conversationId,epoch:3,state:"pending",plaintextClosed:false,memberCount:2,consentCount:1,consented:true,roomId:null,generationRef:null};
+    const active:SecureConversationStatus={...pending,state:"active",plaintextClosed:true,consentCount:2,roomId:room.id,generationRef:"fixture"};
+    mappedSnapshot=pending;chat.refreshMappedConversation.mockResolvedValue(pending);
+    chat.rooms.mockReturnValue([{...room,id:"!unrelated",name:"Unrelated"},room]);
+    mount("first",true,conversationId);fireEvent.click(screen.getByRole("button",{name:copy.signIn}));
+    await screen.findByText(c.title);
+    expect(options).toMatchObject({bound:true,mappedConversationId:conversationId});
+    expect(screen.queryByRole("button",{name:c.activate})).not.toBeInTheDocument();
+    expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(copy.handles)).not.toBeInTheDocument();
+    mappedSnapshot={...pending,consentCount:2};chat.refreshMappedConversation.mockResolvedValue(mappedSnapshot);
+    act(()=>options.onChange?.());
+    const activate=await screen.findByRole("button",{name:c.activate});
+    chat.activateMappedConversation.mockImplementationOnce(async()=>{mappedSnapshot=active;chat.refreshMappedConversation.mockResolvedValue(active);});
+    fireEvent.click(activate);await screen.findByText("Private text");
+    expect(chat.activateMappedConversation).toHaveBeenCalledExactlyOnceWith(3);
+    expect(chat.messages).toHaveBeenCalledWith(room.id,false);
+    expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
+    mappedSnapshot={...active,state:"invalidated",epoch:4,roomId:null,generationRef:null};chat.refreshMappedConversation.mockResolvedValue(mappedSnapshot);
+    chat.rooms.mockReturnValue([]);
+    act(()=>options.onChange?.());
+    await screen.findByText(c.invalidated);
+    expect(screen.queryByText("Private text")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button",{name:copy.send})).not.toBeInTheDocument();
+  });
+  it("requires a typed restart after ambiguous delivery, with no automatic resend",async()=>{
+    const c=secureContinuationCopy("en"),conversationId="canonical";
+    const paused:SecureConversationStatus={conversationId,epoch:2,state:"paused",plaintextClosed:true,memberCount:2,consentCount:2,consented:true,roomId:null,generationRef:null};
+    mappedSnapshot=paused;chat.refreshMappedConversation.mockResolvedValue(paused);
+    mount("first",true,conversationId);fireEvent.click(screen.getByRole("button",{name:copy.signIn}));
+    expect(await screen.findByText(c.paused)).toBeVisible();
+    const restart=screen.getByRole("button",{name:c.restart});
+    expect(restart).toBeDisabled();expect(screen.queryByRole("button",{name:copy.send})).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Type to confirm/),{target:{value:"RESTART"}});
+    expect(restart).toBeEnabled();
+    chat.restartMappedConversation.mockImplementationOnce(async()=>{mappedSnapshot={...paused,epoch:3,state:"invalidated",consentCount:0,consented:false};chat.refreshMappedConversation.mockResolvedValue(mappedSnapshot)});
+    fireEvent.click(restart);
+    await screen.findByText(c.invalidated);
+    expect(chat.restartMappedConversation).toHaveBeenCalledExactlyOnceWith(2,true);
+    expect(chat.sendText).not.toHaveBeenCalled();
+    expect(chat.sendAttachment).not.toHaveBeenCalled();
   });
   it("keeps all privacy boundaries and confirmation actions translated for every supported language", () => {
     for (const language of SUPPORTED_LANGUAGES) {

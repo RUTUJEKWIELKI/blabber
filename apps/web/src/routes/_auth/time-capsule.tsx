@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_auth/time-capsule")({
  */
 async function uploadAudio(blob: Blob): Promise<{ key: string; previewUrl: string }> {
   const contentType = blob.type.split(";")[0] || "audio/webm";
-  const { key } = await uploadToStorage(blob, "chat", contentType);
+  const { key } = await uploadToStorage(blob, "privateCapsuleAudio", contentType);
   return { key, previewUrl: URL.createObjectURL(blob) };
 }
 

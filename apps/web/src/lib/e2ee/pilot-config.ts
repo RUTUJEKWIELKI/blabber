@@ -1,6 +1,7 @@
 /** This is a separate, operator-enabled experimental transport. It never
  * changes the encryption state of an existing Incommon conversation. */
 export const managedSecurePilot = import.meta.env.VITE_E2EE_ACCOUNT_ENABLED === "true";
+export const conversationCutoverBuild = import.meta.env.VITE_E2EE_CONVERSATION_CUTOVER_ENABLED === "true";
 export const SECURE_INBOX_PATH = "/secure-messages";
 export const securePilotBuild = import.meta.env.VITE_E2EE_EXPERIMENTAL === "true";
 

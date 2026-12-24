@@ -8,10 +8,11 @@ import { CryptoEvent } from "matrix-js-sdk/lib/crypto-api/CryptoEvent.js";
 import { OnlySignedDevicesIsolationMode, EventShieldColour, EventShieldReason } from "matrix-js-sdk/lib/crypto-api/index.js";
 import type { Logger } from "matrix-js-sdk/lib/logger.js";
 import { VerificationFlow, type VerificationView, type VerificationAction } from "./verification";
-import { ciphertextOnly, deliveryScope, type SendPermit, fail, normalizedHomeserver, peerOf, validatedRoster, immutableRoster, makeGroupRoom, sealedGroupPowers, validDevicePermit, MEGOLM, MXID, type Failure, type StateRecord } from "./policy";
+import { ciphertextOnly, deliveryScope, type SendPermit, fail, normalizedHomeserver, peerOf, validatedScopedRoster, scopedRoster, sameRoomScope, type RoomScope, makeGroupRoom, sealedGroupPowers, validDevicePermit, MEGOLM, MXID, type Failure, type StateRecord } from "./policy";
 import {makeRecovery} from "./recovery";
 import {connectBound,checkBound,checkBoundPeers,resetBound,resolveBoundPeer,type BoundSession} from "./bound-session";
 import {uploadEncryptedAttachment,readEncryptedAttachment,downloadEncryptedAttachment} from "./attachments";
+import { activateBoundConversation, restartBoundConversation, boundConversationStatus, mappedRoomFromStatus, type SecureConversationStatus } from "./conversation-status";
 export type { VerificationView, VerificationAction };
 export interface SecureRoom { id:string; name:string; membership:"join"|"invite"; peerUserId?:string; peerUserIds:string[] }
 export interface SecureMessage { id:string; sender:string; body:string; recovered?:true; attachment?:{name:string;size:number;mime:string} }
@@ -23,13 +24,17 @@ export interface SecureChat {
   recoveryStatus():Promise<{hasKey:boolean;hasBackup:boolean;ready:boolean;confirmed:boolean}>;
   setupRecovery():Promise<string>; acknowledgeRecoverySaved():Promise<void>; restoreRecovery(key:string):Promise<{imported:number,total:number}>;
   resetAccount?(confirmed:boolean):Promise<void>; lookupPeer?(username:string):Promise<string>;
+  refreshMappedConversation?():Promise<SecureConversationStatus>;
+  mappedConversationStatus?():SecureConversationStatus|null;
+  activateMappedConversation?(epoch:number):Promise<void>;
+  restartMappedConversation?(epoch:number,confirmed:boolean):Promise<void>;
   createGroup(peerIds:string[]):Promise<string>; sendAttachment(roomId:string,file:File):Promise<void>; downloadAttachment(roomId:string,eventId:string):Promise<Blob>;
 }
 export type OpenSecureChatOptions = {homeserverUrl:string; incommonUserId:string;
   onChange?:()=>void; onVerification?:(view:VerificationView)=>void; onClosed?:()=>void; signal?:AbortSignal;
-} & ({bound:true; newDevice?:boolean; username?:never; password?:never}|{bound?:false;username:string;password:string});
+} & ({bound:true; newDevice?:boolean; mappedConversationId?:string; username?:never; password?:never}|{bound?:false;username:string;password:string;mappedConversationId?:never});
 const silent:Logger = { trace(){},debug(){},info(){},warn(){},error(){},getChild:()=>silent };
-const errors:string[]=["unavailable","invalid","unverified","device-busy","network","verification","unsupported-room","signin-failed","device-binding-invalid","recovery-exists","recovery-unavailable","invalid-recovery-key","reset-blocked"];
+const errors:string[]=["unavailable","invalid","unverified","device-busy","network","verification","unsupported-room","signin-failed","device-binding-invalid","step_up_required","recovery-exists","recovery-unavailable","invalid-recovery-key","reset-blocked"];
 const sanitized=(e:unknown,otherwise:Failure):Error => new Error(e instanceof Error && errors.includes(e.message) ? e.message : otherwise);
 async function hold(name:string) {
   let release!:()=>void;
@@ -45,9 +50,9 @@ async function namespace(origin:string,owner:string,mxid:string) {
   const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([origin,owner,mxid])));
   return "incommon-matrix-v1-"+Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
 }
-function descriptor(r:Room, self:string) {
+function descriptor(r:Room, self:string, scope:RoomScope) {
   const create=r.currentState.getStateEvents(EventType.RoomCreate,"")?.getContent() as Record<string,unknown>|undefined;
-  return immutableRoster(self,create);
+  return scopedRoster(self,r.roomId,create,scope);
 }
 function stateOf(r:Room):StateRecord[] {
   return r.currentState.getStateEvents(EventType.RoomMember).concat(
@@ -72,6 +77,8 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
   const {incommonUserId,signal,onChange,onVerification,onClosed}=options;
   let self=options.username??"", password=options.password??"";
   const origin=normalizedHomeserver(options.homeserverUrl);
+  const mappedId=options.mappedConversationId;
+  if(mappedId!==undefined && (!options.bound || !/^[A-Za-z0-9_-]{1,255}$/.test(mappedId)))fail("invalid");
   if(!incommonUserId || (!options.bound && (!MXID.test(self) || self.length>255 || !password)))fail("invalid");
   if(!globalThis.isSecureContext || !globalThis.indexedDB || !navigator.locks || !crypto.subtle || signal?.aborted)fail("unavailable");
   const accountNs=await namespace(origin,incommonUserId,options.bound?"managed":self);
@@ -80,6 +87,9 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
   let initializing=true,cleaned=false;
   let ns=accountNs, bound:BoundSession|undefined, recovery:ReturnType<typeof makeRecovery>|undefined;
   let attachmentUpload=false, leaseTimer:ReturnType<typeof setInterval>|undefined, leaseUntil=0, leaseCheck:Promise<void>|undefined;
+  let mappedTimer:ReturnType<typeof setInterval>|undefined, mappedPending:Promise<SecureConversationStatus>|undefined;
+  let scope:RoomScope=mappedId===undefined?undefined:null;
+  let mappedStatus:SecureConversationStatus|undefined;
   const life=new AbortController();
   let changeTimer:ReturnType<typeof setTimeout>|undefined;
   const change=()=>{if(!closed && !changeTimer)changeTimer=setTimeout(()=>{changeTimer=undefined;if(!closed)onChange?.();},100);};
@@ -99,7 +109,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
   };
   const close=async()=>{
     try { if(!closed){
-      closed=true;life.abort();clearInterval(leaseTimer);clearTimeout(changeTimer);
+      closed=true;life.abort();clearInterval(leaseTimer);clearInterval(mappedTimer);clearTimeout(changeTimer);
       signal?.removeEventListener("abort",onAbort);window.removeEventListener("pagehide",onAbort);
       password="";flow.clear();recovery?.close();client?.http.abort();client?.setAccessToken("");if(bound)bound.accessToken="";
     } } finally { finishClose(); }
@@ -114,6 +124,42 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     if(!leaseCheck)leaseCheck=checkBound(bound.deviceBinding,life.signal).then(()=>{leaseUntil=Date.now()+30_000;}).catch(async()=>{await close();fail("signin-failed");}).finally(()=>{leaseCheck=undefined;});
     await leaseCheck;
   };
+  const scopeChanged=(next:RoomScope)=>{
+    if(!sameRoomScope(scope,next)){scope=next;flow.clear();change();}
+  };
+  function mappedContext(){
+    if(!mappedId||!bound||closed)return fail("unsupported-room");
+    return {conversationId:mappedId,expectedOwnerId:incommonUserId,deviceBinding:bound.deviceBinding};
+  }
+  function applyMappedStatus(status:SecureConversationStatus){
+    ensureOpening();
+    const next=mappedRoomFromStatus(status,self);
+    scopeChanged(next);
+    if(JSON.stringify(mappedStatus)!==JSON.stringify(status)){mappedStatus=status;change();}
+    return status;
+  }
+  async function refreshMapped(fresh=false):Promise<SecureConversationStatus>{
+    if(!mappedId)return fail("unsupported-room");
+    // Serialize mapping observations. A send or read must not rely on a status
+    // poll that began before the action; neither can an older out-of-order
+    // response resurrect an inactive generation after a newer observation.
+    if(fresh)while(mappedPending)await mappedPending.catch(()=>undefined);
+    ensureOpening();
+    if(!mappedPending) mappedPending=boundConversationStatus(mappedContext(),life.signal).then(applyMappedStatus)
+      .catch(e=>{
+        if(!closed){
+          const hadStatus=mappedStatus!==undefined;
+          scopeChanged(null);mappedStatus=undefined;
+          if(hadStatus)change();
+        }
+        throw e;
+      }).finally(()=>{mappedPending=undefined;});
+    return mappedPending;
+  }
+  async function currentScope(id:string,expected?:RoomScope){
+    if(mappedId){await refreshMapped(true);ensureOpening();if(!scope || scope.roomId!==id || (expected!==undefined&&!sameRoomScope(scope,expected)))fail("unsupported-room");}
+    return scope;
+  }
   // Matrix token and plaintext remain in this page; no cookies, redirects or third-party fetches.
   const fixedFetch:typeof fetch=async(input,init)=>{
     if(closed)fail("unavailable");
@@ -122,7 +168,12 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     ciphertextOnly(u,init);deliveryScope(u,init,self,permit);recovery?.guard(u,init);
     if(u.pathname==="/_matrix/media/v3/upload" && (!attachmentUpload || init?.method!=="POST" || u.search || new Headers(init.headers).get("Content-Type")!=="application/octet-stream" || !(init.body instanceof Uint8Array)))fail("invalid");
     if(permit && init?.method?.toUpperCase()==="PUT" && /\/(?:send|sendToDevice)\//.test(u.pathname)){
-      const r=client?.getRoom(permit.roomId);if(!r)fail("unsupported-room");validatedRoster(stateOf(r),self,permit.roster);
+      const inFlight=permit;
+      const before=scope;
+      const authorized=await currentScope(inFlight.roomId,before);
+      if(closed||permit!==inFlight)fail("unavailable");
+      const r=client?.getRoom(inFlight.roomId);if(!r)fail("unsupported-room");
+      validatedScopedRoster(stateOf(r),self,inFlight.roomId,authorized,inFlight.roster);
     }
     const signals=[life.signal,...(init?.signal?[init.signal]:[])];
     return fetch(u,{...init,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store",signal:AbortSignal.any(signals)});
@@ -182,7 +233,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     });
     // Peer verification is to-device (the SDK's in-room helper sends a plaintext verification prompt).
     c.on(CryptoEvent.VerificationRequestReceived,r=>{
-      const known=r.otherUserId===self || c.getRooms().some(room=>room.getMyMembership()==="join" && descriptor(room,self)?.includes(r.otherUserId));
+      const known=r.otherUserId===self || c.getRooms().some(room=>room.getMyMembership()==="join" && descriptor(room,self,scope)?.includes(r.otherUserId));
       if(!r.roomId && known)flow.track(r);
     });
     await c.startClient({initialSyncLimit:30,lazyLoadMembers:false});
@@ -201,13 +252,15 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     }
     ensureOpening();password="";
     const active=()=>{if(closed)fail("unavailable");freshSync(c)};
-    const roomFor=(id:string)=>{active();const r=c.getRoom(id);if(!r || r.getMyMembership()!=="join" || !descriptor(r,self))fail("unsupported-room");return r};
+    const roomFor=(id:string)=>{active();const r=c.getRoom(id);if(!r || r.getMyMembership()!=="join" || !descriptor(r,self,scope))fail("unsupported-room");return r};
     async function checkRoom(id:string) {
+      const authorized=await currentScope(id,scope);
       const room=roomFor(id);
-      const roster=validatedRoster(stateOf(room),self);
+      const roster=validatedScopedRoster(stateOf(room),self,id,authorized);
       if(!await api.isEncryptionEnabledInRoom(id))fail("unsupported-room");
-      validatedRoster(await c.roomState(id),self,roster);active();
-      validatedRoster(stateOf(room),self,roster);
+      validatedScopedRoster(await c.roomState(id),self,id,authorized,roster);active();
+      if(!sameRoomScope(scope,authorized))fail("unsupported-room");
+      validatedScopedRoster(stateOf(room),self,id,authorized,roster);
       return roster;
     }
     let recoveryReadUntil=0;
@@ -216,7 +269,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
       const state=await rc.status(c);if(!state.ready||!state.confirmed)throw new Error("recovery-unavailable");
       recoveryReadUntil=Date.now()+2_000;
     }
-    async function eligible(peers:readonly string[],group:boolean){if(bound)await checkBoundPeers(peers,group,life.signal);}
+    async function eligible(peers:readonly string[],group:boolean){if(bound&&!mappedId)await checkBoundPeers(peers,group,life.signal);}
     async function trusted(id:string) {
       await requireRecovery(true);
       const ids=await checkRoom(id);
@@ -236,7 +289,9 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
               entry.keys["ed25519:"+did]!==local.getFingerprint() || entry.keys["curve25519:"+did]!==local.getIdentityKey())fail("unverified");
         }
       }
-      active();validatedRoster(stateOf(roomFor(id)),self,ids);return validDevicePermit(id,self,ids,allowed);
+      const authorized=await currentScope(id,scope);
+      active();validatedScopedRoster(stateOf(roomFor(id)),self,id,authorized,ids);
+      return validDevicePermit(id,self,ids,allowed);
     }
     // Coalesce UI-only status checks. Writes never use this cache and refresh room/device/peer policy independently.
     const previews=new Map<string,{until:number;pending:Promise<void>}>();
@@ -249,11 +304,18 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
     const operation=<T,A extends unknown[]>(fn:(...args:A)=>Promise<T>,fallback:Failure="network")=>async(...args:A)=>{
       try{active();await ensureLease();return await fn(...args);}catch(e){throw sanitized(e,fallback);}
     };
+    if(mappedId){
+      // A pending/unavailable generation can still enroll and recover the user's
+      // device. No mapped room is exposed until an authoritative result arrives.
+      await refreshMapped().catch(()=>undefined);
+      ensureOpening();
+      mappedTimer=setInterval(()=>{void refreshMapped().catch(()=>undefined)},5000);
+    }
     ensureOpening();initializing=false;opened=true;
     return {
       userId:self,close,
       rooms:()=>closed?[]:c.getRooms().flatMap(r=>{
-        const membership=r.getMyMembership(),roster=descriptor(r,self);
+        const membership=r.getMyMembership(),roster=descriptor(r,self,scope);
         if(!roster || (membership!=="join"&&membership!=="invite"))return [];
         const peers=roster.filter(id=>id!==self);
         return [{id:r.roomId,name:peers.join(", "),peerUserId:peers.length===1?peers[0]:undefined,peerUserIds:peers,membership}];
@@ -261,7 +323,36 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
       recoveryStatus:operation(()=>rc.status(c)), setupRecovery:operation(()=>rc.setup(c)),
       acknowledgeRecoverySaved:operation(async()=>{await rc.acknowledgeSaved(c);change();}),
       restoreRecovery:operation(async(key:string)=>{const restored=await rc.restore(c,key);change();return restored;}),
-      ...(bound?{lookupPeer:operation((username:string)=>resolveBoundPeer(username,life.signal)),resetAccount:operation(async(confirmed:boolean)=>{
+      ...(mappedId?{
+        refreshMappedConversation:operation(()=>refreshMapped()),
+        mappedConversationStatus:()=>closed||!mappedStatus?null:{
+          ...mappedStatus,...(mappedStatus.mxids?{mxids:[...mappedStatus.mxids]}:{})
+        },
+        activateMappedConversation:operation(async(epoch:number)=>{
+          await requireRecovery(true);
+          const fresh=await refreshMapped(true);
+          if(fresh.state!=="pending" || fresh.epoch!==epoch || !fresh.consented ||
+              fresh.memberCount<2 || fresh.consentCount!==fresh.memberCount)fail("unsupported-room");
+          // Server allocates the exact sealed room. Do not send a proposed room or roster.
+          scopeChanged(null);
+          await activateBoundConversation({...mappedContext(),epoch},life.signal);
+          // Use serialized, authoritative status after activation; do not make
+          // an activation response visible as a room while a status read exists.
+          await refreshMapped(true);
+          change();
+        }),
+        restartMappedConversation:operation(async(epoch:number,confirmed:boolean)=>{
+          if(confirmed!==true)fail("unsupported-room");
+          await requireRecovery(true);
+          const fresh=await refreshMapped(true);
+          if(fresh.state!=="paused" || fresh.epoch!==epoch)fail("unsupported-room");
+          scopeChanged(null);
+          await restartBoundConversation({...mappedContext(),epoch},life.signal);
+          await refreshMapped(true);
+          change();
+        })
+      }:{}),
+      ...(bound?{...(mappedId?{}:{lookupPeer:operation((username:string)=>resolveBoundPeer(username,life.signal))}),resetAccount:operation(async(confirmed:boolean)=>{
         if(!confirmed)throw new Error("reset-blocked");
         // Rotation replaces the account generation, never resets or exports old device keys.
         const next=await resetBound(self,origin,life.signal);
@@ -270,6 +361,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
         await close();
       })}:{}),
       createRoom:operation(async(peer:string)=>{
+        if(mappedId)fail("unsupported-room");
         await requireRecovery();
         if(!peerOf(self,[self,peer]))fail("invalid");
         await eligible([peer],false);
@@ -278,13 +370,21 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
         return r.room_id;
       }),
       createGroup:operation(async(peers:string[])=>{
+        if(mappedId)fail("unsupported-room");
         await requireRecovery();
         const opts=makeGroupRoom(self,peers);await eligible(peers,peers.length>1);
         const r=await c.createRoom(opts);
         await c.sendStateEvent(r.room_id,EventType.RoomPowerLevels,sealedGroupPowers(),"");
         return r.room_id;
       }),
-      acceptInvite:operation(async(id:string)=>{await requireRecovery(true);const r=c.getRoom(id);const roster=r&&descriptor(r,self);if(r?.getMyMembership()!=="invite"||!roster)fail("unsupported-room");await eligible(roster.filter(uid=>uid!==self),roster.length>2);await c.joinRoom(id);}),
+      acceptInvite:operation(async(id:string)=>{
+        await requireRecovery(true);const authorized=await currentScope(id,scope);
+        const r=c.getRoom(id);const roster=r&&descriptor(r,self,authorized);
+        if(r?.getMyMembership()!=="invite"||!roster)fail("unsupported-room");
+        await eligible(roster.filter(uid=>uid!==self),roster.length>2);
+        if(!sameRoomScope(scope,authorized))fail("unsupported-room");
+        await c.joinRoom(id);
+      }),
       preflight:operation((id:string)=>previewTrust(id)),
       sendText:operation(async(id:string,body:string)=>{
         if(!body.trim() || body.length>4000)fail("invalid");
@@ -312,11 +412,12 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
         if(!senderTrust.isCrossSigningVerified()||senderTrust.needsUserApproval||(await api.getEncryptionInfoForEvent(event))?.shieldColour!==EventShieldColour.NONE)fail("unverified");
         const attachment=readEncryptedAttachment(event.getClearContent(),self.slice(self.indexOf(":")+1));if(!attachment)fail("invalid");
         const blob=await downloadEncryptedAttachment(attachment,{origin,serverName:self.slice(self.indexOf(":")+1),accessToken:c.getAccessToken()??"",signal:life.signal,fetchFn:fixedFetch});
-        active();return blob;
+        await currentScope(id,scope);active();return blob;
       }),
       messages:operation(async(id:string,includeRecovered=false)=>{
         await requireRecovery();
-        const room=roomFor(id),roster=validatedRoster(stateOf(room),self);
+        const authorized=await currentScope(id,scope);
+        const room=roomFor(id),roster=validatedScopedRoster(stateOf(room),self,id,authorized);
         // The SDK marks some recovered/forwarded keys as having uncertain origin. Never
         // call these verified, never render active content or attachments from them.
         const showGrey=includeRecovered && await rc.hasRestored(c);
@@ -334,7 +435,7 @@ export async function openSecureChat(options:OpenSecureChatOptions):Promise<Secu
           if(content?.msgtype==="m.text" && typeof content.body==="string") result.push({id:eventId,sender,body:content.body});
           else {const file=readEncryptedAttachment(content,self.slice(self.indexOf(":")+1));if(file)result.push({id:eventId,sender,body:"",attachment:{name:file.name,size:file.size,mime:file.mime}});}
         }
-        active();return result;
+        await currentScope(id,authorized);active();return result;
       }),
       startVerification:operation(async(id:string,peer:string)=>{
         await requireRecovery(true);const roster=await checkRoom(id);

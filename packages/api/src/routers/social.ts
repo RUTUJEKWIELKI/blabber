@@ -108,6 +108,8 @@ function friendshipView(row: any, me: string, person: Person | undefined) {
  * gets a message request, mirroring chat.createDm.
  */
 async function sendDmMessage(db: any, me: string, other: string, content: string) {
+  // Story interactions cannot transparently create a plaintext DM in a mapped cutover deployment.
+  if (process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true") throw new TRPCError({code:"PRECONDITION_FAILED"});
   if (await blockedEitherWay(db, me, other)) {
     throw new TRPCError({ code: "FORBIDDEN", message: "You cannot message this person" });
   }
@@ -116,6 +118,7 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
       type: "dm",
       AND: [{ participants: { some: { userId: me } } }, { participants: { some: { userId: other } } }],
     },
+    orderBy: [{ plaintextWritesClosed: "desc" }, { lastMessageAt: { sort:"desc", nulls:"last" } }, { id:"asc" }],
     include: { participants: true },
   });
   if (!conversation) {
