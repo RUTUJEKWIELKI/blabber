@@ -21,6 +21,7 @@ import {
 import { conversationImagesReadSchema, conversationImageWriteSchema, readConversationImages, setConversationImage } from "../lib/conversation-images";
 import { publicInvitePreviewInput, rotateChatInvite, setPublicInvitePreview } from "../lib/public-invite-preview";
 import { queueGroupInvitations } from "../lib/group-invitations";
+import { privateChatBirth, type ChatTransport } from "../lib/native-private-chat";
 import { createSharedRateLimiter } from "../lib/rate-limit";
 import { isValidSignalPayload } from "../lib/signal-payload";
 import { assertAllowedContent } from "../lib/content-policy";
@@ -57,8 +58,6 @@ async function requireGroupOperationBudget(userId: string) {
 }
 
 const me = (ctx: Ctx) => ctx.session.user.id;
-const newPrivateTransport = () => process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true"
-  ? { plaintextWritesClosed: true, secureConversation: { create: {} } } : {};
 const idInput = z.object({ conversationId: z.string().min(1) });
 const userSelect = { id: true, name: true, username: true, image: true } as const;
 const participantInclude = { user: { select: { ...userSelect, chatReadReceipts: true } } } as const;
@@ -72,20 +71,18 @@ async function getConversation(ctx: Ctx, conversationId: string) {
   return conversation;
 }
 
-type ChatTransport = "legacy" | "matrix" | "native";
-
 /**
  * The native cutover audience is immutable, independent of feature flags and
  * the evolving cryptographic roster. Apply the live ordinary ACL to it, not
  * the other way round. Account state/deletion and project ownership are
  * deliberately side tables without Prisma relations.
  */
-type NativeArchiveAccess = { conversationId: string; archiveClosedAt: Date; allowed: boolean };
+type NativeArchiveAccess = { conversationId: string; archiveClosedAt: Date | null; allowed: boolean; transport: "native" | "native-required" };
 async function nativeArchiveAccess(ctx: Ctx, ids?: string[]): Promise<NativeArchiveAccess[]> {
   if (ids?.length === 0 || typeof ctx.db.nativeMlsCutover?.findMany !== "function") return [];
   const viewerId = me(ctx);
   return ctx.db.$queryRaw`
-    SELECT n."conversationId", n."archiveClosedAt", (
+    SELECT n."conversationId", n."archiveClosedAt", 'native'::text AS transport, (
       c."plaintextWritesClosed" AND c.type IN ('dm','group')
       AND NOT c."isPublic" AND c."spaceId" IS NULL
       AND ${viewerId}=ANY(n."archiveMemberIds")
@@ -106,10 +103,13 @@ async function nativeArchiveAccess(ctx: Ctx, ids?: string[]): Promise<NativeArch
     FROM "native_mls_cutover" n JOIN "conversation" c ON c.id=n."conversationId"
     WHERE (${ids !== undefined} AND c.id=ANY(${ids ?? []}::text[]))
        OR (${ids === undefined} AND ${viewerId}=ANY(n."archiveMemberIds"))
+    UNION ALL
+    SELECT r."conversationId", NULL::timestamp AS "archiveClosedAt", 'native-required'::text AS transport, false AS allowed
+    FROM "native_mls_required" r WHERE ${ids !== undefined} AND r."conversationId"=ANY(${ids ?? []}::text[])
   `;
 }
 
-const nativeArchiveReadable = (row: any, access: NativeArchiveAccess) => access.allowed &&
+const nativeArchiveReadable = (row: any, access: NativeArchiveAccess) => access.transport === "native" && access.allowed && access.archiveClosedAt instanceof Date &&
   row.createdAt instanceof Date && row.createdAt <= access.archiveClosedAt &&
   (row.scheduledAt == null || row.scheduledAt instanceof Date && row.scheduledAt <= access.archiveClosedAt);
 
@@ -151,19 +151,19 @@ function legacyHistoryWhere(viewerId: string, nativeAccess: NativeArchiveAccess[
   const active = { some: { userId: viewerId, status: "active" } };
   return {
     OR: [
-      { conversation: { plaintextWritesClosed: false, nativeMlsCutover: { is: null }, OR: [
+      { conversation: { plaintextWritesClosed: false, nativeMlsCutover: { is: null }, nativeMlsRequired: { is: null }, OR: [
         { participants: active },
         { type: "dm", participants: { some: { userId: viewerId, status: "request" } } },
         { type: "channel", isPublic: true },
       ] } },
-      { conversation: { plaintextWritesClosed: true, nativeMlsCutover: { is: null },
+      { conversation: { plaintextWritesClosed: true, nativeMlsCutover: { is: null }, nativeMlsRequired: { is: null },
         secureConversation: { is: { archiveClosedAt: { not: null }, archiveMemberIds: { has: viewerId } } },
         participants: active } },
-      ...nativeAccess.filter(marker => marker.allowed).map(marker => ({
-        createdAt: { lte: marker.archiveClosedAt },
-        OR: [{ scheduledAt: null }, { scheduledAt: { lte: marker.archiveClosedAt } }],
+      ...nativeAccess.filter(marker => marker.transport === "native" && marker.allowed && marker.archiveClosedAt !== null).map(marker => ({
+        createdAt: { lte: marker.archiveClosedAt! },
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: marker.archiveClosedAt! } }],
         conversation: { id: marker.conversationId, plaintextWritesClosed: true, type: { in: ["dm", "group"] },
-          isPublic: false, spaceId: null, nativeMlsCutover: { is: { archiveMemberIds: { has: viewerId } } },
+          isPublic: false, spaceId: null, nativeMlsRequired: { is: null }, nativeMlsCutover: { is: { archiveMemberIds: { has: viewerId } } },
           AND: [{ participants: active }, { participants: { none: { status: "active", user: { OR: [
             { blocking: { some: { blockedId: viewerId } } },
             { blockedBy: { some: { blockerId: viewerId } } },
@@ -337,7 +337,7 @@ function summarize(
         ? conversation.imageUrl : null,
     isPublic: conversation.isPublic,
     spaceId: conversation.spaceId ?? null,
-    plaintextWritesClosed: conversation.plaintextWritesClosed === true || extras.transport === "native",
+    plaintextWritesClosed: conversation.plaintextWritesClosed === true || extras.transport === "native" || extras.transport === "native-required",
     transport: extras.transport,
     legacyArchiveVisible: extras.legacyArchiveVisible,
     unreadCount: extras.unreadCount,
@@ -359,7 +359,7 @@ function summarize(
     mutedUntil: myParticipant?.mutedUntil?.toISOString() ?? null,
     wallpaper: myParticipant?.wallpaper ?? null,
     color: myParticipant?.color ?? null,
-    participants: participants.map((participant) => serializeParticipant(participant, viewerId, myParticipant?.status === "active" && !conversation.plaintextWritesClosed && extras.transport !== "native")),
+    participants: participants.map((participant) => serializeParticipant(participant, viewerId, myParticipant?.status === "active" && !conversation.plaintextWritesClosed && extras.transport !== "native" && extras.transport !== "native-required")),
   };
 }
 
@@ -452,11 +452,12 @@ async function summariesFor(
     for (const archive of archives) visibleArchives.add(archive.conversationId);
   }
   let finalNative = knownNative;
-  const transport = (row: typeof rows[number]): ChatTransport => finalNative.has(row.conversation.id) ? "native" :
-    row.conversation.plaintextWritesClosed ? "matrix" : "legacy";
+  const transport = (row: typeof rows[number]): ChatTransport => finalNative.get(row.conversation.id)?.transport ??
+    (row.conversation.plaintextWritesClosed ? "matrix" : "legacy");
   const visibleLegacy = (row: typeof rows[number]) => transport(row) === "legacy" ||
     (row.myParticipant?.status === "active" && (transport(row) === "native" ?
-      Boolean(knownNative.get(row.conversation.id)?.allowed && finalNative.get(row.conversation.id)?.allowed) : visibleArchives.has(row.conversation.id)));
+      Boolean(knownNative.get(row.conversation.id)?.allowed && finalNative.get(row.conversation.id)?.allowed) :
+      transport(row) === "matrix" && visibleArchives.has(row.conversation.id)));
   const readableIds = rows.filter(visibleLegacy).map(row => row.conversation.id);
   const [participantRows, lastMessageRows, unread] = await Promise.all([
     ctx.db.conversationParticipant.findMany({
@@ -620,7 +621,7 @@ async function attachMetas(ctx: Ctx, rows: any[]): Promise<any[]> {
 
 async function fetchMessageDto(ctx: Ctx, messageId: string) {
   const message = await ctx.db.message.findUnique({
-    where: { id: messageId, conversation: { plaintextWritesClosed: false, nativeMlsCutover: { is: null },
+    where: { id: messageId, conversation: { plaintextWritesClosed: false, nativeMlsCutover: { is: null }, nativeMlsRequired: { is: null },
       participants: { some: { userId: me(ctx), status: { in: ["active", "request"] } } } } },
     include: messageInclude,
   });
@@ -899,12 +900,12 @@ export const chatRouter = router({
   }),
 
   createDm: protectedProcedure
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: z.string().min(1), requireNative: z.literal(true).optional() }))
     .mutation(async ({ ctx, input }) => {
       if (input.userId === me(ctx)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot message yourself" });
       }
-      const { created, conversationId, requestPending } = await ctx.db.$transaction(async tx => {
+      const { created, conversationId, requestPending, transport } = await ctx.db.$transaction(async tx => {
         // There is no unique key for the unordered pair in the participant table.
         // Lock that pair only, also covering simultaneous starts from opposite sides.
         const pair = JSON.stringify([me(ctx), input.userId].sort());
@@ -935,18 +936,26 @@ export const chatRouter = router({
           // Re-open voluntarily left/requested threads only under the same
           // canonical parent lock used by membership changes and cutover.
           await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${existing.id} FOR UPDATE`;
+          const live = await getConversation(current, existing.id);
+          const [marker] = await nativeArchiveAccess(current, [existing.id]);
+          const transport: ChatTransport = marker?.transport ?? (live.plaintextWritesClosed ? "matrix" : "legacy");
           const mine = await getParticipant(current, existing.id, me(ctx));
-          if (!mine || !["active", "left", "request"].includes(mine.status)) {
+          if (!mine || !["active", "left", "request"].includes(mine.status) ||
+              (transport === "native-required" && mine.status === "left")) {
             throw forbidden("You are not a member of this conversation");
           }
-          if (mine.status !== "active") {
+          // Required requests always use the explicit accept/decline action.
+          // Re-opening the contact does not accept a request or revive a decline.
+          if (mine.status !== "active" && !(transport === "native-required" && mine.status === "request")) {
             await tx.conversationParticipant.update({
               where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) }, status: mine.status },
               data: { status: "active", leftAt: null, ...(mine.status === "left" ? { joinedAt: new Date() } : {}) },
             });
           }
           const other = await getParticipant(current, existing.id, input.userId);
-          return { created: false, conversationId: existing.id, requestPending: other?.status === "request" };
+          return { created: false, conversationId: existing.id,
+            requestPending: other?.status === "request" || (transport === "native-required" && mine.status === "request"),
+            transport };
         }
         // Serialize the rolling-day count only for new DMs by the same sender.
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('chat.dm.creator'), hashtext(${me(ctx)}))`;
@@ -970,11 +979,12 @@ export const chatRouter = router({
           recipientFollowsSender,
           chatWhoCanMessage: target.chatWhoCanMessage,
         });
+        const birth = await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative);
         const conversation = await tx.conversation.create({
           data: {
             type: "dm",
             createdById: me(ctx),
-            ...newPrivateTransport(),
+            ...birth.data,
             participants: {
               create: [
                 { userId: me(ctx), role: "owner", status: "active" },
@@ -987,14 +997,14 @@ export const chatRouter = router({
             },
           },
         });
-        return { created: true, conversationId: conversation.id, requestPending };
+        return { created: true, conversationId: conversation.id, requestPending, transport: birth.transport };
       });
       if (created) {
         publish([input.userId], {
           type: "conversation", conversationId, userId: me(ctx), payload: { requestPending },
         });
       }
-      return { conversationId, requestPending };
+      return { conversationId, requestPending, transport };
     }),
 
   createGroup: protectedProcedure
@@ -1004,19 +1014,24 @@ export const chatRouter = router({
         description: z.string().trim().max(500).nullish(),
         memberIds: z.array(z.string().min(1).max(256)).max(100).default([]),
         spaceId: z.string().min(1).nullish(),
+        requireNative: z.literal(true).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const ownerId = me(ctx);
       await requireGroupOperationBudget(ownerId);
-      if (!input.spaceId && process.env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED === "true" && new Set(input.memberIds.filter(id=>id!==ownerId)).size>7) throw new TRPCError({code:"PRECONDITION_FAILED"});
-      const conversationId = await ctx.db.$transaction(async tx => {
+      return ctx.db.$transaction(async tx => {
         await requireOwnSpace({ ...ctx, db: tx }, input.spaceId);
+        if (input.spaceId && input.requireNative) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+        const birth = input.spaceId ? { transport: "legacy" as const, data: {} } : await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative);
+        const distinctInvitees = new Set(input.memberIds.filter(id => id !== ownerId)).size;
+        if ((birth.transport === "native-required" && distinctInvitees > 3) ||
+            (birth.transport === "matrix" && distinctInvitees > 7)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
         const conversation = await tx.conversation.create({
           data: {
             type: "group", name: input.name, description: input.description ?? null,
             spaceId: input.spaceId ?? null, createdById: ownerId,
-            ...(!input.spaceId ? newPrivateTransport() : {}),
+            ...birth.data,
             participants: { create: [{ userId: ownerId, role: "owner", status: "active" }] },
           },
           select: { id: true },
@@ -1024,9 +1039,8 @@ export const chatRouter = router({
         if (input.memberIds.length) {
           await queueGroupInvitations(tx, conversation.id, ownerId, input.memberIds);
         }
-        return conversation.id;
+        return { conversationId: conversation.id, transport: birth.transport };
       });
-      return { conversationId };
     }),
 
   createChannel: protectedProcedure
@@ -1082,7 +1096,36 @@ export const chatRouter = router({
           // A project is joined through its own membership flow, never a generic chat link.
           throw notFound("invite link");
         }
-        await joinVoluntarily({ ...ctx, db: tx }, conversation.id, conversation.type === "channel" ? "subscriber" : "member");
+        const current = { ...ctx, db: tx };
+        const required = await tx.nativeMlsRequired.findUnique({ where: { conversationId: conversation.id }, select: { conversationId: true } });
+        if (required) {
+          const mine = await getParticipant(current, conversation.id, me(ctx));
+          if (mine?.status !== "active") {
+            const [eligibility] = await tx.$queryRaw<{ allowed: boolean }[]>`
+              SELECT EXISTS (
+                SELECT 1 FROM "user" u WHERE u.id=${me(ctx)}
+                AND (u."suspendedUntil" IS NULL OR u."suspendedUntil"<=(clock_timestamp() AT TIME ZONE 'UTC'))
+                AND NOT EXISTS (SELECT 1 FROM "account_state" a WHERE a."userId"=u.id AND a."deactivatedAt" IS NOT NULL)
+                AND NOT EXISTS (SELECT 1 FROM "account_deletion" d WHERE d."userId"=u.id AND d."cancelledAt" IS NULL AND d."completedAt" IS NULL)
+                AND NOT EXISTS (
+                  SELECT 1 FROM "conversation_participant" p JOIN "blocked_user" b
+                    ON (b."blockerId",b."blockedId") IN ((u.id,p."userId"),(p."userId",u.id))
+                  WHERE p."conversationId"=${conversation.id} AND p.status='active'
+                )
+              ) AS allowed
+            `;
+            if (!eligibility?.allowed) throw forbidden("You are not a member of this conversation");
+            const reserved = await tx.conversationJoinRequest.count({
+              where: { conversationId: conversation.id, recipientId: { not: me(ctx) }, status: "pending", expiresAt: { gt: new Date() } },
+            });
+            const active = await tx.conversationParticipant.count({ where: { conversationId: conversation.id, status: "active" } });
+            if (active + reserved >= 4) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+          }
+        }
+        await joinVoluntarily(current, conversation.id, conversation.type === "channel" ? "subscriber" : "member");
+        if (required) await tx.conversationJoinRequest.updateMany({
+          where: { conversationId: conversation.id, recipientId: me(ctx), status: "pending" }, data: { status: "closed" },
+        });
         return conversation.id;
       }, { isolationLevel: "ReadCommitted" });
       await publishToConversation(ctx, conversationId, { type: "conversation" });
@@ -1160,6 +1203,9 @@ export const chatRouter = router({
       const participant = await requireParticipant(ctx, input.conversationId);
       if (participant.role !== "owner") throw forbidden("Only the owner can change roles");
       if (input.userId === me(ctx)) throw forbidden("You cannot change your own role");
+      if (input.role === "subscriber" && await ctx.db.nativeMlsRequired.findUnique({ where: { conversationId: input.conversationId }, select: { conversationId: true } })) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED" });
+      }
       const target = await getParticipant(ctx, input.conversationId, input.userId);
       if (!target || target.status !== "active") throw notFound("member");
       await ctx.db.conversationParticipant.update({
@@ -1698,6 +1744,10 @@ export const chatRouter = router({
         if (keys.length) throw forbidden("Direct messages only allow the disappearing timer");
       } else if (!isAdminRole(participant.role)) {
         throw forbidden("Only admins can change conversation settings");
+      }
+      if (conversation.plaintextWritesClosed && (data.announcement !== undefined || data.disappearingSeconds !== undefined || data.isPublic === true) &&
+          await ctx.db.nativeMlsRequired.findUnique({ where: { conversationId }, select: { conversationId: true } })) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED" });
       }
       const updated = await ctx.db.conversation.update({ where: { id: conversationId }, data });
       await publishToConversation(ctx, conversationId, { type: "conversation" });

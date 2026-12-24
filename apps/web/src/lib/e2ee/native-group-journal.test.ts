@@ -109,3 +109,37 @@ describe("V3 group journal scope isolation", () => {
     for(const s of [next,{...scope,protocol:2 as const}])expect(await (await DurableDmJournal.open(db,s,true)).messageRecords()).toEqual([]);
   });
 });
+
+it("decrypts only bounded retained windows, exact records and explicit full-cache export", async () => {
+  const db = new Memory();
+  const journal = await DurableDmJournal.open(db, scope, true);
+  // Real AES-GCM protected cached messages, not hardcoded plaintext fixtures.
+  for (let seq = 1; seq <= 105; seq++) {
+    const receipt = await journal.begin("receive");
+    const cached = await journal.protect("retained-" + seq, receipt, "b".repeat(16));
+    await journal.received(seq, receipt, cached);
+  }
+  expect(journal.retainedMessageCount).toBe(105);
+  const reopened = await DurableDmJournal.open(db, scope, false);
+  const decrypt = vi.spyOn(crypto.subtle, "decrypt");
+  try {
+    const latest = await reopened.messageRecords({ limit: 50 });
+    expect(latest.map(x=>x.seq)).toEqual(Array.from({length:50},(_,i)=>i+56));
+    expect(decrypt).toHaveBeenCalledTimes(50);
+    decrypt.mockClear();
+    const earlier = await reopened.messageRecords({ limit: 50, before: 56 });
+    expect(earlier.map(x=>x.seq)).toEqual(Array.from({length:50},(_,i)=>i+6));
+    expect(decrypt).toHaveBeenCalledTimes(50);
+    decrypt.mockClear();
+    expect(await reopened.messageRecords({ limit: 1, seq: 3 })).toEqual([
+      expect.objectContaining({seq:3,text:"retained-3"}),
+    ]);
+    expect(decrypt).toHaveBeenCalledTimes(1);
+    expect(await reopened.messageRecords({ limit: 1, seq: 106 })).toEqual([]);
+    await expect(reopened.messageRecords({ limit: 501 })).rejects.toThrow();
+    await expect(reopened.messageRecords({ limit: 50, before: 56, seq: 3 })).rejects.toThrow();
+    expect(await reopened.messageRecords({ limit: 500 })).toHaveLength(105);
+  } finally { decrypt.mockRestore(); }
+  await reopened.quarantine();
+  await expect(reopened.messageRecords({limit:50})).rejects.toThrow("NATIVE_GENERATION_QUARANTINED");
+});

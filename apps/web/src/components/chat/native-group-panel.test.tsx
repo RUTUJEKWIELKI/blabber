@@ -359,3 +359,59 @@ it("step-up is an identity check only; a user must explicitly refresh the pendin
     kind: "refresh",
   });
 });
+
+it("required-from-birth mode stays locked pending verification and never offers historic cutover", async () => {
+  mock.cutoverEnabled.mockReturnValue(true);
+  const closed = vi.fn(), changed = vi.fn(), user = userEvent.setup();
+  const base = snapshot();
+  const required = {
+    nativeRequired: true,
+    plaintextWritesClosed: true,
+    nativeCutover: null,
+    cutoverAvailable: false,
+    activationApprovals: [],
+    activationApprovedDeviceIds: [],
+  };
+  mock.nativeGroup.mockResolvedValue({
+    ...base,
+    status: {...base.status,...required},
+  });
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredPending onNativeClosed={closed} onCutoverChanged={changed}/>);
+  const request = await screen.findByRole("button",{name:"Create encrypted group"});
+  expect(request).toBeDisabled();
+  expect(screen.queryByRole("textbox",{name:"Write a message…"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
+  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{kind:"poll",requireNativeRequired:true});
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({},required));
+  await user.click(screen.getByRole("button",{name:"Check device and refresh"}));
+  expect(await screen.findByText("Verified encrypted group is ready")).toBeInTheDocument();
+  expect(screen.getByRole("textbox",{name:"Write a message…"})).toBeInTheDocument();
+  expect(screen.queryByText("Ordinary sending is permanently closed.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
+  expect(closed).not.toHaveBeenCalled();
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it("fails closed if a required thread receives a different, historic or legacy transport",async()=>{
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({},{
+    nativeRequired:false,plaintextWritesClosed:true,cutoverAvailable:false,
+  }));
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredPending/>);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox",{name:"Write a message…"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Approve closing ordinary messages"})).not.toBeInTheDocument();
+});
+
+it("loads an explicitly bounded earlier window without requesting another generation or signing consent",async()=>{
+  const user=userEvent.setup();
+  const recent = [{seq:51,deviceId:peer.deviceId,text:"recent fixture"}];
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({messages:recent,hasEarlierMessages:true}));
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+  await user.click(screen.getByRole("button",{name:"Check device and refresh"}));
+  const earlier=await screen.findByRole("button",{name:"Load earlier messages"});
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({messages:[{seq:1,deviceId:peer.deviceId,text:"earlier fixture"},...recent],hasEarlierMessages:false}));
+  await user.click(earlier);
+  expect(await screen.findByText("earlier fixture")).toBeInTheDocument();
+  expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{kind:"history",expectedHead:head,historyLimit:100});
+  expect(screen.queryByRole("button",{name:"Load earlier messages"})).not.toBeInTheDocument();
+});

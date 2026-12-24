@@ -1,11 +1,11 @@
 /** The discriminator is server-owned and independent of rollout flags. A
  * closed or contradictory thread must never re-enter the ordinary writer. */
-export type ThreadTransport = "legacy" | "matrix" | "native" | "closed-unknown" | "closed-conflict";
+export type ThreadTransport = "legacy" | "matrix" | "native" | "native-required" | "closed-unknown" | "closed-conflict";
 type Marker = { plaintextWritesClosed?: boolean; transport?: unknown; legacyArchiveVisible?: boolean };
 export function declaredThreadTransport(conversation?: Marker): ThreadTransport {
   const transport = conversation?.transport;
   if (conversation?.plaintextWritesClosed === true) {
-    if (transport === "native" || transport === "matrix") return transport;
+    if (transport === "native" || transport === "native-required" || transport === "matrix") return transport;
     return "closed-unknown";
   }
   if (transport !== undefined && transport !== "legacy") return "closed-unknown";
@@ -30,7 +30,7 @@ export const threadTransportStorageKey = (ownerId:string,conversationId:string) 
 /** Only a non-secret local high-water marker, never a permission or key. */
 export function parseStoredThreadTransport(value:string|null):ThreadTransport {
   if(value===null)return "legacy";
-  if(value==="native"||value==="matrix"||value==="closed-unknown"||value==="closed-conflict")return value;
+  if(value==="native"||value==="native-required"||value==="matrix"||value==="closed-unknown"||value==="closed-conflict")return value;
   return "closed-conflict";
 }
 export function readStoredThreadTransport(ownerId:string,conversationId:string,storage?:Pick<Storage,"getItem">):ThreadTransport {

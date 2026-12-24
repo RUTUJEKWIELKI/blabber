@@ -35,7 +35,7 @@ function fixture(options: { status?: string; access?: boolean[]; closed?: boolea
   ];
   const db = {
     nativeMlsCutover: { findMany: async () => [] },
-    $queryRaw: async () => [{ conversationId, archiveClosedAt: cutoff, allowed: options.access?.[checked++] ?? true }],
+    $queryRaw: async () => [{ conversationId, archiveClosedAt: cutoff, transport: "native", allowed: options.access?.[checked++] ?? true }],
     user: { findUnique: async () => ({ suspendedUntil: null }) },
     conversation: { findUnique: async () => conversation },
     conversationParticipant: {

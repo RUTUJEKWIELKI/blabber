@@ -303,6 +303,9 @@ model Conversation {
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
   nativeMlsV3Head NativeMlsV3Head?
   nativeMlsCutover NativeMlsCutover?
+  nativeMlsRequired NativeMlsRequired?
+  /// Immutable database-populated creation witness, never a client attribute.
+  nativeMlsCreationWitness String?
   nativeMlsV3Generations NativeMlsV3Generation[]
   nativeMlsV3Challenges NativeMlsV3Challenge[]
   legacyChatUploadUntil DateTime?

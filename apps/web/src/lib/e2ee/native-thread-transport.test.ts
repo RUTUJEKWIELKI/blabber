@@ -6,6 +6,7 @@ describe("ordinary thread transport fence",()=>{
  it("recognizes only an explicit closed native or Matrix discriminator",()=>{
   expect(declaredThreadTransport({transport:"legacy",plaintextWritesClosed:false})).toBe("legacy");
   expect(declaredThreadTransport({transport:"native",plaintextWritesClosed:true})).toBe("native");
+  expect(declaredThreadTransport({transport:"native-required",plaintextWritesClosed:true})).toBe("native-required");
   expect(declaredThreadTransport({transport:"matrix",plaintextWritesClosed:true})).toBe("matrix");
   for(const marker of [{transport:"legacy",plaintextWritesClosed:true},{plaintextWritesClosed:true},{transport:"native",plaintextWritesClosed:false},{transport:"matrix"},{transport:"future"}])expect(declaredThreadTransport(marker)).toBe("closed-unknown");
  });
@@ -15,6 +16,9 @@ describe("ordinary thread transport fence",()=>{
   expect(retainThreadTransport("native","closed-unknown")).toBe("native");
   expect(retainThreadTransport("closed-unknown","native")).toBe("native");
   expect(retainThreadTransport("native","matrix")).toBe("closed-conflict");
+  expect(retainThreadTransport("native-required","legacy")).toBe("native-required");
+  expect(retainThreadTransport("native-required","native")).toBe("closed-conflict");
+  expect(retainThreadTransport("native-required","matrix")).toBe("closed-conflict");
   expect(retainThreadTransport("closed-conflict","native")).toBe("closed-conflict");
  });
  it("requires fresh exact native closure and explicit server ACL for the legacy archive",()=>{
@@ -24,6 +28,7 @@ describe("ordinary thread transport fence",()=>{
   expect(canShowNativeLegacyArchive("native",{...allowed,transport:"legacy"})).toBe(false);
   expect(canShowNativeLegacyArchive("native",{...allowed,plaintextWritesClosed:false})).toBe(false);
   expect(canShowNativeLegacyArchive("closed-conflict",allowed)).toBe(false);
+  expect(canShowNativeLegacyArchive("native-required",{...allowed,transport:"native-required"})).toBe(false);
  });
  it("persists only immutable non-secret closure by exact account/thread and survives a reload",()=>{
   const storage=memory();
@@ -35,6 +40,13 @@ describe("ordinary thread transport fence",()=>{
   expect(readStoredThreadTransport("other-owner",conversation,storage)).toBe("legacy");
   expect(readStoredThreadTransport(owner,"other-thread",storage)).toBe("legacy");
   expect(storeClosedThreadTransport(owner,conversation,"matrix",storage)).toBe("closed-conflict");
+ });
+ it("keeps required-only transport across reload and never upgrades the marker into historic archive",()=>{
+ const storage=memory();
+ expect(storeClosedThreadTransport(owner,conversation,"native-required",storage)).toBe("native-required");
+ expect(readWritableThreadTransport(owner,conversation,storage)).toBe("native-required");
+ expect(storeClosedThreadTransport(owner,conversation,"legacy",storage)).toBe("native-required");
+ expect(storeClosedThreadTransport(owner,conversation,"native",storage)).toBe("closed-conflict");
  });
  it("fails closed on unavailable storage, failed writes or malformed persisted values",()=>{
   const inaccessible={getItem:()=>{throw Error("denied");},setItem:()=>{throw Error("denied");},removeItem:()=>{throw Error("denied");}};

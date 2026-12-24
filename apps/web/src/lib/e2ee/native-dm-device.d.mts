@@ -68,6 +68,17 @@ export function withNativeDevice<T>(
   action: (device: DeviceHandle) => Promise<T>,
 ): Promise<T>;
 
+export function withNativeGroupDevice<T>(
+  options: {
+    ownerId: string;
+    conversationId: string;
+    challenge(body: object): Promise<unknown>;
+    execute(body: object): Promise<unknown>;
+    transport?: MlsTransport;
+  },
+  action: (device: DeviceHandle, initialStatus: unknown) => Promise<T>,
+): Promise<T>;
+
 export type NativeLocalDevice = { deviceId: string; state: "pending" | "ready" };
 export function readNativeLocalDevice(ownerId: string): Promise<NativeLocalDevice | null>;
 export function forgetRetiredNativeLocalDevice(

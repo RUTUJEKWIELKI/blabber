@@ -55,6 +55,13 @@ describe("group and channel invitation inbox", () => {
     expect(fetchInvites).toHaveBeenCalledWith({ viewerId: "alex" });
     expect(respond).not.toHaveBeenCalled();
   });
+  it("explains required encryption without implying that invitation acceptance verifies devices", async () => {
+    fetchInvites.mockResolvedValue([{...row,transport:"native-required"}]);
+    mount();
+    expect(await screen.findByText("Encryption required")).toBeVisible();
+    expect(screen.getByText("Accepting joins the conversation only. Encryption still requires device verification.")).toBeVisible();
+    expect(respond).not.toHaveBeenCalled();
+  });
   it.each(["accept", "decline"] as const)("sends %s only on explicit action and removes a resolved invitation", async action => {
     fetchInvites.mockResolvedValueOnce([row]).mockResolvedValue([]);
     respond.mockResolvedValue({ conversationId: action === "accept" ? "room-id" : null });

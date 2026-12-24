@@ -67,7 +67,7 @@ test("chat writes and call catch-up on real PostgreSQL", {
 
   const { conversationId, requestPending } = await alice.createDm({ userId: b });
   assert.equal(requestPending, true);
-  const group = await alice.createGroup({ name: "Synthetic group", memberIds: [b, c] });
+  const group = { conversationId: (await alice.createGroup({ name: "Synthetic group", memberIds: [b, c] })).conversationId };
   await t.test("creating a group or requesting members never enrolls anyone; a voluntary join still works", async () => {
     const activeCount = () => db.conversationParticipant.count({ where: { ...group, status: "active" } });
     assert.equal(await activeCount(), 1);

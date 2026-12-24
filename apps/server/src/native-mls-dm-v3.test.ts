@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
-import { nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled } from "./native-mls-dm-v3";
+import { nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, nativeMlsRequiredPilotEnabled } from "./native-mls-dm-v3";
 const origin="http://localhost:3001";
 const env:NodeJS.ProcessEnv={NODE_ENV:"test",E2EE_NATIVE_MLS_DEVICE_PILOT:"true",E2EE_NATIVE_MLS_DM_PILOT:"true",
   E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true",E2EE_NATIVE_MLS_GROUP_PILOT:"true",E2EE_NATIVE_MLS_WEB_ORIGIN:origin};
@@ -34,4 +34,22 @@ test("ordinary native cutover has a separate default-off loopback gate", () => {
   }
   assert.equal(check({ ...enabled, NODE_ENV: "production" }), false);
   assert.equal(check(enabled, ["http://localhost:3002"]), false);
+});
+
+
+test("native-required creation gate is explicitly local, independent of historical cutover, and rejects ambiguous Matrix creation", () => {
+  const enabled = { ...env, E2EE_NATIVE_MLS_REQUIRED_PILOT: "true" };
+  const check = (values: NodeJS.ProcessEnv, allowed = [origin]) =>
+    nativeMlsRequiredPilotEnabled(values, nativeMlsDevicePilotOrigin(values, allowed));
+  assert.equal(check(env), false);
+  assert.equal(check(enabled), true);
+  assert.equal(nativeMlsCutoverPilotEnabled(enabled, nativeMlsDevicePilotOrigin(enabled, [origin])), false);
+  for (const key of ["E2EE_NATIVE_MLS_DEVICE_PILOT", "E2EE_NATIVE_MLS_DM_PILOT", "E2EE_NATIVE_MLS_DM_RESTART_PILOT", "E2EE_NATIVE_MLS_GROUP_PILOT", "E2EE_NATIVE_MLS_REQUIRED_PILOT"]) {
+    assert.equal(check({ ...enabled, [key]: "false" }), false);
+    assert.equal(check({ ...enabled, [key]: undefined }), false);
+  }
+  for (const VERCEL_ENV of ["production", "preview"]) assert.equal(check({ ...enabled, NODE_ENV: "development", VERCEL_ENV }), false);
+  assert.equal(check({ ...enabled, NODE_ENV: "production" }), false);
+  assert.equal(check(enabled, ["http://localhost:3002"]), false);
+  assert.equal(check({ ...enabled, E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED: "true" }), false);
 });

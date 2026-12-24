@@ -7,6 +7,7 @@ import { createSharedRateLimiter } from "../lib/rate-limit";
 import { randomBytes } from "node:crypto";
 
 import { TRPCError } from "@trpc/server";
+import { nativeCreationPolicyEnabled } from "../lib/native-private-chat";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
@@ -126,6 +127,9 @@ async function sendDmMessage(db: any, me: string, other: string, content: string
     include: { participants: true },
   });
   if (!conversation) {
+    // An ordinary story reply cannot establish an encrypted device roster.
+    // New private conversations are opened explicitly through chat.createDm.
+    if (await nativeCreationPolicyEnabled(db)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     const [target, recipientFollowsMe] = await Promise.all([
       db.user.findUnique({ where: { id: other }, select: { isPrivate: true, chatWhoCanMessage: true } }),
       db.follow.findUnique({

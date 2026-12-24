@@ -73,3 +73,12 @@ export function nativeGroupCutoverEnabled() {
     import.meta.env.VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT === "true"
   );
 }
+
+/** Creation admission only. Previously created required conversations remain
+ * closed even if this flag is disabled; V3 readers use nativeGroupEnabled(). */
+export function nativeGroupRequiredEnabled() {
+  return (
+    nativeGroupEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT === "true"
+  );
+}

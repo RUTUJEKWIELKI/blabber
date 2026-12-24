@@ -78,3 +78,14 @@ jobs:
           NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
           NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
           bash scripts/native-mls-local-browser.sh
+      - name: Verify native-required private creation and legacy continuity
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_REQUIRED_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh

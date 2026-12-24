@@ -8,6 +8,9 @@ export type Context = {
   db: Database;
   /** Registration capabilities from the server auth instance, never client input. */
   authCapabilities?: Readonly<{ passkeys: boolean }>;
+  /** Trusted server-local native transport creation capability. Durable DB
+   * policy still controls whether new private conversation births are required. */
+  nativePrivateChatRequired?: boolean;
   /**
    * Resolved client IP (lib/client-ip.ts), set by the HTTP layer on
    * every request. Procedure rate limits key on it (and on the user).

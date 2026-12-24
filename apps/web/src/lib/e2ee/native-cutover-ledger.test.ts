@@ -166,3 +166,35 @@ describe("explicit native cutover approval ledger", () => {
     expect(ledger.expired).toBe(true);
   });
 });
+
+describe("native-required transport is immutable and is not a historical cutover", () => {
+  it("persists closure from birth without a generation, creates no approval, and survives reload", async () => {
+    const store = new Memory();
+    let ledger = await open(store);
+    await ledger.observe(null, null, null, now, false, true);
+    expect(ledger.marker).toBeNull();
+    expect(ledger.pending).toBeNull();
+    expect(ledger.expired).toBe(false);
+    await expect(ledger.begin(head, tag, receipt, now + 1)).rejects.toThrow();
+    ledger = await open(store);
+    await ledger.observe(null, head, null, now + 2, true, true);
+    await ledger.observe(null, next, null, now + 3, true, true);
+    expect(ledger.marker).toBeNull();
+    await expect(ledger.observe(null, next, null, now + 4, true, false)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    await expect(open(store)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+  });
+  it("rejects changing an observed open or historic-cutover transport into required", async () => {
+    for (const prior of [null, marker]) {
+      const ledger = await open(new Memory());
+      await ledger.observe(prior, head, null, now);
+      await expect(ledger.observe(null, head, null, now + 1, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    }
+  });
+  it("rejects fabricated historical closure proof and pre-existing pending approval", async () => {
+    const ledger = await open(new Memory());
+    await expect(ledger.observe(marker, head, null, now, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+    const pending = await open(new Memory());
+    const payload = await pending.begin(head, tag, receipt, now);
+    await expect(pending.observe(null, head, payload, now + 1, true, true)).rejects.toThrow("NATIVE_CUTOVER_QUARANTINED");
+  });
+});

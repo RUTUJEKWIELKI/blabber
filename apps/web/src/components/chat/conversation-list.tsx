@@ -1,8 +1,9 @@
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { declaredThreadTransport, retainThreadTransport, readStoredThreadTransport, storeClosedThreadTransport, THREAD_TRANSPORT_EVENT } from "@/lib/e2ee/native-thread-transport";
 import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
 import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
-import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
+import { beginPrivateConversation, nativeRequiredCreationBuild, nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { Button } from "@blabber/ui/components/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
@@ -139,7 +140,8 @@ function CreateDialog({
   kind: "group" | "channel";
   onClose: () => void;
 }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
+  const nativeRequired=kind==="group"&&nativeRequiredCreationBuild;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -168,7 +170,7 @@ function CreateDialog({
       return;
     }
     if (kind === "group") {
-      create.mutate({ name: name.trim(), description: description.trim() || undefined, memberIds: members.map((m) => m.id) });
+      create.mutate({ name: name.trim(), description: description.trim() || undefined, memberIds: members.map((m) => m.id), ...nativeRequiredCreationInput() });
     } else {
       create.mutate({ name: name.trim(), description: description.trim() || undefined, isPublic });
     }
@@ -213,17 +215,19 @@ function CreateDialog({
               <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="size-5 accent-[var(--primary)]" />
             </label>
           ) : (
-            <MemberPicker
+            <>
+              {nativeRequired && <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{nativeRequiredCopy(language).newGroup}</p>}
+              <MemberPicker
               selected={members}
-              maxSelected={conversationCutoverBuild?7:undefined}
+              maxSelected={nativeRequired?3:conversationCutoverBuild?7:undefined}
               onToggle={(person) =>
                 setMembers((current) =>
                   current.some((p) => p.id === person.id)
                     ? current.filter((p) => p.id !== person.id)
-                    : conversationCutoverBuild && current.length>=7 ? current : [...current, person],
+                    : (nativeRequired && current.length>=3) || (conversationCutoverBuild && current.length>=7) ? current : [...current, person],
                 )
               }
-            />
+            /></>
           )}
         </div>
         <div className="flex shrink-0 gap-2 border-t border-border px-5 py-3">
@@ -352,11 +356,11 @@ export function ConversationList({
 
   useEffect(()=>{
     if(!myId)return;
-    for(const item of [...((listQuery.data?.items??[]) as ConversationSummary[]),...((allQuery.data?.items??[]) as ConversationSummary[])]){
+    for(const item of [...((listQuery.data?.items??[]) as ConversationSummary[]),...((allQuery.data?.items??[]) as ConversationSummary[]),...((requestsQuery.data?.items??requestsQuery.data??[]) as ConversationSummary[])]){
       const mode=declaredThreadTransport(item);
       if(mode!=="legacy")storeClosedThreadTransport(myId,item.id,mode);
     }
-  },[myId,listQuery.data,allQuery.data]);
+  },[myId,listQuery.data,allQuery.data,requestsQuery.data]);
   const items = useMemo(() => {
     const raw = (listQuery.data?.items ?? []) as ConversationSummary[];
     const matching = filterConversations(raw, query).map(item=>transportFor(item)!=="legacy"?{...item,lastMessage:null,lastMessageAt:null,unreadCount:0}:item);
@@ -391,6 +395,7 @@ export function ConversationList({
 
   const preview = (item: ConversationSummary) => {
     const mode=transportFor(item);
+    if(mode==="native-required")return nativeRequiredCopy(language).required;
     if(mode==="native")return nativeCutoverCopy(language).list;
     if(mode==="matrix"){
       const copy=secureContinuationCopy(language);
@@ -566,6 +571,7 @@ export function ConversationList({
                     <span className="block truncate text-sm font-semibold">{conversationName(item, myId) || t("contentUi.unnamedConversation")}</span>
                     <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
+                    {transportFor(item)==="native-required" && <span className="block text-xs text-muted-foreground">{nativeRequiredCopy(language).invitation}</span>}
                   </span>
                   <span className="ml-auto flex shrink-0 flex-wrap gap-1">
                     <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>

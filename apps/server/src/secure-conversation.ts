@@ -40,7 +40,8 @@ export async function eligibleRoster(tx:Tx,conversationId:string,callerUserId:st
   if(!locked.length) return rejectInbox(404,"not_found");
   // Native closure is immutable; never start a competing Matrix relay for it.
   // The participant predicate above avoids leaking marker existence to outsiders.
-  if(await tx.nativeMlsCutover.findUnique({where:{conversationId},select:{conversationId:true}})) return rejectInbox(409,"unsupported_conversation");
+  if(await tx.nativeMlsCutover.findUnique({where:{conversationId},select:{conversationId:true}})||
+    await tx.nativeMlsRequired.findUnique({where:{conversationId},select:{conversationId:true}})) return rejectInbox(409,"unsupported_conversation");
   const conversation=await tx.conversation.findUnique({where:{id:conversationId},select:{
     id:true,type:true,plaintextWritesClosed:true,isPublic:true,spaceId:true,legacyChatUploadUntil:true,
     participants:{select:{userId:true,status:true,role:true,user:{select:{

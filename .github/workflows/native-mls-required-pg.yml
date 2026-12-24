@@ -1,0 +1,111 @@
+# Each case gets its own fresh service. The durable creation policy is
+# irreversible: sharing a migrated database between these tests would hide
+# activation races or make existing legacy integration tests impossible.
+name: Native MLS required creation policy
+
+on:
+  pull_request:
+    paths:
+      - "apps/server/**"
+      - "packages/api/**"
+      - "packages/auth/**"
+      - "packages/db/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/native-mls-required-pg.yml"
+  push:
+    branches: [master, main]
+    paths:
+      - "apps/server/**"
+      - "packages/api/**"
+      - "packages/auth/**"
+      - "packages/db/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/native-mls-required-pg.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-mls-required-pg-${{ github.ref }}
+  cancel-in-progress: true
+
+# Test-only fixtures on the runner; never use deployment credentials.
+env:
+  CI: "true"
+  NODE_ENV: test
+  DATABASE_URL: postgresql://blabber:blabber-ci-password@localhost:5432/blabber_test?schema=public
+  BETTER_AUTH_SECRET: ci-test-secret-at-least-32-characters-long
+  BETTER_AUTH_URL: http://localhost:3000
+  CORS_ORIGIN: http://localhost:3001
+  POLAR_ACCESS_TOKEN: ci-test-polar-token
+  POLAR_SUCCESS_URL: http://localhost:3001
+  VITE_SERVER_URL: http://localhost:3000
+  BETA_INVITE_ONLY: "false"
+  VARLOCK_TELEMETRY_DISABLED: "1"
+  CHECKPOINT_DISABLE: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  isolated-postgres:
+    name: Native required policy (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: server
+            directory: apps/server
+            file: src/native-mls-required.pg.test.ts
+          - suite: api
+            directory: packages/api
+            file: src/routers/chat-native-required.pg.test.ts
+    services:
+      postgres:
+        image: postgres:16.9
+        env:
+          POSTGRES_USER: blabber
+          POSTGRES_PASSWORD: blabber-ci-password
+          POSTGRES_DB: blabber_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blabber -d blabber_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the Prisma client and server environment
+        run: |
+          pnpm run db:generate
+          pnpm --filter server env:generate
+      - name: Deploy the unmodified migration chain to the empty database
+        working-directory: packages/db
+        run: |
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma migrate status
+          pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
+      - name: Exercise irreversible policy and hostile concurrent writers
+        working-directory: ${{ matrix.directory }}
+        env:
+          RUN_NATIVE_MLS_REQUIRED_PG: "1"
+          RUN_NATIVE_MLS_REQUIRED_API_PG: "1"
+          TEST_FILE: ${{ matrix.file }}
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 "$TEST_FILE"

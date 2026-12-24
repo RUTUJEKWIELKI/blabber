@@ -305,13 +305,64 @@ function completionMatches(result, record) {
  * `enroll` needs explicit user intent. `check` never silently provisions or resets a lost device.
  * The lock covers the entire callback; do not retain/use the engine or callbacks afterwards.
  */
-export async function withNativeDevice(
-  { mode, ownerId, challenge, complete, transport = historyDisabled },
+async function signScopedOperation(record, offer, action, conversationId, payloadDigest, protocol) {
+  const ownerId = record.expectedOwnerId;
+  requireThat(
+    offer &&
+      offer.action === action &&
+      offer.origin === record.origin &&
+      offer.expectedOwnerId === ownerId &&
+      offer.deviceId === record.deviceId &&
+      offer.conversationId === conversationId &&
+      offer.payloadDigest === payloadDigest,
+    "Native operation challenge mismatch",
+  );
+  decodeBytes(offer.challengeId, 32);
+  decodeBytes(payloadDigest, 32);
+  const expires = new Date(offer.expiresAt);
+  requireThat(
+    Number.isFinite(expires.getTime()) &&
+      expires.toISOString() === offer.expiresAt &&
+      expires.getTime() > Date.now() &&
+      expires.getTime() - Date.now() <= 3 * 60 * 1000,
+    "Native operation challenge expired",
+  );
+  const transcript = encode([
+    protocol === 3 ? "incommon:native-mls-operation:v3" : protocol === 2
+      ? "incommon:native-mls-operation:v2"
+      : "incommon:native-mls-operation:v1",
+    action,
+    record.origin,
+    ownerId,
+    offer.challengeId,
+    record.deviceId,
+    conversationId,
+    offer.expiresAt,
+    payloadDigest,
+  ]);
+  return sign(record.bindingKey, transcript);
+}
+/** V3 status already proves possession of this exact live device in the selected
+ * authenticated conversation. It replaces only the redundant standalone check,
+ * never enrollment, device management or V1/V2 authentication. */
+export function withNativeGroupDevice({ ownerId, conversationId, challenge, execute, transport }, use) {
+  requireThat(typeof conversationId === "string" && /^[A-Za-z0-9_-]{1,255}$/.test(conversationId), "Invalid conversation");
+  return withNativeDeviceInternal(
+    { mode: "scoped-v3", ownerId, conversationId, challenge, complete: execute, transport },
+    use,
+  );
+}
+export function withNativeDevice(options, use) {
+  requireThat(options.mode === "enroll" || options.mode === "check", "Invalid device operation");
+  return withNativeDeviceInternal(options, use);
+}
+async function withNativeDeviceInternal(
+  { mode, ownerId, conversationId, challenge, complete, transport = historyDisabled },
   use,
 ) {
   validateOwner(ownerId);
   requireThat(
-    mode === "enroll" || mode === "check",
+    mode === "enroll" || mode === "check" || mode === "scoped-v3",
     "Invalid device operation",
   );
   requireThat(
@@ -332,6 +383,7 @@ export async function withNativeDevice(
       requireThat(lock, "Device is open in another tab");
       const vault = await openVault();
       let handle;
+      let initialStatus;
       try {
         let record = await vaultOp(vault, "devices", "get", ownerId);
         if (mode === "enroll") {
@@ -396,27 +448,48 @@ export async function withNativeDevice(
               !record.bindingKey.extractable,
             "Local device owner mismatch",
           );
-          const offer = await challenge({
-            expectedOwnerId: ownerId,
-            operation: "check",
-            deviceId: record.deviceId,
-          });
-          validateChallenge(
-            offer,
-            ownerId,
-            mode,
-            record.bindingPublicKey,
-            record,
-          );
-          const response = await complete({
-            expectedOwnerId: ownerId,
-            challengeId: offer.challengeId,
-            signature: await sign(
-              record.bindingKey,
-              challengeTranscript(offer, record.mlsPublicKey),
-            ),
-          });
-          completionMatches(response, record);
+          if (mode === "scoped-v3") {
+            const payload = "{}";
+            const payloadDigest = await digest(encoder.encode(payload));
+            const selectors = {
+              expectedOwnerId: ownerId,
+              deviceId: record.deviceId,
+              conversationId,
+              action: "status",
+              payloadDigest,
+            };
+            const offer = await challenge(selectors);
+            const signature = await signScopedOperation(record, offer, "status", conversationId, payloadDigest, 3);
+            initialStatus = await complete({ ...selectors, challengeId: offer.challengeId, signature, payload });
+            requireThat(
+              initialStatus?.conversationId === conversationId &&
+                initialStatus.caller &&
+                identityEquals(initialStatus.caller, record),
+              "Scoped live device acknowledgement mismatch",
+            );
+          } else {
+            const offer = await challenge({
+              expectedOwnerId: ownerId,
+              operation: "check",
+              deviceId: record.deviceId,
+            });
+            validateChallenge(
+              offer,
+              ownerId,
+              mode,
+              record.bindingPublicKey,
+              record,
+            );
+            const response = await complete({
+              expectedOwnerId: ownerId,
+              challengeId: offer.challengeId,
+              signature: await sign(
+                record.bindingKey,
+                challengeTranscript(offer, record.mlsPublicKey),
+              ),
+            });
+            completionMatches(response, record);
+          }
           handle = await openEngine(record, false, noHistoryTransport);
         }
         let open = true;
@@ -439,40 +512,7 @@ export async function withNativeDevice(
               protocol = 1,
             ) {
               ensureOpen();
-              requireThat(
-                offer &&
-                  offer.action === action &&
-                  offer.origin === record.origin &&
-                  offer.expectedOwnerId === ownerId &&
-                  offer.deviceId === record.deviceId &&
-                  offer.conversationId === conversationId &&
-                  offer.payloadDigest === payloadDigest,
-                "Native operation challenge mismatch",
-              );
-              decodeBytes(offer.challengeId, 32);
-              decodeBytes(payloadDigest, 32);
-              const expires = new Date(offer.expiresAt);
-              requireThat(
-                Number.isFinite(expires.getTime()) &&
-                  expires.toISOString() === offer.expiresAt &&
-                  expires.getTime() > Date.now() &&
-                  expires.getTime() - Date.now() <= 3 * 60 * 1000,
-                "Native operation challenge expired",
-              );
-              const transcript = encode([
-                protocol === 3 ? "incommon:native-mls-operation:v3" : protocol === 2
-                  ? "incommon:native-mls-operation:v2"
-                  : "incommon:native-mls-operation:v1",
-                action,
-                record.origin,
-                ownerId,
-                offer.challengeId,
-                record.deviceId,
-                conversationId,
-                offer.expiresAt,
-                payloadDigest,
-              ]);
-              return sign(record.bindingKey, transcript);
+              return signScopedOperation(record, offer, action, conversationId, payloadDigest, protocol);
             },
             async signKeyPackage(scope) {
               ensureOpen();
@@ -526,7 +566,7 @@ export async function withNativeDevice(
                 peers,
               );
             },
-          });
+          }, initialStatus);
         } finally {
           open = false;
         }

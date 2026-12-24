@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useI18n } from "@/lib/i18n";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
@@ -70,6 +71,7 @@ export function GroupInvitations({ viewerId }: { viewerId: string }) {
             <li key={item.id} className="min-w-0 py-2.5">
               <p className="text-xs text-muted-foreground">{t(item.type === "channel" ? "chat.channel" : "chat.group")}</p>
               <p className="font-semibold [overflow-wrap:anywhere]"><bdi>{item.name || t("contentUi.unnamedConversation")}</bdi></p>
+              {item.transport === "native-required" && <><p className="text-sm font-medium">{nativeRequiredCopy(language).required}</p><p className="text-xs text-muted-foreground">{nativeRequiredCopy(language).invitation}</p></>}
               <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {copy.inviter}: <bdi>{item.inviterName}</bdi>{item.inviterUsername && <> (<bdi>@{item.inviterUsername}</bdi>)</>}
               </p>

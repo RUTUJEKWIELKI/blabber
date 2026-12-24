@@ -18,6 +18,8 @@ export type CutoverRecord = {
   version: 1;
   key: string;
   marker: NativeCutoverMarker | null;
+  /** Null/absent denotes an older or not-yet-observed local record. */
+  nativeRequired?: boolean | null;
   pending: Pending | null;
   expired: boolean;
   blocked: boolean;
@@ -116,6 +118,7 @@ export class CutoverLedger {
         version: 1,
         key,
         marker: null,
+        nativeRequired: null,
         pending: null,
         expired: false,
         blocked: false,
@@ -127,6 +130,10 @@ export class CutoverLedger {
       existing.version === 1 &&
         existing.key === key &&
         validMarker(existing.marker) &&
+        (existing.nativeRequired === undefined ||
+          existing.nativeRequired === null ||
+          typeof existing.nativeRequired === "boolean") &&
+        (!existing.nativeRequired || (!existing.marker && !existing.pending && !existing.expired)) &&
         typeof existing.expired === "boolean" &&
         typeof existing.blocked === "boolean" &&
         (existing.pending === null ||
@@ -178,10 +185,14 @@ export class CutoverLedger {
     own: CutoverPayload | null,
     now = Date.now(),
     proofVisible = true,
+    nativeRequired = false,
   ) {
     fail(!this.state.blocked && !this.writing);
     if (
       !validMarker(marker) ||
+      typeof nativeRequired !== "boolean" ||
+      (this.state.nativeRequired != null && this.state.nativeRequired !== nativeRequired) ||
+      (nativeRequired && (marker || own || this.state.marker || this.state.pending)) ||
       (marker && (!head || marker.generation > head.generation)) ||
       (this.state.marker &&
         (!marker || !sameMarker(this.state.marker, marker))) ||
@@ -216,15 +227,17 @@ export class CutoverLedger {
         expired = !marker;
       }
     }
-    if (marker) expired = false;
+    if (marker || nativeRequired) expired = false;
     if (
       (!this.state.marker && marker) ||
+      this.state.nativeRequired !== nativeRequired ||
       nextPending !== pending ||
       expired !== this.state.expired
     )
       await this.commit({
         ...this.state,
         marker: copy(marker),
+        nativeRequired,
         pending: nextPending,
         expired,
       });
@@ -238,6 +251,7 @@ export class CutoverLedger {
     fail(
       !this.state.blocked &&
         !this.state.marker &&
+        !this.state.nativeRequired &&
         !this.state.pending &&
         !this.writing &&
         validHead(head) &&

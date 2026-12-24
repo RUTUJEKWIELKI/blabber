@@ -56,7 +56,11 @@ export interface JournalStore {
   load(scope: string): Promise<JournalState | undefined>;
   save(state: JournalState): Promise<void>;
 }
-const MAX_HISTORY = 500;
+// Preserve the existing retention/storage ceiling. The UI decrypts only an
+// explicitly bounded window by default, not the entire cache on every poll.
+export const NATIVE_HISTORY_MAX = 500;
+export const NATIVE_HISTORY_PAGE = 50;
+const MAX_HISTORY = NATIVE_HISTORY_MAX;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 function fail(
@@ -351,7 +355,8 @@ export class DurableDmJournal {
         Number.isSafeInteger(state.cursor) &&
         state.cursor >= 0 &&
         Array.isArray(state.sent) &&
-        Array.isArray(state.timeline),
+        Array.isArray(state.timeline) &&
+        state.timeline.length <= MAX_HISTORY,
     );
     if (state.phase === "preparing") {
       state = { ...state, phase: "quarantine" };
@@ -593,10 +598,25 @@ export class DurableDmJournal {
     }
     await this.commit(next);
   }
-  async messageRecords() {
+  get retainedMessageCount() {
+    return this.state.timeline.length;
+  }
+  async messageRecords(window?: { limit: number; before?: number; seq?: number }) {
     fail(this.phase !== "quarantine", "NATIVE_GENERATION_QUARANTINED");
+    let entries = this.state.timeline;
+    if (window) {
+      fail(Number.isSafeInteger(window.limit) && window.limit > 0 && window.limit <= MAX_HISTORY);
+      fail(window.before === undefined || (Number.isSafeInteger(window.before) && window.before > 0));
+      fail(window.seq === undefined || (Number.isSafeInteger(window.seq) && window.seq > 0));
+      fail(window.seq === undefined || window.before === undefined);
+      if (window.seq !== undefined)
+        entries = entries.filter((entry) => entry.seq === window.seq);
+      else if (window.before !== undefined)
+        entries = entries.filter((entry) => entry.seq < window.before!);
+      entries = entries.slice(-window.limit);
+    }
     const output = [];
-    for (const entry of this.state.timeline) {
+    for (const entry of entries) {
       const raw = await crypto.subtle.decrypt(
         {
           name: "AES-GCM",
@@ -608,13 +628,17 @@ export class DurableDmJournal {
         this.state.cacheKey,
         entry.ciphertext,
       );
-      output.push({
-        seq: entry.seq,
-        deviceId: entry.deviceId,
-        receipt: entry.receipt,
-        attachmentId: entry.attachmentId,
-        text: decoder.decode(raw),
-      });
+      try {
+        output.push({
+          seq: entry.seq,
+          deviceId: entry.deviceId,
+          receipt: entry.receipt,
+          attachmentId: entry.attachmentId,
+          text: decoder.decode(raw),
+        });
+      } finally {
+        new Uint8Array(raw).fill(0);
+      }
     }
     return output;
   }

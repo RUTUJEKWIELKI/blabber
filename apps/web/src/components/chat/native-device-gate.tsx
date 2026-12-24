@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
-import { nativeDmEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 const NativeDevicePanel = import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true"
@@ -28,7 +29,7 @@ function RuntimeGate({ ownerId }: { ownerId?: string }) {
   }, [enabled]);
   return <main className="mx-auto min-h-dvh max-w-2xl space-y-4 p-4 sm:p-6">
     <a href="/settings?section=account" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-primary-text">{t("nav.settings")}</a>
-    <header className="space-y-2"><h1 className="text-xl font-semibold">{copy.title}</h1><p className="text-sm leading-relaxed text-muted-foreground">{copy.boundary}</p></header>
+    <header className="space-y-2"><h1 className="text-xl font-semibold">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:copy.title}</h1><p className="text-sm leading-relaxed text-muted-foreground">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:copy.boundary}</p>{nativeGroupRequiredEnabled()&&nativeHistoryArchiveEnabled()&&<p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}</header>
     {enabled && available && ownerId && NativeDevicePanel ? <Suspense fallback={<p role="status">{inbox.checking}</p>}><NativeDevicePanel ownerId={ownerId}/></Suspense>
       : <p role="status" className="text-sm text-muted-foreground">{enabled && available === null ? inbox.checking : inbox.runtimeBlocked}</p>}
   </main>;

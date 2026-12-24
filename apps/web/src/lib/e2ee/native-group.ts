@@ -21,6 +21,7 @@ import {
   decodeBytes,
   peerFingerprint,
   withNativeDevice,
+  withNativeGroupDevice,
   assertNativeSender,
   type DeviceHandle,
   type DeviceRecord,
@@ -28,6 +29,8 @@ import {
 import {
   DurableDmJournal,
   openBrowserJournalStore,
+  NATIVE_HISTORY_MAX,
+  NATIVE_HISTORY_PAGE,
   type Scope,
 } from "./native-dm-journal";
 import {
@@ -121,7 +124,9 @@ const successorStatusSchema = statusSchema.extend({
   previous: headSchema.nullable(),
   transitionReceipt: z.string().uuid().nullable(),
   requestApproval: requestApprovalSchema.nullable(),
+  caller: deviceSchema,
   plaintextWritesClosed: z.boolean(),
+  nativeRequired: z.boolean(),
   nativeCutover: headSchema
     .extend({
       archiveClosedAt: z.string().refine((value) => {
@@ -197,7 +202,7 @@ function insist(ok: unknown, message = "NATIVE_MLS_STATE_INVALID"): asserts ok {
 const same = (a: DeviceRecord, b: DeviceRecord) =>
   idFields.every((k) => a[k] === b[k]);
 export type GroupStatus = z.infer<typeof successorStatusSchema>;
-export type NativeGroupAction =
+export type NativeGroupAction = (
   | { kind: "enroll" | "refresh" | "poll" }
   | {
       kind: "request";
@@ -216,6 +221,7 @@ export type NativeGroupAction =
       acknowledged: true;
     }
   | { kind: "send"; text: string; expectedHead: GenerationHead | null }
+  | { kind: "history"; expectedHead: GenerationHead | null }
   | {
       kind: "sendAttachment";
       file: File;
@@ -227,7 +233,12 @@ export type NativeGroupAction =
       seq: number;
       expectedHead: GenerationHead | null;
       signal?: AbortSignal;
-    };
+    }
+) & {
+  /** View only: no extra relay access and no change to the 500-entry local cache. */
+  historyLimit?: number;
+  requireNativeRequired?: true;
+};
 export type NativeGroupSnapshot = {
   self: DeviceRecord;
   fingerprint: string;
@@ -246,6 +257,7 @@ export type NativeGroupSnapshot = {
     attachment?: { name: string; size: number };
   }>;
   download?: { name: string; blob: Blob };
+  hasEarlierMessages: boolean;
   locallyVerified: boolean;
   canSend: boolean;
   recoveredPending: boolean;
@@ -418,12 +430,15 @@ async function parseStatus(
   conversationId: string,
   ledger: GroupGenerationLedger,
   cutover: CutoverLedger,
+  requireNativeRequired = false,
 ) {
   const value = successorStatusSchema.parse(raw);
-  insist(value.conversationId === conversationId);
+  insist(value.conversationId === conversationId && same(value.caller, device.identity));
+  insist(!requireNativeRequired || value.nativeRequired, "NATIVE_REQUIRED_TRANSPORT_MISMATCH");
   validateCandidates(value, device.identity);
   insist(
-    value.plaintextWritesClosed === Boolean(value.nativeCutover),
+    value.plaintextWritesClosed === Boolean(value.nativeCutover || value.nativeRequired) &&
+      !(value.nativeCutover && value.nativeRequired),
     "NATIVE_CUTOVER_TRANSPORT_MISMATCH",
   );
   insist(
@@ -433,6 +448,14 @@ async function parseStatus(
         !value.cutoverBlocked),
     "NATIVE_CUTOVER_AVAILABILITY_INVALID",
   );
+  if (value.nativeRequired)
+    insist(
+      !value.cutoverAvailable &&
+        !value.cutoverBlocked &&
+        value.activationApprovals.length === 0 &&
+        value.activationApprovedDeviceIds.length === 0,
+      "NATIVE_REQUIRED_HISTORICAL_CUTOVER_INVALID",
+    );
   let own: CutoverPayload | null = null;
   if (["pending", "quarantined", "active"].includes(value.state)) {
     insist(
@@ -499,6 +522,7 @@ async function parseStatus(
     own,
     Date.now(),
     value.state === "active",
+    value.nativeRequired,
   );
   return value;
 }
@@ -507,6 +531,7 @@ async function status(
   conversationId: string,
   ledger: GroupGenerationLedger,
   cutover: CutoverLedger,
+  requireNativeRequired = false,
 ) {
   return parseStatus(
     await operation(device, conversationId, "status", {}),
@@ -514,6 +539,7 @@ async function status(
     conversationId,
     ledger,
     cutover,
+    requireNativeRequired,
   );
 }
 function scoped<T extends object>(scope: Scope, extra: T) {
@@ -1117,16 +1143,12 @@ export async function nativeGroup(
       throw Error("HISTORY_SHARING_UNAVAILABLE");
     },
   };
-  const prefix = "/api/secure-messages/mls/device/";
-  return withNativeDevice(
-    {
-      mode: action.kind === "enroll" ? "enroll" : "check",
-      ownerId,
-      challenge: (body) => callApi(prefix + "challenge", body),
-      complete: (body) => callApi(prefix + "complete", body),
-      transport,
-    },
-    async (device) => {
+  const historyLimit = action.historyLimit ?? NATIVE_HISTORY_PAGE;
+  insist(
+    Number.isSafeInteger(historyLimit) && historyLimit >= 1 && historyLimit <= NATIVE_HISTORY_MAX,
+    "NATIVE_HISTORY_WINDOW_INVALID",
+  );
+  const use = async (device: DeviceHandle, initialStatus?: unknown): Promise<NativeGroupSnapshot> => {
       const store = await openBrowserJournalStore();
       try {
         const localDeviceId = device.identity.deviceId;
@@ -1183,9 +1205,11 @@ export async function nativeGroup(
           localDeviceId,
           conversationId,
         );
-        let value = await status(device, conversationId, ledger, cutover);
+        let value = initialStatus === undefined
+          ? await status(device, conversationId, ledger, cutover, action.requireNativeRequired)
+          : await parseStatus(initialStatus, device, conversationId, ledger, cutover, action.requireNativeRequired);
         const refreshStatus = async (scope?: Scope) => {
-          const next = await status(device, conversationId, ledger, cutover);
+          const next = await status(device, conversationId, ledger, cutover, action.requireNativeRequired);
           if (scope) assertCurrent(next, scope);
           return next;
         };
@@ -1193,6 +1217,7 @@ export async function nativeGroup(
         let cutoverNeedsStepUp = false;
         const contentAction =
           action.kind === "send" ||
+          action.kind === "history" ||
           action.kind === "sendAttachment" ||
           action.kind === "downloadAttachment";
         if (
@@ -1208,6 +1233,7 @@ export async function nativeGroup(
           messages: NativeGroupSnapshot["messages"] = [],
           canSend = false,
           locallyBlocked = false,
+          hasEarlierMessages = false,
         ): Promise<NativeGroupSnapshot> {
           localApi();
           insist(
@@ -1251,6 +1277,7 @@ export async function nativeGroup(
             transitionBlocked: Boolean(ledger?.blocked),
             locallyBlocked: locallyBlocked || Boolean(ledger?.blocked),
             messages,
+            hasEarlierMessages,
             locallyVerified,
             canSend,
             recoveredPending,
@@ -1274,6 +1301,7 @@ export async function nativeGroup(
               conversationId,
               ledger,
               cutover,
+              action.requireNativeRequired,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1324,6 +1352,7 @@ export async function nativeGroup(
               conversationId,
               ledger,
               cutover,
+              action.requireNativeRequired,
             );
             insist(
               value.transitionReceipt === pending.receipt && !ledger.pending,
@@ -1410,6 +1439,7 @@ export async function nativeGroup(
           }
           if (journal.phase === "outbox") {
             if (action.kind === "poll") return snapshot(false, [], false, true);
+            insist(action.kind !== "history", "NATIVE_HISTORY_PENDING_MESSAGE");
             insist(
               action.kind !== "approveCutover",
               "NATIVE_CUTOVER_PENDING_MESSAGE",
@@ -1571,6 +1601,7 @@ export async function nativeGroup(
                     action.acknowledged === true &&
                     value.cutoverAvailable &&
                     !value.nativeCutover &&
+                    !value.nativeRequired &&
                     !value.plaintextWritesClosed &&
                     !pending &&
                     !value.activationApprovedDeviceIds.includes(
@@ -1628,6 +1659,7 @@ export async function nativeGroup(
                   conversationId,
                   ledger,
                   cutover,
+                  action.requireNativeRequired,
                 );
                 assertCurrent(value, scope);
                 insist(
@@ -1728,7 +1760,9 @@ export async function nativeGroup(
                 plaintext.fill(0);
               }
             }
-            const records = await journal.messageRecords();
+            // Decrypt the requested, retained window only. Download resolves
+            // an exact currently authorized local record, independent of the window.
+            const records = await journal.messageRecords({ limit: historyLimit });
             const messages: NativeGroupSnapshot["messages"] = records.map(
               (entry) => {
                 if (!entry.attachmentId)
@@ -1763,7 +1797,7 @@ export async function nativeGroup(
                   !recoveredPending,
                 "NATIVE_MLS_MEDIA_UNAVAILABLE",
               );
-              const entry = records.find((item) => item.seq === action.seq);
+              const [entry] = await journal.messageRecords({ limit: 1, seq: action.seq });
               insist(entry?.attachmentId, "NATIVE_MLS_MEDIA_UNAVAILABLE");
               const raw = encode.encode(entry.text);
               try {
@@ -1796,6 +1830,8 @@ export async function nativeGroup(
               true,
               messages,
               journal.phase === "idle",
+              false,
+              journal.retainedMessageCount > records.length,
             );
             return download ? { ...result, download } : result;
           }
@@ -1817,6 +1853,23 @@ export async function nativeGroup(
       } finally {
         store.close();
       }
-    },
-  );
+  };
+  if (action.kind === "enroll") {
+    const prefix = "/api/secure-messages/mls/device/";
+    return withNativeDevice({
+      mode: "enroll",
+      ownerId,
+      challenge: (body) => callApi(prefix + "challenge", body),
+      complete: (body) => callApi(prefix + "complete", body),
+      transport,
+    }, use);
+  }
+  const prefix = "/api/secure-messages/mls/conversation-v3/";
+  return withNativeGroupDevice({
+    ownerId,
+    conversationId,
+    challenge: (body) => callApi(prefix + "challenge", body),
+    execute: (body) => callApi(prefix + "execute", body),
+    transport,
+  }, use);
 }

@@ -1,0 +1,19 @@
+/// Durable, explicitly enabled database gate. Never activated by a migration,
+/// feature-flag change or server startup.
+model NativeMlsCreationPolicy {
+  id String @id
+  enabled Boolean @default(false)
+  enabledAt DateTime?
+
+  @@map("native_mls_creation_policy")
+}
+
+/// A new private ordinary conversation that was closed to plaintext at birth.
+/// No legacy archive and no historical cutover activation proof exists.
+model NativeMlsRequired {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  requiredAt DateTime @default(now())
+
+  @@map("native_mls_required")
+}

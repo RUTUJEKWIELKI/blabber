@@ -25,6 +25,7 @@ export type ChatParticipant = {
   image: string | null;
   nickname?: string | null;
   role?: string | null;
+  status?: string | null;
   lastReadAt?: string | null;
 };
 
@@ -36,7 +37,7 @@ export type ConversationSummary = {
   isPublic?: boolean;
   plaintextWritesClosed?: boolean;
   /** Stable server-owned transport; never derived from rollout flags. */
-  transport?: "legacy" | "matrix" | "native";
+  transport?: "legacy" | "matrix" | "native" | "native-required";
   legacyArchiveVisible?: boolean;
   unreadCount: number;
   lastMessage: {

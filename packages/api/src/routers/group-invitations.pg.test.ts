@@ -31,7 +31,7 @@ test("group and channel invitations require live recipient consent on PostgreSQL
     finally { await db.$disconnect(); }
   });
   await db.user.createMany({ data: ids.map(id => ({ id, name: "Synthetic", email: id + "@example.test" })) });
-  const group = await chat(owner).createGroup({ name: "Test group", memberIds: [user] });
+  const group = { conversationId: (await chat(owner).createGroup({ name: "Test group", memberIds: [user] })).conversationId };
   const invite = (who: string, recipients: string[]) => chat(who).addMembers({ ...group, userIds: recipients });
   const membership = (id: string) => db.conversationParticipant.findUnique({ where: {
     conversationId_userId: { ...group, userId: id },
@@ -48,7 +48,7 @@ test("group and channel invitations require live recipient consent on PostgreSQL
   });
   await t.test("only the recipient can list or accept, and no content or private metadata is projected", async () => {
     const [request] = await list(user);
-    assert.deepEqual(Object.keys(request!).sort(), ["id","type","name","inviterName","inviterUsername","expiresAt"].sort());
+    assert.deepEqual(Object.keys(request!).sort(), ["id","type","name","inviterName","inviterUsername","expiresAt","transport"].sort());
     await assert.rejects(inbox(other).list({ viewerId: user }), { code: "FORBIDDEN" });
     await assert.rejects(inbox(other).respond({ viewerId: user, id: request!.id, action: "accept" }), { code: "FORBIDDEN" });
     assert.equal((await respond(other, request!.id, "accept")).conversationId, null);
@@ -94,7 +94,7 @@ test("group and channel invitations require live recipient consent on PostgreSQL
     const preferences = accountRouter.createCaller(ctx(recipient));
     const setAudience = (audience: "everyone" | "mutuals" | "nobody") =>
       preferences.setGroupInvitePreference({ userId: recipient, audience });
-    const room = await chat(owner).createGroup({ name: "Privacy check" });
+    const room = { conversationId: (await chat(owner).createGroup({ name: "Privacy check" })).conversationId };
     const request = () => chat(owner).addMembers({ ...room, userIds: [recipient] });
     await setAudience("everyone");
     await request();

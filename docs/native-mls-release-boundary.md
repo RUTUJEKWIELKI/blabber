@@ -101,16 +101,30 @@ or diagnostic stack text from the crypto engine.
 
 ## Next implementation milestones toward general availability
 
-The first ordinary-message cutover is deliberately explicit and per-thread.
-General availability is more than enabling that flag:
+The tested ordinary-message cutover is deliberately explicit and per-thread.
+The new local creation policy can require encrypted-only birth. General
+availability is more than enabling either flag:
 
-- Introduce a database-enforced **native-required, not yet ready** transport
-  for new private conversations. It must reject ordinary content from the
-  first creation/invite transaction, including old binaries, direct API
-  calls and empty-thread race paths. Accepted membership and an independently
-  verified group then permit only ciphertext events. Keep that creation-policy
-  gate separate from a historic legacy archive marker. Never label an unready
-  group as already encrypted, and never close existing real chats unilaterally.
+- The local **native-required, not yet ready** creation transport is now
+  implemented: a durable explicitly enabled test policy and immutable birth
+  marker reject ordinary content from the first DM/group transaction, including
+  old binaries and direct SQL; accepted membership and independently verified
+  V3 device consent allow only ciphertext, with no legacy archive at birth.
+  Existing historical chats remain unchanged by the creation policy. The
+  actual browser fixture verified a private message request and explicit
+  acceptance, an empty new group then addressed invitations, genuine text and
+  mounted encrypted-file upload/download, member removal, stale-device denial
+  and a fresh verified successor, including mobile reload. The durable policy
+  remains OFF on production. See [required-mode contract](native-mls-required-candidate.md).
+- Extend the mandatory policy to **existing supported private human threads**
+  while retaining a separately authorized, explicitly server-readable legacy
+  archive. Close ordinary writes before conversion, preserve rather than
+  silently delete pending sender drafts, block stale writer versions, and
+  require actual independent device readiness before any encrypted send. A
+  product-wide transport policy is not proof of each device's identity; no
+  fake historic activation approvals or retroactive E2EE claims. Unsupported
+  private scopes cannot silently fall back once marked required. This is a
+  separate next implementation gate, not implemented by a birth policy.
 - Replace pilot-sized journal and delivery limits with bounded pagination,
   storage quotas, retention/cleanup, safe generation/epoch lifecycle and
   independently verified dynamic group changes using the maintained MLS SDK.
