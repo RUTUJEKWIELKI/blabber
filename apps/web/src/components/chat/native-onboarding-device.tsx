@@ -1,7 +1,7 @@
 import { Button } from "@blabber/ui/components/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useSyncExternalStore } from "react";
-import { nativeDmEnabled, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeProductionBuild, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
 import { useI18n } from "@/lib/i18n";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
@@ -15,7 +15,7 @@ export function NativeOnboardingDevice({ownerId, busy, onSetup}: {ownerId: strin
   const cache = useQueryClient();
   const titleId = useId();
   const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
-  const enabled = nativeDmEnabled() && viewer === ownerId;
+  const enabled = !nativeProductionBuild && nativeDmEnabled() && viewer === ownerId;
   const checkPolicy = nativeGroupRequiredEnabled();
   const policy = useQuery({
     queryKey: ["native-encryption-onboarding", ownerId],

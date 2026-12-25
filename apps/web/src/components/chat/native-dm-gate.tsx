@@ -4,11 +4,12 @@ import { useI18n } from "@/lib/i18n";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
-import { nativeDmEnabled, nativePreviewBuild } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeHostedBuild } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 const NativeDmPanel =
   import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true" &&
-  import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT !== "true"
+  import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT !== "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT !== "true"
     ? lazy(() =>
         import("./native-dm-panel").then((m) => ({ default: m.NativeDmPanel })),
       )
@@ -27,7 +28,7 @@ function RuntimeGate({ ownerId, conversationId }: Props) {
   const copy = nativeDmCopy(language);
   const inbox = secureInboxCopy(language);
   const ordinary = secureContinuationCopy(language);
-  const enabled = !nativePreviewBuild && nativeDmEnabled() && !!ownerId && !!conversationId;
+  const enabled = !nativeHostedBuild && nativeDmEnabled() && !!ownerId && !!conversationId;
   const [available, setAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     if (!enabled) return;

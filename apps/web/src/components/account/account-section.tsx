@@ -13,7 +13,7 @@ import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
-import { nativeDmEnabled, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeProductionBuild, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { requestStepUp } from "@/lib/step-up";
@@ -555,7 +555,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           <StepUpButton />
         </Block>
 
-        {nativeDmEnabled() && <Block id="settings-native-encrypted-devices" icon={<KeyRound className="size-4" aria-hidden="true" />} title={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title} body={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}>
+        {!nativeProductionBuild && nativeDmEnabled() && <Block id="settings-native-encrypted-devices" icon={<KeyRound className="size-4" aria-hidden="true" />} title={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title} body={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}>
           {nativeGroupRequiredEnabled()&&nativeHistoryArchiveEnabled()&&<p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}
           <a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-control border border-border px-3 text-sm font-semibold text-primary-text">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title}</a>
         </Block>}

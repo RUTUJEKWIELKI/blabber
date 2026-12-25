@@ -6,10 +6,11 @@ import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
+import { nativeMlsProductionRequestHost, nativeMlsProductionRoomAllowed } from "./native-mls-production";
 
 type Actor = { userId: string; sessionId: string };
 type Tx = Omit<Database, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
-type Options = { db: Database; origin: string; session(req: FastifyRequest): Promise<Actor | null>; redis?: RedisEvalClient | null };
+type Options = { db: Database; origin: string; session(req: FastifyRequest): Promise<Actor | null>; redis?: RedisEvalClient | null; productionTextOnly?: boolean };
 const DEVICE_PREFIX = "/api/secure-messages/mls/device/";
 const proofLabel = "incommon:native-mls-device:v1";
 const expiryMs = 120_000;
@@ -34,7 +35,7 @@ class Fault extends Error {
 }
 function reject(status: number, code: string): never { throw new Fault(status, code); }
 
-/** This candidate never mounts in production. Hosted preview additionally requires the separately verified disposable runtime. */
+/** Local/preview admission only. Production is a separate, restricted text candidate. */
 export function nativeMlsDevicePilotOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], preview?: NativeMlsPreviewAdmission): string | undefined {
   if (env.VERCEL_ENV === "preview") {
     const origin = verifiedPreviewOrigin(env, preview);
@@ -99,15 +100,19 @@ function candidate(accountUuid: string, device: { id: string; claimedMlsPublicKe
  * A claimed MLS signature public key must later be verified against actual MLS
  * client credentials and independently approved by peers before encryption.
  */
-export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin, session, redis }: Options) {
-  const limit = (name: string, quota: number) => createSharedRateLimiter({ name: "native-mls-candidate-" + name, limit: quota, windowMs: 60_000, redis });
+export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin, session, redis, productionTextOnly = false }: Options) {
+  const limit = (name: string, quota: number) => createSharedRateLimiter({
+    name: "native-mls-candidate-" + (productionTextOnly ? "production-" : "") + name,
+    limit: quota, windowMs: 60_000, redis, requireRedis: productionTextOnly,
+  });
   const ingress = limit("ip", 120), account = limit("account", 30);
   for (const action of ["challenge", "complete", "list", "revoke"] as const) {
     app.post(DEVICE_PREFIX + action, { bodyLimit: 2048 }, async (req, reply) => {
       reply.header("Cache-Control", "private, no-store").header("Referrer-Policy", "no-referrer").header("X-Content-Type-Options", "nosniff");
       try {
         if (!await ingress.allow(req.ip)) reject(429, "rate_limited");
-        if (req.headers.origin !== origin || req.headers.authorization || !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? ""))
+        if (req.headers.origin !== origin || (productionTextOnly && !nativeMlsProductionRequestHost(req.headers.host)) ||
+            req.headers.authorization || !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? ""))
           reject(403, "forbidden");
         const actor = await session(req);
         if (!actor) reject(401, "session_required");
@@ -116,6 +121,9 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
         if (!parsed.success) reject(400, "invalid_request");
         if (parsed.data.expectedOwnerId !== actor.userId) reject(403, "forbidden");
         const result = await db.$transaction(async tx => {
+          // Check every operation, not just enrollment or a cached session.
+          // Keep the approved DM/owners locked before the account lock below.
+          if (productionTextOnly && !await nativeMlsProductionRoomAllowed(tx, actor.userId)) reject(404, "not_found");
           const authoritativeSession = await liveAccount(tx, actor);
           const owner = actor.userId;
           const [{ now }] = await tx.$queryRaw<[{ now: Date }]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;

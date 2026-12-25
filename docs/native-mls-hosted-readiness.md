@@ -189,6 +189,74 @@ round trips with reload, and the flags-OFF restart that keeps the plaintext
 fence closed. It passed locally. This is genuine TLS/browser/PG/storage
 fixture evidence, not an actual Vercel preview service or production test.
 
+## Limited production-compatible candidate (not rollout authorization)
+
+The production-specific candidate is a separate, default-OFF build/runtime
+audience pinned to the exact HTTPS origin `https://www.incommon.rocks`. It
+does not inherit Preview's synthetic database admission. The candidate is
+restricted to native MLS V3 text in the dedicated secure-messaging document
+for one existing accepted private two-person DM, with two distinct active
+operator-approved accounts. An additive admission table remains empty by
+default; the session's account and approved conversation must remain in the
+durable authorized scope of each transaction. It requires real session
+authentication, device enrollment, independently verified devices, and
+shared fail-closed Redis rate limits. Even a successful local production-mode
+artifact build does not authorize deploying it or enabling it for real accounts.
+
+The hosted candidate emits an inert root service worker for the whole origin,
+not only the approved conversation. Thus enabling that build is an
+application-wide offline/PWA/push compatibility change even before admission.
+Obtain explicit scope approval and verify ordinary nonparticipant behavior;
+prefer a reviewed selective retirement mechanism before a limited real cohort.
+
+**This is not E2EE for ordinary Messages.** Ordinary conversation birth and
+delivery are deliberately unchanged. No historical plaintext is converted
+or relabelled; the ordinary DM remains writable with server-readable messages.
+Native encrypted payloads are separate and do not appear in that history. The
+required birth policy must remain OFF, the existing-conversation policy
+disabled, and the wide-capacity policy OFF. This candidate does not include V1/V2, Matrix, encrypted media,
+encrypted-history archives, mandatory device onboarding, private group chats,
+or irreversible conversion. Keep linked Spaces and Projects outside the scope.
+
+### Release gate for this candidate
+
+- Run the exact locked-commit client/server tests and synthetic Vite build
+  regression. It verifies the ordinary OFF artifact, the existing Preview
+  candidate, and the exact-origin production candidate with executable native
+  WASM and an inert service-worker artifact. Invalid deployment metadata,
+  cross-origin API configuration and unsupported feature combinations must
+  be rejected. No hosted account, database or API is used by this build test.
+- Before production activation, perform an actual authenticated staging test
+  of the same scoped document/runtime behavior on an approved protected
+  host. Do not remove deployment protection in order to manufacture a pass.
+  Test freshly loaded vs SPA-navigated documents, previously installed PWA
+  service workers, multiple tabs, cache, real browser CSP, and incompatible
+  or stale clients. An inert new worker alone does not establish that an old
+  controller has retired.
+- Start the proposed first cohort with two consenting participants using
+  separate browser profiles/devices and a private text-only conversation.
+  Prove signed enrollments, independently checked fingerprints, bidirectional
+  text and refresh/reconnect behavior, revocation, rejection of unauthorized
+  accounts, lost responses and retry safety, retention and recovery. Confirm
+  that plaintext, private keys, drafts and recovery material never appear in
+  the transport or server logs. Check ordinary sending with a nonparticipant
+  and with both pilot flags OFF. Also verify the empty admission table,
+  revoked consent, a third account, and a different existing DM all deny
+  native operations. Do not promote broader capabilities from
+  this text-only result.
+- Rehearse a stop-enrollment and compatible-read/recovery procedure before
+  activating the cohort. The current text candidate denies native operations
+  when the cohort is revoked or the build gate is off; it does not yet
+  guarantee a compatible read-only recovery path. Do not use it for important
+  messages or promote it to mandatory E2EE until that gap is closed. Never
+  respond to a failed encrypted send by switching to plaintext. Do not enable
+  either durable one-way policy to stage the pilot.
+- Record the actual hosted commit, relevant headers, test evidence,
+  limitations, independent security/cryptographic and dependency review,
+  and explicit operator approval before any activation. A CI pass, a
+  health endpoint, a locally simulated Vercel environment, or applied
+  database migrations does not by itself satisfy this gate.
+
 ## Required hosted staging verification (not completed by this probe)
 
 After a separate reviewed design for production-safe runtime origin pinning,

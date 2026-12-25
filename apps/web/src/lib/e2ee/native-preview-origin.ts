@@ -10,12 +10,27 @@ export function exactNativePreviewOrigin(raw: unknown): string | null {
   } catch { return null; }
 }
 
+// Do not accept the apex, provider-generated URLs, another tenant or an
+// alternate HTTPS spelling for production. An explicit build-time assertion
+// must equal this reviewed origin; neither runtime input nor env may widen it.
+export const NATIVE_PRODUCTION_ORIGIN = "https://www.incommon.rocks";
+export const exactNativeProductionOrigin = (raw: unknown): string | null =>
+  raw === NATIVE_PRODUCTION_ORIGIN ? NATIVE_PRODUCTION_ORIGIN : null;
+
 export const NATIVE_PREVIEW_DOCUMENT_PATH = "/secure-messages";
 
 /** A History API navigation cannot acquire a new document CSP. Both the
  * actual document request and current route must be on the scoped origin. */
 export function freshNativePreviewDocument(origin: string, pathname: string, initialDocumentUrl: unknown): boolean {
-  if (!exactNativePreviewOrigin(origin) || pathname !== NATIVE_PREVIEW_DOCUMENT_PATH || typeof initialDocumentUrl !== "string") return false;
+  return freshNativeHostedDocument(exactNativePreviewOrigin(origin),pathname,initialDocumentUrl);
+}
+
+export function freshNativeProductionDocument(origin: string, pathname: string, initialDocumentUrl: unknown): boolean {
+  return freshNativeHostedDocument(exactNativeProductionOrigin(origin),pathname,initialDocumentUrl);
+}
+
+function freshNativeHostedDocument(origin: string | null, pathname: string, initialDocumentUrl: unknown): boolean {
+  if (!origin || pathname !== NATIVE_PREVIEW_DOCUMENT_PATH || typeof initialDocumentUrl !== "string") return false;
   try {
     const initial = new URL(initialDocumentUrl);
     return initial.origin === origin && initial.pathname === NATIVE_PREVIEW_DOCUMENT_PATH &&

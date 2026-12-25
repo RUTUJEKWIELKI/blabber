@@ -36,7 +36,7 @@ import {
   type AccentPreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
-import { nativeDmEnabled, nativeDevicePath } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeProductionBuild, nativeDevicePath } from "@/lib/e2ee/native-dm-config";
 import { NativeOnboardingDevice } from "@/components/chat/native-onboarding-device";
 import { managedSecurePilot, pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
@@ -138,7 +138,7 @@ function OnboardingPage() {
     setOnboardingState(user.id, { status, step });
     if (status === "done") toast.success(t("design.onboardingSaved"));
     // A real navigation is required for the scoped crypto/WASM CSP.
-    if (secure === "native" && nativeDmEnabled()) window.location.assign(nativeDevicePath);
+    if (secure === "native" && !nativeProductionBuild && nativeDmEnabled()) window.location.assign(nativeDevicePath);
     else if (secure === true && managedSecurePilot && pilotHomeserver()) window.location.assign(SECURE_INBOX_PATH);
     else void navigate({ to: "/home" });
   }
@@ -400,7 +400,7 @@ function OnboardingPage() {
                   }}
                 />
               </section>
-              {nativeDmEnabled() && <NativeOnboardingDevice ownerId={user.id} busy={busy} onSetup={() => finish("done", "native")} />}
+              {!nativeProductionBuild && nativeDmEnabled() && <NativeOnboardingDevice ownerId={user.id} busy={busy} onSetup={() => finish("done", "native")} />}
               {managedSecurePilot && pilotHomeserver() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <h3 className="font-semibold">{secureInboxCopy(language).title}</h3>
                 <p className="text-sm leading-5 text-muted-foreground">{secureRecoveryCopy(language).contentBoundary}</p>

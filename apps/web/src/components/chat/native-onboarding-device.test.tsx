@@ -6,8 +6,8 @@ import { I18nProvider } from "@/lib/i18n";
 import { setCachedViewer } from "@/lib/viewer-cache";
 import { NativeOnboardingDevice } from "./native-onboarding-device";
 
-const env = vi.hoisted(() => ({dm: true, required: true, backup: false, policy: vi.fn()}));
-vi.mock("@/lib/e2ee/native-dm-config", () => ({nativeDmEnabled: () => env.dm,
+const env = vi.hoisted(() => ({dm: true, production: false, required: true, backup: false, policy: vi.fn()}));
+vi.mock("@/lib/e2ee/native-dm-config", () => ({nativeDmEnabled: () => env.dm, get nativeProductionBuild(){return env.production;},
   nativeGroupRequiredEnabled: () => env.required, nativeHistoryArchiveEnabled: () => env.backup}));
 vi.mock("@/utils/trpc", () => ({trpcClient: {chat: {nativeEncryptionPolicyStatus: {query: env.policy}}}}));
 function mount(owner = "new-member", viewer = owner) {
@@ -19,11 +19,16 @@ function mount(owner = "new-member", viewer = owner) {
   </I18nProvider></QueryClientProvider>);
   return {cache, onSetup, ...view};
 }
-beforeEach(() => {vi.clearAllMocks(); env.dm=true; env.required=true; env.backup=false; localStorage.setItem("incommon:language","en");});
+beforeEach(() => {vi.clearAllMocks(); env.dm=true; env.production=false; env.required=true; env.backup=false; localStorage.setItem("incommon:language","en");});
 describe("new-member encryption setup", () => {
   it("does not advertise or fetch when this viewer or this build cannot use native devices", () => {
     const stale = mount("previous", "current"); expect(screen.queryByRole("region")).toBeNull(); stale.unmount();
     env.dm=false; mount(); expect(screen.queryByRole("region")).toBeNull(); expect(env.policy).not.toHaveBeenCalled();
+  });
+  it("does not advertise or fetch the limited production test pilot during ordinary onboarding", () => {
+    env.production=true; mount();
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(env.policy).not.toHaveBeenCalled();
   });
   it("does not promise any encryption state when the required-mode policy is unavailable", async () => {
     env.policy.mockRejectedValue(new Error("unavailable")); mount();

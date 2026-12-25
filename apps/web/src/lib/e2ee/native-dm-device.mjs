@@ -1,6 +1,6 @@
 /** Native MLS device prerequisites. Experiment only: never mounted in the application. */
 import * as Wire from "@wireapp/core-crypto";
-import { nativePreviewBuild, nativePreviewDocumentAllowed } from "./native-dm-config";
+import { nativeHostedBuild, nativeHostedDocumentAllowed } from "./native-dm-config";
 
 
 const encoder = new TextEncoder();
@@ -363,9 +363,9 @@ async function withNativeDeviceInternal(
   use,
 ) {
   validateOwner(ownerId);
-  // A controlled or SPA-routed ordinary document is never a preview key
+  // A controlled or SPA-routed ordinary document is never a hosted key
   // enrollment/ratchet endpoint, even if a stale lazy chunk invokes it.
-  requireThat(!nativePreviewBuild || nativePreviewDocumentAllowed(), "Native preview document unavailable");
+  requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
   requireThat(
     mode === "enroll" || mode === "check" || mode === "scoped-v3",
     "Invalid device operation",
@@ -386,7 +386,7 @@ async function withNativeDeviceInternal(
     { ifAvailable: true },
     async (lock) => {
       requireThat(lock, "Device is open in another tab");
-      requireThat(!nativePreviewBuild || nativePreviewDocumentAllowed(), "Native preview document unavailable");
+      requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
       const vault = await openVault();
       let handle;
       let initialStatus;
@@ -718,12 +718,12 @@ export async function assertNativeSender(sender, identity, peer) {
 /** Only local metadata, never a private key, credential, or trust verdict. */
 async function withLocalDeviceVault(ownerId, action) {
   validateOwner(ownerId);
-  requireThat(!nativePreviewBuild || nativePreviewDocumentAllowed(), "Native preview document unavailable");
+  requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
   requireThat(globalThis.isSecureContext && navigator.locks?.request && globalThis.indexedDB &&
     navigator.serviceWorker && !navigator.serviceWorker.controller, "Native device storage unavailable");
   return navigator.locks.request(dbName + ":" + ownerId, { ifAvailable: true }, async (lock) => {
     requireThat(lock, "Device is open in another tab");
-    requireThat(!nativePreviewBuild || nativePreviewDocumentAllowed(), "Native preview document unavailable");
+    requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
     const vault = await openVault();
     try {
       const record = await vaultOp(vault, "devices", "get", ownerId);

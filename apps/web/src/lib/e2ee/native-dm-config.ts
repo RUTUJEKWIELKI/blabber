@@ -1,38 +1,52 @@
-import { exactNativePreviewOrigin, freshNativePreviewDocument } from "./native-preview-origin";
+import { exactNativePreviewOrigin, freshNativePreviewDocument, exactNativeProductionOrigin, freshNativeProductionDocument } from "./native-preview-origin";
 import { nativeWorkerDocumentUncontrolled } from "./native-worker-document";
 
-/** Local candidate or explicitly pinned isolated preview. OFF and ordinary
- * hosted builds never load the crypto implementation. */
+/** Local candidate, isolated preview, or separately admitted limited
+ * production text pilot. OFF builds never load the crypto implementation. */
 export const nativeDmBuild =
   import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true";
 export const nativePreviewBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT === "true";
+export const nativeProductionBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT === "true";
+export const nativeHostedBuild = nativePreviewBuild || nativeProductionBuild;
 declare const __INCOMMON_NATIVE_PREVIEW_ORIGIN__: string;
+declare const __INCOMMON_NATIVE_PRODUCTION_ORIGIN__: string;
+const productionOrigin = () => typeof __INCOMMON_NATIVE_PRODUCTION_ORIGIN__ === "string" ? exactNativeProductionOrigin(__INCOMMON_NATIVE_PRODUCTION_ORIGIN__) : null;
 const previewOrigin = () => typeof __INCOMMON_NATIVE_PREVIEW_ORIGIN__ === "string" ? exactNativePreviewOrigin(__INCOMMON_NATIVE_PREVIEW_ORIGIN__) : null;
 const localHost = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 export function nativeDmEnabled() {
   if (!nativeDmBuild || typeof location === "undefined") return false;
+  if (nativePreviewBuild && nativeProductionBuild) return false;
+  if (nativeProductionBuild) {
+    return import.meta.env.PROD && globalThis.isSecureContext && productionOrigin() === location.origin;
+  }
   if (nativePreviewBuild) {
     return import.meta.env.PROD && previewOrigin() === location.origin;
   }
   return localHost(location.hostname) && ["http:", "https:"].includes(location.protocol);
 }
 /** Only the dedicated fresh scoped document, never a SPA history transition
- * from Home or ordinary Messages, can enter preview native crypto. */
-export function nativePreviewDocumentAllowed() {
-  if (!nativePreviewBuild || !nativeDmEnabled()) return false;
+ * from Home or ordinary Messages, can enter hosted native crypto. */
+export function nativeHostedDocumentAllowed() {
+  if (!nativeHostedBuild || !nativeDmEnabled()) return false;
   try {
     if (!nativeWorkerDocumentUncontrolled()) return false;
     const navigation = performance.getEntriesByType("navigation");
-    return navigation.length === 1 && freshNativePreviewDocument(location.origin, location.pathname, navigation[0]?.name);
+    const freshDocument = nativeProductionBuild ? freshNativeProductionDocument : freshNativePreviewDocument;
+    return navigation.length === 1 && freshDocument(location.origin, location.pathname, navigation[0]?.name);
   } catch { return false; }
 }
 
+// Retain the preview-specific check for the preview fixture and callers.
+export function nativePreviewDocumentAllowed() {
+  return nativePreviewBuild && nativeHostedDocumentAllowed();
+}
+
 /** Resolve exact API origin after public feature checks and before crypto or
- * network I/O. Preview has no loopback/cross-origin/legacy-transport fallback. */
+ * network I/O. Hosted mode has no loopback/cross-origin/legacy-transport fallback. */
 export function nativeApiOrigin(raw: string, capability: "group" | "device" | "legacy"): string | null {
   if (!nativeDmEnabled()) return null;
-  if (nativePreviewBuild) {
-    return capability !== "legacy" && nativePreviewDocumentAllowed() && raw === location.origin ? location.origin : null;
+  if (nativeHostedBuild) {
+    return capability !== "legacy" && nativeHostedDocumentAllowed() && raw === location.origin ? location.origin : null;
   }
   try {
     if (!globalThis.isSecureContext || !navigator.serviceWorker || navigator.serviceWorker.controller) return null;
@@ -78,7 +92,7 @@ export function nativeGroupPath(conversationId: string) {
 export function nativeHistoryArchiveEnabled() {
   return (
     nativeDmRestartEnabled() &&
-    !nativePreviewBuild &&
+    !nativeHostedBuild &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT === "true" &&
     ["http:", "https:"].includes(location.protocol) &&
     ["localhost", "127.0.0.1"].includes(location.hostname)
@@ -89,7 +103,7 @@ export function nativeHistoryArchiveEnabled() {
 export function nativeDmMediaEnabled() {
   return (
     nativeDmRestartEnabled() &&
-    !nativePreviewBuild &&
+    !nativeHostedBuild &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_MEDIA_PILOT === "true"
   );
 }
@@ -97,7 +111,7 @@ export function nativeDmMediaEnabled() {
 export function nativeGroupMediaEnabled() {
   return (
     nativeGroupEnabled() &&
-    !nativePreviewBuild &&
+    !nativeHostedBuild &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT === "true"
   );
 }
@@ -106,7 +120,7 @@ export function nativeGroupMediaEnabled() {
 export function nativeGroupCutoverEnabled() {
   return (
     nativeGroupEnabled() &&
-    !nativePreviewBuild &&
+    !nativeHostedBuild &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT === "true"
   );
 }
@@ -115,6 +129,7 @@ export function nativeGroupCutoverEnabled() {
  * closed even if this flag is disabled; V3 readers use nativeGroupEnabled(). */
 export function nativeGroupRequiredEnabled() {
   return (
+    !nativeProductionBuild &&
     nativeGroupEnabled() &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT === "true"
   );
@@ -123,7 +138,7 @@ export function nativeGroupRequiredEnabled() {
 /** A separate build capability. The signed V3 status independently gates
  * each converted ordinary group; this is never enough to trust a wide row. */
 export function nativeGroupWide16Enabled() {
-  return !nativePreviewBuild && nativeGroupRequiredEnabled() &&
+  return !nativeHostedBuild && nativeGroupRequiredEnabled() &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT === "true" &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT === "true";
 }
