@@ -310,7 +310,7 @@ export function ConversationList({
     if (["message", "read", "reaction", "live", "resync"].includes(event.type)) {
       void queryClient.invalidateQueries({ queryKey: [["chat"]] });
     }
-  });
+  }, myId);
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: [["chat"]] });
@@ -641,7 +641,7 @@ export function ConversationList({
                             toast.info(t("room.miniChatPhone"));
                             void navigate({ to: "/messages/$conversationId", params: { conversationId: item.id } });
                           } else {
-                            openMiniChat(item.id);
+                            openMiniChat(item.id, myId);
                           }
                         }}>
                           <SquareArrowOutUpRight className="size-[18px]" aria-hidden="true" />

@@ -17,9 +17,7 @@ const CommandPalette = lazy(() =>
 );
 import { ProfileHoverCard } from "@/components/profile-hover-card";
 import { PeopleSkeleton } from "@/components/skeletons";
-import { CallHost } from "@/components/chat/call-overlay";
 import { chat, pollIntervalMs, useChatEvents, useRealtimeConnected } from "@/components/chat/chat-api";
-import { MiniChatHost } from "@/components/chat/mini-chat";
 import { FollowButton } from "@/components/follow-button";
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserAvatar } from "@/components/user-avatar";
@@ -65,22 +63,26 @@ const mobileExtras = destinations
   .filter(d => d.mobileHidden)
   .sort((a, b) => Number(b.page === "profile") - Number(a.page === "profile"));
 
-function RightRail() {
+function RightRail({ visible }: { visible: boolean }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [trendingOpen, setTrendingOpen] = useState(false);
-  const trendingQuery = useQuery({ ...trpc.post.trendingHashtags.queryOptions({ limit: 8 }), enabled: trendingOpen });
-  const suggestionsQuery = useQuery({ ...trpc.user.suggestions.queryOptions({ limit: 5 }), enabled: peopleOpen });
+  const trendingQuery = useQuery({ ...trpc.post.trendingHashtags.queryOptions({ limit: 8 }), staleTime: 120_000, enabled: visible && trendingOpen });
+  const suggestionsQuery = useQuery({ ...trpc.user.suggestions.queryOptions({ limit: 5 }), staleTime: 120_000, enabled: visible && peopleOpen });
   // Real search input (A17): typing stays in the rail, suggestions
   // appear below, Enter/submit goes to /search with the query.
   const [railQuery, setRailQuery] = useState("");
   const [railSuggestionsOpen, setRailSuggestionsOpen] = useState(false);
   const [railActiveIndex, setRailActiveIndex] = useState(-1);
+  useEffect(() => {
+    if (!visible) { setRailSuggestionsOpen(false); setRailActiveIndex(-1); }
+  }, [visible]);
   const railTerm = railQuery.trim().replace(/^[@#]/, "");
   const autocomplete = useQuery({
     ...trpc.post.autocomplete.queryOptions({ query: railTerm }),
-    enabled: railSuggestionsOpen && railTerm.length >= 2,
+    staleTime: 30_000,
+    enabled: visible && railSuggestionsOpen && railTerm.length >= 2,
   });
   const railSuggestions = [
     ...((autocomplete.data?.users ?? []) as Array<{ username: string | null; name: string }>)
@@ -99,7 +101,7 @@ function RightRail() {
   const trending = trendingTags(trendingQuery.data);
 
   return (
-    <aside className="social-rail room-rail hidden min-w-0 p-4 xl:block">
+    <aside data-workspace-rail hidden={!visible} className={cn("social-rail room-rail hidden min-w-0 p-4", visible && "xl:block")}>
       <div className="space-y-2.5 overflow-y-auto overscroll-contain pb-4">
         <form
           role="search"
@@ -173,7 +175,8 @@ function RightRail() {
             <span className="min-w-0 [overflow-wrap:anywhere]">{t("nav.peopleToFollow")}</span>
             <ChevronDown className="workspace-rail-chevron size-4 text-muted-foreground" aria-hidden="true" />
           </summary>
-          {suggestionsQuery.isPending ? (
+          {/* Unmount transient profile popovers when their anchor is hidden. */}
+          {!visible || !peopleOpen ? null : suggestionsQuery.isPending ? (
             <div className="mt-3">
               <PeopleSkeleton />
             </div>
@@ -264,7 +267,9 @@ function RightRail() {
 
 export default function SocialAppShell({
   children,
+  navigationPath,
 }: {
+  navigationPath?: string;
   /** @deprecated Ignored: active item derives from the pathname (A07). */
   activePage?: SocialPage;
   children: ReactNode;
@@ -280,8 +285,9 @@ export default function SocialAppShell({
   const profileLink = myId
     ? { to: "/profile/$profileId", params: { profileId: myId } } as const
     : { to: "/profile" } as const;
-  const routePage = navPageForPath(location.pathname);
-  const targetProfileId = routePage === "profile" ? normalizePathname(location.pathname).split("/")[2] : undefined;
+  const path = normalizePathname(navigationPath ?? location.pathname);
+  const routePage = navPageForPath(path);
+  const targetProfileId = routePage === "profile" ? path.split("/")[2] : undefined;
   const activePage = targetProfileId && targetProfileId !== myId ? null : routePage;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsRef = useModal(shortcutsOpen, () => setShortcutsOpen(false));
@@ -299,7 +305,9 @@ export default function SocialAppShell({
     || activePage === "admin";
   useEffect(() => {
     setMoreOpen(false);
-  }, [location.pathname]);
+    setShortcutsOpen(false);
+    setPaletteOpen(false);
+  }, [path]);
   const adminQuery = useQuery({
     ...trpc.admin.me.queryOptions(),
     staleTime: 5 * 60_000,
@@ -384,7 +392,7 @@ export default function SocialAppShell({
   const unreadQuery = useQuery({
     ...trpc.notification.unreadCount.queryOptions(),
     refetchInterval: 60_000,
-    // Shell remounts per route: reuse the cached count, the interval
+    // Reuse the cached count after returning from a standalone route; the interval
     // (and SSE for chat) keeps it fresh instead of a fetch per mount.
     refetchOnMount: false,
   });
@@ -426,7 +434,7 @@ export default function SocialAppShell({
       void chatUnreadQuery.refetch();
     }
     if (event.type === "notifications-changed") void unreadQuery.refetch();
-  });
+  }, myId);
   const { t, language: lang } = useI18n();
   function focusComposer() {
     const composer = document.querySelector<HTMLTextAreaElement>("[data-post-composer]");
@@ -552,15 +560,18 @@ export default function SocialAppShell({
     : [];
   const drawerActive = activeInMore || mobileExtras.some(d => d.page === activePage);
   // Task views (messages/settings) drop the right rail (A17).
-  const hideRail = isTaskViewPath(location.pathname);
+  const hideRail = isTaskViewPath(path);
   const wideShelf = useMediaQuery("(width >= 80rem)");
-  const wideMain = ["/admin", "/studio", "/media", "/live", "/projects", "/boards", "/events", "/play"].includes(location.pathname) || activePage === "developers" || location.pathname === "/messages" || location.pathname.startsWith("/messages/");
+  const showRail = !hideRail && wideShelf;
+  const [railVisited, setRailVisited] = useState(false);
+  useEffect(() => { if (showRail) setRailVisited(true); }, [showRail]);
+  const wideMain = ["/admin", "/studio", "/media", "/live", "/projects", "/boards", "/events", "/play"].includes(path) || activePage === "developers" || path === "/messages" || path.startsWith("/messages/");
 
   return (
     <>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-(--layer-overlay) focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-primary focus:px-4 focus:text-primary-foreground">{t("nav.skipToContent")}</a>
-    <div className={cn("social-shell", hideRail && "social-task", wideMain && "room-task-wide")}>
-      <div className="social-navigation room-navigation fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-transparent md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-3">
+    <div data-workspace-shell className={cn("social-shell", hideRail && "social-task", wideMain && "room-task-wide")}>
+      <div data-workspace-navigation className="social-navigation room-navigation fixed inset-x-0 bottom-0 z-(--layer-nav) border-t border-border-light bg-card/95 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md md:sticky md:top-0 md:col-start-1 md:row-start-1 md:flex md:flex-col md:overflow-y-auto md:overscroll-contain md:border-t-0 md:bg-transparent md:px-2.5 md:py-3 md:backdrop-blur-none lg:px-3">
         <Link
           to="/"
           aria-label={t("nav.landingPage")}
@@ -664,7 +675,7 @@ export default function SocialAppShell({
         </div>
       </div>
 
-      <div data-overlay-scroll-lock className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
+      <div data-overlay-scroll-lock data-scroll-restoration-id="workspace-content" className="social-content min-w-0 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-5 md:col-start-2 md:row-start-1 md:w-full md:pb-6">
         <header className="workspace-mobile-header sticky top-0 z-(--layer-sticky) -mx-4 flex min-h-12 items-center justify-between border-b border-border-light bg-background/85 px-4 backdrop-blur-md sm:-mx-5 sm:px-5 lg:hidden">
           <button
             type="button"
@@ -709,7 +720,7 @@ export default function SocialAppShell({
         </main>
       </div>
 
-      {!hideRail && wideShelf && <RightRail />}
+      {(showRail || railVisited) && <RightRail visible={showRail} />}
 
       {moreOpen && (
         <OverlayPortal>
@@ -909,8 +920,6 @@ export default function SocialAppShell({
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} isAdmin={isStaff} />
       </Suspense>
     )}
-    <MiniChatHost myId={myId} />
-    <CallHost myId={myId} />
     </>
   );
 }

@@ -19,7 +19,6 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
-import SocialAppShell from "@/components/social-app-shell";
 import { PersonLine, UniqueNotifications } from "@/components/unique/shared";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -854,12 +853,12 @@ function ProjectsPage() {
   const { t } = useI18n();
   const { project } = Route.useSearch();
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="cd-page">
         <DeskLead area="projects" title={t("unique.projectsTitle")} description={t("unique.projectsSubtitle")} />
         <UniqueNotifications />
         {project ? <ProjectDetail projectId={project} /> : <ProjectList />}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

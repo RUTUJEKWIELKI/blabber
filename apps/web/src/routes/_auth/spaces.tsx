@@ -22,7 +22,6 @@ import { spaceHubCopy } from "@/lib/i18n/space-hub-copy";
 import { authClient } from "@/lib/auth-client";
 import { SpaceMark } from "@/components/spaces/space-mark";
 import "@/components/spaces/spaces-directory.css";
-import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n } from "@/lib/i18n";
 import { spaceDirectoryCopy } from "@/lib/i18n/space-directory-copy";
@@ -337,7 +336,7 @@ function SpacesPage() {
   );
 
   return (
-    <SocialAppShell activePage="messages">
+    <>
       <section ref={listSection} tabIndex={-1} aria-label={t("extras.spacesTitle")} className="spaces-workspace">
         {openSpaceId ? (
           <SpaceDetail key={viewerId+":"+openSpaceId} viewerId={viewerId} spaceId={openSpaceId} onBack={() => {
@@ -427,6 +426,6 @@ function SpacesPage() {
           </>
         )}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

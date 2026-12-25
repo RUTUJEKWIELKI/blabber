@@ -113,7 +113,7 @@ export async function runCutover({ a, b, WEB, MATRIX, timeout, check, step, butt
   // The actual MiniChatHost consumes this app-local UI event when a user
   // selects Open in mini window; no backend fixture privilege is involved.
   await locate(b.page.getByRole("navigation").first());
-  await b.page.evaluate(id => window.dispatchEvent(new CustomEvent("incommon:open-mini-chat", { detail: { conversationId: id } })), conversationId);
+  await b.page.evaluate(detail => window.dispatchEvent(new CustomEvent("incommon:open-mini-chat", { detail })), { conversationId, ownerId: bob });
   await locate(b.page.getByText("Read-only history · Not end-to-end encrypted", { exact: true }).first());
   check(!(await editor(b.page).isVisible()) || !(await editor(b.page).isEnabled()));
   await b.page.goto(legacy);

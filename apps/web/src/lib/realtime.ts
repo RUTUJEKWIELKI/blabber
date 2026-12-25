@@ -7,7 +7,7 @@
  *
  * - subscribers share the connection; the last unsubscribe closes it
  *   after a grace period, so navigation/StrictMode remounts (the
- *   shell is mounted per route) reuse the same stream instead of
+ *   subscriber may mount per route) reuse the same stream instead of
  *   reconnecting;
  * - reconnects use exponential backoff with jitter
  *   (`reconnectDelayMs`, 1 s → 30 s cap) and — unlike before — a new
@@ -42,6 +42,7 @@ export type RealtimeSource = {
 };
 
 export type RealtimeHub = {
+  reset: () => void;
   subscribe: (listener: (event: RealtimeEvent) => void) => () => void;
   isConnected: () => boolean;
   subscribeState: (listener: () => void) => () => void;
@@ -210,6 +211,14 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
   };
 
   return {
+    reset() {
+      // The cookie now belongs to a different principal. The grace period,
+      // backoff and dedupe history apply only within a single account.
+      listeners.clear();
+      seenEventIds.clear();
+      if (closeTimer !== null) clearTimeout(closeTimer);
+      closeNow();
+    },
     subscribe(listener) {
       listeners.add(listener);
       ensureSource();
@@ -217,7 +226,7 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
       return () => {
         if (!active) return;
         active = false;
-        listeners.delete(listener);
+        if (!listeners.delete(listener)) return;
         // Last listener gone (e.g. logout): stop reconnecting forever.
         // The grace period covers remounts during navigation and
         // StrictMode's mount-unmount-mount cycle.
@@ -232,6 +241,42 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
       return () => {
         stateListeners.delete(listener);
       };
+    },
+  };
+}
+
+/** Bind the transport to the verified session, not to route component lifetimes. */
+export function bindRealtimeViewer(
+  hub: RealtimeHub,
+  readOwner: () => string | null | undefined,
+  watchOwner: (notify: () => void) => () => void,
+) {
+  let owner: string | null | undefined;
+  let revision = 0;
+  const sync = () => {
+    const next = readOwner();
+    if (owner !== next) {
+      owner = next;
+      revision++;
+      hub.reset();
+    }
+  };
+  const unwatch = watchOwner(sync);
+  return {
+    subscribe(expectedOwner: string | undefined, callback: (event: RealtimeEvent) => void) {
+      sync();
+      if (!expectedOwner || owner !== expectedOwner) return () => {};
+      const at = revision;
+      return hub.subscribe(event => {
+        // Even a dispatch already in progress cannot cross a logout or a
+        // change back to an earlier account.
+        if (at === revision && readOwner() === expectedOwner) callback(event);
+      });
+    },
+    dispose() {
+      unwatch();
+      revision++;
+      hub.reset();
     },
   };
 }

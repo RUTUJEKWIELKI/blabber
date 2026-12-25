@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LivePage } from "@/components/live/live-page";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 
@@ -13,8 +12,8 @@ export const Route = createFileRoute("/_auth/live")({
 function LiveRoute() {
   const { session } = Route.useRouteContext();
   return (
-    <SocialAppShell activePage="live">
+    <>
       <LivePage myId={session.data?.user.id} />
-    </SocialAppShell>
+    </>
   );
 }

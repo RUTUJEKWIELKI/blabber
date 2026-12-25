@@ -12,7 +12,6 @@ import { PersonRow, type PersonUser } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import SocialAppShell from "@/components/social-app-shell";
 import { FeedSkeleton, PeopleSkeleton } from "@/components/skeletons";
 import { useQuiet } from "@/components/unique/quiet";
 import { UserAvatar } from "@/components/user-avatar";
@@ -115,7 +114,7 @@ function ExplorePage() {
     </div>
   );
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="py-4 sm:py-6">
         <WorkspaceHeading title={t("explore.title")} subtitle={t("explore.subtitle")} icon={Compass} actions={!resultsFirst && <a href="#explore-posts-title" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-primary-text hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
           <ArrowDown className="size-4" aria-hidden="true" />{t("explore.postsLabel")}
@@ -196,6 +195,6 @@ function ExplorePage() {
         </>)}
 
       </section>
-    </SocialAppShell>
+    </>
   );
 }
