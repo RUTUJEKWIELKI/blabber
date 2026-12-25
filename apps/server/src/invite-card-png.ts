@@ -42,9 +42,14 @@ async function fitImage(value: Uint8Array | null, width: number, height: number)
   }
 }
 
-const PRESSED_BLUE = [122, 200, 237] as const;
-const PLATE = [13, 30, 48] as const;
-const PAPER = [236, 245, 251] as const;
+// A restrained, language-neutral visual system for raster share previews.
+// Do not put translated interface text into artwork; Discord can choose the
+// localized Open Graph title/description independently from this PNG.
+const SKY = [121, 221, 245] as const;
+const PALE_SKY = [190, 208, 223] as const;
+const INK = [11, 23, 37] as const;
+const PANEL = [17, 37, 58] as const;
+const PAPER = [245, 241, 232] as const;
 type Rgb = readonly [number, number, number];
 
 function roundedTile(width: number, height: number, radius: number, color: Rgb) {
@@ -65,85 +70,132 @@ function roundedTile(width: number, height: number, radius: number, color: Rgb) 
   return { input: data, raw: { width, height, channels: 4 as const } };
 }
 
-function label(left: number, top: number, width: number, height: number, font: string, value: string, color = "#f5faff"): OverlayOptions {
+const tile = (left: number, top: number, width: number, height: number, radius: number, rgb: Rgb): OverlayOptions =>
+  ({ ...roundedTile(width, height, radius, rgb), left, top });
+
+function label(left: number, top: number, width: number, height: number, font: string, value: string, color = "#f5f1e8", align: "left" | "centre" = "left"): OverlayOptions {
   return { left, top, input: { text: {
     text: `<span foreground="${color}">${markup(value)}</span>`,
-    font: `DejaVu Sans ${font}`, fontfile, rgba: true, width, height, wrap: "word-char",
+    font: `DejaVu Sans ${font}`, fontfile, rgba: true, width, height, wrap: "word-char", align,
   } } };
 }
 
-function fallbackBanner(width: number, height: number): OverlayOptions {
+function wordmark(left: number, top: number, width: number, height: number, fontSize: number): OverlayOptions {
+  return { left, top, input: { text: {
+    text: `<span foreground="#f5f1e8">incommon</span><span foreground="#79ddf5">.</span>`,
+    font: `DejaVu Sans Bold ${fontSize}`, fontfile, rgba: true, width, height, wrap: "none",
+  } } };
+}
+
+/** A calm tonal fallback rather than pretending an invitation has supplied artwork. */
+function fallbackBanner(width: number, height: number, left = 0, top = 0): OverlayOptions {
   const pixels = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y++) {
     const v = y / height;
     for (let x = 0; x < width; x++) {
       const u = x / width;
-      const light = Math.max(0, 1 - Math.hypot((u - 0.78) * 1.15, (v - 0.28) * 0.72));
-      const ray = u + 0.28 * v;
-      const ridge = ray > 0.6 && ray < 0.65 ? 8 : ray > 0.76 && ray < 0.77 ? 18 : 0;
+      const glow = Math.max(0, 1 - Math.hypot((u - 0.78) * 1.35, (v - 0.34) * 0.84));
       const index = (y * width + x) * 3;
-      pixels[index] = 10 + light * 16 + ridge;
-      pixels[index + 1] = 29 + light * 54 + ridge;
-      pixels[index + 2] = 52 + light * 65 + ridge;
+      pixels[index] = INK[0] + glow * 13;
+      pixels[index + 1] = INK[1] + glow * 38;
+      pixels[index + 2] = INK[2] + glow * 56;
     }
   }
-  return { input: pixels, raw: { width, height, channels: 3 }, left: 0, top: 0 };
+  return { input: pixels, raw: { width, height, channels: 3 }, left, top };
+}
+
+async function roundedArtwork(image: Buffer | null, width: number, height: number, radius: number) {
+  const mask = roundedTile(width, height, radius, PAPER);
+  const png = image ?? await sharp({ create: { width, height, channels: 3, background: "#11253a" } })
+    .composite([fallbackBanner(width, height)]).png().toBuffer();
+  return sharp(png).ensureAlpha().composite([{ ...mask, blend: "dest-in" }]).png().toBuffer();
 }
 
 async function avatarLayers(avatar: Buffer | null, title: string, left: number, top: number, size: number): Promise<OverlayOptions[]> {
-  const inset = 7;
+  const inset = 9;
   const dimension = size - 2 * inset;
-  const mask = roundedTile(dimension, dimension, Math.round(dimension * 0.19), PAPER);
+  const radius = Math.round(dimension * 0.21);
+  const mask = roundedTile(dimension, dimension, radius, PAPER);
   const layers: OverlayOptions[] = [
-    { ...roundedTile(size, size, Math.round(size * 0.2), PLATE), left, top },
+    tile(left + 3, top + 6, size, size, Math.round(size * .22), INK),
+    tile(left, top, size, size, Math.round(size * .22), INK),
+    tile(left + 5, top + 5, size - 10, size - 10, radius + 4, PALE_SKY),
     { ...mask, left: left + inset, top: top + inset },
   ];
   if (avatar) {
-    // Match the frame shape without importing SVG or interpreting media markup.
     const insetPng = await sharp(avatar).ensureAlpha().composite([{ ...mask, blend: "dest-in" }]).png().toBuffer();
     layers.push({ input: insetPng, left: left + inset, top: top + inset });
   } else {
     const initial = Array.from(segmenter.segment(title)).find(({ segment }) => /[\p{L}\p{N}]/u.test(segment))?.segment ?? "i";
-    layers.push(label(left + inset + 12, top + inset + 12, dimension - 24, dimension - 24, "Bold 76", initial, "#204b68"));
+    layers.push(label(left + inset + 18, top + inset + 17, dimension - 36, dimension - 34, "Bold 82", initial, "#18364c", "centre"));
   }
   return layers;
 }
 
 export const INVITE_HERO_WIDTH = 1096;
 export const INVITE_HERO_HEIGHT = 324;
-const heroAvatarSize = 142;
+const heroAvatarSize = 186;
 
 /** Artwork only: the landing page renders the name once as accessible HTML. */
 export async function renderInviteHeroPng(art: InviteCardArtwork) {
   const [avatar, banner] = await Promise.all([
-    fitImage(art.avatar, heroAvatarSize - 14, heroAvatarSize - 14),
+    fitImage(art.avatar, heroAvatarSize - 18, heroAvatarSize - 18),
     fitImage(art.banner, INVITE_HERO_WIDTH, INVITE_HERO_HEIGHT),
   ]);
   const layers: OverlayOptions[] = [
     banner ? { input: banner, left: 0, top: 0 } : fallbackBanner(INVITE_HERO_WIDTH, INVITE_HERO_HEIGHT),
-    ...await avatarLayers(avatar, inviteDisplayName(art.name), 40, 150, heroAvatarSize),
+    ...await avatarLayers(avatar, inviteDisplayName(art.name), 40, 112, heroAvatarSize),
   ];
-  return sharp({ create: { width: INVITE_HERO_WIDTH, height: INVITE_HERO_HEIGHT, channels: 3, background: "#132845" } })
-    .composite(layers).png({ compressionLevel: 6 }).toBuffer();
+  return sharp({ create: { width: INVITE_HERO_WIDTH, height: INVITE_HERO_HEIGHT, channels: 3, background: "#0b1725" } })
+    .composite(layers).png({ compressionLevel: 8 }).toBuffer();
 }
 
-/** The opt-in share card contains only the supplied art, name, and site mark. */
+/** A single, opt-in name, the avatar, banner and restrained site wordmark. */
 export async function renderInviteCardPng(art: InviteCardArtwork) {
-  const bannerHeight = 394;
-  const avatarSize = 164;
+  const bannerWidth = 1104, bannerHeight = 312, avatarSize = 168;
   const [avatar, banner] = await Promise.all([
-    fitImage(art.avatar, avatarSize - 14, avatarSize - 14),
-    fitImage(art.banner, OG_WIDTH, bannerHeight),
+    fitImage(art.avatar, avatarSize - 18, avatarSize - 18),
+    fitImage(art.banner, bannerWidth, bannerHeight),
   ]);
   const title = inviteDisplayName(art.name) || "incommon.";
   const layers: OverlayOptions[] = [
-    banner ? { input: banner, left: 0, top: 0 } : fallbackBanner(OG_WIDTH, bannerHeight),
-    { ...roundedTile(151, 43, 13, PLATE), left: 52, top: 36 },
-    label(67, 45, 122, 26, "Bold 19", "incommon.", "#edf6fd"),
-    ...await avatarLayers(avatar, title, 52, 318, avatarSize),
-    label(247, 424, 902, 137, "Bold 66", title),
-    { ...roundedTile(70, 5, 2, PRESSED_BLUE), left: 52, top: 552 },
+    wordmark(52, 33, 180, 39, 26),
+    tile(46, 94, bannerWidth + 4, bannerHeight + 4, 24, PANEL),
+    { input: await roundedArtwork(banner, bannerWidth, bannerHeight, 22), left: 48, top: 96 },
+    ...await avatarLayers(avatar, title, 72, 342, avatarSize),
+    label(272, 436, 868, 128, "Bold 64", title),
   ];
-  return sharp({ create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 3, background: "#0d1e30" } })
-    .composite(layers).png({ compressionLevel: 6 }).toBuffer();
+  return sharp({ create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 3, background: "#0b1725" } })
+    .composite(layers).png({ compressionLevel: 8 }).toBuffer();
+}
+
+export type GenericInviteKind = "chat" | "beta" | "community";
+
+/** Generic cards contain no user or language-specific text. */
+export async function renderGenericInviteCardPng(kind: GenericInviteKind) {
+  const circle = (left: number, top: number, size: number, color: Rgb) => tile(left, top, size, size, size / 2, color);
+  const layers: OverlayOptions[] = [
+    wordmark(76, 254, 478, 91, 67),
+    tile(700, 100, 424, 430, 52, PANEL),
+  ];
+  if (kind === "chat") {
+    // Two recognizable speech bubbles; no pretend message lines or ornaments.
+    layers.push(tile(752, 176, 266, 158, 34, PALE_SKY),
+      tile(777, 310, 35, 44, 13, PALE_SKY),
+      tile(880, 290, 180, 122, 29, PANEL), tile(886, 296, 168, 110, 26, SKY),
+      tile(1014, 391, 24, 32, 10, SKY));
+  } else if (kind === "beta") {
+    // A doorway expresses admission. The handle is part of the icon.
+    layers.push(tile(803, 158, 218, 314, 28, PALE_SKY),
+      tile(818, 173, 188, 284, 20, PANEL),
+      tile(818, 173, 128, 284, 20, SKY), circle(917, 308, 14, INK));
+  } else {
+    // Three recognizable people, with one centered in the foreground.
+    layers.push(circle(763, 227, 76, PALE_SKY), tile(734, 317, 134, 91, 36, PALE_SKY),
+      circle(985, 227, 76, PALE_SKY), tile(956, 317, 134, 91, 36, PALE_SKY),
+      circle(864, 178, 96, SKY),
+      tile(830, 285, 164, 151, 48, PANEL), tile(840, 295, 144, 131, 40, SKY));
+  }
+  return sharp({ create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 3, background: "#0b1725" } })
+    .composite(layers).png({ compressionLevel: 9 }).toBuffer();
 }

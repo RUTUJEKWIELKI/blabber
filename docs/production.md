@@ -131,6 +131,13 @@ Notes:
 - `LIVEKIT_URL` must be `wss://live.example.com` — a browser on an HTTPS
   page will not connect to `ws://` (mixed content), and `getUserMedia`
   requires a secure context.
+- LiveKit Cloud rooms use the SDK's authenticated, server-advertised ICE
+  (including managed TURN/TLS); the app does not override them with a
+  standalone STUN list or direct-call relay configuration. Self-hosted SFUs
+  also use their advertised ICE by default, unless the application provides
+  an explicitly configured authenticated external TURN relay (as in the
+  bundled coturn deployment). The separate 1:1 peer-to-peer call path still
+  needs its own TURN configuration for restrictive networks.
 - Behind NAT, LiveKit must know its public IP: in the service configuration,
   set `rtc.use_external_ip: true` (or `rtc.node_ip`), and coturn
   `--external-ip` via `TURN_EXTERNAL_IP`. Without this, ICE candidates will

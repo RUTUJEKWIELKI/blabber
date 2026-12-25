@@ -31,7 +31,7 @@ test("Discord receives a private group/channel preview without a secret, identit
     assert.match(res.headers["content-security-policy"] as string, /script-src 'none'/);
     const [head] = res.body.split("</head>");
     assert.match(head!, /Zaproszenie do rozmowy/);
-    assert.match(head!, /og:image" content="https:\/\/social.example.test\/invite-art\/chat-v1.png"/);
+    assert.match(head!, /og:image" content="https:\/\/social.example.test\/invite-art\/chat-v2.png"/);
     assert.doesNotMatch(head!, new RegExp(code));
     assert.doesNotMatch(res.body.split("</head>")[1]!, /<img|og\/invite-card\//);
     assert.doesNotMatch(res.body, /other\.example\.test|og:url|type="module"|<iframe|<form/);
@@ -52,7 +52,7 @@ test("beta goes to the existing enabled signup field and Community keeps its sec
   assert.doesNotMatch(beta.body.split("</head>")[0]!, /BETA-TEST2-TEAM2/);
   const community = await app.inject("/register?invite_card=community");
   assert.equal(community.statusCode, 200);
-  assert.match(community.body, /\/invite-art\/community-v1.png/);
+  assert.match(community.body, /\/invite-art\/community-v2.png/);
   assert.match(community.body, /href="\/register"/);
   assert.match(community.body, /location.hash/);
   assert.match(community.headers["content-security-policy"] as string, /script-src 'sha256-/);
@@ -74,12 +74,17 @@ test("malformed or duplicate credentials are not reflected, and no POST can rede
 });
 
 test("each advertised artwork file is a 1200x630 raster PNG with a typed static path", async () => {
+  const artwork = new Set<string>();
   for (const kind of ["chat", "beta", "community"]) {
-    const bytes = await readFile(new URL(`../../web/public/invite-art/${kind}-v1.png`, import.meta.url));
+    const bytes = await readFile(new URL(`../../web/public/invite-art/${kind}-v2.png`, import.meta.url));
+    artwork.add(bytes.toString("base64"));
     assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
     assert.ok(bytes.length < 200_000);
+    // Legacy images are retained for existing external crawlers.
+    assert.ok((await readFile(new URL(`../../web/public/invite-art/${kind}-v1.png`, import.meta.url))).length > 0);
   }
+  assert.equal(artwork.size, 3, "generic invite types have distinct raster motifs");
 });
 
 test("Vercel selects the preview only for share links; continuations still reach the SPA", async () => {
@@ -99,6 +104,10 @@ test("Vercel selects the preview only for share links; continuations still reach
     ["/messages", "web"], ["/messages?stickerPack=example", "web"],
     ["/register?invite=BETA-TEST2-TEAM2", "server"], ["/register?invite=BETA-TEST2-TEAM2&invite_continue=1", "web"],
     ["/register?invite_card=community#join=example", "server"], ["/register#join=example", "web"],
+    ["/invite-art/chat-v2.png", "web"],
+    [`/og/invite-card/${"b".repeat(32)}-hero-v2.png`, "server"],
+    [`/og/invite-card/${"b".repeat(32)}-v2.png`, "server"],
+    // Previously shared artwork URLs remain available only through the same gate.
     ["/invite-art/chat-v1.png", "web"],
     [`/og/invite-card/${"b".repeat(32)}-hero.png`, "server"],
   ]) assert.equal(service(path!), expected, path);
@@ -136,14 +145,16 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
     },
   });
   const url = `/messages?invite=${token}`;
-  const path = `/og/invite-card/${publicId}.png`;
-  const heroPath = `/og/invite-card/${publicId}-hero.png`;
+  const path = `/og/invite-card/${publicId}-v2.png`;
+  const heroPath = `/og/invite-card/${publicId}-hero-v2.png`;
+  const legacyPath = `/og/invite-card/${publicId}.png`;
+  const legacyHeroPath = `/og/invite-card/${publicId}-hero.png`;
   const malformedAsset = await app.inject(`/og/invite-card/${token}.png`);
   assert.equal(malformedAsset.statusCode, 404);
   assert.equal((await app.inject(`/og/invite-card/${token}-hero.png`)).statusCode, 404);
   assert.equal(imageReads, 0, "a chat credential must not work as a media identifier");
   const genericHtml = (await app.inject(url)).body;
-  assert.match(genericHtml, /\/invite-art\/chat-v1.png/);
+  assert.match(genericHtml, /\/invite-art\/chat-v2.png/);
   assert.doesNotMatch(genericHtml, /Hiking|\/og\/invite-card\//);
   const missing = await app.inject(path);
   assert.equal(missing.statusCode, 404);
@@ -151,6 +162,8 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   assert.equal(missing.headers["content-type"], "image/png");
 
   const missingHero = await app.inject(heroPath);
+  assert.equal((await app.inject(legacyPath)).statusCode, 404);
+  assert.equal((await app.inject(legacyHeroPath)).statusCode, 404);
   assert.equal(missingHero.statusCode, 404);
   assert.equal(missingHero.headers["content-type"], "image/png");
 
@@ -182,6 +195,8 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   assert.equal(image.headers["cache-control"], "private, no-store");
   assert.equal(image.headers["content-type"], "image/png");
   assert.deepEqual(polishImage.rawPayload, image.rawPayload, "the personalized PNG does not bake in localized invite text");
+  assert.deepEqual((await app.inject(legacyPath)).rawPayload, image.rawPayload, "old public artwork aliases use the same live renderer and privacy gate");
+  assert.deepEqual((await app.inject(legacyHeroPath)).rawPayload, hero.rawPayload);
   const { data: pixels, info } = await sharp(image.rawPayload).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height, info.channels], [1200, 630, 3]);
   const pixel = (x: number, y: number) => [...pixels.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
@@ -189,6 +204,8 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   assert.ok(blue! > red! + 100, "supplied blue banner is in the preview PNG");
   const [avatarRed, , avatarBlue] = pixel(134, 400);
   assert.ok(avatarRed! > avatarBlue! + 140, "supplied red avatar is in the preview PNG");
+  assert.deepEqual(pixel(1120, 47), [11, 23, 37], "the header has no decorative dash");
+  assert.deepEqual(pixel(100, 558), [11, 23, 37], "the area below the avatar stays intentionally clear");
 
   current = false;
   const retired = await app.inject(path);
@@ -197,6 +214,8 @@ test("explicit opt-in uses public metadata and real normalized WebP raster; reti
   const retiredHero = await app.inject(heroPath);
   assert.equal(retiredHero.statusCode, 404);
   assert.deepEqual(retiredHero.rawPayload, missingHero.rawPayload);
+  assert.equal((await app.inject(legacyPath)).statusCode, 404);
+  assert.equal((await app.inject(legacyHeroPath)).statusCode, 404);
   for (const [fail, permitted] of [[true, true], [false, false]]) {
     lookupError = fail!;
     allow = permitted!;
@@ -210,13 +229,13 @@ test("the opt-in landing escapes the name and never copies an invite into metada
   t.after(() => app.close());
   registerInvitePreviewRoutes(app, origin, {
     allow: async () => true,
-    metadata: async () => ({ publicId: "e".repeat(32), name: `<Club & "friends"> ${token}` }),
+    metadata: async () => ({ publicId: "e".repeat(32), name: `<Club & "friends"> — hiking · weekends ${token}` }),
     artwork: async () => { throw new Error("landing must not fetch media bytes"); },
     current: async () => false,
   });
   const response = await app.inject(`/messages?invite=${token}`);
   assert.equal(response.statusCode, 200);
-  assert.ok(response.body.includes('<h1 dir="auto">&lt;Club &amp; &quot;friends&quot;&gt;</h1>'));
+  assert.ok(response.body.includes('<h1 dir="auto">&lt;Club &amp; &quot;friends&quot;&gt; — hiking · weekends</h1>'));
   assert.doesNotMatch(response.body.split("</head>")[0]!, new RegExp(token));
   assert.equal(response.body.split(token).length, 2);
 });

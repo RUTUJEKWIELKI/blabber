@@ -146,6 +146,7 @@ export function PostComposer({
   const [showPreview, setShowPreview] = useState(false);
   const [editingStarted, setEditingStarted] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [formattingMenuOpen, setFormattingMenuOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(draftIdentity.stored?.updatedAt || null);
@@ -372,7 +373,7 @@ export function PostComposer({
   }[visibility];
   const AudienceIcon = visibility === "public" ? Globe2 : visibility === "onlyMe" ? LockKeyhole : Users;
   const expanded =
-    fullscreen.isFullscreen || focused || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
+    fullscreen.isFullscreen || focused || formattingMenuOpen || autoFocus || Boolean(quotedPost) || content.length > 0 || mode !== "post" ||
     showPoll || showImage || optionsOpen || showPreview;
   // Once opened, keep the full desk while focus is in a portalled menu or a
   // file chooser. A restored audience/attachment must never look like a new draft.
@@ -792,7 +793,14 @@ export function PostComposer({
               <RichTextToolbar
                 variant="composer"
                 editor={richEditor}
-                className="min-w-0 border-t border-border px-1 py-1"
+                disabled={publishing}
+                className="min-w-0 border-t border-border px-1"
+                onMenuOpenChange={(open, reason) => {
+                  setFormattingMenuOpen(open);
+                  // Esc/selection/trigger dismissal returns focus inside the
+                  // desk. Keep an empty desk mounted until focus has landed.
+                  if (!open && ["escape-key", "item-press", "trigger-press"].includes(reason)) setFocused(true);
+                }}
                 fullscreen={{ isFullscreen: fullscreen.isFullscreen, onToggle: () => void fullscreen.toggle() }}
               />
             )}

@@ -54,23 +54,42 @@ Open Graph and oEmbed thumbnails are first-party 1200×630 PNGs:
 The image endpoint checks the same live public audience as the HTML preview
 and returns `404` if access changes. Post and profile cards are sent with
 `Cache-Control: no-store`; third-party services can keep their own copies.
-The post, profile and site cards use first-party raster layouts. Their
-renderer does not fetch avatars or other remote media. If it cannot
-produce a card, it serves the bundled site PNG. Existing Open Graph
-`.svg` links redirect to the PNG equivalents.
+The post, profile, discovery and site cards share the same first-party
+ink-and-cyan raster design. A post card displays the author name and handle,
+its actual text excerpt, and verified public like, direct reply and repost
+counts. A supported first-party avatar or attached image can be included
+when its exact public upload key belongs to the author; unavailable, external,
+unsupported or oversized images fall back to initials or text. The server
+reads only the configured public storage bucket, never the submitted URL,
+and decodes bounded, static raster images. Existing Open Graph `.svg` links
+redirect to PNG equivalents. A renderer failure serves the bundled site PNG.
+
+Metadata advertises a fixed design revision (`v=3`) in the public PNG
+URL, so a client that fetches the new metadata does not reuse the previous
+image URL. Canonical share URLs and live visibility checks are unchanged.
+Some services cache the whole preview page, not just its image; adding
+`?preview=3` to a public share URL (or `&preview=3` if it already has a
+query) may prompt a fresh fetch, but Incommon cannot force a third party
+to invalidate a card it has already cached.
 
 ## oEmbed
 
 ```
-GET /oembed?url=<share-url>&format=json[&maxwidth=560]
+GET /oembed?url=<share-url>&format=json[&maxwidth=560][&maxheight=1200]
 ```
 
 Returns oEmbed 1.0 `type: "rich"` with `provider_name`, `author_name`,
-`author_url`, and `html` containing the embed iframe. Only our own
-the supported post and profile share paths are accepted, including
-`/s/posts/:id`, `/s/profiles/:id`, `/profile/:id`, and
-`/s/users/:username`. The service resolves the path against incommon's
-own public records and never fetches the submitted URL. A format other than `json` → 501.
+`author_url`, and `html` containing the embed iframe, plus a first-party
+PNG thumbnail. Only supported post and profile paths are accepted:
+`/s/posts/:id` or `/posts/:id`, `/s/profiles/:id` or `/profile/:id`,
+and `/s/users/:username` or `/users/by-username/:username`.
+Absolute URLs must use the configured HTTP(S) web or server origin;
+the branded HTTPS apex/www domains are recognized aliases when configured.
+Root-relative paths are also accepted. The service resolves the path
+against Incommon's own public records and never fetches the submitted URL.
+A format other than `json` returns 501. The returned width and initial
+height follow the supplied limits (1–560px wide and 1–1200px high) and
+the estimated height of the actual public content.
 Share pages declare the endpoint via
 `<link rel="alternate" type="application/json+oembed">`, so tools
 supporting oEmbed discovery (e.g. WordPress) will find it themselves.
@@ -81,23 +100,27 @@ supporting oEmbed discovery (e.g. WordPress) will find it themselves.
 <iframe
   src="https://api.your-domain.com/embed/posts/POST_ID?theme=auto"
   title="Post on incommon"
-  width="560" height="240"
+  width="560" height="340"
   style="border:0;max-width:100%"
   loading="lazy" allowfullscreen></iframe>
 
 <iframe
   src="https://api.your-domain.com/embed/users/USERNAME?theme=dark"
   title="Profile on incommon"
-  width="560" height="220"
+  width="560" height="320"
   style="border:0;max-width:100%"
   loading="lazy" allowfullscreen></iframe>
 ```
 
 The `theme` parameter: `light`, `dark`, or `auto` (default, follows
 `prefers-color-scheme`). The widget is standalone HTML with inline CSS
-(design v2), with no JS required to render; it sends the parent a
-`postMessage` `{type: "incommon:embed-resize", height}`. Responses
-have `Content-Security-Policy: frame-ancestors *`, `Cache-Control: no-store`, and `noindex`.
+(design v2), with no JS required to render. Profile share pages display
+a public preview and a link into the app rather than redirecting visitors
+automatically. The widget sends the parent only a bounded resize signal,
+`{type: "incommon:embed-resize", height}`, without revealing its URL.
+Responses use a restrictive content security policy (`frame-ancestors *`
+permits embedding, while the inline resize script is hash-authorized),
+`Cache-Control: no-store`, and `noindex`.
 
 ## Embed via script (auto-resize)
 
@@ -110,8 +133,9 @@ have `Content-Security-Policy: frame-ancestors *`, `Cache-Control: no-store`, an
 
 For a profile: `data-username="USERNAME"` instead of `data-post-id`.
 `embed.js` replaces such blockquotes (and elements with
-`data-incommon-post` / `data-incommon-user`) with an iframe and adjusts the
-height based on `postMessage`, validating the sender's origin.
+`data-incommon-post` / `data-incommon-user`) with an iframe, starting
+at 340px for posts or 320px for profiles, and adjusts its height based on
+validated `postMessage` signals from the expected origin and window.
 
 ## Privacy model — important
 
@@ -127,8 +151,10 @@ Use a limited audience or a private profile when needed.
   can be shown here. Quoted content must pass independently.
 - Private, suspended, deactivated and pending-deletion accounts are excluded.
   Website, location and follower counts respect their signed-out settings.
-  No email, date of birth, gender or phone number is selected. Post and
-  direct reply counts exclude restricted entries.
+  No email, date of birth, gender or phone number is selected. Post embed
+  engagement counts include visible public accounts and eligible direct replies
+  only. A count is omitted when it exceeds the verification budget or cannot
+  remain current during rendering, rather than inventing a value.
 - Reads use a fresh database snapshot. Unavailable entries return 404 or are
   omitted from lists. A failed policy lookup aborts the request. Responses
   carrying account or post data use `Cache-Control: no-store`. Purge old

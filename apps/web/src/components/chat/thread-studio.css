@@ -65,44 +65,92 @@
     .thread-entry .thread-envelope:not([data-compact-tools]) { flex-direction: column; gap: .125rem; }
     .thread-entry[data-direction="outgoing"] .thread-envelope:not([data-compact-tools]) > * { align-self: flex-end; }
   }
-  .thread-compose-field {
+  /* A stable, restrained composer lane: only Add, the writing surface,
+     and the primary action are present until the user asks for tools. */
+  .thread-compose-desk {
     display: flex;
     align-items: flex-end;
-    flex: 1 1 auto;
+    gap: .5rem;
     min-inline-size: 0;
-    padding: .1875rem;
-    gap: .125rem;
+  }
+  .thread-compose-add {
+    border: 1px solid var(--border);
+    border-radius: 100rem;
+    color: var(--foreground);
+    background: var(--surface);
+  }
+  .thread-compose-field {
+    flex: 1 1 0%;
+    min-inline-size: 0;
     border: 1px solid var(--border);
     border-radius: 1.125rem;
     background: var(--surface);
+    /* Focus is on the textarea, conveyed once on its frame. */
+    outline: none;
   }
-  .thread-compose-field:focus-within { border-color: var(--primary-text); }
+  .thread-compose-field:focus-within {
+    border-color: transparent;
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
   .thread-compose-field > textarea {
-    flex: 1 1 auto;
+    display: block;
+    inline-size: 100%;
     min-inline-size: 0;
     min-block-size: 2.75rem;
     max-block-size: 8rem;
-    resize: vertical;
-    padding: .6rem .5rem;
+    field-sizing: content;
+    resize: none;
+    overflow-y: auto;
+    padding: .6rem .75rem;
     border: 0;
-    border-radius: .75rem;
+    border-radius: inherit;
     background: transparent;
     font-size: 1rem;
     line-height: 1.45;
   }
-  .thread-compose-field > textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .thread-compose-field > textarea::placeholder { color: var(--muted-foreground); }
-  /* These are additional tools, not peers of the send button. Keep them on
-     their own compact baseline when the wide viewport has a narrow pane. */
-  .thread-compose-desk { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem; }
-  .thread-compose-desk > .thread-compose-field { flex-basis: 18rem; }
-  .thread-compose-accessories {
-    justify-content: flex-end;
-    align-items: center;
-    flex-wrap: wrap;
-    margin-inline-start: auto;
+  .thread-compose-field > textarea:focus,
+  .thread-compose-field > textarea:focus-visible {
+    outline: none;
+    box-shadow: none;
   }
-  @media (max-width: 39.999rem) {
-    .thread-compose-desk > .thread-compose-field { flex-basis: 100%; }
+  .thread-compose-field > textarea::placeholder { color: var(--muted-foreground); }
+  .thread-compose-formatting {
+    display: flex;
+    align-items: flex-start;
+    gap: .25rem;
+    margin-block-end: .375rem;
+    min-inline-size: 0;
+  }
+  .thread-compose-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-block-end: .5rem;
+  }
+  .thread-compose-option {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-block-size: 44px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: .375rem .75rem;
+    border: 1px solid var(--border);
+    border-radius: 100rem;
+    color: var(--muted-foreground);
+    background: var(--surface);
+    font-size: .75rem;
+    font-weight: 500;
+    text-align: start;
+  }
+  .thread-compose-option span { overflow-wrap: anywhere; }
+  .thread-compose-option:hover,
+  .thread-compose-option[aria-pressed="true"] { color: var(--foreground); background: var(--muted); }
+  @media (forced-colors: active) {
+    .thread-compose-field:focus-within {
+      border-color: transparent;
+      outline-color: Highlight;
+    }
   }
 }

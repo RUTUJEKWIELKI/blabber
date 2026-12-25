@@ -33,8 +33,28 @@ test("Mobile chat shows advanced composer tools only on request", async ({ page,
     await expect(editor).toHaveValue("Draft before opening the tools");
 
     await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(options).toBeHidden();
-    await expect(composer.getByRole("button", { name: "Poll", exact: true })).toBeVisible();
+    await expect(options).toBeVisible();
+    await expect(composer.getByRole("button", { name: "Poll", exact: true })).toBeHidden();
+    await options.click();
+    await page.getByRole("menuitemcheckbox", { name: "Text formatting", exact: true }).click();
+    await expect(composer.getByRole("toolbar", { name: "Text formatting" })).toBeHidden();
+    await editor.focus();
+    await expect(composer.getByRole("toolbar", { name: "Text formatting" })).toBeHidden();
+    // The field's single visible focus indicator replaces the nested cyan outlines.
+    const focusStyle = await editor.evaluate(input => ({
+      inner: getComputedStyle(input).outlineStyle,
+      shadow: getComputedStyle(input).boxShadow,
+      outer: getComputedStyle(input.parentElement!).outlineStyle,
+      outerWidth: getComputedStyle(input.parentElement!).outlineWidth,
+    }));
+    expect(focusStyle).toEqual({ inner: "none", shadow: "none", outer: "solid", outerWidth: "2px" });
+    await options.click();
+    await page.getByRole("menuitem", { name: "Poll", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Poll", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Poll question", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Poll", exact: true })).toBeHidden();
+    await expect(options).toBeFocused();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("link", { name: "Back to the conversation list", exact: true }).click();

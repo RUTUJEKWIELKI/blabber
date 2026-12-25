@@ -15,6 +15,7 @@ import { authClient } from "@/lib/auth-client";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { serverOrigin } from "@/lib/share";
+import { DEFAULT_OG_IMAGE_PATH } from "@/lib/social-image";
 import { trpc } from "@/utils/trpc";
 
 import "@/components/landing/product-landing.css";
@@ -23,7 +24,7 @@ export function landingHead() {
   const language = getLanguage();
   const title = translate(language, "meta.title");
   const description = translate(language, "meta.landingDescription");
-  const image = `${serverOrigin()}/og/default.png`;
+  const image = `${serverOrigin()}${DEFAULT_OG_IMAGE_PATH}`;
   return {
     meta: [
       { title },

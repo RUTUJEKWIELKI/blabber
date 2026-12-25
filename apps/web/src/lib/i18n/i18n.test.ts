@@ -50,6 +50,12 @@ describe("dictionary completeness", () => {
     }
   });
 
+  it("ships every chat composer action in all supported languages", () => {
+    const keys = ["composer.options", "format.toolbar", "chat.stickers", "chat.poll", "chat.schedule", "chat.disappearing", "chat.recordVoice", "chat.scheduledFor", "chat.scheduleAt", "chat.disappearingOff", "chat.disappearHour", "chat.disappearDay", "chat.disappearWeek", "chat.pollQuestion", "chat.pollOption", "chat.addOption", "chat.createPoll", "chat.pollNeedsOptions", "chat.cancelRecording", "chat.stopRecording", "chat.recording", "chat.micDenied", "chat.uploading", "chat.uploadFailed", "chat.uploadTooLarge", "chat.scheduledToast", "chat.channelReadOnly", "chat.previewFile", "common.clear", "composer.draftNotSaved", "error.scheduledFuture", "etap1.gif"] as const;
+    for (const language of SUPPORTED_LANGUAGES) for (const key of keys)
+      expect(dictionaries[language]?.[key]?.trim(), language + ":" + key).toBeTruthy();
+  });
+
   it("lists every supported language once, with a native name and a loaded dictionary", () => {
     expect(new Set(SUPPORTED_LANGUAGES).size).toBe(SUPPORTED_LANGUAGES.length);
     for (const language of SUPPORTED_LANGUAGES) {
@@ -85,7 +91,7 @@ describe("dictionary completeness", () => {
     expect(translate(code, "title.settings")).toBe(`${translate(code, "nav.settings")} | incommon`);
     expect(translate(code, "beta5.titlePersonalize")).toContain(translate(code, "beta5.navPersonalize"));
     // Signed-in surfaces are only partially covered; unsupported copy still falls back.
-    expect(translate(code, "chat.disappearWeek")).toBe(en["chat.disappearWeek"]);
+    expect(translate(code, "chat.stopSharing")).toBe(en["chat.stopSharing"]);
     expect(translate(code, "count.posts", { count: 1 })).toBe("1 post");
     expect(translate(code, "count.posts", { count: 0 })).toBe("0 posts");
   });
