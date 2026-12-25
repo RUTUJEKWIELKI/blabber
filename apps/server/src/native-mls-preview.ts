@@ -1,4 +1,5 @@
 import type { Database } from "@blabber/db";
+import type { NativePreviewBirthCapability } from "@blabber/api/context";
 
 // A server-issued process capability, independent of browser build flags and
 // request headers. No runtime creates the database marker or mutates a policy.
@@ -81,4 +82,15 @@ export function verifiedPreviewOrigin(env: NodeJS.ProcessEnv, proof?: NativeMlsP
     const cfg = nativeMlsPreviewConfiguration(env);
     if (cfg?.origin === proof.origin && cfg.databaseId === proof.databaseId && cfg.databaseName === proof.databaseName) return proof.origin;
   } catch { /* Changed/invalid metadata never extends a candidate. */ }
+}
+
+/** Request admission for tRPC ordinary-DM/group birth, not proof of an
+ * account or roster. The API independently checks the live marker in its
+ * write transaction. Exact origin and authenticated POST remain mandatory. */
+export function nativeMlsPreviewBirthCapability(env:NodeJS.ProcessEnv, proof:NativeMlsPreviewAdmission|undefined,
+  req:{ authenticated:boolean; method:string; origin:unknown; requiredEnabled:boolean }):NativePreviewBirthCapability|undefined {
+  const origin=verifiedPreviewOrigin(env,proof);
+  if(origin&&proof&&req.authenticated&&req.method==="POST"&&req.origin===origin&&req.requiredEnabled) {
+    return Object.freeze({origin,databaseId:proof.databaseId});
+  }
 }

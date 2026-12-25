@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nativeMlsPreviewConfiguration, verifyNativeMlsPreviewAdmission, type NativeMlsPreviewAdmission } from "./native-mls-preview";
+import { nativeMlsPreviewBirthCapability, nativeMlsPreviewConfiguration, verifyNativeMlsPreviewAdmission, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
 import { nativeMlsDmV2PilotEnabled } from "./native-mls-dm-v2";
 import { nativeMlsDmV3PilotEnabled, nativeMlsExistingPolicyPilotEnabled, nativeMlsRequiredPilotEnabled, nativeMlsCutoverPilotEnabled, nativeMlsWide16PilotEnabled } from "./native-mls-dm-v3";
@@ -74,4 +74,16 @@ test("real DB marker/role verification is mandatory before creating the limited 
   assert.equal(nativeMlsMediaV2PilotEnabled({ ...config, E2EE_NATIVE_MLS_MEDIA_PILOT: "true" }, origin), false);
   assert.equal(nativeMlsMediaV3PilotEnabled({ ...config, E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT: "true" }, origin), false);
   assert.equal(nativeMlsHistoryArchivePilotEnabled({ ...config, E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT: "true" }, origin), false);
+});
+
+test("preview birth context uses only authenticated exact-origin POST and the verified server admission", async () => {
+  const proof=await verifyNativeMlsPreviewAdmission(nativeMlsPreviewConfiguration(config)!,fakeDb([expected]));
+  const req={authenticated:true,method:"POST",origin,requiredEnabled:true};
+  assert.deepEqual(nativeMlsPreviewBirthCapability(config,proof,req),{origin,databaseId});
+  for(const extra of [{authenticated:false},{method:"GET"},{origin:undefined},{origin:"https://other.vercel.app"},{origin:[origin]},{requiredEnabled:false}]) {
+    assert.equal(nativeMlsPreviewBirthCapability(config,proof,{...req,...extra}),undefined);
+  }
+  assert.equal(nativeMlsPreviewBirthCapability(config,undefined,req),undefined);
+  assert.equal(nativeMlsPreviewBirthCapability(config,{origin,databaseId,databaseName},req),undefined);
+  assert.equal(nativeMlsPreviewBirthCapability({...config,VERCEL_ENV:"production"},proof,req),undefined);
 });

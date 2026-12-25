@@ -1102,7 +1102,7 @@ export const chatRouter = router({
           recipientFollowsSender,
           chatWhoCanMessage: target.chatWhoCanMessage,
         });
-        const birth = await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative);
+        const birth = await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative, ctx.nativePreviewPrivateChatRequired);
         const conversation = await tx.conversation.create({
           data: {
             type: "dm",
@@ -1146,7 +1146,7 @@ export const chatRouter = router({
       return ctx.db.$transaction(async tx => {
         await requireOwnSpace({ ...ctx, db: tx }, input.spaceId);
         if (input.spaceId && input.requireNative) throw new TRPCError({ code: "PRECONDITION_FAILED" });
-        const birth = input.spaceId ? { transport: "legacy" as const, data: {} } : await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative);
+        const birth = input.spaceId ? { transport: "legacy" as const, data: {} } : await privateChatBirth(tx, ctx.nativePrivateChatRequired, input.requireNative, ctx.nativePreviewPrivateChatRequired);
         const distinctInvitees = new Set(input.memberIds.filter(id => id !== ownerId)).size;
         if ((birth.transport === "native-required" && distinctInvitees > 3) ||
             (birth.transport === "matrix" && distinctInvitees > 7)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
